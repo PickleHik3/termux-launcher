@@ -37,7 +37,6 @@ public final class DockExtraKeysImport {
     private static final String KEYBOARD_ACTION = "keyboard";
     /** The old DRAWER key opened Overview, which is this tool. */
     private static final String DRAWER_ACTION = "session.browser";
-    private static final String PASTE_ACTION = "clipboard.paste";
     private static final int MAX_NAME_LENGTH = 24;
     private static final String FALLBACK_NAME = "key";
 
@@ -262,19 +261,29 @@ public final class DockExtraKeysImport {
         if (spec == null) return null;
         if (!key.isMacro()) return single(spec);
         List<String> modifiers = new ArrayList<>();
-        String target = null;
+        List<String> parts = new ArrayList<>();
         for (String word : spec.split(" ")) {
             if (word.isEmpty()) continue;
-            if (target != null) return null; // a sequence of keys
             if (isModifierName(word)) {
                 modifiers.add(word.toLowerCase(Locale.ROOT));
-            } else {
-                target = word;
+                continue;
             }
+            DockAct part = modifiers.isEmpty() ? single(word) : combination(modifiers, word);
+            if (part == null || part.kind() != DockAct.Kind.KEY) {
+                // Text or an action in a macro has no place in a key sequence; one word alone is kept.
+                if (parts.isEmpty() && modifiers.isEmpty() && !hasSecondWord(spec)) return part;
+                return null;
+            }
+            parts.add(part.value());
+            modifiers.clear();
         }
-        if (target == null) return modifiers.size() == 1 ? DockAct.modifier(modifiers.get(0)) : null;
-        if (modifiers.isEmpty()) return single(target);
-        return combination(modifiers, target);
+        if (parts.isEmpty()) return modifiers.size() == 1 ? DockAct.modifier(modifiers.get(0)) : null;
+        if (!modifiers.isEmpty()) return null; // modifiers with nothing after them
+        return parts.size() == 1 ? DockAct.key(parts.get(0)) : DockAct.keys(parts);
+    }
+
+    private static boolean hasSecondWord(@NonNull String spec) {
+        return spec.trim().indexOf(' ') >= 0;
     }
 
     /** CTRL, ALT, SHIFT or FN as the old strip read them: upper case, after its aliases. */
@@ -289,9 +298,9 @@ public final class DockExtraKeysImport {
         switch (key) {
             case KEYBOARD_KEY: return DockAct.action(KEYBOARD_ACTION);
             case DRAWER_KEY: return DockAct.action(DRAWER_ACTION);
-            case PASTE_KEY: return DockAct.action(PASTE_ACTION);
-            // Switches the terminal's auto scroll: no Dock action does that.
-            case SCROLL_KEY: return null;
+            // The key sender pastes where the keyboard pastes and switches auto scroll.
+            case PASTE_KEY: return DockAct.key(DockNames.PASTE);
+            case SCROLL_KEY: return DockAct.key(DockNames.SCROLL);
             default: break;
         }
         if (key.startsWith(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX)) {

@@ -49,6 +49,8 @@ public final class DockLimits {
         BAD_ACT,
         /** The A-Z block shares its row with another item, or sits on a later page: it is a strip alone. */
         AZ_NOT_ALONE,
+        /** The A-Z strip shows where no row of Pinned apps shows with it: in a keyboard state, or on a page. */
+        AZ_NEEDS_APPS,
         /** A button name that a line cannot carry. */
         BAD_NAME,
         /** A named button that is not the definition of its name. */
@@ -143,6 +145,8 @@ public final class DockLimits {
                     return "Things under one pill must sit next to each other in one row.";
                 case BAD_ACT:
                     return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
+                case AZ_NEEDS_APPS:
+                    return "The A-Z strip needs the Pinned apps row to show whenever it does, on every page it stays on.";
                 case AZ_NOT_ALONE:
                     return "The A-Z strip is a row of its own, on one page.";
                 case BAD_NAME:
@@ -293,10 +297,39 @@ public final class DockLimits {
                     out.add(new Problem(kind, Reason.TOO_MANY_ROWS_TYPING, r, NONE, NONE, null));
                 }
             }
+            if (row.isAzStrip() && !azHasApps(layout, row)) {
+                out.add(new Problem(kind, Reason.AZ_NEEDS_APPS, r, NONE, NONE, null));
+            }
             for (int p = 0; p < row.pages().size(); p++) {
                 collectPage(layout.cells(), row.pages().get(p), kind, r, p, out);
             }
         }
+    }
+
+    /**
+     * Whether, in each keyboard state the strip shows in, every page the strip shows on has a
+     * showing row holding the Pinned apps block.
+     */
+    private static boolean azHasApps(@NonNull DockLayout layout, @NonNull DockRow strip) {
+        for (int s = 0; s < 2; s++) {
+            boolean typing = s == 1;
+            if (!strip.shows(typing)) continue;
+            int pages = 1;
+            if (strip.everyPage()) {
+                for (DockRow row : layout.rows()) if (row.shows(typing)) pages = Math.max(pages, row.pageCount());
+            }
+            for (int page = 0; page < pages; page++) {
+                boolean found = false;
+                for (DockRow row : layout.rows()) {
+                    if (!row.shows(typing)) continue;
+                    for (DockItem item : row.itemsOf(page)) {
+                        if (item.block() == DockBlock.PINNED_APPS) found = true;
+                    }
+                }
+                if (!found) return false;
+            }
+        }
+        return true;
     }
 
     /** One page: items are sorted by first cell ({@link DockRow}), so neighbours are list neighbours. */

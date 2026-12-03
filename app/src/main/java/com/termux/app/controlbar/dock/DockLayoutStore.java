@@ -189,7 +189,7 @@ public final class DockLayoutStore {
         if (problem.isProblem()) return problem.message();
         refresh();
         DockLayouts shipped = shippedLayouts();
-        Map<String, String> all = DockLayoutText.format(layouts);
+        Map<String, String> all = DockLayoutText.format(layouts, DockNames.INSTANCE);
         Map<String, String> next = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : all.entrySet()) {
             if (entry.getKey().startsWith("bar.button.")) next.put(entry.getKey(), entry.getValue());
