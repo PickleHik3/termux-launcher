@@ -269,6 +269,8 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/AppearanceResetCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
+        "app/setup/ExtraKeysMovedCard.java:1",
+        // elevation for a shadow or lift: classify when its layer moves
         "app/setup/GlassResetNudgeCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/SetupCardSheet.java:1",

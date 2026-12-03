@@ -1,0 +1,227 @@
+package com.termux.app.controlbar.dock.editor;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The live Dock as the Dock editor uses it (ADR 0051): the editor never draws a Dock of its own, it
+ * asks the real one to stand in the layout and keyboard state being arranged and reads back where
+ * everything stands, then draws its outlines, rings and handles over that from its own overlay.
+ *
+ * <p>The control bar implements it. Every call comes on the main thread. Between {@link #show} and
+ * {@link #clear} the Dock:
+ * <ul>
+ *   <li>places the asked kind's layout from the Dock layout store (not the layout of the window in
+ *   front), in the asked keyboard state, on the asked page, and keeps doing so when the store
+ *   changes under it (each editor step saves through the store);</li>
+ *   <li>lays every shown row on its grid, so every cell has a rectangle even where nothing sits;
+ *   a layout with no rows still shows its card, empty;</li>
+ *   <li>takes no ordinary touch: no key is sent, no app opens, no tool runs, no page turns. The
+ *   editor's overlay stands over the card and takes the touches itself.</li>
+ * </ul>
+ * {@link #clear} puts back the layout of the window in front and its ordinary touch. Calling it
+ * when nothing is shown does nothing. The editor always calls it when it closes, including when
+ * the activity stops while it is open.
+ */
+public interface DockEditorStage {
+
+    /** Told when {@link #geometry()} would answer differently. */
+    interface Listener {
+        /**
+         * The geometry changed: a saved step laid the rows out again, the screen rotated, the room
+         * above the keyboard settled, the page turned. Called after the Dock's layout pass, on the
+         * main thread; the editor reads {@link #geometry()} again and redraws.
+         */
+        void onGeometryChanged();
+    }
+
+    /**
+     * Places {@code kind}'s layout in the keyboard state {@code typing} (true: the rows marked
+     * typing or always; false: keyboard down or always) with {@code page} in front (0-based,
+     * clamped to the layout's pages; a row marked every page shows its only page). Takes the Dock's
+     * touch away until {@link #clear}. Calling it again while shown changes what is placed.
+     *
+     * <p>While shown, the card keeps an empty line under the last row, 28 dp tall
+     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2", the page dots
+     * and "+ Add page"; {@link Geometry#card} includes it.
+     */
+    void show(@NonNull DockLayoutKind kind, boolean typing, int page);
+
+    /** Back to the layout of the window in front and its ordinary touch. */
+    void clear();
+
+    /**
+     * Where everything stands now, or {@link Geometry#EMPTY} while nothing is shown or the Dock
+     * is not laid out yet. A new immutable snapshot each time it changes; cheap to call again.
+     */
+    @NonNull
+    Geometry geometry();
+
+    /** The one listener, or null to stop listening. */
+    void setListener(@Nullable Listener listener);
+
+    /**
+     * A rectangle in pixels, in the coordinates of the window layers' host (the frame every layer
+     * is measured in, {@code WindowLayers.windowRoot}): left and top inside, right and bottom
+     * outside, as {@code android.graphics.Rect}. Plain so the editor's policy runs without Android.
+     */
+    final class Box {
+        public static final Box NONE = new Box(0, 0, 0, 0);
+
+        public final int left;
+        public final int top;
+        public final int right;
+        public final int bottom;
+
+        public Box(int left, int top, int right, int bottom) {
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+
+        public boolean isEmpty() {
+            return right <= left || bottom <= top;
+        }
+
+        public int width() {
+            return right - left;
+        }
+
+        public int height() {
+            return bottom - top;
+        }
+
+        public float centerX() {
+            return (left + right) / 2f;
+        }
+
+        public float centerY() {
+            return (top + bottom) / 2f;
+        }
+
+        public boolean contains(float x, float y) {
+            return x >= left && x < right && y >= top && y < bottom;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Box)) return false;
+            Box o = (Box) other;
+            return left == o.left && top == o.top && right == o.right && bottom == o.bottom;
+        }
+
+        @Override
+        public int hashCode() {
+            return ((left * 31 + top) * 31 + right) * 31 + bottom;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return "Box[" + left + "," + top + "," + right + "," + bottom + "]";
+        }
+    }
+
+    /** A placed button or block: where it is in the layout, where it is on screen, its cells. */
+    final class Item {
+        /** Its address in the layout: model row index, page, first cell. */
+        @NonNull public final DockEdit.Spot spot;
+        /** The cells it covers, from the left edge of its first cell to the right edge of its last. */
+        @NonNull public final Box bounds;
+        /** How many cells it covers. */
+        public final int width;
+
+        public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width) {
+            this.spot = spot;
+            this.bounds = bounds;
+            this.width = width;
+        }
+
+        /** Whether it covers cell {@code cell}. */
+        public boolean covers(int cell) {
+            return cell >= spot.first && cell < spot.first + width;
+        }
+    }
+
+    /** One shown row of the layout, top to bottom. */
+    final class Row {
+        /** The row's index in {@code DockLayout.rows()} (not its place among the shown rows). */
+        public final int index;
+        /** The whole row, from its first cell's left edge to its last cell's right edge. */
+        @NonNull public final Box bounds;
+        /** The page in front for this row (0 for a row marked every page). */
+        public final int page;
+        /** How many pages the row has. */
+        public final int pageCount;
+        /**
+         * One rectangle per cell of the grid, in cell order (cell 0 first), whether something sits
+         * there or not; its size is the layout's cells across. The empty cells are those no
+         * {@link #items} item covers.
+         */
+        @NonNull public final List<Box> cells;
+        /** The items on the page in front, in cell order. */
+        @NonNull public final List<Item> items;
+
+        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Box> cells,
+                   @NonNull List<Item> items) {
+            this.index = index;
+            this.bounds = bounds;
+            this.page = page;
+            this.pageCount = pageCount;
+            this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
+            this.items = Collections.unmodifiableList(new ArrayList<>(items));
+        }
+
+        /** The item covering {@code cell}, or null for an empty cell. */
+        @Nullable
+        public Item itemAt(int cell) {
+            for (Item item : items) if (item.covers(cell)) return item;
+            return null;
+        }
+    }
+
+    /** Where the Dock stands while the editor is open. */
+    final class Geometry {
+        /** Nothing shown, or not laid out yet: the editor draws nothing on the Dock. */
+        public static final Geometry EMPTY = new Geometry(Box.NONE, Collections.<Row>emptyList());
+
+        /** The Dock's card, the rows and whatever the card holds below them. */
+        @NonNull public final Box card;
+        /** The shown rows, top to bottom. */
+        @NonNull public final List<Row> rows;
+
+        public Geometry(@NonNull Box card, @NonNull List<Row> rows) {
+            this.card = card;
+            this.rows = Collections.unmodifiableList(new ArrayList<>(rows));
+        }
+
+        public boolean isEmpty() {
+            return card.isEmpty();
+        }
+
+        /** The shown row with model index {@code index}, or null. */
+        @Nullable
+        public Row row(int index) {
+            for (Row row : rows) if (row.index == index) return row;
+            return null;
+        }
+
+        /** The placed item at {@code spot} (covering its cell on its row and page), or null. */
+        @Nullable
+        public Item item(@Nullable DockEdit.Spot spot) {
+            if (spot == null) return null;
+            Row row = row(spot.row);
+            if (row == null || row.page != spot.page) return null;
+            Item item = row.itemAt(spot.first);
+            return item;
+        }
+    }
+}

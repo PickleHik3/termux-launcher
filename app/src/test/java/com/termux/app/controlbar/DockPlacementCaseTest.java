@@ -113,6 +113,17 @@ public class DockPlacementCaseTest {
         assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, ControlBarPlacement.Place.HOME,
             true, true, 0f), ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS,
             ControlBarPlacement.Place.HOME, true, true, 0f, fixed.layoutDp(false)), 0f);
+        // Staged for the Dock editor: the same rows with the page line under them, which both
+        // phases read the same way, in either keyboard state asked.
+        DockButtonRows staged = DockButtonRows.staged(between, false);
+        float line = expected + DockButtonRows.STAGE_LINE_DP;
+        assertEquals(line, staged.layoutDp(false), 0f);
+        assertEquals(line, staged.layoutDp(true), 0f);
+        assertEquals(line, ControlBarMorph.roomDp(ControlBarMorph.State.HOME, ControlBarPlacement.Place.HOME,
+            true, true, staged.heightDp(false), staged.layoutDp(false)), 0f);
+        assertEquals(line, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS,
+            ControlBarPlacement.Place.HOME, true, true, staged.heightDp(false), staged.layoutDp(false)), 0f);
+        assertEquals(DockPlacement.Case.CHANGED, staged.placement(true));
         // An empty Dock: no room, except on a rail, which keeps today's.
         DockButtonRows empty = DockButtonRows.of(home.withRows(Collections.<DockRow>emptyList()), home);
         assertEquals(0f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS,

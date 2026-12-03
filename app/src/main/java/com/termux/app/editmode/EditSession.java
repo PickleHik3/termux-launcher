@@ -361,8 +361,6 @@ public final class EditSession {
         String IDLE_TEAR_RATE = "idle_tear_rate";
         /** Whether the terminal's colours move with what is behind the glass, 1 or 0 (number, a switch). */
         String ADAPTIVE_LEGIBILITY = "adaptive_legibility";
-        /** The Keyboard card: whether the extra-keys row stands above the keyboard, 1 or 0 (number, a switch). */
-        String EXTRA_KEYS = "extra_keys";
         /** The Keyboard card: the keyboard's height, in percent of the standard height (number). */
         String KEYBOARD_HEIGHT = "keyboard_height";
         /** The Keyboard card: the space between keys, in tenths of the key margin scale (number). */

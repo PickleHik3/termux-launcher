@@ -57,6 +57,7 @@ public class EditModeStripTest {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
             @Override public void openExtraKeys() { opened.add("keys"); }
             @Override public void openKeyboardStyle() { opened.add("style"); }
+            @Override public void openDockEditor() { opened.add("dock"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
@@ -237,31 +238,21 @@ public class EditModeStripTest {
     }
 
     /**
-     * Review P3-6, the cards' rule (glyphs, not text): the Keyboard card's Edit keys and Keyboard
-     * style are glyph buttons that are the action, named for TalkBack, with no caption line, and
-     * the style glyph stands in the switches' end column.
+     * Review P3-6, the cards' rule (glyphs, not text): the Keyboard card's Keyboard style is a
+     * glyph button that is the action, named for TalkBack, with no caption line.
      */
-    @Test public void theKeyboardCardsLinksAreGlyphsInTheEndColumn() {
+    @Test public void theKeyboardCardsStyleLinkIsAGlyphAndTheExtraKeysSwitchIsGone() {
         controller.open(Card.KEYBOARD);
         idle();
-        View keys = described(layer, label(com.termux.R.string.edit_mode_edit_keys));
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
-        assertTrue("Edit keys is a glyph", keys instanceof android.widget.ImageButton);
         assertTrue("Keyboard style is a glyph", style instanceof android.widget.ImageButton);
         assertNull("no text action", chip("Open"));
-        assertNull("no text action", chip(label(com.termux.R.string.edit_mode_edit_keys)));
+        // The strip's switch and its pencil are gone: its keys are Dock buttons now.
+        assertNull(described(layer, label(com.termux.R.string.edit_mode_extra_keys)));
+        assertNull(described(layer, label(com.termux.R.string.edit_mode_edit_keys)));
 
-        View extraSwitch = described(layer, label(com.termux.R.string.edit_mode_extra_keys));
-        assertTrue(extraSwitch instanceof android.widget.Switch);
-        int[] at = new int[2];
-        extraSwitch.getLocationOnScreen(at);
-        int switchEnd = at[0] + extraSwitch.getWidth();
-        style.getLocationOnScreen(at);
-        assertEquals("the glyph ends where the switch ends", switchEnd, at[0] + style.getWidth());
-
-        keys.performClick();
         style.performClick();
-        assertEquals(java.util.Arrays.asList("keys", "style"), opened);
+        assertEquals(java.util.Arrays.asList("style"), opened);
     }
 
     @Nullable
@@ -581,6 +572,17 @@ public class EditModeStripTest {
             if (found != null) return found;
         }
         return null;
+    }
+
+    /** The Dock card ends with one pencil glyph, no caption line, that asks the host for the Dock editor. */
+    @Test public void theDockCardsPencilOpensTheDockEditorThroughTheHost() {
+        withBar = true;
+        controller.open(Card.BAR);
+        idle();
+        View pencil = described(layer, label(com.termux.R.string.dock_editor_door_label));
+        assertTrue("the door is a glyph", pencil instanceof android.widget.ImageButton);
+        pencil.performClick();
+        assertEquals(java.util.Arrays.asList("dock"), opened);
     }
 
     /** #454's remainder: a hold on a card's row offers Copy as config, the control's registry id. */

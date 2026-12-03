@@ -16,7 +16,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Cursor blink | `terminal.cursor_blink` | off, on | off | Whether the terminal cursor blinks. |
 | Adaptive legibility | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
 | Terl desktop | `terl.desktop` | false, true | false | Opens on Home and Workspaces of windows, in place of the dock and status bar. |
-| Extra keys row | `terl.extra_keys` | false, true | false | Shows a row of extra keys above the keyboard, for typing with your phone's own keyboard. |
+| Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | true | Shows the drawer's button in Home's bottom row. |
 | Rail side | `bar.rail_side` | right, left | right | Which side of the screen the control bar stands down in landscape. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |

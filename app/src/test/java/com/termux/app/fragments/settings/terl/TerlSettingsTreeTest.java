@@ -118,11 +118,15 @@ public class TerlSettingsTreeTest {
         assertEquals(TerlSettingsTree.Group.AI, groupLinking(TerlSettingsTree.FREE_ASSISTANT_PAGE));
         // Keyboard & input: every keyboard setting and the keyboard over the display.
         for (String id : Arrays.asList(InputMethodAdapter.ID, SettingDeclarations.KEYS_LEADER.id,
-                SettingDeclarations.KEYBOARD_LAYOUT.id, SettingDeclarations.KEYBOARD_HAPTICS.id,
-                SettingDeclarations.TERL_EXTRA_KEYS.id)) {
+                SettingDeclarations.KEYBOARD_LAYOUT.id, SettingDeclarations.KEYBOARD_HAPTICS.id)) {
             assertEquals(id, TerlSettingsTree.Group.KEYBOARD, groupOf(id));
         }
-        for (String page : Arrays.asList("ExtraKeysEditorFragment", "KeyboardColorSchemeFragment",
+        // The old strip's switch and editor are gone: one action arranges the Dock instead.
+        assertNull(TerlSettingsTree.setting(SettingDeclarations.TERL_EXTRA_KEYS.id));
+        assertNull(TerlSettingsTree.linkTo(PAGES + "ExtraKeysEditorFragment"));
+        assertTrue(keys(TerlSettingsTree.Group.KEYBOARD).contains(
+            TerlSettingsTree.ACTION_KEY_PREFIX + TerlSettingsTree.ACTION_ARRANGE_DOCK));
+        for (String page : Arrays.asList("KeyboardColorSchemeFragment",
                 "KeyboardVoicePreferencesFragment", "KeyboardHardwarePreferencesFragment",
                 "X11DisplayInputPreferencesFragment")) {
             assertEquals(page, TerlSettingsTree.Group.KEYBOARD, groupLinking(PAGES + page));

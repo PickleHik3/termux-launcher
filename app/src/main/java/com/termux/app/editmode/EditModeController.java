@@ -166,6 +166,13 @@ public final class EditModeController {
         default View azLetters() {
             return null;
         }
+
+        /**
+         * Leaves edit mode and opens the Dock editor over the live Dock (the Dock card's pencil);
+         * the two never stand open together.
+         */
+        default void openDockEditor() {
+        }
     }
 
     /**
@@ -1067,14 +1074,8 @@ public final class EditModeController {
         card.addView(split);
         mKeyboardSplitRows = split;
         setVisible(split, false);
-        android.widget.Switch extraKeys = keyedSwitch(context, card, R.string.edit_mode_extra_keys,
-            EditSession.Keyed.EXTRA_KEYS, false);
         if (mHost instanceof KeyboardHost) {
             KeyboardHost links = (KeyboardHost) mHost;
-            // Edit keys is the row's pencil, beside its switch; the switch keeps the end column.
-            ViewGroup row = (ViewGroup) extraKeys.getParent().getParent();
-            row.addView(glyphButton(context, R.drawable.ic_ms_edit, R.string.edit_mode_edit_keys,
-                view -> links.openExtraKeys()), row.getChildCount() - 1);
             // Keyboard style is a row whose end column holds the glyph that opens it.
             LinearLayout style = new LinearLayout(context);
             style.setOrientation(LinearLayout.HORIZONTAL);
@@ -2671,6 +2672,21 @@ public final class EditModeController {
             card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+
+        // The Dock's buttons and rows are arranged in the Dock editor: a row whose end column
+        // holds the pencil that opens it, as Keyboard style does.
+        LinearLayout dock = new LinearLayout(context);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setMinimumHeight(dp(TOUCH_DP + 8));
+        dock.addView(text(context, R.string.dock_editor_door_label, 15,
+            com.google.android.material.R.attr.colorOnSurface),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        dock.addView(endColumn(context, glyphButton(context, R.drawable.ic_ms_edit,
+            R.string.dock_editor_door_label, view -> {
+                if (mHost instanceof BarHost) ((BarHost) mHost).openDockEditor();
+            })));
+        card.addView(dock);
         return scroll;
     }
 

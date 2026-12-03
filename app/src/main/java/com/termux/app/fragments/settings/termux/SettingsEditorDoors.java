@@ -139,6 +139,19 @@ public final class SettingsEditorDoors {
         return intent;
     }
 
+    /**
+     * The Intent that opens the Dock editor over the live desktop (ADR 0051). It carries the
+     * keys-editor extra: with the Terl desktop on, the launcher answers that door with the Dock
+     * editor, as it does every other way into the old extra-keys editor.
+     */
+    @NonNull
+    public static Intent dockEditorIntent(@NonNull Context context) {
+        Intent intent = new Intent(context, TermuxActivity.class);
+        intent.putExtra(TermuxActivity.EXTRA_EDIT_EXTRA_KEYS, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return intent;
+    }
+
     /** Starts {@code intent} from {@code row} on {@code page}, growing out of the row. */
     public static void open(@NonNull PreferenceFragmentCompat page, @NonNull Preference row,
                             @NonNull Intent intent) {
