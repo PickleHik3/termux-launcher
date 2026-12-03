@@ -188,10 +188,14 @@ public final class DockEditorController {
     /** Done, Back past everything, or the activity stopping: the Dock gets its own layout back. */
     public void close() {
         mStage.setListener(null);
-        mStage.clear();
-        if (!isOpen()) return;
-        // A label still being typed is committed on the way out, while the session can take it.
+        if (!isOpen()) {
+            mStage.clear();
+            return;
+        }
+        // A label still being typed is committed on the way out, while the session can take it; that may
+        // reload the store and stage a page, so the stage is cleared after it and nothing stages again.
         closeCardQuietly();
+        mStage.clear();
         mSession = null;
         Screen screen = mScreen;
         mScreen = null;
@@ -424,6 +428,11 @@ public final class DockEditorController {
     /** Moves the item at {@code spot} to {@code drop}; a refusal springs back with the model's words. */
     public boolean move(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         if (spot.row == drop.row && spot.page == drop.page && spot.first == drop.first) return true;
+        DockItem moving = itemAt(spot);
+        if (moving != null && blockNeedsFirstPage(moving.isBlock(), drop.page)) {
+            say(Say.BLOCK_FIRST_PAGE);
+            return false;
+        }
         DockEdit.Result result = DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
         return step(result, result.spot());
     }
@@ -493,6 +502,8 @@ public final class DockEditorController {
     }
 
     private void afterSessionStep(@Nullable String message) {
+        // The layout a replacement was taken from is gone or rolled back.
+        cancelPick();
         if (message != null) notice(message);
         if (mImportStep >= 0 && mSession != null
             && (mSession.changes() < mImportStep || mSession.current().equals(mBeforeImport)
@@ -659,7 +670,7 @@ public final class DockEditorController {
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
         // The same rules as tapping an entry: a block only goes where the Dock shows it, a shorter turning row
         // gets the page in front made as part of the same step.
-        if (mHeldBlock != null && drop.page > 0) return DockEdit.Result.refused(BLOCK_PAGE);
+        if (blockNeedsFirstPage(mHeldBlock != null, drop.page)) return DockEdit.Result.refused(BLOCK_PAGE);
         Grown grown = grow(layouts(), drop.row, drop.page);
         if (grown.failed != null) return grown.failed;
         DockEdit.Result added = mHeldBlock != null
@@ -668,6 +679,11 @@ public final class DockEditorController {
         DockEdit.Spot at = added.spot();
         if (!added.isOk() || at == null || at.first == drop.first) return added;
         return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first);
+    }
+
+    /** The one guard for add, drop and move: a block makes its row stay on every page, so it only goes on page one. */
+    private static boolean blockNeedsFirstPage(boolean isBlock, int page) {
+        return isBlock && page > 0;
     }
 
     /** What {@link #grow} made: the layouts with the page there, or the refusal that stopped it. */
@@ -813,7 +829,7 @@ public final class DockEditorController {
         for (int row : rows) {
             int page = pageOf(row);
             // A block makes its row stay on every page, so it only goes where the Dock shows it: page one.
-            if (block && page > 0) {
+            if (blockNeedsFirstPage(block, page)) {
                 skipped = true;
                 continue;
             }
@@ -1007,8 +1023,8 @@ public final class DockEditorController {
         if (mSession == null || railed()) return false;
         DockLayouts before = mSession.current();
         String message = mSession.apply(result);
-        // Any other change to the Dock may have moved the button a replacement is for: the replacement ends.
-        if (!mReplacing && mSession.current() != before) cancelPick();
+        // The pick outlives no change of the layouts but its own write, and not a refused one either.
+        if (!(mReplacing && message == null) && (message != null || mSession.current() != before)) cancelPick();
         if (message != null) {
             // The session found the Dock changed elsewhere: what was selected may not exist now.
             if (mSession.current() != before) {
