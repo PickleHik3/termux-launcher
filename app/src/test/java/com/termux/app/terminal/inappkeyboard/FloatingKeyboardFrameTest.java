@@ -165,11 +165,22 @@ public class FloatingKeyboardFrameTest {
         assertFalse(FloatingKeyboardFrame.isOnBar(331f, 600, 44f, 8f));
     }
 
+    /** A press on the row away from the bar and the corners is nobody's: it never closes. */
+    @Test
+    public void aPressOnTheGapOfTheHandleRowNeverTaps() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        dispatch(frame, MotionEvent.ACTION_DOWN, 150f, 6f);
+        dispatch(frame, MotionEvent.ACTION_UP, 150f, 6f);
+        assertEquals(0, handleTaps);
+        assertEquals(0, handlePopups);
+    }
+
     /** An accessibility activation of the handle is its tap. */
     @Test
     public void anAccessibilityActivationOfTheHandleIsATap() {
         FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
-        assertTrue(frame.grabHandle().performClick());
+        assertTrue(frame.grabHandle().performAccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
         assertEquals(1, handleTaps);
     }
 
@@ -323,6 +334,24 @@ public class FloatingKeyboardFrameTest {
         // And a docked keyboard is the stack's again: no reference, so it is measured and reserved
         // against the content root the way it always was.
         assertNull(controller.reference());
+    }
+
+    /** The card is reused across Docked, never rebuilt; only the activity's end drops it. */
+    @Test
+    public void floatingDockedFloatingLeavesNoStaleFrameAndDestroyLetsGo() {
+        controller.onKeyboardVisibilityRequested(true);
+        controller.onKeyboardFormResolved(KeyboardForm.FLOATING);
+        FloatingKeyboardFrame first = controller.frame();
+        controller.onKeyboardFormResolved(KeyboardForm.DOCKED);
+        controller.onKeyboardFormResolved(KeyboardForm.FLOATING);
+        assertSame("one card, reused", first, controller.frame());
+        assertEquals(1, fakeHost.framesCreated);
+        assertSame(first.contentHost(), container.getParent());
+        assertEquals(0, fakeHost.framesDestroyed);
+
+        controller.onDestroy();
+        assertEquals(1, fakeHost.framesDestroyed);
+        assertNull(controller.frame());
     }
 
     @Test
@@ -745,7 +774,15 @@ public class FloatingKeyboardFrameTest {
         int hostingChanges;
         int frameMoves;
 
+        int framesCreated;
+        int framesDestroyed;
+
+        @Override public void onFloatingFrameDestroyed() {
+            framesDestroyed++;
+        }
+
         @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
+            framesCreated++;
             frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
                 com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP,
             com.termux.app.controlbar.KeyboardHandle.BAR_WIDTH_DP);

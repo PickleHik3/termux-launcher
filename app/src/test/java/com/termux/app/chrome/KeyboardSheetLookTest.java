@@ -75,4 +75,13 @@ public class KeyboardSheetLookTest {
         LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
         org.junit.Assert.assertSame(card, KeyboardSheetLook.outline(card, true));
     }
+
+    @Test
+    public void theSheetDressesTheFloatingFrameNotTheKeysHost() {
+        Object keys = "keys";
+        Object frame = "frame";
+        assertEquals(frame, KeyboardSheetLook.dressTarget(keys, frame, true));
+        assertEquals(keys, KeyboardSheetLook.dressTarget(keys, frame, false));
+        assertEquals("no frame yet, the keys", keys, KeyboardSheetLook.dressTarget(keys, null, true));
+    }
 }

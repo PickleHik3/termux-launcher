@@ -9390,7 +9390,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.KeyboardSheetLook#outline}.
      */
     private void onKeyboardSheetFraction(float drawerFraction, float progress) {
-        View host = findViewById(R.id.inapp_keyboard_view_host);
+        View keysHost = findViewById(R.id.inapp_keyboard_view_host);
+        // A Floating keyboard's glass is on its card frame; the sheet dresses that, and the keys'
+        // host inside it stays bare.
+        View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(keysHost,
+            mFloatingKeyboardFrame, isKeyboardFloating());
         float f = host == null ? 0f : com.termux.app.chrome.KeyboardSheetLook.glassFraction(
             isInAppKeyboardShown(), drawerFraction);
         if (f <= 0f && !mKeyboardSheet.engaged() && mKeyboardSheet.sheet() == null) return;
@@ -9403,6 +9407,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
             host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+            if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
+                keysHost.setBackground(null);
             // The card's top moves to the keyboard's own while it wears the sheet, and back.
             if (host.getOutlineProvider() == mKeyboardOutline
                 && mKeyboardOutline.setClip(keyboardOutlineClip(host)))
@@ -18588,6 +18594,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.setInAppKeyboardFloatingWidthScale(widthScale);
             mPreferences.setInAppKeyboardFloatingHeightScale(heightScale);
             mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+            // The card's size changed, so the band its legends are judged on did too.
+            mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
+        }
+
+        @Override public void onFloatingFrameDestroyed() {
+            mFloatingKeyboardFrame = null;
+            mFloatingHandleArt = null;
+            mFloatingGlassDressed = false;
         }
     }
 

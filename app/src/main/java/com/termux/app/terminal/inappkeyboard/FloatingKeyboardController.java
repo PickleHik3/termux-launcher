@@ -65,6 +65,9 @@ public final class FloatingKeyboardController {
         /** The frame was built: the host dresses its handle ({@link FloatingKeyboardFrame#setHandleArt}). */
         default void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) { }
 
+        /** The frame was dropped with the activity: the host lets go of what it kept of it. */
+        default void onFloatingFrameDestroyed() { }
+
         /** A tap on the card's handle: the keyboard goes away, as the docked handle's tap does. */
         default void onFloatingHandleTap() { }
 
@@ -142,6 +145,7 @@ public final class FloatingKeyboardController {
             mFloating = false;
             hostInDock();
         }
+        if (mFrame != null) mHost.onFloatingFrameDestroyed();
         mFrame = null;
     }
 

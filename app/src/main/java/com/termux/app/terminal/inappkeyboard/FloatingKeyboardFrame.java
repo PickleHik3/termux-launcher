@@ -197,6 +197,8 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         setClipToPadding(false);
         // The solid card stands until the host dresses the keyboard's glass over it.
         setBackgroundResource(R.drawable.floating_keyboard_card);
+        // No elevation, deliberately: glass under a shadow looks muddy. The developer judges the
+        // flat card on the phone.
         // The card clips to its corner whatever it wears; glass has no outline of its own.
         final float radius = getResources().getDimension(R.dimen.floating_keyboard_card_radius);
         setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -231,10 +233,26 @@ public final class FloatingKeyboardFrame extends LinearLayout {
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mHandle.setOnTouchListener((view, event) -> onHandleTouch(event));
-        // An accessibility activation (TalkBack) is a click, not a touch: it puts the keyboard away.
-        mHandle.setOnClickListener(view -> {
-            HandleListener listener = mHandleListener;
-            if (listener != null) listener.onHandleTap();
+        // An accessibility activation (TalkBack) is the handle's tap. It is not a click listener:
+        // View.onTouchEvent would perform that for a finger that lands on the row beside the bar.
+        mHandle.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                    @NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+                    .ACTION_CLICK);
+            }
+
+            @Override
+            public boolean performAccessibilityAction(@NonNull View host, int action,
+                    @Nullable android.os.Bundle args) {
+                if (action != android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                    return super.performAccessibilityAction(host, action, args);
+                HandleListener listener = mHandleListener;
+                if (listener != null) listener.onHandleTap();
+                return true;
+            }
         });
     }
 
@@ -244,6 +262,10 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         mTimer.removeCallbacks(mLongPressDue);
         mLongPress.cancel();
         mOnBar = false;
+        mBarMoved = false;
+        mMove.end();
+        mHeldCorner = CornerZones.NONE;
+        mHandleBar.setHeld(false);
         super.onDetachedFromWindow();
     }
 
