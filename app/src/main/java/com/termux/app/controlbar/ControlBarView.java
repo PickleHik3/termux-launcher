@@ -522,6 +522,11 @@ public final class ControlBarView extends View {
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
     /** The folded windows' tabs in the Workspace's row while the keyboard is up (#487). */
     @NonNull private final FoldTabDrawer mFoldTabs;
+    /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail keeps them inline. */
+    @NonNull private final FoldTabRowView mFoldRow;
+    @Nullable private Runnable mFoldRowListener;
+    @Nullable private Runnable mFoldPillsMoved;
+    private int mFoldRowPx;
     /** The first window whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
     private int mPipFirst;
     @NonNull private final RectF mWorkspaceRight = new RectF();
@@ -732,6 +737,19 @@ public final class ControlBarView extends View {
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldTabs = new FoldTabDrawer(this, mKit, mKindIcons, mTools);
+        mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
+            @Override public void onTab(long windowId) {
+                if (mEditTap != null) mEditTap.run();
+                else mListener.onFoldTab(windowId);
+            }
+
+            @Override public void onMore() {
+                if (mEditTap != null) mEditTap.run();
+                else if (mListEnabled) mListener.onListHeldOpen();
+            }
+        }, () -> {
+            if (mFoldPillsMoved != null) mFoldPillsMoved.run();
+        });
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
@@ -805,6 +823,7 @@ public final class ControlBarView extends View {
         if (placeChanged) retargetMorph(true);
         place();
         invalidate();
+        syncFoldRow();
     }
 
     @Nullable
@@ -860,6 +879,67 @@ public final class ControlBarView extends View {
         retargetMorph(true);
         place();
         invalidate();
+        syncFoldRow();
+    }
+
+    /** The floating pills' row, added to the pages host above the bar. */
+    @NonNull
+    FoldTabRowView foldRow() {
+        return mFoldRow;
+    }
+
+    /** What the pills' row takes above the bar, px: 0 when none float (Home, a rail, no folded tabs). */
+    int foldRowPx() {
+        return mFoldRowPx;
+    }
+
+    /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
+    void setFoldRowListener(@Nullable Runnable listener) {
+        mFoldRowListener = listener;
+    }
+
+    /** Runs when a pill took a new size: its glass is cut for it again. */
+    void setFoldPillsListener(@Nullable Runnable listener) {
+        mFoldPillsMoved = listener;
+    }
+
+    /** Whether the folded tabs float above the bar now: a Workspace's row, shown. */
+    private boolean foldFloats() {
+        return mRows != null && mRows.folded() && !mKit.form.isRail() && getVisibility() == VISIBLE;
+    }
+
+    /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
+    private void syncFoldRow() {
+        if (mFoldRow == null) return;
+        boolean on = foldFloats();
+        float height = FoldTabRow.heightPx(dp(TOOL_DP));
+        float gap = dp(FoldTabRow.GAP_DP);
+        mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
+            height, gap);
+        int visibility = on ? VISIBLE : GONE;
+        if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+        android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
+        if (on && params != null && params.height != Math.round(height)) {
+            params.height = Math.round(height);
+            mFoldRow.setLayoutParams(params);
+        }
+        int room = on ? Math.round(FoldTabRow.roomPx(height, gap)) : 0;
+        if (room == mFoldRowPx) return;
+        mFoldRowPx = room;
+        if (mFoldRowListener != null) mFoldRowListener.run();
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        syncFoldRow();
+    }
+
+    /** The pills ride with the bar. */
+    @Override
+    public void setTranslationY(float translationY) {
+        super.setTranslationY(translationY);
+        if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
     }
 
     /** The form the bar is laid out in (its room), as the layout set it. */
@@ -2490,7 +2570,7 @@ public final class ControlBarView extends View {
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
     private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        if (rows.folded()) {
+        if (rows.folded() && mKit.form.isRail()) {
             mFoldTabs.draw(canvas);
             return;
         }
@@ -3015,7 +3095,7 @@ public final class ControlBarView extends View {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             // Home's badge has no menu: its hold is the bar's, Overview.
-            if (badgeHoldable() && (mRows == null || !mRows.folded())) mListener.onPlaceHeld();
+            if (badgeHoldable() && (mRows == null || !(mRows.folded() && mKit.form.isRail()))) mListener.onPlaceHeld();
             else mListener.onBarHeld();
             return;
         }

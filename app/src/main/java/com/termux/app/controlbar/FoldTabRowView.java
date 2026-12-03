@@ -1,0 +1,155 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The folded windows' tabs as floating glass pills above the control bar ({@link FoldTabRow}).
+ * Transparent between the pills, so a touch there reaches the windows below. Each pill is a view of
+ * its own wearing the bar's glass (dressed by {@link ControlBar#restyle}, cut for its size); the
+ * row draws their content (kind glyph, label, state badge, the attention light) over the glass and
+ * a pill's tap focuses its window, "+n" opens the Workspace list. Pills are made when the tabs or
+ * the row's width change, never per frame.
+ */
+final class FoldTabRowView extends FrameLayout {
+
+    /** What a pill asks. */
+    interface Listener {
+        void onTab(long windowId);
+
+        void onMore();
+    }
+
+    @NonNull private final FoldTabDrawer mDrawer;
+    @NonNull private final Listener mListener;
+    @NonNull private final Runnable mPillsMoved;
+    @NonNull private final List<View> mPills = new ArrayList<>();
+    @NonNull private List<ControlBarFront.FoldTab> mTabs = new ArrayList<>();
+    private float mHeightPx;
+    private float mGapPx;
+    private int mPlacedWidth = -1;
+    private final float mDensity;
+    @NonNull private final Runnable mRebuild = this::rebuild;
+
+    FoldTabRowView(@NonNull Context context, @NonNull BarDrawKit kit,
+                   @NonNull java.util.Map<com.termux.app.tiling.WindowKind, Drawable> kindIcons,
+                   @NonNull ToolDrawer tools, @NonNull Listener listener, @NonNull Runnable pillsMoved) {
+        super(context);
+        mDrawer = new FoldTabDrawer(this, kit, kindIcons, tools);
+        mListener = listener;
+        mPillsMoved = pillsMoved;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        setWillNotDraw(false);
+        setClipChildren(false);
+        setVisibility(GONE);
+    }
+
+    /** The pills' views, for the bar to dress with glass. */
+    @NonNull
+    List<View> pills() {
+        return mPills;
+    }
+
+    /** The tabs to show with pills {@code heightPx} tall and {@code gapPx} apart; none hides the row. */
+    void setTabs(@NonNull List<ControlBarFront.FoldTab> tabs, float heightPx, float gapPx) {
+        boolean same = tabs.equals(mTabs) && heightPx == mHeightPx && gapPx == mGapPx;
+        mTabs = new ArrayList<>(tabs);
+        mHeightPx = heightPx;
+        mGapPx = gapPx;
+        if (same) return;
+        if (mTabs.isEmpty()) {
+            mDrawer.clear();
+            removeAllViews();
+            mPills.clear();
+            mPlacedWidth = -1;
+            return;
+        }
+        mPlacedWidth = -1;
+        removeCallbacks(mRebuild);
+        if (getWidth() > 0) rebuild();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        // Placed after this pass: a layout never asks for another from inside itself.
+        if (w != mPlacedWidth && !mTabs.isEmpty()) post(mRebuild);
+    }
+
+    private void rebuild() {
+        int width = getWidth();
+        if (width <= 0 || mTabs.isEmpty() || width == mPlacedWidth) return;
+        mPlacedWidth = width;
+        mDrawer.placeFloating(mTabs, width, mHeightPx, mGapPx);
+        int slots = mDrawer.cells.size() + (mDrawer.more.isEmpty() ? 0 : 1);
+        while (mPills.size() > slots) {
+            View gone = mPills.remove(mPills.size() - 1);
+            removeView(gone);
+        }
+        while (mPills.size() < slots) {
+            View pill = new View(getContext());
+            pill.setClickable(true);
+            pill.setBackground(plain());
+            pill.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot) post(mPillsMoved);
+            });
+            addView(pill, new LayoutParams(0, 0));
+            mPills.add(pill);
+        }
+        for (int i = 0; i < slots; i++) {
+            View pill = mPills.get(i);
+            final int index = i;
+            boolean more = index >= mDrawer.cells.size();
+            if (more) {
+                pill.setContentDescription(getContext().getResources().getQuantityString(
+                    com.termux.R.plurals.control_bar_tabs_hidden, mDrawer.hidden, mDrawer.hidden));
+                pill.setOnClickListener(v -> mListener.onMore());
+            } else {
+                pill.setContentDescription(mDrawer.spoken(getContext(), index));
+                pill.setOnClickListener(v -> mListener.onTab(mDrawer.tab(index).windowId));
+            }
+        }
+        requestLayout();
+        invalidate();
+    }
+
+    /** Glass cut for the pill's size is ready after its first layout; until then a plain tint. */
+    @NonNull
+    private Drawable plain() {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(0x66000000);
+        d.setCornerRadius(mHeightPx / 2f);
+        return d;
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        for (int i = 0; i < mPills.size(); i++) {
+            RectF cell = i < mDrawer.cells.size() ? mDrawer.cells.get(i) : mDrawer.more;
+            mPills.get(i).layout(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right),
+                Math.round(cell.bottom));
+        }
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (!mTabs.isEmpty()) mDrawer.draw(canvas);
+    }
+
+    /** The pill dressed in {@code glass}, or kept as it is when null. */
+    static void dress(@NonNull View pill, @Nullable Drawable glass) {
+        if (glass != null) pill.setBackground(glass);
+    }
+}

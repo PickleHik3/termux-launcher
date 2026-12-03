@@ -569,6 +569,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
         });
+        // The folded tabs' pills wear the bar's glass, cut for each once it has a size.
+        mView.setFoldPillsListener(() -> mHandler.post(this::restyle));
         // A touch on the raised bar keeps it up another idle time; the bar still takes it.
         mView.setOnTouchListener((v, event) -> {
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
@@ -594,6 +596,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     public View handleView() {
         return mHandle;
+    }
+
+    /** The folded tabs' floating pills (the row-form bar's), added to the pages host above the bar. */
+    @NonNull
+    public View foldRowView() {
+        return mView.foldRow();
+    }
+
+    /** What the folded tabs' pills take above the bar, px: 0 when none float. */
+    public int foldRowPx() {
+        return mView.foldRowPx();
+    }
+
+    /** Runs when {@link #foldRowPx} changed. */
+    public void setFoldRowListener(@Nullable Runnable listener) {
+        mView.setFoldRowListener(listener);
     }
 
     /** The keyboard pill, added to the pages host beside the bar. */
@@ -1146,6 +1164,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
             mView.setBackground(glass != null && mFlush
                 ? new FlushGlass(glass, Math.round(radius) + 1) : glass);
+        }
+        for (View tab : mView.foldRow().pills()) {
+            if (tab.getWidth() > 0 && tab.getHeight() > 0) {
+                FoldTabRowView.dress(tab, mHost.glass(tab.getHeight() / 2f, tab));
+            }
         }
         View pill = mHandle.pill();
         if (pill.getWidth() > 0 && pill.getHeight() > 0) {

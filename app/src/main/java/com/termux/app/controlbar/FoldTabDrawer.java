@@ -50,6 +50,8 @@ final class FoldTabDrawer {
     int hidden;
     @NonNull private int[] mNumbers = new int[8];
     private boolean mRail;
+    /** Floating pills ({@link FoldTabRow}): their glass is their own views', this draws the content. */
+    private boolean mFloating;
     private float mInsetAlong;
     private float mInsetAcross;
 
@@ -78,6 +80,7 @@ final class FoldTabDrawer {
     void place(@NonNull List<ControlBarFront.FoldTab> tabs, boolean rail, float start, float end, float acrossFrom,
                float acrossTo, float gapPx, float insetAlong, float insetAcross) {
         clear();
+        mFloating = false;
         mRail = rail;
         mInsetAlong = insetAlong;
         mInsetAcross = insetAcross;
@@ -107,6 +110,47 @@ final class FoldTabDrawer {
             FoldTabs.cell(window.shown, window.slots(), start, end, gapPx, mSpan);
             more.set(span(acrossFrom, acrossTo));
             hidden = window.hidden;
+        }
+    }
+
+    /**
+     * Places {@code tabs} as floating pills ({@link FoldTabRow}) in a row {@code rowPx} wide and
+     * {@code heightPx} tall, {@code gapPx} between two: each as long as its content, the row
+     * centred, in the row view's own coordinates. Their glass is their own views'.
+     */
+    void placeFloating(@NonNull List<ControlBarFront.FoldTab> tabs, float rowPx, float heightPx, float gapPx) {
+        clear();
+        mFloating = true;
+        mRail = false;
+        mCorner = heightPx / 2f;
+        noteStates(tabs);
+        float density = mKit.density;
+        int count = tabs.size();
+        if (mNumbers.length < count) mNumbers = new int[count];
+        float[] natural = new float[count];
+        float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
+        for (int i = 0; i < count; i++) {
+            ControlBarFront.FoldTab tab = tabs.get(i);
+            mNumbers[i] = tab.number;
+            String label = FoldTabs.label(tab.number, tab.name, Float.MAX_VALUE, mKit.text::measureText);
+            natural[i] = fixed + (label == null ? 0f : FoldTabs.LABEL_GAP_DP * density + mKit.text.measureText(label))
+                + (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+        }
+        FoldTabRow.Layout layout = FoldTabRow.layout(natural, count, FoldTabs.anchor(mNumbers, count), rowPx, gapPx,
+            FoldTabs.MIN_TAB_DP * density, FoldTabRow.MAX_DP * density);
+        for (int i = 0; i < layout.shown; i++) {
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+            RectF cell = new RectF(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
+            cells.add(cell);
+            mTabs.add(tab);
+            float room = cell.width() - fixed - FoldTabs.LABEL_GAP_DP * density
+                - (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+            mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
+        }
+        if (layout.hidden > 0) {
+            int i = layout.shown;
+            more.set(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
+            hidden = layout.hidden;
         }
     }
 
@@ -200,7 +244,9 @@ final class FoldTabDrawer {
         for (int i = 0; i < cells.size(); i++) {
             RectF cell = cells.get(i);
             float corner = mCorner;
-            mKit.capsule.draw(canvas, cell, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            if (!mFloating) {
+                mKit.capsule.draw(canvas, cell, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            }
             ControlBarFront.FoldTab tab = mTabs.get(i);
             drawAttention(canvas, tab, cell, corner, density);
             String label = mLabels.get(i);
@@ -229,7 +275,7 @@ final class FoldTabDrawer {
         }
         if (!more.isEmpty()) {
             float corner = mCorner;
-            mKit.capsule.draw(canvas, more, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            if (!mFloating) mKit.capsule.draw(canvas, more, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
             String label = moreLabel(hidden);
             text.setColor(mKit.ink);
             text.getFontMetrics(mMetrics);

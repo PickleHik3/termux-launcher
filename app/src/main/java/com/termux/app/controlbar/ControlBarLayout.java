@@ -157,6 +157,8 @@ public final class ControlBarLayout {
     private float mRideTyPx;
     /** How far edit mode lifts the bar above its strip, px; 0 at rest. */
     private int mEditLiftPx;
+    /** What the folded tabs' pills take above the row-form bar ({@link FoldTabRow}); the windows end above it. */
+    private int mFoldRowPx;
 
     /**
      * @param host the pages host (a RelativeLayout) the bar, the stack and the Workspaces stand in
@@ -170,6 +172,7 @@ public final class ControlBarLayout {
         mStack = stack;
         mWorkspaces = workspaces;
         mLauncher = launcher;
+        mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
@@ -286,6 +289,30 @@ public final class ControlBarLayout {
         if (params.bottomMargin == bottom) return;
         params.bottomMargin = bottom;
         handle.setLayoutParams(params);
+    }
+
+    /**
+     * The folded tabs' pills above the bar took {@code px} (0 for none): the Workspaces end above
+     * them, so a window's last line is not under a pill. Laid out only when it changed.
+     */
+    public void setFoldRow(int px) {
+        int room = Math.max(0, px);
+        if (room == mFoldRowPx) return;
+        mFoldRowPx = room;
+        syncWorkspaces(mBar.form());
+    }
+
+    /** The pills' row: over the bar, as wide as the bar, the bar's gap between. */
+    @NonNull
+    public RelativeLayout.LayoutParams foldRowParams() {
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        int bar = mBar.view().getId();
+        params.addRule(RelativeLayout.ABOVE, bar);
+        params.addRule(RelativeLayout.ALIGN_LEFT, bar);
+        params.addRule(RelativeLayout.ALIGN_RIGHT, bar);
+        params.bottomMargin = px(FoldTabRow.GAP_DP);
+        return params;
     }
 
     /** Asks for {@link #sync} after this frame, once. */
@@ -602,7 +629,7 @@ public final class ControlBarLayout {
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? stoodOnPx() : 0, mEditLiftPx);
+            standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
             && rules[RelativeLayout.RIGHT_OF] == rightOf
