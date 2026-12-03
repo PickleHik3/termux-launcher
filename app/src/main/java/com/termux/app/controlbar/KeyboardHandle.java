@@ -145,8 +145,10 @@ public final class KeyboardHandle {
     }
 
     /**
-     * The peek card's foot above the screen's bottom: on Android's navigation
-     * ({@code keptBottomPx}) and never inside its home gesture ({@code gestureBottomPx}).
+     * The peek card's band's foot above the screen's bottom: on Android's navigation
+     * ({@code keptBottomPx}) and never inside its home gesture ({@code gestureBottomPx}). The card's
+     * glass runs on below it to the screen's edge ({@link #peekCardHeightPx}); its handle and touch
+     * stay above it.
      */
     public static int peekBottomPx(int keptBottomPx, int gestureBottomPx) {
         return Math.max(Math.max(0, keptBottomPx), Math.max(0, gestureBottomPx));
@@ -207,6 +209,68 @@ public final class KeyboardHandle {
         float over = keyboardTopAbovePx - Math.max(0, peekBottomPx);
         if (over <= 0f) return 0;
         return Math.round(Math.min(over, Math.max(0, bandPx)));
+    }
+
+    /**
+     * The peek card's height, laid out from the screen's bottom edge: it runs down under Android's
+     * navigation (the gesture pill or the button bar) so it reads as a card peeking from the edge,
+     * not a pill floating over it. Its top is {@link #peekTopPx} (the bar's floor, unchanged); the
+     * part under {@link #peekBottomPx} is its foot, which only wears the glass: the handle and the
+     * touch stay in the band above it.
+     */
+    public static int peekCardHeightPx(int keptBottomPx, int gestureBottomPx, int bandPx) {
+        return peekTopPx(keptBottomPx, gestureBottomPx, bandPx);
+    }
+
+    /**
+     * The peek card's top-corner radius, px: {@code radiusPx} fitted to its band as it was before
+     * the card ran on under the navigation, so the foot below never rounds the top any further.
+     */
+    public static float peekTopRadiusPx(float radiusPx, int cardHeightPx, float bandPx) {
+        return Math.max(0f, Math.min(radiusPx, Math.min(cardHeightPx, bandPx) / 2f));
+    }
+
+    /**
+     * How much of the card's foot draws on this frame, px up from the screen's bottom: the rows
+     * under the keyboard's drawn bottom ({@code keyboardBottomAbovePx}), where the keyboard draws
+     * no glass of its own. With no keyboard drawn ({@code keyboardTopAbovePx} not above its bottom,
+     * or negative for none) the whole foot ({@code peekBottomPx}). A keyboard that wears the band
+     * under the pill as its own foot reveals it from the inset line down as it rises
+     * ({@code BottomInsets#keyboardTravelHiddenPx}): the card's foot yields to it row by row and
+     * is gone once the keyboard reaches the edge, so no row carries the glass twice and none under
+     * the pill is left bare. A keyboard that never reaches the edge (a capsule) leaves the foot
+     * whole until it stands up at rest. 0 while the card does not ride ({@code rides}).
+     */
+    public static int peekFootDrawnPx(boolean rides, float keyboardTopAbovePx,
+                                      float keyboardBottomAbovePx, int peekBottomPx) {
+        if (!rides) return 0;
+        int foot = Math.max(0, peekBottomPx);
+        if (!keyboardDrawn(keyboardTopAbovePx, keyboardBottomAbovePx)) return foot;
+        return Math.round(Math.max(0f, Math.min(foot, keyboardBottomAbovePx)));
+    }
+
+    /**
+     * Where the card's band starts drawing on this frame, px up from the screen's bottom: the card
+     * draws its rows from here to its top ({@link #peekTopPx}). While the card owns the strip
+     * ({@code peekOwns}) that is the keyboard's drawn top, held to the card's foot line
+     * ({@code peekBottomPx}) and not below its drawn foot ({@code footDrawnPx}): between the foot
+     * and the band the keyboard draws its own glass, cut at the foot line ({@link #glassCutPx}).
+     * With no keyboard drawn the band meets the foot, so the card is whole. Where the card does not
+     * own the strip its band draws nothing ({@code peekTopPx}): the keyboard's grip has it.
+     */
+    public static int peekBandFromPx(boolean peekOwns, float keyboardTopAbovePx,
+                                     float keyboardBottomAbovePx, int footDrawnPx,
+                                     int peekBottomPx, int peekTopPx) {
+        if (!peekOwns) return Math.max(0, peekTopPx);
+        int foot = Math.max(0, footDrawnPx);
+        if (!keyboardDrawn(keyboardTopAbovePx, keyboardBottomAbovePx)) return foot;
+        int line = Math.max(0, peekBottomPx);
+        return Math.round(Math.max(foot, Math.min(line, keyboardTopAbovePx)));
+    }
+
+    /** Whether the keyboard draws any glass above the screen's bottom on this frame. */
+    private static boolean keyboardDrawn(float topAbovePx, float bottomAbovePx) {
+        return topAbovePx > 0f && topAbovePx > Math.max(0f, bottomAbovePx);
     }
 
     /** The keyboard's glass and its handle own the strip: the handle stands and the card does not own it. */

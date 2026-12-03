@@ -59,8 +59,8 @@ public final class TerminalCommandPalette {
 
     /** Installed apps shown before the user narrows the list. */
     static final int APP_ROWS_UNFILTERED = 8;
-    /** Upper bound on ranked app matches for a query, so the list stays scannable. */
-    static final int APP_ROWS_FILTERED = 20;
+    /** Upper bound on the ranked rows (apps, actions, sessions, contacts) a query shows. */
+    static final int SEARCH_ROWS = 20;
     /** Minimum fuzzy score for an app row, matching the suggestion bar. */
 
     /** Display-only grouping key for live sessions; not a registry category. */

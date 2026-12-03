@@ -547,6 +547,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private int mPeekWornHeight;
     /** The keyboard's glass top the card stands for while it owns the strip, px ({@link KeyboardHandle#glassCutPx}). */
     private int mPeekGlassCutPx;
+    /** How much of the card's foot draws on this frame, px up from the screen's edge ({@link KeyboardHandle#peekFootDrawnPx}). */
+    private int mPeekFootDrawnPx;
     /** The handle in the keyboard's own glass, paired with the card: one press, one cut. */
     @Nullable private KeyboardGrip mGrip;
     @Nullable private FullScreenHost mFullScreenHost;
@@ -696,38 +698,56 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * The stack's ride for the peek card: drawn while it owns the strip ({@code owns}), its glass
-     * kept while the keyboard is down or moving ({@code rides}), {@code tyPx} up from its rest on
-     * the keyboard's top, and the keyboard's glass top {@code glassCutPx} not drawn under it.
-     * Visibility between VISIBLE and INVISIBLE, a translation and a clip only: nothing is laid out
-     * per frame, and the card's glass entry changes only when the keyboard comes to rest up or
-     * leaves it.
+     * The stack's ride for the peek card: its band drawn while it owns the strip ({@code owns}),
+     * its glass kept while the keyboard is down or moving ({@code rides}), {@code tyPx} up from its
+     * rest on the keyboard's top while it owns, the keyboard's glass top {@code glassCutPx} not
+     * drawn under it, and which of its rows draw ({@code footDrawnPx} up from the screen's edge,
+     * then from {@code bandFromPx} to its top: {@link KeyboardHandle#peekFootDrawnPx},
+     * {@link KeyboardHandle#peekBandFromPx}). Visibility between VISIBLE and INVISIBLE, a
+     * translation and a clip only: nothing is laid out per frame, and the card's glass entry
+     * changes only when the keyboard comes to rest up or leaves it.
      */
-    public void ridePeek(boolean owns, boolean rides, float tyPx, int glassCutPx) {
+    public void ridePeek(boolean owns, boolean rides, float tyPx, int glassCutPx, int footDrawnPx,
+                         int bandFromPx) {
         boolean changed = mPeekOwns != owns;
         mPeekOwns = owns;
         mPeekRides = rides;
         mPeekGlassCutPx = owns ? Math.max(0, glassCutPx) : 0;
+        mPeekFootDrawnPx = Math.max(0, footDrawnPx);
+        mKeyboardPeek.setDrawnRows(mPeekFootDrawnPx, Math.max(0, bandFromPx), owns);
         syncPeek();
         // The keyboard's grip is the strip's other owner: it follows at once.
         if (changed) mHost.keyboardHandle().shownChanged();
-        if (mKeyboardPeek.getTranslationY() != tyPx) {
-            mKeyboardPeek.setTranslationY(tyPx);
+        // The foot stands on the screen's edge: only a card that owns the strip rides.
+        float ty = owns ? tyPx : 0f;
+        if (mKeyboardPeek.getTranslationY() != ty) {
+            mKeyboardPeek.setTranslationY(ty);
             // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
             mKeyboardPeek.invalidate();
         }
     }
 
     /**
-     * The peek card's visibility: GONE where no handle stands, else whether it owns the strip. Its
-     * glass is worn before it shows and let go once it cannot show on any frame of the ride; the
-     * keyboard's glass cut follows on the same frame.
+     * The peek card's foot, laid out: {@code footPx} of it, up from the screen's edge, under
+     * Android's navigation ({@link KeyboardHandle#peekBottomPx}), and its band {@code bandPx} above
+     * that. Read at a layout, never per frame.
+     */
+    public void setKeyboardPeekFoot(int footPx, int bandPx) {
+        mKeyboardPeek.setFoot(footPx, bandPx);
+    }
+
+    /**
+     * The peek card's visibility: GONE where no handle stands, else whether it draws any row (its
+     * band while it owns the strip, its foot under the keyboard's drawn bottom). Its glass is worn
+     * before it shows and let go once it cannot show on any frame of the ride; the keyboard's
+     * glass cut follows on the same frame.
      */
     private void syncPeek() {
         boolean handle = keyboardHandleShown();
         syncPeekGlass(handle && mPeekRides);
         syncGlassCut();
-        int peek = !handle ? View.GONE : mPeekOwns ? View.VISIBLE : View.INVISIBLE;
+        boolean draws = mPeekOwns || (mPeekRides && mPeekFootDrawnPx > 0);
+        int peek = !handle ? View.GONE : draws ? View.VISIBLE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
         if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         mKeyboardPeek.setVisibility(peek);
