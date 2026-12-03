@@ -74,7 +74,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         void bindFace(@NonNull FaceDirector director);
 
         void showHeaderMark(boolean shown);
+
+        /** The page's screen changed: the composer dresses for it. */
+        void setScreen(@NonNull Screen screen);
     }
+
+    /** Which of the page's three screens shows: Idle, Composing (empty thread, typing or dictating) or a conversation. */
+    enum Screen { IDLE, COMPOSING, CONVERSATION }
 
     /** A clock for a host with no frame pipeline: the face never moves. */
     private static final FaceClock INERT_CLOCK = new FaceClock() {
@@ -88,6 +94,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private final FaceDirector director;
     private final FaceViews faceViews;
     private boolean dictating;
+    private boolean threadEmpty = true;
+    private long unsureRowId;
+    @Nullable private Screen screen;
     private boolean fieldFocused;
     private long reactedErrorId = -1L;
     private boolean errorSeeded;
@@ -336,6 +345,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         rc.generatingId = generating;
         rc.liveText = generating == 0L ? null : engine.liveText(generating);
         rc.sending = sending;
+        rc.unsureRowId = unsureRowId;
         AssistantCards cards = AssistantCards.shared();
         cards.adopt(messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
@@ -349,9 +359,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
+        threadEmpty = rows.isEmpty();
+        updateScreen();
         if (follow) chatView.thread().post(chatView::scrollToEnd);
         else chatView.updateJump();
-        chatView.setTitle(chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(engine.isGenerating());
         updateChip();
@@ -392,6 +403,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         AssistantModelStatus.Snapshot snap = snapshot;
         AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
         applyFace(kind, dictating, phase);
+        boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
+            || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        chatView.setOnDevice(onPhone);
+        updateScreen();
     }
 
     /** The director's state and attention for what the assistant is doing (tests feed it directly). */
@@ -404,6 +419,25 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             toward ? FaceStateMapper.FIELD_ATTENTION_Y : 0);
     }
 
+    /** The screen from the thread and the composer; the header, hero, title and composer follow it, each only on a change. */
+    private void updateScreen() {
+        Screen next = !threadEmpty ? Screen.CONVERSATION
+            : fieldFocused || dictating ? Screen.COMPOSING : Screen.IDLE;
+        if (next == screen) {
+            setTitleFor(next);
+            return;
+        }
+        screen = next;
+        faceViews.showHeaderMark(next == Screen.COMPOSING);
+        faceViews.setScreen(next);
+        setTitleFor(next);
+    }
+
+    private void setTitleFor(@NonNull Screen s) {
+        chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
+            : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
+    }
+
     /** A new error reads UNSURE once; what the chat already held on opening does not. */
     private void noteErrorForFace() {
         AssistantMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
@@ -413,7 +447,16 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             reactedErrorId = errorId;
             return;
         }
-        if (errorId > 0 && errorId != reactedErrorId) director.react(FaceDirector.Reaction.UNSURE);
+        if (errorId > 0 && errorId != reactedErrorId) {
+            director.react(FaceDirector.Reaction.UNSURE);
+            // The status row keeps the mini through the reaction, then goes (05).
+            unsureRowId = errorId;
+            main.postDelayed(() -> {
+                if (unsureRowId != errorId) return;
+                unsureRowId = 0L;
+                if (shown) render();
+            }, FaceStateMapper.Reaction.UNSURE.durationMs);
+        }
         reactedErrorId = errorId;
     }
 
@@ -1044,7 +1087,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     @Override
     public void onFieldFocused(boolean focused) {
         fieldFocused = focused;
-        faceViews.showHeaderMark(focused);
+        updateScreen();
         updateFace();
         typingFocusChanged(focused);
     }

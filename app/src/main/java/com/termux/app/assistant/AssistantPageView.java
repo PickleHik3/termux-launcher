@@ -91,11 +91,14 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        // The chat's face hooks join here once the chat view carries them (S6).
         controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
             new AssistantPageController.FaceViews() {
-                @Override public void bindFace(@NonNull com.termux.app.assistant.face.FaceDirector director) { }
-                @Override public void showHeaderMark(boolean shown) { }
+                @Override public void bindFace(@NonNull com.termux.app.assistant.face.FaceDirector director) {
+                    chat.bindFace(director);
+                }
+                @Override public void showHeaderMark(boolean shown) { chat.showHeaderMark(shown); }
+                // The composer's per-screen dress joins here when AssistantComposer.setScreen merges.
+                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) { }
             }, faceClock != null ? faceClock : host.frames() == null ? null
                 : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
         holder[0] = controller;
@@ -266,6 +269,10 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     @NonNull
     public com.termux.app.assistant.face.FaceDirector faceDirector() {
         return controller.faceDirector();
+    }
+
+    @NonNull AssistantChatView chatForTest() {
+        return chat;
     }
 
     @NonNull AssistantPageController controllerForTest() {

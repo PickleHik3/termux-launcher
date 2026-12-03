@@ -108,4 +108,53 @@ public class AssistantPageFaceTest {
         c.applyFace(Kind.READY, false, RequestPhase.ERROR);
         assertEquals(FaceState.READY, d.state());
     }
+
+    private static boolean hasText(View v, String text) {
+        if (v instanceof android.widget.TextView && v.getVisibility() == View.VISIBLE
+            && text.contentEquals(((android.widget.TextView) v).getText())) return true;
+        if (!(v instanceof ViewGroup)) return false;
+        ViewGroup g = (ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), text)) return true;
+        return false;
+    }
+
+    private static void layout(View view) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 1080, 1800);
+    }
+
+    @Test public void heroInIdleMiniInComposingNeitherInAConversationAndTheTitleFollows() {
+        AssistantPageView view = page();
+        AssistantChatView chat = view.chatForTest();
+        AssistantPageController c = view.controllerForTest();
+        c.onFieldFocused(false);
+        layout(view);
+        assertTrue("idle shows the hero", chat.isHeroShown());
+        assertTrue("idle shows no header mini", !chat.isHeaderMarkShown());
+        assertTrue(hasText(chat, "Assistant"));
+        c.onFieldFocused(true);
+        layout(view);
+        assertTrue("composing shows the header mini", chat.isHeaderMarkShown());
+        assertTrue("composing hides the hero", !chat.isHeroShown());
+        assertTrue(hasText(chat, "Assistant"));
+        c.onFieldFocused(false);
+        layout(view);
+        assertTrue(chat.isHeroShown());
+    }
+
+    @Test public void theErrorStatusRowStaysOnlyWhileItsReactionPlays() {
+        java.util.List<AssistantMessage> messages = java.util.Arrays.asList(
+            new AssistantMessage(1, 1, AssistantMessage.ROLE_USER, "q", AssistantMessage.STATE_COMPLETE, null, 1),
+            new AssistantMessage(2, 1, AssistantMessage.ROLE_ASSISTANT, "", AssistantMessage.STATE_ERROR,
+                AssistantMessage.ERROR_TIMEOUT, 2));
+        AssistantRows.Context held = new AssistantRows.Context();
+        held.unsureRowId = 2;
+        java.util.List<AssistantRows.Row> with = AssistantRows.build(messages, -1, held);
+        assertEquals(AssistantRows.Type.WORKING, with.get(1).type);
+        assertEquals(AssistantRows.Type.ERROR, with.get(2).type);
+        java.util.List<AssistantRows.Row> without = AssistantRows.build(messages, -1, new AssistantRows.Context());
+        assertEquals(2, without.size());
+        assertEquals(AssistantRows.Type.ERROR, without.get(1).type);
+    }
 }
