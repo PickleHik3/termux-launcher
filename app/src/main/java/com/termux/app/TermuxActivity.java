@@ -21391,11 +21391,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int pageWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
         int room = mCrossingController.travelRestReservationPx(roomPlaceOf(kind));
-        int inset = com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         // A rail stands beside the pages, not under them (the wall's side inset, #427).
-        if (mControlBar == null || mControlBar.form().isRail()) return inset;
-        return com.termux.app.controlbar.ControlBarPlacement.pageInsetPx(inset, controlBarTopInsetPx(room));
+        if (mControlBar == null || mControlBar.form().isRail())
+            return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
+        return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
+            mControlBarTopOfStack);
     }
+
+    /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
+    private final com.termux.app.controlbar.ControlBarPlacement.BarTop mControlBarTopOfStack =
+        this::controlBarTopInsetPx;
 
     /** The place whose rest {@code kind}'s room is read from: a display window is the Terminal's. */
     @NonNull

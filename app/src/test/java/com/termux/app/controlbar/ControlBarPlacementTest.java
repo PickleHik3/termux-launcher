@@ -35,6 +35,27 @@ public class ControlBarPlacementTest {
     }
 
     @Test
+    public void aPageUnderTheBarEndsAboveTheBarItStandsOnWithTheKeyboardUp() {
+        // Emulator, 12-03 (420 dpi): gesture band 63, gap 21, one-row bar 200, the up keyboard's
+        // room 589 above the band. The bar stands on 589 + 63 and its top is 873 up; read on the
+        // room alone the page ended at 810, under the bar's foot.
+        int nav = 63;
+        ControlBarPlacement.BarTop bar = stack -> ControlBarPlacement.topInsetPx(nav, stack, 21, 200);
+        assertEquals(589 + 63 + 21 + 200, ControlBarPlacement.wallPageInsetPx(589, nav, bar));
+    }
+
+    @Test
+    public void aPageUnderTheBarWithTheKeyboardDownStillEndsOnTheBarsTop() {
+        // The stack under the navigation band: the bar stands on the band, as before.
+        int nav = 63;
+        ControlBarPlacement.BarTop bar = stack -> ControlBarPlacement.topInsetPx(nav, stack, 21, 315);
+        assertEquals(63 + 21 + 315, ControlBarPlacement.wallPageInsetPx(0, nav, bar));
+        // A page whose own room reaches past the bar keeps it.
+        ControlBarPlacement.BarTop low = stack -> 100;
+        assertEquals(900 + 63, ControlBarPlacement.wallPageInsetPx(900, nav, low));
+    }
+
+    @Test
     public void theBarsTopIsTheStackItsGapAndItsHeight() {
         assertEquals(48 + 12 + 96, ControlBarPlacement.topInsetPx(48, 0, 12, 96));
         assertEquals(700 + 12 + 96, ControlBarPlacement.topInsetPx(48, 700, 12, 96));
