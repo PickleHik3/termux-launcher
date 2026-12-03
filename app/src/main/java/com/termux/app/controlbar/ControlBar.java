@@ -2016,8 +2016,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- the quick reply ------------------------------------------------------------------------
 
     /**
-     * Gives the bar its quick reply ({@link QuickReply}): a slide up on the bar, not from Search or
-     * the four-arrow button, opens a card to answer the newest conversation.
+     * Gives the bar its quick reply ({@link QuickReply}): a slide up from a pinned app icon showing a
+     * notification dot opens a card to answer that app's conversation.
      */
     public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
         if (mQuickReply != null) return;
@@ -2027,14 +2027,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public boolean onQuickReplyClaims(@NonNull java.util.Set<String> dotted, @Nullable String start) {
-        return mQuickReply != null && !mQuickReply.dockPicks(dotted, start).isEmpty();
+        if (mQuickReply == null) return false;
+        java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
+        // The pressed app's own conversation leads the picks; none of it, no card.
+        return startsTheCard(picks, start);
+    }
+
+    private static boolean startsTheCard(@NonNull java.util.List<QuickReplyPicks.Conversation> picks,
+                                         @Nullable String start) {
+        return QuickReplyPicks.leadsWith(picks, start);
     }
 
     @Override
     public boolean onQuickReplyOpen(@NonNull java.util.Set<String> dotted, @Nullable String start) {
         if (mQuickReply == null) return false;
         java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
-        if (picks.isEmpty()) return false;
+        // The notifications may have changed since the claim: open only on the pressed app's own.
+        if (!startsTheCard(picks, start)) return false;
         if (mSwitcher != null) mSwitcher.close();
         boolean opened = mQuickReply.open(mView, picks);
         if (opened) sheetOpened();
