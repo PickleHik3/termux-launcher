@@ -57,18 +57,34 @@ public class LinuxTextFieldPolicyTest {
         assertEquals(Action.NONE, p.lowerDue(true));
     }
 
+    /** E23, the keyboard model (2026-12-03): what a field raised goes when its window loses focus. */
     @Test
-    public void focusMovingToAnotherWindowKeepsTheKeyboardUp() {
+    public void focusMovingToAnotherWindowLowersWhatTheFieldRaised() {
         p.focused(3, true, true, false);
+        assertEquals(Action.LOWER_SOON, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+        assertEquals(Action.LOWER, p.lowerDue(true));
+    }
+
+    @Test
+    public void focusMovingToAnotherWindowKeepsAKeyboardTheUserOpened() {
+        p.focused(3, true, true, true);
         assertEquals(Action.NONE, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
         assertEquals(Action.NONE, p.lowerDue(true));
     }
 
     @Test
-    public void focusMovingOnHandsAPhoneKeyboardsConnectionBackWithoutLoweringIt() {
-        p.focused(3, true, false, false);
-        assertEquals(Action.RELEASE_PHONE, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+    public void focusMovingStraightToAnotherWindowsFieldKeepsTheKeyboardUp() {
+        p.focused(3, true, true, false);
+        assertEquals(Action.LOWER_SOON, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+        p.focused(4, true, true, true);
         assertEquals(Action.NONE, p.lowerDue(true));
+    }
+
+    @Test
+    public void focusMovingOnLowersAPhoneKeyboardTheFieldRaised() {
+        p.focused(3, true, false, false);
+        assertEquals(Action.LOWER_SOON, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+        assertEquals(Action.LOWER_PHONE, p.lowerDue(true));
     }
 
     @Test

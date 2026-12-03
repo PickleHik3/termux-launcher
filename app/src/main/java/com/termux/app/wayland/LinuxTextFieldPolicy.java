@@ -16,9 +16,11 @@ import android.view.inputmethod.EditorInfo;
  *   <li>With the phone's keyboard already up, the window still takes its input connection
  *       ({@link Action#FOCUS_PHONE}).</li>
  *   <li>A field left lowers the keyboard only if a field raised it: one the user opened by hand
- *       stays up. The lowering waits one main-thread turn ({@link Action#LOWER_SOON}), so focus
- *       moving straight to another field keeps the keyboard up instead of dropping and raising
- *       it.</li>
+ *       stays up. Its window losing focus leaves the field too (the keyboard model, 2026-12-03:
+ *       whoever raised it lowers it). The lowering waits one main-thread turn
+ *       ({@link Action#LOWER_SOON}), so focus moving straight to another field keeps the keyboard
+ *       up instead of dropping and raising it; the host's keyboard owner has the last word, so a
+ *       keyboard the user claimed meanwhile (a terminal tap) stays.</li>
  *   <li>Typed text goes to the field as text only while the focused window has one; otherwise it
  *       stays key presses, as for X11 apps and terminals.</li>
  * </ul>
@@ -103,13 +105,13 @@ final class LinuxTextFieldPolicy {
         return phone ? Action.RAISE_PHONE : Action.RAISE;
     }
 
-    /** Why a field is left: the keyboard is the Workspace's, so only a field itself may lower it. */
+    /** Why a field is left. */
     enum Cause {
         /** The field closed or the app dropped it while its window held the keys. */
         FIELD_DEACTIVATED,
         /** The window is gone. */
         WINDOW_GONE,
-        /** Focus moved to another window (or a terminal): the keyboard stays as it is. */
+        /** Focus moved to another window (or a terminal): what the field raised goes with it. */
         WINDOW_LOST_FOCUS
     }
 
@@ -119,20 +121,14 @@ final class LinuxTextFieldPolicy {
     }
 
     /**
-     * Window {@code id}'s field was left for {@code cause}. Moving between windows never lowers
-     * the keyboard: the field is forgotten and the keyboard stays as the user has it; a phone
-     * keyboard only hands the window's input connection back.
+     * Window {@code id}'s field was left for {@code cause}, whichever: the field closing, its
+     * window losing focus or going. What a field raised goes a turn later, unless another field
+     * takes focus first; a keyboard the user opened stays. A phone keyboard nobody's field raised
+     * only hands the window's input connection back.
      */
     Action left(long id, Cause cause) {
         if (id == 0 || id != fieldId) return Action.NONE;
         fieldId = 0;
-        if (cause == Cause.WINDOW_LOST_FOCUS) {
-            lowerPending = false;
-            boolean wasPhone = phone;
-            phone = false;
-            raised = false;
-            return wasPhone ? Action.RELEASE_PHONE : Action.NONE;
-        }
         if (!raised && !phone) return Action.NONE;
         lowerPending = true;
         return Action.LOWER_SOON;
