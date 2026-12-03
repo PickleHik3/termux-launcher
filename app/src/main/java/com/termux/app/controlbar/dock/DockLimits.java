@@ -1,0 +1,336 @@
+package com.termux.app.controlbar.dock;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * What a Dock layout may be (spec "Rows, the grid and pages"): the cells and row height ranges, at
+ * most {@link #MAX_ROWS_KEYBOARD_DOWN} counted rows with the keyboard down and
+ * {@link #MAX_ROWS_TYPING} while typing (a row marked always counts in both; the A-Z strip is not
+ * counted), every item inside the cells, no two items on one cell, a pill's items touching in one
+ * row, and every button something a line can say. The editor calls {@link #check} to refuse a
+ * change; {@link #all} lists every problem. Neither throws.
+ */
+public final class DockLimits {
+
+    /** The most counted rows that show with the keyboard down. */
+    public static final int MAX_ROWS_KEYBOARD_DOWN = 4;
+    /** The most counted rows that show while typing. */
+    public static final int MAX_ROWS_TYPING = 3;
+
+    private static final int NONE = -1;
+
+    /** Why a layout is refused. */
+    public enum Reason {
+        /** No problem. */
+        NONE,
+        CELLS_OUT_OF_RANGE,
+        ROW_HEIGHT_OUT_OF_RANGE,
+        /** A row past {@link #MAX_ROWS_KEYBOARD_DOWN} shows with the keyboard down. */
+        TOO_MANY_ROWS_KEYBOARD_DOWN,
+        /** A row past {@link #MAX_ROWS_TYPING} shows while typing. */
+        TOO_MANY_ROWS_TYPING,
+        /** An item is less than one cell wide. */
+        BAD_WIDTH,
+        /** An item reaches before the first cell or past the last. */
+        ITEM_OUTSIDE_CELLS,
+        /** Two items share a cell. */
+        ITEMS_OVERLAP,
+        /** A pill's items are not touching neighbours, or one pill number is used twice apart. */
+        PILL_NOT_NEIGHBOURS,
+        /** An act that cannot be stored: an empty or multi-word key, text with a line break. */
+        BAD_ACT,
+        /** The A-Z block shares its row with another item, or sits on a later page: it is a strip alone. */
+        AZ_NOT_ALONE,
+        /** A button name that a line cannot carry. */
+        BAD_NAME,
+        /** A named button that is not the definition of its name. */
+        NAME_MISMATCH,
+        /** A button a bare word cannot say (text, a second key, a label, an unknown action) has no name. */
+        UNNAMED_BUTTON
+    }
+
+    /** The first thing wrong: a reason and where. */
+    public static final class Problem {
+        private static final Problem OK = new Problem(null, Reason.NONE, NONE, NONE, NONE, null);
+
+        @Nullable private final DockLayoutKind mLayout;
+        @NonNull private final Reason mReason;
+        private final int mRow;
+        private final int mPage;
+        private final int mItem;
+        @Nullable private final String mName;
+
+        Problem(@Nullable DockLayoutKind layout, @NonNull Reason reason, int row, int page, int item,
+                @Nullable String name) {
+            mLayout = layout;
+            mReason = reason;
+            mRow = row;
+            mPage = page;
+            mItem = item;
+            mName = name;
+        }
+
+        /** The answer for a layout with nothing wrong. */
+        @NonNull
+        public static Problem none() {
+            return OK;
+        }
+
+        public boolean isProblem() {
+            return mReason != Reason.NONE;
+        }
+
+        @NonNull
+        public Reason reason() {
+            return mReason;
+        }
+
+        /** The layout, when the check was of {@link DockLayouts}; otherwise null. */
+        @Nullable
+        public DockLayoutKind layout() {
+            return mLayout;
+        }
+
+        /** The row's index in {@link DockLayout#rows()}, or -1. */
+        public int row() {
+            return mRow;
+        }
+
+        /** The page, 0-based, or -1. */
+        public int page() {
+            return mPage;
+        }
+
+        /** The item's index on its page, or -1. */
+        public int item() {
+            return mItem;
+        }
+
+        /** The button name concerned, or null. */
+        @Nullable
+        public String name() {
+            return mName;
+        }
+
+        /** What is wrong in plain words, with no place. */
+        @NonNull
+        public String message() {
+            switch (mReason) {
+                case CELLS_OUT_OF_RANGE:
+                    return "The cells across must be from " + DockLayout.MIN_CELLS + " to " + DockLayout.MAX_CELLS + ".";
+                case ROW_HEIGHT_OUT_OF_RANGE:
+                    return "The row height must be from " + DockLayout.MIN_ROW_HEIGHT_DP + " to "
+                        + DockLayout.MAX_ROW_HEIGHT_DP + " dp.";
+                case TOO_MANY_ROWS_KEYBOARD_DOWN:
+                    return "At most " + MAX_ROWS_KEYBOARD_DOWN + " rows can show with the keyboard down.";
+                case TOO_MANY_ROWS_TYPING:
+                    return "At most " + MAX_ROWS_TYPING + " rows can show while typing.";
+                case BAD_WIDTH:
+                    return "A button or block must be at least one cell wide.";
+                case ITEM_OUTSIDE_CELLS:
+                    return "It does not fit inside the cells of the row.";
+                case ITEMS_OVERLAP:
+                    return "Two things share a cell.";
+                case PILL_NOT_NEIGHBOURS:
+                    return "Things under one pill must sit next to each other in one row.";
+                case BAD_ACT:
+                    return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
+                case AZ_NOT_ALONE:
+                    return "The A-Z strip is a row of its own, on one page.";
+                case BAD_NAME:
+                    return "A button's name uses lower case letters, digits, _ and - and is not a block's name.";
+                case NAME_MISMATCH:
+                    return "A button's name is not defined as that button.";
+                case UNNAMED_BUTTON:
+                    return "A button with typed text, a second key, a label or an action of its own needs a name.";
+                default:
+                    return "";
+            }
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Problem)) return false;
+            Problem that = (Problem) other;
+            return mLayout == that.mLayout && mReason == that.mReason && mRow == that.mRow
+                && mPage == that.mPage && mItem == that.mItem && Objects.equals(mName, that.mName);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mLayout, mReason, mRow, mPage, mItem, mName);
+        }
+
+        @Override
+        public String toString() {
+            return "Problem{" + (mLayout == null ? "" : mLayout + " ") + mReason + " row " + mRow
+                + " page " + mPage + " item " + mItem + (mName == null ? "" : " name " + mName) + "}";
+        }
+    }
+
+    private DockLimits() {}
+
+    /**
+     * The first problem of one layout, or {@link Problem#none()}. Covers what the layout holds
+     * alone: not the named buttons, which {@link #check(DockLayouts)} also checks.
+     */
+    @NonNull
+    public static Problem check(@NonNull DockLayout layout) {
+        List<Problem> problems = all(layout);
+        return problems.isEmpty() ? Problem.none() : problems.get(0);
+    }
+
+    /** The first problem of the layouts and their named buttons, or {@link Problem#none()}. */
+    @NonNull
+    public static Problem check(@NonNull DockLayouts layouts) {
+        List<Problem> problems = all(layouts);
+        return problems.isEmpty() ? Problem.none() : problems.get(0);
+    }
+
+    /** Every problem of one layout, in layout, row, page, item order. */
+    @NonNull
+    public static List<Problem> all(@NonNull DockLayout layout) {
+        List<Problem> out = new ArrayList<>();
+        collect(layout, null, out);
+        return out;
+    }
+
+    /** Every problem of the layouts that have an arrangement of their own, then of the named buttons. */
+    @NonNull
+    public static List<Problem> all(@NonNull DockLayouts layouts) {
+        List<Problem> out = new ArrayList<>();
+        Map<String, DockButton> defined = layouts.buttons();
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) continue;
+            DockLayout layout = layouts.of(kind);
+            collect(layout, kind, out);
+            checkNames(layout, kind, defined, out);
+        }
+        for (Map.Entry<String, DockButton> entry : defined.entrySet()) {
+            DockButton button = entry.getValue();
+            String name = entry.getKey();
+            if (!DockButton.isValidName(name)) {
+                out.add(new Problem(null, Reason.BAD_NAME, NONE, NONE, NONE, name));
+            } else if (!name.equals(button.name())) {
+                out.add(new Problem(null, Reason.NAME_MISMATCH, NONE, NONE, NONE, name));
+            }
+            if (!isValid(button)) out.add(new Problem(null, Reason.BAD_ACT, NONE, NONE, NONE, name));
+        }
+        return out;
+    }
+
+    private static void checkNames(@NonNull DockLayout layout, @NonNull DockLayoutKind kind,
+                                   @NonNull Map<String, DockButton> defined, @NonNull List<Problem> out) {
+        Set<String> names = defined.keySet();
+        for (int r = 0; r < layout.rows().size(); r++) {
+            List<List<DockItem>> pages = layout.rows().get(r).pages();
+            for (int p = 0; p < pages.size(); p++) {
+                List<DockItem> items = pages.get(p);
+                for (int i = 0; i < items.size(); i++) {
+                    DockButton button = items.get(i).button();
+                    if (button == null) continue;
+                    String name = button.name();
+                    if (name != null) {
+                        if (!button.equals(defined.get(name))) {
+                            out.add(new Problem(kind, Reason.NAME_MISMATCH, r, p, i, name));
+                        }
+                    } else if (isValid(button) && DockLayoutText.bareToken(button, names) == null) {
+                        out.add(new Problem(kind, Reason.UNNAMED_BUTTON, r, p, i, null));
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isValid(@NonNull DockButton button) {
+        if (!button.tap().isValid() || (button.up() != null && !button.up().isValid())) return false;
+        String label = button.label();
+        if (label != null && (label.indexOf('\n') >= 0 || label.indexOf('\r') >= 0)) return false;
+        // A named button's definition says "action <id>", where a short name would read back as its target.
+        if (button.name() != null
+            && (DockLayoutText.collidesWithShortName(button.tap())
+                || (button.up() != null && DockLayoutText.collidesWithShortName(button.up())))) {
+            return false;
+        }
+        return true;
+    }
+
+    private static void collect(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
+                                @NonNull List<Problem> out) {
+        if (layout.cells() < DockLayout.MIN_CELLS || layout.cells() > DockLayout.MAX_CELLS) {
+            out.add(new Problem(kind, Reason.CELLS_OUT_OF_RANGE, NONE, NONE, NONE, null));
+        }
+        if (layout.rowHeightDp() < DockLayout.MIN_ROW_HEIGHT_DP
+            || layout.rowHeightDp() > DockLayout.MAX_ROW_HEIGHT_DP) {
+            out.add(new Problem(kind, Reason.ROW_HEIGHT_OUT_OF_RANGE, NONE, NONE, NONE, null));
+        }
+        int down = 0;
+        int typing = 0;
+        boolean downReported = false;
+        boolean typingReported = false;
+        for (int r = 0; r < layout.rows().size(); r++) {
+            DockRow row = layout.rows().get(r);
+            if (row.holds(DockBlock.AZ) && !row.isAzStrip()) {
+                out.add(new Problem(kind, Reason.AZ_NOT_ALONE, r, NONE, NONE, null));
+            }
+            if (!row.isAzStrip()) {
+                if (row.shows(false)) down++;
+                if (row.shows(true)) typing++;
+                if (down > MAX_ROWS_KEYBOARD_DOWN && !downReported) {
+                    downReported = true;
+                    out.add(new Problem(kind, Reason.TOO_MANY_ROWS_KEYBOARD_DOWN, r, NONE, NONE, null));
+                }
+                if (typing > MAX_ROWS_TYPING && !typingReported) {
+                    typingReported = true;
+                    out.add(new Problem(kind, Reason.TOO_MANY_ROWS_TYPING, r, NONE, NONE, null));
+                }
+            }
+            for (int p = 0; p < row.pages().size(); p++) {
+                collectPage(layout.cells(), row.pages().get(p), kind, r, p, out);
+            }
+        }
+    }
+
+    /** One page: items are sorted by first cell ({@link DockRow}), so neighbours are list neighbours. */
+    private static void collectPage(int cells, @NonNull List<DockItem> items, @Nullable DockLayoutKind kind,
+                                    int row, int page, @NonNull List<Problem> out) {
+        int previousEnd = Integer.MIN_VALUE;
+        int openPill = DockItem.NO_PILL;
+        Set<Integer> closedPills = new HashSet<>();
+        for (int i = 0; i < items.size(); i++) {
+            DockItem item = items.get(i);
+            if (item.width() < 1) {
+                out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
+            } else if (item.first() < 0 || item.end() > cells) {
+                out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
+            }
+            DockButton button = item.button();
+            if (button != null) {
+                if (!isValid(button)) out.add(new Problem(kind, Reason.BAD_ACT, row, page, i, button.name()));
+                if (button.name() != null && !DockButton.isValidName(button.name())) {
+                    out.add(new Problem(kind, Reason.BAD_NAME, row, page, i, button.name()));
+                }
+            }
+            boolean touching = item.first() == previousEnd;
+            if (item.first() < previousEnd) out.add(new Problem(kind, Reason.ITEMS_OVERLAP, row, page, i, null));
+            if (item.pill() != openPill) {
+                if (openPill != DockItem.NO_PILL) closedPills.add(openPill);
+                openPill = item.pill();
+                if (openPill != DockItem.NO_PILL && closedPills.contains(openPill)) {
+                    out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
+                }
+            } else if (openPill != DockItem.NO_PILL && !touching) {
+                out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
+            }
+            previousEnd = Math.max(previousEnd, item.end());
+        }
+    }
+}
