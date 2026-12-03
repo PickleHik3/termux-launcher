@@ -799,6 +799,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The place as last told: a change of place is a change of thickness, which the layout hears. */
     private ControlBarPlacement.Place mPlaceSeen = ControlBarPlacement.Place.HOME;
     @Nullable private Runnable mAzRowListener;
+    /** {@link #azFollowsGrid} as last told, and who hears it change. */
+    private boolean mAzFollowsGridSeen;
+    @Nullable private Runnable mAzOwnerListener;
 
     /**
      * The view the letters are drawn and scrubbed in while they are a row of the bar's card: the
@@ -887,11 +890,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
-        if (mAzRow == null || !mAzRowWanted || !homeInFront()) return false;
-        // A layout on its grid carries the letters only where it holds them; an empty one none.
-        DockPlacement.Case placement = mView.placement();
-        return placement == DockPlacement.Case.UNCHANGED
-            || mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+        if (mAzRow == null || !homeInFront()) return false;
+        // The A–Z setting asks for the fixed rows' letters only; a layout on its grid carries them
+        // exactly where it shows its A–Z row, whatever the setting says; an empty one none.
+        if (!azFollowsGrid()) return mAzRowWanted;
+        return mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+    }
+
+    /**
+     * Whether Home's letters follow the Dock layout's grid rather than the A–Z setting: Home is in
+     * front and its layout is not placed on the fixed rows. The activity then joins the letters to
+     * the bar and stands the setting's own bars aside ({@link #setAzOwnerListener}).
+     */
+    public boolean azFollowsGrid() {
+        return homeInFront() && mView.placement() != DockPlacement.Case.UNCHANGED;
+    }
+
+    /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
+    public void setAzOwnerListener(@Nullable Runnable listener) {
+        mAzOwnerListener = listener;
     }
 
     /** Whether the letters' row is a row of the card now: asked, and the bar a row, not a rail. */
@@ -912,6 +929,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getVisibility() != visibility) row.setVisibility(visibility);
             float ty = mView.getTranslationY();
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
+        }
+        boolean follows = azFollowsGrid();
+        if (follows != mAzFollowsGridSeen) {
+            mAzFollowsGridSeen = follows;
+            Runnable owner = mAzOwnerListener;
+            // After this pass: the activity resolves Home's arrangement again.
+            if (owner != null) mView.post(owner);
         }
         boolean asked = azRowAsked();
         // Before the first front is read there is no place to be thick for.
