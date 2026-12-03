@@ -31,6 +31,7 @@ import org.robolectric.annotation.GraphicsMode;
 public class AssistantPageBackTest {
 
     private int lowered;
+    private boolean keyboardUp;
 
     private AssistantPageView page() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -38,6 +39,7 @@ public class AssistantPageBackTest {
         PageHost host = new PageHost() {
             @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
             @Override public boolean lowerKeyboard() { lowered++; return true; }
+            @Override public boolean keyboardUp() { return keyboardUp; }
         };
         AssistantPageView view = new AssistantPageView(activity, host);
         activity.setContentView(view, new ViewGroup.LayoutParams(1080, 1800));
@@ -79,5 +81,55 @@ public class AssistantPageBackTest {
         AssistantPageView view = page();
         assertFalse(view.onBack());
         assertEquals(0, lowered);
+    }
+
+    private void assertTyping(AssistantPageView view, EditText field) {
+        assertTrue(field.hasFocus());
+        assertEquals(AssistantPageController.Screen.COMPOSING, view.controllerForTest().screenForTest());
+        assertTrue(view.chatForTest().isHeaderMarkShown());
+        assertFalse(view.chatForTest().isHeroShown());
+    }
+
+    private void assertIdle(AssistantPageView view, EditText field) {
+        assertFalse("the field lost focus", field.hasFocus());
+        assertEquals(AssistantPageController.Screen.IDLE, view.controllerForTest().screenForTest());
+        assertFalse(view.chatForTest().isHeaderMarkShown());
+        assertTrue(view.chatForTest().isHeroShown());
+    }
+
+    @Test public void theKeyboardGoingDownThroughBackOrAloneReturnsTheIdlePageAndFocusCanComeBack() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        for (int round = 0; round < 2; round++) {
+            keyboardUp = true;
+            assertTrue(field.requestFocus());
+            view.setKeyboardRidePx(0);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            assertTyping(view, field);
+            field.setText("hello");
+            if (round == 0) {
+                // The path Back takes through the page.
+                assertTrue(view.onBack());
+            } else {
+                // The keyboard goes down on a path the page is never asked about.
+                keyboardUp = false;
+                view.setKeyboardRidePx(0);
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            }
+            keyboardUp = false;
+            assertIdle(view, field);
+            assertEquals("typed text stays", "hello", field.getText().toString());
+        }
+    }
+
+    @Test public void aLayoutBeforeTheKeyboardRisesLeavesTheFocusedFieldAlone() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        assertTrue(field.requestFocus());
+        view.setKeyboardRidePx(0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(field.hasFocus());
     }
 }

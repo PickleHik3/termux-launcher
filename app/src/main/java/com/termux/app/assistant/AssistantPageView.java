@@ -247,6 +247,24 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         int cut = Math.max(0, cutPx);
         setTravelBottomInsetPx(cut);
         chat.setFootLiftPx(cut);
+        checkKeyboard();
+    }
+
+    private final Runnable keyboardCheck = this::keyboardCheckNow;
+
+    private void keyboardCheckNow() {
+        controller.keyboardMayHaveChanged();
+    }
+
+    /** Asks, after the pass, whether the keyboard went down under a focused field; nothing is posted without one. */
+    private void checkKeyboard() {
+        if (controller != null && controller.watchesKeyboard()) post(keyboardCheck);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        checkKeyboard();
     }
 
     @Nullable private AssistantFieldKeys fieldKeys;

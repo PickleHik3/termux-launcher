@@ -51,6 +51,27 @@ public final class FaceMark {
      * same ink or the ink that reads on the accent.
      */
     public static void draw(Canvas canvas, RectF rect, float[] frame, int color, int accentColor) {
+        draw(canvas, rect, frame, color, accentColor, null);
+    }
+
+    /**
+     * Whether a dot of radius {@code r} centred at ({@code cx}, {@code cy}) lies wholly inside the
+     * stadium {@code s} (its rect, corners rounded to half its height). Pure; allocates nothing.
+     */
+    public static boolean insideStadium(float cx, float cy, float r, RectF s) {
+        float big = Math.min(s.height(), s.width()) / 2f;
+        float segLeft = s.left + big;
+        float segRight = s.right - big;
+        float nearX = Math.max(segLeft, Math.min(segRight, cx));
+        float dx = cx - nearX;
+        float dy = cy - s.centerY();
+        float reach = big - r;
+        return reach >= 0f && dx * dx + dy * dy <= reach * reach;
+    }
+
+    /** As {@link #draw(Canvas, RectF, float[], int, int)}, skipping every dot not wholly inside {@code stadium} when it is given. */
+    public static void draw(Canvas canvas, RectF rect, float[] frame, int color, int accentColor,
+                            RectF stadium) {
         float dot = Math.min(rect.width() / widthFor(1f), rect.height() / heightFor(1f));
         if (dot <= 0f) return;
         float pitch = dot * (1f + GAP_PER_DOT);
@@ -61,11 +82,14 @@ public final class FaceMark {
         int i = 0;
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++, i++) {
+                float cx = x0 + col * pitch;
+                float cy = y0 + row * pitch;
+                if (stadium != null && !insideStadium(cx, cy, radius, stadium)) continue;
                 float v = frame[i];
                 if (v < 0f) v = 0f; else if (v > 1f) v = 1f;
                 int off = Color.argb(offAlpha, Color.red(color), Color.green(color), Color.blue(color));
                 PAINT.setColor(v <= 0f ? off : blend(off, accentColor, v));
-                canvas.drawCircle(x0 + col * pitch, y0 + row * pitch, radius, PAINT);
+                canvas.drawCircle(cx, cy, radius, PAINT);
             }
         }
     }
