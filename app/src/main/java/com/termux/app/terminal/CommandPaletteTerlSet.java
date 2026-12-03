@@ -37,6 +37,8 @@ final class CommandPaletteTerlSet {
 
     /** Display-only grouping keys, not registry categories. */
     static final String CATEGORY_LEAD = "terl";
+    /** Window jump rows a typed search lists. */
+    static final int MAX_WINDOW_ROWS = 3;
     static final String CATEGORY_TERMINAL = "terl_terminal";
     static final String CATEGORY_ANDROID_APPS = "android_apps";
 
@@ -121,8 +123,13 @@ final class CommandPaletteTerlSet {
             Row row = new Row(Section.EDIT_LOOK, null);
             out.add(entryFor(context, row, hintText(context, hintOf(row, windowOpen)), shortcuts));
         }
+        int windows = 0;
         for (CommandPaletteFilter.Entry entry : ranked) {
             if (out.size() >= limit) break;
+            // Open windows are many and often alike: a search lists the first few, so they never
+            // fill the list; a query that names one still finds it.
+            if (CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
+                && ++windows > MAX_WINDOW_ROWS) continue;
             out.add(entry);
         }
         Map<String, LauncherAppEntry> byId = new java.util.HashMap<>();

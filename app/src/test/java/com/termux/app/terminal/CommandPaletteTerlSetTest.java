@@ -3,6 +3,7 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -279,5 +280,73 @@ public class CommandPaletteTerlSetTest {
             assertNotNull(target);
             return false;
         }
+    }
+
+    private static List<CommandPaletteRanking.Candidate> windowRows(String query, int count,
+                                                                    String namedAt3) {
+        final List<CommandPalettePlaceHost.Window> windows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int workspace = i % 5 + 1;
+            String title = i == 2 && namedAt3 != null ? namedAt3 : "Terminal \u00b7 Workspace " + workspace;
+            windows.add(new CommandPalettePlaceHost.Window(100 + i, title, workspace, i == 0));
+        }
+        CommandPaletteTerlHost host = new CommandPaletteTerlHost() {
+            @Override public List<CommandPalettePlaceHost.Window> windows() {
+                return windows;
+            }
+        };
+        List<CommandPaletteRanking.Candidate> out = CommandPaletteRanking.actionCandidates(
+            CommandPalettePlaceRows.rows(RuntimeEnvironment.getApplication(), host), query);
+        CommandPaletteRanking.markWindows(out);
+        return out;
+    }
+
+    @Test
+    public void manyWindowsNeverFloodASearchAndTheAppAndActionComeFirst() {
+        List<CommandPaletteRanking.Candidate> others = windowRows("ter", 18, null);
+        CommandPaletteFilter.Entry terminalAction = action("pane.terminal", "Terminal settings");
+        others.addAll(others("ter", terminalAction));
+        List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
+            false, others, NO_USAGE, NO_USAGE, 20);
+        assertEquals("Terminal", rows.get(0).title);
+        assertEquals("Terminal settings", rows.get(1).title);
+        int windows = 0;
+        java.util.Set<String> subtitles = new java.util.HashSet<>();
+        for (CommandPaletteFilter.Entry entry : rows) {
+            if (!CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)) continue;
+            windows++;
+            assertTrue(subtitles.add(entry.title));
+        }
+        assertEquals(CommandPaletteTerlSet.MAX_WINDOW_ROWS, windows);
+    }
+
+    /** Review P2: window usage never lifts a window over an app or action it ties with. */
+    @Test
+    public void windowUsageDoesNotBeatAnEqualAppOrActionAndTheFrontWindowSurvivesTheCap() {
+        List<CommandPaletteRanking.Candidate> others = windowRows("ter", 18, null);
+        CommandPaletteFilter.Entry front = others.get(0).entry;
+        java.util.Map<String, Double> rowUsage = new java.util.HashMap<>();
+        for (int i = 1; i < others.size(); i++)
+            rowUsage.put(CommandPaletteActionStats.keyFor(others.get(i).entry), 50.0);
+        CommandPaletteFilter.Entry terminalAction = action("pane.terminal", "Terminal settings");
+        others.addAll(others("ter", terminalAction));
+        List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
+            false, others, NO_USAGE, rowUsage, 20);
+        assertEquals("Terminal", rows.get(0).title);
+        assertEquals("Terminal settings", rows.get(1).title);
+        assertSame("the window in front leads the windows", front, rows.get(2));
+    }
+
+    @Test
+    public void aWorkspaceNumberFindsItsWindowAndANamedWindowItsName() {
+        List<CommandPaletteFilter.Entry> byWorkspace = found(Collections.<LauncherAppEntry>emptyList(),
+            "workspace 4", false, windowRows("workspace 4", 18, null), NO_USAGE, NO_USAGE, 20);
+        assertFalse(byWorkspace.isEmpty());
+        for (CommandPaletteFilter.Entry entry : byWorkspace)
+            assertTrue(entry.title.endsWith("Workspace 4"));
+        List<CommandPaletteFilter.Entry> byName = found(Collections.<LauncherAppEntry>emptyList(),
+            "build box", false, windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
+        assertEquals(1, byName.size());
+        assertEquals("Build box", byName.get(0).title);
     }
 }
