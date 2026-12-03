@@ -324,11 +324,23 @@ public final class KeyboardOwner {
      * arriving place's rest takes it down ({@link PageChange#PLACE}) or, wanting it up, keeps it as
      * its own ({@link PageChange#HANDOVER}: no hide and show). One raised for the arriving page
      * stays up whatever its rest says ({@link PageChange#ARRIVING}). A hand-over is committed now;
-     * the rest's hide is confirmed as any hide ({@link #hideDone}).
+     * the rest's hide is confirmed as any hide ({@link #hideDone}). One of those parked (a hardware
+     * keyboard, the drawer) for the page left is forgotten, so its return brings nothing back
+     * there; a user's, or one parked for the arriving page, is left as it is.
+     * <p>
+     * Known limit: while the wall moves, a field of the same kind that focuses on the arriving
+     * page while the left page's field still holds the keyboard keeps the left page's stamp, so
+     * the arriving field can lose its keyboard; telling them apart needs the field to report its
+     * own page.
      */
     @NonNull
     public PageChange onPageCommitted(@NonNull Object left, @NonNull Object arrived,
                                       boolean arrivingWantsKeyboard) {
+        if (!mUp && (mAway == Away.HARDWARE || mAway == Away.DRAWER) && isPageRaiser(mOwner)
+                && left.equals(mRaisedOn) && !arrived.equals(mRaisedOn)) {
+            forget();
+            return PageChange.PLACE;
+        }
         if (!heldByPageRaiser()) return PageChange.PLACE;
         if (arrived.equals(mRaisedOn)) return PageChange.ARRIVING;
         if (!left.equals(mRaisedOn) || !arrivingWantsKeyboard) return PageChange.PLACE;

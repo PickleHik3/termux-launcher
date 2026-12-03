@@ -719,6 +719,34 @@ public class KeyboardOwnerTest {
         assertEquals(Raiser.USER, wants.b.owner.owner());
     }
 
+    @Test public void aParkedRaiserOfThePageLeftIsForgottenSoTheHardwareKeyboardGoingBringsNothing() {
+        for (Event raise : PAGE_RAISERS) {
+            Wall w = new Wall();
+            w.at = AI;
+            w.b.owner.onWallSettled(AI);
+            w.b.on(raise);
+            w.b.owner.showDone(raise == Event.ENTRY_OPENED ? Raiser.ENTRY : null, false, Outcome.REFUSED_FOR_HARDWARE);
+            assertEquals(PageChange.PLACE, w.settle(AI, HOME, false));
+            assertEquals(raise.name(), Do.NOTHING, w.b.owner.on(Event.HARDWARE_KEYBOARD_GONE));
+        }
+    }
+
+    @Test public void aParkedRaiserOfTheArrivingPageStillComesBack() {
+        Wall w = new Wall();
+        w.slide();
+        w.b.owner.showDone(Raiser.FIELD, false, Outcome.REFUSED_FOR_HARDWARE);
+        w.settle(HOME, AI, false);
+        assertEquals(AI, w.b.owner.raisedOn());
+        assertEquals(Do.SHOW, w.b.owner.on(Event.HARDWARE_KEYBOARD_GONE));
+    }
+
+    @Test public void aParkedUserKeyboardIsNotForgottenByAPageChange() {
+        Wall w = new Wall();
+        w.b.owner.showDone(Raiser.USER, false, Outcome.REFUSED_FOR_HARDWARE);
+        w.settle(HOME, AI, false);
+        assertEquals(Do.SHOW, w.b.owner.on(Event.HARDWARE_KEYBOARD_GONE));
+    }
+
     @Test public void aHardwareParkMadeMidSlideIsStampedByTheSettle() {
         Wall w = new Wall();
         w.slide();
@@ -789,20 +817,21 @@ public class KeyboardOwnerTest {
         }
     }
 
-    @Test public void parkedKeyboardsKeepTheirParkThroughAPageChange() {
+    @Test public void aHomeParkSurvivesAPageChangeWhileDrawerAndHardwareParksOfThePageLeftEnd() {
         Wall drawer = new Wall();
         drawer.b.on(Event.DRAWER_SEARCH_OPENED);
         drawer.b.on(Event.DRAWER_SCROLLED);
         assertFalse(drawer.b.owner.heldByPageRaiser());
         assertEquals(PageChange.PLACE, drawer.settle(HOME, AI, true));
-        assertEquals(Away.DRAWER, drawer.b.owner.away());
-        assertEquals(Raiser.DRAWER_SEARCH, drawer.b.owner.owner());
+        // Raised for the page left: forgotten with it.
+        assertEquals(Away.NONE, drawer.b.owner.away());
+        assertNull(drawer.b.owner.owner());
         Wall hw = new Wall();
         hw.b.owner.showDone(Raiser.FIELD, false, Outcome.REFUSED_FOR_HARDWARE);
         assertEquals(HOME, hw.b.owner.raisedOn());
         assertEquals(PageChange.PLACE, hw.settle(HOME, AI, true));
-        assertEquals(Away.HARDWARE, hw.b.owner.away());
-        assertEquals(Raiser.FIELD, hw.b.owner.owner());
+        assertEquals(Away.NONE, hw.b.owner.away());
+        assertNull(hw.b.owner.owner());
         Wall home = new Wall();
         home.b.on(Event.FIELD_FOCUSED);
         home.b.on(Event.HOME_ARRIVED);
