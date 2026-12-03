@@ -532,14 +532,14 @@ public final class DockEditorController {
 
     public void undo() {
         if (mSession == null || railed()) return;
-        mEndedLabelSession = mLabelSession;
+        endLabelSession();
         String message = mSession.undo();
         afterSessionStep(message);
     }
 
     public void revert() {
         if (mSession == null || railed()) return;
-        mEndedLabelSession = mLabelSession;
+        endLabelSession();
         String message = mSession.revert();
         afterSessionStep(message);
     }
@@ -899,6 +899,7 @@ public final class DockEditorController {
     }
 
     public void closeCard() {
+        endLabelSession();
         if (mCard == null) return;
         Card was = mCard;
         mCard = null;
@@ -929,7 +930,18 @@ public final class DockEditorController {
         }
     }
 
+    /**
+     * The label being typed is done: later commits of it are dropped, and a card opened next is
+     * built from the layouts as they are (the base kept for the typing card is no longer its own).
+     */
+    private void endLabelSession() {
+        mEndedLabelSession = mLabelSession;
+        mLabelBase = null;
+        mLabelResult = null;
+    }
+
     private void closeCardQuietly() {
+        endLabelSession();
         if (mCard == null) return;
         mCard = null;
         if (mScreen != null) mScreen.closeCard();
@@ -1076,7 +1088,7 @@ public final class DockEditorController {
                          @NonNull IntUnaryOperator rowMap) {
         // Nothing is arranged on a rail, whichever gesture asked.
         if (mSession == null || railed()) return false;
-        if (mJoinKey == null) mEndedLabelSession = mLabelSession;
+        if (mJoinKey == null) endLabelSession();
         DockLayouts before = mSession.current();
         String message = mJoinKey != null ? mSession.applyJoining(result, mJoinKey) : mSession.apply(result);
         // The pick outlives no change of the layouts but its own write, and not a refused one either.
