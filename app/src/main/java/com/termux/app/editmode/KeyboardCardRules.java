@@ -68,8 +68,8 @@ public final class KeyboardCardRules {
 
     /**
      * The layout that holds the keyboard's form. There is one keyboard for every place under Terl,
-     * so its form is Home's layout's whatever page edit mode was opened from or is in front; with
-     * Terl off each layout keeps its own. {@code PlaceLayoutStore#placeKeyboardForm} reads it and
+     * so its form is Home's layout document's whatever page edit mode was opened from or is in
+     * front, and whichever layout a page wears; with Terl off each layout keeps its own. {@code PlaceLayoutStore#placeKeyboardForm} reads it and
      * {@code setPlaceKeyboardForm} writes it through here, for the card and for every consumer.
      */
     @NonNull

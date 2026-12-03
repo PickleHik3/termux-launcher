@@ -586,7 +586,22 @@ public final class PlaceLayoutStore {
      */
     public void setHomeLayout(boolean on) {
         if (mStore == null || hasHomeLayout() == on) return;
-        if (on) copyIntoHomeLayout(LayoutVariant.NORMAL);
+        if (on) {
+            // Under Terl Home's form is the one keyboard's ({@link #placeKeyboardForm}), not part
+            // of the arrangement copied: it stays what it was.
+            PlaceLayoutStore home = forVariant(LayoutVariant.HOME);
+            KeyboardForm[] kept = null;
+            if (mPreferences.isTerlDesktopEnabled()) {
+                kept = new KeyboardForm[PlaceOrientation.values().length];
+                for (PlaceOrientation orientation : PlaceOrientation.values())
+                    kept[orientation.ordinal()] = home.keyboardForm(orientation);
+            }
+            copyIntoHomeLayout(LayoutVariant.NORMAL);
+            if (kept != null) {
+                for (PlaceOrientation orientation : PlaceOrientation.values())
+                    home.setKeyboardForm(orientation, kept[orientation.ordinal()]);
+            }
+        }
         writeBoolean(homeLayoutKey(), on);
     }
 
@@ -866,10 +881,12 @@ public final class PlaceLayoutStore {
      * are linked ({@link #LINKED_KEYS}), so they are no difference.
      */
     private boolean keyboardFormsDiffer(@NonNull LayoutVariant a, @NonNull LayoutVariant b) {
+        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): under Terl
+        // every layout wears Home's, which would hide the difference the migration keeps.
         PlaceLayoutStore first = forVariant(a);
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            if (placeKeyboardForm(orientation, a) != placeKeyboardForm(orientation, b))
+            if (first.keyboardForm(orientation) != second.keyboardForm(orientation))
                 return true;
         }
         return false;
@@ -1061,9 +1078,13 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * The keyboard form {@code own} wears: under Terl the one keyboard's, held by Home's layout
-     * ({@link com.termux.app.editmode.KeyboardCardRules#formLayout}); else {@code own}'s. The one
-     * place-form reader: the layout, the editor's card and its dirty check all come here.
+     * The keyboard form {@code own} wears: under Terl the one keyboard's, which lives in Home's
+     * layout document ({@link LayoutVariant#HOME}, the same document whichever layout a page
+     * wears, {@link com.termux.app.editmode.KeyboardCardRules#formLayout}); else {@code own}'s.
+     * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
+     * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
+     * rides the editor's draft like any other: Discard and Undo put it back. The stored per-layout
+     * values stay as they were and are what Terl off wears again; Home's is the shared one.
      */
     @NonNull
     public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation,
@@ -1080,7 +1101,7 @@ public final class PlaceLayoutStore {
     @NonNull
     private LayoutVariant formVariant(@NonNull LayoutVariant own) {
         return com.termux.app.editmode.KeyboardCardRules.formLayout(
-            mPreferences.isTerlDesktopEnabled(), own, variantFor(PageKind.HOME));
+            mPreferences.isTerlDesktopEnabled(), own, LayoutVariant.HOME);
     }
 
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */
