@@ -1241,17 +1241,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         ViewGroup group = (ViewGroup) page;
         int before = group.getDescendantFocusability();
         group.setFocusableInTouchMode(true);
+        // The page holds focus only to keep it off the field: it draws no focus highlight.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) group.setDefaultFocusHighlightEnabled(false);
         group.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         group.requestFocus();
         group.setDescendantFocusability(before);
     }
 
-    /**
-     * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
-     * that never asked the page (its own key, another Back consumer) ends the typing, the focus
-     * drops and Idle shows again. Never before the keyboard was seen up with the field focused, so
-     * a layout between the focus and the keyboard's rise leaves the field alone.
-     */
     @Nullable Screen screenForTest() {
         return screen;
     }
@@ -1260,6 +1256,12 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         return fieldFocused && !dictating;
     }
 
+    /**
+     * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
+     * that never asked the page (its own key, another Back consumer) ends the typing, the focus
+     * drops and Idle shows again. Never before the keyboard was seen up with the field focused, so
+     * a layout between the focus and the keyboard's rise leaves the field alone.
+     */
     void keyboardMayHaveChanged() {
         if (!fieldFocused || dictating) return;
         if (host.keyboardUp()) {
