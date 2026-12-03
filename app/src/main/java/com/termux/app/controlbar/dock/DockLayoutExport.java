@@ -1,0 +1,52 @@
+package com.termux.app.controlbar.dock;
+
+import androidx.annotation.NonNull;
+
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * One layout as {@code terl.conf} text, for the editor's "Copy as terl.conf": the buttons the layout
+ * uses first (a file applies line by line, so a button is defined before the row that uses it), then
+ * the layout's own lines, each as {@code id = value}. Pure.
+ */
+public final class DockLayoutExport {
+
+    private DockLayoutExport() {}
+
+    /**
+     * The lines of {@code kind} in {@code layouts}, newline separated, without a trailing newline.
+     * A Linux apps that follows Terminal is the one line {@code bar.linux_apps = follow}.
+     */
+    @NonNull
+    public static String lines(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
+        Map<String, String> all = DockLayoutText.format(layouts);
+        StringBuilder text = new StringBuilder();
+        Set<String> used = new LinkedHashSet<>();
+        DockLayout layout = layouts.of(kind);
+        boolean linked = kind == DockLayoutKind.LINUX_APPS && layouts.isLinked();
+        if (!linked) {
+            for (DockRow row : layout.rows()) {
+                for (java.util.List<DockItem> page : row.pages()) {
+                    for (DockItem item : page) {
+                        if (!item.isBlock() && item.button().name() != null) used.add(item.button().name());
+                    }
+                }
+            }
+        }
+        for (String name : used) append(text, "bar.button." + name, all.get("bar.button." + name));
+        String prefix = "bar." + kind.id();
+        for (Map.Entry<String, String> entry : all.entrySet()) {
+            String id = entry.getKey();
+            if (id.equals(prefix) || id.startsWith(prefix + ".")) append(text, id, entry.getValue());
+        }
+        return text.toString();
+    }
+
+    private static void append(@NonNull StringBuilder text, @NonNull String id, String value) {
+        if (value == null) return;
+        if (text.length() > 0) text.append('\n');
+        text.append(id).append(" = ").append(value);
+    }
+}
