@@ -280,6 +280,61 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     @Test
+    public void fileRowEditAfterConcurrentFollow() {
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.linux_apps.cells = 12\n").kind);
+        assertFalse(store.current().isLinked());
+        DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
+        registry.beginFile();
+        try {
+            assertNull(registry.set("bar.linux_apps.row.2", "esc tab").refusal());
+            assertNull(second.set(second.declaration("bar.linux_apps"), "follow").refusal());
+            assertTrue(store.current().isLinked());
+            assertNull(registry.finishFile(true));
+        } finally {
+            registry.endFile();
+        }
+        // As the same row edit does on a linked layout: Linux apps gets a copy of Terminal, then the row.
+        assertFalse(store.current().isLinked());
+        assertEquals("esc tab", registry.get("bar.linux_apps.row.2"));
+        assertEquals("10", registry.get("bar.linux_apps.cells"));
+    }
+
+    @Test
+    public void explicitStartingValueWinsConcurrentEdit() {
+        String height = registry.get("bar.terminal.row_height");
+        DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
+        registry.beginFile();
+        try {
+            assertNull(registry.set("bar.terminal.row_height", height).refusal());
+            assertNull(second.set(second.declaration("bar.terminal.row_height"), "40").refusal());
+            assertEquals("40", second.get(second.declaration("bar.terminal.row_height")));
+            assertNull(registry.finishFile(true));
+        } finally {
+            registry.endFile();
+        }
+        assertEquals(height, registry.get("bar.terminal.row_height"));
+    }
+
+    @Test
+    public void copiedMaximumPageRoundTrips() {
+        int most = com.termux.app.controlbar.dock.DockLayoutExport.MOST_LINE_NUMBER;
+        StringBuilder file = new StringBuilder("bar.terminal.row.2 = esc\n");
+        for (int page = 2; page <= most; page++) {
+            file.append("bar.terminal.row.2.page.").append(page).append(" = f").append(page % 12 + 1).append('\n');
+        }
+        TerlConf.Outcome out = sync(file.toString());
+        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
+        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
+        assertEquals(most, source.rows().get(1).pages().size());
+        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
+        assertFalse(copied.contains(".page." + (most + 1)));
+        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
+        out = fresh.sync(copied);
+        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
+        assertEquals(source, fresh.store.current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
     public void fileCommitPreservesConcurrentRowEdit() {
         DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
         registry.beginFile();

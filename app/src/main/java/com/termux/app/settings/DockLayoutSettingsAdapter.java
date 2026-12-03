@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutExport;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayoutText;
@@ -21,11 +22,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -70,8 +69,10 @@ import java.util.Set;
  * last, as {@link #removed}: an export writes them as {@code default}, so the file brings back an
  * empty or shorter layout on a Dock that has more rows or pages.
  *
- * <p>A file's draft is stored line by line over the layouts as they are when it commits: an edit
- * another writer saved meanwhile survives unless the file changed the same line.
+ * <p>A file is kept as its lines, not as a copy of the layouts: when it is saved they are replayed,
+ * in file order, on the layouts as the store holds them then, under its lock. An edit another
+ * writer saved meanwhile survives unless the file states the same line, and every line the file
+ * states lands, one equal to the value it started from included.
  */
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
@@ -85,7 +86,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final String FOLLOW = "follow";
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String OWN = "own";
-    private static final int MAX_NUMBER_DIGITS = 3;
+    private static final int MAX_NUMBER_DIGITS = String.valueOf(DockLayoutExport.MOST_LINE_NUMBER).length();
     /** The most rows a layout can hold: every row counts with the keyboard down or while typing. */
     private static final int MOST_ROWS = DockLimits.MAX_ROWS_KEYBOARD_DOWN + DockLimits.MAX_ROWS_TYPING;
 
@@ -126,6 +127,20 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         }
     }
 
+    /**
+     * A settings file's Dock lines, in file order, with how they read so far. The edits are what
+     * is saved: they are replayed on the layouts as they are when the file is finished; the
+     * preview only answers reads while the file is open.
+     */
+    private static final class FileDraft {
+        @NonNull final List<Edit> edits = new ArrayList<>();
+        @NonNull final Draft preview;
+
+        FileDraft(@NonNull Draft preview) {
+            this.preview = preview;
+        }
+    }
+
     /** What a draft reads as: the layouts, or why not. */
     private static final class Read {
         @Nullable final DockLayouts layouts;
@@ -139,7 +154,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     @NonNull private final DockLayoutStore mStore;
     /** The draft of the settings file this thread is in, if any ({@link #beginFile}). */
-    @NonNull private final ThreadLocal<Draft> mFile = new ThreadLocal<>();
+    @NonNull private final ThreadLocal<FileDraft> mFile = new ThreadLocal<>();
 
     public DockLayoutSettingsAdapter(@NonNull DockLayoutStore store) {
         mStore = store;
@@ -315,8 +330,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     public String get(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null) return "";
-        Draft file = mFile.get();
-        if (file != null) return valueIn(file.lines, target, declaration.id);
+        FileDraft file = mFile.get();
+        if (file != null) return valueIn(file.preview.lines, target, declaration.id);
         return valueIn(linesOf(mStore.current()), target, declaration.id);
     }
 
@@ -349,18 +364,27 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     @Override
     public void beginFile() {
         synchronized (mStore) {
-            mFile.set(draftNow());
+            mFile.set(new FileDraft(draftNow()));
         }
     }
 
+    /**
+     * Replays the file's lines on the layouts as they are now and judges the result; with
+     * {@code save}, inside the store's update, so a change another writer saved meanwhile is the
+     * ground the lines land on and every line the file states lands.
+     */
     @Nullable
     @Override
     public SettingsRegistry.Refusal finishFile(boolean save) {
-        Draft file = mFile.get();
-        if (file == null || file.lines.equals(file.start)) return null;
+        FileDraft file = mFile.get();
+        if (file == null || file.edits.isEmpty()) return null;
+        if (save) return commit(file.edits, null);
         synchronized (mStore) {
-            if (!save) return judge(file.lines, file.start, null).refusal;
-            return commit(file, null);
+            mStore.refresh();
+            Draft draft = new Draft(linesOf(mStore.current()));
+            SettingsRegistry.Refusal refusal = replay(file.edits, draft);
+            if (refusal != null || draft.lines.equals(draft.start)) return refusal;
+            return judge(draft.lines, draft.start, null).refusal;
         }
     }
 
@@ -433,8 +457,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
      */
     @Nullable
     private SettingsRegistry.Refusal checkEdit(@NonNull String id, @NonNull Edit edit) {
-        Draft file = mFile.get();
-        if (file != null) return edit.apply(file);
+        FileDraft file = mFile.get();
+        if (file != null) return record(file, edit);
         synchronized (mStore) {
             Draft draft = draftNow();
             SettingsRegistry.Refusal refusal = edit.apply(draft);
@@ -450,21 +474,40 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     @NonNull
     private SettingsRegistry.Outcome save(@NonNull SettingDeclaration declaration, @NonNull Target target,
                                           @NonNull Edit edit) {
-        Draft file = mFile.get();
+        FileDraft file = mFile.get();
         if (file != null) {
-            String old = valueIn(file.lines, target, declaration.id);
-            SettingsRegistry.Refusal refusal = edit.apply(file);
+            String old = valueIn(file.preview.lines, target, declaration.id);
+            SettingsRegistry.Refusal refusal = record(file, edit);
             if (refusal != null) return refusal;
-            return new SettingsRegistry.Change(declaration, old, valueIn(file.lines, target, declaration.id));
+            return new SettingsRegistry.Change(declaration, old, valueIn(file.preview.lines, target, declaration.id));
         }
         synchronized (mStore) {
-            Draft draft = draftNow();
-            String old = valueIn(draft.lines, target, declaration.id);
-            SettingsRegistry.Refusal refusal = edit.apply(draft);
-            if (refusal == null) refusal = commit(draft, declaration.id);
+            mStore.refresh();
+            String old = valueIn(linesOf(mStore.current()), target, declaration.id);
+            List<Edit> one = new ArrayList<>(1);
+            one.add(edit);
+            SettingsRegistry.Refusal refusal = commit(one, declaration.id);
             if (refusal != null) return refusal;
             return new SettingsRegistry.Change(declaration, old, get(declaration));
         }
+    }
+
+    /** Adds one line to the file: on its preview now, and to the lines replayed when it is saved. */
+    @Nullable
+    private static SettingsRegistry.Refusal record(@NonNull FileDraft file, @NonNull Edit edit) {
+        SettingsRegistry.Refusal refusal = edit.apply(file.preview);
+        if (refusal == null) file.edits.add(edit);
+        return refusal;
+    }
+
+    /** {@code edits} on {@code draft} in order; the first refusal, or null. */
+    @Nullable
+    private static SettingsRegistry.Refusal replay(@NonNull List<Edit> edits, @NonNull Draft draft) {
+        for (Edit edit : edits) {
+            SettingsRegistry.Refusal refusal = edit.apply(draft);
+            if (refusal != null) return refusal;
+        }
+        return null;
     }
 
     /** A draft of the layouts as they stand. */
@@ -476,46 +519,26 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     }
 
     /**
-     * Reads {@code draft} and stores it in one update; null when stored (or nothing changed), else
-     * why not, with nothing stored. {@code id} is the one line being set, whose problem is named
-     * first, or null for a file.
+     * Replays {@code edits} on the layouts as the store holds them, under its lock, judges the
+     * result and stores it in one update; null when stored (or nothing changed), else why not, with
+     * nothing stored. {@code id} is the one line being set, whose problem is named first, or null
+     * for a file.
      */
     @Nullable
-    private SettingsRegistry.Refusal commit(@NonNull Draft draft, @Nullable String id) {
-        if (draft.lines.equals(draft.start)) return null;
-        Read read = judge(rebased(draft), draft.start, id);
-        if (read.refusal != null) return read.refusal;
-        String refused = mStore.update(read.layouts);
+    private SettingsRegistry.Refusal commit(@NonNull List<Edit> edits, @Nullable String id) {
+        final SettingsRegistry.Refusal[] judged = {null};
+        String refused = mStore.update(current -> {
+            Draft draft = new Draft(linesOf(current));
+            SettingsRegistry.Refusal refusal = replay(edits, draft);
+            if (refusal == null && draft.lines.equals(draft.start)) return current;
+            Read read = refusal == null ? judge(draft.lines, draft.start, id) : null;
+            if (read != null && read.layouts != null) return read.layouts;
+            judged[0] = refusal != null ? refusal : read.refusal;
+            throw new DockLayoutStore.Refused(judged[0].reason);
+        });
+        if (judged[0] != null) return judged[0];
         if (refused != null) return new SettingsRegistry.Refusal(id == null ? refused : id + ": " + refused, null);
         return null;
-    }
-
-    /**
-     * The draft's lines over the layouts as they stand now, line by line: a line the draft changed
-     * (set or took away) is the draft's, every other line is as it is now. So an edit another
-     * writer saved meanwhile survives unless the draft changed the same line, and a shipped layout
-     * that followed the settings meanwhile is not stored as the user's own.
-     */
-    @NonNull
-    private Map<String, String> rebased(@NonNull Draft draft) {
-        Map<String, String> now = linesOf(mStore.current());
-        if (now.equals(draft.start)) return draft.lines;
-        Map<String, String> out = new LinkedHashMap<>(now);
-        Set<String> ids = new LinkedHashSet<>(draft.start.keySet());
-        ids.addAll(draft.lines.keySet());
-        for (String id : ids) {
-            String mine = draft.lines.get(id);
-            if (Objects.equals(mine, draft.start.get(id))) continue;
-            if (mine == null) out.remove(id);
-            else out.put(id, mine);
-        }
-        // A follow decided by either side leaves no lines of Linux apps' own behind.
-        if (out.containsKey(LINUX)) {
-            Map<String, String> own = group(out, LINUX);
-            own.remove(LINUX);
-            out.keySet().removeAll(own.keySet());
-        }
-        return out;
     }
 
     /** The lines of {@code group}: the id itself and every id under it. */
