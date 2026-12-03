@@ -565,6 +565,25 @@ public class StackOverviewTest {
         assertEquals(Collections.singletonList("remove page 1"), mAsked);
     }
 
+    @Test public void theRemoveAnswerTakesNothingWhenThePageAtItsPlaceChanged() {
+        mStack = TilingStack.firstStart(3, "/home");
+        mFullPage = 1;
+        mPageNames.put(1, "Work");
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        click(heldMenu("Work"), 2);
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        // While the question stands, another page takes that place.
+        mPageNames.put(1, "Photos");
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        idle();
+
+        assertTrue("a different page now stands there: nothing goes", mAsked.isEmpty());
+    }
+
     @Test public void aRenamedPagesCardReadsItsNameAndAnUnnamedOneReadsPageN() {
         mStack = TilingStack.firstStart(2, "/home");
         mPageNames.put(1, "Work");

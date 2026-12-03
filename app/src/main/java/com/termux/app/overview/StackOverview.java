@@ -333,10 +333,16 @@ public final class StackOverview {
             return;
         }
         if (mActivity.isFinishing()) return;
+        // The confirm acts only on the page it named: Overview still up and, read live, the same
+        // page at that place (same name, same count of Home pages); else nothing goes.
+        String name = mHost.pageName(page);
+        int homes = mHost.stack().homePageCount();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
             .setTitle(mActivity.getString(R.string.overview_stack_remove_page, pageLabel(page)))
             .setMessage(R.string.overview_stack_remove_page_message)
             .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
+                if (mModel == null || homes != mHost.stack().homePageCount()
+                        || !java.util.Objects.equals(name, mHost.pageName(page))) return;
                 if (mHost.removePage(page)) rebuild();
             })
             .setNegativeButton(android.R.string.cancel, null)
