@@ -1647,6 +1647,53 @@ public class TilingDesktopTest {
         assertEquals("the bay visited last, not the stack's neighbour", a, second.stack().focusedWindowId());
     }
 
+    /** With Auto tile off a stack's members each hold a bay: the one alone in its bay lands by visit order. */
+    @Test public void closingAStackedWindowAloneInItsBayUsesVisitOrder() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setAutoTile(1, false));
+        long a = desktop.stack().focusedWindowId();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        long b = desktop.stack().focusedWindowId();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        long c = desktop.stack().focusedWindowId();
+        assertTrue(desktop.stack().stack(b, a));
+        idle();
+        assertEquals("b stacks with a in one group", 2, desktop.stack().workspace(1).groups().get(0).windows().size());
+        desktop.focusWindow(a);
+        desktop.focusWindow(c);
+        desktop.focusWindow(b);
+        idle();
+
+        desktop.closeShellWindowNow(b);
+        idle();
+
+        assertEquals("the bay visited last, not the stack member", c, desktop.stack().focusedWindowId());
+    }
+
+    /** With no Linux windows in the host, a saved Linux window closes by the same landing as any close. */
+    @Test public void loadingWithoutLinuxSupportLandsOnTheLeftBay() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setAutoTile(1, false));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        long linux = desktop.windowOfLinux(70);
+        desktop.focusWindow(linux);
+        idle();
+        SavedWorkspace saved = desktop.frontAsSaved();
+        assertNotNull(saved);
+        host.noSavedApps = true;
+
+        assertTrue(desktop.loadSaved(saved, "copy", true));
+        idle();
+
+        TilingWorkspace loaded = desktop.stack().workspace(2);
+        assertEquals("the Linux window is gone", 2, loaded.windows().size());
+        assertEquals("the left bay", loaded.windows().get(0).id(), desktop.stack().focusedWindowId());
+    }
+
     /** The front Workspace goes and another takes its number: the place change is told, as for a close. */
     @Test public void aReplayCleanupThatChangesTheFrontWorkspaceAtTheSameNumberTellsThePlaceChange() {
         TilingDesktop first = start();
@@ -4501,7 +4548,8 @@ public class TilingDesktopTest {
             else close.run();
         }
         final FakeSavedApps saved = new FakeSavedApps();
-        @Override @Nullable public TilingDesktop.SavedLinuxApps savedLinuxApps() { return saved; }
+        boolean noSavedApps;
+        @Override @Nullable public TilingDesktop.SavedLinuxApps savedLinuxApps() { return noSavedApps ? null : saved; }
     }
 
     /** The Linux side of saved Workspaces: launch keys by host window, relaunches asked and answered by hand. */

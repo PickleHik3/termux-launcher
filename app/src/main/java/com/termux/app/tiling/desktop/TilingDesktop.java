@@ -3191,13 +3191,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             return TilingStack.NO_WINDOW;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         int g = workspace == null ? -1 : groupIndexOf(workspace, id);
-        if (g < 0 || workspace.groups().get(g).windows().size() != 1) return TilingStack.NO_WINDOW;
+        if (g < 0 || sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_WINDOW;
         Bays.Metrics metrics = metrics();
         if (metrics.width <= 0 || metrics.height <= 0) return TilingStack.NO_WINDOW;
         Bays.State state = baysOf(workspace, metrics);
         mBays.put(workspace, state);
         long landing = Bays.landingAfterClose(state, id);
         return landing == Bays.NONE ? TilingStack.NO_WINDOW : landing;
+    }
+
+    /** A tab group with company shares one bay leaf; a stack's members each hold a leaf of their own. */
+    private static boolean sharesTabLeaf(@NonNull TileGroup group) {
+        return group.mode() == TileGroup.Mode.TABS && group.windows().size() > 1;
     }
 
     private void focusChanged() {
