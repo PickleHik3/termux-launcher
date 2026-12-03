@@ -708,6 +708,80 @@ public class TilingDesktopTest {
         assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
     }
 
+    @Test public void aSidewaysSwipeOnATerminalMovesTheRowAtOnceAndStepsOnReleaseThoughTheFrameMoved() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        assertNotNull(page);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float[] moved = new float[1];
+
+        drag(at[0] + body.getWidth() / 2f, at[1] + body.getHeight() / 2f, -300f, 0f, 6,
+            () -> moved[0] = page.mStrip.getTranslationX());
+
+        assertTrue("the row followed the finger before the lift", moved[0] < rest);
+        assertEquals("the release stepped to the next bay", 2L, desktop.frontFocusedWindowId());
+    }
+
+    @Test public void aSecondFingerAnywhereCancelsAHeldRowSwipeAndTheLiftStepsNothing() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties[] props = new android.view.MotionEvent.PointerProperties[2];
+        android.view.MotionEvent.PointerCoords[] coords = new android.view.MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new android.view.MotionEvent.PointerProperties();
+            props[i].id = i;
+            coords[i] = new android.view.MotionEvent.PointerCoords();
+        }
+
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
+
+        coords[0].x = x - 240f;
+        coords[0].y = y;
+        coords[1].x = x + 100f;
+        coords[1].y = y;
+        android.view.MotionEvent second = android.view.MotionEvent.obtain(now, now + 80L,
+            android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        root.dispatchTouchEvent(second);
+        second.recycle();
+        idle();
+        assertEquals("the row went back at once", rest, page.mStrip.getTranslationX(), 1f);
+
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 96L,
+            android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
+        root.dispatchTouchEvent(up);
+        up.recycle();
+        idle();
+        assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedWindowId());
+    }
+
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------
 
     private static boolean tool(TilingDesktop desktop, String name) {

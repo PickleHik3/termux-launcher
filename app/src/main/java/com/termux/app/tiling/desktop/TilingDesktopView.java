@@ -303,6 +303,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean mHasHome;
     private float mPosition;
     @Nullable private ValueAnimator mMotion;
+    /** The frame whose claimed row swipe is held: a second finger anywhere cancels it. */
+    @Nullable private WindowFrame mHeldSwipe;
     /** What a move looks like now: the slide, or the quick fade under Remove animations (#434). */
     @NonNull private StackMotion.Kind mMotionKind = StackMotion.Kind.SLIDE;
     /** Android's bars over the view's top and bottom: the edge bands stand inside them. */
@@ -894,6 +896,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        // Another finger anywhere (a revealed neighbour takes it, never the holding frame): the row swipe is over.
+        WindowFrame held = mHeldSwipe;
+        if (held != null && ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) held.abortSwipe();
         WorkspaceTrackpad trackpad = mTrackpad;
         if (mPointerDispatching || trackpad == null) return super.dispatchTouchEvent(ev);
         int action = ev.getActionMasked();
@@ -3466,6 +3471,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
             mSwipe = SWIPE_IDLE;
+            if (mHeldSwipe == this) mHeldSwipe = null;
             if (mSwipePage != null) {
                 mSwipePage.swipeEnd();
                 mSwipePage = null;
@@ -3933,11 +3939,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             ev.offsetLocation(-dx, -dy);
         }
 
+        /** A second finger came down elsewhere: nothing steps, the row goes back, the frame keeps the gesture to its end. */
+        void abortSwipe() {
+            if (mSwipe != SWIPE_CLAIMED) return;
+            mSwipe = SWIPE_SPENT;
+            if (mHeldSwipe == this) mHeldSwipe = null;
+            Page page = mSwipePage;
+            if (page != null) {
+                page.swipeEnd();
+                page.swipeSettleBack();
+            }
+        }
+
         /** The row's own motion ends with the gesture, one way or the other. */
         private void endSwipe(int step) {
             Page page = mSwipePage;
             mSwipePage = null;
             mSwipe = SWIPE_IDLE;
+            if (mHeldSwipe == this) mHeldSwipe = null;
             if (page != null) page.swipeEnd();
             boolean stepped = step != 0 && mListener.onTerminalSwipe(mWindowId, step);
             // A step that never relaid the page out would leave the row where the finger let go.
@@ -3982,6 +4001,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     }
                     mSwipe = SWIPE_CLAIMED;
                     mSwipePage = swipePage();
+                    mHeldSwipe = this;
                     if (mSwipePage != null) {
                         mSwipePage.swipeBegin();
                         // The claiming move is not redelivered here: the row takes it now.
