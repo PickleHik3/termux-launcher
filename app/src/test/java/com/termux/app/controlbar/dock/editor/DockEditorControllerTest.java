@@ -248,7 +248,7 @@ public class DockEditorControllerTest {
         assertEquals(DockAct.key("tab"), button.up());
         controller.clearUp();
         assertNull(stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().up());
-        controller.setLabel("Escape");
+        controller.setLabel(controller.selection().single(), "Escape");
         assertEquals("Escape", stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
     }
 
