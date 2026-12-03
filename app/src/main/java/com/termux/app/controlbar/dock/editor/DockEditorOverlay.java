@@ -40,7 +40,7 @@ import java.util.List;
 final class DockEditorOverlay extends View {
 
     /** The page line's height under the rows, dp; the stage keeps that room in the card. */
-    static final int PAGE_LINE_DP = 28;
+    static final int PAGE_LINE_DP = (int) com.termux.app.controlbar.DockButtonRows.STAGE_LINE_DP;
     /** The row handle: its touch width at the row's left edge, and the drawn bar, dp. */
     static final int ROW_HANDLE_DP = 16;
     private static final float ROW_HANDLE_BAR_W_DP = 4f;

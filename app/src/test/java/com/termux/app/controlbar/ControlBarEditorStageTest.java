@@ -322,11 +322,6 @@ public class ControlBarEditorStageTest {
         DockEditorStage.Row last = geometry.rows.get(geometry.rows.size() - 1);
         assertEquals((DockButtonRows.STAGE_LINE_DP + ControlBarPlacement.PAD_DP) * density,
             geometry.card.bottom - last.bounds.bottom, 1f);
-        // The editor draws its page line in exactly this room.
-        java.lang.reflect.Field line = Class.forName(
-            "com.termux.app.controlbar.dock.editor.DockEditorOverlay").getDeclaredField("PAGE_LINE_DP");
-        line.setAccessible(true);
-        assertEquals(line.getInt(null), DockButtonRows.STAGE_LINE_DP, 0f);
     }
 
     @Test
