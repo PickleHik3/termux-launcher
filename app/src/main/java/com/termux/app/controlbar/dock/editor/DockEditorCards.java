@@ -1,0 +1,428 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.termux.R;
+import com.termux.app.controlbar.ControlBarTool;
+import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockNames;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
+import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
+import com.termux.app.controlbar.dock.editor.DockEditorController.Slot;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The Dock editor's cards, built as edit mode's are (24 dp corners, a label before each control,
+ * segment chips): Button, Row, Grid, New text, Combination, App, Help and the two questions. Each
+ * control steps the controller at once; the card is built again when what it shows changes.
+ */
+final class DockEditorCards {
+
+    private DockEditorCards() {}
+
+    /** What {@code card} shows, so the screen rebuilds it only when this changes. */
+    @Nullable
+    static Object shows(@NonNull Card card, @NonNull DockEditorController controller) {
+        switch (card) {
+            case BUTTON:
+            case ROW:
+            case GRID:
+                return Arrays.asList(card, controller.layouts(), controller.kind(), controller.selection(),
+                    controller.typing());
+            default:
+                // A form keeps what is being typed into it: built once per opening.
+                return card;
+        }
+    }
+
+    static void build(@NonNull Card card, @NonNull ViewGroup holder, @NonNull DockEditorController controller,
+                      @NonNull DockEditorApps apps) {
+        Context context = holder.getContext();
+        switch (card) {
+            case BUTTON: buttonCard(context, holder, controller, apps); break;
+            case ROW: rowCard(context, holder, controller); break;
+            case GRID: gridCard(context, holder, controller); break;
+            case TEXT: textCard(context, holder, controller, apps); break;
+            case COMBINATION: combinationCard(context, holder, controller, apps); break;
+            case APP: appCard(context, holder, controller, apps); break;
+            case HELP: {
+                LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
+                column.addView(DockEditorLook.sentence(context, context.getString(R.string.dock_editor_help_text)));
+                break;
+            }
+            case CONFIRM_RESET:
+                question(context, holder, R.string.dock_editor_reset_ask, R.string.dock_editor_reset_text,
+                    R.string.dock_editor_reset_do, controller::confirmReset, controller);
+                break;
+            case CONFIRM_LINK:
+            default:
+                question(context, holder, R.string.dock_editor_link_ask, R.string.dock_editor_link_text,
+                    R.string.dock_editor_link_do, controller::confirmLink, controller);
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------------------ Button
+
+    private static void buttonCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                   @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
+        DockButton button = controller.selectedButton();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_button));
+        if (button == null) return;
+        LinearLayout tap = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_tap), false);
+        DockEditorLook.chip(context, tap, describe(context, button.tap()), false, v -> controller.pickFor(Slot.TAP));
+        LinearLayout up = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_swipe_up), false);
+        DockEditorLook.chip(context, up, button.up() == null ? context.getString(R.string.dock_editor_nothing)
+            : describe(context, button.up()), false, v -> controller.pickFor(Slot.UP));
+        if (button.up() != null) {
+            DockEditorLook.chip(context, up, context.getString(R.string.dock_editor_clear), false, v -> controller.clearUp());
+        }
+        LinearLayout label = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        EditText field = DockEditorLook.field(context, button.label(), buttonName(context, button));
+        // Committed to the button this card was built for, whatever is selected by then.
+        DockEdit.Spot spot = controller.selection().single();
+        if (spot != null) commitOnDone(field, apps, () -> controller.setLabel(spot, field.getText().toString()));
+        label.addView(field);
+    }
+
+    // ------------------------------------------------------------------------------ Row
+
+    private static void rowCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                @NonNull DockEditorController controller) {
+        DockRow row = controller.selectedRow();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_row));
+        if (row == null) return;
+        LinearLayout shows = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_shows), true);
+        DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_always),
+            row.show() == DockRow.Show.ALWAYS, v -> controller.setShow(DockRow.Show.ALWAYS));
+        DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_keyboard_down),
+            row.show() == DockRow.Show.KEYBOARD_DOWN, v -> controller.setShow(DockRow.Show.KEYBOARD_DOWN));
+        DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_while_typing),
+            row.show() == DockRow.Show.TYPING, v -> controller.setShow(DockRow.Show.TYPING));
+        LinearLayout every = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_every_page), true);
+        DockEditorLook.chip(context, every, context.getString(R.string.dock_editor_off), !row.everyPage(),
+            v -> controller.setEveryPage(false));
+        DockEditorLook.chip(context, every, context.getString(R.string.dock_editor_on), row.everyPage(),
+            v -> controller.setEveryPage(true));
+    }
+
+    // ------------------------------------------------------------------------------ Grid
+
+    private static void gridCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                 @NonNull DockEditorController controller) {
+        DockLayout layout = controller.layout();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_grid));
+        stepper(context, column, R.string.dock_editor_cells_across, String.valueOf(layout.cells()),
+            () -> controller.stepCells(-1), () -> controller.stepCells(1));
+        stepper(context, column, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
+            () -> controller.stepRows(-1), () -> controller.stepRows(1));
+        stepper(context, column, R.string.dock_editor_row_height,
+            context.getString(R.string.dock_editor_dp, layout.rowHeightDp()),
+            () -> controller.stepRowHeight(-1), () -> controller.stepRowHeight(1));
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
+        column.addView(actions);
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_reset), false,
+            v -> controller.askReset());
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
+            v -> controller.copyAsConf());
+    }
+
+    private static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
+                                @NonNull String value, @NonNull Runnable less, @NonNull Runnable more) {
+        LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
+        TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
+        minus.setContentDescription(context.getString(R.string.dock_editor_less));
+        TextView shown = DockEditorLook.text(context, value, 15);
+        shown.setGravity(android.view.Gravity.CENTER);
+        shown.setMinWidth(DockEditorLook.dp(context, 56));
+        controls.addView(shown);
+        TextView plus = DockEditorLook.chip(context, controls, "+", false, v -> more.run());
+        plus.setContentDescription(context.getString(R.string.dock_editor_more));
+    }
+
+    // ------------------------------------------------------------------------------ forms
+
+    private static void textCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                 @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_text));
+        LinearLayout textRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_text), false);
+        EditText text = DockEditorLook.field(context, null, null);
+        imeOnFocus(text, apps);
+        textRow.addView(text);
+        boolean[] enter = {false};
+        LinearLayout enterRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_ends_enter), true);
+        TextView[] chips = new TextView[2];
+        Runnable dress = () -> {
+            DockEditorLook.dressChip(chips[0], !enter[0]);
+            DockEditorLook.dressChip(chips[1], enter[0]);
+        };
+        chips[0] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_off), true,
+            v -> { enter[0] = false; dress.run(); });
+        chips[1] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_on), false,
+            v -> { enter[0] = true; dress.run(); });
+        LinearLayout labelRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        EditText label = DockEditorLook.field(context, null, null);
+        imeOnFocus(label, apps);
+        labelRow.addView(label);
+        addButton(context, column, () -> {
+            DockEditorForms.Answer answer = DockEditorForms.text(text.getText().toString(), enter[0],
+                label.getText().toString(), context.getString(R.string.dock_editor_text_refused));
+            submit(column, controller, answer);
+        });
+    }
+
+    private static void combinationCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                        @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
+        LinearLayout column = DockEditorLook.card(context, holder,
+            context.getString(R.string.dock_editor_card_combination));
+        LinearLayout keysRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_keys), false);
+        EditText keys = DockEditorLook.field(context, null, context.getString(R.string.dock_editor_keys_hint));
+        keys.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        imeOnFocus(keys, apps);
+        keysRow.addView(keys);
+        LinearLayout labelRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        EditText label = DockEditorLook.field(context, null, null);
+        imeOnFocus(label, apps);
+        labelRow.addView(label);
+        addButton(context, column, () -> submit(column, controller, DockEditorForms.combination(
+            keys.getText().toString(), label.getText().toString(), controller.layouts(),
+            context.getString(R.string.dock_editor_not_a_key))));
+    }
+
+    private static void appCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_app));
+        // The list scrolls inside its share of the screen.
+        List<DockEditorApps.App> all = apps.allApps();
+        int icon = DockEditorLook.dp(context, 32);
+        int rowHeight = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8);
+        // Only the rows on screen exist, and each asks the launcher's bounded icon store as it binds.
+        RecyclerView list = new RecyclerView(context);
+        list.setLayoutManager(new LinearLayoutManager(context));
+        list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        list.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                LinearLayout row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(rowHeight);
+                row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+                ImageView image = new ImageView(context);
+                row.addView(image, new LinearLayout.LayoutParams(icon, icon));
+                TextView name = DockEditorLook.text(context, "", 15);
+                name.setPadding(DockEditorLook.dp(context, 12), 0, 0, 0);
+                row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                return new RecyclerView.ViewHolder(row) {};
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                DockEditorApps.App app = all.get(position);
+                LinearLayout row = (LinearLayout) holder.itemView;
+                ((ImageView) row.getChildAt(0)).setImageDrawable(apps.iconOf(app));
+                ((TextView) row.getChildAt(1)).setText(app.label);
+                row.setOnClickListener(v -> controller.placeButton(DockButton.of(DockAct.app(app.packageName, app.activity))));
+                row.setContentDescription(app.label);
+            }
+
+            @Override
+            public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+                ((ImageView) ((LinearLayout) holder.itemView).getChildAt(0)).setImageDrawable(null);
+            }
+
+            @Override
+            public int getItemCount() {
+                return all.size();
+            }
+        });
+        column.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.45f)));
+    }
+
+    private static void addButton(@NonNull Context context, @NonNull LinearLayout column, @NonNull Runnable add) {
+        LinearLayout actions = new LinearLayout(context);
+        actions.setGravity(android.view.Gravity.END);
+        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
+        column.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_add), true, v -> add.run());
+    }
+
+    /** A form's answer: the button goes on, or the model's words are shown. */
+    private static void submit(@NonNull View anchor, @NonNull DockEditorController controller,
+                               @NonNull DockEditorForms.Answer answer) {
+        if (answer.button == null) {
+            com.termux.app.notice.AppNotice.show(anchor.getContext(), answer.message);
+            return;
+        }
+        hideIme(anchor);
+        controller.placeButton(answer.button);
+    }
+
+    private static void question(@NonNull Context context, @NonNull ViewGroup holder, int ask, int text, int act,
+                                 @NonNull Runnable yes, @NonNull DockEditorController controller) {
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(ask));
+        column.addView(DockEditorLook.sentence(context, context.getString(text)));
+        LinearLayout actions = new LinearLayout(context);
+        actions.setGravity(android.view.Gravity.END);
+        column.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_cancel), false,
+            v -> controller.closeCard());
+        DockEditorLook.chip(context, actions, context.getString(act), true, v -> yes.run());
+    }
+
+    /** A field takes the system keyboard through the launcher's Hold, and commits on Done or when it loses focus. */
+    private static void commitOnDone(@NonNull EditText field, @NonNull DockEditorApps apps, @NonNull Runnable commit) {
+        imeOnFocus(field, apps);
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            hideIme(view);
+            commit.run();
+            return true;
+        });
+        field.setOnFocusChangeListener((view, focused) -> {
+            if (focused) apps.onSystemImeRequested();
+            else commit.run();
+        });
+    }
+
+    private static void imeOnFocus(@NonNull EditText field, @NonNull DockEditorApps apps) {
+        field.setOnFocusChangeListener((view, focused) -> {
+            if (focused) apps.onSystemImeRequested();
+        });
+    }
+
+    private static void hideIme(@NonNull View view) {
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+            view.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+    }
+
+    // ------------------------------------------------------------------------------ names
+
+    /** What an act does, as the Button card says it: "Key · Esc". */
+    @NonNull
+    static String describe(@NonNull Context context, @NonNull DockAct act) {
+        int kind;
+        String what;
+        switch (act.kind()) {
+            case KEY: kind = R.string.dock_editor_act_key; what = keyName(act.value()); break;
+            case KEYS: kind = R.string.dock_editor_act_keys; what = act.value(); break;
+            case MODIFIER: kind = R.string.dock_editor_act_modifier; what = keyName(act.value()); break;
+            case TEXT: kind = R.string.dock_editor_act_text; what = act.value(); break;
+            case ACTION: kind = R.string.dock_editor_act_action; what = actionName(context, act.value()); break;
+            case APP: kind = R.string.dock_editor_act_app; what = act.packageName(); break;
+            case TEXT_FIELD:
+            default: return context.getString(R.string.dock_editor_act_field);
+        }
+        return context.getString(R.string.dock_editor_act, context.getString(kind), what);
+    }
+
+    /** A button's own name on a chip: its label, else what its tap does. */
+    @NonNull
+    static String buttonName(@NonNull Context context, @NonNull DockButton button) {
+        if (button.label() != null) return button.label();
+        DockAct tap = button.tap();
+        switch (tap.kind()) {
+            case KEY:
+            case MODIFIER: return keyName(tap.value());
+            case ACTION: return actionName(context, tap.value());
+            case TEXT_FIELD: return context.getString(R.string.dock_editor_act_field);
+            default: return tap.value();
+        }
+    }
+
+    /** The sheet's name for an entry. */
+    @NonNull
+    static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) return context.getString(R.string.dock_editor_new_text);
+        if (DockPickerCatalogue.FORM_APP.equals(entry.id)) return context.getString(R.string.dock_editor_app);
+        if (entry.block != null) return blockName(context, entry.block);
+        if (entry.button != null) {
+            DockAct tap = entry.button.tap();
+            if (tap.kind() == DockAct.Kind.KEY && DockNames.PASTE.equals(tap.value())) {
+                return context.getString(R.string.dock_editor_paste);
+            }
+            if (tap.kind() == DockAct.Kind.KEY && DockNames.SCROLL.equals(tap.value())) {
+                return context.getString(R.string.dock_editor_scroll);
+            }
+            return buttonName(context, entry.button);
+        }
+        return entry.id;
+    }
+
+    @NonNull
+    static String blockName(@NonNull Context context, @NonNull DockBlock block) {
+        switch (block) {
+            case PINNED_APPS: return context.getString(R.string.dock_editor_block_apps);
+            case AZ: return context.getString(R.string.dock_editor_block_az);
+            case PLACE: return context.getString(R.string.dock_editor_block_place);
+            case MARKS: return context.getString(R.string.dock_editor_block_marks);
+            case READINGS: return context.getString(R.string.dock_editor_block_readings);
+            default: return context.getString(R.string.dock_editor_block_search);
+        }
+    }
+
+    /** A key as its keycap reads: arrows as arrows, F-keys and short names upper-cased, others capitalised. */
+    @NonNull
+    static String keyName(@NonNull String key) {
+        switch (key) {
+            case "up": return "↑";
+            case "down": return "↓";
+            case "left": return "←";
+            case "right": return "→";
+            case "pgup": return "PgUp";
+            case "pgdn": return "PgDn";
+            case "bksp": return "⌫";
+            default: break;
+        }
+        if (key.length() <= 3 && key.matches("f\\d+")) return key.toUpperCase(Locale.ROOT);
+        if (key.contains("+")) return key;
+        return key.isEmpty() ? key : key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
+    }
+
+    /** A tool's name as the Dock says it; other launcher actions by their id. */
+    @NonNull
+    static String actionName(@NonNull Context context, @NonNull String id) {
+        ControlBarTool tool = ControlBarToolOrder.tool(id);
+        if (tool == null) return id;
+        switch (tool) {
+            case DRAWER: return context.getString(R.string.control_bar_tool_drawer);
+            case KEYBOARD: return context.getString(R.string.control_bar_tool_keyboard);
+            case SPLIT: return context.getString(R.string.control_bar_tool_split);
+            case NEW_TERMINAL: return context.getString(R.string.control_bar_tool_new_terminal);
+            case WINDOW_MENU: return context.getString(R.string.control_bar_tool_window_menu);
+            case MOUSE_MODE: return context.getString(R.string.control_bar_tool_mouse_mode);
+            case NAVIGATION: return context.getString(R.string.control_bar_tool_navigation);
+            case SEARCH: return context.getString(R.string.control_bar_tool_search);
+            default: return id;
+        }
+    }
+}

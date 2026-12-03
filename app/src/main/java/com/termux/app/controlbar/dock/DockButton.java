@@ -65,6 +65,7 @@ public final class DockButton {
     public boolean needsTerminal() {
         switch (mTap.kind()) {
             case KEY:
+            case KEYS:
             case MODIFIER:
             case TEXT:
             case TEXT_FIELD:

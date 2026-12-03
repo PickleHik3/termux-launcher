@@ -100,6 +100,24 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     /**
+     * Words the bar's own users other than widget editing put on it (the Dock editor: "Button" on
+     * the add chip, its grid chip reading cells across by rows, its own help).
+     */
+    public void setWords(@NonNull CharSequence addChip, @NonNull CharSequence addSays,
+                        @NonNull CharSequence helpSays) {
+        mAddChip.setText(addChip);
+        mAddChip.setContentDescription(addSays);
+        mHelp.say(helpSays);
+    }
+
+    /** The grid chip's text and what a screen reader says on it; set only when it changed. */
+    public void setGridWords(@NonNull CharSequence text, @NonNull CharSequence says) {
+        if (android.text.TextUtils.equals(text, mGridChip.getText())) return;
+        mGridChip.setText(text);
+        mGridChip.setContentDescription(says);
+    }
+
+    /**
      * How many changes the session holds: Undo and Revert are live from the first, and Done fills
      * and counts them, as edit mode's own bar does.
      */

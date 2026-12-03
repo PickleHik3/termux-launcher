@@ -75,7 +75,8 @@ A **block** is a wide thing with its own behaviour:
   every layout it is placed in, and pins are managed as they are today.
 - **A–Z strip**: rides under the Pinned apps block and is not counted as a row.
 - The place chip (the Workspace number with its window dots; on Home, the Home mark), the window
-  marks, the readings and the search field.
+  marks and the readings.
+- The search is the Search action button, which can be any width; there is no search-field block.
 
 **Proposed:** an App button is a button, not a pin. It is made in the Dock editor and takes no
 part in carries between Home, the drawer and the Dock (ADR 0049).

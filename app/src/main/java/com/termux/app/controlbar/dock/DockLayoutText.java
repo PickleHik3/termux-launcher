@@ -128,6 +128,8 @@ public final class DockLayoutText {
     private static final String UP_PREFIX = "up:";
     private static final String LABEL = "label";
     private static final String KEY = "key";
+    private static final String KEYS = "keys";
+    private static final String KEY_PREFIX = "key:";
     private static final String TYPE = "type";
     private static final String ACTION = "action";
     private static final String APP = "app";
@@ -173,8 +175,17 @@ public final class DockLayoutText {
      */
     @NonNull
     public static Map<String, String> format(@NonNull DockLayouts layouts) {
+        return format(layouts, null);
+    }
+
+    /**
+     * {@link #format(DockLayouts)}; with {@code names}, a key that is also the id of an action is
+     * written {@code key:<name>} so it reads back as the key.
+     */
+    @NonNull
+    public static Map<String, String> format(@NonNull DockLayouts layouts, @Nullable Names names) {
         Map<String, String> out = new LinkedHashMap<>();
-        Set<String> names = layouts.buttons().keySet();
+        Set<String> defined = layouts.buttons().keySet();
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             String prefix = PREFIX + kind.id();
             if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) {
@@ -187,10 +198,10 @@ public final class DockLayoutText {
             for (int r = 0; r < layout.rows().size(); r++) {
                 DockRow row = layout.rows().get(r);
                 String rowKey = prefix + ROW + (r + FIRST_ROW_NUMBER);
-                out.put(rowKey, formatPage(row.pages().get(0), names));
+                out.put(rowKey, formatPage(row.pages().get(0), defined, names));
                 out.put(rowKey + SHOW, formatShow(row));
                 for (int p = 1; p < row.pages().size(); p++) {
-                    out.put(rowKey + PAGE + (p + FIRST_PAGE_NUMBER), formatPage(row.pages().get(p), names));
+                    out.put(rowKey + PAGE + (p + FIRST_PAGE_NUMBER), formatPage(row.pages().get(p), defined, names));
                 }
             }
         }
@@ -212,7 +223,8 @@ public final class DockLayoutText {
     }
 
     @NonNull
-    private static String formatPage(@NonNull List<DockItem> items, @NonNull Set<String> names) {
+    private static String formatPage(@NonNull List<DockItem> items, @NonNull Set<String> defined,
+                                     @Nullable Names names) {
         StringBuilder sb = new StringBuilder();
         int cursor = 0;
         int open = DockItem.NO_PILL;
@@ -231,7 +243,7 @@ public final class DockLayoutText {
                 sb.append(PILL_OPEN);
                 open = item.pill();
             }
-            sb.append(tokenOf(item, names));
+            sb.append(tokenOf(item, defined, names));
             if (item.width() > 1) sb.append(WIDTH_MARK).append(item.width());
             cursor = item.end();
         }
@@ -244,12 +256,12 @@ public final class DockLayoutText {
     }
 
     @NonNull
-    private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> names) {
+    private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
         if (block != null) return block.id();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
-        String bare = bareToken(button, names);
+        String bare = bareToken(button, defined, names);
         // A button no bare word can say is refused by DockLimits; its key stands in so the line reads.
         return bare != null ? bare : button.tap().value();
     }
@@ -261,6 +273,12 @@ public final class DockLayoutText {
      */
     @Nullable
     static String bareToken(@NonNull DockButton button, @NonNull Set<String> definedNames) {
+        return bareToken(button, definedNames, null);
+    }
+
+    /** {@link #bareToken(DockButton, Set)}; a key that {@code names} also knows as an action is {@code key:<name>}. */
+    @Nullable
+    static String bareToken(@NonNull DockButton button, @NonNull Set<String> definedNames, @Nullable Names names) {
         if (button.up() != null || button.label() != null) return null;
         DockAct act = button.tap();
         String token;
@@ -268,6 +286,8 @@ public final class DockLayoutText {
             case KEY:
                 token = act.value();
                 if (!DockAct.isWord(token) || EMPTY_CELL.equals(token) || resolvesBeforeKey(token)) return null;
+                // A key whose word is also an action or a defined button is written key:<name>.
+                if ((names != null && names.isAction(token)) || definedNames.contains(token)) token = KEY_PREFIX + token;
                 break;
             case MODIFIER:
                 token = act.value();
@@ -296,7 +316,7 @@ public final class DockLayoutText {
     private static boolean resolvesBeforeKey(@NonNull String token) {
         return DockBlock.ofId(token) != null || DockAct.isModifier(token) || DockAct.isToolAction(token)
             || SHORT_TO_ACTION.containsKey(token) || token.startsWith(APP_PREFIX)
-            || token.startsWith(ACTION_PREFIX) || FIELD.equals(token);
+            || token.startsWith(ACTION_PREFIX) || token.startsWith(KEY_PREFIX) || FIELD.equals(token);
     }
 
     @NonNull
@@ -313,6 +333,7 @@ public final class DockLayoutText {
     private static String formatAct(@NonNull DockAct act) {
         switch (act.kind()) {
             case KEY: return KEY + " " + act.value();
+            case KEYS: return KEYS + " " + act.value();
             case MODIFIER: return act.value();
             case TEXT: return TYPE + " " + quote(act.value()) + (act.enter() ? " " + ENTER : "");
             case ACTION: return ACTION + " " + act.value();
@@ -452,7 +473,7 @@ public final class DockLayoutText {
             int height = readNumber(prefix + ROW_HEIGHT, DockLayout.DEFAULT_ROW_HEIGHT_DP);
             List<DockRow> rows = new ArrayList<>();
             for (int n = FIRST_ROW_NUMBER; mLines.containsKey(prefix + ROW + n); n++) {
-                DockRow row = readRow(prefix + ROW + n);
+                DockRow row = readRow(prefix + ROW + n, cells);
                 if (row != null) rows.add(row);
             }
             return new DockLayout(cells, height, rows);
@@ -470,13 +491,13 @@ public final class DockLayoutText {
         }
 
         @Nullable
-        private DockRow readRow(@NonNull String key) {
+        private DockRow readRow(@NonNull String key, int cells) {
             List<List<DockItem>> pages = new ArrayList<>();
-            List<DockItem> first = readItems(key, valueOf(key));
+            List<DockItem> first = readItems(key, valueOf(key), cells);
             boolean ok = first != null;
             pages.add(ok ? first : Collections.<DockItem>emptyList());
             for (int n = SECOND_PAGE_NUMBER; mLines.containsKey(key + PAGE + n); n++) {
-                List<DockItem> page = readItems(key + PAGE + n, valueOf(key + PAGE + n));
+                List<DockItem> page = readItems(key + PAGE + n, valueOf(key + PAGE + n), cells);
                 ok &= page != null;
                 pages.add(page != null ? page : Collections.<DockItem>emptyList());
             }
@@ -506,7 +527,7 @@ public final class DockLayoutText {
 
         /** The items of one page line, or null with the problems noted. */
         @Nullable
-        private List<DockItem> readItems(@NonNull String key, @NonNull String text) {
+        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells) {
             List<DockItem> items = new ArrayList<>();
             boolean ok = true;
             int cell = 0;
@@ -536,6 +557,10 @@ public final class DockLayoutText {
                 } else if (EMPTY_CELL.equals(token)) {
                     if (open != DockItem.NO_PILL) {
                         problem(key, "A pill cannot hold an empty cell.");
+                        ok = false;
+                    }
+                    if (cell >= cells) {
+                        problem(key, "There are more cells than the " + cells + " across: remove the empty cells past the last.");
                         ok = false;
                     }
                     cell++;
@@ -614,6 +639,14 @@ public final class DockLayoutText {
                 return DockButton.of(app);
             }
             if (FIELD.equals(lower)) return DockButton.of(DockAct.textField());
+            if (lower.startsWith(KEY_PREFIX)) {
+                DockAct explicit = DockAct.key(lower.substring(KEY_PREFIX.length()));
+                if (!explicit.isValid() || !knownKey(explicit.value())) {
+                    problem(key, "\"" + name + "\": key: is followed by the name of a key.");
+                    return null;
+                }
+                return DockButton.of(explicit);
+            }
             DockAct keyAct = DockAct.key(lower);
             if (!keyAct.isValid() || !knownKey(lower)) {
                 problem(key, "\"" + name + "\" is not a block, a defined button, a modifier, an action or a key.");
@@ -699,6 +732,10 @@ public final class DockLayoutText {
                         return null;
                     }
                     break;
+                case KEYS:
+                    act = readKeys(key, rest);
+                    if (act == null) return null;
+                    break;
                 case ACTION:
                     String id = SHORT_TO_ACTION.containsKey(rest) ? SHORT_TO_ACTION.get(rest) : rest;
                     act = DockAct.action(id);
@@ -715,7 +752,7 @@ public final class DockLayoutText {
                     if (act == null) return null;
                     break;
                 default:
-                    problem(key, "\"" + s + "\" is not an act: use key <name>, type \"text\" [enter], action <id>, app <package>, field or a modifier.");
+                    problem(key, "\"" + s + "\" is not an act: use key <name>, keys <key> <key>, type \"text\" [enter], action <id>, app <package>, field or a modifier.");
                     return null;
             }
             if (!act.isValid()) {
@@ -723,6 +760,22 @@ public final class DockLayoutText {
                 return null;
             }
             return act;
+        }
+
+        @Nullable
+        private DockAct readKeys(@NonNull String key, @NonNull String rest) {
+            String[] words = rest.isEmpty() ? new String[0] : rest.split("\\s+");
+            if (words.length < 2) {
+                problem(key, "A key sequence needs two or more keys, like keys ctrl+b d. For one key write key <name>.");
+                return null;
+            }
+            for (String word : words) {
+                if (!DockAct.isWord(word) || !knownKey(word.toLowerCase(Locale.ROOT))) {
+                    problem(key, "\"" + word + "\" is not a key.");
+                    return null;
+                }
+            }
+            return DockAct.keys(java.util.Arrays.asList(words));
         }
 
         @Nullable

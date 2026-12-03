@@ -86,6 +86,14 @@ final class SettingsReference {
             @Nullable @Override public String read() { return null; }
             @Override public void write(@NonNull String value) { }
         }));
+        adapters.add(new DockLayoutSettingsAdapter(new com.termux.app.controlbar.dock.DockLayoutStore(
+            new com.termux.app.controlbar.dock.DockLayoutStore.Storage() {
+                @NonNull @Override public java.util.Map<String, String> read() {
+                    return new java.util.LinkedHashMap<>();
+                }
+                @Override public void write(@NonNull java.util.Map<String, String> lines) { }
+            }, () -> com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, true, false),
+            Runnable::run)));
         return new SettingsRegistry(which -> store,
             SettingDeclarations.ALL, adapters);
     }
@@ -137,6 +145,7 @@ final class SettingsReference {
         if (id.equals("terminal.core") || id.equals("terminal.scrollback")
             || id.equals("terminal.bell") || id.startsWith("keyboard.") || id.startsWith("linux.")
             || id.startsWith("cutout.")) return "Terminals, keyboard and Linux apps";
+        if (DockLayoutSettingsAdapter.claims(id)) return "Status bar, dock and Home";
         if (id.startsWith("status.") || id.startsWith("dock.") || id.startsWith("notifications.")
             || id.startsWith("home.") || id.startsWith("drawer.")) return "Status bar, dock and Home";
         return "Colours and text";
