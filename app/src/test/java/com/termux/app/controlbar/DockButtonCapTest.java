@@ -74,14 +74,24 @@ public class DockButtonCapTest {
         List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("home")), 0, 2, 0));
         List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
         drawer.prepare(items, cells);
-        Bitmap bitmap = Bitmap.createBitmap(200, 88, Bitmap.Config.ARGB_8888);
-        drawer.draw(new Canvas(bitmap), items, cells, Collections.emptyList(),
-            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { }), -1);
-        // A pixel inside the cap but clear of the legend: the faint ink over transparent.
-        int pixel = bitmap.getPixel(14, 44);
-        int expected = Math.round(255f * DockButtonLook.CAP_FILL);
-        assertEquals(expected, pixel >>> 24, 1);
-        assertEquals(0, bitmap.getPixel(2, 44) >>> 24);
+        List<RectF> rects = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
+        Canvas recorder = new Canvas(Bitmap.createBitmap(200, 88, Bitmap.Config.ARGB_8888)) {
+            @Override
+            public void drawRoundRect(RectF rect, float rx, float ry, android.graphics.Paint paint) {
+                rects.add(new RectF(rect));
+                colors.add(paint.getColor());
+            }
+        };
+        drawer.draw(recorder, items, cells, Collections.emptyList(),
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true,
+            new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { }), -1);
+        assertEquals("one cap over the two-cell span, nothing else at rest", 1, rects.size());
+        float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
+        assertEquals(inset, rects.get(0).left, 0.001f);
+        assertEquals(200f - inset, rects.get(0).right, 0.001f);
+        assertEquals(androidx.core.graphics.ColorUtils.setAlphaComponent(INK,
+            Math.round(255f * DockButtonLook.CAP_FILL)), (int) colors.get(0));
     }
 
     @Test
