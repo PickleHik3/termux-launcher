@@ -122,7 +122,7 @@ public final class SettingsSearchIndex {
         return (("terminal_retro_effect".equals(key) || "terminal_screen_events".equals(key)
                 || "terminal_retro_composite".equals(key))
                 && !com.termux.app.terminal.PaneRetroEffect.available())
-            || (("terminal_engine".equals(key) || "terminal_clipboard_read_reset".equals(key))
+            || ("terminal_clipboard_read_reset".equals(key)
                 && !com.termux.terminal.TerminalEngine.isAvailable())
             || ("linux_display_backend".equals(key) && !com.termux.BuildConfig.WAYLAND_DISPLAY);
     }

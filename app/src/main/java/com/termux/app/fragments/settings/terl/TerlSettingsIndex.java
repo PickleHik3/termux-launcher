@@ -53,6 +53,12 @@ final class TerlSettingsIndex {
                         context.getString(item.titleRes),
                         item.summaryRes == 0 ? null : context.getString(item.summaryRes), trail,
                         group, null, item.page, null));
+                } else if (item.kind == TerlSettingsTree.Item.Kind.ACTION) {
+                    // An action row is found like Tips: a hit lands on its row of the group.
+                    entries.add(new TerlSettingsSearch.Entry(TerlSettingsSearch.Kind.SETTING,
+                        context.getString(item.titleRes),
+                        item.summaryRes == 0 ? null : context.getString(item.summaryRes), trail,
+                        group, item.key(), null, null));
                 } else if (item.kind == TerlSettingsTree.Item.Kind.CARD && item.page != null) {
                     // A card row opens edit mode on its card, as a hit on one of its looks does.
                     entries.add(new TerlSettingsSearch.Entry(TerlSettingsSearch.Kind.EDIT_MODE,

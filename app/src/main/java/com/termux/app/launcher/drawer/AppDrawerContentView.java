@@ -294,6 +294,11 @@ public final class AppDrawerContentView extends FrameLayout
                 AppDrawerContentView.this.enterEdit(AppDrawerEditModel.Entry.CORNER_BUTTON);
             }
 
+            @Nullable @Override public Runnable categoryOrderReset() {
+                return mCategoryOrderStore.read().isEmpty()
+                    ? null : AppDrawerContentView.this::resetCategoryOrder;
+            }
+
             @Override public void leaveEdit() {
                 AppDrawerContentView.this.leaveEdit(AppDrawerEditModel.Leave.TICK);
             }
@@ -341,12 +346,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private Runnable mRevealListener;
     /** Settings › App search › Open the only match; read once per open. */
     private boolean mOpenOnlyMatch;
-    private boolean mRememberPosition;
-    private boolean mLowerStart;
     @NonNull private AppDrawerAzSide mAzSide = AppDrawerAzSide.RIGHT;
-    private int mLowerStartPx;
-    private int mSavedPosition;
-    private int mSavedOffsetPx;
     private final Runnable mAutoOpenOnlyMatch = this::autoOpenOnlyMatch;
     @Nullable private Runnable mKeyboardRequestListener;
     @Nullable private Runnable mFrameRequestListener;
@@ -1692,7 +1692,7 @@ public final class AppDrawerContentView extends FrameLayout
     private void applyViewType() {
         applySectionSwitchLayout();
         applyViewTypeLayout();
-        applyLowerStart();
+        applyListTop();
     }
 
     /**
@@ -1796,7 +1796,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     private void applyChromeForWidth() {
         applySectionSwitchLayout();
-        applyLowerStart();
+        applyListTop();
     }
 
     private static void setTopMargin(@NonNull View view, int topMargin) {
@@ -1849,30 +1849,16 @@ public final class AppDrawerContentView extends FrameLayout
         mColumn.setVisibility(VISIBLE);
     }
 
-    /** Settings › Start in the lower half; read once per open. */
-    public void setLowerStart(boolean enabled) {
-        if (mLowerStart == enabled) return;
-        mLowerStart = enabled;
-        applyLowerStart();
-    }
-
     private int gridTopMargin() {
         return AppDrawerFloatingList.topPaddingPx(mGridBaseTopMarginPx,
-            mCategorySearchPresentation ? dp(RESULTS_LABEL_BAND_DP) : 0, mLowerStartPx);
+            mCategorySearchPresentation ? dp(RESULTS_LABEL_BAND_DP) : 0);
     }
 
     /**
-     * Lowers the vertical list (and its letter strip) to the lower half, and puts it back while a
-     * search is typed or being asked for. Compared before it is set; called from the paths that
-     * change those inputs, never from measure, layout or draw.
+     * Puts the grid and the letter column under the chrome's band. Compared before it is set;
+     * called from the paths that change its inputs, never from measure, layout or draw.
      */
-    private void applyLowerStart() {
-        boolean searching = hasQuery() || mSearchRevealRequested;
-        boolean portrait = getResources().getConfiguration().orientation
-            != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        mLowerStartPx = presentedType() != AppDrawerViewType.VERTICAL ? 0
-            : AppDrawerLowerStartPolicy.offsetPx(mLowerStart, portrait, searching, getHeight(),
-                mGridBaseTopMarginPx);
+    private void applyListTop() {
         int top = gridTopMargin();
         // The letter strip keeps its own extent; only the grid reaches up into the bar's band.
         applyGridTop();
@@ -2101,52 +2087,14 @@ public final class AppDrawerContentView extends FrameLayout
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }
 
-    /** Settings › Remember position; read once per open. */
-    public void setRememberPosition(boolean enabled) {
-        mRememberPosition = enabled;
-    }
-
-    /**
-     * The first visible position (list) or page (pager) of the full list, with the list's pixel
-     * offset; zeros for a search, a category view or a drawer never scrolled.
-     */
-    private void captureReopenPosition() {
-        mSavedPosition = 0;
-        mSavedOffsetPx = 0;
-        if (!mRememberPosition || hasQuery()) return;
-        if (presentedType() == AppDrawerViewType.VERTICAL) {
-            int first = mLayoutManager.findFirstVisibleItemPosition();
-            View view = first < 0 ? null : mLayoutManager.findViewByPosition(first);
-            mSavedPosition = Math.max(0, first);
-            mSavedOffsetPx = view == null ? 0 : view.getTop() - mGrid.getPaddingTop();
-        } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
-            mSavedPosition = mHorizontalPager.getSelectedPage();
-        }
-    }
-
-    private void restoreReopenPosition() {
-        if (!mRememberPosition) return;
-        if (presentedType() == AppDrawerViewType.VERTICAL) {
-            int position = AppDrawerReopenPolicy.startPosition(true, mSavedPosition,
-                mAdapter.getItemCount());
-            if (position > 0) mLayoutManager.scrollToPositionWithOffset(position, mSavedOffsetPx);
-        } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
-            int page = AppDrawerReopenPolicy.startPosition(true, mSavedPosition,
-                mHorizontalAdapter.getItemCount());
-            if (page > 0) mHorizontalPager.setSelectedPage(page, false);
-        }
-    }
-
     /** Empties the query and puts the grid back to the top. For a drawer that has closed. */
     public void resetSearch() {
-        captureReopenPosition();
         clearSearchState();
-        restoreReopenPosition();
     }
 
     /**
      * A home press closed the drawer: no query in the model or the field, and the list back at the
-     * top whatever "remember position" says.
+     * top.
      */
     public void resetSearchToTop() {
         clearSearchState();
@@ -2478,7 +2426,7 @@ public final class AppDrawerContentView extends FrameLayout
         // Terl's capsule: a query swaps the switch for the clear button and back.
         if (mSwitchAtBottom) applySectionSwitchLayout();
         applyNoResultsVisibility();
-        applyLowerStart();
+        applyListTop();
         notifyRevealTarget();
     }
 
@@ -2865,7 +2813,7 @@ public final class AppDrawerContentView extends FrameLayout
         mSearchRevealRequested = true;
         mKeyboardDismissedByScroll = false;
         syncDefaultPages();
-        applyLowerStart();
+        applyListTop();
         notifyRevealTarget();
         Runnable request = mKeyboardRequestListener;
         if (request != null) request.run();
@@ -3314,6 +3262,18 @@ public final class AppDrawerContentView extends FrameLayout
             .moved(what, before));
         setCategoryBuckets(mCategoryBuckets);
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        mCornerTab.refreshButtons();
+    }
+
+    /** Reset order on the corner tab: the stored order goes, the tiles rebind and edit ends. */
+    private void resetCategoryOrder() {
+        mCategoryOrderStore.clear();
+        setCategoryBuckets(mCategoryBuckets);
+        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        leaveEdit(AppDrawerEditModel.Leave.TICK);
+        com.termux.app.notice.AppNotice.show(getContext(),
+            getResources().getString(com.termux.R.string.settings_app_drawer_category_order_reset_done),
+            false);
     }
 
     /**

@@ -271,7 +271,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration DRAWER_SEARCH_ON_OPEN = SettingDeclaration.bool(
         "drawer.search_on_open", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_drawer_search_on_open", false, SettingRefresh.LISTENER).described(
-        "Keyboard when the drawer opens", "Opens the keyboard as soon as the app drawer opens.")
+        "Auto-open keyboard", "Automatically show the keyboard when opening the app drawer.")
         .saidAs("the keyboard pops up by itself when I open the drawer",
             "I want to search as soon as the drawer opens");
 
@@ -279,8 +279,17 @@ public final class SettingDeclarations {
     public static final SettingDeclaration MOST_USED_PAGE = SettingDeclaration.bool(
         "drawer.most_used_page", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_most_used_page", false, SettingRefresh.RESTYLE).described(
-        "Most-used apps page", "Adds a drawer page ranked by how often you open each app.")
+        "Frequent apps in dock", "Adds a page to the dock with the apps you open most.")
         .saidAs("I want my most used apps first", "add a page of my favourite apps");
+
+    /** Whether a drawer search that finds one app opens it by itself. */
+    @NonNull
+    public static final SettingDeclaration OPEN_ONLY_MATCH = SettingDeclaration.bool(
+        "drawer.open_only_match", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_drawer_open_only_match", false, SettingRefresh.LISTENER).described(
+        "Open the only match", "Opens the app by itself when a search finds just one.")
+        .saidAs("I have to press enter to open the app I searched for",
+            "open the app when only one matches");
 
     // ---- Terminals ----
 
@@ -846,7 +855,7 @@ public final class SettingDeclarations {
             WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
-            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE,
+            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,

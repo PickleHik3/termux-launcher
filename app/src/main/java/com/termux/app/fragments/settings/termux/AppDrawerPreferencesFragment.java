@@ -46,7 +46,6 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
 
     private static final String KEY_CATEGORY_SORT = "app_launcher_category_sort";
     private static final String KEY_CATEGORY_REFRESH = "app_launcher_category_refresh";
-    private static final String KEY_CATEGORY_ORDER_RESET = "app_launcher_category_order_reset";
     private static final String KEY_HIDDEN_APPS = "app_launcher_hidden_apps";
     private static final String KEY_VIEW_TYPE = "app_launcher_drawer_view_type";
     /** The only drawer layout that renders categories, so the only one the two rows apply to. */
@@ -100,6 +99,12 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
         // The layout can also be changed from the launcher itself, so re-gate on every resume, and
         // off the store rather than the bound preference — the bound value is a stale cache then.
         applyCategoryVisibility(storedViewType());
+        // Terl's Settings carries this as "Auto-open keyboard"; the v1 row is for Terl off.
+        Preference searchOnOpen = findPreference("app_launcher_drawer_search_on_open");
+        if (searchOnOpen != null) {
+            searchOnOpen.setVisible(
+                !com.termux.app.fragments.settings.terl.TerlSettings.isOn(context));
+        }
         updateRefreshSummary(context);
         if (LauncherCategorySortService.isRunning()) handler.postDelayed(refreshRunnable, POLL_INTERVAL_MS);
     }
@@ -139,16 +144,6 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
             refresh.setPersistent(false);
             refresh.setOnPreferenceClickListener(preference -> {
                 startRefresh(context);
-                return true;
-            });
-        }
-        Preference orderReset = findPreference(KEY_CATEGORY_ORDER_RESET);
-        if (orderReset != null) {
-            orderReset.setPersistent(false);
-            orderReset.setOnPreferenceClickListener(preference -> {
-                new com.termux.app.launcher.data.LauncherCategoryOrderStore(context).clear();
-                AppNotice.show(context,
-                    getString(R.string.settings_app_drawer_category_order_reset_done), false);
                 return true;
             });
         }
@@ -224,8 +219,6 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
         if (sort != null) sort.setVisible(categories);
         Preference refresh = findPreference(KEY_CATEGORY_REFRESH);
         if (refresh != null) refresh.setVisible(categories);
-        Preference orderReset = findPreference(KEY_CATEGORY_ORDER_RESET);
-        if (orderReset != null) orderReset.setVisible(categories);
         // Categories' cards are sized by their own width rule, so Columns has nothing to set there;
         // Rows only means something to the paged grid, which scrolls nowhere else.
         Preference columns = findPreference(KEY_COLUMNS);

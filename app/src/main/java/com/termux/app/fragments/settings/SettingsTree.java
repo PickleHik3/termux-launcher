@@ -132,8 +132,6 @@ public final class SettingsTree {
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);
         page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.settings_app_drawer_view_type_title,
             R.xml.app_drawer_preferences);
-        page(dock, PAGES + "LauncherSearchPreferencesFragment", R.string.settings_apps_sub_search_title,
-            R.xml.launcher_search_preferences);
 
         String terminal = PAGES + "TerminalPreferencesFragment";
         section(Section.TERMINAL, terminal, R.string.settings_destination_terminal, R.xml.terminal_preferences);
@@ -241,6 +239,8 @@ public final class SettingsTree {
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
         ALIASES.put(PAGES + "LauncherDockPreferencesFragment", dock);
+        // App search's rows moved onto the Dock & drawer page itself.
+        ALIASES.put(PAGES + "LauncherSearchPreferencesFragment", dock);
         // Size and position held only rows the editor holds now; the page went with them.
         ALIASES.put(PAGES + "KeyboardSizePreferencesFragment", keyboard);
         ALIASES.put(PAGES + "X11DisplayLinuxAppsPreferencesFragment", linuxApps);
@@ -374,8 +374,6 @@ public final class SettingsTree {
                     ? "PerformancePreferencesFragment" : null;
             case "LauncherPreferencesFragment":
             case "LauncherDockPreferencesFragment":
-                if (key.equals("app_launcher_input_char") || key.equals("app_launcher_reset_usage_ranking"))
-                    return "LauncherSearchPreferencesFragment";
                 if (key.equals("app_launcher_az_lock_method") || key.equals("app_launcher_az_double_tap_lock"))
                     return "LauncherLockPreferencesFragment";
                 if (key.equals("app_launcher_home_palette_gesture") || key.equals("app_launcher_widget_pane_enabled")
@@ -412,7 +410,7 @@ public final class SettingsTree {
                     case "terminal_fonts":
                         return "TerminalTextPreferencesFragment";
                     case "terminal_osc52_clipboard_read_enabled": case "terminal_clipboard_cleanup":
-                    case "terminal_margin_adjustment": case "terminal_engine":
+                    case "terminal_margin_adjustment":
                     case "terminal_clipboard_read_reset":
                         return "TerminalClipboardPreferencesFragment";
                     case "status_widget_weather_location":

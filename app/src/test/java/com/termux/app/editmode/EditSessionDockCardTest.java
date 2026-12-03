@@ -74,6 +74,35 @@ public class EditSessionDockCardTest {
         assertEquals(EditSession.Bar.REFLECTION_DEFAULT, fake.reflection);
     }
 
+    /** The Dock card's Frequent apps in dock: a Keyed switch for the stored preference. */
+    @Test
+    public void frequentAppsInDockIsOneUndoStepAndTheControlFindsItOnTheDockCard() {
+        java.util.Map<String, Object> held = new java.util.HashMap<>();
+        held.put(EditSession.Keyed.MOST_USED_PAGE, EditSession.OFF);
+        EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
+            null, null, null, fake, new EditSession.Keyed() {
+                @androidx.annotation.Nullable @Override public Object get(@NonNull String key) {
+                    return held.get(key);
+                }
+                @Override public void set(@NonNull String key, @NonNull Object value) {
+                    held.put(key, value);
+                }
+            });
+        session.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE, EditSession.ON);
+        assertEquals(EditSession.ON, held.get(EditSession.Keyed.MOST_USED_PAGE));
+        assertEquals(1, session.changeCount());
+        session.undo();
+        assertEquals(EditSession.OFF, held.get(EditSession.Keyed.MOST_USED_PAGE));
+        assertEquals(0, session.changeCount());
+
+        EditModeControls.Control control = EditModeControls.of(
+            EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE));
+        org.junit.Assert.assertNotNull(control);
+        assertEquals("drawer.most_used_page", control.id);
+        assertEquals(EditModeController.Card.BAR, control.card);
+        assertEquals(EditModeController.Card.BAR, EditModeControls.cardOf("drawer.most_used_page"));
+    }
+
     final Fake fake = new Fake();
 
     EditSession begin() {

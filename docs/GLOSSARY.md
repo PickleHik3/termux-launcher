@@ -1225,7 +1225,7 @@ by the **reset arrow**. Every edit goes into one **draft** shown over the saved 
 Discard drop the draft, Done saves it once, and a look set from outside while the editor is open
 (`launcherctl look`) shows at once and survives both. Every door to it is named Appearance and
 opens on that door's object.
-_Avoid_: surface editor, look editor, Look page, Layout page (the 2026-10-24 merge removed the pages), style editor
+_Avoid_: Edit Home & looks, Edit look (the doors' old names), surface editor, look editor, Look page, Layout page (the 2026-10-24 merge removed the pages), style editor
 _ADR 0031 (accepted, not yet built): as built the editor edits the half the frame shows, marks an own value with a coloured dot and resets it from the card's menu._
 _Tiling desktop (decided 2026-11-27, not built): replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once and stays; Undo steps back and Revert drops everything since edit mode opened. There is no draft, no Done-only commit and no unsaved-changes dialog._
 

@@ -4,7 +4,7 @@
     <string name="edit_mode_title">Edit mode</string>
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
-    <string name="home_hold_menu_edit">Edit Home &amp; looks</string>
+    <string name="home_hold_menu_edit">Appearance</string>
     <string name="home_hold_menu_edit_pages">Edit pages</string>
     <string name="home_hold_menu_add_widget">Add widget</string>
     <string name="home_hold_menu_new_terminal">New terminal</string>
@@ -124,6 +124,7 @@
     <string name="edit_mode_indicators_glyphs">Glyphs</string>
     <string name="edit_mode_indicators_values">Values</string>
     <string name="edit_mode_apps_per_page">Apps per page</string>
+    <string name="edit_mode_frequent_apps">Frequent apps in dock</string>
     <string name="edit_mode_apps_per_page_fewer">Fewer apps per page</string>
     <string name="edit_mode_apps_per_page_more">More apps per page</string>
     <string name="edit_mode_reflection">Reflection</string>

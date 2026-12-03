@@ -11,10 +11,10 @@ import java.util.List;
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *
- * <p>The rows are the developer's three (Edit Home &amp; looks, Settings, New terminal) and two
+ * <p>The rows are the developer's three (Appearance, Settings, New terminal) and two
  * more of the highest value: Add widget, what a hold on a home screen is most often for, and
  * Wallpaper, the picture being the one look edit mode cannot undo. They stand in two groups, what
- * changes Home first and the rest after a divider (#484): Edit Home &amp; looks, Edit pages,
+ * changes Home first and the rest after a divider (#484): Appearance, Edit pages,
  * Add widget, Wallpaper | New terminal, Settings.
  */
 public final class HomeHoldMenu {
