@@ -2118,6 +2118,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mStack.homePress(mStartIn)) placeChanged();
     }
 
+    /**
+     * A Home press that closed an overlay: on to Workspace 1 when Start in = Workspace makes it
+     * home ({@link HomePlacePolicy#homeAfterClose}); otherwise the place underneath stays.
+     */
+    public void homeAfterClose() {
+        if (mDestroyed || !HomePlacePolicy.homeAfterClose(mStartIn, mHasHome)) return;
+        leaveNavigation();
+        if (mStack.homePress(mStartIn)) placeChanged();
+    }
+
     /** Runs {@code command}; always true for a command the stack owns, moved or not. */
     public boolean run(@NonNull TilingInput.Command command) {
         if (mDestroyed) return false;

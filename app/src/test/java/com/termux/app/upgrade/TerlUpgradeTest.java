@@ -143,6 +143,104 @@ public class TerlUpgradeTest {
         assertEquals(once.size() + 1, before.size());
     }
 
+    @Test
+    public void startInIsCarriedFromTheWallNotTheStaleKey() throws IOException {
+        wallStartsIn("workspace");
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.WORKSPACE,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+    }
+
+    @Test
+    public void aHomeStartOnTheWallBeatsAStaleTerminalKey() throws IOException {
+        wallStartsIn("home");
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.HOME,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+    }
+
+    @Test
+    public void noWallLeavesTheStartInKeyAlone() throws IOException {
+        app.getSharedPreferences(com.termux.app.wall.WallPagesStore.PREFS, 0).edit().clear().commit();
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals("workspace", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void theWallsStartInIsCarriedOnceWithoutTheUpgrade() {
+        // Terl switched on over a v1 install: the wall says Workspace, the old key still says Home.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.WORKSPACE,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+        // Chosen again under Terl, it is the user's: a later start does not put the wall's back.
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+        // Nor does the upgrade, when it runs after the carry.
+        TerlUpgrade.run(app, prefs, home.getRoot());
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void carryingStartInToleratesNoPreferences() {
+        TerlUpgrade.carryStartInOnce(app, null);
+    }
+
+    @Test
+    public void explicitStartInBeforeDesktopWins() {
+        // The wall says Workspace; the user picks Home in Settings before the desktop first opens.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        com.termux.app.settings.StartInAdapter.over(app).write("home");
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void aChoiceThatMatchesTheShownValueWinsToo() {
+        // Nothing stored reads as Home; choosing Home through the setting is still a choice.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .remove(TERMUX_APP.KEY_LAUNCHER_START_IN).commit();
+        com.termux.app.settings.StartInAdapter adapter =
+            new com.termux.app.settings.StartInAdapter(com.termux.app.settings.StartInAdapter.over(app));
+        org.junit.Assert.assertNull(adapter.set(com.termux.app.settings.StartInAdapter.DECLARATION, "home").refusal());
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void startInIsRegisteredEitherWayAndAppliesOnlyUnderTerl() {
+        assertTrue(offersStartIn(false));
+        assertFalse(com.termux.app.settings.StartInAdapter.over(app).applies());
+        assertTrue(offersStartIn(true));
+        assertTrue(com.termux.app.settings.StartInAdapter.over(app).applies());
+    }
+
+    private boolean offersStartIn(boolean terl) {
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, terl).commit();
+        for (com.termux.shared.termux.settings.registry.SettingAdapter adapter :
+                com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
+            if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) return true;
+        }
+        return false;
+    }
+
+    private void wallStartsIn(String startIn) {
+        com.termux.app.wall.WallPages pages = com.termux.app.look.WallPagesMigration.seed(startIn, 0, "home", 2);
+        new com.termux.app.wall.WallPagesStore(new com.termux.app.wall.WallPagesStore.PrefsStorage(app))
+            .replace(pages);
+    }
+
     private File write(String name) throws IOException {
         File dir = new File(new File(home.getRoot(), ".termux"), "workspaces");
         assertTrue(dir.isDirectory() || dir.mkdirs());

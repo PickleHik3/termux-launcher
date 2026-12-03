@@ -47,6 +47,8 @@ public final class DockLimits {
         PILL_NOT_NEIGHBOURS,
         /** An act that cannot be stored: an empty or multi-word key, text with a line break. */
         BAD_ACT,
+        /** The A-Z block shares its row with another item, or sits on a later page: it is a strip alone. */
+        AZ_NOT_ALONE,
         /** A button name that a line cannot carry. */
         BAD_NAME,
         /** A named button that is not the definition of its name. */
@@ -140,7 +142,9 @@ public final class DockLimits {
                 case PILL_NOT_NEIGHBOURS:
                     return "Things under one pill must sit next to each other in one row.";
                 case BAD_ACT:
-                    return "What it does cannot be stored: a key is one word, and typed text is one line.";
+                    return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
+                case AZ_NOT_ALONE:
+                    return "The A-Z strip is a row of its own, on one page.";
                 case BAD_NAME:
                     return "A button's name uses lower case letters, digits, _ and - and is not a block's name.";
                 case NAME_MISMATCH:
@@ -247,7 +251,16 @@ public final class DockLimits {
     }
 
     private static boolean isValid(@NonNull DockButton button) {
-        return button.tap().isValid() && (button.up() == null || button.up().isValid());
+        if (!button.tap().isValid() || (button.up() != null && !button.up().isValid())) return false;
+        String label = button.label();
+        if (label != null && (label.indexOf('\n') >= 0 || label.indexOf('\r') >= 0)) return false;
+        // A named button's definition says "action <id>", where a short name would read back as its target.
+        if (button.name() != null
+            && (DockLayoutText.collidesWithShortName(button.tap())
+                || (button.up() != null && DockLayoutText.collidesWithShortName(button.up())))) {
+            return false;
+        }
+        return true;
     }
 
     private static void collect(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
@@ -265,6 +278,9 @@ public final class DockLimits {
         boolean typingReported = false;
         for (int r = 0; r < layout.rows().size(); r++) {
             DockRow row = layout.rows().get(r);
+            if (row.holds(DockBlock.AZ) && !row.isAzStrip()) {
+                out.add(new Problem(kind, Reason.AZ_NOT_ALONE, r, NONE, NONE, null));
+            }
             if (!row.isAzStrip()) {
                 if (row.shows(false)) down++;
                 if (row.shows(true)) typing++;

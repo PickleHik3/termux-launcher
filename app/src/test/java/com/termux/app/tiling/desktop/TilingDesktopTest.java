@@ -4947,6 +4947,30 @@ public class TilingDesktopTest {
         assertEquals("a recreate keeps Home", Place.home(0), recreated.stack().current());
     }
 
+    /**
+     * A HOME launch Android delivers as a new activity in a live process: the activity answers it
+     * with a return-from-app Home press right after installing the desktop. Workspace lands on
+     * Workspace 1; Home keeps the place left.
+     */
+    @Test public void aFreshHomeLaunchInALiveProcessAnswersAsAHomeFromAnApp() {
+        TilingDesktop first = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        first.run(TilingInput.Command.UP);
+        idle();
+        first.onPause();
+        restartActivity(first);
+        TilingDesktop recreated = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        assertEquals(Place.home(0), recreated.stack().current());
+        recreated.homePress(true);
+        idle();
+        assertEquals(Place.workspace(1), recreated.stack().current());
+
+        TilingDesktop home = startIn(HomePlacePolicy.StartIn.HOME);
+        Place left = home.stack().current();
+        home.homePress(true);
+        idle();
+        assertEquals("Start in = Home leaves the place", left, home.stack().current());
+    }
+
     /** Start in = Home is today's way: a cold start opens where the desktop was left. */
     @Test public void startInHomeOpensAColdStartWhereItWasLeft() {
         TilingDesktop first = startIn(HomePlacePolicy.StartIn.HOME);
@@ -4989,6 +5013,56 @@ public class TilingDesktopTest {
         desktop.homePress(false);
         idle();
         assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    /** A Home press that closed an overlay goes on to Workspace 1 under Start in = Workspace only. */
+    @Test public void homeAfterAnOverlayClosesGoesToWorkspaceOneUnderStartInWorkspace() {
+        TilingDesktop desktop = start();
+        assertEquals(Place.home(0), desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Home: the place underneath stays", Place.home(0),
+            desktop.stack().current());
+
+        desktop.setStartIn(HomePlacePolicy.StartIn.WORKSPACE);
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Workspace: on to Workspace 1 in the same press", Place.workspace(1),
+            desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("pressed there it stays", Place.workspace(1), desktop.stack().current());
+    }
+
+    /** Terminal only: Home inside the launcher goes to Workspace 1, from another app it returns to the place left. */
+    @Test public void terminalOnlyHomeFromAnAppReturnsToThePlaceLeft() {
+        TilingDesktop desktop = start();
+        desktop.setHasHome(false);
+        idle();
+        desktop.stack().openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        for (HomePlacePolicy.StartIn startIn : HomePlacePolicy.StartIn.values()) {
+            desktop.setStartIn(startIn);
+            desktop.goTo(Place.workspace(2));
+            idle();
+            assertEquals(Place.workspace(2), desktop.stack().current());
+
+            desktop.homePress(true);
+            idle();
+            assertEquals(startIn + ": from another app the place left stays", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homeAfterClose();
+            idle();
+            assertEquals(startIn + ": closing an overlay keeps the place", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homePress(false);
+            idle();
+            assertEquals(startIn + ": inside the launcher Home goes to Workspace 1", Place.workspace(1),
+                desktop.stack().current());
+        }
     }
 
     @NonNull private TilingDesktop startIn(@NonNull HomePlacePolicy.StartIn startIn) {

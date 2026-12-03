@@ -91,10 +91,11 @@ public class DockLayoutTextTest {
     public void theShippedHomeReadsAsTodaysRows() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
         assertEquals("chip*2 marks*5 readings*3", text.get("bar.home.row.1"));
-        assertEquals("keyboard down", text.get("bar.home.row.1.show"));
+        assertEquals("keyboard down, every page", text.get("bar.home.row.1.show"));
         assertEquals("drawer apps*7 (navigation search)", text.get("bar.home.row.2"));
-        assertEquals("always", text.get("bar.home.row.2.show"));
+        assertEquals("always, every page", text.get("bar.home.row.2.show"));
         assertEquals("az*10", text.get("bar.home.row.3"));
+        assertEquals("always, every page", text.get("bar.home.row.3.show"));
     }
 
     @Test
@@ -480,5 +481,55 @@ public class DockLayoutTextTest {
             assertFalse(problem.message().isEmpty());
             assertTrue(problem.toString().startsWith(problem.id()));
         }
+    }
+
+    @Test
+    public void rejectsWidthThatOverflowsEnd() {
+        Map<String, String> text = lines("bar.home.row.1", ". esc*2147483647");
+        DockLayoutText.Result result = parse(text);
+        assertFalse(result.ok());
+        assertTrue(result.problems().toString(), result.problems().get(0).id().startsWith("bar.home.row.1"));
+    }
+
+    @Test
+    public void redefinesButtonUsedByFallbackLayout() {
+        DockButton old = DockButton.of(DockAct.key("tab")).withName("a");
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(old, 3)));
+        Map<String, DockButton> defined = new LinkedHashMap<>();
+        defined.put("a", old);
+        DockLayouts fallback = new DockLayouts(home, home, null, defined);
+        Map<String, String> text = new LinkedHashMap<>();
+        text.put("bar.linux_apps", "follow");
+        text.put("bar.button.a", "key f5");
+        DockLayoutText.Result result = DockLayoutText.parse(text, fallback, null);
+        assertTrue(result.problems().toString(), result.ok());
+        DockItem placed = result.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0);
+        assertEquals(3, placed.first());
+        assertEquals("f5", placed.button().tap().value());
+        assertTrue(DockLimits.all(result.layouts()).isEmpty());
+    }
+
+    @Test
+    public void quoteKeyIsEitherEncodableOrRejected() {
+        // Chosen: rejected. A quote or backslash is not a word of a bare operand, so DockLimits
+        // refuses the button and no text form is ever written for it.
+        for (String bad : new String[] {"\"", "\\", "a\"b"}) {
+            DockButton button = DockButton.of(DockAct.key(bad)).withName("q");
+            DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(button, 0)));
+            Map<String, DockButton> defined = new LinkedHashMap<>();
+            defined.put("q", button);
+            DockLayouts layouts = new DockLayouts(home, home, null, defined);
+            assertFalse(bad, DockLimits.all(layouts).isEmpty());
+        }
+    }
+
+    @Test
+    public void namedActionWithAShortNameIdIsRefusedBeforeFormatting() {
+        // Chosen: refused by DockLimits, since "action menu" would read back as window_menu.
+        DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(menu, 0)));
+        Map<String, DockButton> defined = new LinkedHashMap<>();
+        defined.put("m", menu);
+        assertFalse(DockLimits.all(new DockLayouts(home, home, null, defined)).isEmpty());
     }
 }
