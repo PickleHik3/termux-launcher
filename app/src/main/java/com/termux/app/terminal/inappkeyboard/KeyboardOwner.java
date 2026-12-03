@@ -192,7 +192,14 @@ public final class KeyboardOwner {
 
     @NonNull
     private Do park(@NonNull Away place, boolean up) {
-        if (!up || mOwner == null) return Do.NOTHING;
+        if (!up) return Do.NOTHING;
+        if (mOwner != Raiser.USER) {
+            // Raised by something else: it goes when that thing ends, so nothing is kept to give
+            // back; the keyboard just goes down.
+            mOwner = null;
+            mAway = Away.NONE;
+            return Do.HIDE;
+        }
         mAway = place;
         return Do.HIDE;
     }
@@ -269,13 +276,12 @@ public final class KeyboardOwner {
 
     /**
      * What a restart should bring back, the keyboard up now ({@code up}) or not: a keyboard you
-     * raised or a field opened for typing (up, or away for Home); one a field or the drawer's
-     * search raised goes with it, so down.
+     * raised (up, or away for Home); one something else raised (a field, the palette or another
+     * entry, the drawer's search) has ended by the time of a restart, so down.
      */
     @NonNull
     public Memory memory(boolean up) {
-        boolean yours = mOwner == Raiser.USER || mOwner == Raiser.ENTRY;
-        if (!yours) return Memory.DOWN;
+        if (mOwner != Raiser.USER) return Memory.DOWN;
         if (mAway == Away.HOME) return Memory.UP_AWAY_HOME;
         // The drawer does not outlive a restart: its scroll's keyboard is up again.
         if (mAway == Away.DRAWER) return Memory.UP;

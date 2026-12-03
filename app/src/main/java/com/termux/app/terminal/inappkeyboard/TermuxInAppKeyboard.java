@@ -400,10 +400,17 @@ public final class TermuxInAppKeyboard {
                 mVisible = state.getBoolean(STATE_VISIBLE);
             else if (mEnabled)
                 mVisible = true;
-            // Who raised it outlives the instance too: the store holds it.
+            // Who raised it outlives the instance too: the store holds it, and the bundle's
+            // visible state has the last word on up or down.
             KeyboardOwner.Memory memory = mOwnerStore == null ? null : mOwnerStore.read();
-            if (memory != null) mOwner.restore(memory);
-            else if (mVisible) mOwner.shown(ShowReason.FIRST_ENABLE, false);
+            boolean restoredUp = memory != null && mOwner.restore(memory);
+            if (mVisible && !restoredUp) {
+                // Up with nobody remembered (a field raised it, or nothing was written): the
+                // bundle's keyboard is a field's when the store says down, else yours.
+                mOwner.shown(memory == KeyboardOwner.Memory.DOWN ? ShowReason.FOCUS : ShowReason.FIRST_ENABLE, false);
+            } else if (!mVisible && restoredUp) {
+                mOwner.restore(KeyboardOwner.Memory.DOWN);
+            }
         } else if (mEnabled) {
             // A cold start brings back what the last run left (the keyboard model: a restart
             // remembers up or down); one that never wrote anything starts up, as it always did.
@@ -670,7 +677,8 @@ public final class TermuxInAppKeyboard {
     private void rememberOwner() {
         KeyboardOwner.Store store = mOwnerStore;
         if (store == null || mDestroyed) return;
-        KeyboardOwner.Memory memory = mOwner.memory(mVisible);
+        // The heading state: a move taken has not set mVisible yet.
+        KeyboardOwner.Memory memory = mOwner.memory(isHeadingUp());
         if (memory == mOwnerWritten) return;
         mOwnerWritten = memory;
         store.write(memory);
@@ -687,8 +695,10 @@ public final class TermuxInAppKeyboard {
         if (!gateForHardwareKeyboard(reason))
             return;
         mOwner.shown(reason, isHeadingUp());
-        if (mMover != null && (!isVisible() || mMover.moving()) && mMover.move(true, reason))
+        if (mMover != null && (!isVisible() || mMover.moving()) && mMover.move(true, reason)) {
+            rememberOwner();
             return;
+        }
         Trace.beginSection("Keyboard.show");
         try {
             boolean wasVisible = mVisible;
@@ -776,8 +786,10 @@ public final class TermuxInAppKeyboard {
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED)
             return;
         mOwner.hidden(reason, isHeadingUp());
-        if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason))
+        if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
+            rememberOwner();
             return;
+        }
         Trace.beginSection("Keyboard.hide");
         try {
             boolean wasVisible = mVisible;

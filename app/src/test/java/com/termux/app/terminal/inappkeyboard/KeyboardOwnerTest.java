@@ -247,4 +247,47 @@ public class KeyboardOwnerTest {
         assertEquals(Away.HOME, owner.away());
         assertEquals("back with the Workspace", Do.SHOW, owner.on(Event.HOME_LEFT, false));
     }
+
+    // ---- Review round 2 -----------------------------------------------------------------------
+
+    @Test public void theDrawerParksOnlyAKeyboardYouRaised() {
+        for (Event raise : new Event[] {Event.FIELD_FOCUSED, Event.ENTRY_OPENED, Event.DRAWER_SEARCH_OPENED}) {
+            Board b = new Board();
+            b.on(raise);
+            assertEquals(raise.name(), Do.HIDE, b.on(Event.DRAWER_SCROLLED));
+            assertFalse(raise.name(), b.up);
+            assertNull(raise.name(), b.owner.owner());
+            assertEquals(raise.name(), Away.NONE, b.owner.away());
+            assertEquals(raise.name() + ": nothing comes back", Do.NOTHING, b.on(Event.DRAWER_CLOSED));
+            assertFalse(raise.name(), b.up);
+        }
+        Board home = new Board();
+        home.on(Event.FIELD_FOCUSED);
+        assertEquals(Do.HIDE, home.on(Event.HOME_ARRIVED));
+        assertEquals("a field's keyboard is not kept for Home", Do.NOTHING, home.on(Event.HOME_LEFT));
+        assertFalse(home.up);
+    }
+
+    @Test public void aKeyboardAnEntryRaisedIsDownAfterARestart() {
+        Board entry = new Board();
+        entry.on(Event.ENTRY_OPENED);
+        assertEquals(Memory.DOWN, entry.owner.memory(entry.up));
+        Board away = raisedByYou();
+        away.on(Event.HOME_ARRIVED);
+        assertEquals("yours still comes back", Memory.UP_AWAY_HOME, away.owner.memory(away.up));
+    }
+
+    @Test public void focusMovingFromAFieldRaisedWindowToATerminalTapKeepsTheKeyboardAsYours() {
+        Board b = new Board();
+        b.on(Event.FIELD_FOCUSED);
+        b.on(Event.FOCUS_MOVED);
+        // The terminal tap that takes the focus claims the keyboard (it is up already).
+        assertEquals(Do.NOTHING, b.on(Event.TERMINAL_TAP));
+        assertEquals(Raiser.USER, b.owner.owner());
+        // The field's window then loses focus: it ended, and the keyboard stays.
+        assertEquals(Do.NOTHING, b.on(Event.FIELD_LEFT));
+        assertTrue(b.up);
+        assertEquals(Raiser.USER, b.owner.owner());
+        assertEquals(Memory.UP, b.owner.memory(b.up));
+    }
 }

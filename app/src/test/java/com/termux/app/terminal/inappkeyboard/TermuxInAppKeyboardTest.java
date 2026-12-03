@@ -249,6 +249,118 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isHeadingUp());
     }
 
+    /** An owner store in memory. */
+    private static final class MemoryStore implements KeyboardOwner.Store {
+        KeyboardOwner.Memory held;
+        @Override public KeyboardOwner.Memory read() { return held; }
+        @Override public void write(@NonNull KeyboardOwner.Memory memory) { held = memory; }
+    }
+
+    private TermuxInAppKeyboard recreated(MemoryStore store, Bundle state) throws Exception {
+        mController.onDestroy();
+        mController = newController();
+        mController.setOwnerStore(store);
+        mController.onCreate(state);
+        return mController;
+    }
+
+    @Test
+    public void aRecreateWithAFieldRaisedKeyboardUpKeepsItTheFieldsToLower() throws Exception {
+        mPreferences.setInAppKeyboardEnabled(true);
+        MemoryStore store = new MemoryStore();
+        mController.setOwnerStore(store);
+        mController.onCreate(null);
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        assertTrue(mController.isVisible());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+        Bundle state = new Bundle();
+        mController.onSaveInstanceState(state);
+
+        TermuxInAppKeyboard again = recreated(store, state);
+
+        assertTrue(again.isVisible());
+        assertEquals(KeyboardOwner.Raiser.FIELD, again.owner().owner());
+        assertEquals(KeyboardOwner.Do.HIDE, again.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.USER_EVENT));
+        assertFalse(again.isVisible());
+    }
+
+    @Test
+    public void aRecreateWithTheKeyboardUpAndHomeRememberedAwayIsYoursAndUp() throws Exception {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        assertTrue(mController.isVisible());
+        Bundle state = new Bundle();
+        mController.onSaveInstanceState(state);
+        MemoryStore store = new MemoryStore();
+        store.held = KeyboardOwner.Memory.UP_AWAY_HOME;
+
+        TermuxInAppKeyboard again = recreated(store, state);
+
+        assertTrue(again.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, again.owner().owner());
+        assertEquals(KeyboardOwner.Away.NONE, again.owner().away());
+        assertEquals("no stale away: Home's return has nothing to bring back", KeyboardOwner.Do.NOTHING,
+            again.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
+                TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT));
+    }
+
+    @Test
+    public void whatIsPersistedDuringAMoveIsTheStateItIsHeadingFor() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        MemoryStore store = new MemoryStore();
+        mController.setOwnerStore(store);
+        mController.onCreate(null);
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        FakeMover mover = new FakeMover();
+        mController.setMover(mover);
+
+        // The mover takes the raise: mVisible has not changed yet, the heading state is up.
+        mover.moving = true;
+        mover.opening = true;
+        mController.onOwnerEvent(KeyboardOwner.Event.PULL_UP,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertEquals(KeyboardOwner.Memory.UP, store.held);
+
+        // And a put-away the mover takes is down.
+        mover.opening = false;
+        mController.onOwnerEvent(KeyboardOwner.Event.PUT_AWAY,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+    }
+
+    /** Home arriving takes the keyboard down as the one move, asked once. */
+    @Test
+    public void homeArrivingIsOneMoveAskedOnce() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        FakeMover mover = new FakeMover();
+        mController.setMover(mover);
+        assertEquals(KeyboardOwner.Do.HIDE, mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT));
+        assertEquals(List.of("hide USER_EVENT"), mover.asks);
+        assertTrue("the move owns the landing", mController.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+    }
+
+    /** The gate refusing the move is the one way Home's arrival snaps the keyboard down. */
+    @Test
+    public void aRefusedHomeMoveHidesAtOnceAndComesBackWithTheWorkspace() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        mController.setMover(new TermuxInAppKeyboard.Mover() {
+            @Override public boolean move(boolean show, @NonNull Enum<?> reason) { return false; }
+        });
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        assertFalse(mController.isVisible());
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        assertTrue(mController.isVisible());
+    }
+
     /**
      * The activity's mover in miniature: it takes an ask only where {@link KeyboardMoveLanding}
      * lets a move start, and counts the timed moves it starts.

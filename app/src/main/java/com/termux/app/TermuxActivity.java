@@ -2014,7 +2014,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean fieldLetKeyboardGo() {
             // Whoever raised the keyboard lowers it: a field's end lowers only what a field
             // raised and nobody claimed since (a terminal tap, the handle, the keyboard key).
-            return mInAppKeyboard != null && mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT,
+            if (mInAppKeyboard == null || !mInAppKeyboard.isEnabled()) {
+                // No launcher keyboard to lower: the page-level phone keyboard a field raised goes.
+                View focus = getCurrentFocus();
+                KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, focus != null ? focus : mTermuxActivityRootView);
+                return true;
+            }
+            return mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS,
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.HIDE;
         }
