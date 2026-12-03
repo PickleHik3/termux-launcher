@@ -40083,6 +40083,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(pages instanceof android.widget.RelativeLayout) || bottomStack == null
             || bottomStack.getParent() != pages) return;
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
+        // The Start in chosen under v1 lives in the wall's pages: Terl takes it over once.
+        com.termux.app.upgrade.TerlUpgrade.carryStartInOnce(this, mPreferences);
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), terlStartIn());

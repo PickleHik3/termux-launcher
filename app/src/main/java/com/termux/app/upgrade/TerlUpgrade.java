@@ -75,8 +75,11 @@ public final class TerlUpgrade {
         // Last, in one commit with the marker: a start that dies before it runs the upgrade again.
         SharedPreferences.Editor editor = store.edit();
         for (String key : plan.removed) editor.remove(key);
-        String startIn = wallStartIn(context);
-        if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
+        if (!store.getBoolean(KEY_START_IN_CARRIED, false)) {
+            String startIn = wallStartIn(context);
+            if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
+            editor.putBoolean(KEY_START_IN_CARRIED, true);
+        }
         editor.putInt(TerlUpgradePlan.KEY_DONE, TerlUpgradePlan.VERSION);
         if (!editor.commit()) {
             Logger.logError(LOG_TAG, "The upgrade to Terl did not write; it runs next start");
@@ -84,6 +87,29 @@ public final class TerlUpgrade {
         }
         Logger.logInfo(LOG_TAG, "Upgraded to Terl: " + plan.removed.size() + " settings removed");
         return true;
+    }
+
+    /** Stored once the wall's Start in has been carried into Terl's own key. */
+    static final String KEY_START_IN_CARRIED = "terl_start_in_carried";
+
+    /**
+     * Carries the wall's Start in into the key Terl reads, once per install; never throws. Until
+     * the switch-over Terl is a switch over a v1 install and nothing calls {@link #runOnce}, so
+     * the desktop calls this before it first reads Start in. {@link #run} carries it as well and
+     * stores the same marker, so the choice made under Terl afterwards is never overwritten.
+     */
+    public static void carryStartInOnce(@NonNull Context context,
+                                        @androidx.annotation.Nullable TermuxAppSharedPreferences prefs) {
+        try {
+            SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
+            if (store == null || store.getBoolean(KEY_START_IN_CARRIED, false)) return;
+            SharedPreferences.Editor editor = store.edit();
+            String startIn = wallStartIn(context);
+            if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
+            editor.putBoolean(KEY_START_IN_CARRIED, true).commit();
+        } catch (Throwable t) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Start in was not carried", t);
+        }
     }
 
     /**

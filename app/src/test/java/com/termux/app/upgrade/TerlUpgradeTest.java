@@ -172,6 +172,29 @@ public class TerlUpgradeTest {
     }
 
     @Test
+    public void theWallsStartInIsCarriedOnceWithoutTheUpgrade() {
+        // Terl switched on over a v1 install: the wall says Workspace, the old key still says Home.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.WORKSPACE,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+        // Chosen again under Terl, it is the user's: a later start does not put the wall's back.
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+        // Nor does the upgrade, when it runs after the carry.
+        TerlUpgrade.run(app, prefs, home.getRoot());
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void carryingStartInToleratesNoPreferences() {
+        TerlUpgrade.carryStartInOnce(app, null);
+    }
+
+    @Test
     public void startInIsOfferedOnlyUnderTerl() {
         assertFalse(offersStartIn(false));
         assertTrue(offersStartIn(true));
