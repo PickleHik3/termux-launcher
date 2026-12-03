@@ -61,6 +61,7 @@ public final class LauncherSettingsAdapters {
         adapters.add(new LayoutSettingsAdapter(LayoutStore.shared(app),
             LayoutSettingsAdapter.DEVICE, redress));
         adapters.add(new UseAsAdapter(UseAsAdapter.over(app)));
+        adapters.add(new StartInAdapter(StartInAdapter.over(app)));
         return adapters;
     }
 
