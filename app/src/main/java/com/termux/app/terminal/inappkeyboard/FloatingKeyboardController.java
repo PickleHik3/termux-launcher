@@ -118,6 +118,7 @@ public final class FloatingKeyboardController {
      */
     public void onKeyboardFormResolved(@NonNull PlaceLayout.KeyboardForm form) {
         boolean floating = form == PlaceLayout.KeyboardForm.FLOATING;
+        diag("resolved form=" + form + " wasFloating=" + mFloating);
         if (floating) readRememberedPosition();
         if (floating == mFloating) {
             if (floating) applyFrameGeometry();
@@ -256,6 +257,13 @@ public final class FloatingKeyboardController {
     private void applyFrameGeometry() {
         FloatingKeyboardFrame frame = mFrame;
         if (frame == null || !mFloating) return;
+        View dh = mHost.floatingHost();
+        diag("geometry hostW=" + (dh == null ? -1 : dh.getWidth()) + " hostVis="
+            + (dh == null ? -1 : dh.getVisibility()) + " frameW=" + frame.getWidth()
+            + " scale=" + mHost.floatingKeyboardWidthScale() + " containerParent="
+            + (mHost.keyboardContainer() == null ? "null"
+                : mHost.keyboardContainer().getParent() == null ? "none"
+                : mHost.keyboardContainer().getParent().getClass().getSimpleName()));
         frame.requestLayout();
         applyTravelAndPosition();
     }
@@ -329,6 +337,18 @@ public final class FloatingKeyboardController {
         mXFraction = FloatingKeyboardGeometry.fractionFor(xPx, frame.travelXPx());
         if (committed) rememberPosition();
         mHost.onFloatingFrameResized(widthScale, heightScale, committed);
+    }
+
+    /** DIAG(kb-float-terl): revert before merge. */
+    private void diag(String what) {
+        StringBuilder sb = new StringBuilder("t=").append(android.os.SystemClock.uptimeMillis())
+            .append(' ').append(what).append(" mFloating=").append(mFloating)
+            .append(" shown=").append(mKeyboardShown);
+        StackTraceElement[] st = new Throwable().getStackTrace();
+        for (int i = 2; i < Math.min(st.length, 8); i++)
+            sb.append(" <- ").append(st[i].getClassName().replaceAll(".*\\.", ""))
+                .append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber());
+        android.util.Log.d("KbFloatTerl", sb.toString());
     }
 
     /** The frame, for tests. Null until the keyboard has floated once. */
