@@ -585,7 +585,14 @@ public final class AppDrawerContentView extends FrameLayout
             Gravity.BOTTOM | Gravity.RIGHT));
 
         mAdapter = new AppDrawerAppsAdapter(dock);
-        mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS);
+        mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS) {
+            @Override
+            public void onLayoutCompleted(RecyclerView.State state) {
+                super.onLayoutCompleted(state);
+                // After every list layout (a resize keeps positions and sends no scroll).
+                placeResultsLabel();
+            }
+        };
         mGrid = new AppDrawerFadingList(context);
         mGrid.setLayoutManager(mLayoutManager);
         mGrid.setAdapter(mAdapter);
@@ -623,8 +630,7 @@ public final class AppDrawerContentView extends FrameLayout
                 int browsed = mLayoutManager.getReverseLayout() ? -dy : dy;
                 if (keyboard != null && mGridUserScrolling && mGridDragHidesKeyboard && browsed > 0)
                     keyboard.onListScrolledDown(browsed);
-                // A layout's own dy of 0 lands here too: the block may have changed height.
-                placeResultsLabel();
+
                 // Back at the top (a scroll up, or the A-Z strip's jump), the bar is back too.
                 // (A layout's own dy of 0 is not a scroll.)
                 if (dy < 0 && mSearchCollapsed) unfoldSearchAtTop(recyclerView);
@@ -1298,7 +1304,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * Puts the "N RESULTS" band on the top end of a results block that is shorter than the list
-     * (the block sits at the bottom). A transform only; runs after a list layout, and only in the
+     * (the block sits at the bottom). A transform only; runs after every list layout, and only in the
      * bottom-anchored rows presentation.
      */
     private void placeResultsLabel() {
@@ -1458,7 +1464,6 @@ public final class AppDrawerContentView extends FrameLayout
     public void setSearchAtBottom(boolean enabled) {
         if (mSearchAtBottom == enabled) return;
         mSearchAtBottom = enabled;
-        applySearchOrder();
         applyViewType();
     }
 
@@ -1708,6 +1713,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void applyViewType() {
+        // The one place the presented type, the row's place and the query meet the order.
+        applySearchOrder();
         applySectionSwitchLayout();
         applyViewTypeLayout();
         applyListTop();
@@ -2420,8 +2427,6 @@ public final class AppDrawerContentView extends FrameLayout
         boolean wasSearchRows = mCategorySearchPresentation;
         // A search taking Default's pages away, or giving them back, re-lays the type out first.
         syncDefaultPages();
-        // Before the list is submitted, so the reset below lands at the end the order starts from.
-        applySearchOrder();
         if (presentedType() == AppDrawerViewType.CATEGORIES) {
             if (hasQuery()) mCategoryView.cancelForSearch();
             else if (mGrid.getVisibility() == VISIBLE && (wasSearchRows || !mPagesActive))
@@ -2482,6 +2487,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void submitVisibleResults(boolean resetPosition) {
+        // Before the list is submitted, so a reset lands at the end the order starts from.
+        applySearchOrder();
         applyPickupEnabled();
         // Default's pages keep both renderers bound, whichever section is settled.
         boolean pages = defaultPagesActive();
