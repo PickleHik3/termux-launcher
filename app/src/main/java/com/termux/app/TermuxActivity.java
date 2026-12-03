@@ -17171,6 +17171,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             .current().sizes()).key;
                     case MONOCHROME: return mPreferences.isAppLauncherBwIconsEnabled()
                         ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
+                    case MOST_USED_PAGE: return mPreferences.isAppLauncherMostUsedPageEnabled()
+                        ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case LABELS_SHOWN:
                         return com.termux.app.launcher.home.HomeSettings.getBoolean(TermuxActivity.this,
                             com.termux.app.launcher.home.HomeSettings.KEY_LABELS_SHOWN, true)
@@ -17352,6 +17354,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             com.termux.app.editmode.EditSession.ON.equals(value));
                         // The icons are resolved again in the background (the pack signature moved).
                         applySuggestionBarPreferences();
+                        break;
+                    case MOST_USED_PAGE:
+                        // The dock hears the preference itself; nothing else to refresh here.
+                        mPreferences.setAppLauncherMostUsedPageEnabled(
+                            com.termux.app.editmode.EditSession.ON.equals(value));
                         break;
                     case LABELS_SHOWN:
                         com.termux.app.launcher.home.HomeSettings.putBoolean(TermuxActivity.this,
