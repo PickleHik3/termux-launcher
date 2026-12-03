@@ -34,6 +34,8 @@ import com.termux.shared.termux.TermuxConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -49,13 +51,21 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull private final Supplier<DockLayoutKind> mFrontKind;
     @NonNull private final BooleanSupplier mTyping;
     @NonNull private final Runnable mSystemIme;
+    @NonNull private final BooleanSupplier mRail;
+    @NonNull private final BooleanSupplier mOldStrip;
+    /** Runs a job off the main thread; false when it cannot. */
+    @NonNull private final Predicate<Runnable> mBackground;
     @NonNull private final DockLayoutStore mStore;
     /** The fingerprint of the extra keys the "Your extra keys" card was answered for. */
     private static final String EXTRA_KEYS_ANSWERED = "dock_editor_extra_keys_answered";
 
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
                                   @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
-                                  @NonNull Runnable systemIme) {
+                                  @NonNull Runnable systemIme, @NonNull BooleanSupplier rail,
+                                  @NonNull BooleanSupplier oldStrip, @NonNull Predicate<Runnable> background) {
+        mRail = rail;
+        mOldStrip = oldStrip;
+        mBackground = background;
         mActivity = activity;
         mStage = stage;
         mFrontKind = frontKind;
@@ -78,11 +88,18 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
     }
 
-    @Nullable
     @Override
-    public DockExtraKeysSource.Pages extraKeys() {
-        return DockExtraKeysSource.read(mActivity);
+    public void readExtraKeys(@NonNull Consumer<DockExtraKeysSource.Pages> answer) {
+        // The file is read on the activity's background thread; the answer comes back on the main one.
+        boolean queued = mBackground.test(() -> {
+            DockExtraKeysSource.Pages pages = DockExtraKeysSource.read(mActivity);
+            mActivity.runOnUiThread(() -> answer.accept(pages));
+        });
+        if (!queued) answer.accept(null);
     }
+
+    @Override public boolean oldStripShown() { return mOldStrip.getAsBoolean(); }
+    @Override public boolean dockIsRail() { return mRail.getAsBoolean(); }
 
     @Nullable
     @Override

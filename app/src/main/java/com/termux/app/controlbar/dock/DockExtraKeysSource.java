@@ -62,6 +62,22 @@ public final class DockExtraKeysSource {
         }
     }
 
+    /**
+     * The keys the old strip showed when the properties were silent: the shipped first page with the
+     * default style, and the shipped second page when it holds keys.
+     */
+    @Nullable
+    public static Pages shipped() {
+        String style = TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS_STYLE;
+        ExtraKeysInfo first = parse(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS, style);
+        ExtraKeysInfo second = parse(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS2, style);
+        if (first == null) {
+            first = second;
+            second = null;
+        }
+        return first == null ? null : new Pages(first, second);
+    }
+
     /** The user's keys among {@code lines}, or null when they wrote none that parse. */
     @Nullable
     public static Pages read(@NonNull Lines lines) {

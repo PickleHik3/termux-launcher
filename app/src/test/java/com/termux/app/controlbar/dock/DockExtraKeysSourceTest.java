@@ -97,4 +97,13 @@ public class DockExtraKeysSourceTest {
         lines.put("extra-keys-style", "none");
         assertEquals("LEFT", read().page1.getMatrix()[0][0].getDisplay());
     }
+
+    @Test
+    public void theShippedKeysAreTheOnesTheStripShowedWithNothingWritten() {
+        DockExtraKeysSource.Pages shipped = DockExtraKeysSource.shipped();
+        assertNotNull(shipped);
+        assertEquals("KEYBOARD", shipped.page1.getMatrix()[0][0].getKey());
+        // The second page ships empty.
+        assertNull(shipped.page2);
+    }
 }
