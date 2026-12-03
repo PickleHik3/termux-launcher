@@ -19,17 +19,17 @@ import java.util.List;
  * together, through as many pages as the row with the most; a row with fewer shows its cells
  * empty on the later pages ({@link DockRow#itemsOf}).</p>
  */
-final class DockPages {
+public final class DockPages {
 
     private DockPages() {}
 
     /** Whether {@code row} turns with the page. */
-    static boolean turns(@NonNull DockRow row) {
+    public static boolean turns(@NonNull DockRow row) {
         return !row.everyPage() && !row.holdsBlock();
     }
 
     /** How many pages {@code layout}'s turning rows go through; at least 1, and 1 for no layout. */
-    static int pageCount(@Nullable DockLayout layout) {
+    public static int pageCount(@Nullable DockLayout layout) {
         if (layout == null) return 1;
         int pages = 1;
         for (DockRow row : layout.rows()) {
@@ -42,7 +42,7 @@ final class DockPages {
      * How many pages the turning rows that show in the keyboard state {@code typing} go through; a
      * row hidden in that state adds none.
      */
-    static int pageCount(@Nullable DockLayout layout, boolean typing) {
+    public static int pageCount(@Nullable DockLayout layout, boolean typing) {
         if (layout == null) return 1;
         int pages = 1;
         for (DockRow row : layout.rows()) {
@@ -62,12 +62,12 @@ final class DockPages {
      * The page to show for {@code kept}, the page last in front: kept while it exists, else page 1
      * (0-based 0), as when the layout loses the page it was on.
      */
-    static int pageOf(int kept, int pages) {
+    public static int pageOf(int kept, int pages) {
         return kept >= 0 && kept < pages ? kept : 0;
     }
 
     /** The page {@code row} shows while page {@code page} is in front: a row that stays shows its first. */
-    static int rowPage(@NonNull DockRow row, int page) {
+    public static int rowPage(@NonNull DockRow row, int page) {
         return turns(row) ? page : 0;
     }
 

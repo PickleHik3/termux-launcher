@@ -43,7 +43,6 @@
     <string name="terl_settings_heading_wallpaper">Wallpaper</string>
     <string name="terl_settings_heading_windows">Windows</string>
     <string name="terl_settings_heading_linux_apps">Linux apps</string>
-    <string name="terl_settings_heading_extra_keys">Extra keys</string>
     <string name="terl_settings_heading_voice">Voice</string>
     <string name="terl_settings_heading_display_input">In Linux apps</string>
 
@@ -70,8 +69,6 @@
     <string name="terl_settings_on_device_ai_summary">Models, runtime, local API and read aloud</string>
     <string name="terl_settings_keyboard_style_title">Keyboard style</string>
     <string name="terl_settings_keyboard_style_summary">Theme, key colours and typeface</string>
-    <string name="terl_settings_extra_keys_editor_title">Edit extra keys</string>
-    <string name="terl_settings_extra_keys_editor_summary">Which keys the row holds and their swipes</string>
     <string name="terl_settings_display_input_summary">How the keyboard and touch work in a Linux app</string>
 
     <!-- Rows that open edit mode on the card where the look is changed. -->

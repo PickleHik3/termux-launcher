@@ -517,6 +517,8 @@ public final class ControlBarView extends View {
     private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
+    /** What the grid's readings span has room for ({@link ReadingFit}); everything on the fixed rows. */
+    private final ReadingFit mReadingFit = new ReadingFit();
     @NonNull private String mWeatherMeasured = "";
     /**
      * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
@@ -774,16 +776,11 @@ public final class ControlBarView extends View {
         mKit.fontScale = getResources().getConfiguration().fontScale;
         mKit.text.setTypeface(mKit.labelFace);
         mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
-        mToolIcons.put(ControlBarTool.DRAWER, icon(R.drawable.ic_ms_apps));
-        mToolIcons.put(ControlBarTool.KEYBOARD, icon(R.drawable.ic_ms_keyboard));
-        mToolIcons.put(ControlBarTool.SPLIT, icon(R.drawable.ic_ms_splitscreen));
-        mToolIcons.put(ControlBarTool.NEW_TERMINAL, icon(R.drawable.ic_assistant_add));
-        mToolIcons.put(ControlBarTool.WINDOW_MENU, icon(R.drawable.ic_ms_more_horiz));
+        for (ControlBarTool tool : ControlBarTool.values()) {
+            int glyph = toolGlyphRes(tool);
+            if (glyph != 0) mToolIcons.put(tool, icon(glyph));
+        }
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
-        mToolIcons.put(ControlBarTool.MOUSE_MODE, icon(R.drawable.ic_ms_mouse));
-        // Placeholder until the four-arrow navigation glyph is drawn.
-        mToolIcons.put(ControlBarTool.NAVIGATION, icon(R.drawable.ic_ms_open_with));
-        mToolIcons.put(ControlBarTool.SEARCH, icon(R.drawable.ic_ms_search));
         mKindIcons.put(WindowKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
         mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
@@ -869,6 +866,23 @@ public final class ControlBarView extends View {
         });
         // An app carried out of the drawer is Home's; the bar passes its points on (DeckDragRelay).
         setOnDragListener(new DeckDragRelay());
+    }
+
+    /** The glyph each tool is drawn with, 0 for a tool drawn without one (the pinned apps). */
+    @DrawableRes
+    static int toolGlyphRes(@NonNull ControlBarTool tool) {
+        switch (tool) {
+            case DRAWER: return R.drawable.ic_ms_apps;
+            case KEYBOARD: return R.drawable.ic_ms_keyboard;
+            case SPLIT: return R.drawable.ic_ms_splitscreen;
+            case NEW_TERMINAL: return R.drawable.ic_assistant_add;
+            case WINDOW_MENU: return R.drawable.ic_ms_more_horiz;
+            case MOUSE_MODE: return R.drawable.ic_ms_mouse;
+            // Placeholder until the four-arrow navigation glyph is drawn.
+            case NAVIGATION: return R.drawable.ic_ms_open_with;
+            case SEARCH: return R.drawable.ic_ms_search;
+            default: return 0;
+        }
     }
 
     @Nullable
@@ -1074,15 +1088,31 @@ public final class ControlBarView extends View {
         if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
-        if (!weather.equals(mWeatherMeasured)) {
+        boolean weatherMoved = !weather.equals(mWeatherMeasured);
+        if (weatherMoved) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
         }
+        // The fit has the weather out (it had no width when the grid was placed): a text arriving
+        // is room to decide again, which the pill's length measured through that fit cannot see.
+        if (weatherMoved && !mReadingFit.weather && !Float.isNaN(mReadingPlacedPx)) place();
         // Placed again once when the pill's length moved: the temperature's text, or a reading
         // switched off or back on (Calm's line holds only the readings that are on).
-        if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) place();
+        // The set of readings on changing is room to decide again whatever the width says: the old fit
+        // mask or the pill's minimum can hide the change (RAM off lets the battery in).
+        int shape = (glyphs.cpuOn() ? 1 : 0) | (glyphs.ramOn() ? 2 : 0) | (glyphs.batteryOn() ? 4 : 0);
+        boolean shapeMoved = shape != mReadingShape;
+        mReadingShape = shape;
+        if (shapeMoved && !Float.isNaN(mReadingPlacedPx)) {
+            place();
+        } else if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) {
+            place();
+        }
         invalidate();
     }
+
+    /** Which readings were on when the grid was last placed: bits of cpu, ram, battery; -1 before any. */
+    private int mReadingShape = -1;
 
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and
@@ -1302,6 +1332,182 @@ public final class ControlBarView extends View {
         return mTyping;
     }
 
+    // ---- the Dock editor's stage (ADR 0051, DockEditorStage) -------------------------------------
+
+    /** The Dock stands in a layout for the Dock editor: no ordinary touch, no nodes of its own. */
+    private boolean mStaged;
+    /** The place whose blocks the staged layout draws when it is not the front's; null for the front's. */
+    @Nullable private ControlBarRows mStageRows;
+    /** The bar's accessibility importance before it was staged, given back after. */
+    private int mStageA11y = IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+
+    /**
+     * Stands the Dock in for the Dock editor, or back ({@code staged} false): every gesture in
+     * flight ends with nothing run, ordinary touch and the bar's own nodes go until it is back.
+     * {@code rows} is the place whose blocks the staged layout draws (Home's for Home's layout on
+     * a Workspace page, a Workspace's for a Terminal layout on Home); null draws the front's.
+     * The rows themselves come through {@link #setButtonRows}.
+     */
+    void setStaged(boolean staged, @Nullable ControlBarRows rows) {
+        ControlBarRows stageRows = staged ? rows : null;
+        if (staged == mStaged && java.util.Objects.equals(stageRows, mStageRows)) return;
+        boolean changed = staged != mStaged;
+        mStageRows = stageRows;
+        if (changed) {
+            cancelGestures();
+            stopTurn();
+            mStaged = staged;
+            if (staged) {
+                mStageA11y = getImportantForAccessibility();
+                setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            } else {
+                setImportantForAccessibility(mStageA11y);
+            }
+        }
+        place();
+        invalidate();
+    }
+
+    /** Whether the Dock stands in a layout for the Dock editor. */
+    boolean staged() {
+        return mStaged;
+    }
+
+    /** Who hears that {@link #stageGeometry} changed; null for none. */
+    @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
+    /** Where the staged layout stands, as last built after a placing or a layout pass. */
+    @NonNull private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry mStageGeometry =
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+    /** Each staged grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
+    @NonNull private final List<RectF> mStageRowRects = new ArrayList<>();
+    /** The geometry is built once after the pass that placed or laid out the bar, out of it. */
+    private boolean mStagePosted;
+    @NonNull private final Runnable mBuildStage = this::buildStageGeometry;
+    @NonNull private final int[] mStageAt = new int[2];
+    @NonNull private final int[] mStageRootAt = new int[2];
+
+    void setStageListener(@Nullable com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener) {
+        mStageListener = listener;
+    }
+
+    /**
+     * Where the staged layout stands, in the window root's coordinates; empty while nothing is
+     * staged, before the first layout, and on a rail. Built once per pass, so a field read here.
+     */
+    @NonNull
+    com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometry() {
+        return mStageGeometry;
+    }
+
+    /** Builds the geometry after this pass (a placing or a layout), once however often it is asked. */
+    private void postStageGeometry() {
+        if (mStagePosted) return;
+        mStagePosted = true;
+        mMainHandler.post(mBuildStage);
+    }
+
+    /** The geometry as placed now; the listener hears it only when it differs from the last. */
+    private void buildStageGeometry() {
+        mStagePosted = false;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry next = stageGeometryNow();
+        if (sameGeometry(next, mStageGeometry)) return;
+        mStageGeometry = next;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (listener != null) listener.onGeometryChanged();
+    }
+
+    @NonNull
+    private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow() {
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry empty =
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+        if (!mStaged || mKit.form.isRail() || placement() != DockPlacement.Case.CHANGED || getWidth() <= 0) {
+            return empty;
+        }
+        int height = contentHeightPx();
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        if (height <= 0 || mStageRowRects.size() != grid.size()) return empty;
+        // The room's coordinates to the window root's: the bar's place in it, and its row's top.
+        getLocationInWindow(mStageAt);
+        android.view.ViewGroup root = com.termux.app.window.WindowLayers.windowRoot(getRootView()::findViewById);
+        if (root != null) {
+            root.getLocationInWindow(mStageRootAt);
+            mStageAt[0] -= mStageRootAt[0];
+            mStageAt[1] -= mStageRootAt[1];
+        }
+        float dx = mStageAt[0];
+        float dy = mStageAt[1] + contentTopPx();
+        int cells = mButtonRows.cells();
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            RectF band = mStageRowRects.get(i);
+            int index = mButtonRows.gridRowIndex(typing, i);
+            boolean turns = DockPages.turns(row);
+            int page = mDockPages > 1 ? DockPages.rowPage(row, mDockPage) : 0;
+            int pageCount = turns ? Math.max(1, row.pageCount()) : 1;
+            // The cells as the row was placed (DockButtonRows.place, placeBlock): the same grid.
+            com.termux.app.controlbar.dock.DockGrid cellsGrid =
+                new com.termux.app.controlbar.dock.DockGrid(band.left, band.right, gap, cells);
+            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Box> boxes = new ArrayList<>(cells);
+            for (int c = 0; c < cells; c++) {
+                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(c, 1);
+                boxes.add(stageBox(span.from, band.top, span.to, band.bottom, dx, dy));
+            }
+            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
+                if (item.first() < 0 || item.end() > cells) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
+                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first()),
+                    stageBox(span.from, band.top, span.to, band.bottom, dx, dy), item.width()));
+            }
+            rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items));
+        }
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
+            stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
+    }
+
+    @NonNull
+    private static com.termux.app.controlbar.dock.editor.DockEditorStage.Box stageBox(float left, float top,
+                                                                                    float right, float bottom,
+                                                                                    float dx, float dy) {
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Box(Math.round(left + dx),
+            Math.round(top + dy), Math.round(right + dx), Math.round(bottom + dy));
+    }
+
+    /** Whether two geometries answer alike: the card, and every row, cell and item. */
+    static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
+                                @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
+        if (a == b) return true;
+        if (!a.card.equals(b.card) || a.rows.size() != b.rows.size()) return false;
+        for (int i = 0; i < a.rows.size(); i++) {
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
+            if (x.index != y.index || x.page != y.page || x.pageCount != y.pageCount || !x.bounds.equals(y.bounds)
+                || !x.cells.equals(y.cells) || x.items.size() != y.items.size()) {
+                return false;
+            }
+            for (int k = 0; k < x.items.size(); k++) {
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
+                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The rows whose blocks are placed and drawn: the staged place's while the editor stages a
+     * layout on the grid, else the front's. A rail keeps today's rail and the front's rows.
+     */
+    @Nullable
+    private ControlBarRows placedRows() {
+        return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
+    }
+
     /** What the button rows shown add to the room, dp ({@link #placedTyping}). */
     private float shownButtonRowsDp() {
         return buttonRowsDp(placedTyping());
@@ -1341,11 +1547,15 @@ public final class ControlBarView extends View {
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE);
         float y = cardPad;
+        boolean staged = mButtonRows.staged();
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             // The A–Z row is the letters' own view at the card's bottom: its height stays there.
-            if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            // Staged for the editor it stands in its order, its band empty (the letters are the
+            // activity's view, not the bar's).
+            if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
+            if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             int placed = mButtonItems.size();
             placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
@@ -1387,7 +1597,20 @@ public final class ControlBarView extends View {
                 break;
             case READINGS: {
                 mReadingLineRoomPx = room;
-                mValuesShown = valuesFitIn(room);
+                // The span is the readings' whole room: what does not fit it whole gives way (ReadingFit).
+                boolean wantValues = valuesWantedIn();
+                if (wantValues) mValueTextPx = valueTextWidth();
+                float density = dp(1f);
+                mReadingFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
+                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f,
+                    dp(ReadingPill.END_PAD_DP), mGlyphs == null || mGlyphs.cpuOn(),
+                    mGlyphs == null || mGlyphs.ramOn(), mGlyphs == null || mGlyphs.batteryOn());
+                mReadingDrawer.setFit(mReadingFit.cpu, mReadingFit.ram, mReadingFit.battery);
+                // Calm draws its own line, so it is fitted by its own widths, not the glyphs'.
+                if (mGlyphs != null && mReadingDrawer.calm() && !mKit.form.isRail()) {
+                    mReadingDrawer.fitCalm(mGlyphs, mWeatherTextPx, room, dp(ReadingPill.END_PAD_DP));
+                }
+                mValuesShown = wantValues && mReadingFit.values;
                 mReadingDrawer.setValuePx(valuePx());
                 if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
                 mReadingPlacedPx = readingRowLength(mReadingValue);
@@ -1919,18 +2142,9 @@ public final class ControlBarView extends View {
         return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
     }
 
-    /** {@link #valuesFit} for a reading alone in {@code roomPx} along a row (a grid's span). */
-    private boolean valuesFitIn(float roomPx) {
-        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
-            || mReadingDrawer.calm()) return false;
-        mValueTextPx = valueTextWidth();
-        float density = dp(1f);
-        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
-        float pill = ReadingSpread.pillWidthPx(design, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
-            ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-        return ReadingDetail.showValues(true, false, pill,
-            ReadingDetail.roomPx(roomPx, 0f, 0f, 1, dp(INNER_GAP_DP)));
+    /** Whether values are wanted and could stand along a grid span's row (the span's room decides in {@link ReadingFit}). */
+    private boolean valuesWantedIn() {
+        return mValuesWanted && !mKit.form.isRail() && mReadingShown && glyphsShown() && !mReadingDrawer.calm();
     }
 
     /**
@@ -2765,6 +2979,16 @@ public final class ControlBarView extends View {
         // The page actions follow what was placed: a turning row shown, a page either side.
         syncPageActions();
         mAccess.invalidateRoot();
+        // The Dock editor reads where the staged layout stands after this pass (and once more
+        // when it is no longer staged, so it hears the geometry go).
+        if (mStaged || !mStageGeometry.isEmpty()) postStageGeometry();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // The bar moved or the room settled: the staged layout's place in the window may differ.
+        if (mStaged) postStageGeometry();
     }
 
     private void placeCells() {
@@ -2808,8 +3032,9 @@ public final class ControlBarView extends View {
         mButtonPressed = -1;
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
+        mStageRowRects.clear();
         mTopRowTopPx = 0f;
-        ControlBarRows rows = mRows;
+        ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
         // A layout the user changed stands on its grid; an empty one places nothing (no room).
         DockPlacement.Case placement = placement();
@@ -2848,6 +3073,8 @@ public final class ControlBarView extends View {
             }
         }
         updateCapsuleRadii();
+        mReadingFit.reset();
+        mReadingDrawer.setFit(true, true, true);
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, mReadingLineRoomPx > 0f ? mReadingLineRoomPx
             : width - 2f * side);
@@ -3209,8 +3436,15 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
-            valuePx(), mGlyphs);
+            ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), t, dp(ReadingPill.END_PAD_DP),
+            valuePx(), mGlyphs == null || (mGlyphs.cpuOn() && mReadingFit.cpu),
+            mGlyphs == null || (mGlyphs.ramOn() && mReadingFit.ram),
+            mGlyphs == null || (mGlyphs.batteryOn() && mReadingFit.battery));
+    }
+
+    /** The weather text's width as the placed span shows it: 0 when the span has no room for it. */
+    private float fitWeatherPx() {
+        return mReadingFit.weather ? mWeatherTextPx : 0f;
     }
 
     /**
@@ -3574,7 +3808,7 @@ public final class ControlBarView extends View {
 
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
     private void drawContent(@NonNull Canvas canvas) {
-        ControlBarRows rows = mRows;
+        ControlBarRows rows = placedRows();
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
@@ -3649,7 +3883,7 @@ public final class ControlBarView extends View {
             mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
                 mPillChrome, mPillLitInk);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
     }
 
@@ -3702,6 +3936,8 @@ public final class ControlBarView extends View {
     /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one.
+        if (mStaged) return true;
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);
         event.offsetLocation(0f, -top);
@@ -4513,7 +4749,8 @@ public final class ControlBarView extends View {
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
     boolean deckTakes() {
-        return mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
+        return !mStaged && mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0
+            && isShown();
     }
 
     /**
@@ -5159,6 +5396,7 @@ public final class ControlBarView extends View {
 
     @Override
     protected boolean dispatchHoverEvent(@NonNull MotionEvent event) {
+        if (mStaged) return super.dispatchHoverEvent(event);
         return mAccess.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
     }
 
@@ -5299,7 +5537,21 @@ public final class ControlBarView extends View {
         }
         ControlBarTool tool = DockButtonLook.toolOf(tap);
         if (tool != null) return getContext().getString(toolLabel(tool));
-        return DockButtonLook.legend(button);
+        return spokenAct(tap);
+    }
+
+    /** What {@code act} is called aloud: an action by its name, "Action" when it has none, else its legend. */
+    @NonNull
+    private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        if (tool != null && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            return getContext().getString(toolLabel(tool));
+        }
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            String name = DockActionFace.name(getContext(), act.value());
+            return name != null ? name : getContext().getString(R.string.dock_button_action);
+        }
+        return DockButtonLook.legend(act);
     }
 
     /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
@@ -5316,7 +5568,7 @@ public final class ControlBarView extends View {
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
-                getContext().getString(R.string.dock_button_second_key, DockButtonLook.legend(up))));
+                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
         }
         int mod = DockButtonLook.modifierIndex(button);
         if (mod >= 0) {
@@ -5524,7 +5776,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    private static int toolLabel(@NonNull ControlBarTool tool) {
+    static int toolLabel(@NonNull ControlBarTool tool) {
         switch (tool) {
             case DRAWER: return R.string.control_bar_tool_drawer;
             case KEYBOARD: return R.string.control_bar_tool_keyboard;
@@ -5567,11 +5819,14 @@ public final class ControlBarView extends View {
 
         @Override
         protected int getVirtualViewAt(float x, float y) {
+            if (mStaged) return INVALID_ID;
             return virtualViewAt(x, y - contentTopPx());
         }
 
         @Override
         protected void getVisibleVirtualViews(List<Integer> ids) {
+            // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
+            if (mStaged) return;
             // Home's top row folded away over the keyboard has no nodes.
             boolean topRow = topRowLive();
             if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);

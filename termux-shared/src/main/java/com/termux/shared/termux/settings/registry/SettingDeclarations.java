@@ -452,7 +452,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERL_EXTRA_KEYS = SettingDeclaration.bool(
         "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_EXTRA_KEYS,
         TERMUX_APP.DEFAULT_VALUE_TERL_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
-        "Shows a row of extra keys above the keyboard, for typing with your phone's own keyboard.")
+        "The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor.")
         .saidAs("show the extra keys", "bring back the key row above the keyboard").notOffered();
 
     /**

@@ -95,4 +95,12 @@ public class ExtraKeysDefaultOfferTest {
         assertEquals(model.keyCount(),
             ExtraKeysLayoutModel.parse(ExtraKeysDefaultOffer.normalise(CUSTOM_ROW)).keyCount());
     }
+
+    @Test
+    public void terlLeavesCustomKeysForDockImport() {
+        assertFalse(ExtraKeysDefaultOffer.isInPlay(true));
+        assertTrue(ExtraKeysDefaultOffer.isInPlay(false));
+        // The row is still custom, so Classic still offers it once Terl is off.
+        assertTrue(ExtraKeysDefaultOffer.shouldOffer(CUSTOM_ROW, false, false));
+    }
 }

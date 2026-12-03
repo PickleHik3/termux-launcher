@@ -31,7 +31,11 @@ public final class DockEditSession {
     @NonNull private DockLayouts mStart;
     @NonNull private final DockLayouts mShipped;
     @NonNull private final Sink mSink;
+    /** The editing session the last step belonged to, and where the session stood after it. */
+    @Nullable private Object mJoinKey;
+    private int mJoinPosition;
     @NonNull private final ArrayDeque<DockLayouts> mUndo = new ArrayDeque<>();
+    private int mPosition;
     @NonNull private DockLayouts mCurrent;
     /** What this session last loaded or saved: the store holding anything else means it changed elsewhere. */
     @NonNull private DockLayouts mKnown;
@@ -70,6 +74,48 @@ public final class DockEditSession {
      */
     @Nullable
     public String apply(@Nullable DockEdit.Result result) {
+        mJoinKey = null;
+        return applyStep(result);
+    }
+
+    /**
+     * Applies a step that joins the previous one while nothing else was applied between them and
+     * both carry the same {@code key}: one editing session (a label typed) is one step for Undo,
+     * however many times it is applied. Otherwise it is an ordinary step that later calls may join.
+     */
+    @Nullable
+    public String applyJoining(@Nullable DockEdit.Result result, @NonNull Object key) {
+        String moved = syncWithStore();
+        if (moved != null) {
+            mJoinKey = null;
+            return moved;
+        }
+        if (result == null) return "There is nothing to change.";
+        DockLayouts next = result.layouts();
+        if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
+        if (next.equals(mCurrent)) return null;
+        if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()) {
+            if (!mSink.save(next)) return REFUSED_BY_SINK;
+            mCurrent = next;
+            mKnown = next;
+            // A session that ended where it began leaves no step: Undo would close the card and change nothing.
+            if (next.equals(mUndo.peekLast())) {
+                mUndo.removeLast();
+                mPosition--;
+                mJoinKey = null;
+            }
+            return null;
+        }
+        String refused = commit(next);
+        if (refused == null) {
+            mJoinKey = key;
+            mJoinPosition = mPosition;
+        }
+        return refused;
+    }
+
+    @Nullable
+    private String applyStep(@Nullable DockEdit.Result result) {
         String moved = syncWithStore();
         if (moved != null) return moved;
         if (result == null) return "There is nothing to change.";
@@ -89,15 +135,26 @@ public final class DockEditSession {
         return mUndo.size();
     }
 
+    /**
+     * Where the session stands in its steps: one more for each edit, one less for each Undo, and 0
+     * again when the session restarts. Unlike {@link #changes} it does not stop at the history's
+     * bound, so a place noted earlier still compares after old steps were dropped.
+     */
+    public int position() {
+        return mPosition;
+    }
+
     /** Takes back the last step: null when done, else why not (nothing to undo, or the store refused). */
     @Nullable
     public String undo() {
+        mJoinKey = null;
         String moved = syncWithStore();
         if (moved != null) return moved;
         DockLayouts previous = mUndo.peekLast();
         if (previous == null) return "There is nothing to undo.";
         if (!mSink.save(previous)) return REFUSED_BY_SINK;
         mUndo.removeLast();
+        mPosition--;
         mCurrent = previous;
         mKnown = previous;
         return null;
@@ -111,6 +168,7 @@ public final class DockEditSession {
     /** Puts back what was there at the start, as one step Undo can take back; null when done. */
     @Nullable
     public String revert() {
+        mJoinKey = null;
         String moved = syncWithStore();
         if (moved != null) return moved;
         if (!dirty()) return null;
@@ -122,6 +180,7 @@ public final class DockEditSession {
         if (!mSink.save(next)) return REFUSED_BY_SINK;
         mUndo.addLast(mCurrent);
         while (mUndo.size() > MAX_UNDO_STEPS) mUndo.removeFirst();
+        mPosition++;
         mCurrent = next;
         mKnown = next;
         return null;
@@ -138,6 +197,7 @@ public final class DockEditSession {
         DockLayouts live = mSink.live();
         if (live.equals(mKnown)) return null;
         mUndo.clear();
+        mPosition = 0;
         mStart = live;
         mCurrent = live;
         mKnown = live;

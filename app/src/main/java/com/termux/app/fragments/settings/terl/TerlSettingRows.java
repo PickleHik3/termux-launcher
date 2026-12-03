@@ -137,7 +137,13 @@ final class TerlSettingRows {
         row.setPersistent(false);
         row.setTitle(item.titleRes);
         if (item.summaryRes != 0) row.setSummary(item.summaryRes);
-        if (TerlSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
+        if (TerlSettingsTree.ACTION_ARRANGE_DOCK.equals(item.page)) {
+            row.setOnPreferenceClickListener(clicked -> {
+                context.startActivity(com.termux.app.fragments.settings.termux
+                    .SettingsEditorDoors.dockEditorIntent(context));
+                return true;
+            });
+        } else if (TerlSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
             row.setOnPreferenceClickListener(clicked -> {
                 confirmResetUsageRanking(context);
                 return true;

@@ -34,6 +34,8 @@ public final class TerlBackPolicy {
         HINT_CARD,
         /** The bar's search, typed into. */
         SEARCH,
+        /** The Dock editor over edit mode: its sheet or card, then its selection, then the editor. */
+        DOCK_EDITOR,
         /** Edit mode: its picker, then its card, then edit mode itself. */
         EDIT_MODE,
         /** The Workspace list. */

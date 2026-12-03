@@ -144,6 +144,9 @@ public final class TerlSettingsTree {
     /** An action row's key: this, then the action's name. */
     public static final String ACTION_KEY_PREFIX = "terl_action_";
 
+    /** The action that closes Settings and opens the Dock editor over the live desktop. */
+    public static final String ACTION_ARRANGE_DOCK = "ARRANGE_DOCK";
+
     /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
     public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
 
@@ -319,10 +322,9 @@ public final class TerlSettingsTree {
         row(SettingDeclarations.KEYBOARD_KEY_SOUND.id);
         row(SettingDeclarations.KEYBOARD_KEY_POPUP.id);
         row(SettingDeclarations.KEYBOARD_HAPTICS.id);
-        heading(R.string.terl_settings_heading_extra_keys);
-        row(SettingDeclarations.TERL_EXTRA_KEYS.id);
-        link(PAGES + "ExtraKeysEditorFragment", R.string.terl_settings_extra_keys_editor_title,
-            R.string.terl_settings_extra_keys_editor_summary);
+        heading(R.string.terl_settings_heading_dock);
+        action(ACTION_ARRANGE_DOCK, R.string.terl_settings_arrange_dock_title,
+            R.string.terl_settings_arrange_dock_summary);
         heading(R.string.terl_settings_heading_voice);
         link(PAGES + "KeyboardVoicePreferencesFragment", R.string.terl_settings_voice_summary);
         heading(R.string.terl_settings_heading_hardware_keyboard);

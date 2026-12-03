@@ -23,7 +23,7 @@ public class DockNamesTest {
         for (DockPickerCatalogue.Entry e : DockPickerCatalogue.entries(null, ids)) offered.add(e.id);
         for (String id : ids) {
             assertTrue(id, DockNames.INSTANCE.isAction(id));
-            if (DockAct.isWord(id)) assertTrue(id, offered.contains("action:" + id));
+            if (DockAct.isWord(id) && !com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(id)) assertTrue(id, offered.contains("action:" + id));
         }
     }
 

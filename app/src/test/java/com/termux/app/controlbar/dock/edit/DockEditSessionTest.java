@@ -212,4 +212,37 @@ public class DockEditSessionTest {
         assertEquals(writes, saved.size());
         assertEquals(live, session.current());
     }
+
+    @Test
+    public void stepsOfOneEditingSessionAreOneStepForUndo() {
+        DockEditSession session = session();
+        Object typing = new Object();
+        assertNull(session.applyJoining(addKey(session, "b"), typing));
+        assertNull(session.applyJoining(addKey(session, "c"), typing));
+        assertEquals(1, session.changes());
+        assertEquals(2, saved.size());
+        // Another step in between, or another session, starts a step of its own.
+        assertNull(session.apply(addKey(session, "d")));
+        assertNull(session.applyJoining(addKey(session, "e"), typing));
+        assertEquals(3, session.changes());
+    }
+
+    @Test
+    public void aLabelTypedAndRestoredLeavesNoStepForUndo() {
+        DockEditSession session = session();
+        assertNull(session.apply(addKey(session, "b")));
+        DockLayouts base = session.current();
+        Object typing = new Object();
+        // A joined session that changes something, then puts it back as it was.
+        DockEdit.Result added = addKey(session, "c");
+        assertNull(session.applyJoining(added, typing));
+        assertEquals(2, session.changes());
+        DockEdit.Result back = DockEdit.remove(session.current(), T, added.spot());
+        assertEquals(base, back.layouts());
+        assertNull(session.applyJoining(back, typing));
+        assertEquals(base, session.current());
+        assertEquals("the joined step ended equal to its base", 1, session.changes());
+        assertNull(session.undo());
+        assertEquals("one Undo reverses the ordinary edit", shipped, session.current());
+    }
 }
