@@ -24359,6 +24359,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (view != null) out.add(view);
             }
         });
+        // terl-back: DOCK_EDITOR
         // The Dock editor stands over edit mode (it opens from there): Back closes its card or
         // sheet, then its selection, then the editor; every step is saved already. Stopping
         // closes it, which gives the Dock its own layout and touch back.
