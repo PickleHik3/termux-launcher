@@ -9,6 +9,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiFunctionModels;
+import com.termux.app.assistant.mood.MoodTag;
+import com.termux.app.assistant.mood.MoodTagFilter;
+import com.termux.app.assistant.mood.MoodTagGate;
+import com.termux.app.assistant.mood.MoodTagPrompt;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.terminal.TerminalActionDispatcher;
@@ -50,6 +56,14 @@ public final class AssistantEngine {
         void onMessageChanged(long chatId, long messageId);
 
         void onChatsChanged();
+
+        /**
+         * An answer ended with a mood tag that held at least one valid pair, stripped from its
+         * text. Called once, at the end of an answer that completed, before its last
+         * {@link #onMessageChanged}.
+         */
+        default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
+        }
     }
 
     /** The window the model serves, in tokens. */
@@ -69,6 +83,8 @@ public final class AssistantEngine {
     /** The settings registry, asked for on the first answer; null when settings turns are off. */
     @Nullable private final Supplier<SettingsRegistry> registrySupplier;
     private final AssistantCards cards;
+    /** The model id the Assistant's request is served with (asked off the main thread); null asks for a tag. */
+    @Nullable private final Supplier<String> modelIdSupplier;
     /** Settings shortlist by embeddings, keywords as the fallback; null means keywords only. */
     @Nullable private volatile AssistantSettingsLookup settingsLookup;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -87,6 +103,10 @@ public final class AssistantEngine {
         final long retryMessageId;
         volatile long messageId;
         final StringBuilder text = new StringBuilder();
+        /** Strips a trailing mood tag from the streamed text; guarded by the generation. */
+        final MoodTagFilter moodFilter = new MoodTagFilter();
+        /** What the filter released for one chunk; guarded by the generation. */
+        final StringBuilder released = new StringBuilder();
         /** The model's thinking, as streamed; guarded by the generation like {@link #text}. */
         final StringBuilder thinking = new StringBuilder();
         /** First thinking delta and the first answer text after it (or the end); -1 until then. */
@@ -133,6 +153,16 @@ public final class AssistantEngine {
                     @NonNull Executor controlExecutor, @NonNull Executor notifier,
                     @NonNull LongSupplier clock, @Nullable Supplier<SettingsRegistry> registrySupplier,
                     @NonNull AssistantCards cards) {
+        this(store, transport, windowSource, streamExecutor, controlExecutor, notifier, clock,
+            registrySupplier, cards, null);
+    }
+
+    AssistantEngine(@NonNull AssistantChatStore store, @NonNull ChatTransport transport,
+                    @NonNull WindowSource windowSource, @NonNull Executor streamExecutor,
+                    @NonNull Executor controlExecutor, @NonNull Executor notifier,
+                    @NonNull LongSupplier clock, @Nullable Supplier<SettingsRegistry> registrySupplier,
+                    @NonNull AssistantCards cards, @Nullable Supplier<String> modelIdSupplier) {
+        this.modelIdSupplier = modelIdSupplier;
         this.registrySupplier = registrySupplier;
         this.cards = cards;
         this.store = store;
@@ -153,7 +183,8 @@ public final class AssistantEngine {
             Handler main = new Handler(Looper.getMainLooper());
             sInstance = new AssistantEngine(AssistantChatStore.getInstance(app), new TaiChatTransport(app),
                 new AssistantContextWindow(app), stream, control, main::post, System::currentTimeMillis,
-                () -> deviceRegistry(app), AssistantCards.shared());
+                () -> deviceRegistry(app), AssistantCards.shared(),
+                () -> TaiFunctionModels.forContext(app).resolve(TaiFunction.ASSISTANT).requestModel());
             sInstance.settingsLookup = new AssistantSettingsLookup(new TaiEmbedder(app),
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
@@ -395,6 +426,11 @@ public final class AssistantEngine {
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
             }
         }
+        if (system == null && asksForMoodTag()) {
+            // A plain turn has no system prompt of its own: the tag line is it.
+            system = MoodTagPrompt.TEXT;
+            window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
+        }
         ContextFitter.Result fit = ContextFitter.fit(history, window);
         String body;
         try {
@@ -424,13 +460,55 @@ public final class AssistantEngine {
             finish(g, AssistantMessage.STATE_STOPPED, null);
         } else if (g.errorCode != null) {
             finish(g, AssistantMessage.STATE_ERROR, g.errorCode);
-        } else if (settleSettingsTurn(g)) {
-            finish(g, AssistantMessage.STATE_COMPLETE, null);
-        } else if (textOf(g).isEmpty()) {
-            finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
         } else {
-            finish(g, AssistantMessage.STATE_COMPLETE, null);
+            // The held tag is read and dropped before anything below sees the text.
+            MoodTag mood = flushMoodTag(g);
+            if (settleSettingsTurn(g)) {
+                deliverMood(g, mood);
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+            } else if (textOf(g).isEmpty()) {
+                finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+            } else {
+                deliverMood(g, mood);
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+            }
         }
+    }
+
+    /** True when this answer's model is asked to end with a mood tag. Never throws. */
+    private boolean asksForMoodTag() {
+        if (modelIdSupplier == null) return true;
+        try {
+            return MoodTagGate.asks(modelIdSupplier.get());
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /** Ends the stream filter: the text it still held joins the answer. Returns the tag it found. */
+    @NonNull
+    private static MoodTag flushMoodTag(Generation g) {
+        synchronized (g) {
+            g.released.setLength(0);
+            g.moodFilter.flush(g.released);
+            g.text.append(g.released);
+            g.released.setLength(0);
+            return g.moodFilter.tag();
+        }
+    }
+
+    /** Tells the listeners the tag's mood. Logs only whether there was one, never the text. */
+    private void deliverMood(Generation g, @NonNull MoodTag tag) {
+        if (tag.isEmpty()) {
+            Log.d(LOG_TAG, "mood: no tag");
+            return;
+        }
+        Log.d(LOG_TAG, "mood: tag ok");
+        final long chatId = g.chatId;
+        final long messageId = g.messageId;
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onMoodTag(chatId, messageId, tag);
+        });
     }
 
     /**
@@ -600,7 +678,11 @@ public final class AssistantEngine {
         String snapshot = null;
         synchronized (g) {
             if (g.done) return;
-            g.text.append(delta);
+            // The tag is held back, so the store, the listeners and the live text never see it.
+            g.released.setLength(0);
+            g.moodFilter.feed(delta, g.released);
+            if (g.released.length() == 0) return;
+            g.text.append(g.released);
             persist = now - g.lastPersistMs >= PERSIST_INTERVAL_MS;
             notify = now - g.lastNotifyMs >= NOTIFY_INTERVAL_MS;
             if (persist) {

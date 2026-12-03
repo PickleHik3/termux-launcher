@@ -115,6 +115,15 @@ public class AssistantEngineTest {
         return FeatureRequest.Event.text("", "stop");
     }
 
+    /** The request's messages without the leading system line (the mood tag's, on a plain turn). */
+    private static JSONArray chat(JSONObject body) throws Exception {
+        JSONArray all = body.getJSONArray("messages");
+        if (all.length() == 0 || !"system".equals(all.getJSONObject(0).getString("role"))) return all;
+        JSONArray out = new JSONArray();
+        for (int i = 1; i < all.length(); i++) out.put(all.get(i));
+        return out;
+    }
+
     private AssistantMessage last(long chat) {
         List<AssistantMessage> all = store.messages(chat);
         return all.get(all.size() - 1);
@@ -150,7 +159,7 @@ public class AssistantEngineTest {
         JSONObject body = new JSONObject(transport.bodies.get(0));
         assertTrue(body.getBoolean("stream"));
         assertFalse(body.has("model"));
-        JSONArray messages = body.getJSONArray("messages");
+        JSONArray messages = chat(body);
         assertEquals(1, messages.length());
         assertEquals("user", messages.getJSONObject(0).getString("role"));
         assertEquals("question", messages.getJSONObject(0).getString("content"));
@@ -162,7 +171,7 @@ public class AssistantEngineTest {
         long chat = store.createChat(1);
         engine.send(chat, "one");
         engine.send(chat, "two");
-        JSONArray messages = new JSONObject(transport.bodies.get(1)).getJSONArray("messages");
+        JSONArray messages = chat(new JSONObject(transport.bodies.get(1)));
         assertEquals(3, messages.length());
         assertEquals("one", messages.getJSONObject(0).getString("content"));
         assertEquals("A", messages.getJSONObject(1).getString("content"));
@@ -177,7 +186,7 @@ public class AssistantEngineTest {
         String big = new String(new char[1800]).replace('\0', 'x'); // ~604 tokens
         engine.send(chat, big);
         engine.send(chat, big);
-        JSONArray messages = new JSONObject(transport.bodies.get(1)).getJSONArray("messages");
+        JSONArray messages = chat(new JSONObject(transport.bodies.get(1)));
         // The older turn (question + answer) no longer fits as a whole, so only the newest
         // question goes; an answer is never sent without its question.
         assertEquals(1, messages.length());
@@ -347,7 +356,7 @@ public class AssistantEngineTest {
         assertEquals(AssistantMessage.STATE_COMPLETE, messages.get(1).state);
         assertNull(messages.get(1).errorCode);
         // The retry sent the user message only, not the failed answer.
-        JSONArray sent = new JSONObject(transport.bodies.get(1)).getJSONArray("messages");
+        JSONArray sent = chat(new JSONObject(transport.bodies.get(1)));
         assertEquals(1, sent.length());
     }
 
@@ -680,5 +689,136 @@ public class AssistantEngineTest {
         assertTrue(engine.retry(first.id));
         assertNull(last(chat).thinking);
         assertNull(last(chat).thinkingMs);
+    }
+
+    private static final String TAG = "[[mood: happiness 0.6, calm 0.3]]";
+
+    private final List<String> moods = new ArrayList<>();
+    private final List<String> snapshots = new ArrayList<>();
+
+    private void listenForMoods() {
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override
+            public void onMessageChanged(long chatId, long messageId) {
+                AssistantMessage m = store.message(messageId);
+                if (m != null) snapshots.add(m.text);
+                String live = engine.liveText(messageId);
+                if (live != null) snapshots.add(live);
+                moods.add("m");
+            }
+
+            @Override
+            public void onChatsChanged() {
+            }
+
+            @Override
+            public void onMoodTag(long chatId, long messageId,
+                                  @androidx.annotation.NonNull com.termux.app.assistant.mood.MoodTag tag) {
+                moods.add("tag" + tag.count);
+            }
+        });
+    }
+
+    private void assertNoTagAnywhere() {
+        for (String s : snapshots) {
+            assertFalse(s, s.contains("[[") || s.contains("mood"));
+        }
+    }
+
+    @Test
+    public void aPlainTurnCarriesTheTagLineAsItsSystemMessage() throws Exception {
+        transport.script = (body, sink) -> sink.onEvent(delta("ok"));
+        long chat = store.createChat(1);
+        engine.send(chat, "question");
+        JSONArray all = new JSONObject(transport.bodies.get(0)).getJSONArray("messages");
+        assertEquals(2, all.length());
+        assertEquals("system", all.getJSONObject(0).getString("role"));
+        assertEquals(com.termux.app.assistant.mood.MoodTagPrompt.TEXT, all.getJSONObject(0).getString("content"));
+    }
+
+    @Test
+    public void aTagIsNeverInTheStoreTheListenersOrTheNextRequest() throws Exception {
+        listenForMoods();
+        transport.script = (body, sink) -> {
+            String full = "Hello there.\n" + TAG;
+            for (int i = 0; i < full.length(); i++) {
+                sink.onEvent(delta(full.substring(i, i + 1)));
+                clock.addAndGet(300);
+            }
+            sink.onEvent(finish());
+        };
+        long chat = store.createChat(1);
+        engine.send(chat, "hi");
+        assertEquals("Hello there.", last(chat).text);
+        assertEquals(AssistantMessage.STATE_COMPLETE, last(chat).state);
+        assertNoTagAnywhere();
+        engine.send(chat, "again");
+        for (int i = 0; i < new JSONObject(transport.bodies.get(1)).getJSONArray("messages").length(); i++) {
+            String content = new JSONObject(transport.bodies.get(1)).getJSONArray("messages")
+                .getJSONObject(i).getString("content");
+            if (i > 0) assertFalse(content, content.contains("[[mood"));
+        }
+    }
+
+    @Test
+    public void onMoodTagFiresOnceAtTheEndBeforeTheLastMessageChange() throws Exception {
+        listenForMoods();
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("Fine.\n"));
+            sink.onEvent(delta(TAG));
+            sink.onEvent(finish());
+        };
+        long chat = store.createChat(1);
+        engine.send(chat, "hi");
+        int tags = 0;
+        for (String m : moods) if (m.startsWith("tag")) tags++;
+        assertEquals(1, tags);
+        assertEquals("tag2", moods.get(moods.size() - 2));
+        assertEquals("m", moods.get(moods.size() - 1));
+    }
+
+    @Test
+    public void noMoodOnStopErrorCutTagOrNoTag() throws Exception {
+        listenForMoods();
+        long chat = store.createChat(1);
+        transport.script = (body, sink) -> sink.onEvent(delta("Fine.\n[[mood: hap"));
+        engine.send(chat, "cut");
+        assertEquals("Fine.", last(chat).text);
+        transport.script = (body, sink) -> sink.onEvent(delta("No tag here"));
+        engine.send(chat, "none");
+        transport.script = (body, sink) -> {
+            sink.onEvent(delta("Half\n" + TAG));
+            sink.onEvent(FeatureRequest.Event.error("tai_runtime_crashed", "x"));
+        };
+        engine.send(chat, "error");
+        assertEquals(AssistantMessage.STATE_ERROR, last(chat).state);
+        for (String m : moods) assertFalse(m, m.startsWith("tag"));
+        assertNoTagAnywhere();
+    }
+
+    @Test
+    public void anAnswerThatIsOnlyATagIsTheEmptyAnswerError() throws Exception {
+        listenForMoods();
+        transport.script = (body, sink) -> sink.onEvent(delta(TAG));
+        long chat = store.createChat(1);
+        engine.send(chat, "hi");
+        assertEquals(AssistantMessage.STATE_ERROR, last(chat).state);
+        assertEquals(AssistantMessage.ERROR_EMPTY_ANSWER, last(chat).errorCode);
+        for (String m : moods) assertFalse(m, m.startsWith("tag"));
+    }
+
+    @Test
+    public void retryStartsACleanFilter() throws Exception {
+        listenForMoods();
+        long chat = store.createChat(1);
+        transport.script = (body, sink) -> sink.onEvent(delta("Bad\n[[mood: calm"));
+        engine.send(chat, "q");
+        AssistantMessage first = last(chat);
+        transport.script = (body, sink) -> sink.onEvent(delta("Good\n" + TAG));
+        assertTrue(engine.retry(first.id));
+        assertEquals("Good", last(chat).text);
+        int tags = 0;
+        for (String m : moods) if (m.startsWith("tag")) tags++;
+        assertEquals(1, tags);
     }
 }
