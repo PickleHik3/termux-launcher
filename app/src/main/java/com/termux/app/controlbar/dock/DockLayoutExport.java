@@ -17,6 +17,8 @@ public final class DockLayoutExport {
     /** Rows a fresh Dock can hold at most, as far as an export clears the ones the layout lacks. */
     private static final int SURPLUS_ROWS = 8;
     private static final String DEFAULT = "default";
+    /** The highest row or page number a settings line can name. */
+    public static final int MOST_LINE_NUMBER = 999;
 
     private DockLayoutExport() {}
 
@@ -57,8 +59,9 @@ public final class DockLayoutExport {
         if (!linked) {
             // The page after each row's last goes, and with it every later page the reader's row has.
             for (int row = 0; row < layout.rows().size(); row++) {
-                append(text, prefix + ".row." + (row + 1) + ".page." + (layout.rows().get(row).pages().size() + 1),
-                    DEFAULT);
+                int next = layout.rows().get(row).pages().size() + 1;
+                // A row already at the highest page a line can name has no page after it to take away.
+                if (next <= MOST_LINE_NUMBER) append(text, prefix + ".row." + (row + 1) + ".page." + next, DEFAULT);
             }
             for (int row = SURPLUS_ROWS; row > layout.rows().size(); row--) {
                 append(text, prefix + ".row." + row, DEFAULT);
