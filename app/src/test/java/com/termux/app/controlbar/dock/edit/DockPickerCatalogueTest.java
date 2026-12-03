@@ -87,8 +87,8 @@ public class DockPickerCatalogueTest {
         assertFalse(offered.contains("block:chip"));
         assertFalse(offered.contains("block:marks"));
         assertFalse(offered.contains("block:readings"));
-        assertTrue(offered.contains("block:search_field"));
-        assertEquals(1, offered.size());
+        assertFalse(offered.contains("block:search_field"));
+        assertEquals(0, offered.size());
         // Null reads as an empty layout.
         assertEquals(DockBlock.values().length, of(DockPickerCatalogue.Group.BLOCKS, null).size());
     }

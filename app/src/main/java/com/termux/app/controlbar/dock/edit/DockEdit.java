@@ -541,7 +541,7 @@ public final class DockEdit {
             case PLACE: return "place chip";
             case MARKS: return "marks";
             case READINGS: return "readings";
-            default: return "search field";
+            default: return "block";
         }
     }
 

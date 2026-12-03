@@ -655,7 +655,7 @@ public class DockEditTest {
         layouts = ok(DockEdit.addRow(layouts, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
         layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("esc"))));
         layouts = ok(DockEdit.addPage(layouts, DockLayoutKind.HOME, 1));
-        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockBlock.SEARCH_FIELD));
+        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockButton.of(DockAct.key("tab"))));
         layouts = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, spot(1, 1, 0), 0, 6));
         layouts = ok(DockEdit.moveRow(layouts, DockLayoutKind.HOME, 1, 0));
         assertEquals(4, layouts.of(DockLayoutKind.HOME).rows().size());

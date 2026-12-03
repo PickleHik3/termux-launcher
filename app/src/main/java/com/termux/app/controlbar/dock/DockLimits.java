@@ -379,7 +379,7 @@ public final class DockLimits {
             case PLACE: return "place chip";
             case MARKS: return "marks";
             case READINGS: return "readings";
-            default: return "search field";
+            default: return "block";
         }
     }
 
