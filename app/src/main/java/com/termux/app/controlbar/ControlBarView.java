@@ -5506,7 +5506,21 @@ public final class ControlBarView extends View {
         }
         ControlBarTool tool = DockButtonLook.toolOf(tap);
         if (tool != null) return getContext().getString(toolLabel(tool));
-        return DockButtonLook.legend(button);
+        return spokenAct(tap);
+    }
+
+    /** What {@code act} is called aloud: a tool by its name, an action with no name as "Action", else its legend. */
+    @NonNull
+    private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        if (tool != null && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            return getContext().getString(toolLabel(tool));
+        }
+        String legend = DockButtonLook.legend(act);
+        if (legend.isEmpty() && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            return getContext().getString(R.string.dock_button_action);
+        }
+        return legend;
     }
 
     /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
@@ -5523,7 +5537,7 @@ public final class ControlBarView extends View {
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
-                getContext().getString(R.string.dock_button_second_key, DockButtonLook.legend(up))));
+                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
         }
         int mod = DockButtonLook.modifierIndex(button);
         if (mod >= 0) {

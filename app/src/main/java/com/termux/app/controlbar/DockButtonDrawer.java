@@ -46,6 +46,9 @@ final class DockButtonDrawer {
     /** Each placed button's legend and second key, beside the view's cells; null for none. */
     @NonNull private final List<Layout> mLegends = new ArrayList<>();
     @NonNull private final List<Layout> mUpLegends = new ArrayList<>();
+    /** Each placed button's second key as a glyph, beside the cells; null when it has none. */
+    @NonNull private final List<ControlBarTool> mUpGlyphs = new ArrayList<>();
+    @NonNull private final RectF mUpGlyphCell = new RectF();
 
     DockButtonDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull ToolDrawer tools,
                      @NonNull Map<ControlBarTool, Drawable> toolIcons) {
@@ -68,6 +71,7 @@ final class DockButtonDrawer {
     void prepare(@NonNull List<DockItem> items, @NonNull List<RectF> cells) {
         mLegends.clear();
         mUpLegends.clear();
+        mUpGlyphs.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
         mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
         mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
@@ -85,6 +89,7 @@ final class DockButtonDrawer {
                 if (!text.isEmpty()) legend = line(text, paint, width, Layout.Alignment.ALIGN_CENTER);
             }
             mLegends.add(legend);
+            mUpGlyphs.add(DockButtonLook.upGlyph(button));
             String up = DockButtonLook.upLegend(button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
@@ -190,6 +195,17 @@ final class DockButtonDrawer {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
                 drawLine(canvas, up, cell.left, cell.top + dp(DockButtonLook.UP_TOP_DP), upInk, false);
+            }
+            ControlBarTool upGlyph = i < mUpGlyphs.size() ? mUpGlyphs.get(i) : null;
+            Drawable upIcon = upGlyph == null ? null : mToolIcons.get(upGlyph);
+            if (upIcon != null) {
+                int upInk = ColorUtils.setAlphaComponent(legendInk,
+                    Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
+                float size = dp(DockButtonLook.UP_GLYPH_DP);
+                float cx = Math.max(cell.left + size / 2f, cell.right - dp(DockButtonLook.UP_END_DP) - size / 2f);
+                float cy = cell.top + dp(DockButtonLook.UP_TOP_DP) + size / 2f;
+                mUpGlyphCell.set(cx, cy, cx, cy);
+                mTools.drawIcon(canvas, upIcon, mUpGlyphCell, size, upInk);
             }
             if (DockButtonLook.underline(state)) {
                 float w = dp(DockButtonLook.LOCK_LINE_WIDTH_DP) / 2f;

@@ -30,6 +30,8 @@ final class DockButtonLook {
     static final float UP_INK = 0.74f;
     static final float UP_TOP_DP = 3f;
     static final float UP_END_DP = 5f;
+    /** A tool action's glyph as the second key, dp. */
+    static final float UP_GLYPH_DP = 12f;
     /** A button with nothing to act on: its ink. */
     static final float DIM_INK = 0.45f;
     /** The plate's fill pressed (the ink) and armed (the accent). */
@@ -129,7 +131,9 @@ final class DockButtonLook {
     /**
      * What {@code act} says on a key cap: a key or modifier by its extra-keys display name (arrows
      * as arrows), each part of a combination so, joined by {@code +}; a typed text as itself; an
-     * action by its id; an app by its package's last part; the Text field empty (its glyph).
+     * app by its package's last part; the Text field empty (its glyph). A launcher action has no
+     * short name of its own and its id never reaches the screen, so it says nothing: a tool action
+     * draws its glyph ({@link #toolOf}).
      */
     @NonNull
     static String legend(@NonNull DockAct act) {
@@ -152,8 +156,6 @@ final class DockButtonLook {
                 int dot = pkg.lastIndexOf('.');
                 return dot >= 0 && dot < pkg.length() - 1 ? pkg.substring(dot + 1) : pkg;
             }
-            case ACTION:
-                return act.value();
             default:
                 return "";
         }
@@ -218,11 +220,24 @@ final class DockButtonLook {
         }
     }
 
-    /** The second key's legend, or null when the button has no swipe-up act. */
+    /**
+     * The tool whose glyph the second key draws in the corner instead of text, or null: its act is
+     * not a tool action.
+     */
+    @Nullable
+    static ControlBarTool upGlyph(@NonNull DockButton button) {
+        DockAct up = button.up();
+        return up == null || up.kind() != DockAct.Kind.ACTION ? null : toolOf(up);
+    }
+
+    /**
+     * The second key's legend, or null when the button has no swipe-up act, or its act is an action
+     * (a tool draws {@link #upGlyph}, any other has no name to show).
+     */
     @Nullable
     static String upLegend(@NonNull DockButton button) {
         DockAct up = button.up();
-        if (up == null) return null;
+        if (up == null || up.kind() == DockAct.Kind.ACTION) return null;
         String legend = legend(up);
         return legend.isEmpty() ? null : legend;
     }

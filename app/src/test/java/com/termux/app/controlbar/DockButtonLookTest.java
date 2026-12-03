@@ -136,4 +136,30 @@ public class DockButtonLookTest {
         assertEquals("Ctrl+B d", DockButtonLook.legend(seq));
         assertEquals("Go", DockButtonLook.legend(seq.withLabel("Go")));
     }
+
+    /** A tool tap with a launcher action up: the up legend is a glyph or nothing, never an id. */
+    @Test
+    public void upActionNeverShowsItsId() {
+        DockButton button = DockButton.of(DockAct.action("keyboard")).withUp(DockAct.action("window.new"));
+        assertNull(DockButtonLook.upLegend(button));
+        assertNull(DockButtonLook.upGlyph(button));
+        DockButton tool = DockButton.of(DockAct.key("esc")).withUp(DockAct.action("search"));
+        assertNull(DockButtonLook.upLegend(tool));
+        assertEquals(ControlBarTool.SEARCH, DockButtonLook.upGlyph(tool));
+    }
+
+    /** No launcher action the picker offers has its id as a legend, up legend or spoken fallback. */
+    @Test
+    public void noActionIdIsALegend() {
+        java.util.List<String> ids = new java.util.ArrayList<>(
+            com.termux.app.controlbar.dock.DockNames.INSTANCE.actionIds());
+        ids.addAll(DockAct.TOOL_ACTIONS);
+        for (String id : ids) {
+            if (!DockAct.isWord(id)) continue;
+            DockAct act = DockAct.action(id);
+            assertFalse(id, id.equals(DockButtonLook.legend(act)));
+            assertFalse(id, id.equals(DockButtonLook.legend(DockButton.of(act))));
+            assertFalse(id, id.equals(DockButtonLook.upLegend(DockButton.of(DockAct.key("esc")).withUp(act))));
+        }
+    }
 }
