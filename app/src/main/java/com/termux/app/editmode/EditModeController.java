@@ -491,6 +491,8 @@ public final class EditModeController {
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private android.widget.Switch mLabelsSwitch;
     @Nullable private android.widget.Switch mMonochromeSwitch;
+    /** The Dock card's Frequent apps in dock switch. */
+    @Nullable private android.widget.Switch mFrequentAppsSwitch;
     /** The Look tapped on the filmstrip that waits for the ask's answer; null while none waits. */
     @Nullable private String mAskedLook;
     /** The icon packs' listing and parsing, off the main thread; made on open, shut on leave. */
@@ -810,6 +812,7 @@ public final class EditModeController {
         mHomeKeyedChips.clear();
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
+        mFrequentAppsSwitch = null;
         mAskedLook = null;
         mKeyboardChip = null;
         mUndo = null;
@@ -2614,6 +2617,15 @@ public final class EditModeController {
         mAppsStepper = addStepperRow(context, card, R.string.edit_mode_apps_per_page,
             R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
             EditSession.Setting.BAR_APPS);
+        EditSession.Keyed dockKeyed = windowSettings();
+        if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
+            mFrequentAppsSwitch = addSwitchRow(context, card, R.string.edit_mode_frequent_apps, on -> {
+                if (mSession == null) return;
+                mSession.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE,
+                    on ? EditSession.ON : EditSession.OFF);
+                refresh();
+            });
+        }
 
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
             R.string.edit_mode_opacity));
@@ -2731,6 +2743,15 @@ public final class EditModeController {
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
+        EditSession.Keyed keyed = windowSettings();
+        if (keyed != null) {
+            mSettingSwitch = true;
+            try {
+                showSwitch(mFrequentAppsSwitch, keyed, EditSession.Keyed.MOST_USED_PAGE);
+            } finally {
+                mSettingSwitch = false;
+            }
+        }
         for (java.util.Map.Entry<String, ToolRow> entry : mToolRows.entrySet()) {
             String stored = bar.tools(entry.getKey());
             List<String> on = new ArrayList<>();

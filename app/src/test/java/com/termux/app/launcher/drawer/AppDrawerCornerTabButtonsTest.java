@@ -37,4 +37,31 @@ public class AppDrawerCornerTabButtonsTest {
         assertArrayEquals(new int[] {AppDrawerCornerTabButtons.TICK},
             ids(editing, AppDrawerViewType.CATEGORIES, AppDrawerSection.APPS, true));
     }
+
+    @Test public void editingTheTilesOffersResetOrderOnlyWithACustomOrder() {
+        AppDrawerEditModel editing =
+            AppDrawerEditModel.enter(AppDrawerEditModel.Entry.CORNER_BUTTON);
+        assertArrayEquals(
+            new int[] {AppDrawerCornerTabButtons.RESET_ORDER, AppDrawerCornerTabButtons.TICK},
+            AppDrawerCornerTabButtons.ids(editing, AppDrawerViewType.CATEGORIES,
+                AppDrawerSection.APPS, true, true));
+        assertArrayEquals(new int[] {AppDrawerCornerTabButtons.TICK},
+            AppDrawerCornerTabButtons.ids(editing, AppDrawerViewType.CATEGORIES,
+                AppDrawerSection.APPS, true, false));
+        assertArrayEquals(
+            new int[] {AppDrawerCornerTabButtons.GRID_SIZE, AppDrawerCornerTabButtons.TICK},
+            AppDrawerCornerTabButtons.ids(editing, AppDrawerViewType.VERTICAL,
+                AppDrawerSection.APPS, true, true));
+        assertArrayEquals(
+            new int[] {AppDrawerCornerTabButtons.RESET_ORDER, AppDrawerCornerTabButtons.TICK},
+            AppDrawerCornerTabButtons.ids(editing, AppDrawerViewType.DEFAULT,
+                AppDrawerSection.CATEGORIES, true, true));
+    }
+
+    @Test public void outsideEditModeResetOrderIsNeverOffered() {
+        assertArrayEquals(
+            new int[] {AppDrawerCornerTabButtons.EDIT, AppDrawerCornerTabButtons.SETTINGS},
+            AppDrawerCornerTabButtons.ids(AppDrawerEditModel.OFF, AppDrawerViewType.CATEGORIES,
+                AppDrawerSection.APPS, true, true));
+    }
 }

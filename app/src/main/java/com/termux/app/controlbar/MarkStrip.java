@@ -14,6 +14,8 @@ public final class MarkStrip {
 
     private final int mCount;
     private final float mCell;
+    /** The first cell's width: its own where the first mark is wider than the rest (the AI page's). */
+    private final float mFirst;
     private final float mGap;
 
     /**
@@ -23,14 +25,29 @@ public final class MarkStrip {
      * @param lengthPx the room the strip has
      */
     public MarkStrip(int count, float cellPx, float gapPx, float lengthPx) {
+        this(count, cellPx, gapPx, lengthPx, cellPx);
+    }
+
+    /**
+     * As above with the first cell {@code firstCellPx} wide; when the room is short every cell is
+     * narrowed by the same share.
+     */
+    public MarkStrip(int count, float cellPx, float gapPx, float lengthPx, float firstCellPx) {
         mCount = Math.max(0, count);
         mGap = Math.max(0f, gapPx);
         float cell = Math.max(0f, cellPx);
+        float first = Math.max(0f, firstCellPx);
         if (mCount > 0) {
-            float fit = (Math.max(0f, lengthPx) - mGap * (mCount - 1)) / mCount;
-            cell = Math.max(0f, Math.min(cell, fit));
+            float natural = first + cell * (mCount - 1);
+            float room = Math.max(0f, lengthPx) - mGap * (mCount - 1);
+            if (natural > 0f && room < natural) {
+                float share = Math.max(0f, room) / natural;
+                cell *= share;
+                first *= share;
+            }
         }
         mCell = cell;
+        mFirst = first;
     }
 
     public int count() {
@@ -42,15 +59,15 @@ public final class MarkStrip {
     }
 
     public float cellStart(int index) {
-        return index * (mCell + mGap);
+        return index <= 0 ? 0f : mFirst + mGap + (index - 1) * (mCell + mGap);
     }
 
     public float cellEnd(int index) {
-        return cellStart(index) + mCell;
+        return cellStart(index) + (index == 0 ? mFirst : mCell);
     }
 
     public float cellCentre(int index) {
-        return cellStart(index) + mCell / 2f;
+        return (cellStart(index) + cellEnd(index)) / 2f;
     }
 
     /** From the first cell's start to the last one's end. */
@@ -71,9 +88,9 @@ public final class MarkStrip {
     public int nearestIndex(float x) {
         if (mCount == 0) return NONE;
         float pitch = mCell + mGap;
-        if (pitch <= 0f) return 0;
         // A cell owns its own width and half the gap either side.
-        int index = (int) Math.floor((x + mGap / 2f) / pitch);
-        return Math.max(0, Math.min(mCount - 1, index));
+        float past = x - (mFirst + mGap / 2f);
+        if (past < 0f || pitch <= 0f) return 0;
+        return Math.max(0, Math.min(mCount - 1, 1 + (int) Math.floor(past / pitch)));
     }
 }

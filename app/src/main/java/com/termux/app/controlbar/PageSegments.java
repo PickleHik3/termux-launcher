@@ -72,6 +72,17 @@ public final class PageSegments {
         out[3] = Math.max(out[1], top + heightPx - pad);
     }
 
+    /** The air each side of the AI page's mark inside its thumb, in dp: what a number has inside its own. */
+    public static final float AIR_DP = PAD_DP - TRACK_PAD_DP;
+
+    /**
+     * The AI page's cell for a mark {@code markPx} wide: the thumb stands {@link #TRACK_PAD_DP} in
+     * from the cell and leaves {@link #AIR_DP} round the mark.
+     */
+    public static float markCellPx(float markPx, float density) {
+        return markPx + 2f * (TRACK_PAD_DP + AIR_DP) * density;
+    }
+
     /** The scale a number {@code labelPx} wide is drawn at in a cell {@code cellPx} wide: 1 when it fits. */
     public static float labelScale(float labelPx, float cellPx, float density) {
         float room = cellPx - 2f * EDGE_DP * density;

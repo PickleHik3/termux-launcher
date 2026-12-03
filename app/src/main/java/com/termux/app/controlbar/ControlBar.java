@@ -367,6 +367,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Goes to the AI page. */
         void show();
+
+        /**
+         * The face director of the AI page while it exists, else null; it goes away with the page.
+         * The pill's AI pip mirrors it while a request runs.
+         */
+        @Nullable
+        default com.termux.app.assistant.face.FaceDirector face() {
+            return null;
+        }
     }
 
     /** What the bar needs from the activity; at most a handful of methods. */
@@ -471,6 +480,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
     public void setAiPage(@Nullable AiPage aiPage) {
         mAiPage = aiPage;
+        mView.setAiPage(aiPage);
+        if (mTopBar != null) mTopBar.setAiPage(aiPage);
     }
 
     @Nullable private AiPage mAiPage;
@@ -1224,6 +1235,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (isWindowMenuOpen() && !hasMark(rows, mMenuWindow)) closeWindowMenu();
         boolean homeChanged = mRows == null || mRows.home != rows.home;
         mRows = rows;
+        // The front changed under the typed search: it ends, the tools return with the new rows.
+        if (mView.searchShown()) {
+            mView.setSearchResults(null, -1);
+            if (mSearchEnded != null) mSearchEnded.run();
+        }
         mView.setRows(rows);
         if (mTopBar != null && rows.home) mTopBar.setRows(rows);
         if (homeChanged) {
@@ -1249,6 +1265,55 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                                             @NonNull CatalogueLoad catalogue) {
         refreshPinnedApps();
         if (pinsAwaitCatalogue) catalogue.whenLoaded(this::refreshPinnedApps);
+    }
+
+    /** Reads a tap on a match of the terminal's app search; set by the activity. */
+    @Nullable private java.util.function.IntConsumer mSearchResultTap;
+
+    /** Told when the front changed and ended the terminal's app search; set by the activity. */
+    @Nullable private Runnable mSearchEnded;
+
+    public void setSearchEnded(@Nullable Runnable ended) {
+        mSearchEnded = ended;
+    }
+
+    public void setSearchResultTap(@Nullable java.util.function.IntConsumer tap) {
+        mSearchResultTap = tap;
+    }
+
+    @Override
+    public void onSearchResult(int index) {
+        if (mSearchResultTap != null) mSearchResultTap.accept(index);
+    }
+
+    /** Whether the bar in front has an apps area to show the terminal's app search matches in. */
+    public boolean canShowSearchResults() {
+        return mView.canShowSearchResults();
+    }
+
+    /** How many matches the apps area holds at once. */
+    public int searchCapacity() {
+        return mView.searchCapacity();
+    }
+
+    /**
+     * The terminal's app search matches in the pins' place, {@code focus} lit; null or empty puts
+     * the pins back where the user was. Returns how many matches are drawn.
+     */
+    public int showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
+        if (results == null || results.isEmpty()) {
+            mView.setSearchResults(null, -1);
+            return 0;
+        }
+        List<ControlBarView.PinnedApp> own = new ArrayList<>(results.size());
+        for (ControlBarView.PinnedApp app : results) {
+            Drawable icon = app.icon;
+            Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+            own.add(new ControlBarView.PinnedApp(
+                state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
+                app.packageName, app.entry, null, false));
+        }
+        return mView.setSearchResults(own, focus);
     }
 
     /** Home's pinned apps or their icons changed. */
@@ -1668,6 +1733,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        bar.setAiPage(mAiPage);
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);

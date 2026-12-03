@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 /**
  * Round 5: Terl's Settings opens on its search field with the keyboard down until the field is
- * tapped, and Edit Home &amp; looks is its first row (#507).
+ * tapped, and Appearance is its first row (#507).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -102,7 +102,7 @@ public class TerlSettingsRootLandingTest {
     }
 
     @Test
-    public void editHomeAndLooksIsTheFirstRowAndOpensEditMode() {
+    public void appearanceIsTheFirstRowAndOpensEditMode() {
         SettingsActivity activity = open();
         androidx.preference.PreferenceFragmentCompat page = (androidx.preference.PreferenceFragmentCompat) shown(activity);
         androidx.preference.PreferenceGroup groups = (androidx.preference.PreferenceGroup) page.findPreference("terl_groups");

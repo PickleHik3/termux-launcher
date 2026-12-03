@@ -27,7 +27,7 @@ import java.util.Map;
  * (#435): with nothing typed an All apps row, then
  * Terminal (Terminal itself, then the launcher's Assistant), Linux apps (Display among them, as in
  * the drawer) and Android apps; typing filters all three with the drawer's ranking, drops All apps,
- * and offers Edit look for "edit" or "appearance". Each app row says at its end what a tap does
+ * and offers Appearance for "edit" or "appearance". Each app row says at its end what a tap does
  * ({@link AppOpen.Hint}), and a tap opens the app as the desktop does ({@link AppOpen}): the open
  * window when there is one.
  *
@@ -59,7 +59,7 @@ final class CommandPaletteTerlSet {
         }
     }
 
-    /** One listed row: Edit look and All apps have no app. */
+    /** One listed row: Appearance and All apps have no app. */
     static final class Row {
         @NonNull final Section section;
         @Nullable final LauncherAppEntry entry;
@@ -83,7 +83,7 @@ final class CommandPaletteTerlSet {
     }
 
     /**
-     * Whether typing {@code query} offers the Edit look row (#442): at least two letters starting
+     * Whether typing {@code query} offers the Appearance row (#442): at least two letters starting
      * "edit" or "appearance" (so "ed", "edit", "appear" do, "editor" and "dit" do not).
      */
     static boolean offersEditLook(@NonNull String query) {
@@ -92,7 +92,7 @@ final class CommandPaletteTerlSet {
     }
 
     /**
-     * The rows for {@code query} over {@code apps}: Edit look when offered, All apps with nothing
+     * The rows for {@code query} over {@code apps}: Appearance when offered, All apps with nothing
      * typed, then the sections in order. With nothing typed each section keeps {@code apps}' order
      * (the caller's usage ranking); typed, the drawer's ranking decides. Terminal leads its
      * section; the Linux and Android sections hold at most {@code limit} rows each.
@@ -270,7 +270,7 @@ final class CommandPaletteTerlSet {
     }
 
     /**
-     * Runs a row the Terl host owns: Edit look, All apps, and every app row (the bar's search and
+     * Runs a row the Terl host owns: Appearance, All apps, and every app row (the bar's search and
      * its strip open an app as the desktop does). False for any other row, for an app row off the
      * desktop (v1), and for an app the catalogue no longer has, which the caller hands to the
      * dispatcher.

@@ -326,6 +326,13 @@ public final class ControlBarRows {
             Collections.unmodifiableList(first), workspaces, foldTabs);
     }
 
+    /** These rows with {@code tool} as the only tool: a Workspace's tools row given over to the apps. */
+    @NonNull
+    public ControlBarRows withToolsOnly(@NonNull ControlBarTool tool) {
+        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
+            Collections.singletonList(tool), workspaces, foldTabs);
+    }
+
     @NonNull
     public static ControlBarRows of(@NonNull ControlBarFront front) {
         return of(front, false);
