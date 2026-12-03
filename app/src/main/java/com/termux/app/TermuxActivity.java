@@ -16610,6 +16610,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallKeyboardForRestoredPlace() {
         if (mInAppKeyboard == null) return;
+        if (syncTerlKeyboardForRestoredFront()) return;
         com.termux.app.page.PageKind page = currentWallPage();
         if (page == com.termux.app.page.PageKind.TERMINAL) {
             // Unless the launcher is minimal, which comes back with its keyboard put away.
@@ -16621,6 +16622,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             store.setKeyboardOpen(com.termux.app.page.PageKind.TERMINAL, true);
         applyPlaceKeyboard(page);
         syncPlaceLayout();
+    }
+
+    /**
+     * Under Terl the keyboard follows the tiling desktop's place in front, not the wall's page
+     * (Home is the wall's, and a Workspace lies over it): a cold start meets the restored keyboard
+     * as a commit of that place would ({@link #onFrontCommitted}). On Home, a keyboard you raised
+     * is parked for Home, not ended: an end would forget it and remember the keyboard down, and the
+     * first Workspace in front brings it back. On a Workspace, one remembered away for Home comes
+     * back now. A Home that wants the keyboard, and minimal mode, keep the wall's rule. Whether it
+     * answered.
+     */
+    private boolean syncTerlKeyboardForRestoredFront() {
+        if (mTilingDesktop == null || isMinimalMode()) return false;
+        boolean home = mTilingDesktop.front().isHome();
+        if (home && restWantsKeyboard(com.termux.app.page.PageKind.HOME)) return false;
+        mFrontCommittedHome = home;
+        mInAppKeyboard.onOwnerEvent(home
+                ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED
+                : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+        syncPlaceLayout();
+        return true;
     }
 
     private void handleInAppKeyboardHeightAdjustIntent(@Nullable Intent intent) {
@@ -17374,11 +17398,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEY_SPACING:
                         return com.termux.app.settings.KeySpacingAdapter.tenths(
                             mPreferences.getInAppKeyboardKeyMarginScale());
-                    case KEYBOARD_FORM: {
-                        PlaceLayoutStore places = placeLayoutStore();
-                        return places == null ? null
-                            : places.keyboardForm(currentPlaceOrientation()).storageValue();
-                    }
+                    case KEYBOARD_FORM:
+                        return placeLayoutStore() == null ? null
+                            : keyboardFormForCurrentPlace().storageValue();
                     case KEYBOARD_BOTTOM_PADDING: return mPreferences.getInAppKeyboardBottomPadding();
                     case KEYBOARD_WIDTH:
                         return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
@@ -17821,6 +17843,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The activity's half of the long-press popup's seam: its views, its doors, its place. */
     private final class SurfaceLongPressHost
             implements com.termux.app.surfaces.SurfaceLongPress.Host {
+        /** The keyboard as the popup meets it: its handles and the type it wears. */
+        private final com.termux.app.surfaces.SurfaceLongPress.Keyboard mSurfaceKeyboard =
+            new SurfaceKeyboard();
+
         @NonNull @Override public Context context() {
             return TermuxActivity.this;
         }
@@ -17869,15 +17895,62 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return currentPlaceOrientation();
         }
 
+        private final class SurfaceKeyboard implements com.termux.app.surfaces.SurfaceLongPress.Keyboard {
+            @Override public void handleBoxes(
+                    @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
+                com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
+                if (grip != null && grip.shown()) {
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host =
+                        screenBoxOf(findViewById(R.id.inapp_keyboard_view_host));
+                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
+                        grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
+                }
+                // The Floating card's handle row; the keyboard's container stands in its content host.
+                View container = findViewById(R.id.inapp_keyboard_container);
+                android.view.ViewParent contentHost = container == null ? null : container.getParent();
+                android.view.ViewParent card = contentHost == null ? null : contentHost.getParent();
+                if (card instanceof com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) {
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box handle = screenBoxOf(
+                        ((com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) card).grabHandle());
+                    if (handle != null) out.add(handle);
+                }
+            }
+
+            /** {@code view}'s box on the screen, or null while it is not shown. */
+            @Nullable
+            private com.termux.app.surfaces.SurfaceLongPressRoute.Box screenBoxOf(@Nullable View view) {
+                if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0)
+                    return null;
+                view.getLocationOnScreen(mHandleBoxAt);
+                return new com.termux.app.surfaces.SurfaceLongPressRoute.Box(mHandleBoxAt[0],
+                    mHandleBoxAt[1], mHandleBoxAt[0] + view.getWidth(), mHandleBoxAt[1] + view.getHeight());
+            }
+
+            private final int[] mHandleBoxAt = new int[2];
+
+            // The segment reads and writes the layout the keyboard wears, as the handle's pills do.
+            @NonNull @Override public PlaceLayout.KeyboardForm form() {
+                return keyboardFormForCurrentPlace();
+            }
+
+            @Override public void setForm(@NonNull PlaceLayout.KeyboardForm form) {
+                setKeyboardFormForCurrentPlace(form);
+            }
+
+            @Override public void hide() {
+                if (mInAppKeyboard != null)
+                    mInAppKeyboard.hide(
+                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+            }
+        }
+
+        @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
+            return mSurfaceKeyboard;
+        }
+
         @Override public void applyArrangement() {
             syncPlaceLayout();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        }
-
-        @Override public void hideKeyboard() {
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.hide(
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
         }
 
         @Override public boolean statusBarFoldable() {
@@ -30163,15 +30236,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Writes a keyboard type for the orientation on screen and re-runs the arrangement, which is
-     * what tells the keyboard the type moved. The type is every place's, like the rest of the
-     * layout. False before there are preferences to write it to.
+     * The layout the keyboard on screen wears, to read and write its type: the committed page's,
+     * the one {@link #arrangement()} resolves (under Terl that is Home's while a Workspace is in
+     * front, since the wall stays on Home under the Workspaces), through the editor's own path
+     * into the store. The handle's pills, the surface popup's segment and edit mode's card all go
+     * through it, so what they offer, write and show is the type the keyboard wears. Null before
+     * there are preferences.
+     */
+    @Nullable
+    private com.termux.app.layouteditor.LayoutEditorPlan keyboardFormPlan() {
+        PlaceLayoutStore store = placeLayoutStore();
+        return store == null ? null : com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
+            mLastWallPage, currentPlaceOrientation());
+    }
+
+    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardFormPlan}). */
+    @NonNull
+    private PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
+        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
+        return plan == null ? PlaceLayout.KeyboardForm.DOCKED : plan.keyboardForm();
+    }
+
+    /**
+     * Writes a keyboard type into the layout the keyboard on screen wears
+     * ({@link #keyboardFormPlan}) and re-runs the arrangement, which is what tells the keyboard the
+     * type moved. False before there are preferences to write it to.
      */
     private boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
-        PlaceLayoutStore store = placeLayoutStore();
-        if (store == null) return false;
-        store.setKeyboardForm(currentPlaceOrientation(), form);
+        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
+        if (plan == null) return false;
+        plan.setKeyboardForm(form);
         syncPlaceLayout();
+        mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         return true;
     }
 

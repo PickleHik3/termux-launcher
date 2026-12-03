@@ -105,8 +105,8 @@ public final class SurfaceLongPress {
         /** The chrome is arranged again from the store, as after an editor write. */
         void applyArrangement();
 
-        /** The in-app keyboard goes down, after its switch has been turned off. */
-        void hideKeyboard();
+        /** The in-app keyboard as the popup meets it; null where there is none. */
+        @Nullable Keyboard keyboard();
 
         /** Whether the status bar can be folded and unfolded where it stands now. */
         boolean statusBarFoldable();
@@ -124,6 +124,28 @@ public final class SurfaceLongPress {
         default int dockFrameTopSlackPx() {
             return 0;
         }
+    }
+
+    /**
+     * The in-app keyboard, as the popup's Hide, its Docked and Floating segment and the route
+     * meet it: one place for what the keyboard on screen wears and where its handles stand.
+     */
+    public interface Keyboard {
+        /** The keyboard goes down, after its switch has been turned off. */
+        void hide();
+
+        /** The type of the layout the keyboard on screen wears, which the segment shows. */
+        @NonNull PlaceLayout.KeyboardForm form();
+
+        /** Writes {@code form} into the layout the keyboard on screen wears; the chrome follows. */
+        void setForm(@NonNull PlaceLayout.KeyboardForm form);
+
+        /**
+         * Adds to {@code out} the screen boxes of the keyboard's grab handles shown now (the
+         * docked grip's touch area, {@link SurfaceLongPressRoute#gripBox}; the Floating card's
+         * handle row): a press there is the handle's, and its long press opens the handle's popup.
+         */
+        void handleBoxes(@NonNull List<Box> out);
     }
 
     /** The surfaces each target is made of, in the route's priority order. */
@@ -217,11 +239,15 @@ public final class SurfaceLongPress {
         List<Zone> zones = zones();
         if (zones.isEmpty()) return;
         List<Box> owners = new ArrayList<>(2);
+        // A press on the keyboard's handle is the handle's: its own long press opens its popup.
+        List<Box> handles = new ArrayList<>(2);
+        Keyboard keyboard = mHost.keyboard();
+        if (keyboard != null) keyboard.handleBoxes(handles);
         // Only the zone under the finger is walked for children that keep a long-press.
-        Answer probe = SurfaceLongPressRoute.route(x, y, zones, Collections.emptyList());
+        Answer probe = SurfaceLongPressRoute.route(x, y, zones, Collections.emptyList(), handles);
         if (probe.zone == null) return;
         collectOwners(viewOf(probe.zone), x, y, owners);
-        Answer answer = SurfaceLongPressRoute.route(x, y, zones, owners);
+        Answer answer = SurfaceLongPressRoute.route(x, y, zones, owners, handles);
         if (!answer.opensPopup()) return;
         mArmed = answer.zone;
         mDownX = x;
@@ -527,7 +553,8 @@ public final class SurfaceLongPress {
         Element element = SurfaceLongPressRoute.hides(target, bar);
         if (element == null) {
             plan.setKeyboardShown(false);
-            mHost.hideKeyboard();
+            Keyboard keyboard = mHost.keyboard();
+            if (keyboard != null) keyboard.hide();
         } else {
             plan.drop(MiniatureDragPolicy.Bar.of(element), null);
         }
@@ -536,15 +563,14 @@ public final class SurfaceLongPress {
 
     @NonNull
     private PlaceLayout.KeyboardForm keyboardForm() {
-        LayoutEditorPlan plan = plan();
-        return plan == null ? PlaceLayout.KeyboardForm.DOCKED : plan.keyboardForm();
+        Keyboard keyboard = mHost.keyboard();
+        return keyboard == null ? PlaceLayout.KeyboardForm.DOCKED : keyboard.form();
     }
 
     private void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
-        LayoutEditorPlan plan = plan();
-        if (plan == null || plan.keyboardForm() == form) return;
-        plan.setKeyboardForm(form);
-        mHost.applyArrangement();
+        Keyboard keyboard = mHost.keyboard();
+        if (keyboard == null || keyboard.form() == form) return;
+        keyboard.setForm(form);
     }
 
     /** A one-write plan on the page on screen: the editor's own path into the store. */
