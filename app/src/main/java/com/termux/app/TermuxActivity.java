@@ -3729,6 +3729,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
+        if (mNoticeSequence.extraKeysBlockedByDockEditor(mDockEditor != null && mDockEditor.isOpen())) return;
         if (mNoticeSequence.extraKeysBlocked(mAppearance.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
@@ -16756,6 +16757,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink()));
+        mDockEditor.setOnClosed(() -> {
+            if (mNoticeSequence.onDockEditorClosed()) retryExtraKeysMovedNotice();
+        });
         mDockEditor.open();
     }
 
