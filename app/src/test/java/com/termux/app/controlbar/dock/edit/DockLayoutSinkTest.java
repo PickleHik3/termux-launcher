@@ -25,6 +25,7 @@ public class DockLayoutSinkTest {
     private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
 
     private DockLayouts shippedNow = shipped;
+    private DockLayoutStore store;
 
     private DockLayoutSink sink() {
         DockLayoutStore.Storage storage = new DockLayoutStore.Storage() {
@@ -34,7 +35,8 @@ public class DockLayoutSinkTest {
                 file.putAll(lines);
             }
         };
-        return new DockLayoutSink(new DockLayoutStore(storage, () -> shippedNow, Runnable::run));
+        store = new DockLayoutStore(storage, () -> shippedNow, Runnable::run);
+        return new DockLayoutSink(store);
     }
 
     @Test
@@ -64,6 +66,7 @@ public class DockLayoutSinkTest {
         assertNull(session.apply(DockEdit.setRowHeight(session.current(), DockLayoutKind.TERMINAL, 50)));
         int lines = file.size();
         shippedNow = shipped.with(DockLayoutKind.HOME, shipped.of(DockLayoutKind.HOME).withRowHeightDp(52));
+        store.refresh();
         assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
         assertNotNull(session.undo());
         assertEquals(0, session.changes());

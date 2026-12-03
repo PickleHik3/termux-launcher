@@ -139,7 +139,7 @@ public class DockPickerCatalogueTest {
         for (DockPickerCatalogue.Entry entry : plain) {
             if (entry.id.equals("field")) {
                 assertEquals(DockPickerCatalogue.Group.ACTIONS, entry.group);
-                assertEquals(DockAct.textField(), entry.button.act());
+                assertEquals(DockAct.textField(), entry.button.tap());
             }
         }
         List<String> ids = java.util.Arrays.asList("wall.go", DockAct.TOOL_ACTIONS.get(0), "wall.go");
