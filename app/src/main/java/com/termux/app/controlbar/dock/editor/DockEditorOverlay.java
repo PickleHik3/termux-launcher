@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
@@ -201,7 +202,9 @@ final class DockEditorOverlay extends View {
     void update() {
         Geometry geometry = mController.geometry();
         Selection selection = mController.selection();
-        boolean pageLine = !geometry.isEmpty() && mController.turningRow() >= 0;
+        // Always under the rows: with no row that turns (every shipped row stays), "+ Add page" still shows and
+        // the controller says why nothing was added.
+        boolean pageLine = !geometry.isEmpty();
         int pages = mController.pageCount();
         int page = mController.page();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
@@ -411,9 +414,15 @@ final class DockEditorOverlay extends View {
                 }
                 Target down = mDown;
                 boolean dragged = mDragging;
+                float downX = mDownX;
+                float downY = mDownY;
                 if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
                 resetTouch();
                 if (down != null && !dragged) {
+                    // A bar handle reaches into the next item: a tap there is a tap on what is under the finger.
+                    if (down.kind == DockEditorGestures.Kind.HANDLE_LEFT || down.kind == DockEditorGestures.Kind.HANDLE_RIGHT) {
+                        down = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
+                    }
                     mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
                         ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
                 }
@@ -428,6 +437,12 @@ final class DockEditorOverlay extends View {
                 return true;
         }
     }
+
+    @VisibleForTesting boolean pageLineShown() { return mPageLine; }
+
+    @VisibleForTesting @NonNull RectF addPageRect() { return mAddPage; }
+
+    @VisibleForTesting @NonNull String addPageText() { return mAddPageText; }
 
     private int pageDotAt(float x) {
         float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
