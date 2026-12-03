@@ -229,10 +229,13 @@ public class ControlBarMostUsedPageTest {
         laidOut();
         view.setSearchResults(found(2), 0);
         ControlBarRows next = workspace(2, a, b);
+        // ControlBar ends the search before it hands the view the new rows.
+        view.setSearchResults(null, -1);
         view.setRows(next);
         assertFalse(view.searchShown());
         assertEquals(next, view.rows());
         view.setSearchResults(found(2), 0);
+        view.setSearchResults(null, -1);
         view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
         assertFalse(view.searchShown());
     }

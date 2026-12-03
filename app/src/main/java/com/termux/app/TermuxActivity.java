@@ -43295,7 +43295,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The terminal's app search for the Terl bar; null with Terl off, where v1's row owns it. */
     @Nullable
     private com.termux.app.controlbar.TerlPrefixSearch terlPrefixSearch() {
-        if (mTilingDesktop == null || mControlBar == null) return null;
+        if (mTilingDesktop == null || mControlBar == null) {
+            if (mTerlPrefixSearch != null) {
+                mTerlPrefixSearch.leave();
+                mTerlPrefixSearch = null;
+            }
+            return null;
+        }
         if (mTerlPrefixSearch == null) {
             mTerlPrefixSearch = new com.termux.app.controlbar.TerlPrefixSearch(
                 new TerlPrefixSearchHost());
@@ -43307,6 +43313,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Nullable private com.termux.app.controlbar.TerlPrefixSearch mTerlPrefixSearch;
     @Nullable private java.util.concurrent.ExecutorService mTerlSearchExecutor;
+    private final android.os.Handler mTerlSearchMain =
+        new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** What the Terl bar's app search asks of the focused terminal, the catalogue and the bar. */
     private final class TerlPrefixSearchHost implements com.termux.app.controlbar.TerlPrefixSearch.Host {
@@ -43369,7 +43377,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void runOnMain(@NonNull Runnable task) {
-            mArrangementAutosaveHandler.post(task);
+            mTerlSearchMain.post(task);
         }
 
         @Override public boolean launch(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
@@ -43380,9 +43388,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar == null ? 0 : mControlBar.searchCapacity();
         }
 
-        @Override public void showResults(@NonNull List<com.termux.app.launcher.model.LauncherAppEntry> results,
-                                          int focus) {
-            if (mControlBar == null) return;
+        @Override public int showResults(@NonNull List<com.termux.app.launcher.model.LauncherAppEntry> results,
+                                         int focus) {
+            if (mControlBar == null) return 0;
             com.termux.app.launcher.data.LauncherAppDataProvider provider =
                 com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
             List<com.termux.app.controlbar.ControlBarView.PinnedApp> apps = new ArrayList<>();
@@ -43391,7 +43399,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     provider.icons().artwork(entry), entry.label != null ? entry.label : "",
                     entry.appRef.packageName, entry));
             }
-            mControlBar.showSearchResults(apps, focus);
+            return mControlBar.showSearchResults(apps, focus);
         }
     }
 

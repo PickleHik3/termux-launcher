@@ -847,11 +847,6 @@ public final class ControlBarView extends View {
 
     /** The rows to show; nothing happens when they are the ones shown. */
     public void setRows(@NonNull ControlBarRows rows) {
-        // A front that changes under the matches ends them: the tools come back with its rows.
-        if (mSearchBaseRows != null) {
-            if (rows.equals(mSearchBaseRows)) return;
-            setSearchResults(null, -1);
-        }
         if (rows.equals(mRows)) return;
         // Home and a Workspace are two states: the parts fade over the morph between them.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
@@ -1253,9 +1248,11 @@ public final class ControlBarView extends View {
     /**
      * Shows the terminal's app search matches in the pins' place, the first lit as {@code focus}
      * says, or (null or empty) puts the pins back on the page the user was on. The cells are
-     * swapped, nothing more: no layout beyond the one the cells already need.
+     * swapped, nothing more: no layout beyond the one the cells already need. Returns how many
+     * matches are drawn (the first ones), 0 when none are shown.
      */
-    void setSearchResults(@Nullable List<PinnedApp> results, int focus) {
+    int setSearchResults(@Nullable List<PinnedApp> results, int focus) {
+        int shown = 0;
         boolean show = results != null && !results.isEmpty() && canShowSearchResults();
         if (show) {
             if (!mSearchShown) {
@@ -1276,14 +1273,16 @@ public final class ControlBarView extends View {
             }
             mSearchFocus = focus;
             applyPinnedApps(results);
+            shown = results.size();
             // More matches than the row fits: it shows what it holds, so no cell turns to "more".
             if (!mDeckShown && mRunPages > 1 && !mPinnedCells.isEmpty()
                     && mPinnedCells.size() < results.size()) {
-                applyPinnedApps(new ArrayList<>(results.subList(0, mPinnedCells.size())));
+                shown = mPinnedCells.size();
+                applyPinnedApps(new ArrayList<>(results.subList(0, shown)));
             }
-            return;
+            return shown;
         }
-        if (!mSearchShown) return;
+        if (!mSearchShown) return 0;
         mSearchShown = false;
         mSearchFocus = -1;
         List<PinnedApp> base = mBasePinned;
@@ -1297,6 +1296,7 @@ public final class ControlBarView extends View {
         mRunPage = mSavedRunPage;
         stopPageAnimation();
         applyPinnedApps(base);
+        return 0;
     }
 
     /** Whether the terminal's app search matches stand in the pins' place, for tests. */

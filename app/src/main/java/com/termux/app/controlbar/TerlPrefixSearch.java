@@ -54,14 +54,19 @@ public final class TerlPrefixSearch {
         /** How many matches the bar's deck holds at once. */
         int capacity();
 
-        /** The bar shows {@code results} with {@code focus} lit, or its own apps again when empty. */
-        void showResults(@NonNull List<LauncherAppEntry> results, int focus);
+        /**
+         * The bar shows {@code results} with {@code focus} lit, or its own apps again when empty.
+         * Returns how many matches it actually drew, the first ones; the search holds to that.
+         */
+        int showResults(@NonNull List<LauncherAppEntry> results, int focus);
     }
 
     private final Host mHost;
     private final PrefixSearchModel mModel = new PrefixSearchModel();
     /** The prefix was typed; the word may not be. */
     private boolean mPrefixTyped;
+    /** The prefix has been on the cursor's line since it was typed: after that, its loss is real. */
+    private boolean mSeenOnLine;
     private int mGeneration;
     private boolean mShown;
 
@@ -93,6 +98,7 @@ public final class TerlPrefixSearch {
         char prefix = mHost.prefixChar();
         if (prefix != ' ' && c == prefix) mPrefixTyped = true;
         if (!mPrefixTyped) return;
+        onLine();
         follow(PrefixSearchModel.normalize(mHost.typedAfterPrefix(c)));
     }
 
@@ -108,7 +114,7 @@ public final class TerlPrefixSearch {
     /** The shell's screen changed: the typed word is read again as the line now stands. */
     public void onScreenChanged() {
         if (!mPrefixTyped && !mModel.active()) return;
-        if (!mHost.prefixOnLine()) {
+        if (!onLine()) {
             leave();
             return;
         }
@@ -122,7 +128,7 @@ public final class TerlPrefixSearch {
      */
     public boolean onKeyDown(int keyCode) {
         if (!mPrefixTyped && !mModel.active()) return false;
-        boolean literal = mHost.prefixOnLine();
+        boolean literal = onLine();
         int key = keyCode == KeyEvent.KEYCODE_TAB ? KeyEvent.KEYCODE_DPAD_RIGHT : keyCode;
         switch (TerminalAppSearchKeyDecision.decide(literal, mHost.alternateBuffer(),
                 mModel.results().size(), key)) {
@@ -141,6 +147,19 @@ public final class TerlPrefixSearch {
         }
     }
 
+    /**
+     * Whether the prefix counts as on the line: it does until the shell has echoed it once (a key
+     * typed ahead of the echo, a lagging snapshot); after that it is what the line shows. A
+     * prefix that never echoes ends with Enter, Esc or Back, or a change of front or row.
+     */
+    private boolean onLine() {
+        if (mHost.prefixOnLine()) {
+            mSeenOnLine = true;
+            return true;
+        }
+        return !mSeenOnLine;
+    }
+
     /** A tap on match {@code index} on the bar. */
     public void onResultTapped(int index) {
         if (mModel.setFocus(index)) launchFocused();
@@ -149,6 +168,7 @@ public final class TerlPrefixSearch {
     /** The search is over for any reason: the bar shows its own apps again. */
     public void leave() {
         mPrefixTyped = false;
+        mSeenOnLine = false;
         mGeneration++;
         mModel.exit();
         sync();
@@ -194,6 +214,10 @@ public final class TerlPrefixSearch {
         boolean show = mModel.visible();
         if (!show && !mShown) return;
         mShown = show;
-        mHost.showResults(show ? mModel.results() : new ArrayList<>(), mModel.focus());
+        int drawn = mHost.showResults(show ? mModel.results() : new ArrayList<>(), mModel.focus());
+        // The bar draws what its row holds: what it did not draw is neither focused nor opened.
+        if (show && drawn > 0 && mModel.clampResults(drawn)) {
+            mHost.showResults(mModel.results(), mModel.focus());
+        }
     }
 }

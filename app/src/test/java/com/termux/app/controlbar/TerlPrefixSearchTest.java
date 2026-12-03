@@ -34,11 +34,16 @@ public class TerlPrefixSearchTest {
         boolean prefixOnLine = true;
         boolean alternate;
         boolean launchWorks = true;
+        /** How many matches the bar's row really draws. */
+        int cells = 6;
         final List<Runnable> offMain = new ArrayList<>();
         final List<String> events = new ArrayList<>();
         List<LauncherAppEntry> shown = new ArrayList<>();
         int shownFocus = -1;
-        final List<LauncherAppEntry> catalogue = Arrays.asList(app("Chrome"), app("Chat"), app("Maps"));
+        List<LauncherAppEntry> catalogue = Arrays.asList(app("Chrome"), app("Chat"), app("Maps"));
+        void catalogue6() {
+            catalogue = Arrays.asList(app("Alpha"), app("Alps"), app("Alto"), app("Also"), app("Alma"), app("Alba"));
+        }
 
         @Override public boolean barCanShowResults() { return canShow; }
         @Override public char prefixChar() { return prefix; }
@@ -64,10 +69,12 @@ public class TerlPrefixSearchTest {
             return launchWorks;
         }
         @Override public int capacity() { return 4; }
-        @Override public void showResults(@NonNull List<LauncherAppEntry> results, int focus) {
-            shown = new ArrayList<>(results);
+        @Override public int showResults(@NonNull List<LauncherAppEntry> results, int focus) {
+            int drawn = Math.min(results.size(), cells);
+            shown = new ArrayList<>(results.subList(0, drawn));
             shownFocus = focus;
             events.add("show " + results.size());
+            return drawn;
         }
         void settle() {
             List<Runnable> run = new ArrayList<>(offMain);
@@ -204,5 +211,71 @@ public class TerlPrefixSearchTest {
         type("ch");
         host.alternate = true;
         assertFalse(search.onKeyDown(KeyEvent.KEYCODE_ENTER));
+    }
+
+    @Test public void keysAheadOfThePrefixEchoDoNotEndTheSearch() {
+        // Fast typing: the prefix is not on the line yet when the next key comes down.
+        host.prefixOnLine = false;
+        search.onChar('%');
+        assertFalse(search.onKeyDown(KeyEvent.KEYCODE_A));
+        assertTrue(search.listeningKey());
+        search.onChar('c');
+        host.screen = "c";
+        search.onScreenChanged();
+        search.onChar('h');
+        host.screen = "ch";
+        host.prefixOnLine = true;
+        search.onScreenChanged();
+        host.settle();
+        assertTrue(search.listeningKey());
+        assertEquals("ch", search.model().query());
+        assertEquals(2, host.shown.size());
+    }
+
+    @Test public void aScreenUpdateBeforeTheEchoDoesNotEndTheSearch() {
+        host.prefixOnLine = false;
+        search.onChar('%');
+        search.onScreenChanged();
+        assertTrue(search.listeningKey());
+        host.prefixOnLine = true;
+        search.onScreenChanged();
+        // Once seen, losing it ends the search.
+        host.prefixOnLine = false;
+        search.onScreenChanged();
+        assertFalse(search.listeningKey());
+    }
+
+    @Test public void aPrefixThatNeverEchoesStillEndsWithEnterOrEscape() {
+        host.prefixOnLine = false;
+        search.onChar('%');
+        assertFalse(search.onKeyDown(KeyEvent.KEYCODE_ESCAPE));
+        assertFalse(search.listeningKey());
+        search.onChar('%');
+        search.onKey(false, true);
+        assertFalse(search.listeningKey());
+    }
+
+    @Test public void focusAndEnterStayOnTheMatchesTheBarDraws() {
+        host.cells = 4;
+        host.catalogue6();
+        search.onChar('%');
+        host.screen = "";
+        search.onChar('a');
+        host.screen = "a";
+        host.settle();
+        // The model asked for up to 4 (capacity), the row draws 2.
+        host.cells = 2;
+        search.onChar('l');
+        host.screen = "al";
+        host.settle();
+        assertEquals(2, host.shown.size());
+        assertEquals(2, search.model().results().size());
+        for (int i = 0; i < 5; i++) {
+            assertTrue(search.onKeyDown(KeyEvent.KEYCODE_DPAD_RIGHT));
+            assertTrue(host.shownFocus < 2);
+        }
+        assertTrue(search.onKeyDown(KeyEvent.KEYCODE_ENTER));
+        String launched = host.events.get(host.events.indexOf("clear") - 1);
+        assertTrue(launched.equals("launch Alpha") || launched.equals("launch Alps"));
     }
 }

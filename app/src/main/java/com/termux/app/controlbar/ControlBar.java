@@ -1287,12 +1287,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The terminal's app search matches in the pins' place, {@code focus} lit; null or empty puts
-     * the pins back where the user was.
+     * the pins back where the user was. Returns how many matches are drawn.
      */
-    public void showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
+    public int showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
         if (results == null || results.isEmpty()) {
             mView.setSearchResults(null, -1);
-            return;
+            return 0;
         }
         List<ControlBarView.PinnedApp> own = new ArrayList<>(results.size());
         for (ControlBarView.PinnedApp app : results) {
@@ -1302,7 +1302,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
                 app.packageName, app.entry, null, false));
         }
-        mView.setSearchResults(own, focus);
+        return mView.setSearchResults(own, focus);
     }
 
     /** Home's pinned apps or their icons changed. */

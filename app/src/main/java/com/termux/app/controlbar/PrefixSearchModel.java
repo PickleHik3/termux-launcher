@@ -102,6 +102,14 @@ public final class PrefixSearchModel {
         return true;
     }
 
+    /** Keeps only the first {@code limit} results (and the focus within them); true when any went. */
+    public boolean clampResults(int limit) {
+        if (limit < 0 || mResults.size() <= limit) return false;
+        mResults = new ArrayList<>(mResults.subList(0, limit));
+        if (mFocus >= limit) mFocus = limit - 1;
+        return true;
+    }
+
     /** Moves the focus {@code delta} apps, round the ends; false when there is no app to focus. */
     public boolean moveFocus(int delta) {
         int count = mResults.size();
