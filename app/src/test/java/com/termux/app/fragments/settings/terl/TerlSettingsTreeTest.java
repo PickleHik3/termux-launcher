@@ -51,6 +51,11 @@ public class TerlSettingsTreeTest {
                 @Override public String read() { return held; }
                 @Override public void write(String value) { held = value; }
             }),
+            new com.termux.app.settings.StartInAdapter(new com.termux.app.settings.StartInAdapter.Store() {
+                String held;
+                @Override public String read() { return held; }
+                @Override public void write(String value) { held = value; }
+            }),
             new InputMethodAdapter(new InputMethodAdapter.Store() {
                 boolean builtIn = true;
                 boolean android = true;
@@ -132,6 +137,12 @@ public class TerlSettingsTreeTest {
         }
         assertEquals(TerlSettingsTree.Group.SYSTEM,
             groupLinking(PAGES + "BackupRestorePreferencesFragment"));
+    }
+
+    /** Start in (ADR 0051 §6) heads Home's page, so it goes with Home's rows under Use as Terminal. */
+    @Test
+    public void startInHeadsHomesPage() {
+        assertEquals(com.termux.app.settings.StartInAdapter.ID, keys(TerlSettingsTree.Group.HOME).get(0));
     }
 
     /** The rows that moved in the 2026-12-03 reorganisation stand where it put them, in order. */

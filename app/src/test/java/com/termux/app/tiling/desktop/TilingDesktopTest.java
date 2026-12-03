@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.SavedWorkspaceStore;
@@ -4930,5 +4931,128 @@ public class TilingDesktopTest {
         long focused = desktop.frontFocusedWindowId();
         assertTrue("focus left the second bay, now on " + focused, focused != 4);
         assertTrue("it went to a window of the first bay", focused >= 1 && focused <= 3);
+    }
+
+    /** Start in = Workspace (ADR 0051 §6): a cold start opens on Workspace 1, a recreate keeps its place. */
+    @Test public void startInWorkspaceOpensAColdStartOnWorkspaceOne() {
+        TilingDesktop first = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        assertEquals(Place.workspace(1), first.stack().current());
+        assertEquals("its shell is there", 1, first.stack().workspace(1).windows().size());
+
+        first.run(TilingInput.Command.UP);
+        idle();
+        first.onPause();
+        restartActivity(first);
+        TilingDesktop recreated = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        assertEquals("a recreate keeps Home", Place.home(0), recreated.stack().current());
+    }
+
+    /** Start in = Home is today's way: a cold start opens where the desktop was left. */
+    @Test public void startInHomeOpensAColdStartWhereItWasLeft() {
+        TilingDesktop first = startIn(HomePlacePolicy.StartIn.HOME);
+        assertEquals(Place.home(0), first.stack().current());
+        first.run(TilingInput.Command.DOWN);
+        idle();
+        first.onPause();
+        restartActivity(first);
+        TilingDesktop.forgetProcessCopy();
+
+        TilingDesktop fresh = startIn(HomePlacePolicy.StartIn.HOME);
+        assertEquals(Place.workspace(1), fresh.stack().current());
+    }
+
+    /** Start in = Workspace: the Home button goes to Workspace 1 from Home and from an app, and stays there. */
+    @Test public void startInWorkspaceSendsTheHomeButtonToWorkspaceOne() {
+        TilingDesktop desktop = start();
+        desktop.setStartIn(HomePlacePolicy.StartIn.WORKSPACE);
+        assertEquals(Place.home(0), desktop.stack().current());
+
+        desktop.homePress(false);
+        idle();
+        assertEquals("from the Home page", Place.workspace(1), desktop.stack().current());
+
+        desktop.homePress(false);
+        idle();
+        assertEquals("pressed again it stays", Place.workspace(1), desktop.stack().current());
+
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        desktop.homePress(true);
+        idle();
+        assertEquals("from another app", Place.workspace(1), desktop.stack().current());
+
+        desktop.setStartIn(HomePlacePolicy.StartIn.HOME);
+        desktop.homePress(true);
+        idle();
+        assertEquals("Home's return from an app keeps the place left", Place.workspace(1),
+            desktop.stack().current());
+        desktop.homePress(false);
+        idle();
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    /** A Home press that closed an overlay goes on to Workspace 1 under Start in = Workspace only. */
+    @Test public void homeAfterAnOverlayClosesGoesToWorkspaceOneUnderStartInWorkspace() {
+        TilingDesktop desktop = start();
+        assertEquals(Place.home(0), desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Home: the place underneath stays", Place.home(0),
+            desktop.stack().current());
+
+        desktop.setStartIn(HomePlacePolicy.StartIn.WORKSPACE);
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Workspace: on to Workspace 1 in the same press", Place.workspace(1),
+            desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("pressed there it stays", Place.workspace(1), desktop.stack().current());
+    }
+
+    /** Terminal only: Home inside the launcher goes to Workspace 1, from another app it returns to the place left. */
+    @Test public void terminalOnlyHomeFromAnAppReturnsToThePlaceLeft() {
+        TilingDesktop desktop = start();
+        desktop.setHasHome(false);
+        idle();
+        desktop.stack().openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        for (HomePlacePolicy.StartIn startIn : HomePlacePolicy.StartIn.values()) {
+            desktop.setStartIn(startIn);
+            desktop.goTo(Place.workspace(2));
+            idle();
+            assertEquals(Place.workspace(2), desktop.stack().current());
+
+            desktop.homePress(true);
+            idle();
+            assertEquals(startIn + ": from another app the place left stays", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homeAfterClose();
+            idle();
+            assertEquals(startIn + ": closing an overlay keeps the place", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homePress(false);
+            idle();
+            assertEquals(startIn + ": inside the launcher Home goes to Workspace 1", Place.workspace(1),
+                desktop.stack().current());
+        }
+    }
+
+    @NonNull private TilingDesktop startIn(@NonNull HomePlacePolicy.StartIn startIn) {
+        paneHost = new SilentPaneHost();
+        host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),
+            LayoutInflater.from(activity));
+        TilingDesktop desktop = new TilingDesktop(activity, host, store, true, startIn, Runnable::run);
+        started.add(desktop);
+        root.addView(desktop.view(), new FrameLayout.LayoutParams(1000, 2000));
+        idle();
+        host.ready = true;
+        desktop.onServiceConnected();
+        desktop.onShellsReady();
+        idle();
+        return desktop;
     }
 }

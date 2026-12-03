@@ -82,6 +82,10 @@ final class SettingsReference {
             @Nullable @Override public String read() { return null; }
             @Override public void write(@NonNull String value) { }
         }));
+        adapters.add(new StartInAdapter(new StartInAdapter.Store() {
+            @Nullable @Override public String read() { return null; }
+            @Override public void write(@NonNull String value) { }
+        }));
         return new SettingsRegistry(which -> store,
             SettingDeclarations.ALL, adapters);
     }
