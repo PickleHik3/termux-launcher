@@ -100,4 +100,24 @@ public class DockActionFaceTest {
             assertFalse(id, name != null && name.contains(id));
         }
     }
+
+    @Test
+    public void everyActionTheAddSheetOffersHasAGlyphAndNeverFallsBackToText() {
+        java.util.List<String> bare = new java.util.ArrayList<>();
+        for (String id : com.termux.app.controlbar.dock.DockNames.INSTANCE.actionIds()) {
+            if (LauncherToolRegistry.isPaletteOnly(id)) continue;
+            // The sheet offers what has a name or a glyph (nothing nameless).
+            DockAct act = DockAct.action(id);
+            if (ControlBar.actionName(mContext, id) == null && ControlBar.toolGlyph(mContext, act) == null) continue;
+            if (DockActionFace.icon(act) == 0) bare.add(id);
+        }
+        // Glyphless families still owed (window and workspace motion, numbered); nothing else may be bare.
+        java.util.List<String> unexpected = new java.util.ArrayList<>();
+        for (String id : bare) {
+            if (!id.startsWith("window.") && !id.startsWith("workspace.") && !"bar.search".equals(id)
+                && !"edit_mode.open".equals(id)) unexpected.add(id);
+        }
+        assertTrue("actions with no glyph: " + unexpected, unexpected.isEmpty());
+        assertTrue(DockActionFace.icon(DockAct.action("pane.root_shell")) != 0);
+    }
 }
