@@ -142,4 +142,11 @@ public class RowSwipePolicyTest {
         assertEquals(520f, RowSwipePolicy.followFolded(500f, -100f, 60f), 0.001f);
         assertEquals(440f, RowSwipePolicy.followFolded(500f, 5000f, 60f), 0.001f);
     }
+
+    @Test
+    public void aFoldedRowCarriesOnFromWhereItStood() {
+        assertEquals(530f, RowSwipePolicy.followFolded(500f, 0f, 60f, 30f), 0.001f);
+        assertEquals(520f, RowSwipePolicy.followFolded(500f, 50f, 60f, 30f), 0.001f);
+        assertEquals(560f, RowSwipePolicy.followFolded(500f, -500f, 60f, 30f), 0.001f);
+    }
 }

@@ -701,6 +701,16 @@ public class TilingDesktopTest {
         page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
         assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
 
+        // The row folding mid-swipe carries on from where it stands.
+        page.swipeTo(-90f);
+        float before = page.mStrip.getTranslationX();
+        page.setRowFolded(true);
+        page.swipeTo(-90f);
+        assertEquals("no jump when the row folds", before, page.mStrip.getTranslationX(), 0.001f);
+        page.swipeTo(-190f);
+        assertTrue("it then gives only a little", Math.abs(page.mStrip.getTranslationX() - before) <= 30f);
+        page.setRowFolded(false);
+
         // A cancel settles to the rest that relayout set.
         page.swipeEnd();
         page.swipeSettleBack();
@@ -764,8 +774,11 @@ public class TilingDesktopTest {
 
         coords[0].x = x - 240f;
         coords[0].y = y;
-        coords[1].x = x + 100f;
-        coords[1].y = y;
+        // The second finger lands on the neighbour the drag exposed.
+        TilingDesktopView.WindowFrame neighbour = frame(desktop, 2);
+        int[] neighbourAt = inRoot(neighbour);
+        coords[1].x = Math.max(1f, Math.min(999f, neighbourAt[0] + neighbour.getWidth() / 2f));
+        coords[1].y = neighbourAt[1] + neighbour.getHeight() / 2f;
         android.view.MotionEvent second = android.view.MotionEvent.obtain(now, now + 80L,
             android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
             2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
@@ -774,12 +787,19 @@ public class TilingDesktopTest {
         idle();
         assertEquals("the row went back at once", rest, page.mStrip.getTranslationX(), 1f);
 
+        assertEquals("the second finger focused nothing", 1L, desktop.frontFocusedWindowId());
+        android.view.MotionEvent secondUp = android.view.MotionEvent.obtain(now, now + 90L,
+            android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        root.dispatchTouchEvent(secondUp);
+        secondUp.recycle();
         android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 96L,
             android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
         root.dispatchTouchEvent(up);
         up.recycle();
         idle();
-        assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedWindowId());
+        assertEquals("the lifts stepped nothing", 1L, desktop.frontFocusedWindowId());
+        assertEquals("the row stands where it began", rest, page.mStrip.getTranslationX(), 1f);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------

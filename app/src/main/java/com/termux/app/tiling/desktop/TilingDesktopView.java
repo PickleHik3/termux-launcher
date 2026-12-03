@@ -305,6 +305,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Nullable private ValueAnimator mMotion;
     /** The frame whose claimed row swipe is held: a second finger anywhere cancels it. */
     @Nullable private WindowFrame mHeldSwipe;
+    /** A second finger cancelled a held row swipe: the desktop takes the rest of that gesture. */
+    private boolean mSwallowGesture;
     /** What a move looks like now: the slide, or the quick fade under Remove animations (#434). */
     @NonNull private StackMotion.Kind mMotionKind = StackMotion.Kind.SLIDE;
     /** Android's bars over the view's top and bottom: the edge bands stand inside them. */
@@ -898,7 +900,27 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     public boolean dispatchTouchEvent(MotionEvent ev) {
         // Another finger anywhere (a revealed neighbour takes it, never the holding frame): the row swipe is over.
         WindowFrame held = mHeldSwipe;
-        if (held != null && ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) held.abortSwipe();
+        int heldAction = ev.getActionMasked();
+        if (held != null && heldAction == MotionEvent.ACTION_POINTER_DOWN) {
+            held.abortSwipe();
+            mSwallowGesture = true;
+            // The children get one cancel; the second finger and what follows go nowhere.
+            MotionEvent cancel = MotionEvent.obtain(ev);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            return true;
+        }
+        if (mSwallowGesture) {
+            if (heldAction == MotionEvent.ACTION_DOWN) {
+                mSwallowGesture = false;
+            } else {
+                if (heldAction == MotionEvent.ACTION_UP || heldAction == MotionEvent.ACTION_CANCEL) {
+                    mSwallowGesture = false;
+                }
+                return true;
+            }
+        }
         WorkspaceTrackpad trackpad = mTrackpad;
         if (mPointerDispatching || trackpad == null) return super.dispatchTouchEvent(ev);
         int action = ev.getActionMasked();
@@ -3029,6 +3051,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private float[] mBayLefts = new float[0];
         /** The keyboard is up with the other bays folded away: a swipe has nothing to show beside the front one. */
         private boolean mRowFolded;
+        /** The mode the drag last ran in, the finger's travel then, and how far the row stood from its rest: a mode change re-bases on these. */
+        private boolean mDragFolded;
+        private float mDragDx0;
+        private float mDragFoldShift;
 
         void setRowFolded(boolean folded) {
             mRowFolded = folded;
@@ -3044,6 +3070,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             stopStrip();
             mSwipePlaced = mPlaced;
             mSwipeActive = true;
+            mDragFolded = mRowFolded;
+            mDragDx0 = 0f;
+            mDragFoldShift = 0f;
             // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
             if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
@@ -3054,9 +3083,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // The row may show the focused bay's neighbours, which are the bays that hold views.
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             float width = roomOf(this).width();
+            if (mRowFolded != mDragFolded) {
+                // The keyboard folded or unfolded the row mid-swipe: carry on from where it stands.
+                mDragFolded = mRowFolded;
+                mSwipeStartScroll = -mStrip.getTranslationX();
+                mDragDx0 = dx;
+                mDragFoldShift = mSwipeStartScroll - rest;
+            }
+            dx -= mDragDx0;
             if (mRowFolded) {
                 // Keyboard up with Fold: the other bays are hidden, so the row only gives a little.
-                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity);
+                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity,
+                    mDragFoldShift);
                 if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);
                 return;
             }

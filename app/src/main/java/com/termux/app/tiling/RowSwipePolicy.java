@@ -126,7 +126,12 @@ public final class RowSwipePolicy {
      * {@code maxShiftPx} either way from {@code restScroll}. Never into hidden content.
      */
     public static float followFolded(float restScroll, float dx, float maxShiftPx) {
-        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, -dx * FOLDED_RESISTANCE));
+        return followFolded(restScroll, dx, maxShiftPx, 0f);
+    }
+
+    /** {@link #followFolded(float, float, float)} for a row that already stands {@code startShiftPx} from its rest. */
+    public static float followFolded(float restScroll, float dx, float maxShiftPx, float startShiftPx) {
+        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, startShiftPx - dx * FOLDED_RESISTANCE));
         return restScroll + shift;
     }
 
