@@ -2466,6 +2466,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     @Override
+    public void onRowSwipeVisibility(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {
+        if (mDestroyed) return;
+        for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
+            if (TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width) > 0f) {
+                mAwayNow.add(placement.windowId);
+            } else {
+                mAwayNow.remove(placement.windowId);
+            }
+        }
+        tellScreenedAway();
+    }
+
+    @Override
     public boolean onTerminalSwipe(long windowId, int step) {
         return stepBay(windowId, step);
     }
@@ -3259,7 +3272,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             Map<Long, Integer> bayOf = new HashMap<>();
             if (bayed) for (Bays.Placed p : arranged.placed) bayOf.put(p.id, p.bay);
             // A row that hides its neighbours (folded, maximised, full screen) has none to drag into.
-            page.setRowFolded(!bayed);
+            page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
             page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
                 : Collections.<Bays.Edge>emptyList());
             // Every window wears its header (a group its tabs, a single window its one); full screen none.

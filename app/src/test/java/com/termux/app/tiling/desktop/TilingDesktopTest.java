@@ -819,7 +819,7 @@ public class TilingDesktopTest {
         }
         assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
 
-        page.setRowFolded(true);
+        page.setRowMode(1);
         idle();
         assertEquals("the row went back to its rest", rest, page.mStrip.getTranslationX(), 1f);
         android.view.MotionEvent more = android.view.MotionEvent.obtain(now, now + 90L,
@@ -833,7 +833,26 @@ public class TilingDesktopTest {
         up.recycle();
         idle();
         assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedWindowId());
-        page.setRowFolded(false);
+
+        // A new swipe, then a switch from folded to full screen: any mode change ends it.
+        down = android.view.MotionEvent.obtain(now + 200L, now + 200L, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now + 200L, now + 200L + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        int settles = page.mSettles;
+        page.setRowMode(3);
+        assertEquals("the switch of mode cancelled it", settles + 1, page.mSettles);
+        android.view.MotionEvent end = android.view.MotionEvent.obtain(now + 200L, now + 300L,
+            android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
+        root.dispatchTouchEvent(end);
+        end.recycle();
+        idle();
+        page.setRowMode(0);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------

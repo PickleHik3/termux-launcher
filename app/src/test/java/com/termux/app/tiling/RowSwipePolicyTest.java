@@ -152,4 +152,11 @@ public class RowSwipePolicyTest {
         // Beyond where the row already stood, the cap holds from there.
         assertEquals(950f + 32f, RowSwipePolicy.follow(950f, -5000f, 200f, 900f, 32f), 0.001f);
     }
+
+    @Test
+    public void aFoldedClaimDuringASettleGoesOnFromWhereTheRowStands() {
+        assertEquals(530f, RowSwipePolicy.followFolded(500f, 0f, 60f, 30f), 0.001f);
+        assertEquals(520f, RowSwipePolicy.followFolded(500f, 50f, 60f, 30f), 0.001f);
+        assertEquals(560f, RowSwipePolicy.followFolded(500f, -500f, 60f, 30f), 0.001f);
+    }
 }

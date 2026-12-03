@@ -126,6 +126,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A row swipe on tile {@code windowId} lifted: the row steps one bay {@code step} (-1 left, 1 right). */
         default boolean onTerminalSwipe(long windowId, int step) { return false; }
 
+        /**
+         * A held row swipe moved {@code layout}'s windows across the viewport's edge, or settled:
+         * which of them show at {@code scroll} (a viewport {@code width} wide) changed, so the
+         * panes are told without a relayout. Only on a crossing, never per move.
+         */
+        default void onRowSwipeVisibility(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {}
+
         /** The empty Workspace's New terminal was tapped. */
         void onNewTerminalPressed();
 
@@ -3063,11 +3070,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private float[] mBayLefts = new float[0];
         /** The keyboard is up with the other bays folded away: a swipe has nothing to show beside the front one. */
         private boolean mRowFolded;
+        /** The layout mode last set (bayed, folded, maximised, full screen): a change under a held swipe ends it. */
+        private int mRowMode;
+        private float mDragFoldShift;
+        private int mVisibleSig;
 
-        void setRowFolded(boolean folded) {
+        void setRowMode(int mode) {
             // The mode changed under a held finger: the swipe is over, settling to the new rest.
-            if (folded != mRowFolded && mSwipeActive) cancelHeldSwipe(null);
-            mRowFolded = folded;
+            if (mode != mRowMode && mSwipeActive) cancelHeldSwipe(null);
+            mRowMode = mode;
+            mRowFolded = mode != 0;
         }
         /** Counts {@link #placeWindows}: a step that relaid out the page has set where the strip goes. */
         int mPlaced;
@@ -3083,6 +3095,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
             if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
+            float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
+            mDragFoldShift = mSwipeStartScroll - rest;
+            mVisibleSig = visibleSig(mSwipeStartScroll);
+        }
+
+        /** Which windows show at {@code scroll}, as one number: it changes when a window crosses the viewport's edge. */
+        private int visibleSig(float scroll) {
+            ScrollingLayoutPolicy.Layout layout = mLayout;
+            if (layout == null) return 0;
+            float width = roomOf(this).width();
+            int sig = 0;
+            int i = 0;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                i++;
+                if (TilingLivePolicy.screensAway(p.left, p.right, scroll, width) <= 0f) sig += i * 31 + 7;
+            }
+            return sig;
+        }
+
+        /** Tells the desktop which windows show at {@code scroll} when that changed since the last time. */
+        private void trackVisibility(float scroll, boolean force) {
+            ScrollingLayoutPolicy.Layout layout = mLayout;
+            if (layout == null) return;
+            int sig = visibleSig(scroll);
+            if (!force && sig == mVisibleSig) return;
+            mVisibleSig = sig;
+            mListener.onRowSwipeVisibility(layout, scroll, roomOf(this).width());
         }
 
         /** The finger has travelled {@code dx} px: the strip's translation, the one number a focus scroll animates, follows. */
@@ -3092,8 +3131,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float width = roomOf(this).width();
             if (mRowFolded) {
                 // Keyboard up with Fold: the other bays are hidden, so the row only gives a little.
-                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity);
+                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity,
+                    mDragFoldShift);
                 if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);
+                trackVisibility(shifted, false);
                 return;
             }
             float most = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - width);
@@ -3101,6 +3142,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float high = RowSwipePolicy.highBound(rest, mBayLefts, most);
             float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, low, high, RowSwipePolicy.OVERSCROLL_DP * mDensity);
             if (mStrip.getTranslationX() != x) mStrip.setTranslationX(x);
+            trackVisibility(-x, false);
         }
 
         /** The swipe stepped nothing, or its step found no bay: the strip goes back to where the swipe found it. */
@@ -3123,6 +3165,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Where the focused bay rests now: a focus slide the swipe cut short, or a room that changed meanwhile, are in it.
             float target = Float.isNaN(mStripRest) ? -mSwipeStartScroll : mStripRest;
             float from = mStrip.getTranslationX();
+            // Panes the drag showed or hid hear the rest's answer again.
+            trackVisibility(-target, false);
             if (from == target) return;
             stopStrip();
             if (!isShown() || mMotionKind == StackMotion.Kind.FADE) {
