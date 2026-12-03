@@ -47,6 +47,8 @@
     <string name="dock_editor_tap">Tap</string>
     <string name="dock_editor_swipe_up">Swipe up</string>
     <string name="dock_editor_label">Label</string>
+    <string name="dock_editor_label_help">Paste any icon from %1$s</string>
+    <string name="dock_editor_label_help_link">nerdfonts.com/cheat-sheet</string>
     <string name="dock_editor_nothing">Nothing</string>
     <string name="dock_editor_clear">Clear</string>
     <!-- What a button does, as the Button card shows it: the kind, then what. -->

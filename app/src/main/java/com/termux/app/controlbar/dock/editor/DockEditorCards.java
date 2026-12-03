@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock.editor;
 
 import android.content.Context;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -10,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import com.termux.app.material.M3;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -125,6 +127,28 @@ final class DockEditorCards {
         DockEdit.Spot spot = controller.selection().single();
         if (spot != null) commitOnDone(field, apps, () -> controller.setLabel(spot, field.getText().toString()));
         label.addView(field);
+        column.addView(labelHelp(context));
+    }
+
+    /** Where the label's icons come from. */
+    static final String NERD_FONT_CHEAT_SHEET = "https://www.nerdfonts.com/cheat-sheet";
+
+    /** One line under the Label field: where to copy an icon from; the address opens in the browser. */
+    @NonNull
+    static TextView labelHelp(@NonNull Context context) {
+        String link = context.getString(R.string.dock_editor_label_help_link);
+        String line = context.getString(R.string.dock_editor_label_help, link);
+        android.text.SpannableString words = new android.text.SpannableString(line);
+        int start = line.indexOf(link);
+        if (start >= 0) {
+            words.setSpan(new android.text.style.URLSpan(NERD_FONT_CHEAT_SHEET), start, start + link.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView help = DockEditorLook.sentence(context, words);
+        help.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        help.setLinkTextColor(M3.primary(context));
+        help.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        return help;
     }
 
     // ------------------------------------------------------------------------------ Row
