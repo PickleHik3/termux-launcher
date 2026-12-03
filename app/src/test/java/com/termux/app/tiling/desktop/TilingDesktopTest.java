@@ -695,6 +695,33 @@ public class TilingDesktopTest {
         assertEquals("a swap to a plain frame brings the rim back", 1f, focused.rimCueNow(), 0f);
     }
 
+    /** A drag's preview rim follows a glass swap while the drag is on, both ways. */
+    @Test public void dragRimFollowsGlassSwaps() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        focused.prepareDragBox(0);
+        focused.setDragBox(0f, 0f, focused.getWidth(), focused.getHeight() - 20f);
+        assertEquals("unlit at the start of the drag: the preview wears the rim", 1f, focused.dragRimCueNow(), 0f);
+        glass.show(new LitGlass());
+        assertEquals("lit mid-drag: the preview's rim goes", 0f, focused.dragRimCueNow(), 0f);
+        glass.show(new android.graphics.drawable.ColorDrawable(0x40000000));
+        assertEquals("plain again mid-drag: it returns", 1f, focused.dragRimCueNow(), 0f);
+        focused.clearDragBox();
+    }
+
     // ---- review fix-up: the drag through the real touch path ------------------------------------------
 
     /** Where {@code view} stands in the root, {left, top}. */

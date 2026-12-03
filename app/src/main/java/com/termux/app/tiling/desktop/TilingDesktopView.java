@@ -3535,6 +3535,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mUnderLight;
         }
 
+        float dragRimCueNow() {
+            return mDragRim.strength();
+        }
+
         /** The drawn rim's strength now: the cue where the light is not seen, else 0. */
         float rimCueNow() {
             return mRim.strength();
@@ -3555,6 +3559,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), draws);
             mRimLaid = true;
             mRim.setCue(colour, rim);
+            // A drag's preview wears its own rim (the laid-out one is hidden): it follows the cue too.
+            if (mDragWidth >= 0f) mDragRim.setCue(colour, rim);
             if (light == mUnderLight && (colour == mUnderColour || light == 0f)) return;
             mUnderLight = light;
             mUnderColour = colour;

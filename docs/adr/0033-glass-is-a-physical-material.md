@@ -107,9 +107,13 @@ place it under the glass instead of above it, so it has real physics".
   instead of the ground. Its strength is `FocusRim`'s: whole for the focused window among others,
   `QUIET` for a lone window with Rim on, nothing otherwise. It changes in a step on a focus change
   and nothing repaints at rest.
-- **Where no glass refracts there is no light to see.** At Opacity 100 (Solid) the window is
-  opaque and its lamp is off; at Blur 0, without a wallpaper to sample, below Android 13, or where
-  the program cannot run, the window shows no light cue. No stroke comes back in its place; the
-  Unfocused dim and the titlebar still tell focus where they are on. A Float's glass on the Live
-  route does not run the program yet, so a Float keeps its drawn rim until its Live glass refracts
+- **Where the glass cannot show the light, the drawn rim is the cue.** At Opacity 100 (Solid) the
+  window is opaque; at Blur 0, at Depth 0 (no lens zone), without a wallpaper to sample, below
+  Android 13, or where the program cannot run, the glass cannot show the lamp. There the window
+  wears the thin drawn rim (`FocusGlowDrawable` RIM at `FocusRim.cueStrength`), and nowhere the
+  light is lit: the focus cue never vanishes. A Float's glass on the Live route does not run the
+  program yet, so a Float wears the drawn rim until its Live glass refracts
   (branch `feat/glass-live-refraction`); then it takes the same light.
+- **The lamp is an emitter** (`UnderLight.LAMP_RADIANCE`): brighter than the ground it replaces,
+  and the share seen follows the lean linearly (`LEAN_POWER` 1). Both are physical terms; no gain
+  or overlay is added on top.

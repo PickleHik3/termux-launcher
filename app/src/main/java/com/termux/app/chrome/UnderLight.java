@@ -23,7 +23,14 @@ public final class UnderLight {
     private UnderLight() {}
 
     /** The power of the lean the lamp's seen share follows: the program's {@code kUnderPow}. */
-    public static final float LEAN_POWER = 2f;
+    public static final float LEAN_POWER = 1f;
+
+    /**
+     * The lamp's radiance against the ground it replaces: an emitter is brighter than the surface
+     * a ray would otherwise have reached, so the seen share takes the light toward the lamp's
+     * colour times this, in linear light: the program's {@code kUnderRadiance}.
+     */
+    public static final float LAMP_RADIANCE = 1.6f;
 
     /** A glass that can be lit from beneath; it keeps the light across a re-dress. */
     public interface Lit {
@@ -68,6 +75,15 @@ public final class UnderLight {
         float l = Math.max(0f, Math.min(1f, lean));
         float k = Math.max(0f, Math.min(1f, strength));
         return (float) Math.pow(l, LEAN_POWER) * k;
+    }
+
+    /**
+     * One linear channel of what a ray leaning {@code lean} sees: {@code ground} taken toward the
+     * lamp's {@code lamp} times {@link #LAMP_RADIANCE} by {@link #seenShare}. The program's mix.
+     */
+    public static float seenLevel(float ground, float lamp, float lean, float strength) {
+        float share = seenShare(lean, strength);
+        return ground + (lamp * LAMP_RADIANCE - ground) * share;
     }
 
     /** An sRGB channel 0..255 in linear light, 0..1. */

@@ -702,6 +702,8 @@ public final class GlassRefraction {
         "const float kKeyGlow = 0.15;\n" +
         // The power of the lean the light beneath is seen by; UnderLight.LEAN_POWER in Java.
         "const float kUnderPow = " + UnderLight.LEAN_POWER + ";\n" +
+        // The lamp's radiance against the ground it replaces; UnderLight.LAMP_RADIANCE in Java.
+        "const float kUnderRadiance = " + UnderLight.LAMP_RADIANCE + ";\n" +
         // FRAME_MARGIN_PX and FRAME_FADE_PX in Java.
         "const float kFrameMarginPx = " + GlassRefraction.FRAME_MARGIN_PX + ";\n" +
         "const float kFrameFadePx = " + GlassRefraction.FRAME_FADE_PX + ";\n";
@@ -1178,7 +1180,7 @@ public final class GlassRefraction {
         // Let through by the same Fresnel as the picture. seenShare in Java.
         "            if (uUnder.w > 0.0) {\n" +
         "                float3 seen = pow(clamp(lean, 0.0, 1.0), float3(kUnderPow)) * uUnder.w;\n" +
-        "                lin = mix(lin, uUnder.rgb, seen);\n" +
+        "                lin = mix(lin, uUnder.rgb * kUnderRadiance, seen);\n" +
         "            }\n" +
         "            lin = lin * (1.0 - fres) + sky;\n" +
         "        } else if (turned) {\n" +

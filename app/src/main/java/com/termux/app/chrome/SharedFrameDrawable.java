@@ -263,7 +263,7 @@ public final class SharedFrameDrawable extends Drawable
 
     /**
      * The light beneath the slab ({@link UnderLight}) in {@code colour} at {@code strength}; 0 puts
-     * it out. Drawn by the program only, so a plain draw shows none (answers {@link #refracts}).
+     * it out. Drawn by the program only, so a plain draw shows none (answers {@link #canShowUnderLight}).
      * Written only on a change.
      */
     @Override
@@ -274,7 +274,16 @@ public final class SharedFrameDrawable extends Drawable
             syncUnderLight();
             if (mProgram != null) invalidateSelf();
         }
-        return refracts();
+        return canShowUnderLight();
+    }
+
+    /**
+     * Whether this glass can show the lamp: its program runs, and the Depth is above 0, so the
+     * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
+     */
+    boolean canShowUnderLight() {
+        GlassRefraction.Look look = mLook;
+        return mProgram != null && look != null && look.bendDp > 0;
     }
 
     /** The light beneath's strength as last set, read back by tests. */

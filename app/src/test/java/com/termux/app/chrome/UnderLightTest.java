@@ -55,9 +55,9 @@ public class UnderLightTest {
         assertEquals(0f, UnderLight.seenShare(0f, 1f), 0f);
         assertEquals(1f, UnderLight.seenShare(1f, 1f), 1e-6f);
         assertEquals(0.5f, UnderLight.seenShare(1f, 0.5f), 1e-6f);
-        // It rises with the lean, slower than the lean: it hugs the steep outer zone.
+        // It rises with the lean, linearly: the lamp's light fills the lean.
         float half = UnderLight.seenShare(0.5f, 1f);
-        assertTrue(half > 0f && half < 0.5f);
+        assertEquals(0.5f, half, 1e-6f);
         assertTrue(UnderLight.seenShare(0.8f, 1f) > half);
     }
 
@@ -66,7 +66,8 @@ public class UnderLightTest {
         assertTrue(agsl.contains("uniform float4 uUnder;"));
         assertTrue(agsl.contains("const float kUnderPow = " + UnderLight.LEAN_POWER + ";"));
         int lean = agsl.indexOf("lean = float3(shiftR, shiftG, shiftB)");
-        int mixAt = agsl.indexOf("lin = mix(lin, uUnder.rgb, seen);");
+        assertTrue(agsl.contains("const float kUnderRadiance = " + UnderLight.LAMP_RADIANCE + ";"));
+        int mixAt = agsl.indexOf("lin = mix(lin, uUnder.rgb * kUnderRadiance, seen);");
         int fresnel = agsl.indexOf("lin = lin * (1.0 - fres) + sky;");
         assertTrue("the lean is the bend's", lean > agsl.indexOf("shiftG = slabT * bendT;"));
         assertTrue("seen by the lean", mixAt > lean);
@@ -136,5 +137,21 @@ public class UnderLightTest {
         UnderLight.watch(worn, null);
         worn.show(new LitStub());
         assertEquals("a cleared listener hears nothing", 2, calls[0]);
+    }
+
+    @Test public void theLampIsBrighterThanTheGroundItReplaces() {
+        assertTrue(UnderLight.LAMP_RADIANCE > 1f);
+        assertEquals("the face sees the ground", 0.05f, UnderLight.seenLevel(0.05f, 0.5f, 0f, 1f), 1e-6f);
+        assertEquals("the steepest lean sees the lamp's radiance", 0.5f * UnderLight.LAMP_RADIANCE,
+            UnderLight.seenLevel(0.05f, 0.5f, 1f, 1f), 1e-6f);
+    }
+
+    @Test public void zeroDepthCannotShowUnderLight() {
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable glass = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        glass.setRefraction(new GlassRefraction.Look(0, 3, 40), 1f, 8f, 0);
+        assertEquals("no lens zone, no light", false, UnderLight.apply(glass, ACCENT, 1f));
+        assertEquals(false, glass.canShowUnderLight());
     }
 }
