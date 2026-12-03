@@ -60,6 +60,12 @@ final class TopStatusBarView extends View {
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     private float mStripLeft;
     @Nullable private ControlBarRows mRows;
+    @NonNull private final AiBarMark mAiMark = new AiBarMark(this::invalidate, () -> post(mUpdateAiMark()));
+    private Runnable mUpdateAiMarkRun;
+    private Runnable mUpdateAiMark() {
+        if (mUpdateAiMarkRun == null) mUpdateAiMarkRun = mAiMark::update;
+        return mUpdateAiMarkRun;
+    }
     @Nullable private ReadingValue mValue;
     @Nullable private ReadingGlyphs mGlyphs;
     private boolean mReadingShown;
@@ -106,7 +112,7 @@ final class TopStatusBarView extends View {
         // The bar has no tools; the drawer is only how pips and readings draw their icons.
         ToolDrawer tools = new ToolDrawer(mKit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>());
-        mMarks = new MarkDrawer(mKit, kindIcons, tools, mThumb);
+        mMarks = new MarkDrawer(mKit, kindIcons, tools, mThumb, mAiMark);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mText, tools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
@@ -132,6 +138,7 @@ final class TopStatusBarView extends View {
         if (rows.equals(mRows)) return;
         moveThumb(mRows, rows);
         mRows = rows;
+        mAiMark.rows(rows);
         place();
         invalidate();
     }
@@ -249,6 +256,7 @@ final class TopStatusBarView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mAiMark.attached(true);
         getViewTreeObserver().addOnGlobalLayoutListener(mFollowLayout);
         follow();
     }
@@ -256,7 +264,13 @@ final class TopStatusBarView extends View {
     @Override
     protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(mFollowLayout);
+        mAiMark.attached(false);
         super.onDetachedFromWindow();
+    }
+
+    /** The AI page whose face the pill's AI pip follows; null for none. */
+    void setAiPage(@Nullable ControlBar.AiPage aiPage) {
+        mAiMark.source(aiPage);
     }
 
     private void follow() {
