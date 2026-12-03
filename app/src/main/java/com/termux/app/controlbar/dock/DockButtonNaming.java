@@ -1,21 +1,12 @@
-package com.termux.app.controlbar.dock.edit;
+package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockAct;
-import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockItem;
-import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayouts;
-import com.termux.app.controlbar.dock.DockLimits;
-import com.termux.app.controlbar.dock.DockNames;
-import com.termux.app.controlbar.dock.DockRow;
 
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Set;
 
 /**
  * Gives a button the name the model asks for: a button with typed text, a second key, a label or an
@@ -24,7 +15,7 @@ import java.util.Map;
  * keeps its helper private, so this is the editor's one place for it, and it asks the model's own
  * {@link DockLimits} whether a name is needed rather than re-deriving the row-line rules.
  */
-final class DockButtonNaming {
+public final class DockButtonNaming {
 
     private static final String FALLBACK_NAME = "key";
     private static final int MAX_NAME_LENGTH = 24;
@@ -32,9 +23,9 @@ final class DockButtonNaming {
     private DockButtonNaming() {}
 
     /** The button to place and the layouts that define it. */
-    static final class Named {
-        @NonNull final DockLayouts layouts;
-        @NonNull final DockButton button;
+    public static final class Named {
+        @NonNull public final DockLayouts layouts;
+        @NonNull public final DockButton button;
 
         Named(@NonNull DockLayouts layouts, @NonNull DockButton button) {
             this.layouts = layouts;
@@ -48,42 +39,37 @@ final class DockButtonNaming {
      * {@code given} carries is ignored: it is a new button, not an edit of a shared one.
      */
     @NonNull
-    static Named named(@NonNull DockLayouts layouts, @NonNull DockButton given) {
+    public static Named named(@NonNull DockLayouts layouts, @NonNull DockButton given) {
         DockButton plain = given.withName(null);
-        if (!needsName(plain, layouts.buttons())) return new Named(layouts, plain);
+        if (!needsName(plain, layouts.buttons().keySet())) return new Named(layouts, plain);
         for (DockButton existing : layouts.buttons().values()) {
             if (existing.withName(null).equals(plain)) return new Named(layouts, existing);
         }
-        DockButton named = plain.withName(freeName(plain, layouts.buttons()));
+        DockButton named = plain.withName(freeName(plain, layouts.buttons().keySet()));
         return new Named(layouts.withButton(named), named);
     }
 
-    /** Whether {@code plain}, with {@code defined} as the named buttons, is refused as unnamed. */
-    private static boolean needsName(@NonNull DockButton plain, @NonNull Map<String, DockButton> defined) {
-        DockLayout trial = DockLayout.of(Collections.singletonList(
-            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(DockItem.button(plain, 0)))));
-        DockLayouts layouts = new DockLayouts(trial, trial, null, defined);
-        for (DockLimits.Problem problem : DockLimits.all(layouts)) {
-            if (problem.reason() == DockLimits.Reason.UNNAMED_BUTTON) return true;
-        }
-        return false;
+    /** Whether {@code plain}, with {@code defined} as the named buttons, cannot be said by a bare row word. */
+    public static boolean needsName(@NonNull DockButton plain, @NonNull Set<String> defined) {
+        return DockLayoutText.bareToken(plain, defined) == null;
     }
 
+    /** A valid name no button has and no row word reads as something else, from the label or the act. */
     @NonNull
-    private static String freeName(@NonNull DockButton button, @NonNull Map<String, DockButton> defined) {
+    public static String freeName(@NonNull DockButton button, @NonNull Set<String> taken) {
         String base = slug(button.label());
         if (base.isEmpty()) base = slug(button.tap().value());
         if (base.isEmpty()) base = FALLBACK_NAME;
         String name = base;
-        for (int n = 2; !isFree(name, defined); n++) name = base + n;
+        for (int n = 2; !isFree(name, taken); n++) name = base + n;
         return name;
     }
 
-    private static boolean isFree(@NonNull String name, @NonNull Map<String, DockButton> defined) {
-        if (!DockButton.isValidName(name) || defined.containsKey(name)) return false;
+    private static boolean isFree(@NonNull String name, @NonNull Set<String> taken) {
+        if (!DockButton.isValidName(name) || taken.contains(name)) return false;
         if (DockNames.INSTANCE.isKey(name) || DockNames.INSTANCE.isAction(name)) return false;
         // The name must not read as something else as a bare row word.
-        return !needsName(DockButton.of(DockAct.key(name)), new HashMap<String, DockButton>());
+        return !needsName(DockButton.of(DockAct.key(name)), new HashSet<String>());
     }
 
     /** Lower case letters and digits, other runs of characters one {@code -}; empty when none is left. */
