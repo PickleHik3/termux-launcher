@@ -28,6 +28,10 @@ summary "Models, voice and local API". The page has five groups:
   default), **Memory limits** and **Share diagnostics log**. See
   [Memory](On_Device_AI_Models.md#memory).
 
+The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
+an MIT-licensed project. The Assistant's reply ends with a short mood line that the app hides, so
+nothing more is sent anywhere than the chat's own request.
+
 ## Models for this phone
 
 The **Models for this phone** card shows what fits this phone and downloads it in one go. It
