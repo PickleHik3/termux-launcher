@@ -365,13 +365,72 @@ public class ControlBarAppIconsTest {
     }
 
     @Test
-    public void anAppButtonWithNoIconYetDrawsItsLegend() {
+    public void anAppButtonDrawsItsLabelOnlyWhenTheAppHasNoIcon() {
         showAppRow(DockRow.Show.ALWAYS);
         ControlBarView view = (ControlBarView) bar.view();
-        assertNull(held());
+        DockButtonArt art = view.buttonArt();
+        DockAct mail = DockAct.app(MAIL);
+        // The label is ready either way; whether it is drawn is the icons' answer.
         view.mButtonDrawer.prepare(view.mButtonItems, view.mButtonCells);
         assertEquals("mail", String.valueOf(view.mButtonDrawer.legendText(0)));
+
+        // Cold start: the icon may still come, so the plate stays bare (no label flashes first).
+        assertNull(held());
+        assertTrue("still waiting on the catalogue", !art.absent(mail));
         view.draw(new android.graphics.Canvas(Bitmap.createBitmap(388, 400, Bitmap.Config.ARGB_8888)));
+
+        // The catalogue loads and the app has no icon: now the button reads as its label.
+        artwork = null;
+        loaded = true;
+        for (Runnable work : new ArrayList<>(waiting)) work.run();
+        ShadowLooper.idleMainLooper();
+        assertNull(held());
+        assertTrue("no icon to wait for", art.absent(mail));
+        view.draw(new android.graphics.Canvas(Bitmap.createBitmap(388, 400, Bitmap.Config.ARGB_8888)));
+
+        // It stays the label across a new placement, with no bare frame in between.
+        bar.setTyping(true);
+        lay();
+        bar.setTyping(false);
+        lay();
+        assertTrue(art.absent(mail));
+
+        // The app's artwork appears: the icon replaces the label.
+        artwork = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        bar.refreshButtonIcons();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(held());
+        assertTrue(!art.absent(mail));
+    }
+
+    @Test
+    public void anIconThatLoadsLateNeverShowsTheLabelFirst() {
+        loaded = true;
+        // The store does not hold the icon: it loads on the worker and lands through the looper.
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+        }, this::whenLoaded);
+        // The main looper runs only when idled: until then the load has not landed.
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.app(MAIL)), 0))));
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        View view = bar.view();
+        int height = ((ControlBarView) view).morphBoundsPx();
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, height);
+        DockButtonArt art = ((ControlBarView) view).buttonArt();
+        DockAct mail = DockAct.app(MAIL);
+        assertNull(held());
+        assertTrue(!art.absent(mail));
+        assertTrue(!art.unfit(mail));
+        ShadowLooper.idleMainLooper();
+        assertNotNull(held());
+        assertTrue(!art.absent(mail));
     }
 
     /** Home's shipped rows and one row of App buttons for {@code apps}. */
