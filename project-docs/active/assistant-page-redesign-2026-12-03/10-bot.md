@@ -573,6 +573,8 @@ Not open questions; decided, to look at on the device.
 
 ## Open
 
+Adopted 12-03 as recommended, to be judged on pong (the developer was not asked again; these change nothing they decided):
+
 1. **Size cap.** `CELL_MAX` 8 dp gives a 279 dp wide face on the canvas frame (72% of the width).
    **Recommend keeping 8** and judging on pong; 7 dp (252 x 210) is the fallback if it feels heavy.
 2. **Keyboard size change** (the step between the two band sizes at keyboard up and down).
