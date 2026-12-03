@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -145,6 +146,57 @@ public class AssistantChatViewTest {
         assertEquals("Thinking", visibleText(chat, "Thinking"));
         chat.setAnswerStatus(AssistantModelPresenter.Stage.NONE, "Gemma 3n E2B");
         assertEquals(null, visibleText(chat, "Thinking"));
+    }
+
+    private static AssistantChatView newChat() {
+        Context context = themed();
+        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
+        return new AssistantChatView(context, palette, NO_ACTIONS);
+    }
+
+    @Test
+    public void idleShowsTheHeroAndComposingTheHeaderMini() {
+        AssistantChatView chat = newChat();
+        chat.showEmpty(true);
+        chat.showHeaderMark(false);
+        assertTrue(chat.isHeroShown());
+        assertFalse(chat.isHeaderMarkShown());
+        chat.showHeaderMark(true);
+        assertFalse(chat.isHeroShown());
+        assertTrue(chat.isHeaderMarkShown());
+        chat.showHeaderMark(false);
+        assertTrue(chat.isHeroShown());
+        assertFalse(chat.isHeaderMarkShown());
+        // A conversation has neither in the page's head.
+        chat.showEmpty(false);
+        assertFalse(chat.isHeroShown());
+        chat.showHeaderMark(true);
+        assertFalse(chat.isHeaderMarkShown());
+    }
+
+    @Test
+    public void recentChatsShowAtMostThreeRowsAndNoneWithoutChats() {
+        AssistantChatView chat = newChat();
+        chat.setRecent(Arrays.asList(
+            new AssistantChatView.Recent(1, "A", "Today"), new AssistantChatView.Recent(2, "B", "Today"),
+            new AssistantChatView.Recent(3, "C", "Today"), new AssistantChatView.Recent(4, "D", "Today")));
+        assertEquals(3, chat.recentRowCount());
+        chat.setRecent(new ArrayList<>());
+        assertEquals(0, chat.recentRowCount());
+    }
+
+    @Test
+    public void theSublineAndTheChipSuffixShowOnlyOnThePhoneInIdle() {
+        AssistantChatView chat = newChat();
+        chat.setChip(AssistantModelPresenter.Chip.READY, "E4B");
+        chat.showEmpty(true);
+        assertFalse(chat.isSublineShown());
+        assertEquals("E4B", chat.chipText().toString());
+        chat.setOnDevice(true);
+        assertTrue(chat.isSublineShown());
+        assertEquals("E4B · on phone", chat.chipText().toString());
+        chat.showHeaderMark(true);
+        assertEquals("E4B", chat.chipText().toString());
     }
 
     private static String visibleText(View root, String wanted) {
