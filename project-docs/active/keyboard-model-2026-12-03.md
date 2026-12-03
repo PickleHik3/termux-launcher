@@ -61,3 +61,8 @@ and so does a pull-up on the peek card. There is no lock: nothing keeps it away 
   windows keep their full height and the card floats over them.
 - The Floating card is glass like the Docked keyboard (through the glass service), with the same minimal handle in
   its glass top.
+
+## Mouse mode (decided 12-03)
+
+- In a Linux display's mouse mode, the keyboard the mode brings up is the mode's: leaving mouse mode lowers it, while a
+  keyboard you had up before stays (`x11/DisplayTouchpad` raise/lower go through the owner as a named raiser).

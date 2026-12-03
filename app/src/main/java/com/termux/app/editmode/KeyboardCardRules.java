@@ -39,28 +39,30 @@ public final class KeyboardCardRules {
 
     private KeyboardCardRules() {}
 
-    /** Under the Terl desktop the Form row offers the Docked keyboard alone. */
-    @NonNull private static final KeyboardForm[] TERL_FORMS = {KeyboardForm.DOCKED};
+    /** Under the Terl desktop the Form row offers Docked and Floating; Split stays off it. */
+    @NonNull private static final KeyboardForm[] TERL_FORMS =
+        {KeyboardForm.DOCKED, KeyboardForm.FLOATING};
 
     @NonNull
     public static KeyboardForm[] forms() {
         return FORMS.clone();
     }
 
-    /** The forms the Form row offers: Docked alone under Terl ({@link #worn}), else all three. */
+    /** The forms the Form row offers: Docked and Floating under Terl ({@link #worn}), else all three. */
     @NonNull
     public static KeyboardForm[] forms(boolean terl) {
         return terl ? TERL_FORMS.clone() : FORMS.clone();
     }
 
     /**
-     * The form the keyboard wears: Docked under Terl whatever is stored, else the stored form
-     * (Docked when none). A stored Floating or Split is never rewritten under Terl, so it comes
-     * back when Terl is off.
+     * The form the keyboard wears: the stored form (Docked when none). Under Terl a stored Split,
+     * which the desktop does not offer, is worn as Docked and never rewritten, so it comes back
+     * when Terl is off.
      */
     @NonNull
     public static KeyboardForm worn(@Nullable KeyboardForm stored, boolean terl) {
-        if (terl || stored == null) return KeyboardForm.DOCKED;
+        if (stored == null) return KeyboardForm.DOCKED;
+        if (terl && stored == KeyboardForm.SPLIT) return KeyboardForm.DOCKED;
         return stored;
     }
 

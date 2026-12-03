@@ -294,8 +294,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/extrakeys/HomePillView.java:3",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/inappkeyboard/FloatingKeyboardFrame.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/keybind/KeybindHintPresenter.java:1"
