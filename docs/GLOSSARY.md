@@ -750,15 +750,26 @@ window clears both. Code: `WindowStateMark`, `PaneAttention` (`com.termux.app.te
 `WindowMarkLook`, `WindowMarkPainter` (`com.termux.app.tiling`).
 _Avoid_: badge (alone), dot, notification, status
 
-**Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
-up shows it, whatever the number of windows.
-_Avoid_: keyboard handle, grabber, pill (alone)
+**Keyboard handle** (tiling desktop; replaced the keyboard pill 2026-12-03):
+On a **Workspace**, a short glass bar at the top centre of the launcher keyboard's own glass, in a
+thin band above its keys. A press lights it in the accent; a tap hides the keyboard, a drag moves
+the keyboard with the finger and settles it up or down. Only a touch that starts on the handle is
+the handle's; the top row's keys keep theirs. Not on Home, nor on a floating keyboard. Code:
+`KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
+_Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
+
+**Peek card** (tiling desktop, 2026-12-03):
+With the keyboard down on a **Workspace**, the keyboard's top border peeking from the screen's
+bottom, above Android's home gesture: the keyboard's glass with the same **keyboard handle** in the
+middle. A tap shows the keyboard, a pull up brings it out under the finger; as the keyboard rises the
+card rides on its top, so the two are one surface. The control bar stands on it. Code:
+`KeyboardPeekView`.
+_Avoid_: keyboard pill, drawer, tab
 
 **Kept down** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The keyboard's state after the user drags it down by the **keyboard pill**: tapping a terminal no
-longer raises it. It ends with a swipe up on the keyboard pill, or when the launcher restarts.
-Only the user's own drag starts it.
+The keyboard's state after the user puts it away by the **keyboard handle** (a tap or a drag down):
+tapping a terminal no longer raises it. It ends when the handle or the **peek card** brings it
+back up, or when the launcher restarts. Only the user's own act starts it.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
 **Folded tabs** (tiling desktop, #487; moved into the bar 2026-12-02, spec decision 7):
