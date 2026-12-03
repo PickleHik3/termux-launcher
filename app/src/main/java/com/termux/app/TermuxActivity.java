@@ -23358,18 +23358,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int sheetsBandPx() {
-            // Terl's sheet ends where the control bar begins, the bar's top owned by
-            // ControlBarPlacement; the band under the gesture pill is inside that number.
-            if (mControlBar == null) return mSheets.bottomBandPx();
-            // Not shown in the drawer (the default), the sheet reaches the bottom edge.
-            return com.termux.app.controlbar.DrawerBar.sheetsBandPx(controlBarInDrawer(),
-                mSheets.bottomBandPx(), controlBarTopNowPx());
-        }
-
-        @Override public int liveSheetsBandPx() {
-            // The bar's drawn top on this frame: the sheet's bottom follows the bar's ride.
-            if (mControlBar == null || mControlBarLayout == null || !controlBarInDrawer()) return -1;
-            return Math.max(mSheets.bottomBandPx(), mControlBarLayout.drawnTopAbovePx());
+            // The sheet reaches the bottom edge: only the band under the gesture pill is left.
+            return mSheets.bottomBandPx();
         }
 
         @Override public void keyboardBandSlid(float slidePx) {
@@ -23382,9 +23372,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onDrawerSheetFraction(float fraction, float progress) {
             onKeyboardSheetFraction(fraction, progress);
-            // The bar not shown in the drawer stands under its sheet while it is on screen.
+            // The bar stands under the drawer's sheet while it is on screen.
             if (mControlBar != null) mControlBar.setUnderSheet(
-                com.termux.app.controlbar.DrawerBar.underSheet(controlBarInDrawer(), progress));
+                com.termux.app.controlbar.ControlBar.underSheetAt(progress));
         }
 
         @Override public boolean inAppKeyboardShown() {
@@ -40318,20 +40308,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace())) * density));
     }
 
-    /**
-     * The bar's top above the screen's bottom at the stack's rest (the keyboard up or down): the
-     * same {@link com.termux.app.controlbar.ControlBarPlacement} number the bar is laid out from,
-     * so the drawer sheet's bottom follows the bar. Beside a rail, the stack's top and its gap.
-     */
-    /** Whether the control bar stays shown under the open drawer ({@code terl.bar_in_drawer}). */
-    private boolean controlBarInDrawer() {
-        return mPreferences != null && mPreferences.isTerlBarInDrawer();
-    }
-
-    private int controlBarTopNowPx() {
-        return mControlBarLayout == null ? 0 : mControlBarLayout.topAbovePx();
-    }
-
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
     private int controlBarMarginDp() {
         return com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences);
@@ -40482,18 +40458,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return Math.min(mDrawerKeyboardSlidePx, keyboardKeysPx());
         }
 
-        @Override public void barMoved() {
-            // The drawer sheet ends at the bar's top (sheetsBandPx): it reads it again, so a
-            // keyboard going away under it gives its room back (pong, 11-28).
-            com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
-            if (drawer != null) drawer.onSheetsBandChanged();
-        }
-
         @Override public void barRode() {
-            // The sheet's bottom is the bar's drawn top: it follows a ride or a layout that
-            // lands outside the drawer's own frame on the same frame (round 6).
-            com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
-            if (drawer != null) drawer.onBarRode();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
                 mSheets.commandPaletteIfBuilt();

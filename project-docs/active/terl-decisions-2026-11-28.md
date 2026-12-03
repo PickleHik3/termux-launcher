@@ -93,6 +93,7 @@ the colour scheme is "Wallpaper colours" or `~/.termux/colors.properties`; curso
   offline; the welcome pages take this step over when they exist.
 - **The control bar in the app drawer**: off by default; "Show the control bar in the drawer" in Settings › Home ›
   App drawer.
+  Removed 2026-12-03 at the developer's request: the sheet always reaches the bottom edge and the bar stands under it.
 
 ## Round 3, windows (adding, splitting, resizing and moving windows)
 Override "New windows in portrait open half width beside the others; landscape a third" under Kept as built.

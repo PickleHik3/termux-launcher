@@ -1555,14 +1555,6 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERL_DRAWER_TOOL = true;
 
         /**
-         * Under the Terl desktop, whether the control bar stays shown under the open app drawer;
-         * off by default: the drawer reaches the screen's bottom edge and the bar comes back when
-         * it closes.
-         */
-        public static final String KEY_TERL_BAR_IN_DRAWER = "terl_bar_in_drawer";
-        public static final boolean DEFAULT_VALUE_TERL_BAR_IN_DRAWER = false;
-
-        /**
          * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
          * 0043). Off by default; a one-time tip on Home invites the user to turn it on.
          */
