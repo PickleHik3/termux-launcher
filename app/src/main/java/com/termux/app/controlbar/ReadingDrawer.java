@@ -142,13 +142,40 @@ final class ReadingDrawer {
 
     /**
      * Which readings a grid span has room for ({@link ReadingFit}); all of them on the fixed rows.
-     * Not applied to the Calm line.
+     * The Calm line reads {@link #fitCalm}'s answer instead, which this resets.
      */
     void setFit(boolean cpu, boolean ram, boolean battery) {
         mFitCpu = cpu;
         mFitRam = ram;
         mFitBattery = battery;
+        mFitWeather = true;
     }
+
+    /**
+     * Decides which readings the Calm line keeps in {@code roomPx} (its own widths, not the
+     * Expressive glyphs'): the weather gives way first, then the battery, the memory and the
+     * processor, as {@link ReadingFit} orders them. What is dropped is neither drawn nor a target.
+     */
+    void fitCalm(@NonNull ReadingGlyphs glyphs, float weatherTextPx, float roomPx, float padPx) {
+        mFitCpu = true;
+        mFitRam = true;
+        mFitBattery = true;
+        mFitWeather = true;
+        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
+        mFitWeather = false;
+        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
+        mFitBattery = false;
+        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
+        mFitRam = false;
+        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
+        mFitCpu = false;
+    }
+
+    private boolean calmFits(@NonNull ReadingGlyphs glyphs, float weatherTextPx, float roomPx, float padPx) {
+        return calmWidthPx(glyphs, weatherTextPx) + 2f * padPx <= roomPx;
+    }
+
+    private boolean mFitWeather = true;
 
     private boolean mFitCpu = true;
     private boolean mFitRam = true;
@@ -166,13 +193,14 @@ final class ReadingDrawer {
 
     private void calmLayout(@NonNull ReadingGlyphs glyphs, float weatherTextPx) {
         float density = dp(1f);
-        float battery = glyphs.batteryOn()
+        float battery = glyphs.batteryOn() && mFitBattery
             ? CalmStatusLayout.glyphCellPx(density, readingTextWidth(WIDEST_BATTERY), true) : 0f;
-        float tail = glyphs.media() ? CalmStatusLayout.glyphCellPx(density, 0f, true)
+        float tail = !mFitWeather ? 0f : glyphs.media() ? CalmStatusLayout.glyphCellPx(density, 0f, true)
             : CalmStatusLayout.glyphCellPx(density, weatherTextPx, weatherTextPx > 0f);
         mCalmBatteryPx = battery;
         mCalmTailPx = tail;
-        CalmStatusLayout.layout(mCalmLine, density, glyphs.cpuOn(), glyphs.ramOn(), battery, tail);
+        CalmStatusLayout.layout(mCalmLine, density, glyphs.cpuOn() && mFitCpu, glyphs.ramOn() && mFitRam,
+            battery, tail);
     }
 
     /** {@code text}'s width in the reading's type, px. */
@@ -417,13 +445,13 @@ final class ReadingDrawer {
         mHitTailRight = Float.NaN;
         // The popover has no tab of its own for what is playing: the weather's place opens the weather's.
         mHitTail = ReadingKind.WEATHER;
-        if (glyphs.cpuOn()) {
+        if (glyphs.cpuOn() && mFitCpu) {
             float left = x + line[CalmStatusLayout.CPU_LEFT];
             mHitCpuX = left;
             mHitCpuRight = left + meter;
             drawMeter(canvas, CalmStatusLayout.caption(mCalmValues, mCpuCaption, glyphs.cpuText()), left, meter, captionTop, barTop, thick, glyphs.cpu());
         }
-        if (glyphs.ramOn()) {
+        if (glyphs.ramOn() && mFitRam) {
             float left = x + line[CalmStatusLayout.RAM_LEFT];
             mHitRamX = left;
             mHitRamRight = left + meter;
@@ -442,7 +470,7 @@ final class ReadingDrawer {
         float glyph = dp(CalmStatusLayout.GLYPH_DP);
         float glyphGap = dp(CalmStatusLayout.GLYPH_GAP_DP);
         float textTop = cy - textHeight() / 2f;
-        if (glyphs.batteryOn()) {
+        if (glyphs.batteryOn() && mFitBattery) {
             float left = x + line[CalmStatusLayout.BATTERY_LEFT];
             mHitBatteryX = left;
             mHitBatteryRight = left + mCalmBatteryPx;

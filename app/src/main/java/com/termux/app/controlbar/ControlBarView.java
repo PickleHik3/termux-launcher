@@ -1590,6 +1590,10 @@ public final class ControlBarView extends View {
                     dp(ReadingPill.END_PAD_DP), mGlyphs == null || mGlyphs.cpuOn(),
                     mGlyphs == null || mGlyphs.ramOn(), mGlyphs == null || mGlyphs.batteryOn());
                 mReadingDrawer.setFit(mReadingFit.cpu, mReadingFit.ram, mReadingFit.battery);
+                // Calm draws its own line, so it is fitted by its own widths, not the glyphs'.
+                if (mGlyphs != null && mReadingDrawer.calm() && !mKit.form.isRail()) {
+                    mReadingDrawer.fitCalm(mGlyphs, mWeatherTextPx, room, dp(ReadingPill.END_PAD_DP));
+                }
                 mValuesShown = wantValues && mReadingFit.values;
                 mReadingDrawer.setValuePx(valuePx());
                 if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
