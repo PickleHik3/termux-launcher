@@ -572,6 +572,9 @@ public final class ControlBarView extends View {
     @NonNull private final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
+    /** The page a carry's hidden Most-used page left, and the page it clamped to; -1 when none. */
+    private int mCarryPageBefore = -1;
+    private int mCarryClampedTo = -1;
     /** Where the deck stands now, in pages: mid-swipe or settling it is between two. */
     private float mPagePos;
     /** The first pinned app on the page in front: {@link #mPinnedCells}' index 0. */
@@ -2098,6 +2101,17 @@ public final class ControlBarView extends View {
         }
         mDeckShown = true;
         int last = mDeck.pages - 1;
+        if (carryHoldsDeck()) {
+            // The Most-used page steps aside for a carry: the page the user was on comes back after it.
+            if (mAppPage > last && mCarryClampedTo < 0) {
+                mCarryPageBefore = mAppPage;
+                mCarryClampedTo = last;
+            }
+        } else if (mCarryClampedTo >= 0) {
+            if (mAppPage == mCarryClampedTo && mCarryPageBefore <= last) mAppPage = mCarryPageBefore;
+            mCarryClampedTo = -1;
+            mCarryPageBefore = -1;
+        }
         if (mAppPage > last) {
             mAppPage = last;
             stopPageAnimation();
@@ -2442,16 +2456,16 @@ public final class ControlBarView extends View {
                 }
                 float limit = to - later * (tool + gap);
                 int fit = 0;
-                for (float probe = at; fit < mPinned.size() && probe + tool <= limit + gap / 2f;
+                for (float probe = at; fit < mPinCount && probe + tool <= limit + gap / 2f;
                      probe += tool + gap) {
                     fit++;
                 }
                 // More pins than fit: the last cell turns to the next apps, so none is out of reach.
-                int perRun = RunPages.perPage(fit, mPinned.size());
-                mRunPages = RunPages.pageCount(fit, mPinned.size());
+                int perRun = RunPages.perPage(fit, mPinCount);
+                mRunPages = RunPages.pageCount(fit, mPinCount);
                 if (mRunPage >= mRunPages) mRunPage = 0;
                 mPinnedFirst = mRunPage * perRun;
-                int shown = Math.min(perRun, mPinned.size() - mPinnedFirst);
+                int shown = Math.min(perRun, mPinCount - mPinnedFirst);
                 float first = at;
                 for (int i = 0; i < shown; i++) {
                     mPinnedCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
@@ -3436,7 +3450,7 @@ public final class ControlBarView extends View {
      * Opens (or closes again) the extra cell a short deck spreads for an app carried in from
      * outside, so its gap has room; the cells are placed again, never per move.
      */
-    private void openDeckCell(boolean open) {
+    void openDeckCell(boolean open) {
         if (mDeckOpenCell == open) return;
         mDeckOpenCell = open;
         if (!mDeckShown) return;
@@ -3521,11 +3535,6 @@ public final class ControlBarView extends View {
     void endDeckCarry() {
         mLiftSource = -1;
         endDrop();
-        // The Most-used page comes back once nothing is carried.
-        if (mDeckShown && mPinned.size() > mPinCount && mDeck.trailing == 0) {
-            place();
-            invalidate();
-        }
     }
 
     /** Whether a carry is under way, which hides the Most-used page: the drop counts pins alone. */
@@ -3540,6 +3549,10 @@ public final class ControlBarView extends View {
         mDropOver = false;
         mDrop.end();
         openDeckCell(false);
+        // However a carry ended, the Most-used page comes back once nothing is carried.
+        if (mDeckShown && !carryHoldsDeck() && mPinned.size() > mPinCount && mDeck.trailing == 0) {
+            place();
+        }
         if (mShiftAnimator != null) mShiftAnimator.cancel();
         java.util.Arrays.fill(mShift, 0f);
         java.util.Arrays.fill(mShiftTo, 0f);
@@ -4168,7 +4181,10 @@ public final class ControlBarView extends View {
         }
         if (id >= APP_BASE) {
             int index = id - APP_BASE;
-            return index < mPinnedCells.size() ? mPinned.get(mPinnedFirst + index).label : null;
+            if (index >= mPinnedCells.size()) return null;
+            PinnedApp app = mPinned.get(mPinnedFirst + index);
+            // A Most-used app is not a pin: say so, so it is not taken for one.
+            return app.mostUsed ? context.getString(R.string.control_bar_most_used_app, app.label) : app.label;
         }
         if (id >= TOOL_BASE) {
             int index = id - TOOL_BASE;

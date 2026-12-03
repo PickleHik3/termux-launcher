@@ -106,4 +106,32 @@ public class ControlBarMostUsedPageTest {
         assertEquals(3, view.appPageCount());
         assertTrue(view.deckShown());
     }
+
+    @Test public void aCancelledCarryBringsThePageBackOnThePageTheUserWasOn() {
+        apps(6, 3);
+        view.setAppPage(2, false);
+        assertEquals(3, view.appPageCount());
+        // A drag from outside over the deck: the extra cell opens and the page steps aside.
+        view.openDeckCell(true);
+        assertEquals(2, view.appPageCount());
+        view.endDeckCarry();
+        assertEquals(3, view.appPageCount());
+        assertEquals("still on the Most-used page", 2, view.appPage());
+        view.beginLift(0);
+        view.endDeckCarry();
+        assertEquals(3, view.appPageCount());
+        assertEquals(2, view.appPage());
+    }
+
+    @Test public void theRailHoldsThePinsAloneSoMostUsedAppsAreNeverPins() {
+        apps(3, 8);
+        view.setForm(ControlBarForm.RAIL);
+        view.measure(View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 80, 800);
+        int cells = 0;
+        android.graphics.Rect out = new android.graphics.Rect();
+        for (int i = 0; i < 11; i++) if (view.pinnedCell(i, out)) cells++;
+        assertEquals(3, cells);
+    }
 }
