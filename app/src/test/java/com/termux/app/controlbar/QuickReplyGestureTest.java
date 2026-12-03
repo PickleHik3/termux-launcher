@@ -24,6 +24,15 @@ public class QuickReplyGestureTest {
     }
 
     @Test
+    public void aSlideStartsOnlyOnAnIconShowingADot() {
+        java.util.Set<String> dotted = java.util.Collections.singleton("chat.pkg");
+        assertTrue(QuickReplyGesture.startsOn("chat.pkg", dotted));
+        assertFalse(QuickReplyGesture.startsOn("cam.pkg", dotted));
+        assertFalse(QuickReplyGesture.startsOn(null, dotted));
+        assertFalse(QuickReplyGesture.startsOn("chat.pkg", java.util.Collections.<String>emptySet()));
+    }
+
+    @Test
     public void sidewaysStepsConversationsAndDownCloses() {
         float least = QuickReplyGesture.SWIPE_DP * D;
         assertEquals(QuickReplyGesture.Swipe.NEXT, QuickReplyGesture.swipe(-least, 0f, D));

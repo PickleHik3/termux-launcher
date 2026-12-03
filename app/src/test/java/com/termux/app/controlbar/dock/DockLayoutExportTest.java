@@ -1,0 +1,70 @@
+package com.termux.app.controlbar.dock;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** "Copy as terl.conf": one layout's lines, the buttons it uses first. */
+public class DockLayoutExportTest {
+
+    private static Map<String, String> parseLines(String text) {
+        Map<String, String> lines = new LinkedHashMap<>();
+        for (String line : text.split("\n")) {
+            int equals = line.indexOf(" = ");
+            // A "default" line removes a row the layout lacks; reading the text back, it is no row.
+            if (line.endsWith(" = default")) continue;
+            lines.put(line.substring(0, equals), line.substring(equals + 3));
+        }
+        return lines;
+    }
+
+    @Test
+    public void aLayoutIsItsLinesAsIdEqualsValue() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
+        String text = DockLayoutExport.lines(shipped, DockLayoutKind.TERMINAL);
+        Map<String, String> lines = parseLines(text);
+        assertEquals("10", lines.get("bar.terminal.cells"));
+        assertEquals("44", lines.get("bar.terminal.row_height"));
+        assertTrue(lines.containsKey("bar.terminal.row.1"));
+        assertEquals("always, every page", lines.get("bar.terminal.row.1.show"));
+        for (String id : lines.keySet()) assertTrue(id, id.startsWith("bar.terminal."));
+    }
+
+    @Test
+    public void theButtonsALayoutUsesComeFirstAndOnlyThose() {
+        DockButton gs = DockButton.of(DockAct.text("git status", true)).withName("gs");
+        DockButton spare = DockButton.of(DockAct.text("ls", true)).withName("ls");
+        DockLayouts base = DockLayoutDefaults.shipped(false, false, false).withButton(gs).withButton(spare);
+        DockLayout terminal = base.of(DockLayoutKind.TERMINAL);
+        List<DockRow> rows = new ArrayList<>(terminal.rows());
+        rows.add(DockTestKit.row(DockRow.Show.ALWAYS, false, DockItem.button(gs, 0)));
+        DockLayouts layouts = base.with(DockLayoutKind.TERMINAL, terminal.withRows(rows));
+
+        String text = DockLayoutExport.lines(layouts, DockLayoutKind.TERMINAL);
+        List<String> ids = new ArrayList<>(parseLines(text).keySet());
+        assertEquals("bar.button.gs", ids.get(0));
+        assertTrue(!ids.contains("bar.button.ls"));
+        assertTrue(ids.indexOf("bar.button.gs") < ids.indexOf("bar.terminal.row.2"));
+        assertTrue(DockLayoutExport.lines(layouts, DockLayoutKind.HOME).indexOf("bar.button") < 0);
+    }
+
+    @Test
+    public void aLinkedLinuxAppsIsTheOneFollowLine() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
+        assertEquals("bar.linux_apps = follow", DockLayoutExport.lines(shipped, DockLayoutKind.LINUX_APPS));
+    }
+
+    @Test
+    public void whatIsExportedReadsBackAsTheSameLayout() {
+        DockLayouts layouts = DockLayoutDefaults.shipped(true, true, true);
+        Map<String, String> all = new LinkedHashMap<>();
+        for (DockLayoutKind kind : DockLayoutKind.values()) all.putAll(parseLines(DockLayoutExport.lines(layouts, kind)));
+        assertEquals(layouts, DockLayoutText.parse(all).layouts());
+    }
+}

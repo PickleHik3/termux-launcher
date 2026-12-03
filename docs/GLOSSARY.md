@@ -538,11 +538,12 @@ from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR
 _Avoid_: crop, safe area, focus area
 
 **Quick reply** (tiling desktop, 2026-11-29):
-A card opened by a swipe up on the **control bar** (not from Search, whose slide raises the A–Z rail,
-nor from the four-arrow button, the **Switcher**'s): the newest notification that takes a typed reply,
-with its app icon, sender, conversation title, last few lines and the reply field, typed with the
-launcher's own keyboard. Sideways moves to the next or previous conversation, Send replies and
-closes; Back, a tap outside or a swipe down closes with no change. A sheet.
+A card opened by a swipe up that starts on a pinned app icon showing a notification dot on the
+**control bar** (a swipe up from anywhere else on the bar does not open it): that app's newest
+notification that takes a typed reply, with its app icon, sender, conversation title, last few
+lines and the reply field, typed with the launcher's own keyboard. Sideways moves to the next or
+previous conversation, Send replies and closes; Back, a tap outside or a swipe down closes with no
+change. A sheet.
 _Avoid_: reply popup, notification card (the held icon's slab)
 _Dock layouts (decided 2026-12-03, ADR 0051, not built): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
 
@@ -628,9 +629,15 @@ Terminal when a terminal window is open, else Home). It is also what the page ov
 button sets: a Home page, the first terminal window or the display window. It replaces the usage
 mode's Terminal alone. Under **Use as** Terminal only it offers Terminal and Display, and a stored
 Home reads as the Terminal.
+Under Terl (ADR 0051) it has two values, Home (the default) and **Workspace** (`home.start_in`,
+policy in `HomePlacePolicy`), kept under the same key; a stored Display or Assistant reads as Home.
+The Home button goes to what is set, like any launcher's home: Home is the Home page (from another
+app, the place left); Workspace is Workspace 1 from anywhere, another app and the Home page
+included, and pressed there it stays, so the Home page is one more page to visit. A cold start
+lands there too (Home opens where the desktop was left). Under **Use as** Terminal only it is not
+offered and Workspace 1 is home.
 _Avoid_: default place, start page, usage mode
 _ADR 0015 (proposed): retires into the **home page**._
-_Dock layouts (decided 2026-12-03, ADR 0051, not built): returns under Terl, which had dropped it, with two values, Home and Workspace. The home press goes to what is set; for Workspace that is Workspace 1, and the Home page is then one more page to visit._
 
 **Use as**:
 Home screen (the default) or Terminal only, asked on the welcome sheet's first page and kept in

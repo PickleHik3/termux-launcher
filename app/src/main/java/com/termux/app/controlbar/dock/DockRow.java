@@ -1,0 +1,167 @@
+package com.termux.app.controlbar.dock;
+
+import androidx.annotation.NonNull;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * One row of a {@link DockLayout}: pages of placed items, when it shows, and whether it stays when
+ * the page turns. Immutable. Page 1 is always there; a row built with no page gets one empty page.
+ *
+ * <p>Each page is kept sorted by first cell and its pills are numbered 1, 2, ... in order of
+ * appearance, so two arrangements that look alike are equal and a row reads back from its line.
+ * Pages are 0-based here ({@code .page.2} in a line is index 1).
+ */
+public final class DockRow {
+
+    /** When a row shows. */
+    public enum Show {
+        /** In both keyboard states. */
+        ALWAYS,
+        /** With the keyboard down (a hardware keyboard counts as down). */
+        KEYBOARD_DOWN,
+        /** While typing, with the launcher keyboard or the phone's own. */
+        TYPING
+    }
+
+    private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
+        @Override
+        public int compare(DockItem a, DockItem b) {
+            return Integer.compare(a.first(), b.first());
+        }
+    };
+
+    private final List<List<DockItem>> mPages;
+    private final Show mShow;
+    private final boolean mEveryPage;
+
+    public DockRow(@NonNull List<List<DockItem>> pages, @NonNull Show show, boolean everyPage) {
+        List<List<DockItem>> own = new ArrayList<>(Math.max(1, pages.size()));
+        for (List<DockItem> page : pages) own.add(tidy(page));
+        if (own.isEmpty()) own.add(Collections.<DockItem>emptyList());
+        mPages = Collections.unmodifiableList(own);
+        mShow = show;
+        mEveryPage = everyPage;
+    }
+
+    /** A row of one page. */
+    @NonNull
+    public static DockRow of(@NonNull Show show, boolean everyPage, @NonNull List<DockItem> items) {
+        return new DockRow(Collections.singletonList(items), show, everyPage);
+    }
+
+    @NonNull
+    private static List<DockItem> tidy(@NonNull List<DockItem> page) {
+        List<DockItem> sorted = new ArrayList<>(page);
+        Collections.sort(sorted, BY_FIRST_CELL);
+        Map<Integer, Integer> renumbered = new HashMap<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            DockItem item = sorted.get(i);
+            if (item.pill() == DockItem.NO_PILL) continue;
+            Integer number = renumbered.get(item.pill());
+            if (number == null) {
+                number = renumbered.size() + 1;
+                renumbered.put(item.pill(), number);
+            }
+            if (number != item.pill()) sorted.set(i, item.withPill(number));
+        }
+        return Collections.unmodifiableList(sorted);
+    }
+
+    /** Every page, at least one; the row's own pages even when {@link #everyPage()} ignores them. */
+    @NonNull
+    public List<List<DockItem>> pages() {
+        return mPages;
+    }
+
+    @NonNull
+    public Show show() {
+        return mShow;
+    }
+
+    /** Whether the row stays when the page turns, always showing its page 1. */
+    public boolean everyPage() {
+        return mEveryPage;
+    }
+
+    /** How many pages the row turns through: 1 when it stays on every page. */
+    public int pageCount() {
+        return mEveryPage ? 1 : mPages.size();
+    }
+
+    /**
+     * The items on {@code page} (0-based) of the Dock: a row that stays gives its page 1 whatever
+     * the page; a turning row gives its own page, and nothing past its last, so its place stays
+     * empty while another row has more pages.
+     */
+    @NonNull
+    public List<DockItem> itemsOf(int page) {
+        if (mEveryPage) return mPages.get(0);
+        if (page < 0 || page >= mPages.size()) return Collections.emptyList();
+        return mPages.get(page);
+    }
+
+    /** Whether the row shows while {@code typing} or with the keyboard down. */
+    public boolean shows(boolean typing) {
+        return mShow == Show.ALWAYS || mShow == (typing ? Show.TYPING : Show.KEYBOARD_DOWN);
+    }
+
+    /**
+     * Whether this is the A-Z strip: a row of one page holding only the A-Z block. It is not
+     * counted toward the row limit.
+     */
+    public boolean isAzStrip() {
+        if (mPages.size() != 1 || mPages.get(0).size() != 1) return false;
+        return mPages.get(0).get(0).block() == DockBlock.AZ;
+    }
+
+    /** Whether any page holds {@code block}. */
+    public boolean holds(@NonNull DockBlock block) {
+        for (List<DockItem> page : mPages) {
+            for (DockItem item : page) if (item.block() == block) return true;
+        }
+        return false;
+    }
+
+    @NonNull
+    public DockRow withShow(@NonNull Show show) {
+        return new DockRow(mPages, show, mEveryPage);
+    }
+
+    @NonNull
+    public DockRow withEveryPage(boolean everyPage) {
+        return new DockRow(mPages, mShow, everyPage);
+    }
+
+    /** This row with {@code items} as page {@code page}; a page past the last adds pages. */
+    @NonNull
+    public DockRow withPage(int page, @NonNull List<DockItem> items) {
+        List<List<DockItem>> pages = new ArrayList<>(mPages);
+        while (pages.size() <= page) pages.add(Collections.<DockItem>emptyList());
+        pages.set(page, items);
+        return new DockRow(pages, mShow, mEveryPage);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof DockRow)) return false;
+        DockRow that = (DockRow) other;
+        return mShow == that.mShow && mEveryPage == that.mEveryPage && mPages.equals(that.mPages);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mPages, mShow, mEveryPage);
+    }
+
+    @Override
+    public String toString() {
+        return "DockRow{" + mShow + (mEveryPage ? ", every page" : "") + " " + mPages + "}";
+    }
+}

@@ -3077,8 +3077,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void settleHomePress(@NonNull HomeExitPolicy.Step step) {
         restoreInAppKeyboardTypingClaim();
-        // The tiling desktop's home press goes to Home, which is the wall's Home below.
-        if (step == HomeExitPolicy.Step.GO_HOME && mTilingDesktop != null) mTilingDesktop.home();
+        // The tiling desktop's home press goes where Start in names home (HomePlacePolicy).
+        boolean fromApp = step == HomeExitPolicy.Step.RETURN;
+        if (mTilingDesktop != null && (fromApp || step == HomeExitPolicy.Step.GO_HOME)) {
+            mTilingDesktop.homePress(fromApp);
+        }
         // A home press while the launcher is in front and nothing was open lands on the page Start
         // in names as Home, from a window or from another Home page; with something open it stays
         // on the page underneath; a return from another app finds the page it left.
@@ -33262,6 +33265,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             displayStartsWithLauncher(), !rowWindows().isEmpty());
     }
 
+    /** Start in as Terl reads it, Home or Workspace, from the stored preference. */
+    @NonNull
+    private com.termux.app.tiling.HomePlacePolicy.StartIn terlStartIn() {
+        return com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+            mPreferences == null ? null : mPreferences.getLauncherStartIn());
+    }
+
     /** Makes home what Start in {@code startIn} names, in the wall's pages. */
     private void chooseWallStartIn(@NonNull String startIn) {
         editWallPages(pages -> pages.chooseStartIn(startIn));
@@ -33296,6 +33306,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             } else if (!TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN.equals(key)) {
                 return;
             }
+            if (mTilingDesktop != null) mTilingDesktop.setStartIn(terlStartIn());
         };
         com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mStartInListener);
         // Home moved (Settings, Overview, another holder of the store): the marker follows.
@@ -40069,7 +40080,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.widget.RelativeLayout host = (android.widget.RelativeLayout) pages;
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
-            useAs().showsHomePage());
+            useAs().showsHomePage(), terlStartIn());
         mTilingDesktop.setMarkSource(new TerlMarks());
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
