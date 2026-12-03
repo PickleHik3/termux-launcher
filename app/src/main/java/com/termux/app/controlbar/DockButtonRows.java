@@ -1,0 +1,206 @@
+package com.termux.app.controlbar;
+
+import android.graphics.RectF;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.tiling.WindowKind;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The button rows of the Dock layout in front (ADR 0051), pure: which of the layout's rows the Dock
+ * draws as rows of buttons for each keyboard state, how tall they stand and where their cells land.
+ *
+ * <p>A row that holds a block (the place chip, marks, readings, Pinned apps, A-Z) or one of today's
+ * tool actions is a <em>shipped row</em>: the Dock keeps deciding it from {@link ControlBarRows}, as
+ * before layouts. Every other row holds only buttons and is a <em>button row</em>. Button rows stand
+ * with the shipped rows in the layout's order: those before the first shipped row above them, the
+ * rest under them (over Home's A-Z band). Made once per layout; every read after that is a field
+ * read, so the height policy may read it on any frame.</p>
+ */
+public final class DockButtonRows {
+
+    /**
+     * The space between two button rows, and between a button row and a shipped row, dp: none.
+     * Rows stack edge to edge as the Dock's own two rows do; a row's air is inside it (a 38 dp
+     * plate in a 44 dp row).
+     */
+    public static final float ROW_GAP_DP = 0f;
+    /** The space between two cells of a row, dp: none, so each button's target fills its cells. */
+    public static final float CELL_GAP_DP = 0f;
+
+    /** No layout, or a layout with no button rows: the shipped Dock, unchanged. */
+    @NonNull public static final DockButtonRows NONE = new DockButtonRows(null);
+
+    @Nullable private final DockLayout mLayout;
+    @NonNull private final List<DockRow> mAboveDown;
+    @NonNull private final List<DockRow> mBelowDown;
+    @NonNull private final List<DockRow> mAboveTyping;
+    @NonNull private final List<DockRow> mBelowTyping;
+    private final float mRowDp;
+    private final int mCells;
+
+    private DockButtonRows(@Nullable DockLayout layout) {
+        mLayout = layout;
+        mAboveDown = new ArrayList<>();
+        mBelowDown = new ArrayList<>();
+        mAboveTyping = new ArrayList<>();
+        mBelowTyping = new ArrayList<>();
+        mRowDp = layout == null ? DockLayout.DEFAULT_ROW_HEIGHT_DP : layout.rowHeightDp();
+        mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
+        if (layout == null) return;
+        List<DockRow> rows = layout.rows();
+        int firstShipped = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            if (!isButtonRow(rows.get(i))) {
+                firstShipped = i;
+                break;
+            }
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            DockRow row = rows.get(i);
+            if (!isButtonRow(row)) continue;
+            boolean above = firstShipped >= 0 && i < firstShipped;
+            if (row.shows(false)) (above ? mAboveDown : mBelowDown).add(row);
+            if (row.shows(true)) (above ? mAboveTyping : mBelowTyping).add(row);
+        }
+    }
+
+    /** The button rows of {@code layout}; {@link #NONE} for none or no layout. */
+    @NonNull
+    public static DockButtonRows of(@Nullable DockLayout layout) {
+        if (layout == null) return NONE;
+        DockButtonRows rows = new DockButtonRows(layout);
+        if (rows.mAboveDown.isEmpty() && rows.mBelowDown.isEmpty() && rows.mAboveTyping.isEmpty()
+            && rows.mBelowTyping.isEmpty()) {
+            return NONE;
+        }
+        return rows;
+    }
+
+    /**
+     * Whether {@code row} is drawn as a row of buttons: it holds no block and none of today's tool
+     * actions on any page. An empty row is not one: there is nothing to draw.
+     */
+    public static boolean isButtonRow(@NonNull DockRow row) {
+        boolean any = false;
+        for (List<DockItem> page : row.pages()) {
+            for (DockItem item : page) {
+                if (item.isBlock()) return false;
+                DockAct tap = item.button().tap();
+                if (tap.kind() == DockAct.Kind.ACTION && DockAct.isToolAction(tap.value())) return false;
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /**
+     * The layout of the window in front: Home's on the Home page; Linux apps' when the focused
+     * window (else the first, as the tools take it) is a Linux app or the Display; else Terminal's.
+     */
+    @NonNull
+    public static DockLayoutKind kindOf(@NonNull ControlBarFront front) {
+        if (front.home) return DockLayoutKind.HOME;
+        WindowKind kind = null;
+        for (ControlBarFront.Window window : front.windows) if (window.id == front.focusedId) kind = window.kind;
+        if (kind == null && !front.windows.isEmpty()) kind = front.windows.get(0).kind;
+        return DockLayoutKind.of(false, kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY);
+    }
+
+    /** Whether a window is in front for a key to go to: a Workspace with a window in it. */
+    public static boolean windowInFront(@NonNull ControlBarFront front) {
+        return !front.home && !front.windows.isEmpty();
+    }
+
+    /** The button rows shown above the shipped rows, top to bottom. */
+    @NonNull
+    public List<DockRow> above(boolean typing) {
+        return Collections.unmodifiableList(typing ? mAboveTyping : mAboveDown);
+    }
+
+    /** The button rows shown under the shipped rows, top to bottom. */
+    @NonNull
+    public List<DockRow> below(boolean typing) {
+        return Collections.unmodifiableList(typing ? mBelowTyping : mBelowDown);
+    }
+
+    /** How many button rows show while {@code typing} or with the keyboard down. */
+    public int count(boolean typing) {
+        return typing ? mAboveTyping.size() + mBelowTyping.size() : mAboveDown.size() + mBelowDown.size();
+    }
+
+    /** The band above the shipped rows, dp: its rows and the gap under it. */
+    public float aboveDp(boolean typing) {
+        return bandDp(typing ? mAboveTyping.size() : mAboveDown.size());
+    }
+
+    /** The band under the shipped rows, dp: the gap over it and its rows. */
+    public float belowDp(boolean typing) {
+        return bandDp(typing ? mBelowTyping.size() : mBelowDown.size());
+    }
+
+    /**
+     * What the button rows add to the Dock's thickness while {@code typing} or with the keyboard
+     * down, dp ({@link ControlBarPlacement#thicknessDp}): every row shown and a gap beside each.
+     */
+    public float heightDp(boolean typing) {
+        return aboveDp(typing) + belowDp(typing);
+    }
+
+    private float bandDp(int rows) {
+        return rows * (mRowDp + ROW_GAP_DP);
+    }
+
+    /** One row's height, dp: the layout's. */
+    public float rowDp() {
+        return mRowDp;
+    }
+
+    /** How many cells a row has across. */
+    public int cells() {
+        return mCells;
+    }
+
+    /**
+     * Places page {@code page} of {@code row} between {@code left} and {@code right}, from
+     * {@code top} to {@code bottom}: each button's target is its whole span of cells and the row's
+     * full height ({@code outCells}, beside {@code outItems}); each pill one run ({@code outPills}).
+     * Appends; allocates the rectangles it adds, so it runs on a change, never per frame.
+     */
+    public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
+                      float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
+                      @NonNull List<RectF> outPills) {
+        DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        List<DockItem> items = row.itemsOf(page);
+        for (DockItem item : items) {
+            if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
+            DockGrid.Span span = grid.span(item);
+            outItems.add(item);
+            outCells.add(new RectF(span.from, top, span.to, bottom));
+        }
+        for (DockGrid.Span span : grid.pills(items)) outPills.add(new RectF(span.from, top, span.to, bottom));
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof DockButtonRows)) return false;
+        return Objects.equals(mLayout, ((DockButtonRows) other).mLayout);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(mLayout);
+    }
+}

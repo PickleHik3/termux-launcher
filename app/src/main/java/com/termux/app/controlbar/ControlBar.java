@@ -13,6 +13,14 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -421,6 +429,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Terl's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
+
+        /** An App button's icon: the package's launcher icon from the icon store; null for none. */
+        @Nullable default Drawable dockAppIcon(@NonNull String packageName) { return null; }
 
         /** Terl's corner radius, in px. */
         float cornerRadiusPx();
@@ -956,6 +967,97 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ride(mRideTyPx);
     }
 
+    // ---- the Dock layouts (ADR 0051) --------------------------------------------------------------
+
+    /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
+    @Nullable private DockLayouts mDockLayouts;
+    /** Which layout the window in front takes. */
+    @NonNull private DockLayoutKind mDockKind = DockLayoutKind.HOME;
+    /** The modifiers' shared state the button rows draw (read only). */
+    @Nullable private ExtraKeyModifiers mModifiers;
+    @NonNull private final ExtraKeyModifiers.Listener mModifierListener = (button, state) -> syncModifiers();
+
+    /**
+     * The Dock layouts changed (or were read): the button rows of the layout in front are drawn and
+     * counted in the bar's height. Null keeps the shipped Dock.
+     */
+    public void setDockLayouts(@Nullable DockLayouts layouts) {
+        mDockLayouts = layouts;
+        syncButtonRows();
+    }
+
+    /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
+    public void setTyping(boolean typing) {
+        mView.setTyping(typing);
+    }
+
+    /** Whether the bar was last told a keyboard is up. */
+    public boolean typing() {
+        return mView.typing();
+    }
+
+    /** What the layout's button rows add to the bar's thickness while {@code typing}, dp. */
+    public float buttonRowsDp(boolean typing) {
+        return mView.buttonRowsDp(typing);
+    }
+
+    /** Ctrl, Alt, Shift and Fn's shared state, which armed and locked modifier buttons show. */
+    public void setModifiers(@Nullable ExtraKeyModifiers modifiers) {
+        if (mModifiers == modifiers) return;
+        if (mModifiers != null) mModifiers.removeListener(mModifierListener);
+        mModifiers = modifiers;
+        if (modifiers != null) modifiers.addListener(mModifierListener);
+        syncModifiers();
+    }
+
+    private void syncModifiers() {
+        ExtraKeyModifiers modifiers = mModifiers;
+        for (int i = 0; i < DockAct.MODIFIERS.size(); i++) {
+            ExtraKeyModifiers.State state = modifiers == null ? ExtraKeyModifiers.State.OFF
+                : modifiers.state(com.termux.shared.termux.extrakeys.SpecialButton.valueOf(
+                    DockAct.MODIFIERS.get(i).toUpperCase(java.util.Locale.ROOT)));
+            mView.setModifierLook(i, state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
+                : state == ExtraKeyModifiers.State.LOCKED ? DockButtonLook.State.LOCKED : null);
+        }
+    }
+
+    /** The layout in front's button rows to the view, and its App buttons' icons. */
+    private void syncButtonRows() {
+        DockLayouts layouts = mDockLayouts;
+        DockLayout layout = null;
+        try {
+            if (layouts != null) layout = layouts.of(mDockKind);
+        } catch (RuntimeException e) {
+            // A layout that cannot be read leaves the shipped Dock.
+            layout = null;
+        }
+        DockButtonRows rows = DockButtonRows.of(layout);
+        if (rows.equals(mView.buttonRows())) return;
+        mView.setButtonIcons(buttonIcons(rows));
+        mView.setButtonRows(rows);
+    }
+
+    /** An own icon per App button's package, from the launcher's icon store. */
+    @NonNull
+    private java.util.Map<String, Drawable> buttonIcons(@NonNull DockButtonRows rows) {
+        java.util.Map<String, Drawable> icons = new java.util.HashMap<>();
+        for (boolean typing : new boolean[] {false, true}) {
+            List<DockRow> shown = new ArrayList<>(rows.above(typing));
+            shown.addAll(rows.below(typing));
+            for (DockRow row : shown) {
+                for (DockItem item : row.itemsOf(0)) {
+                    if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
+                    String pkg = item.button().tap().packageName();
+                    if (icons.containsKey(pkg)) continue;
+                    Drawable icon = mHost.dockAppIcon(pkg);
+                    Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+                    if (icon != null) icons.put(pkg, state != null ? state.newDrawable(mView.getResources()) : icon);
+                }
+            }
+        }
+        return icons;
+    }
+
     /** The tools each place holds changed (or were read): the rows are read again. */
     public void setStoredTools(@Nullable ControlBarRows.StoredTools stored) {
         mStoredTools = stored;
@@ -1088,7 +1190,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void startRaise() {
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock())
+            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
+                mView.buttonRowsDp(mView.typing()))
                 * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
@@ -1220,10 +1323,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
         mView.setLitTool(litTool());
-        ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
+        ControlBarFront front = front();
+        ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
+        mDockKind = DockButtonRows.kindOf(front);
+        mView.setWindowInFront(DockButtonRows.windowInFront(front));
         if (rows.equals(mRows)) {
+            // Focus moved between a terminal and a Linux app: the layout in front may change.
+            syncButtonRows();
             // Full screen or navigation mode came or went: their hints may come or go (round 3).
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
@@ -1241,6 +1349,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mSearchEnded != null) mSearchEnded.run();
         }
         mView.setRows(rows);
+        syncButtonRows();
         if (mTopBar != null && rows.home) mTopBar.setRows(rows);
         if (homeChanged) {
             syncAzRow();

@@ -394,6 +394,8 @@ public final class ControlBarView extends View {
     @NonNull private final Listener mListener;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
+    /** The Dock layout's button rows (ADR 0051), drawn beside the shipped rows. */
+    @NonNull private final DockButtonDrawer mButtonDrawer;
     @NonNull private final MarkDrawer mMarks;
     /** A Workspace's window pips (#486). */
     @NonNull private final WindowPipDrawer mPips;
@@ -774,6 +776,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
+        mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
@@ -1107,6 +1110,120 @@ public final class ControlBarView extends View {
 
     boolean statusInDock() {
         return mStatusInDock;
+    }
+
+    // ---- the Dock layout's button rows (ADR 0051) -----------------------------------------------
+
+    /** The button rows of the layout in front; none until a layout holds some. */
+    @NonNull private DockButtonRows mButtonRows = DockButtonRows.NONE;
+    /** Whether a keyboard is up (the launcher's or the phone's own): which rows show. */
+    private boolean mTyping;
+    /** Whether a window is in front for a key to act on; without one keys show dimmed. */
+    private boolean mWindowInFront;
+    /** Ctrl, Alt, Shift and Fn as they stand, in {@code DockAct.MODIFIERS}' order; null at rest. */
+    @NonNull private final DockButtonLook.State[] mModifierLooks =
+        new DockButtonLook.State[com.termux.app.controlbar.dock.DockAct.MODIFIERS.size()];
+    /** App buttons' icons by package, from the launcher's icon store. */
+    @NonNull private final Map<String, Drawable> mButtonIcons = new java.util.HashMap<>();
+    /**
+     * The buttons shown and their targets (their whole cells, the row's full height), in the
+     * room's coordinates and in step: what a touch on a button row is hit-tested against.
+     */
+    @NonNull final List<com.termux.app.controlbar.dock.DockItem> mButtonItems = new ArrayList<>();
+    @NonNull final List<RectF> mButtonCells = new ArrayList<>();
+    /** Each pill's run behind its members. */
+    @NonNull private final List<RectF> mButtonPills = new ArrayList<>();
+    /** The bands the button rows stand in, above and under the shipped rows, px; empty when none. */
+    @NonNull final RectF mButtonsAbove = new RectF();
+    @NonNull final RectF mButtonsBelow = new RectF();
+    /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
+    private boolean mDownOnButtons;
+
+    /**
+     * The Dock layout in front changed its button rows: the bar's room (the one height policy) and
+     * the rows drawn follow, morphing like any change of the room.
+     */
+    void setButtonRows(@NonNull DockButtonRows rows) {
+        if (rows.equals(mButtonRows)) return;
+        mButtonRows = rows;
+        retargetMorph(false);
+        place();
+        invalidate();
+    }
+
+    @NonNull
+    DockButtonRows buttonRows() {
+        return mButtonRows;
+    }
+
+    /** A keyboard came up or went down: the rows marked for that state show. */
+    void setTyping(boolean typing) {
+        if (typing == mTyping) return;
+        mTyping = typing;
+        retargetMorph(false);
+        place();
+        invalidate();
+    }
+
+    boolean typing() {
+        return mTyping;
+    }
+
+    /** What the button rows add to the bar's thickness while {@code typing}, dp. */
+    float buttonRowsDp(boolean typing) {
+        return mButtonRows.heightDp(typing);
+    }
+
+    /** A window came in front, or none is: keys are dimmed without one. Redraws only. */
+    void setWindowInFront(boolean inFront) {
+        if (inFront == mWindowInFront) return;
+        mWindowInFront = inFront;
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /** A modifier's state changed ({@code index} in {@code DockAct.MODIFIERS}). Redraws only. */
+    void setModifierLook(int index, @Nullable DockButtonLook.State state) {
+        if (index < 0 || index >= mModifierLooks.length || mModifierLooks[index] == state) return;
+        mModifierLooks[index] = state;
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /** App buttons' icons by package; the view owns these instances. Redraws only. */
+    void setButtonIcons(@NonNull Map<String, Drawable> icons) {
+        mButtonIcons.clear();
+        mButtonIcons.putAll(icons);
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /** The button rows' typing state as placed: Home's two rows are the keyboard down's. */
+    private boolean placedTyping() {
+        return !homePlaced() && mTyping;
+    }
+
+    /** Whether {@code y} (room coordinates) falls on a button row. */
+    private boolean onButtonRows(float y) {
+        return (!mButtonsAbove.isEmpty() && y >= mButtonsAbove.top && y < mButtonsAbove.bottom)
+            || (!mButtonsBelow.isEmpty() && y >= mButtonsBelow.top && y < mButtonsBelow.bottom);
+    }
+
+    /**
+     * Places the button rows of one band from {@code top} down, between the card's sides, and
+     * returns where the band ends.
+     */
+    private float placeButtonBand(@NonNull List<com.termux.app.controlbar.dock.DockRow> rows, float top,
+                                  float left, float right, @NonNull RectF band) {
+        if (rows.isEmpty()) return top;
+        float row = dp(mButtonRows.rowDp());
+        float gap = dp(DockButtonRows.ROW_GAP_DP);
+        float y = top;
+        for (com.termux.app.controlbar.dock.DockRow r : rows) {
+            // Page 1 only in this slice: a layout's other pages are not shown yet.
+            mButtonRows.place(r, 0, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP), mButtonItems,
+                mButtonCells, mButtonPills);
+            y += row + gap;
+        }
+        band.set(left, top, right, y);
+        return y;
     }
 
     /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
@@ -1546,7 +1663,8 @@ public final class ControlBarView extends View {
         boolean az = mAzBandPx > 0;
         ControlBarMorph.State before = mMorphState;
         mMorphState = state;
-        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock) * mKit.density);
+        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
+            buttonRowsDp(mTyping)) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
         int target = mRoomPx + (state.holdsPalette() && mPalettePx > 0f
             ? Math.round(mPalettePx) + paletteClearPx() : 0);
@@ -1644,13 +1762,15 @@ public final class ControlBarView extends View {
     /** Both rows' room on Home, px: the fold's open end and the box Home's cells stand in. */
     private int twoRowsRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.HOME,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock) * mKit.density);
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, buttonRowsDp(false))
+            * mKit.density);
     }
 
     /** The app row's room on Home, px: the fold's folded end. */
     private int appRowRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.KEYBOARD_UP,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock) * mKit.density);
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, buttonRowsDp(true))
+            * mKit.density);
     }
 
     /** Whether the cells stand in Home's two rows (the top row there, or folded away). */
@@ -1977,6 +2097,11 @@ public final class ControlBarView extends View {
         mPillGapPx = 0f;
         mReadingLineRoomPx = 0f;
         mTools.setLitInset(0f);
+        mButtonItems.clear();
+        mButtonCells.clear();
+        mButtonPills.clear();
+        mButtonsAbove.setEmpty();
+        mButtonsBelow.setEmpty();
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, mKit.form, mReadingShown,
@@ -1989,7 +2114,13 @@ public final class ControlBarView extends View {
         // alone among them (status out of the dock); one row is the room.
         boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
-        float shared = Math.max(0f, height - mAzBandPx - 2 * cardPad) / lines.size();
+        // The layout's button rows stand above and under the shipped rows (none on a rail yet);
+        // the shipped rows keep their own heights between them.
+        boolean buttons = !mKit.form.isRail();
+        float aboveButtons = buttons ? dp(mButtonRows.aboveDp(placedTyping())) : 0f;
+        float belowButtons = buttons ? dp(mButtonRows.belowDp(placedTyping())) : 0f;
+        float shared = Math.max(0f, height - mAzBandPx - 2 * cardPad - aboveButtons - belowButtons)
+            / lines.size();
         if (!mKit.form.isRail()) {
             // Only the top row holds the badge and the reading (one line in every form), so one gap.
             for (List<ControlBarRows.Zone> line : lines) {
@@ -2022,7 +2153,8 @@ public final class ControlBarView extends View {
             }
             return;
         }
-        float top = cardPad;
+        float top = placeButtonBand(mButtonRows.above(placedTyping()), cardPad, side, width - side,
+            mButtonsAbove);
         for (int i = 0; i < lines.size(); i++) {
             boolean bottomRow = tall && lines.get(i).contains(ControlBarRows.Zone.TOOLS);
             float row = lineRowPx(lines.get(i), tall, place, shared);
@@ -2041,6 +2173,8 @@ public final class ControlBarView extends View {
             }
             top += row;
         }
+        if (buttons) placeButtonBand(mButtonRows.below(placedTyping()), top, side, width - side, mButtonsBelow);
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
 
     /**
@@ -2708,8 +2842,10 @@ public final class ControlBarView extends View {
         if (alpha > 0f) {
             int layer = -1;
             if (alpha < 1f) {
-                layer = canvas.saveLayerAlpha(0f, 0f, getWidth(),
-                    dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()), Math.round(alpha * 255f));
+                float above = mButtonsAbove.isEmpty() ? 0f : mButtonsAbove.height();
+                layer = canvas.saveLayerAlpha(0f, above, getWidth(),
+                    above + dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()),
+                    Math.round(alpha * 255f));
             }
             drawTopRow(canvas, rows);
             if (layer >= 0) canvas.restoreToCount(layer);
@@ -2733,6 +2869,8 @@ public final class ControlBarView extends View {
         }
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
+        mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
+            mWindowInFront, mButtonIcons);
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2858,6 +2996,14 @@ public final class ControlBarView extends View {
                     mEditTapLive = false;
                     break;
             }
+            return true;
+        }
+        // A press on a button row is the rows' alone: it does nothing yet (their touch is the
+        // next slice) and never falls through to the bar's other gestures.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mDownOnButtons = onButtonRows(y);
+        if (mDownOnButtons) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mDownOnButtons = false;
             return true;
         }
         if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
