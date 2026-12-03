@@ -244,7 +244,10 @@ ADR 0041.
   text or glyph, how a second key, an armed and a locked modifier and a dimmed button read, the
   default row height (today's Workspace row is 52 dp, Termux's keys 37.5 dp), the page dots, and
   how dragging, resizing, grouping and the row marks look in the editor. A design canvas comes
-  first; nothing is built before the developer has reacted to it.
+  first ("Dock layouts: buttons and the Dock editor", <https://claude.ai/artifact/7Wm1sG6RstxP1Vgm6Tumm7>,
+  private to the developer; pages Buttons, On the phone, Editor): two looks for a button (Bare and
+  Plates), the layouts at 1 px = 1 dp, and five editor screens. Where the canvas and this file
+  differ, this file wins. Nothing is built before the developer has reacted to it.
 - The words on screen for the row marks, the pills and the picker's groups.
 - What a screen reader is offered for each gesture (the 2026-12-02 rule: an action per gesture).
 - What happens to `home.quick_reply_swipe` and `terl.extra_keys` as settings: the first already
