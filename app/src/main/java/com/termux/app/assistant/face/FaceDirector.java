@@ -6,7 +6,7 @@ import java.util.Random;
 /**
  * Decides when the Dot face computes and draws a frame. Not a view: it owns one
  * {@link FaceTimeline} and up to three lanes of LED state (hero, header mini, bar mini) that
- * {@link FaceView}s and the control bar mark listen to. Hero and header mini share the director,
+ * Dot face views and the control bar mark listen to. The views of one lane share the director,
  * so they never disagree.
  *
  * <p>Nothing is scheduled at rest. A frame task is posted only while something moves (a morph, a

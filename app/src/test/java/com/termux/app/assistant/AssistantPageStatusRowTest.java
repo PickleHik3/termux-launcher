@@ -33,6 +33,24 @@ public class AssistantPageStatusRowTest {
     }
 
     @Test
+    public void theStatusRowHoldsTextAndNoFace() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        AssistantThreadAdapter adapter = new AssistantThreadAdapter((AssistantThreadAdapter.Actions)
+            java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {AssistantThreadAdapter.Actions.class}, (p, m, a) -> null),
+            AssistantUi.Palette.read(new android.widget.FrameLayout(activity)));
+        for (AssistantRows.Type type : new AssistantRows.Type[] {AssistantRows.Type.WORKING,
+                AssistantRows.Type.WAITING}) {
+            AssistantThreadAdapter.Holder holder = adapter.onCreateViewHolder(
+                new android.widget.FrameLayout(activity), type.ordinal());
+            ViewGroup row = (ViewGroup) holder.itemView;
+            assertEquals(type.name(), 1, row.getChildCount());
+            org.junit.Assert.assertTrue(type.name(), row.getChildAt(0) instanceof android.widget.TextView);
+        }
+    }
+
+    @Test
     public void theChatStartsBelowTheRowAndTheGlassKeepsTheWholeCard() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);

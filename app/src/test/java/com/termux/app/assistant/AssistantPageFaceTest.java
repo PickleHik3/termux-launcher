@@ -124,23 +124,21 @@ public class AssistantPageFaceTest {
         view.layout(0, 0, 1080, 1800);
     }
 
-    @Test public void heroInIdleMiniInComposingNeitherInAConversationAndTheTitleFollows() {
+    @Test public void theEmptyBlockShowsInIdleStepsAsideInComposingAndTheTitleFollows() {
         AssistantPageView view = page();
         AssistantChatView chat = view.chatForTest();
         AssistantPageController c = view.controllerForTest();
         c.onFieldFocused(false);
         layout(view);
-        assertTrue("idle shows the hero", chat.isHeroShown());
-        assertTrue("idle shows no header mini", !chat.isHeaderMarkShown());
+        assertTrue("idle shows the empty block", chat.isEmptyShown());
         assertTrue(hasText(chat, "Assistant"));
         c.onFieldFocused(true);
         layout(view);
-        assertTrue("composing shows the header mini", chat.isHeaderMarkShown());
-        assertTrue("composing hides the hero", !chat.isHeroShown());
+        assertTrue("composing hides the empty block", !chat.isEmptyShown());
         assertTrue(hasText(chat, "Assistant"));
         c.onFieldFocused(false);
         layout(view);
-        assertTrue(chat.isHeroShown());
+        assertTrue(chat.isEmptyShown());
     }
 
     @Test public void theErrorStatusRowStaysOnlyWhileItsReactionPlays() {

@@ -70,11 +70,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;
 
-    /** What the page's face views offer the controller: join the director, swap hero for header mark. */
+    /** What the page's views offer the controller: the bot joins its director, and the screen dresses the page. */
     interface FaceViews {
-        void bindFace(@NonNull FaceDirector director);
-
-        void showHeaderMark(boolean shown);
+        void bindBot(@NonNull com.termux.app.assistant.face.BotDirector director);
 
         /** The page's screen changed: the composer dresses for it. */
         void setScreen(@NonNull Screen screen);
@@ -159,7 +157,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         this.faceViews = faceViews;
         director = new FaceDirector(faceClock == null ? INERT_CLOCK : faceClock, new java.util.Random());
         director.setReducedMotion(ReducedMotion.isEnabled(context));
-        faceViews.bindFace(director);
         this.page = page;
         this.host = host;
         this.self = self;
@@ -432,7 +429,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             return;
         }
         screen = next;
-        faceViews.showHeaderMark(next == Screen.COMPOSING);
         faceViews.setScreen(next);
         setTitleFor(next);
     }
