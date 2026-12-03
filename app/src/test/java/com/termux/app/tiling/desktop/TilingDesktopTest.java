@@ -1549,6 +1549,178 @@ public class TilingDesktopTest {
         assertEquals(0f, page.getTranslationY(), 0f);
     }
 
+    /** The last window of the Workspace in front ends: the view lands on the one visited last, not on the empty one below. */
+    @Test public void aShellEndingTheFrontWorkspacesLastWindowLandsOnTheOneVisitedLast() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        stack.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        stack.openIn(Place.workspace(3), WindowSpec.shell(null), false);
+        stack.goTo(Place.workspace(3));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(2)));
+        idle();
+
+        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        idle();
+
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertEquals(3, desktop.stack().focusedWindowId());
+        assertEquals(3, desktop.stack().workspaceCount());
+        assertEquals(2f, ((TilingDesktopView) desktop.view()).position(), 0f);
+    }
+
+    /** Nothing below the last Workspace with windows can be reached; with every window gone Workspace 1 stays. */
+    @Test public void theEmptyWorkspaceAtTheEndCannotBeSteppedInto() {
+        TilingDesktop desktop = start();
+        desktop.onTool("workspace.go.1");
+        idle();
+        assertFalse(desktop.canStepPlace(1));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
+    /** The add-terminal button is on Workspace 1's page, visible, or not. */
+    private boolean newTerminalShown(@NonNull TilingDesktop desktop) {
+        String label = activity.getString(com.termux.R.string.tiling_new_terminal);
+        java.util.ArrayDeque<View> queue = new java.util.ArrayDeque<>();
+        queue.add(desktop.view());
+        while (!queue.isEmpty()) {
+            View v = queue.poll();
+            if (v instanceof android.widget.TextView && label.contentEquals(((android.widget.TextView) v).getText())
+                && v.getVisibility() == View.VISIBLE) return true;
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) queue.add(g.getChildAt(i));
+            }
+        }
+        return false;
+    }
+
+    @Test public void aWorkspaceOneHoldingOnlyAFloatOrOnlyAMinimisedWindowShowsNoAddButton() throws Exception {
+        TilingStack floats = TilingStack.empty(1);
+        floats.openIn(Place.workspace(1), WindowSpec.shell(null), true);
+        floats.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        floats.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(floats, new HashMap<>()));
+        TilingDesktop desktop = start();
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertFalse("a Float is a window", newTerminalShown(desktop));
+        desktop.onPause();
+        restartActivity(desktop);
+
+        TilingStack minimised = TilingStack.empty(1);
+        long hidden = minimised.openIn(Place.workspace(1), WindowSpec.shell(null), false);
+        minimised.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        minimised.setMinimised(hidden, true);
+        minimised.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(minimised, new HashMap<>()));
+        TilingDesktop second = start();
+        idle();
+        assertEquals(Place.workspace(1), second.stack().current());
+        assertFalse("a minimised window is a window", newTerminalShown(second));
+    }
+
+    /** A saved Linux window that never comes back closes by the same landing as any close: the bay last visited. */
+    @Test public void aLinuxWindowThatNeverComesBackLandsOnTheBayVisitedLast() {
+        TilingDesktop first = start();
+        first.run(TilingInput.Command.DOWN);
+        assertTrue(first.setAutoTile(1, false));
+        long a = first.stack().focusedWindowId();
+        first.linuxWindowOpened(70, "firefox", null, false);
+        long linux = first.windowOfLinux(70);
+        first.run(TilingInput.Command.NEW_TERMINAL);
+        long c = first.stack().focusedWindowId();
+        first.onPause();
+        restartActivity(first);
+
+        TilingDesktop second = start();
+        second.focusWindow(c);
+        second.focusWindow(a);
+        second.focusWindow(linux);
+        idle();
+        second.linuxReplayEnded();
+        idle();
+
+        assertNull(second.stack().window(linux));
+        assertEquals("the bay visited last, not the stack's neighbour", a, second.stack().focusedWindowId());
+    }
+
+    /** With Auto tile off a stack's members each hold a bay: the one alone in its bay lands by visit order. */
+    @Test public void closingAStackedWindowAloneInItsBayUsesVisitOrder() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setAutoTile(1, false));
+        long a = desktop.stack().focusedWindowId();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        long b = desktop.stack().focusedWindowId();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        long c = desktop.stack().focusedWindowId();
+        assertTrue(desktop.stack().stack(b, a));
+        idle();
+        assertEquals("b stacks with a in one group", 2, desktop.stack().workspace(1).groups().get(0).windows().size());
+        desktop.focusWindow(a);
+        desktop.focusWindow(c);
+        desktop.focusWindow(b);
+        idle();
+
+        desktop.closeShellWindowNow(b);
+        idle();
+
+        assertEquals("the bay visited last, not the stack member", c, desktop.stack().focusedWindowId());
+    }
+
+    /** With no Linux windows in the host, a saved Linux window closes by the same landing as any close. */
+    @Test public void loadingWithoutLinuxSupportLandsOnTheLeftBay() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue(desktop.setAutoTile(1, false));
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        long linux = desktop.windowOfLinux(70);
+        desktop.focusWindow(linux);
+        idle();
+        SavedWorkspace saved = desktop.frontAsSaved();
+        assertNotNull(saved);
+        host.noSavedApps = true;
+
+        assertTrue(desktop.loadSaved(saved, "copy", true));
+        idle();
+
+        TilingWorkspace loaded = desktop.stack().workspace(2);
+        assertEquals("the Linux window is gone", 2, loaded.windows().size());
+        assertEquals("the left bay", loaded.windows().get(0).id(), desktop.stack().focusedWindowId());
+    }
+
+    /** The front Workspace goes and another takes its number: the place change is told, as for a close. */
+    @Test public void aReplayCleanupThatChangesTheFrontWorkspaceAtTheSameNumberTellsThePlaceChange() {
+        TilingDesktop first = start();
+        first.run(TilingInput.Command.DOWN);
+        first.linuxWindowOpened(70, "firefox", null, false);
+        first.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(first.onTool("window.send.2"));
+        first.closeShellWindowNow(first.stack().workspace(1).windows().get(0).id());
+        assertTrue(first.goTo(Place.workspace(1)));
+        long linux = first.windowOfLinux(70);
+        assertEquals(1, first.stack().workspace(1).windows().size());
+        first.onPause();
+        restartActivity(first);
+
+        TilingDesktop second = start();
+        idle();
+        second.setCommitListener(host.commits::add);
+        int commits = host.commits.size();
+        second.linuxReplayEnded();
+        idle();
+
+        assertNull(second.stack().window(linux));
+        assertEquals(Place.workspace(1), second.stack().current());
+        assertEquals(1, second.stack().workspace(1).windows().size());
+        assertTrue("the front changed though its number did not", host.commits.size() > commits);
+    }
+
     /** A parked window's shell that ends closes its window, as a shown one's does. */
     @Test public void aParkedShellThatEndsClosesItsWindow() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
@@ -2178,12 +2350,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.linuxWindowOpened(70, "firefox", null, false);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
         idle();
         assertEquals(Place.workspace(4), desktop.stack().current());
         // Three places down, after the dwell (live window residency: two away is the band).
@@ -3725,8 +3894,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
         desktop.run(TilingInput.Command.UP);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -3813,11 +3981,9 @@ public class TilingDesktopTest {
 
         // Three Workspaces down, after the dwell, Workspace 1 is no longer live: its tile parks,
         // its pinned Float shows (live window residency: two away is the band, where it stays).
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
         idle();
         pastTheDwell();
         assertEquals(Place.workspace(4), desktop.front());
@@ -3859,8 +4025,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
         idle();
         assertEquals(3, desktop.frontFocusedWindowId());
 
@@ -4383,7 +4548,8 @@ public class TilingDesktopTest {
             else close.run();
         }
         final FakeSavedApps saved = new FakeSavedApps();
-        @Override @Nullable public TilingDesktop.SavedLinuxApps savedLinuxApps() { return saved; }
+        boolean noSavedApps;
+        @Override @Nullable public TilingDesktop.SavedLinuxApps savedLinuxApps() { return noSavedApps ? null : saved; }
     }
 
     /** The Linux side of saved Workspaces: launch keys by host window, relaunches asked and answered by hand. */
@@ -4473,11 +4639,26 @@ public class TilingDesktopTest {
 
     // ---- the leader's tools (#439) ---------------------------------------------------------------
 
+    /**
+     * A new Workspace below the last, the way the user makes one: a terminal opens in the front
+     * Workspace, is sent down to the waiting one (which then holds a window), and the view follows.
+     */
+    private void startWorkspace(@NonNull TilingDesktop desktop) {
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        int waiting = desktop.workspaceCount();
+        assertTrue(desktop.onTool("window.send." + waiting));
+        assertTrue(desktop.goTo(Place.workspace(waiting)));
+    }
+
     @Test public void goingToAWorkspaceByNumber() {
         TilingDesktop desktop = start();
         assertTrue(desktop.onTool("workspace.go.1"));
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
+        startWorkspace(desktop);
+        desktop.goTo(Place.workspace(1));
+        idle();
+        assertFalse("the empty Workspace waiting at the end is not a place", desktop.onTool("workspace.go.3"));
         assertTrue(desktop.onTool("workspace.go.2"));
         idle();
         assertEquals(Place.workspace(2), desktop.stack().current());
@@ -4598,7 +4779,7 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = floatOnWorkspaceOne(service);
         long before = service.effectAreaPx();
-        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
         assertTrue(view(desktop).isMoving());
         assertEquals("mid-slide the Float keeps its grant", before, service.effectAreaPx());
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -4611,10 +4792,7 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = floatOnWorkspaceOne(service);
         assertEquals(Place.workspace(1), desktop.stack().placeOf(2));
-        for (int i = 0; i < 3; i++) {
-            desktop.run(TilingInput.Command.DOWN);
-            desktop.run(TilingInput.Command.NEW_TERMINAL);
-        }
+        for (int i = 0; i < 3; i++) startWorkspace(desktop);
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue(desktop.goTo(Place.workspace(1)));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);

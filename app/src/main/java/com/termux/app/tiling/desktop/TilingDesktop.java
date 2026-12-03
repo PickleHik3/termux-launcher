@@ -1062,6 +1062,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public boolean goTo(@NonNull Place place) {
         if (mDestroyed) return false;
         if (place.equals(mStack.current())) return true;
+        // The empty Workspace waiting at the end is not a place to go to.
+        if (!place.isHome() && place.workspaceNumber() > mStack.reachableCount()) return false;
         if (!mStack.goTo(place)) return false;
         placeChanged();
         return true;
@@ -1190,7 +1192,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Whether there is a place {@code step} (-1 up, 1 down) from the one in front, Home at the top. */
     public boolean canStepPlace(int step) {
         int target = currentLevel() + step;
-        return !mDestroyed && step != 0 && target >= (mHasHome ? 0 : 1) && target <= mStack.workspaceCount();
+        return !mDestroyed && step != 0 && target >= (mHasHome ? 0 : 1) && target <= mStack.reachableCount();
     }
 
     /** The place badge's screen-reader step (the Switcher's, without the joystick); false when there is no place there. */
@@ -1203,7 +1205,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Leader+PageUp / PageDown (K6): the place above or below, Home at the top. */
     private void stepPlace(int step) {
         int target = currentLevel() + step;
-        if (target < (mHasHome ? 0 : 1) || target > mStack.workspaceCount()) return;
+        if (target < (mHasHome ? 0 : 1) || target > mStack.reachableCount()) return;
         goTo(target == 0 ? Place.home(mStack.homePage()) : Place.workspace(target));
     }
 
@@ -1507,7 +1509,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             } else {
                 // No Linux windows here: nothing can open again in it.
                 Logger.logWarn(LOG_TAG, "No Linux windows to launch " + app.appId + " again into");
-                mStack.close(app.windowId);
+                mStack.close(app.windowId, landingOnClose(app.windowId));
             }
         }
         if (apps != null && !loaded.linux.isEmpty()) apps.relaunch(loaded.linux, LIVE_ANSWER);
@@ -1662,8 +1664,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         int before = currentLevel();
         boolean closed = false;
-        for (long id : result.gone) closed |= mStack.close(id);
-        if (closed && currentLevel() != before) placeChanged();
+        TilingWorkspace frontBefore = isWorkspaceInFront() ? mStack.workspace(before) : null;
+        for (long id : result.gone) closed |= mStack.close(id, landingOnClose(id));
+        boolean otherFront = frontBefore != null && mStack.workspace(currentLevel()) != frontBefore;
+        if (closed && (currentLevel() != before || otherFront)) placeChanged();
         else focusChanged();
         Logger.logInfo(LOG_TAG, "Linux windows back: " + result.returned.size() + " returned, "
             + result.gone.size() + " gone, " + result.unclaimed.size() + " new");
@@ -2075,7 +2079,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // taken silently: the caller says so (#439).
         int go = TilingInput.workspaceToGo(tool);
         if (go != 0) {
-            if (go > mStack.workspaceCount()) return false;
+            if (go > mStack.reachableCount()) return false;
             goTo(Place.workspace(go));
             return true;
         }
@@ -2264,7 +2268,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // A band of 0.75 of a level, not rounding's half: a finger hovering between two places
         // changes nothing (live window residency section 4.5).
         mNavCentre = GlassResidency.navigationCentre(mNavCentre, mView.position(), mHasHome ? 0 : 1,
-            Math.max(mHasHome ? 0 : 1, mStack.workspaceCount()));
+            Math.max(mHasHome ? 0 : 1, mStack.reachableCount()));
         return mNavCentre;
     }
 
@@ -2459,7 +2463,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         long to = state == null || state.bayOf(id) < 0 ? Bays.EDGE : Bays.neighbour(state, id, direction, metrics());
         if (to == Bays.EDGE) {
             if (direction == Bays.UP) return level > (mHasHome ? 0 : 1);
-            if (direction == Bays.DOWN) return level < mStack.workspaceCount();
+            if (direction == Bays.DOWN) return level < mStack.reachableCount();
             return false;
         }
         return to != Bays.NONE;
@@ -3149,10 +3153,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mRelaunch.forget(id);
         mSizeStep.remove(id);
         int before = currentLevel();
-        boolean closed = mStack.close(id);
+        TilingWorkspace frontBefore = isWorkspaceInFront() ? mStack.workspace(before) : null;
+        boolean closed = mStack.close(id, landingOnClose(id));
         if (hosted != null) letHostedGo(hosted);
         if (!closed) return;
-        if (currentLevel() != before) placeChanged();
+        // A Workspace that went may leave its number to another: the view then shows a new place.
+        boolean otherFront = frontBefore != null && mStack.workspace(currentLevel()) != frontBefore;
+        if (currentLevel() != before || otherFront) placeChanged();
         else focusChanged();
     }
 
@@ -3170,6 +3177,32 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir)) panes.focusHomeFloat(heir);
         }
         panes.removeWindow(hosted);
+    }
+
+    /**
+     * The window that takes focus when {@code id}, the only window of its bay, closes: the bay
+     * visited last, else the one beside it ({@link Bays#landingAfterClose}); {@link TilingStack#NO_WINDOW}
+     * when the stack's neighbour rule decides (the bay holds others, a Float, a tab with company).
+     */
+    private long landingOnClose(long id) {
+        Place place = mStack.placeOf(id);
+        TilingWindow window = mStack.window(id);
+        if (place == null || place.isHome() || window == null || window.isFloat() || window.isMinimised())
+            return TilingStack.NO_WINDOW;
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        int g = workspace == null ? -1 : groupIndexOf(workspace, id);
+        if (g < 0 || sharesTabLeaf(workspace.groups().get(g))) return TilingStack.NO_WINDOW;
+        Bays.Metrics metrics = metrics();
+        if (metrics.width <= 0 || metrics.height <= 0) return TilingStack.NO_WINDOW;
+        Bays.State state = baysOf(workspace, metrics);
+        mBays.put(workspace, state);
+        long landing = Bays.landingAfterClose(state, id);
+        return landing == Bays.NONE ? TilingStack.NO_WINDOW : landing;
+    }
+
+    /** A tab group with company shares one bay leaf; a stack's members each hold a leaf of their own. */
+    private static boolean sharesTabLeaf(@NonNull TileGroup group) {
+        return group.mode() == TileGroup.Mode.TABS && group.windows().size() > 1;
     }
 
     private void focusChanged() {
@@ -3256,7 +3289,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int current = currentLevel();
         int count = mStack.workspaceCount();
         int liveCentre = liveCentre();
-        mView.setLevelBounds(mHasHome ? 0 : 1, count);
+        // The view slides between the Workspaces with windows: the empty one waiting at the end is out of reach.
+        mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount());
+        TilingWorkspace one = mStack.workspace(1);
+        mView.setWorkspaceOneEmpty(one != null && one.isEmpty());
         // Live window residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
