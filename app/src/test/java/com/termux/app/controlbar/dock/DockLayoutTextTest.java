@@ -121,8 +121,7 @@ public class DockLayoutTextTest {
         List<DockItem> first = new ArrayList<>(Arrays.asList(
             DockItem.block(DockBlock.PLACE, 0, 2, 0),
             DockItem.block(DockBlock.MARKS, 2, 2, 1),
-            DockItem.block(DockBlock.READINGS, 4, 2, 1),
-            DockItem.block(DockBlock.SEARCH_FIELD, 7, 3, 0)));
+            DockItem.block(DockBlock.READINGS, 4, 2, 1)));
         DockRow top = new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true);
         List<DockItem> keys = Arrays.asList(
             DockTestKit.key("esc", 0), DockTestKit.key("tab", 1), DockTestKit.key("ctrl+c", 2),
@@ -221,7 +220,7 @@ public class DockLayoutTextTest {
     @Test
     public void aTokenIsResolvedBlockThenDefinedNameThenModifierThenActionThenAppThenFieldThenKey() {
         Map<String, String> map = lines(
-            "bar.terminal.row.1", "chip esc ctrl search app:org.a/.B field up mine",
+            "bar.terminal.row.1", "chip*2 esc ctrl search app:org.a/.B field up mine",
             "bar.button.mine", "key tab");
         List<DockItem> items = parsed(map).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PLACE, items.get(0).block());
@@ -531,5 +530,108 @@ public class DockLayoutTextTest {
         Map<String, DockButton> defined = new LinkedHashMap<>();
         defined.put("m", menu);
         assertFalse(DockLimits.all(new DockLayouts(home, home, null, defined)).isEmpty());
+    }
+
+    @Test
+    public void keySharingActionIdRoundTripsWithNames() {
+        DockLayoutText.Names both = new DockLayoutText.Names() {
+            @Override public boolean isKey(String name) { return NAMES.isKey(name) || "palette.open".equals(name); }
+            @Override public boolean isAction(String id) { return NAMES.isAction(id); }
+        };
+        DockButton shared = DockButton.of(DockAct.key("palette.open"));
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(shared, 0)));
+        DockLayouts layouts = DockTestKit.linked(home, home);
+        Map<String, String> text = DockLayoutText.format(layouts, both);
+        assertEquals("key:palette.open", text.get("bar.home.row.1"));
+        DockLayoutText.Result result = DockLayoutText.parse(text, null, both);
+        assertTrue(result.problems().toString(), result.ok());
+        assertEquals(DockAct.key("palette.open"), result.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button().tap());
+        // A word that is only an action stays the action.
+        DockLayoutText.Result action = DockLayoutText.parse(lines("bar.home.row.1", "palette.open"), null, both);
+        assertTrue(action.ok());
+        assertEquals(DockAct.action("palette.open"),
+            action.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0).button().tap());
+    }
+
+    @Test
+    public void explicitKeyBypassesDefinedButton() {
+        Map<String, String> lines = lines("bar.button.esc", "type \"exit\" enter, label \"quit\"",
+            "bar.home.row.1", "esc key:esc");
+        for (DockLayoutText.Names names : new DockLayoutText.Names[] {null, NAMES}) {
+            DockLayoutText.Result result = DockLayoutText.parse(lines, null, names);
+            assertTrue(result.problems().toString(), result.ok());
+            List<DockItem> items = result.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0);
+            assertEquals("esc", items.get(0).button().name());
+            assertEquals(DockAct.text("exit", true), items.get(0).button().tap());
+            assertNull(items.get(1).button().name());
+            assertEquals(DockAct.key("esc"), items.get(1).button().tap());
+            Map<String, String> text = DockLayoutText.format(result.layouts(), names);
+            assertEquals("esc key:esc", text.get("bar.home.row.1"));
+            DockLayoutText.Result again = DockLayoutText.parse(text, null, names);
+            assertTrue(again.problems().toString(), again.ok());
+            assertEquals(result.layouts(), again.layouts());
+        }
+    }
+
+    @Test
+    public void rejectsTrailingEmptyCellsPastGridWidth() {
+        parsed(lines("bar.home.row.1", "a . . . . . . . . ."));
+        parsed(lines("bar.home.row.1", ". . . . . . . . . ."));
+        parsed(lines("bar.home.row.1", "a*10"));
+        DockLayoutText.Problem problem = only(lines("bar.home.row.1", ". . . . . . . . . . ."));
+        assertEquals("bar.home.row.1", problem.id());
+        only(lines("bar.home.row.1", "a", "bar.home.row.1.page.2", "a . . . . . . . . . ."));
+        DockLayoutText.Problem paged = only(lines("bar.home.row.1", "a", "bar.home.row.1.page.2", "a . . . . . . . . . ."));
+        assertEquals("bar.home.row.1.page.2", paged.id());
+    }
+
+    // ---- key sequences ------------------------------------------------------------------------
+
+    @Test
+    public void aKeySequenceRoundTripsAsTapAndSecondKey() {
+        Map<String, String> in = lines("bar.home.row.1", "detach esc",
+            "bar.button.detach", "keys ctrl+b d, up: keys ctrl+b c, label \"detach\"");
+        DockLayoutText.Result result = DockLayoutText.parse(in, null, DockNames.INSTANCE);
+        assertTrue(result.problems().toString(), result.ok());
+        DockButton button = result.layouts().buttons().get("detach");
+        assertEquals(DockAct.keys(Arrays.asList("ctrl+b", "d")), button.tap());
+        assertEquals(Arrays.asList("ctrl+b", "d"), button.tap().parts());
+        assertEquals(DockAct.keys(Arrays.asList("ctrl+b", "c")), button.up());
+        assertTrue(button.needsTerminal());
+        assertEquals("keys ctrl+b d, up: keys ctrl+b c, label \"detach\"",
+            DockLayoutText.format(result.layouts()).get("bar.button.detach"));
+        assertFalse(DockLimits.check(result.layouts()).isProblem());
+    }
+
+    @Test
+    public void oneKeyAfterKeysIsRefusedInPlainWords() {
+        DockLayoutText.Result result = DockLayoutText.parse(lines("bar.home.row.1", "x",
+            "bar.button.x", "keys ctrl+b"), null, DockNames.INSTANCE);
+        assertFalse(result.ok());
+        assertTrue(result.problems().get(0).message(), result.problems().get(0).message().contains("two or more keys"));
+        assertFalse(DockLayoutText.parse(lines("bar.home.row.1", "x", "bar.button.x", "keys"), null, null).ok());
+        assertFalse(DockLayoutText.parse(lines("bar.home.row.1", "x", "bar.button.x", "keys ctrl+b nonsense"),
+            null, DockNames.INSTANCE).ok());
+    }
+
+    @Test
+    public void pasteAndScrollAreKeysAndCannotBeMistaken() {
+        assertTrue(DockNames.INSTANCE.isKey("paste"));
+        assertTrue(DockNames.INSTANCE.isKey("scroll"));
+        assertFalse(DockNames.INSTANCE.isAction("paste"));
+        assertFalse(DockNames.INSTANCE.isAction("scroll"));
+        assertNull(DockBlock.ofId("paste"));
+        assertFalse(DockAct.isToolAction("paste") || DockAct.isToolAction("scroll"));
+        DockLayouts layouts = parsedWith(lines("bar.home.row.1", "paste scroll"));
+        List<DockItem> items = layouts.of(DockLayoutKind.HOME).itemsOf(0, 0);
+        assertEquals(DockAct.key("paste"), items.get(0).button().tap());
+        assertEquals(DockAct.key("scroll"), items.get(1).button().tap());
+        assertEquals("paste scroll", DockLayoutText.format(layouts, DockNames.INSTANCE).get("bar.home.row.1"));
+    }
+
+    private static DockLayouts parsedWith(Map<String, String> lines) {
+        DockLayoutText.Result result = DockLayoutText.parse(lines, null, DockNames.INSTANCE);
+        assertTrue(result.problems().toString(), result.ok());
+        return result.layouts();
     }
 }

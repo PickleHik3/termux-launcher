@@ -1,0 +1,431 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Target;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
+import com.termux.app.launcher.widget.WidgetEditChrome;
+import com.termux.app.launcher.widget.WidgetEditPolicy;
+import com.termux.app.material.M3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What the Dock editor draws over the live Dock, from the stage's geometry: a dashed outline round
+ * every row and every button or block, a dot in each empty cell, a handle at each row's left edge,
+ * the selection's accent ring with its two bar handles, the drag's ghost, and the page line under
+ * the rows. The paints are widget editing's ({@code WidgetEditOverlayView}). It takes the touches
+ * on the Dock's card and nothing else; the gesture policy decides, the controller steps.
+ *
+ * <p>Everything drawn is worked out in {@link #update} when the geometry or the selection changes;
+ * a drag moves only the ghost and invalidates only this view. Nothing repaints at rest.
+ */
+final class DockEditorOverlay extends View {
+
+    /** The page line's height under the rows, dp; the stage keeps that room in the card. */
+    static final int PAGE_LINE_DP = 28;
+    /** The row handle: its touch width at the row's left edge, and the drawn bar, dp. */
+    static final int ROW_HANDLE_DP = 16;
+    private static final float ROW_HANDLE_BAR_W_DP = 4f;
+    private static final float ROW_HANDLE_BAR_H_DP = 18f;
+    private static final float CELL_RADIUS_DP = 10f;
+    private static final float PAGE_DOT_DP = 6f;
+    private static final float PAGE_DOT_GAP_DP = 10f;
+
+    @NonNull private final DockEditorController mController;
+    @NonNull private final DockEditorGestures mGestures;
+    private final float mDensity;
+    private final int mSlop;
+
+    private final Paint mRowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mCellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRowHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mGhostFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mGhostStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mAccentText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mPageDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Worked out in {@link #update}. */
+    @NonNull private Geometry mGeometry = Geometry.EMPTY;
+    @NonNull private Selection mSelection = Selection.NONE;
+    private final List<RectF> mRowRects = new ArrayList<>();
+    private final List<RectF> mCellRects = new ArrayList<>();
+    private final List<RectF> mRowHandles = new ArrayList<>();
+    private final List<RectF> mRings = new ArrayList<>();
+    private int mSelectedRowHandle = -1;
+    @NonNull private float[] mDots = new float[0];
+    private final RectF mSingle = new RectF();
+    private boolean mHasSingle;
+    private final RectF mScratch = new RectF();
+    /** The page line: shown, its words, the add-page word's rectangle, the dots' centres. */
+    private boolean mPageLine;
+    @NonNull private String mPageText = "";
+    @NonNull private String mAddPageText = "";
+    private final RectF mAddPage = new RectF();
+    @NonNull private float[] mPageDotX = new float[0];
+    private float mPageLineY;
+    private int mPageInFront;
+
+    /** The touch under way. */
+    @Nullable private Target mDown;
+    private Drag mDrag = Drag.NONE;
+    private boolean mDragging;
+    private float mDownX;
+    private float mDownY;
+    @Nullable private RectF mGhost;
+    private boolean mGhostValid = true;
+    @Nullable private DockEditorGestures.Drop mDrop;
+    @Nullable private DockEditorGestures.Span mSpan;
+    private int mRowTarget = -1;
+    private int mDownPageDot = -1;
+    private boolean mDownAddPage;
+
+    DockEditorOverlay(@NonNull Context context, @NonNull DockEditorController controller) {
+        super(context);
+        mController = controller;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mGestures = new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * mDensity, ROW_HANDLE_DP * mDensity);
+        int primary = M3.primary(context);
+        int onSurface = M3.onSurface(context);
+        android.graphics.DashPathEffect dash = new android.graphics.DashPathEffect(
+            new float[] {4f * mDensity, 3f * mDensity}, 0f);
+        mRowPaint.setStyle(Paint.Style.STROKE);
+        mRowPaint.setStrokeWidth(1.5f * mDensity);
+        mRowPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mRowPaint.setPathEffect(dash);
+        mCellPaint.set(mRowPaint);
+        mCellPaint.setStrokeWidth(1f * mDensity);
+        mCellPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mDotPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mDotPaint.setStrokeWidth(2.8f * mDensity);
+        mDotPaint.setStrokeCap(Paint.Cap.ROUND);
+        mRingPaint.setStyle(Paint.Style.STROKE);
+        mRingPaint.setStrokeWidth(2f * mDensity);
+        mRingPaint.setColor(primary);
+        mHandlePaint.setStyle(Paint.Style.FILL);
+        mHandlePaint.setColor(primary);
+        mHandlePaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
+        mRowHandlePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mGhostStroke.setStyle(Paint.Style.STROKE);
+        mGhostStroke.setStrokeWidth(1.5f * mDensity);
+        mGhostStroke.setColor(primary);
+        mGhostFill.setColor(M3.stateLayer(primary, M3.STATE_DRAGGED));
+        float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
+        mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
+        mTextPaint.setTextSize(textSize);
+        mAccentText.setColor(primary);
+        mAccentText.setTextSize(textSize);
+        mAccentText.setTextAlign(Paint.Align.RIGHT);
+        mPageDotPaint.setColor(onSurface);
+        mAddPageText = context.getString(R.string.dock_editor_add_page);
+        // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
+        setClickable(true);
+    }
+
+    /** Works out everything drawn from the controller's geometry and selection; invalidates when it changed. */
+    void update() {
+        Geometry geometry = mController.geometry();
+        Selection selection = mController.selection();
+        boolean pageLine = !geometry.isEmpty() && mController.turningRow() >= 0;
+        int pages = mController.layout().pageCount();
+        int page = mController.page();
+        if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
+            && pages == mPageDotX.length && page == mPageInFront) {
+            return;
+        }
+        mGeometry = geometry;
+        mSelection = selection;
+        mPageInFront = page;
+        mRowRects.clear();
+        mCellRects.clear();
+        mRowHandles.clear();
+        mRings.clear();
+        mSelectedRowHandle = -1;
+        mHasSingle = false;
+        List<Float> dots = new ArrayList<>();
+        float ring = WidgetEditChrome.RING_OFFSET_DP * mDensity;
+        for (Row row : geometry.rows) {
+            RectF rowRect = rect(row.bounds);
+            rowRect.inset(-ring, -ring);
+            mRowRects.add(rowRect);
+            float handleRight = mGestures.rowHandleRight(geometry, row);
+            float cx = (geometry.card.left + handleRight) / 2f;
+            float w = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
+            float h = ROW_HANDLE_BAR_H_DP * mDensity / 2f;
+            RectF handle = new RectF(cx - w, row.bounds.centerY() - h, cx + w, row.bounds.centerY() + h);
+            if (selection.row == row.index) {
+                mSelectedRowHandle = mRowHandles.size();
+                mRings.add(new RectF(rowRect));
+            }
+            mRowHandles.add(handle);
+            for (int c = 0; c < row.cells.size(); c++) {
+                if (row.itemAt(c) != null) continue;
+                Box cell = row.cells.get(c);
+                dots.add(cell.centerX());
+                dots.add(cell.centerY());
+            }
+            for (Item item : row.items) {
+                RectF cell = rect(item.bounds);
+                cell.inset(mDensity, mDensity);
+                mCellRects.add(cell);
+                if (selection.contains(item.spot)) {
+                    RectF selected = rect(item.bounds);
+                    selected.inset(-ring, -ring);
+                    mRings.add(selected);
+                    if (item.spot.equals(selection.single())) {
+                        mSingle.set(selected);
+                        mHasSingle = true;
+                    }
+                }
+            }
+        }
+        mDots = new float[dots.size()];
+        for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
+        mPageLine = pageLine;
+        if (pageLine) {
+            Row last = geometry.rows.isEmpty() ? null : geometry.rows.get(geometry.rows.size() - 1);
+            float top = last == null ? geometry.card.top : last.bounds.bottom;
+            float line = PAGE_LINE_DP * mDensity;
+            mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
+            mPageText = getContext().getString(R.string.dock_editor_page, page + 1, pages);
+            float right = geometry.card.right - ROW_HANDLE_DP * mDensity;
+            float width = mAccentText.measureText(mAddPageText);
+            mAddPage.set(right - width - 8 * mDensity, mPageLineY - line / 2f, right + 8 * mDensity, mPageLineY + line / 2f);
+            mPageDotX = new float[pages];
+            float gap = PAGE_DOT_GAP_DP * mDensity;
+            float start = geometry.card.centerX() - (pages - 1) * gap / 2f;
+            for (int i = 0; i < pages; i++) mPageDotX[i] = start + i * gap;
+        } else {
+            mPageDotX = new float[0];
+        }
+        setContentDescription(pageLine ? mPageText : null);
+        invalidate();
+    }
+
+    @NonNull
+    private static RectF rect(@NonNull Box box) {
+        return new RectF(box.left, box.top, box.right, box.bottom);
+    }
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        if (mGeometry.isEmpty()) return;
+        float radius = CELL_RADIUS_DP * mDensity;
+        for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
+        for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
+        if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
+        for (int i = 0; i < mRowHandles.size(); i++) {
+            RectF handle = mRowHandles.get(i);
+            float r = handle.width() / 2f;
+            canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
+        }
+        if (mGhost != null) {
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostFill);
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mGhostStroke : mRowPaint);
+        }
+        if (!mDragging) {
+            for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), radius, radius, mRingPaint);
+            if (mHasSingle) {
+                float length = Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.height() * 0.7f);
+                float thickness = WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity;
+                drawHandle(canvas, WidgetEditPolicy.Handle.LEFT, length, thickness);
+                drawHandle(canvas, WidgetEditPolicy.Handle.RIGHT, length, thickness);
+            }
+        }
+        if (mPageLine) {
+            float baseline = mPageLineY - (mTextPaint.descent() + mTextPaint.ascent()) / 2f;
+            canvas.drawText(mPageText, mGeometry.card.left + ROW_HANDLE_DP * mDensity, baseline, mTextPaint);
+            float dot = PAGE_DOT_DP * mDensity / 2f;
+            for (int i = 0; i < mPageDotX.length; i++) {
+                mPageDotPaint.setAlpha(i == mPageInFront ? 0xFF : 0x66);
+                canvas.drawCircle(mPageDotX[i], mPageLineY, dot, mPageDotPaint);
+            }
+            canvas.drawText(mAddPageText, mAddPage.right - 8 * mDensity, baseline, mAccentText);
+        }
+    }
+
+    private void drawHandle(@NonNull Canvas canvas, @NonNull WidgetEditPolicy.Handle handle, float length,
+                            float thickness) {
+        WidgetEditChrome.handleBar(handle, mSingle, length, thickness, mScratch);
+        float r = thickness / 2f;
+        canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
+    }
+
+    @Override
+    public boolean onTouchEvent(@NonNull MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                resetTouch();
+                if (mPageLine && Math.abs(y - mPageLineY) <= PAGE_LINE_DP * mDensity / 2f
+                    && mGeometry.card.contains(x, y)) {
+                    if (mAddPage.contains(x, y)) {
+                        mDownAddPage = true;
+                        return true;
+                    }
+                    int dot = pageDotAt(x);
+                    if (dot >= 0) {
+                        mDownPageDot = dot;
+                        return true;
+                    }
+                }
+                Target target = mGestures.hit(mGeometry, mSelection, x, y);
+                if (target.kind == DockEditorGestures.Kind.OUTSIDE) return false;
+                mDown = target;
+                mDrag = DockEditorGestures.dragOf(mSelection, target);
+                mDownX = x;
+                mDownY = y;
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                if (mDown == null || mDrag == Drag.NONE) return true;
+                if (!mDragging && Math.hypot(x - mDownX, y - mDownY) < mSlop) return true;
+                mDragging = true;
+                track(x, y);
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                if (mDownAddPage && mAddPage.contains(x, y)) {
+                    resetTouch();
+                    mController.addPage();
+                    return true;
+                }
+                if (mDownPageDot >= 0) {
+                    int dot = mDownPageDot;
+                    resetTouch();
+                    mController.turnTo(dot);
+                    return true;
+                }
+                Target down = mDown;
+                boolean dragged = mDragging;
+                if (down != null && dragged) finishDrag(down);
+                resetTouch();
+                if (down != null && !dragged) mController.tap(down);
+                invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                resetTouch();
+                invalidate();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private int pageDotAt(float x) {
+        float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
+        for (int i = 0; i < mPageDotX.length; i++) if (Math.abs(mPageDotX[i] - x) <= reach) return i;
+        return -1;
+    }
+
+    /** Moves the ghost to where the drag would land; the model judges a move only when the place changes. */
+    private void track(float x, float y) {
+        Target down = mDown;
+        if (down == null) return;
+        Item item = down.item;
+        switch (mDrag) {
+            case MOVE: {
+                if (item == null) return;
+                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, x, y);
+                if (drop == null || drop.equals(mDrop)) return;
+                mDrop = drop;
+                Row row = mGeometry.row(drop.row);
+                if (row == null) return;
+                mGhost = span(row, drop.first, item.width);
+                DockEdit.Result trial = DockEdit.move(mController.layouts(), mController.kind(), item.spot,
+                    drop.row, drop.page, drop.first);
+                mGhostValid = trial.isOk();
+                break;
+            }
+            case RESIZE_LEFT:
+            case RESIZE_RIGHT: {
+                if (item == null) return;
+                DockEditorGestures.Span span = DockEditorGestures.resize(mGeometry, item, mDrag == Drag.RESIZE_LEFT, x);
+                if (span.equals(mSpan)) return;
+                mSpan = span;
+                Row row = mGeometry.row(item.spot.row);
+                if (row == null) return;
+                mGhost = span(row, span.first, span.width);
+                mGhostValid = DockEdit.resize(mController.layouts(), mController.kind(), item.spot,
+                    span.first, span.width).isOk();
+                break;
+            }
+            case MOVE_ROW: {
+                int to = DockEditorGestures.rowAt(mGeometry, down.row, y);
+                if (to == mRowTarget) return;
+                mRowTarget = to;
+                Row row = mGeometry.row(to);
+                mGhost = row == null ? null : rect(row.bounds);
+                mGhostValid = true;
+                break;
+            }
+            default:
+                return;
+        }
+        invalidate();
+    }
+
+    @Nullable
+    private static RectF span(@NonNull Row row, int first, int width) {
+        if (first < 0 || first + width > row.cells.size() || width < 1) return null;
+        Box from = row.cells.get(first);
+        Box to = row.cells.get(first + width - 1);
+        return new RectF(from.left, from.top, to.right, to.bottom);
+    }
+
+    private void finishDrag(@NonNull Target down) {
+        Item item = down.item;
+        switch (mDrag) {
+            case MOVE:
+                if (item != null && mDrop != null) mController.move(item.spot, mDrop);
+                break;
+            case RESIZE_LEFT:
+            case RESIZE_RIGHT:
+                if (item != null && mSpan != null) mController.resize(item.spot, mSpan);
+                break;
+            case MOVE_ROW:
+                if (mRowTarget >= 0) mController.moveRow(down.row, mRowTarget);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void resetTouch() {
+        mDown = null;
+        mDrag = Drag.NONE;
+        mDragging = false;
+        mGhost = null;
+        mGhostValid = true;
+        mDrop = null;
+        mSpan = null;
+        mRowTarget = -1;
+        mDownPageDot = -1;
+        mDownAddPage = false;
+    }
+}

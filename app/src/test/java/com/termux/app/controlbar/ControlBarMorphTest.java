@@ -204,4 +204,25 @@ public class ControlBarMorphTest {
         assertEquals(282f, run.heightAt(1L), 0f);
         assertEquals(282f, run.boundsPx(1L), 0f);
     }
+
+    @Test
+    public void theRoomCarriesTheButtonRowsThroughThePolicy() {
+        for (State state : State.values()) {
+            for (Place place : Place.values()) {
+                for (float rows : new float[] {0f, 44f, 132f}) {
+                    assertEquals(ControlBarPlacement.thicknessDp(state.form(), place, false, true, rows),
+                        ControlBarMorph.roomDp(state, place, false, true, rows), 0f);
+                }
+                assertEquals(ControlBarMorph.roomDp(state, place, true, false),
+                    ControlBarMorph.roomDp(state, place, true, false, 0f), 0f);
+            }
+        }
+        // A key row marked keyboard down leaves as the keyboard comes up: one morph between the two.
+        ControlBarMorph.Run run = new ControlBarMorph.Run(
+            ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 44f));
+        float typing = ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 0f);
+        run.retarget(typing, 0L, false);
+        assertEquals(96f, run.boundsPx(0L), 0f);
+        assertEquals(52f, run.heightAt(ControlBarMorph.DURATION_MS), 0f);
+    }
 }

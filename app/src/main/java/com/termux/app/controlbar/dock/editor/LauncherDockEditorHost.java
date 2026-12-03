@@ -1,0 +1,114 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayoutStore;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.edit.DockEditSession;
+import com.termux.app.controlbar.dock.edit.DockLayoutSink;
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.data.LauncherConfigRepository;
+import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.launcher.model.PinnedAppItem;
+import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.window.WindowLayer;
+import com.termux.app.window.WindowLayers;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * The Dock editor's host at the activity's control-bar seam: the Dock layout store and its shipped
+ * layouts, the stage, the apps, the clipboard, and the editor's views joining the EDITOR layer.
+ * The activity hands in only what it alone knows: the layout of the window in front, whether the
+ * keyboard is up, and its system-ime Hold.
+ */
+public final class LauncherDockEditorHost implements DockEditorController.Host, DockEditorApps {
+
+    @NonNull private final Activity mActivity;
+    @NonNull private final DockEditorStage mStage;
+    @NonNull private final Supplier<DockLayoutKind> mFrontKind;
+    @NonNull private final BooleanSupplier mTyping;
+    @NonNull private final Runnable mSystemIme;
+    @NonNull private final DockLayoutStore mStore;
+
+    public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
+                                  @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
+                                  @NonNull Runnable systemIme) {
+        mActivity = activity;
+        mStage = stage;
+        mFrontKind = frontKind;
+        mTyping = typing;
+        mSystemIme = systemIme;
+        mStore = DockLayoutStore.shared(activity);
+    }
+
+    @NonNull @Override public DockEditorStage stage() { return mStage; }
+    @NonNull @Override public DockLayouts layouts() { return mStore.current(); }
+    @NonNull @Override public DockLayouts shipped() { return mStore.shipped(); }
+    @NonNull @Override public DockEditSession.Sink sink() { return new DockLayoutSink(mStore); }
+    @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
+    @Override public boolean typing() { return mTyping.getAsBoolean(); }
+
+    @Override
+    public void copyText(@NonNull String text) {
+        ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
+    }
+
+    @NonNull
+    @Override
+    public DockEditorController.Screen createScreen(@NonNull DockEditorController controller) {
+        DockEditorView view = new DockEditorView(mActivity, controller, this);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT);
+        if (!WindowLayers.add(mActivity, WindowLayer.EDITOR, view, params)) {
+            // No editor host: the window root, never the decor (WindowLayers' own fallback order).
+            ViewGroup root = WindowLayers.windowRoot(mActivity);
+            if (root != null) root.addView(view, params);
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(view);
+        return view;
+    }
+
+    @NonNull
+    @Override
+    public List<App> pinnedApps() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(mActivity);
+        List<App> out = new ArrayList<>();
+        for (PinnedItem item : LauncherConfigRepository.getInstance(mActivity).loadPinnedItems()) {
+            if (!(item instanceof PinnedAppItem)) continue;
+            LauncherAppEntry entry = provider.findByRef(((PinnedAppItem) item).appRef);
+            if (entry != null) out.add(app(entry));
+        }
+        return out;
+    }
+
+    @NonNull
+    @Override
+    public List<App> allApps() {
+        List<App> out = new ArrayList<>();
+        for (LauncherAppEntry entry : LauncherAppDataProvider.getInstance(mActivity).getAllApps()) out.add(app(entry));
+        return out;
+    }
+
+    @NonNull
+    private static App app(@NonNull LauncherAppEntry entry) {
+        return new App(entry.appRef.packageName, entry.appRef.activityName, entry.label, entry.icon);
+    }
+
+    @Override
+    public void onSystemImeRequested() {
+        mSystemIme.run();
+    }
+}
