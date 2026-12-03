@@ -362,6 +362,72 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("reply"), heard);
     }
 
+    /** The centre of the first app cell, found by scanning the view; null when none is on it. */
+    private float[] firstAppCell(int width, int height) {
+        float sumX = 0f, sumY = 0f;
+        int n = 0;
+        for (float py = 1f; py < height; py += 2f) {
+            for (float px = 1f; px < width; px += 2f) {
+                if (view.virtualViewAt(px, py) == ControlBarView.APP_BASE) { sumX += px; sumY += py; n++; }
+            }
+        }
+        return n == 0 ? null : new float[] {sumX / n, sumY / n};
+    }
+
+    @Test public void aBadgedPinOpensQuickReplyInEachHomeForm() {
+        // The one row Home's Dock takes with the keyboard up.
+        dockWithOneDot();
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 52);
+        heard.clear();
+        float[] row = firstAppCell(388, 52);
+        assertTrue("the one row holds the pins", row != null);
+        swipe(row[0], row[1], row[0], row[1] - 120f);
+        assertEquals(Arrays.asList("reply"), heard);
+
+        // The rail.
+        view.setForm(ControlBarForm.RAIL);
+        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 52, 388);
+        heard.clear();
+        float[] rail = firstAppCell(52, 388);
+        assertTrue("the rail holds the pins", rail != null);
+        swipe(rail[0], rail[1], rail[0], rail[1] - 120f);
+        assertEquals(Arrays.asList("reply"), heard);
+    }
+
+    @Test public void ineligibleDownDoesNotArmAfterDockChanges() {
+        dockWithOneDot();
+        float x = 6f + 20f;
+        float second = x;
+        for (float px = x; px < 380f; px += 2f) {
+            if (view.virtualViewAt(px, 70f) == ControlBarView.APP_BASE + 1) { second = px; break; }
+        }
+        // A dot that arrives while the finger rests on an icon that had none.
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, second, 70f, 0));
+        view.setDotPackages(new java.util.HashSet<>(Arrays.asList("chat.pkg", "phone.pkg")));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, second, 30f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, second, -40f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, second, -40f, 0));
+        assertFalse(heard.contains("reply"));
+
+        // A search match under the finger that gives way to the dotted pin of the same app.
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.setSearchResults(Arrays.asList(new ControlBarView.PinnedApp(null, "Chat", "chat.pkg")), 0);
+        heard.clear();
+        t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, 70f, 0));
+        view.setSearchResults(null, -1);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, 30f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, -40f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, -40f, 0));
+        assertFalse(heard.contains("reply"));
+    }
+
     @Test public void aSlideUpFromAnIconWithoutADotOpensNoQuickReply() {
         dockWithOneDot();
         float x = 6f + 20f;
