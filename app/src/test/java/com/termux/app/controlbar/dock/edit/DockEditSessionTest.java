@@ -232,16 +232,17 @@ public class DockEditSessionTest {
         DockEditSession session = session();
         assertNull(session.apply(addKey(session, "b")));
         DockLayouts base = session.current();
-        com.termux.app.controlbar.dock.DockButton button =
-            base.of(T).itemsOf(0, 0).get(0).button();
-        DockEdit.Spot spot = DockEdit.Spot.of(0, 0, base.of(T).itemsOf(0, 0).get(0).first());
         Object typing = new Object();
-        assertNull(session.applyJoining(DockEdit.setButton(base, T, spot, button.withLabel("x")), typing));
+        // A joined session that changes something, then puts it back as it was.
+        DockEdit.Result added = addKey(session, "c");
+        assertNull(session.applyJoining(added, typing));
         assertEquals(2, session.changes());
-        assertNull(session.applyJoining(DockEdit.setButton(session.current(), T, spot, button.withLabel(null)), typing));
+        DockEdit.Result back = DockEdit.remove(session.current(), T, added.spot());
+        assertEquals(base, back.layouts());
+        assertNull(session.applyJoining(back, typing));
         assertEquals(base, session.current());
         assertEquals("the joined step ended equal to its base", 1, session.changes());
-        assertTrue(session.undo() == null);
+        assertNull(session.undo());
         assertEquals("one Undo reverses the ordinary edit", shipped, session.current());
     }
 }
