@@ -93,7 +93,7 @@ public final class DockEditorController {
     public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
-    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BLOCK_FIRST_PAGE, BUTTON_GONE, NOT_ALLOWED }
+    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
 
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
@@ -116,8 +116,6 @@ public final class DockEditorController {
     @Nullable private DockEdit.Spot mPickSpot;
     /** True while a replacement is being written: its own step must not cancel the pick. */
     private boolean mReplacing;
-    /** The refusal a held block gets for a later page (said as {@link Say#BLOCK_FIRST_PAGE}). */
-    private static final String BLOCK_PAGE = "block-first-page";
     /** The user's extra keys read when the editor opened, their fingerprint, and whether the card is answered. */
     @Nullable private DockExtraKeysSource.Pages mExtraKeys;
     @Nullable private String mExtraFingerprint;
@@ -428,11 +426,6 @@ public final class DockEditorController {
     /** Moves the item at {@code spot} to {@code drop}; a refusal springs back with the model's words. */
     public boolean move(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         if (spot.row == drop.row && spot.page == drop.page && spot.first == drop.first) return true;
-        DockItem moving = itemAt(spot);
-        if (moving != null && blockNeedsFirstPage(moving.isBlock(), drop.page)) {
-            say(Say.BLOCK_FIRST_PAGE);
-            return false;
-        }
         DockEdit.Result result = DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
         return step(result, result.spot());
     }
@@ -645,9 +638,7 @@ public final class DockEditorController {
         DockEdit.Result result = tryPlace(place.drop);
         holdCancel();
         if (!result.isOk()) {
-            if (BLOCK_PAGE.equals(result.message())) say(Say.BLOCK_FIRST_PAGE);
-            else if (result.message() == null) say(Say.NOT_ALLOWED);
-            else notice(result.message());
+            if (result.message() == null) say(Say.NOT_ALLOWED); else notice(result.message());
             return false;
         }
         if (!step(result, result.spot())) return false;
@@ -668,9 +659,8 @@ public final class DockEditorController {
      */
     @NonNull
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
-        // The same rules as tapping an entry: a block only goes where the Dock shows it, a shorter turning row
-        // gets the page in front made as part of the same step.
-        if (blockNeedsFirstPage(mHeldBlock != null, drop.page)) return DockEdit.Result.refused(BLOCK_PAGE);
+        // The same path as tapping an entry: a shorter turning row gets the page in front made as part of the
+        // same step, and the model refuses what it cannot show.
         Grown grown = grow(layouts(), drop.row, drop.page);
         if (grown.failed != null) return grown.failed;
         DockEdit.Result added = mHeldBlock != null
@@ -679,11 +669,6 @@ public final class DockEditorController {
         DockEdit.Spot at = added.spot();
         if (!added.isOk() || at == null || at.first == drop.first) return added;
         return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first);
-    }
-
-    /** The one guard for add, drop and move: a block makes its row stay on every page, so it only goes on page one. */
-    private static boolean blockNeedsFirstPage(boolean isBlock, int page) {
-        return isBlock && page > 0;
     }
 
     /** What {@link #grow} made: the layouts with the page there, or the refusal that stopped it. */
@@ -752,7 +737,7 @@ public final class DockEditorController {
         if (entry.block != null) {
             if (mPick != null) return;
             DockBlock block = entry.block;
-            place(true, (base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -797,7 +782,7 @@ public final class DockEditorController {
             }
             return done;
         }
-        boolean done = place(false, (base, row, page) -> DockEdit.add(base, mKind, row, page, button));
+        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
         if (done) closeCardQuietly();
         return done;
     }
@@ -813,7 +798,7 @@ public final class DockEditorController {
      * of the same step), never on another page. When no row shows here, or none has room, it is said.
      * The new item is selected.
      */
-    private boolean place(boolean block, @NonNull Adding adding) {
+    private boolean place(@NonNull Adding adding) {
         List<DockRow> all = layout().rows();
         int preferred = mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
@@ -825,14 +810,8 @@ public final class DockEditorController {
             return false;
         }
         DockEdit.Result last = null;
-        boolean skipped = false;
         for (int row : rows) {
             int page = pageOf(row);
-            // A block makes its row stay on every page, so it only goes where the Dock shows it: page one.
-            if (blockNeedsFirstPage(block, page)) {
-                skipped = true;
-                continue;
-            }
             Grown grown = grow(layouts(), row, page);
             if (grown.failed != null) {
                 last = grown.failed;
@@ -842,10 +821,6 @@ public final class DockEditorController {
             DockEdit.Result result = adding.into(base, row, page);
             if (result.isOk()) return step(result, result.spot());
             last = result;
-        }
-        if (last == null && skipped) {
-            say(Say.BLOCK_FIRST_PAGE);
-            return false;
         }
         return step(last, null);
     }
