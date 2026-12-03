@@ -4,7 +4,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import com.termux.app.chrome.HandleLongPress;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -12,6 +11,8 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.app.chrome.HandleLongPress;
 
 /**
  * A finger on the keyboard's handle or its peek card ({@link KeyboardHandle}): the press lights
@@ -61,7 +62,8 @@ public final class KeyboardHandleTouch {
     /** The platform's long-press time elapsed on the handle: its popup, unless the finger moved or let go. */
     private void longPressDue() {
         View view = mView;
-        if (view == null || !mTracking || !mLongPress.fire()) return;
+        // A grip detached or rebuilt under the finger has no window for a popup.
+        if (view == null || !view.isAttachedToWindow() || !mTracking || !mLongPress.fire()) return;
         mListener.onLongPress(view);
     }
 

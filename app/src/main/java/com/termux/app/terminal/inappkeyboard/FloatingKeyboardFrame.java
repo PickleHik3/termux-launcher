@@ -116,6 +116,8 @@ public final class FloatingKeyboardFrame extends LinearLayout {
     private final FrameLayout mHandle;
     private final HandleBar mHandleBar;
     private float mHandleTouchWidthDp;
+    /** The drawn bar's width: only a press on it (and its slop) taps or long-presses. */
+    private float mHandleBarWidthDp;
     private final FrameLayout mContentHost;
     @Nullable private HandleListener mHandleListener;
     /** The handle's press: where it went down, whether it moved the card, and the long press. */
@@ -193,10 +195,18 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         setOrientation(VERTICAL);
         setClipChildren(false);
         setClipToPadding(false);
+        // The solid card stands until the host dresses the keyboard's glass over it.
         setBackgroundResource(R.drawable.floating_keyboard_card);
-        setElevation(dp(8f));
-        // The card is opaque, so it takes the taps that land on its rim rather than letting them
-        // through to the place it is parked over.
+        // The card clips to its corner whatever it wears; glass has no outline of its own.
+        final float radius = getResources().getDimension(R.dimen.floating_keyboard_card_radius);
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
+        setClipToOutline(true);
+        // The card takes the taps that land on its rim rather than letting them through to the
+        // place it is parked over.
         setClickable(true);
 
         mHandle = new FrameLayout(context);
@@ -221,6 +231,20 @@ public final class FloatingKeyboardFrame extends LinearLayout {
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         mHandle.setOnTouchListener((view, event) -> onHandleTouch(event));
+        // An accessibility activation (TalkBack) is a click, not a touch: it puts the keyboard away.
+        mHandle.setOnClickListener(view -> {
+            HandleListener listener = mHandleListener;
+            if (listener != null) listener.onHandleTap();
+        });
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        // A press that outlives its window must not raise a popup over a detached owner.
+        mTimer.removeCallbacks(mLongPressDue);
+        mLongPress.cancel();
+        mOnBar = false;
+        super.onDetachedFromWindow();
     }
 
     /** Where the keyboard's own container goes. */
@@ -256,9 +280,18 @@ public final class FloatingKeyboardFrame extends LinearLayout {
      * host owns the drawable, which lights in {@link android.R.attr#state_pressed}), and how wide
      * a touch round the row's centre belongs to it, dp.
      */
-    public void setHandleArt(@NonNull Drawable art, float touchWidthDp) {
+    public void setHandleArt(@NonNull Drawable art, float touchWidthDp, float barWidthDp) {
         mHandleBar.setArt(art);
         mHandleTouchWidthDp = touchWidthDp;
+        mHandleBarWidthDp = barWidthDp;
+    }
+
+    /**
+     * Whether a press {@code xPx} across a frame {@code widthPx} wide is on the drawn bar, widened
+     * by {@code slopPx} on each side; elsewhere in the handle row a press only drags.
+     */
+    static boolean isOnBar(float xPx, int widthPx, float barWidthPx, float slopPx) {
+        return Math.abs(xPx - widthPx / 2f) <= barWidthPx / 2f + slopPx;
     }
 
     private static final int[] PRESSED = {android.R.attr.state_pressed};
@@ -637,7 +670,8 @@ public final class FloatingKeyboardFrame extends LinearLayout {
                 mHeldCorner = moveCornerAt(event.getX());
                 // The handle itself (not a corner): lit while held, a tap puts the keyboard away,
                 // a long press opens its popup, and only a drag moves the card.
-                mOnBar = mHeldCorner == CornerZones.NONE;
+                mOnBar = mHeldCorner == CornerZones.NONE
+                    && isOnBar(event.getX(), getWidth(), dp(mHandleBarWidthDp), mTouchSlop);
                 mBarMoved = false;
                 mLongPress.reset();
                 if (mOnBar) {

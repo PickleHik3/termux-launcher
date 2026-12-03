@@ -48,7 +48,11 @@ public class KeyboardHandleTouchLongPressTest {
 
     @Before public void setUp() {
         context = ApplicationProvider.getApplicationContext();
-        view = new View(context);
+        // On a window: a grip detached under the finger raises no popup (see the last test).
+        android.app.Activity activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        view = new View(activity);
+        activity.setContentView(view);
         popups = 0;
         drags = 0;
         swipes = 0;
@@ -108,6 +112,14 @@ public class KeyboardHandleTouchLongPressTest {
         assertEquals(0, popups);
         assertEquals(1, drags);
         send(touch, view, MotionEvent.ACTION_UP, due() + 20L, 300f);
+        assertEquals(0, popups);
+    }
+
+    @Test public void aGripDetachedUnderTheFingerOpensNoPopup() {
+        KeyboardHandleTouch touch = touch(false);
+        View detached = new View(context);
+        send(touch, detached, MotionEvent.ACTION_DOWN, 0L, 500f);
+        idle(due());
         assertEquals(0, popups);
     }
 

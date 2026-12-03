@@ -149,6 +149,47 @@ public class FloatingKeyboardFrameTest {
         assertEquals("the card did not move", 100, frame.positionXPx());
     }
 
+    /** Beside the drawn bar but inside the handle row's touch width a press only drags. */
+    @Test
+    public void aPressBesideTheBarInTheRowDragsAndNeverTapsOrOpensThePopup() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        dispatch(frame, MotionEvent.ACTION_DOWN, 350f, 6f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50L,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(0, handlePopups);
+        dispatch(frame, MotionEvent.ACTION_UP, 350f, 6f);
+        assertEquals(0, handleTaps);
+        assertTrue(FloatingKeyboardFrame.isOnBar(300f, 600, 44f, 8f));
+        assertTrue(FloatingKeyboardFrame.isOnBar(330f, 600, 44f, 8f));
+        assertFalse(FloatingKeyboardFrame.isOnBar(331f, 600, 44f, 8f));
+    }
+
+    /** An accessibility activation of the handle is its tap. */
+    @Test
+    public void anAccessibilityActivationOfTheHandleIsATap() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        assertTrue(frame.grabHandle().performClick());
+        assertEquals(1, handleTaps);
+    }
+
+    /** A frame taken off its window while the finger is down raises no popup. */
+    @Test
+    public void aPressThatOutlivesItsWindowOpensNoPopup() {
+        android.app.Activity activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        root.addView(frame);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300f, 6f);
+        root.removeView(frame);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50L,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(0, handlePopups);
+    }
+
     private int handleTaps;
     private int handlePopups;
 
@@ -180,7 +221,8 @@ public class FloatingKeyboardFrameTest {
     private FloatingKeyboardFrame newHostedFrame() {
         FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
         frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
-            com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP);
+            com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP,
+            com.termux.app.controlbar.KeyboardHandle.BAR_WIDTH_DP);
         frame.setWidthScaleSource(() -> 1f);
         frame.contentHost().addView(new FixedHeightView(context, KEYBOARD_HEIGHT),
             new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -705,7 +747,8 @@ public class FloatingKeyboardFrameTest {
 
         @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
             frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
-                com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP);
+                com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP,
+            com.termux.app.controlbar.KeyboardHandle.BAR_WIDTH_DP);
         }
         int resizePreviews;
         int resizeCommits;

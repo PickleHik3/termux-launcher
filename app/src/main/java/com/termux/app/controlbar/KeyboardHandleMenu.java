@@ -93,6 +93,12 @@ public final class KeyboardHandleMenu {
      * centre the capsule's. Opens once at a time; a second call replaces the first.
      */
     public void show(@NonNull View owner) {
+        show(owner, Math.round(KeyboardHandle.BAND_DP
+            * owner.getContext().getResources().getDisplayMetrics().density));
+    }
+
+    /** {@link #show(View)} for a handle whose row is {@code bandPx} tall, the row's real height. */
+    public void show(@NonNull View owner, int bandPx) {
         dismiss();
         Context context = owner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -190,7 +196,7 @@ public final class KeyboardHandleMenu {
             viewportWidth = context.getResources().getDisplayMetrics().widthPixels;
         }
         int x = fitLeft(mAt[0] + owner.getWidth() / 2 - width / 2, width, viewportLeft, viewportWidth);
-        int y = yAbove(mAt[1], Math.round(KeyboardHandle.BAND_DP * density), pill, gap, viewportTop);
+        int y = yAbove(mAt[1], bandPx, pill, gap, viewportTop);
         popup.showAtLocation(owner, POPUP_GRAVITY, x, y);
     }
 
