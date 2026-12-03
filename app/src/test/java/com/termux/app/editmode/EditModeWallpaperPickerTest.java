@@ -136,11 +136,31 @@ public class EditModeWallpaperPickerTest {
         assertEquals(0, EditModeWallpaperPicker.topPadding(63, 100));
     }
 
+    @Test
+    public void thePickerStaysThroughAStopOnlyWhileAStepItLaunchedIsOut() {
+        assertFalse(EditModeWallpaperPicker.staysThroughStop(true, false, false, false));
+        assertTrue(EditModeWallpaperPicker.staysThroughStop(true, true, false, false));
+        assertTrue("a video at its framing step", EditModeWallpaperPicker.staysThroughStop(true, false, true, false));
+        assertTrue(EditModeWallpaperPicker.staysThroughStop(true, false, false, true));
+        assertFalse("no picker up", EditModeWallpaperPicker.staysThroughStop(false, true, true, true));
+    }
+
+    @Test
+    public void awaitingFollowsThePageUp() {
+        assertFalse(picker.awaitingResult());
+        picker.show();
+        page.awaiting = true;
+        assertTrue(picker.awaitingResult());
+        picker.close();
+        assertFalse(picker.awaitingResult());
+    }
+
     private static final class FakePage implements AppearanceSurfaceController.OverviewPage {
         private final View root;
         AppearanceSurfaceController.Navigator navigator;
         boolean consumesBack;
         boolean pending;
+        boolean awaiting;
         int shown;
         int released;
         int commits;
@@ -158,6 +178,7 @@ public class EditModeWallpaperPickerTest {
         @Override public void release() { released++; }
         @Override public boolean consumeBack() { return consumesBack; }
         @Override public boolean hasPendingChanges() { return pending; }
+        @Override public boolean awaitingResult() { return awaiting; }
         @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
             commits++;
             this.done = done;

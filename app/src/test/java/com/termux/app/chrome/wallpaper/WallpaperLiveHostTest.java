@@ -274,6 +274,58 @@ public class WallpaperLiveHostTest {
         assertFalse(host.editorShown());
     }
 
+    /** A source that records the import and answers ok with {@code name}. */
+    private static final class RecordingSource implements WallpaperLiveHost.VideoSource {
+        final java.util.concurrent.CountDownLatch imported = new java.util.concurrent.CountDownLatch(1);
+        volatile android.net.Uri uri;
+
+        @NonNull @Override
+        public Result importFile(@NonNull android.content.Context context, @NonNull android.net.Uri u) {
+            uri = u;
+            imported.countDown();
+            return new Result(true, "clip.mp4", null, null);
+        }
+    }
+
+    @Test
+    public void aReleasedHostRefusesAFramedVideo_andARebuiltOneTakesIt_onVideo() throws Exception {
+        android.net.Uri video = android.net.Uri.parse("content://media/picker/0/video/7");
+        // The host that launched the framing was let go while the launcher was behind the step.
+        WallpaperLiveHost launched = open(true);
+        launched.release();
+        assertTrue(launched.isReleased());
+        assertFalse(launched.takeFramedVideo(video, Activity.RESULT_OK));
+
+        // The picker opened again for the answer takes it: it turns to Video and imports it.
+        WallpaperLiveHost rebuilt = open(true);
+        RecordingSource source = new RecordingSource();
+        rebuilt.setVideoSource(source);
+        assertEquals(WallpaperMotion.Kind.PHOTO, rebuilt.kind());
+        assertTrue(rebuilt.takeFramedVideo(video, Activity.RESULT_OK));
+        assertEquals(WallpaperMotion.Kind.VIDEO, rebuilt.kind());
+        assertEquals(View.VISIBLE, rebuilt.video().root().getVisibility());
+        assertTrue(source.imported.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals(video, source.uri);
+    }
+
+    @Test
+    public void aCancelledFramingTurnsToVideoAndImportsNothing() throws Exception {
+        WallpaperLiveHost host = open(true);
+        RecordingSource source = new RecordingSource();
+        host.setVideoSource(source);
+        assertTrue(host.takeFramedVideo(android.net.Uri.parse("content://x/1"), Activity.RESULT_CANCELED));
+        assertEquals(WallpaperMotion.Kind.VIDEO, host.kind());
+        assertFalse(source.imported.await(200, java.util.concurrent.TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    public void nothingIsAwaitedUntilAStepIsLaunched() {
+        WallpaperLiveHost host = open(true);
+        assertFalse(host.awaitingResult());
+        host.release();
+        assertFalse(host.awaitingResult());
+    }
+
     @Test
     public void aShaderDoorKeepsAnEditorWithChangesOnAnotherShader() throws Exception {
         String first = savedShader("First");

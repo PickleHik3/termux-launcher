@@ -1938,6 +1938,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * takes the framed photo in place; null while there is none.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage mLiveWallpaperPage;
+    /** The Photo | Video | Shader host of {@link #mLiveWallpaperPage}; null while there is none. */
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperLiveHost mLiveWallpaperHost;
+    /**
+     * The video picker's framing step, launched by the activity under a fixed key: its answer
+     * reaches the picker up when it returns, or one opened again for it, even when the host that
+     * launched it was let go or the activity was rebuilt meanwhile.
+     */
+    @Nullable private ActivityResultLauncher<com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request>
+        mWallpaperVideoFramingLauncher;
+    private final com.termux.app.chrome.wallpaper.VideoFramingTrip mVideoFramingTrip =
+        new com.termux.app.chrome.wallpaper.VideoFramingTrip();
     /** The help screen, launched for its result: what the reader asked the launcher to do. */
     @Nullable private ActivityResultLauncher<android.content.Intent> mHelpScreenLauncher;
     /** The page the reader was on when they asked, so closing the overlay lands them back on it. */
@@ -2602,6 +2613,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPendingPaneLayoutState = savedInstanceState.getBundle(ARG_PANE_LAYOUT);
             mPendingWallState = savedInstanceState;
             mAppearanceHandover.take(savedInstanceState);
+            mVideoFramingTrip.restore(savedInstanceState);
         } else {
             // No instance state while the process lives on: the layout the last activity left.
             mPendingPaneLayoutState = sProcessPaneLayout;
@@ -12713,6 +12725,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppearance.onHostDestroyed();
         mEditModePicker.release();
         mLiveWallpaperPage = null;
+        mLiveWallpaperHost = null;
         rememberProcessPaneLayout();
         mArrangementAutosaveHandler.removeCallbacks(mArrangementAutosave);
         // First: what follows (the keyboard's teardown among it) must not book passes or holds
@@ -12835,6 +12848,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxService != null) sProcessPaneLayout = paneLayout;
         if (mPaneWallController != null) mPaneWallController.onSaveInstanceState(savedInstanceState);
         saveAppearanceRelaunch(savedInstanceState);
+        mVideoFramingTrip.save(savedInstanceState);
     }
 
     /**
@@ -23098,6 +23112,67 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Contract(),
             this::handleWallpaperFramingResult
         );
+        mWallpaperVideoFramingLauncher = registerForActivityResult(
+            new com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Contract(),
+            this::handleVideoFramingResult
+        );
+    }
+
+    /** The video picker's Choose video: the picked video's framing step, its answer kept by the activity. */
+    private boolean launchVideoFraming(@NonNull Uri video,
+            @NonNull com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request request) {
+        if (mWallpaperVideoFramingLauncher == null) return false;
+        try {
+            mWallpaperVideoFramingLauncher.launch(request);
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Opening the video framing step failed", e);
+            return false;
+        }
+        mVideoFramingTrip.launched(video);
+        return true;
+    }
+
+    /**
+     * The video's framing step ended: the picker up now takes it; with none up (let go while the
+     * launcher was behind the step, or the activity rebuilt) the picker opens again on Video and
+     * takes it as it is built ({@link #takeWaitingFramedVideo}).
+     */
+    private void handleVideoFramingResult(@Nullable Integer resultCode) {
+        com.termux.app.chrome.wallpaper.WallpaperLiveHost host = mLiveWallpaperHost;
+        boolean hostUp = host != null && !host.isReleased();
+        switch (mVideoFramingTrip.onResult(resultCode, hostUp)) {
+            case DELIVER:
+                takeWaitingFramedVideo(host);
+                return;
+            case REOPEN:
+                if (isFinishing() || isDestroyed()) {
+                    mVideoFramingTrip.takeWaiting();
+                    discardPendingVideoFraming();
+                    return;
+                }
+                // Rebuilt with the Appearance surface handed on: its reopen builds the picker,
+                // which takes the answer.
+                if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) return;
+                // Posted by the opener: results arrive while the activity is still coming back.
+                resumeWallpaper(null);
+                return;
+            default:
+                discardPendingVideoFraming();
+        }
+    }
+
+    /** Hands a framing answer still waiting to {@code host}, the picker up or just built. */
+    private void takeWaitingFramedVideo(@Nullable com.termux.app.chrome.wallpaper.WallpaperLiveHost host) {
+        com.termux.app.chrome.wallpaper.VideoFramingTrip.Answer answer = mVideoFramingTrip.takeWaiting();
+        if (answer == null) return;
+        if (host == null || !host.takeFramedVideo(answer.video, answer.resultCode))
+            discardPendingVideoFraming();
+    }
+
+    private void discardPendingVideoFraming() {
+        final Context app = getApplicationContext();
+        new Thread(() -> com.termux.app.chrome.scene.VideoFramingStore.discardPending(app),
+            "WallpaperVideoFramingDiscard").start();
     }
 
     /**
@@ -24270,9 +24345,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mEditMode.isOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                // The picker's Photo… is out: edit mode and its picker wait for the photo.
+                // A photo, a video or a shader's picture is out at a pick or framing step: edit
+                // mode and its picker wait for the answer.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
-                    && mWallpaperPhotoReturn != null && mEditModePicker.page() != null) return;
+                    && com.termux.app.editmode.EditModeWallpaperPicker.staysThroughStop(
+                        mEditModePicker.page() != null, mWallpaperPhotoReturn != null,
+                        mVideoFramingTrip.isOut(), mEditModePicker.awaitingResult())) return;
                 // The look moved (a new wallpaper's colours): edit mode is built again in it,
                 // on the same card and session, so the picker's Done still lands on the card.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
@@ -27751,6 +27829,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
                 liveHost.setPageLeftOfHomeSource(
                     () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
+                liveHost.setVideoFramingDoor(TermuxActivity.this::launchVideoFraming);
                 liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
                     @Override
                     public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
@@ -27782,6 +27861,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
                         liveHost.root());
                 mLiveWallpaperPage = picker;
+                mLiveWallpaperHost = liveHost;
+                // A framed video whose picker was let go meanwhile: this one takes it, on Video.
+                takeWaitingFramedVideo(liveHost);
                 ready.accept(new com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage() {
                     @NonNull @Override public View root() { return shell.root(); }
                     @NonNull @Override public CharSequence title() { return picker.title(); }
@@ -27789,6 +27871,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void onHidden() { picker.onHidden(); }
                     @Override public void release() {
                         if (mLiveWallpaperPage == picker) mLiveWallpaperPage = null;
+                        if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
                         liveHost.release();
                         picker.release();
                     }
@@ -27816,6 +27899,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
                         picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
+                    @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
                 });
             });
         }

@@ -140,6 +140,14 @@ public final class AppearanceSurfaceController {
          * is laid out: a relaunch's page as the last one stood. Nothing by default.
          */
         default void restoreSide(@NonNull String side, int scrollY) {}
+
+        /**
+         * Whether a pick or framing step the page launched has not answered yet: whoever hosts it
+         * keeps it up while the launcher is stopped under that step. False by default.
+         */
+        default boolean awaitingResult() {
+            return false;
+        }
     }
 
     /** What the picker asks of the surface. */

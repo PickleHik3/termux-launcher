@@ -89,6 +89,22 @@ public final class EditModeWallpaperPicker {
         return mPage;
     }
 
+    /**
+     * Whether the picker stays up through the launcher's stop: only while a pick or framing step it
+     * launched is out ({@code photoOut}: the photo picker's; {@code videoOut}: a video's framing;
+     * {@code pageAwaiting}: one its page launched), so the answer finds it.
+     */
+    public static boolean staysThroughStop(boolean pickerUp, boolean photoOut, boolean videoOut,
+                                           boolean pageAwaiting) {
+        return pickerUp && (photoOut || videoOut || pageAwaiting);
+    }
+
+    /** Whether a pick or framing step the picker's page launched has not answered yet. */
+    public boolean awaitingResult() {
+        AppearanceSurfaceController.OverviewPage page = mPage;
+        return page != null && page.awaitingResult();
+    }
+
     /** Raises the picker over edit mode. Up already, nothing. */
     public void show() {
         if (isShown()) return;
