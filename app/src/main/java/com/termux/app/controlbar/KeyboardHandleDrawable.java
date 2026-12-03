@@ -36,6 +36,8 @@ public final class KeyboardHandleDrawable extends Drawable {
     private int mInk = 0xFFFFFFFF;
     private int mAccent = 0xFF8AB4F8;
     private boolean mPressed;
+    /** The drawable's own alpha ({@link #setAlpha}), multiplied into each colour drawn. */
+    private int mAlpha = 0xFF;
 
     public KeyboardHandleDrawable(@NonNull Context context) {
         mDensity = context.getResources().getDisplayMetrics().density;
@@ -79,25 +81,25 @@ public final class KeyboardHandleDrawable extends Drawable {
         mPaint.setStyle(Paint.Style.FILL);
         if (mPressed) {
             float glow = GLOW_DP * mDensity;
-            mPaint.setColor(ColorUtils.setAlphaComponent(mAccent, GLOW_ALPHA));
+            mPaint.setColor(scaled(ColorUtils.setAlphaComponent(mAccent, GLOW_ALPHA)));
             canvas.drawRoundRect(left - glow, top - glow, right + glow, bottom + glow, r + glow,
                 r + glow, mPaint);
-            mPaint.setColor(ColorUtils.setAlphaComponent(mAccent, 0xFF));
+            mPaint.setColor(scaled(ColorUtils.setAlphaComponent(mAccent, 0xFF)));
             canvas.drawRoundRect(left, top, right, bottom, r, r, mPaint);
             return;
         }
-        mPaint.setColor(ColorUtils.setAlphaComponent(mInk, GLASS_ALPHA));
+        mPaint.setColor(scaled(ColorUtils.setAlphaComponent(mInk, GLASS_ALPHA)));
         canvas.drawRoundRect(left, top, right, bottom, r, r, mPaint);
         float stroke = Math.max(1f, PhysicalSurface.RIM_DP * mDensity * 0.5f);
         float s2 = stroke / 2f;
         mPaint.setStyle(Paint.Style.STROKE);
         mPaint.setStrokeWidth(stroke);
-        mPaint.setColor(mRim);
+        mPaint.setColor(scaled(mRim));
         canvas.drawRoundRect(left + s2, top + s2, right - s2, bottom - s2, r - s2, r - s2, mPaint);
         // The lit edge along its top half.
         int save = canvas.save();
         canvas.clipRect(left, top, right, cy);
-        mPaint.setColor(mEdge);
+        mPaint.setColor(scaled(mEdge));
         canvas.drawRoundRect(left + s2, top + s2, right - s2, bottom - s2, r - s2, r - s2, mPaint);
         canvas.restoreToCount(save);
         mPaint.setStyle(Paint.Style.FILL);
@@ -105,9 +107,16 @@ public final class KeyboardHandleDrawable extends Drawable {
 
     @Override
     public void setAlpha(int alpha) {
-        if (mPaint.getAlpha() == alpha) return;
-        mPaint.setAlpha(alpha);
+        if (mAlpha == alpha) return;
+        mAlpha = alpha;
         invalidateSelf();
+    }
+
+    /** {@code color} with this drawable's alpha multiplied into its own; no allocation. */
+    private int scaled(int color) {
+        if (mAlpha == 0xFF) return color;
+        int a = (color >>> 24) * mAlpha / 0xFF;
+        return (color & 0x00FFFFFF) | (a << 24);
     }
 
     @Override

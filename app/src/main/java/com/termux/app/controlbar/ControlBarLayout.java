@@ -243,6 +243,15 @@ public final class ControlBarLayout {
         syncKeyboardPeek();
     }
 
+    /**
+     * {@link KeyboardHandle.Listener#applies} flipped: the card follows now, and the bar's floor
+     * and the card's place are laid out again after this frame.
+     */
+    public void keyboardHandleAppliesChanged() {
+        mBar.keyboardHandleAppliesChanged();
+        post();
+    }
+
     /** The handle's layout parameters, for adding it to the host: at the bar's bottom, centred. */
     @NonNull
     public RelativeLayout.LayoutParams handleParams() {

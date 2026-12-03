@@ -344,6 +344,34 @@ public class ControlBarRideViewTest {
         assertEquals(H - MARGIN, barDrawnBottom(), 0.5f);
     }
 
+    /**
+     * Review round 7: a flip of {@code applies()} (Floating, the keyboard off, a hardware or the
+     * phone's keyboard) with the keyboard down, and no ride or layout of its own, drops the card
+     * and the floor band, and brings both back.
+     */
+    @Test public void aFlipOfAppliesFollowsWithoutARideOrALayout() {
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+
+        handleApplies = false;
+        layout.keyboardHandleAppliesChanged();
+        assertEquals("the card goes at once", View.GONE, bar.keyboardPeekView().getVisibility());
+        runPosted();
+        settle();
+        assertEquals("the floor drops its band", H - MARGIN, barDrawnBottom(), 0.5f);
+
+        handleApplies = true;
+        layout.keyboardHandleAppliesChanged();
+        runPosted();
+        settle();
+        assertEquals("the card is back", View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertEquals("the band comes back", H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+    }
+
     @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
         keyboardUp = true;
         layout.sync();

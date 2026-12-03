@@ -3482,7 +3482,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!transientPause) initializeInAppKeyboard(null);
         mDisplayKeys.syncDisplayKeyboardRoute();
         if (mInAppKeyboard != null) {
-            if (!transientPause && !keyboardJustBuilt) mInAppKeyboard.onPreferencesReloaded();
+            if (!transientPause && !keyboardJustBuilt) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
             mInAppKeyboard.onResume();
             if (mInAppKeyboard.isExternalTextInputActive())
                 onSystemImeRequested();
@@ -7657,7 +7657,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             updateAppLauncherBarHeight();
             setTerminalToolbarHeight(true);
             refreshTerminalWindowBar();
-            if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+            if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
             applySuggestionBarSurfaceStyling();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME
                 | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
@@ -8804,6 +8804,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBarLayout != null) mControlBarLayout.post();
         }
         syncKeyboardGrip();
+        // Floating, the keyboard on or off and a hardware keyboard all redress the host.
+        syncKeyboardHandleApplies();
         return changed;
     }
 
@@ -12737,6 +12739,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboardShiftLocked = false;
             mInAppKeyboard.onConfigurationChanged(newConfig);
         }
+        // A hardware keyboard attached or detached.
+        syncKeyboardHandleApplies();
         // Every open surface measured the old orientation's geometry. The palette alone needs a
         // refresh pass afterwards; a sheet's glass is built per show(), so the next one already
         // picks up the new configuration.
@@ -16282,7 +16286,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.keybind.LeaderSetting.follow(this);
         // The launcher keyboard's layout follows keyboard.layout at once.
         mKeyboardLayoutReload = () -> {
-            if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+            if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
         };
         com.termux.app.terminal.inappkeyboard.KeyboardLayoutSetting.follow(this, mKeyboardLayoutReload);
         // Split panes: the controller owns the TerminalViews (one per pane leaf) and inflates
@@ -17330,7 +17334,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPreferences.setInAppKeyboardSplitGapFraction(
                             com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
                         // The keyboard reads its shapes again, as the earlier editor had it.
-                        if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                        if (mInAppKeyboard != null) { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
                         break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
@@ -18464,6 +18468,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setTerminalToolbarHeight();
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
                 | ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+            // A floating keyboard has its own grab: the peek card and the floor band go.
+            syncKeyboardHandleApplies();
         }
 
         @Override public void onFloatingFrameMoved(boolean committed) {
@@ -30310,6 +30316,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void logKeyboardTravelRefused(boolean opening, boolean forMove,
             @NonNull com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why why) {
         if (!MotionLog.enabled) return;
+        // Not a refusal: the keyboard stands there already, the release decides a Home swipe, or a
+        // move already holds the travel. Only a wanted travel that could not run is logged.
+        if (why == com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.ALREADY
+            || why == com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.HOME_GESTURE
+            || why == com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.TAKEN) return;
         // Under the open drawer the keyboard still moves, on the drawer's own frame loop
         // (AppDrawerController's reveal, KeyboardMoveChannel): handed over, not refused.
         String event = why == com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.DRAWER
@@ -41506,6 +41517,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         grip.setShown(shown);
     }
 
+    /** What {@link #keyboardHandleAppliesNow} answered when the peek card and the bar's floor last followed it. */
+    private boolean mKeyboardHandleApplied;
+
+    /**
+     * Follows a flip of {@link #keyboardHandleAppliesNow} (Floating, the keyboard on or off, a
+     * hardware keyboard, the phone's keyboard): the peek card, the grip and the bar's floor band
+     * change with it, not only with the next ride or layout. Nothing happens when it did not flip.
+     */
+    private void syncKeyboardHandleApplies() {
+        boolean now = keyboardHandleAppliesNow();
+        if (now == mKeyboardHandleApplied) return;
+        mKeyboardHandleApplied = now;
+        if (mControlBarLayout != null) mControlBarLayout.keyboardHandleAppliesChanged();
+        else syncKeyboardGrip();
+    }
+
     /**
      * The room the keyboard's glass keeps above its keys for the handle, in px, or
      * {@code innerTopPx} where no handle can stand: under Terl's control bar, docked.
@@ -43544,6 +43571,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void onImeVisibilityChanged(boolean visible) {
         // Typing folds the control bar to one row (#427).
         if (mControlBarLayout != null) mControlBarLayout.post();
+        // The phone's keyboard stands in the launcher keyboard's place: no handle for it.
+        syncKeyboardHandleApplies();
         if (!visible && !mAzGesture.isActive()) {
             mSuggestionBarInteractionActive = false;
             if (mSuggestionBarView != null) {
@@ -43915,7 +43944,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
         initializeInAppKeyboard(null);
         if (mInAppKeyboard != null)
-            mInAppKeyboard.onPreferencesReloaded();
+            { mInAppKeyboard.onPreferencesReloaded(); syncKeyboardHandleApplies(); }
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onReloadActivityStyling();
         if (mTermuxTerminalViewClient != null)

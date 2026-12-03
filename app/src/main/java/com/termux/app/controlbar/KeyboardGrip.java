@@ -33,6 +33,10 @@ public final class KeyboardGrip implements View.OnTouchListener {
     /** The host's clip while its top is cut ({@link #cutGlassTop}); reused, setClipBounds copies it. */
     @NonNull private final Rect mCut = new Rect();
     private int mCutPx;
+    /** Re-places the handle when the host's size changes; one instance, so detaching can remove it. */
+    private final View.OnLayoutChangeListener mLayoutListener = (v, l, t, r, b, ol, ot, or, ob) -> {
+        if (r - l != or - ol || b - t != ob - ot) place();
+    };
 
     public KeyboardGrip(@NonNull Context context, @NonNull KeyboardHandle.Listener listener) {
         mListener = listener;
@@ -49,12 +53,11 @@ public final class KeyboardGrip implements View.OnTouchListener {
     /** Puts the handle on {@code host}, the keyboard's glass; once. */
     public void attach(@NonNull View host) {
         if (mHost == host) return;
+        detach();
         mHost = host;
         host.getOverlay().add(mHandle);
         host.setOnTouchListener(this);
-        host.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) place();
-        });
+        host.addOnLayoutChangeListener(mLayoutListener);
         host.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull View view, @NonNull AccessibilityNodeInfo info) {
@@ -74,6 +77,19 @@ public final class KeyboardGrip implements View.OnTouchListener {
             }
         });
         place();
+    }
+
+    /** Takes the handle off the host it stands on: overlay, listeners, delegate and clip. */
+    private void detach() {
+        View host = mHost;
+        if (host == null) return;
+        host.getOverlay().remove(mHandle);
+        host.setOnTouchListener(null);
+        host.removeOnLayoutChangeListener(mLayoutListener);
+        host.setAccessibilityDelegate(null);
+        if (mCutPx != 0) host.setClipBounds(null);
+        mCutPx = 0;
+        mHost = null;
     }
 
     /** Shows the handle ({@code shown}) or takes it away; redraws only on a change. */

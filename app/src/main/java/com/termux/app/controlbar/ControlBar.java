@@ -517,6 +517,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mPeekRides = true;
     /** Whether the card wears its glass now (its glass service entry held). */
     private boolean mPeekGlassWorn;
+    /** The card's size its glass was cut for: a new size cuts it again, the same size does not. */
+    private int mPeekWornWidth;
+    private int mPeekWornHeight;
     /** The keyboard's glass top the card stands for while it owns the strip, px ({@link KeyboardHandle#glassCutPx}). */
     private int mPeekGlassCutPx;
     /** The handle in the keyboard's own glass, paired with the card: one press, one cut. */
@@ -580,11 +583,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         // The card wears the keyboard's glass as soon as it has a size.
         mKeyboardPeek.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
+            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
         });
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
+            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyleSized);
         });
         // A touch on the raised bar keeps it up another idle time; the bar still takes it.
         mView.setOnTouchListener((v, event) -> {
@@ -593,7 +596,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         });
         mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             // A new size needs glass cut for it; posted, never from inside the layout pass.
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::restyle);
+            if (r - l != or - ol || b - t != ob - ot) v.post(this::restyleSized);
             // An open folder popup follows its tile to where the bar is laid out now.
             if ((t != ot || b != ob || l != ol || r != or) && mFolderAnchor != null) {
                 v.post(this::followFolder);
@@ -699,11 +702,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // Not sized yet: its first layout dresses it (restyle).
             if (mKeyboardPeek.getWidth() <= 0 || mKeyboardPeek.getHeight() <= 0) return;
             mPeekGlassWorn = true;
+            mPeekWornWidth = mKeyboardPeek.getWidth();
+            mPeekWornHeight = mKeyboardPeek.getHeight();
             mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
         } else {
             mPeekGlassWorn = false;
             mHost.keyboardHandle().letGlassGo(mKeyboardPeek);
         }
+    }
+
+    /**
+     * {@link KeyboardHandle.Listener#applies} flipped (Floating, the keyboard on or off, a
+     * hardware or the phone's keyboard): the card and the keyboard's grip follow at once.
+     */
+    public void keyboardHandleAppliesChanged() {
+        syncPeek();
+        mHost.keyboardHandle().shownChanged();
     }
 
     /** The keyboard's glass top cut under the card while it owns the strip; none where no handle stands. */
@@ -1246,8 +1260,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setTint(tint);
     }
 
+    /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
+    private void restyleSized() {
+        restyle(false);
+    }
+
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
     public void restyle() {
+        restyle(true);
+    }
+
+    private void restyle(boolean lookChanged) {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
@@ -1267,8 +1290,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
             if (keyboardHandleShown() && mPeekRides) {
-                mPeekGlassWorn = true;
-                mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
+                // Worn already and the look the same (a size change alone): nothing to dress.
+                int w = mKeyboardPeek.getWidth();
+                int h = mKeyboardPeek.getHeight();
+                if (!mPeekGlassWorn || lookChanged || w != mPeekWornWidth || h != mPeekWornHeight) {
+                    mPeekGlassWorn = true;
+                    mPeekWornWidth = w;
+                    mPeekWornHeight = h;
+                    mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
+                }
             } else {
                 syncPeekGlass(false);
             }
