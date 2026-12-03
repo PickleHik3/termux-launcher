@@ -2277,9 +2277,17 @@ public final class SuggestionBarView extends GridLayout
     }
 
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
+        showAppMenuFor(anchor, entry, true);
+    }
+
+    /**
+     * As {@link #showAppMenuFor(View, LauncherAppEntry)}; {@code pinned} false is an app the bar
+     * shows without a pin (its Most-used page), whose card offers Pin, not Remove from dock.
+     */
+    public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry, boolean pinned) {
         dismissShortcutsPopup();
         AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
-        menu.fromBar = true;
+        menu.fromBar = pinned;
         showAppContextPopup(menu);
     }
 
