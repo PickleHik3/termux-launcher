@@ -16642,6 +16642,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.beginHeightAdjustment();
     }
 
+    /** The Dock editor (ADR 0051); null until first opened. */
+    @Nullable private com.termux.app.controlbar.dock.editor.DockEditorController mDockEditor;
+
+    /**
+     * Opens the Dock editor over the live Dock, on the layout of the window in front in its
+     * keyboard state. The stage is {@code TemporaryEmptyDockStage} until the control bar
+     * implements {@code DockEditorStage}: then pass the bar's stage here.
+     */
+    void openDockEditor() {
+        if (mDockEditor != null && mDockEditor.isOpen()) return;
+        mDockEditor = new com.termux.app.controlbar.dock.editor.DockEditorController(
+            new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(this,
+                new com.termux.app.controlbar.dock.editor.TemporaryEmptyDockStage(),
+                () -> {
+                    com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+                    if (desktop == null || desktop.front().isHome())
+                        return com.termux.app.controlbar.dock.DockLayoutKind.HOME;
+                    long focused = desktop.frontFocusedWindowId();
+                    com.termux.app.tiling.WindowKind kind = null;
+                    for (com.termux.app.tiling.TilingWindow window : desktop.frontWindows()) {
+                        if (window.id() == focused) kind = window.kind();
+                    }
+                    if (kind == null && !desktop.frontWindows().isEmpty()) kind = desktop.frontWindows().get(0).kind();
+                    return com.termux.app.controlbar.dock.DockLayoutKind.of(false,
+                        kind == com.termux.app.tiling.WindowKind.LINUX_APP
+                            || kind == com.termux.app.tiling.WindowKind.DISPLAY);
+                },
+                () -> mControlBar != null && mControlBar.typing(),
+                this::onSystemImeRequested));
+        mDockEditor.open();
+    }
+
     /**
      * Opens the extra-keys editor page in Settings. Saving there rewrites the properties and asks
      * for a styling reload, which rebuilds every toolbar page when this activity resumes.
@@ -24172,6 +24204,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 View view = palette == null ? null : palette.exitView();
                 if (view != null) out.add(view);
             }
+        });
+        // The Dock editor stands over edit mode (it opens from there): Back closes its card or
+        // sheet, then its selection, then the editor; every step is saved already. Stopping
+        // closes it, which gives the Dock its own layout and touch back.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                return mDockEditor != null && mDockEditor.onBack();
+            }
+            @Override public boolean isOpen() {
+                return mDockEditor != null && mDockEditor.isOpen();
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mDockEditor != null) mDockEditor.close();
+            }
+            // The editor leaves at once: nothing of it moves with an exit.
+            @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: EDIT_MODE
         // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay.
