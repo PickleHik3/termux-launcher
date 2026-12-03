@@ -144,6 +144,7 @@ public class KeyboardOwnerTest {
             {Event.FIELD_FOCUSED, Event.FIELD_LEFT, Raiser.FIELD},
             {Event.ENTRY_OPENED, Event.ENTRY_CLOSED, Raiser.ENTRY},
             {Event.DRAWER_SEARCH_OPENED, Event.DRAWER_SEARCH_ENDED, Raiser.DRAWER_SEARCH},
+            {Event.MOUSE_MODE_RAISED, Event.MOUSE_MODE_ENDED, Raiser.MOUSE_MODE},
         };
         for (Object[] row : table) {
             Board b = new Board();
@@ -346,6 +347,20 @@ public class KeyboardOwnerTest {
         Board yours = raisedByYou();
         yours.hide(HideReason.HARDWARE_KEYBOARD);
         assertEquals("never written down for a hardware keyboard", Memory.UP, yours.owner.memory());
+    }
+
+    /** Review dbeb8 #5: Home arriving over a hardware park makes it away for Home. */
+    @Test public void homeArrivingOverAHardwareParkMakesItAwayForHome() {
+        Board b = raisedByYou();
+        b.hide(HideReason.HARDWARE_KEYBOARD);
+        assertEquals(Do.NOTHING, b.on(Event.HOME_ARRIVED));
+        assertEquals(Away.HOME, b.owner.away());
+        assertEquals(Memory.UP_AWAY_HOME, b.owner.memory());
+        assertEquals("unplugged on Home: stays down", Do.NOTHING, b.on(Event.HARDWARE_KEYBOARD_GONE));
+        assertFalse(b.up());
+        assertEquals("the Workspace's return brings it back", Do.SHOW, b.on(Event.HOME_LEFT));
+        assertTrue(b.up());
+        assertEquals(Raiser.USER, b.owner.owner());
     }
 
     @Test public void theSettingOffIsAnEndNotAPark() {
@@ -674,9 +689,17 @@ public class KeyboardOwnerTest {
             case PULL_UP:
                 assertEquals("a claim, " + at, Raiser.USER, o.owner());
                 return;
+            case HOME_ARRIVED:
+                if (away == Away.HARDWARE) {
+                    assertEquals("a hardware park becomes Home's, " + at, owner, o.owner());
+                    assertEquals(at, Away.HOME, o.away());
+                    return;
+                }
+                break;
             case FIELD_LEFT:
             case ENTRY_CLOSED:
             case DRAWER_SEARCH_ENDED:
+            case MOUSE_MODE_ENDED:
                 if (owner != null && owner == raiserEnding(event)) {
                     assertNull("its raiser ended while parked, " + at, o.owner());
                     assertEquals(at, Away.NONE, o.away());
@@ -694,6 +717,7 @@ public class KeyboardOwnerTest {
         switch (event) {
             case FIELD_LEFT: return Raiser.FIELD;
             case ENTRY_CLOSED: return Raiser.ENTRY;
+            case MOUSE_MODE_ENDED: return Raiser.MOUSE_MODE;
             default: return Raiser.DRAWER_SEARCH;
         }
     }

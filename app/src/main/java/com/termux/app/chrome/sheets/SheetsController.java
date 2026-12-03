@@ -437,16 +437,18 @@ public final class SheetsController {
         boolean raised = mDrawerRaisedKeyboard;
         mDrawerRaisedKeyboard = false;
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (!com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
-                mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
-            return;
         com.termux.app.x11.DisplayFrameContentPolicy frameContent = mHost.frameContent();
         if (mHost.isDisplayTouchpadFrame() && frameContent.isKeyboardContent()) {
-            mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
+            // The Display frame's keyboard has no owner: lowered only while it is still up.
+            if (com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
+                    mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
+                mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
         } else if (keyboard != null) {
             mDrawerKeyboardChanging = true;
             try {
-                // Whoever raised it lowers it: only what the search raised and nobody claimed.
+                // Whoever raised it lowers it: only what the search raised and nobody claimed. The
+                // end reaches the owner even when the list's scroll parked the keyboard, so the
+                // owner forgets that park and the drawer's close brings nothing back.
                 keyboard.onOwnerEvent(
                     com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SEARCH_ENDED,
                     TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH, TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);

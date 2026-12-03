@@ -35,7 +35,8 @@ public final class TerlKeyboardRest {
     /**
      * Whether Home committed in front puts the keyboard down: the tiling desktop's place in front
      * became Home ({@code wasHome} false, {@code home} true; a drag toward Home that is let go back
-     * commits nothing, so the Workspace keeps its keyboard), the keyboard is up, and Home does not
+     * commits nothing, so the Workspace keeps its keyboard), the keyboard is up (or parked for a
+     * hardware keyboard, which Home's arrival makes away for Home instead), and Home does not
      * ask for it ({@code homeWantsKeyboard}: always on, or the page left with it up).
      */
     public static boolean downOnHomeCommitted(boolean wasHome, boolean home, boolean keyboardUp,

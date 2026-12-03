@@ -1658,6 +1658,225 @@ public class TermuxInAppKeyboardTest {
         assertEquals("the keyboard key's is yours", KeyboardOwner.Raiser.USER, mController.owner().owner());
     }
 
+    // ---- Round 8: previews and a hand on the handle commit nothing until they land ------------
+
+    /** A mover that takes nothing (every show and hide at once) and reports a hand as the test sets it. */
+    private static final class HandMover implements TermuxInAppKeyboard.Mover {
+        boolean held;
+
+        @Override public boolean move(boolean show, @NonNull Enum<?> reason) { return false; }
+        @Override public boolean moving() { return held; }
+        @Override public boolean opening() { return true; }
+        @Override public boolean held() { return held; }
+    }
+
+    /** Review dbeb8 #2: a pull-up's preview, recreated before the drag lands, starts down. */
+    @Test
+    public void aPreviewIsNotCommittedToTheBundleOrTheStore() throws Exception {
+        MemoryStore store = createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+
+        mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        assertTrue("the preview is drawn", mController.isVisible());
+        assertTrue(mController.isShownForTravel());
+        assertFalse("the owner never heard of it", mController.owner().up());
+        assertNull(mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+        Bundle state = new Bundle();
+        mController.onSaveInstanceState(state);
+
+        assertFalse("recreated mid-drag: down", recreated(store, state).isVisible());
+        assertFalse("restarted mid-drag: down", recreated(store, null).isVisible());
+    }
+
+    /** Review dbeb8 #2: the preview's landing commits it; a preview that came back commits nothing. */
+    @Test
+    public void aPreviewIsCommittedOnlyByItsLanding() {
+        MemoryStore store = createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+
+        mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        assertFalse(mController.isVisible());
+        assertNull(mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+
+        mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mController.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        assertFalse(mController.isShownForTravel());
+        assertTrue(mController.owner().up());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.UP, store.held);
+    }
+
+    /** Review dbeb8 #2: a preview over a keyboard away for Home leaves the park as it was. */
+    @Test
+    public void aPreviewThatCameBackLeavesAParkAsItWas() {
+        MemoryStore store = createdWithStore();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        assertEquals(KeyboardOwner.Memory.UP_AWAY_HOME, store.held);
+    }
+
+    /** Review dbeb8 #4: under a hand, a field's end is refused, not deferred; the landing decides. */
+    @Test
+    public void aFieldsEndUnderTheHandIsRefusedAndTheLandingDecides() {
+        MemoryStore store = createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        HandMover mover = new HandMover();
+        mController.setMover(mover);
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        assertEquals(KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+
+        mover.held = true;
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, USER_EVENT);
+        assertTrue("refused: still up", mController.isVisible());
+        assertTrue("and the owner says so", mController.owner().up());
+        assertEquals(KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+        mController.show(TermuxInAppKeyboard.ShowReason.FOCUS);
+        mController.hide(TermuxInAppKeyboard.HideReason.HARDWARE_KEYBOARD);
+        assertTrue(mController.isVisible());
+        assertEquals(KeyboardOwner.Away.NONE, mController.owner().away());
+
+        // Let go back up (TermuxActivity#finishKeyboardMove): you holding it up claims it.
+        mover.held = false;
+        mController.onOwnerEvent(KeyboardOwner.Event.PULL_UP,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertTrue(mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.UP, store.held);
+    }
+
+    /** Review dbeb8 #4: a field focusing under a hand that lets go down leaves it down, nobody's. */
+    @Test
+    public void aFieldsFocusUnderTheHandIsRefusedAndALandingDownStandsDown() {
+        MemoryStore store = createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        HandMover mover = new HandMover();
+        mController.setMover(mover);
+        mover.held = true;
+        mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        assertNull("refused: nothing recorded", mController.owner().owner());
+        assertFalse(mController.owner().up());
+
+        mover.held = false;
+        mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        assertFalse(mController.isVisible());
+        assertNull(mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+    }
+
+    /** The feature switched off goes through a hand on the handle. */
+    @Test
+    public void theFeatureSwitchedOffGoesThroughAHand() {
+        createdWithStore();
+        HandMover mover = new HandMover();
+        mController.setMover(mover);
+        mover.held = true;
+        mController.hide(TermuxInAppKeyboard.HideReason.PREFERENCE_DISABLED);
+        assertFalse(mController.isVisible());
+    }
+
+    /**
+     * The property at the keyboard: random events, previews that land or come back, and hands on
+     * the handle that let go either way. Outside a preview the owner says what the screen shows,
+     * the store holds what the owner remembers, and the owner's invariants hold; a preview and a
+     * hand change neither the owner's up nor the store until they land.
+     */
+    @Test
+    public void randomEventsPreviewsAndHandsKeepOwnerScreenAndStoreAgreeing() {
+        MemoryStore store = createdWithStore();
+        HandMover mover = new HandMover();
+        mController.setMover(mover);
+        KeyboardOwner.Event[] events = KeyboardOwner.Event.values();
+        java.util.Random random = new java.util.Random(8);
+        for (int step = 0; step < 1500; step++) {
+            String at = "step " + step;
+            int kind = random.nextInt(10);
+            if (kind < 6) {
+                KeyboardOwner.Event event = events[random.nextInt(events.length)];
+                at += " " + event;
+                mController.onOwnerEvent(event, showReasonFor(event), hideReasonFor(event));
+            } else if (kind < 8) {
+                if (mController.isVisible()) continue;
+                boolean ownerUp = mController.owner().up();
+                KeyboardOwner.Raiser owner = mController.owner().owner();
+                KeyboardOwner.Away away = mController.owner().away();
+                KeyboardOwner.Memory memory = store.held;
+                mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                at += " preview";
+                assertEquals("a preview commits nothing, " + at, ownerUp, mController.owner().up());
+                assertEquals(at, owner, mController.owner().owner());
+                assertEquals(at, away, mController.owner().away());
+                assertEquals(at, memory, store.held);
+                if (random.nextBoolean()) {
+                    at += " landed";
+                    mController.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                } else {
+                    at += " came back";
+                    mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+                }
+            } else {
+                // A hand on the handle: events under it are refused; it lets go up or down.
+                boolean fromOpen = mController.isVisible();
+                if (!fromOpen) mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                boolean visible = mController.isVisible();
+                boolean ownerUp = mController.owner().up();
+                mover.held = true;
+                for (int i = random.nextInt(4); i > 0; i--) {
+                    KeyboardOwner.Event event = events[random.nextInt(events.length)];
+                    at += " held " + event;
+                    mController.onOwnerEvent(event, showReasonFor(event), hideReasonFor(event));
+                    assertEquals("a hand keeps the screen, " + at, visible, mController.isVisible());
+                    assertEquals("and the owner's up, " + at, ownerUp, mController.owner().up());
+                }
+                mover.held = false;
+                boolean open = random.nextBoolean();
+                at += " let go " + (fromOpen ? "from up " : "from down ") + (open ? "up" : "down");
+                if (open != fromOpen) {
+                    if (open) mController.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                    else mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+                } else if (open) {
+                    mController.onOwnerEvent(KeyboardOwner.Event.PULL_UP,
+                        TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+                        TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+                } else {
+                    mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+                }
+            }
+            assertFalse("landed, " + at, mController.isShownForTravel());
+            assertEquals("the owner says what the screen shows, " + at,
+                mController.isVisible(), mController.owner().up());
+            assertEquals("the store holds what the owner remembers, " + at,
+                mController.owner().memory(), store.held);
+            KeyboardOwnerTest.invariant(mController.owner(), at);
+        }
+    }
+
+    private static TermuxInAppKeyboard.ShowReason showReasonFor(KeyboardOwner.Event event) {
+        switch (event) {
+            case TERMINAL_TAP: return TermuxInAppKeyboard.ShowReason.TERMINAL_TAP;
+            case FIELD_FOCUSED: return TermuxInAppKeyboard.ShowReason.FOCUS;
+            case ENTRY_OPENED: return TermuxInAppKeyboard.ShowReason.TEXT_ENTRY;
+            case DRAWER_SEARCH_OPENED: return TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH;
+            case PULL_UP:
+            case MOUSE_MODE_RAISED: return TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION;
+            default: return RETURN;
+        }
+    }
+
+    private static TermuxInAppKeyboard.HideReason hideReasonFor(KeyboardOwner.Event event) {
+        return event == KeyboardOwner.Event.PUT_AWAY ? TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION
+            : event == KeyboardOwner.Event.ENTRY_CLOSED ? TermuxInAppKeyboard.HideReason.TOOL : USER_EVENT;
+    }
+
     private TermuxInAppKeyboard newController() throws Exception {
         mLayoutFile = new File(temporaryFolder.newFolder(), "layout.xml");
         return new TermuxInAppKeyboard(mHost, mPreferences, new DirectExecutorService(),

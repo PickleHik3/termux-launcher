@@ -140,6 +140,15 @@ public final class TermuxInAppKeyboard {
         default boolean opening() {
             return false;
         }
+
+        /**
+         * Whether a person's hand holds the move: the handle's drag, from the finger's claim until
+         * its settle lands. A show or hide asked meanwhile is refused (the owner records nothing),
+         * and the landing, the person's own show or hide, decides.
+         */
+        default boolean held() {
+            return false;
+        }
     }
 
     @Nullable private Mover mMover;
@@ -719,16 +728,15 @@ public final class TermuxInAppKeyboard {
 
     /*
      * The show the mover took and has not landed yet (its reason, raiser and claim). The move's
-     * pre-roll (showForTravel inside Mover#move) and its landing (show again with the same reason)
-     * name this show's raiser, not their own reason's: a field's keyboard is the field's from the
-     * first frame of its rise to its landing. Cleared by the landing and by any hide.
+     * landing (show again with the same reason, later or inside Mover#move) names this show's
+     * raiser, not its own reason's: a field's keyboard is the field's from its ask to its landing
+     * (the pre-roll between is a preview the owner never hears of). Cleared by the landing and by
+     * any hide.
      */
     private boolean mMoveShowPending;
     @Nullable private ShowReason mMoveShowReason;
     @Nullable private KeyboardOwner.Raiser mMoveShowRaiser;
     private boolean mMoveShowClaims;
-    /** True while a show is asking the mover: a pre-roll then belongs to that show. */
-    private boolean mAskingMoverToShow;
 
     private void forgetMoveShow() {
         mMoveShowPending = false;
@@ -757,8 +765,10 @@ public final class TermuxInAppKeyboard {
         Objects.requireNonNull(reason, "reason");
         // Switched off, nothing raises it — not a tap, not a focus signal, not a key that meant
         // to. Whoever turns it back on goes through setTurnedOff first. The height editor is the
-        // one exception: it has to show the rows it is resizing.
-        if (mPreferences.isKeyboardTurnedOff() && reason != ShowReason.HEIGHT_ADJUSTMENT) {
+        // one exception: it has to show the rows it is resizing. Under a hand on the handle,
+        // nothing either (not even a hardware park): the drag's landing decides.
+        if ((mPreferences.isKeyboardTurnedOff() || isHeldByHand(false))
+                && reason != ShowReason.HEIGHT_ADJUSTMENT) {
             confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
@@ -768,24 +778,16 @@ public final class TermuxInAppKeyboard {
         }
         boolean claims = claimsFor(raiser, reason);
         if (mMover != null && (!isVisible() || mMover.moving())) {
-            // Recorded before the mover runs: its pre-roll, and a landing inside move(), read it.
+            // Recorded before the mover runs: a landing inside move() reads it.
             boolean wasPending = mMoveShowPending;
             ShowReason wasReason = mMoveShowReason;
             KeyboardOwner.Raiser wasRaiser = mMoveShowRaiser;
             boolean wasClaims = mMoveShowClaims;
-            boolean wasAsking = mAskingMoverToShow;
             mMoveShowPending = true;
             mMoveShowReason = reason;
             mMoveShowRaiser = raiser;
             mMoveShowClaims = claims;
-            mAskingMoverToShow = true;
-            boolean taken;
-            try {
-                taken = mMover.move(true, reason);
-            } finally {
-                mAskingMoverToShow = wasAsking;
-            }
-            if (taken) {
+            if (mMover.move(true, reason)) {
                 confirmShow(raiser, claims, KeyboardOwner.Outcome.DEFERRED);
                 return;
             }
@@ -832,6 +834,21 @@ public final class TermuxInAppKeyboard {
     }
 
     /**
+     * Whether a person's hand holds the keyboard's move ({@link Mover#held}), so a show or hide
+     * asked now is refused, not deferred: the drag would throw it away, and its landing is the
+     * person's own show or hide. {@code exempt}: the height editor's show and the feature switched
+     * off go through whatever holds it.
+     */
+    private boolean isHeldByHand(boolean exempt) {
+        return !exempt && mMover != null && mMover.held();
+    }
+
+    /** Whether the keyboard is up only as a travel's preview, which the owner has not been told of. */
+    public boolean isShownForTravel() {
+        return mVisible && mShownForTravel;
+    }
+
+    /**
      * Whether a {@link #show} only repeats the {@link #showForTravel} that raised the keyboard:
      * it is up for travel, its container is on screen and no outside field has taken the keys.
      */
@@ -851,21 +868,12 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed)
             return;
         Objects.requireNonNull(reason, "reason");
-        KeyboardOwner.Raiser raiser = KeyboardOwner.raiserFor(reason);
-        boolean claims = claimsFor(raiser, reason);
-        if (mAskingMoverToShow && mMoveShowPending) {
-            // A move's pre-roll: the keyboard rises for the show that asked the mover, as its raiser's.
-            raiser = mMoveShowRaiser;
-            claims = mMoveShowClaims;
-        }
-        if (mPreferences.isKeyboardTurnedOff()) {
-            confirmShow(raiser, claims, KeyboardOwner.Outcome.REFUSED);
+        // A preview, not a destination: the owner is told nothing, so neither the instance state
+        // nor the restart store changes. What lands confirms it: the show the travel stood in for
+        // (the move's landing, the place's own show at the wall's settle), or the hide that takes
+        // a preview that came back away again.
+        if (mPreferences.isKeyboardTurnedOff() || !mayShowBesideHardwareKeyboard(reason))
             return;
-        }
-        if (!mayShowBesideHardwareKeyboard(reason)) {
-            confirmShow(raiser, claims, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
-            return;
-        }
         Trace.beginSection("Keyboard.showForTravel");
         try {
             boolean wasVisible = mVisible;
@@ -873,7 +881,6 @@ public final class TermuxInAppKeyboard {
             mVisible = true;
             if (!wasVisible) mShownForTravel = true;
             showInternal();
-            confirmShow(raiser, claims, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
         } finally {
             Trace.endSection();
@@ -896,6 +903,10 @@ public final class TermuxInAppKeyboard {
         // The height editor holds the keyboard up; only the feature switched off takes it down.
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED) {
             confirmHide(reason, KeyboardOwner.Outcome.SKIPPED);
+            return;
+        }
+        if (isHeldByHand(reason == HideReason.PREFERENCE_DISABLED)) {
+            confirmHide(reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
         if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {

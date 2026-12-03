@@ -16536,6 +16536,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean opening() {
                 return mKeyboardMove.opening();
             }
+            @Override public boolean held() {
+                return mKeyboardMoving && mKeyboardMoveByHand;
+            }
         });
         // Under the Terl switch the keyboard's glass tint is Terl's Tint colour.
         mInAppKeyboard.setTintHue(stored -> terlKeyboardLook().tintHue(stored));
@@ -28746,7 +28749,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mInAppKeyboard == null) return;
         boolean wanted = restWantsKeyboard(page);
-        if (mInAppKeyboard.isHeadingUp() == wanted) return;
+        // A keyboard the slide pre-rolled is only a preview: the place wanting it confirms it here,
+        // as the show the travel stood in for (it lands without redoing the travel's work).
+        if (mInAppKeyboard.isHeadingUp() == wanted && !(wanted && mInAppKeyboard.isShownForTravel())) return;
         if (wanted) {
             mInAppKeyboard.show(page == com.termux.app.page.PageKind.TERMINAL
                 ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TERMINAL_TAP
@@ -30790,6 +30795,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the keyboard's move owns the swipe travel, and whether a finger on the pill drives it. */
     private boolean mKeyboardMoving;
     private boolean mKeyboardMoveDragging;
+    /**
+     * Whether the running move is the handle's drag, from the finger's claim until it lands: the
+     * keyboard refuses every other show or hide meanwhile (Mover#held), and the landing is the
+     * person's own show or hide.
+     */
+    private boolean mKeyboardMoveByHand;
     /** The keyboard's height the move travels over, px. */
     private int mKeyboardMoveTravelPx;
 
@@ -30842,7 +30853,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return false;
         }
         if (mKeyboardMoving) {
-            if (mKeyboardMoveDragging) return true;
+            // Under the handle's hand the keyboard refuses every ask itself (Mover#held); one that
+            // gets here (the feature switched off) happens at once rather than be swallowed.
+            if (mKeyboardMoveByHand) return false;
             mKeyboardMoveReason = reason;
             if (mKeyboardMove.opening() != show) settleKeyboardMove(show);
             return true;
@@ -30880,6 +30893,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (travelPx <= 0) return false;
         mKeyboardMoving = true;
         mKeyboardMoveDragging = false;
+        mKeyboardMoveByHand = false;
         mKeyboardMoveTravelPx = travelPx;
         // A Workspace's windows give way; Home's page has none, and the Workspace behind it stays.
         mKeyboardMoveWindows = mTilingDesktop != null
@@ -30957,8 +30971,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void finishKeyboardMove(boolean open) {
         if (!mKeyboardMoving) return;
         stopKeyboardMoveTicker();
+        // The handle's drag let go (not one something else landed under the finger): where it
+        // settles is the person's choice.
+        boolean handLetGo = mKeyboardMoveByHand && !mKeyboardMoveDragging;
+        boolean fromOpen = mKeyboardSwipeFromOpen;
         mKeyboardMoving = false;
         mKeyboardMoveDragging = false;
+        mKeyboardMoveByHand = false;
         mKeyboardMove.set(open ? 1f : 0f);
         boolean inside = mKeyboardLanding.enter();
         try {
@@ -30966,6 +30985,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } finally {
             mKeyboardLanding.exit(inside);
             mKeyboardMoveReason = null;
+        }
+        // A drag let go back up is you holding the keyboard up: a claim, as a pull-up is, so what
+        // was asked under the finger (refused then) no longer lowers it. One that changed sides
+        // landed above as the handle's own show or hide.
+        if (handLetGo && open && fromOpen && mInAppKeyboard != null) {
+            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PULL_UP,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         }
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove();
         mKeyboardMoveWindows = false;
@@ -30980,6 +31007,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!beginKeyboardMove(opening)) return 0;
         if (MotionLog.enabled) logKeyboardDragBegin("handle", opening, mKeyboardMoveTravelPx);
         mKeyboardMoveDragging = true;
+        mKeyboardMoveByHand = true;
         mKeyboardMoveReason = opening
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
             : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
@@ -37055,8 +37083,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
     @Nullable private com.termux.app.assistant.AssistantFieldKeys mQuickReplyKeys;
     @Nullable private Runnable mQuickReplySend;
-    /** Whether the quick reply raised the in-app keyboard, which then goes down with it. */
-    private boolean mQuickReplyRaisedKeyboard;
 
     @NonNull
     private com.termux.app.assistant.AssistantFieldKeys quickReplyKeys() {
@@ -37112,9 +37138,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 KeyboardUtils.showSoftKeyboard(TermuxActivity.this, field);
                 return;
             }
-            mQuickReplyRaisedKeyboard = !mInAppKeyboard.isVisible();
             restoreInAppKeyboardTypingClaim();
-            if (mQuickReplyRaisedKeyboard) ensureInAppTypingKeyboard();
+            // The reply is an entry: it raises the keyboard as its own (KeyboardOwner.Raiser.ENTRY),
+            // and only what it raised goes with it.
+            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_OPENED,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
         }
         @Override public void releaseKeys() {
             mQuickReplySend = null;
@@ -37124,10 +37153,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             restoreInAppKeyboardTypingClaim();
-            if (mQuickReplyRaisedKeyboard && mInAppKeyboard.isVisible()) {
-                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-            }
-            mQuickReplyRaisedKeyboard = false;
+            // Whoever raised it lowers it: a keyboard you claimed meanwhile stays, and one a
+            // hardware keyboard kept down for the reply is forgotten with it.
+            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
         }
         @Override public boolean onKeyboard(float rawX, float rawY) {
             return isPointOnInAppKeyboard(rawX, rawY);
@@ -42045,7 +42075,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean home = front.isHome();
         mFrontCommittedHome = home;
         if (mInAppKeyboard == null) return;
-        boolean up = mInAppKeyboard.isVisible();
+        // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
+        // so unplugging on Home brings nothing back until the Workspace returns.
+        boolean up = mInAppKeyboard.isVisible() || mInAppKeyboard.owner().away()
+            == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE;
         if (com.termux.app.controlbar.TerlKeyboardRest.downOnHomeCommitted(was, home, up,
                 up && !was && home && restWantsKeyboard(com.termux.app.page.PageKind.HOME))) {
             mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,

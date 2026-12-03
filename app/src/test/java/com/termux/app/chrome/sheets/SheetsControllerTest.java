@@ -188,6 +188,31 @@ public class SheetsControllerTest {
         }
     }
 
+    /** Review dbeb8 #1: search raises, a scroll parks it, the close: it stays down, nobody's. */
+    @Test
+    public void searchKeyboardTheListScrolledAwayStaysDownWhenTheDrawerCloses() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            assertFalse(keyboard.isVisible());
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.DRAWER_SEARCH, keyboard.owner().owner());
+            event(keyboard, KeyboardOwner.Event.DRAWER_SCROLLED);
+            assertFalse(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Away.DRAWER, keyboard.owner().away());
+
+            // The drawer closes: its search's end, then the scroll's park handed back.
+            mSheets.lowerDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.DRAWER_CLOSED);
+            assertFalse("the search is gone: nothing brings it back", keyboard.isVisible());
+            assertNull(keyboard.owner().owner());
+            assertEquals(KeyboardOwner.Away.NONE, keyboard.owner().away());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
     /** Review 8c37 #5: the same, claimed by a terminal tap meanwhile: the close leaves it. */
     @Test
     public void searchRaisingASwitchedOffKeyboardYouClaimedLeavesItUpWithTheDrawerClosed() {
