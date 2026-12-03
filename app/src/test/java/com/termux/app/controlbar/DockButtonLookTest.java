@@ -18,16 +18,35 @@ public class DockButtonLookTest {
         return DockButton.of(DockAct.key(name));
     }
 
+    /** The design boards' legends: title case words, arrows as arrows, no icon for a word. */
     @Test
-    public void keysReadTheirExtraKeysDisplayNames() {
+    public void keysReadAsWords() {
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.ARROW_LEFT), DockButtonLook.legend(key("left")));
-        assertEquals("ESC", DockButtonLook.legend(key("esc")));
+        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.ARROW_UP), DockButtonLook.legend(key("up")));
+        assertEquals("Esc", DockButtonLook.legend(key("esc")));
         // An alias resolves first.
-        assertEquals("ESC", DockButtonLook.legend(key("escape")));
-        assertEquals("PGUP", DockButtonLook.legend(key("pgup")));
+        assertEquals("Esc", DockButtonLook.legend(key("escape")));
+        assertEquals("Tab", DockButtonLook.legend(key("tab")));
+        assertEquals("Enter", DockButtonLook.legend(key("enter")));
+        assertEquals("Bksp", DockButtonLook.legend(key("bksp")));
+        assertEquals("Bksp", DockButtonLook.legend(key("backspace")));
+        assertEquals("Del", DockButtonLook.legend(key("del")));
+        assertEquals("Ins", DockButtonLook.legend(key("ins")));
+        assertEquals("Home", DockButtonLook.legend(key("home")));
+        assertEquals("End", DockButtonLook.legend(key("end")));
+        assertEquals("PgUp", DockButtonLook.legend(key("pgup")));
+        assertEquals("PgDn", DockButtonLook.legend(key("page_down")));
+        assertEquals("F1", DockButtonLook.legend(key("f1")));
+        assertEquals("F12", DockButtonLook.legend(key("F12")));
         assertEquals(".", DockButtonLook.legend(key(".")));
-        assertEquals("CTRL+C", DockButtonLook.legend(key("ctrl+c")));
-        assertEquals("CTRL", DockButtonLook.legend(DockButton.of(DockAct.modifier("ctrl"))));
+        assertEquals("Ctrl+C", DockButtonLook.legend(key("ctrl+c")));
+        assertEquals("Ctrl+Alt+Del", DockButtonLook.legend(key("ctrl+alt+del")));
+        assertEquals("Ctrl", DockButtonLook.legend(DockButton.of(DockAct.modifier("ctrl"))));
+        assertEquals("Alt", DockButtonLook.legend(DockButton.of(DockAct.modifier("alt"))));
+        assertEquals("Shift", DockButtonLook.legend(DockButton.of(DockAct.modifier("shift"))));
+        assertEquals("Fn", DockButtonLook.legend(DockButton.of(DockAct.modifier("fn"))));
+        // A button's own label still wins.
+        assertEquals("ESC", DockButtonLook.legend(new DockButton(DockAct.key("esc"), null, "ESC", "e")));
     }
 
     @Test
@@ -55,8 +74,7 @@ public class DockButtonLookTest {
     @Test
     public void theSecondKeyIsItsDisplayName() {
         assertNull(DockButtonLook.upLegend(key("esc")));
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.TAB),
-            DockButtonLook.upLegend(key("esc").withUp(DockAct.key("tab"))));
+        assertEquals("Tab", DockButtonLook.upLegend(key("esc").withUp(DockAct.key("tab"))));
         assertEquals("F5", DockButtonLook.upLegend(key("f1").withUp(DockAct.key("f5"))));
     }
 

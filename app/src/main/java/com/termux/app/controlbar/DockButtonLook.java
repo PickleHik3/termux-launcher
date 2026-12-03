@@ -153,7 +153,7 @@ final class DockButtonLook {
 
     /**
      * A key's legend: each part of a {@code +} combination by its display name, a letter in it
-     * upper case ({@code ctrl+c} is CTRL+C).
+     * upper case ({@code ctrl+c} is Ctrl+C).
      */
     @NonNull
     static String keyLegend(@NonNull String value) {
@@ -167,9 +167,9 @@ final class DockButtonLook {
     }
 
     /**
-     * One key's display name: an alias resolved ({@code escape} is Esc), then Termux's default
-     * display ({@code DEFAULT_CHAR_DISPLAY}: arrows, Enter, Tab, Backspace…); a character stands as
-     * itself and any other name upper case, as the extra keys show them.
+     * One key's display name, as the design boards write it: an alias resolved ({@code escape} is
+     * Esc), an arrow as its arrow glyph, a word in title case (Esc, Tab, Enter, Bksp, PgUp, F5),
+     * never an icon in a word's place nor all capitals. A character stands as itself.
      */
     @NonNull
     static String keyName(@NonNull String key) {
@@ -177,8 +177,20 @@ final class DockButtonLook {
         String upper = key.toUpperCase(Locale.ROOT);
         String alias = ExtraKeysConstants.CONTROL_CHARS_ALIASES.get(upper);
         if (alias != null) upper = alias;
-        String shown = ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.DEFAULT_CHAR_DISPLAY.get(upper);
-        return shown != null ? shown : upper;
+        if (upper.length() == 1) return upper;
+        String arrow = ExtraKeysConstants.EXTRA_KEY_DISPLAY_MAPS.CLASSIC_ARROWS_DISPLAY.get(upper);
+        if (arrow != null) return arrow;
+        switch (upper) {
+            case "PGUP": return "PgUp";
+            case "PGDN": return "PgDn";
+            default: return titleCase(upper);
+        }
+    }
+
+    /** {@code word} with its first letter upper case and the rest lower ({@code ESC} is Esc). */
+    @NonNull
+    private static String titleCase(@NonNull String word) {
+        return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1).toLowerCase(Locale.ROOT);
     }
 
     /** The size of a legend: a typed text's in the monospace, one character's, or a word's. */
