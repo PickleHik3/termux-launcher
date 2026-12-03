@@ -18,18 +18,24 @@ public final class DockSearchRow {
 
     /**
      * The index in {@link DockLayout#rows()} of the shown row the matches borrow, or {@link #APPEARS}.
-     * A row of the Pinned apps block on any of its pages counts. The A-Z strip is never borrowed: it
-     * is a strip, not a row of the Dock proper.
+     * Only what {@code page} (0-based) shows counts: a turning row its own page in front, an
+     * every-page row its first page. The A-Z strip is never borrowed: it is a strip, not a row of
+     * the Dock proper.
      */
-    public static int pick(@NonNull DockLayout layout, boolean typing) {
+    public static int pick(@NonNull DockLayout layout, boolean typing, int page) {
         List<DockRow> rows = layout.rows();
         int first = APPEARS;
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
             if (!row.shows(typing) || row.isAzStrip()) continue;
-            if (row.holds(DockBlock.PINNED_APPS)) return i;
+            if (holdsOn(row, page)) return i;
             if (first == APPEARS) first = i;
         }
         return first;
+    }
+
+    private static boolean holdsOn(@NonNull DockRow row, int page) {
+        for (DockItem item : row.itemsOf(page)) if (item.block() == DockBlock.PINNED_APPS) return true;
+        return false;
     }
 }

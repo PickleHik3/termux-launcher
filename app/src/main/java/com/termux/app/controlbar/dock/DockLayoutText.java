@@ -142,6 +142,11 @@ public final class DockLayoutText {
 
     private DockLayoutText() {}
 
+    /** Whether {@code act} is an action whose id is a short name of another action, so "action id" would read back changed. */
+    static boolean collidesWithShortName(@NonNull DockAct act) {
+        return act.kind() == DockAct.Kind.ACTION && SHORT_TO_ACTION.containsKey(act.value());
+    }
+
     @NonNull
     private static Map<String, String> shortNames() {
         Map<String, String> map = new LinkedHashMap<>();
@@ -373,7 +378,8 @@ public final class DockLayoutText {
             } else if (hasLinesUnder(linuxKey + ".")) {
                 linux = readLayout(DockLayoutKind.LINUX_APPS);
             } else if (mFallback != null) {
-                linux = mFallback.ownLinuxApps();
+                DockLayout own = mFallback.ownLinuxApps();
+                linux = own == null ? null : DockLayouts.refresh(own, mDefined);
             } else {
                 problem(linuxKey, "Missing: write \"follow\" to share Terminal's arrangement, or its own lines.");
             }
@@ -438,7 +444,7 @@ public final class DockLayoutText {
         private DockLayout readLayout(@NonNull DockLayoutKind kind) {
             String prefix = PREFIX + kind.id();
             if (!hasLinesUnder(prefix + ".")) {
-                if (mFallback != null) return mFallback.of(kind);
+                if (mFallback != null) return DockLayouts.refresh(mFallback.of(kind), mDefined);
                 problem(prefix, "Missing: there are no lines for this layout.");
                 return null;
             }

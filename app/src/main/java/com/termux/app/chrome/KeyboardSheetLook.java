@@ -15,6 +15,19 @@ public final class KeyboardSheetLook {
     private KeyboardSheetLook() {}
 
     /**
+     * The view that wears the sheet: the Floating card's frame while the keyboard floats (its
+     * glass is on the frame, the keys' host inside paints nothing), else the keys' host.
+     */
+    @androidx.annotation.Nullable
+    public static <V> V dressTarget(@androidx.annotation.Nullable V keysHost,
+                                    @androidx.annotation.Nullable V floatingFrame,
+                                    boolean floating) {
+        // Floating before its card is built: nothing wears it (the keys' host inside the card
+        // paints no glass of its own, so dressing it would double the card's).
+        return KeyboardMaterialHost.owner(keysHost, floatingFrame, floating);
+    }
+
+    /**
      * How much of the sheet's glass the keyboard wears, 0..1: the drawer's fraction while the
      * keyboard is up, 0 while it is down (a keyboard that is not drawn has nothing to dress).
      */

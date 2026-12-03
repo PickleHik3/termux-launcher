@@ -203,7 +203,8 @@ public class DockLimitsTest {
         assertEquals(DockLimits.Reason.NAME_MISMATCH, problem.reason());
         assertEquals("gs", problem.name());
         DockButton other = new DockButton(DockAct.text("git stash", true), null, null, "gs");
-        assertEquals(DockLimits.Reason.NAME_MISMATCH, DockLimits.check(undefined.withButton(other)).reason());
+        // Redefining a name updates its placed copies, so the redefinition leaves no mismatch.
+        assertFalse(DockLimits.check(undefined.withButton(other)).isProblem());
         assertFalse(DockLimits.check(undefined.withButton(gs)).isProblem());
     }
 
@@ -228,6 +229,35 @@ public class DockLimitsTest {
             if (reason == DockLimits.Reason.NONE) continue;
             DockLimits.Problem problem = new DockLimits.Problem(null, reason, -1, -1, -1, null);
             assertFalse(reason + " has no message", problem.message().isEmpty());
+        }
+    }
+
+    @Test
+    public void theAzBlockMustBeTheOnlyItemOfAOnePageRow() {
+        DockLayout mixed = layout(always(block(DockBlock.AZ, 0, 8), key("a", 8)));
+        assertEquals(DockLimits.Reason.AZ_NOT_ALONE, DockLimits.check(mixed).reason());
+        DockRow paged = row(DockRow.Show.ALWAYS, false, key("a", 0))
+            .withPage(1, Collections.singletonList(block(DockBlock.AZ, 0, 10)));
+        assertEquals(DockLimits.Reason.AZ_NOT_ALONE, DockLimits.check(layout(paged)).reason());
+        // The dedicated strip is fine and is not a counted row.
+        assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 10)))).isProblem());
+        List<DockRow> rows = new ArrayList<>();
+        for (int i = 0; i < DockLimits.MAX_ROWS_TYPING; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
+        rows.add(always(block(DockBlock.AZ, 0, 10)));
+        assertFalse(DockLimits.check(DockLayout.of(rows)).isProblem());
+    }
+
+    @Test
+    public void aNamedButtonCannotUseAShortNameAsItsActionOrHaveAMultiLineLabel() {
+        DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
+        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(menu, 0))))
+            .withButton(menu);
+        assertTrue(DockLimits.check(layouts).isProblem());
+        for (String label : new String[] {"a\nb", "a\rb"}) {
+            DockButton multi = new DockButton(DockAct.key("tab"), null, label, "ml");
+            DockLayouts l = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(multi, 0))))
+                .withButton(multi);
+            assertEquals(DockLimits.Reason.BAD_ACT, DockLimits.check(l).reason());
         }
     }
 }

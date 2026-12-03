@@ -105,4 +105,15 @@ public class DockGridTest {
         assertEquals(0f, grid.cellSize(), DELTA);
         assertEquals(0f, new DockGrid(0f, 10f, 4f, 5).cellSize(), DELTA);
     }
+
+    @Test
+    public void shortAxisKeepsSpansWithinBounds() {
+        DockGrid grid = new DockGrid(0f, 20f, 4f, 10);
+        for (int cell = 0; cell < 10; cell++) {
+            DockGrid.Span span = grid.span(cell, 1);
+            assertTrue(span.from >= 0f - DELTA);
+            assertTrue(span.to <= 20f + DELTA);
+        }
+        assertTrue(grid.span(0, 10).to <= 20f + DELTA);
+    }
 }

@@ -79,9 +79,10 @@ public final class DockItem {
         return mWidth;
     }
 
-    /** The cell after the item's last: {@code first() + width()}. */
+    /** The cell after the item's last: {@code first() + width()}, capped at {@link Integer#MAX_VALUE}. */
     public int end() {
-        return mFirst + mWidth;
+        // Saturates instead of wrapping, so an absurd width still reads as past any row.
+        return (int) Math.min(Integer.MAX_VALUE, (long) mFirst + mWidth);
     }
 
     /** The pill number, or {@link #NO_PILL}. */

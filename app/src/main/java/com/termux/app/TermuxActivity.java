@@ -148,6 +148,7 @@ import com.termux.app.terminal.ClipboardHistory;
 import com.termux.app.terminal.inappkeyboard.ClipboardPanelController;
 import com.termux.app.terminal.inappkeyboard.ClipboardPanelView;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
+import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -8278,6 +8279,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 isHomeKeyboardAlwaysOn()))
             && !hasInAppKeyboardBackgroundOverride()
             && inAppKeyboardMaterial() == KeyboardMaterialPolicy.Material.GLASS
+            // A floating card wears its own glass; it is no slice of the dock's.
+            && !isKeyboardFloating()
             // Over a Display page the unified glass would lay the wallpaper over the display.
             && !inAppKeyboardSeesThroughToDisplay();
     }
@@ -8533,7 +8536,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Docked, the keyboard is a slice of the frame: only the edge the model says faces the
         // opening wears a rim, and the rest (its joins, the screen's edges and the strip under
         // the pill it continues into) are seams. A card keeps its rim all round.
-        boolean floating = isKeyboardFloating();
         int modelRim = capsule ? com.termux.app.chrome.ChromeEdgeRule.ALL
             : chromeRimEdges(KEYBOARD_PIECES);
         return com.termux.app.chrome.GlassStack.keyboard(
@@ -8545,9 +8547,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .withTintAlpha(inAppKeyboardGlassAlpha(state))
             // A card is a card: its fill and rim are never faded out by the stack alpha a
             // detached Keyboard Opacity may hold. That alpha belongs to a slice of the frame.
-            .withStackAlpha(capsule && !floating ? 100
-                : getInAppKeyboardBackdropOpacityPercent())
-            .withRim(capsule ? !floating : modelRim != com.termux.app.chrome.ChromeEdgeRule.NONE)
+            .withStackAlpha(capsule ? 100 : getInAppKeyboardBackdropOpacityPercent())
+            .withRim(capsule || modelRim != com.termux.app.chrome.ChromeEdgeRule.NONE)
             .withSeams(capsule ? com.termux.app.chrome.ChromeEdgeRule.NONE
                 : com.termux.app.chrome.ChromeEdgeRule.ALL & ~modelRim)
             .withTintColor(schemeBackground == null ? null : withAlphaComponent(schemeBackground,
@@ -9076,10 +9077,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
     private boolean dressInAppKeyboardHost(@NonNull ChromeSpec state) {
+        // A form change under the drawer's sheet: it lets go first, so the new form's material is
+        // set bare, and it goes back on top once that is dressed.
+        View sheetKeys = findViewById(R.id.inapp_keyboard_view_host);
+        if (mKeyboardSheetView != null && mKeyboardSheetView
+            != com.termux.app.chrome.KeyboardSheetLook.dressTarget(sheetKeys,
+                mFloatingKeyboardFrame, isKeyboardFloating()))
+            dropKeyboardSheet();
+        boolean frosts = dressInAppKeyboardHostBody(state);
+        if (mKeyboardSheetDropped) {
+            mKeyboardSheetDropped = false;
+            if (mDrawerSheetFraction > 0f)
+                onKeyboardSheetFraction(mDrawerSheetFraction, mDrawerSheetProgress);
+        }
+        return frosts;
+    }
+
+    private boolean dressInAppKeyboardHostBody(@NonNull ChromeSpec state) {
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
         if (surfaceHost == null) {
             return false;
         }
+        if (mFloatingGlassDressed && !isKeyboardFloating()) restoreFloatingKeyboardCard();
         if (!state.keyboardShown) {
             setKeyboardHostBackground(surfaceHost, null);
             clearInAppKeyboardBackdrop();
@@ -9096,10 +9115,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float cornerRadiusPx = !capsule ? 0f : keyboardClip != null ? keyboardClip.radius
             : mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE);
         applyInAppKeyboardSurfaceClip(surfaceHost, capsule, cornerRadiusPx);
-        // A floating keyboard paints nothing here: its card is already one solid panel in the
-        // same surface role, and a glass slice inside it would draw a second material over the
-        // first. A split keyboard is painted as the docked one is; only its keys part.
+        // A floating keyboard wears its glass on its card's frame, handle row and keys in one
+        // material, and paints nothing inside the card. A split keyboard is painted as the docked
+        // one is; only its keys part.
         PlaceLayout.KeyboardForm form = inAppKeyboardForm();
+        if (form == PlaceLayout.KeyboardForm.FLOATING) {
+            return dressFloatingKeyboardGlass(state, surfaceHost);
+        }
         boolean overlays = inAppKeyboardOverlays();
         boolean home = inAppKeyboardOnHome();
         boolean display = inAppKeyboardOnDisplay();
@@ -9192,6 +9214,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setKeyboardHostBackground(surfaceHost, buildInAppKeyboardSurfaceBackground(
             state, surfaceHost, capsule, cornerRadiusPx, true));
         return false;
+    }
+
+    /** The floating keyboard's card frame, once built; the glass is dressed on it, not on the keys' host. */
+    @Nullable private View mFloatingKeyboardFrame;
+    /** The handle drawn in that card's top row; its inks follow the docked grip's. */
+    @Nullable private com.termux.app.controlbar.KeyboardHandleDrawable mFloatingHandleArt;
+    /** Whether {@link #mFloatingKeyboardFrame} wears glass now rather than its solid fail-safe card. */
+    private boolean mFloatingGlassDressed;
+
+    /**
+     * The floating card's glass: the docked keyboard's glass (same stack, blur, tint and rim) on
+     * the whole card, so the handle row and the keys share one material, sampled at the card's
+     * place on screen. The keys' host inside it paints nothing. Until it runs the card keeps its
+     * solid fail-safe. True never: a floating card has no Display frost.
+     */
+    private boolean dressFloatingKeyboardGlass(@NonNull ChromeSpec state, @NonNull View keysHost) {
+        View frame = mFloatingKeyboardFrame;
+        if (frame == null) return false;
+        if (keysHost.getBackground() != null) keysHost.setBackground(null);
+        float radiusPx = frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius);
+        setKeyboardHostBackground(frame,
+            buildInAppKeyboardSurfaceBackground(state, frame, true, radiusPx, true));
+        mFloatingGlassDressed = true;
+        return false;
+    }
+
+    /** The keyboard left its card: the card goes back to its solid fail-safe for the next float. */
+    private void restoreFloatingKeyboardCard() {
+        View frame = mFloatingKeyboardFrame;
+        mFloatingGlassDressed = false;
+        if (frame == null) return;
+        mKeyboardHostBackground.release();
+        mKeyboardHostInner = null;
+        frame.setBackgroundResource(R.drawable.floating_keyboard_card);
     }
 
     /** The frost under the keyboard on a Display page (the glass service's Compositor kind); made on first use. */
@@ -9354,26 +9410,80 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * (its top rounded at its own top) while it wears the sheet: {@link
      * com.termux.app.chrome.KeyboardSheetLook#outline}.
      */
+    /** The view the sheet's glass was built for and is dressed on; null while no sheet is set. */
+    @Nullable private View mKeyboardSheetView;
+    /** The drawer's last frame, so the dress path can put a dropped sheet back after a form change. */
+    private float mDrawerSheetFraction;
+    private float mDrawerSheetProgress;
+    private boolean mKeyboardSheetDropped;
+
+    /**
+     * Lets go of the sheet completely, through the disengage path for the view that wears it:
+     * its background is its own again (the keys' host under a Floating card paints nothing; a
+     * Floating card not yet in glass its solid), its outline clip is back, and the glass is
+     * dropped. The dress path then sets the new form's material, and the sheet comes back with it
+     * ({@link #dressInAppKeyboardHost(ChromeSpec)}).
+     */
+    private void dropKeyboardSheet() {
+        View old = mKeyboardSheetView;
+        mKeyboardSheetView = null;
+        if (old == null && mKeyboardSheet.sheet() == null && !mKeyboardSheet.engaged()) return;
+        mKeyboardSheet.setFraction(0f);
+        mKeyboardSheet.setSheet(null, 0);
+        mKeyboardSheetDropped = true;
+        if (old != null) dressKeyboardSheetHost(old);
+    }
+
+    /** What {@code host} wears given the sheet as it stands: its inner under the sheet, or alone. */
+    private void dressKeyboardSheetHost(@NonNull View host) {
+        if (host == mFloatingKeyboardFrame && !mKeyboardSheet.engaged() && !mFloatingGlassDressed) {
+            host.setBackgroundResource(R.drawable.floating_keyboard_card);
+        } else if (host != mFloatingKeyboardFrame && isKeyboardFloating()) {
+            // The keys' host under a Floating card paints nothing.
+            if (host.getBackground() != null) host.setBackground(null);
+        } else {
+            host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+        }
+        // The card's top moves to the keyboard's own while it wears the sheet, and back.
+        if (host.getOutlineProvider() == mKeyboardOutline
+            && mKeyboardOutline.setClip(keyboardOutlineClip(host)))
+            host.invalidateOutline();
+    }
+
     private void onKeyboardSheetFraction(float drawerFraction, float progress) {
-        View host = findViewById(R.id.inapp_keyboard_view_host);
+        mDrawerSheetFraction = drawerFraction;
+        mDrawerSheetProgress = progress;
+        View keysHost = findViewById(R.id.inapp_keyboard_view_host);
+        // A Floating keyboard's glass is on its card frame; the sheet dresses that, and the keys'
+        // host inside it stays bare.
+        View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(keysHost,
+            mFloatingKeyboardFrame, isKeyboardFloating());
+        // The form changed under the sheet: let go of it; the dress path sets the new form's
+        // material first and puts the sheet back on top of it.
+        if (mKeyboardSheetView != null && mKeyboardSheetView != host) {
+            dropKeyboardSheet();
+            return;
+        }
         float f = host == null ? 0f : com.termux.app.chrome.KeyboardSheetLook.glassFraction(
             isInAppKeyboardShown(), drawerFraction);
         if (f <= 0f && !mKeyboardSheet.engaged() && mKeyboardSheet.sheet() == null) return;
         boolean wasEngaged = mKeyboardSheet.engaged();
         if (f > 0f && mKeyboardSheet.sheet() == null) {
-            float top = keyboardTopRadiusPx();
+            float top = sheetTopRadiusPx(host);
             mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
+            mKeyboardSheetView = host;
         }
         mKeyboardSheet.setFraction(f);
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
-            host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
-            // The card's top moves to the keyboard's own while it wears the sheet, and back.
-            if (host.getOutlineProvider() == mKeyboardOutline
-                && mKeyboardOutline.setClip(keyboardOutlineClip(host)))
-                host.invalidateOutline();
+            dressKeyboardSheetHost(host);
+            if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
+                keysHost.setBackground(null);
         }
-        if (f <= 0f && mKeyboardSheet.sheet() != null) mKeyboardSheet.setSheet(null, 0);
+        if (f <= 0f && mKeyboardSheet.sheet() != null) {
+            mKeyboardSheet.setSheet(null, 0);
+            mKeyboardSheetView = null;
+        }
     }
 
     /**
@@ -9381,6 +9491,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * slice of the frame. Read off the clip the host's outline was given, so it is the shape
      * already on screen.
      */
+    /**
+     * The sheet's top corner radius on {@code host}: the Floating card's own when the frame wears
+     * it (the stack's clip is not what is on screen there), else {@link #keyboardTopRadiusPx}.
+     */
+    private float sheetTopRadiusPx(@Nullable View host) {
+        com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
+        View frame = mFloatingKeyboardFrame;
+        return com.termux.app.chrome.KeyboardMaterialHost.sheetTopRadiusPx(
+            frame != null && host == frame,
+            frame == null ? 0f : frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius),
+            clip == null ? 0f : clip.topLeft, clip == null ? 0f : clip.topRight);
+    }
+
     private float keyboardTopRadiusPx() {
         com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
         return clip == null ? 0f : Math.max(0f, Math.max(clip.topLeft, clip.topRight));
@@ -9491,8 +9614,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     } else {
                         backdrop = new com.termux.app.chrome.SharedFrameDrawable(frame,
                             mInAppKeyboardBackdropFrameRect, mWallpaperParallax,
-                            com.termux.app.chrome.GlassAnchor.layout(surfaceHost,
-                                mAccessoryStackLift));
+                            // The floating card is no part of the stack: it samples where the
+                            // framework says it is, and its owner redraws it as it is dragged.
+                            surfaceHost == mFloatingKeyboardFrame
+                                ? com.termux.app.chrome.GlassAnchor.screen(surfaceHost)
+                                : com.termux.app.chrome.GlassAnchor.layout(surfaceHost,
+                                    mAccessoryStackLift));
                         mInAppKeyboardBackdropDrawable = backdrop;
                         mInAppKeyboardBackdropHost = surfaceHost;
                         mInAppKeyboardBackdropParallax = mWallpaperParallax;
@@ -9553,6 +9680,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Sets the host's background; one that is not the held glass lets the held glass go. */
     private void setKeyboardHostBackground(@NonNull View surfaceHost, @Nullable Drawable background) {
+        // One Drawable, one view: while the keyboard floats the keys' host is bare whatever the
+        // caller meant (a hidden-state pass, the look blend, a pass that took the material off,
+        // which would otherwise hand it the frame's sheet); the frame wears the material and
+        // keeps what it holds (KeyboardMaterialHost).
+        if (surfaceHost == findViewById(R.id.inapp_keyboard_view_host)
+            && com.termux.app.chrome.KeyboardMaterialHost.keysHostBare(isKeyboardFloating())) {
+            if (surfaceHost.getBackground() != null) surfaceHost.setBackground(null);
+            return;
+        }
         // DIAG(kb-host): the keyboard host's material as it changes, with its caller; revert before merge.
         if (MotionLog.enabled && surfaceHost.getBackground() != background) {
             StackTraceElement[] st = new Throwable().getStackTrace();
@@ -9631,8 +9767,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassBackdropCache.Band measureInAppKeyboardBand(
             @NonNull View surfaceHost, @NonNull int[] inks) {
         Rect host = new Rect();
-        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(surfaceHost, host, new int[2],
-            new int[2]);
+        if (surfaceHost == mFloatingKeyboardFrame) {
+            // The card is moved by its own translation, which the laid-out position leaves out.
+            int[] at = new int[2];
+            surfaceHost.getLocationOnScreen(at);
+            host.set(at[0], at[1], at[0] + surfaceHost.getWidth(), at[1] + surfaceHost.getHeight());
+        } else {
+            com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(surfaceHost, host, new int[2],
+                new int[2]);
+        }
         // The letter legend on its cap and the function legend (Ctrl, Alt, Fn) on its thinner
         // chip, each over the row of the host where it reads worst. Asked as either tone (each
         // side's extreme, the function legend as drawn secondary), never as the legends drawn
@@ -16040,6 +16183,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mKeyboardLookBlendArrives) {
             // Toward a rest with no keyboard: the material the keyboard wears goes with the
             // crossing's share, so the landing that drops it finds it already gone.
+            // A Floating card's frame alone owns its material, so there is no blend to run.
+            if (!com.termux.app.chrome.KeyboardMaterialHost.blendOnKeysHost(isKeyboardFloating()))
+                return;
             Drawable here = surfaceHost.getBackground();
             if (here == null) return;
             mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(here,
@@ -16051,15 +16197,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 arrangementOf(com.termux.app.wall.PageRef.TERMINAL).floating())) {
             // Floating: the arriving end is the keyboard's own card as the arriving rest dresses
             // it, through the one dress ladder (its Style, corners and material), built once here.
-            Drawable here = surfaceHost.getBackground();
+            // The card's frame wears that material alone, through the crossing and on a cancel; no
+            // blend is put on the keys' host (KeyboardMaterialHost), so no second view draws it.
             if (!dressArrivingKeyboardHost(there)) releaseKeyboardFrost();
-            Drawable arrival = mKeyboardHostInner;
-            if (arrival == null) return;
-            mKeyboardLookBlendDressed = true;
-            mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(
-                here != null ? here : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
-                arrival, 0f);
-            setKeyboardHostBackground(surfaceHost, mKeyboardLookBlend);
             return;
         }
         Drawable thereMaterial;
@@ -18495,13 +18635,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setTerminalToolbarHeight();
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
                 | ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-            // A floating keyboard has its own grab: the peek card and the floor band go.
+            // The handle moved from the keyboard's glass to the card's top (or back).
+            syncKeyboardGrip();
             syncKeyboardHandleApplies();
         }
 
+        @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
+            // The docked handle's own bar in the card's top row, in the bar's inks.
+            com.termux.app.controlbar.KeyboardHandleDrawable art =
+                new com.termux.app.controlbar.KeyboardHandleDrawable(TermuxActivity.this);
+            art.setInks(controlBarInk(), resolveAzGestureAccentColor());
+            frame.setHandleArt(art, com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP,
+                com.termux.app.controlbar.KeyboardHandle.BAR_WIDTH_DP);
+            mFloatingHandleArt = art;
+            mFloatingKeyboardFrame = frame;
+        }
+
+        @Override public void onFloatingHandleTap() {
+            keyboardHandleListener().onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+        }
+
+        @Override public void onFloatingHandleLongPress(@NonNull View owner) {
+            // The popup stands over the card's own handle row, not the docked band's height.
+            keyboardHandleMenu().show(owner, owner.getHeight());
+        }
+
         @Override public void onFloatingFrameMoved(boolean committed) {
-            // Nothing to do: the card is a solid panel that travels with the frame, so a drag
-            // crops no backdrop. The controller has already remembered where the frame landed.
+            // The card's glass samples the wallpaper where the card is on screen, and a move by
+            // translation redraws nothing on its own: redraw it for the new place. The band its
+            // legends are judged on follows once the card lands.
+            View frame = mFloatingKeyboardFrame;
+            if (frame != null) frame.invalidate();
+            if (committed) mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
         }
 
         @Override public void onFloatingFrameResized(float widthScale, float heightScale,
@@ -18517,6 +18682,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.setInAppKeyboardFloatingWidthScale(widthScale);
             mPreferences.setInAppKeyboardFloatingHeightScale(heightScale);
             mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+            // The card's size changed, so the band its legends are judged on did too.
+            mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
+        }
+
+        @Override public void onFloatingFrameDestroyed() {
+            // Only what belongs to the card goes: the sheet's glass if it wore it, and the held
+            // background if the card was dressed with it.
+            if (mKeyboardSheetView != null && mKeyboardSheetView == mFloatingKeyboardFrame)
+                dropKeyboardSheet();
+            View card = mFloatingKeyboardFrame;
+            Drawable held = card == null ? null : card.getBackground();
+            if (held != null && mKeyboardHostBackground.holds(held)) {
+                mKeyboardHostBackground.release();
+                if (mKeyboardHostInner == held) mKeyboardHostInner = null;
+            }
+            mFloatingKeyboardFrame = null;
+            mFloatingHandleArt = null;
+            mFloatingGlassDressed = false;
         }
     }
 
@@ -39909,7 +40092,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
         // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
-        mTilingDesktop.setKeyboardUp(() -> isInAppKeyboardShown() || isImeVisible());
+        // A floating keyboard lies over the windows and takes no room.
+        mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
+            isInAppKeyboardShown(), isKeyboardFloating(), isImeVisible()));
         mTilingDesktop.setNameAsker((current, named) -> {
             if (isFinishing()) return;
             // The dialog types through the system keyboard: its Hold first.
@@ -41520,7 +41705,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int onDragBegin(boolean opening) {
+            // The peek card for a floating keyboard has no stack travel to follow: its pull-up is a swipe.
+            if (isKeyboardFloating()) return 0;
             return beginKeyboardHandleDrag(opening);
+        }
+
+        @Override public void onLongPress(@NonNull View owner) {
+            keyboardHandleMenu().show(owner);
         }
 
         @Override public void onDrag(float dyPx) {
@@ -41688,20 +41879,64 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.controlbar.KeyboardGrip keyboardGrip() {
         if (mKeyboardGrip == null) {
-            mKeyboardGrip = new com.termux.app.controlbar.KeyboardGrip(this,
-                new ControlBarHost().keyboardHandle());
+            mKeyboardGrip = new com.termux.app.controlbar.KeyboardGrip(this, keyboardHandleListener());
         }
         return mKeyboardGrip;
     }
 
+    @Nullable private com.termux.app.controlbar.KeyboardHandle.Listener mKeyboardHandleListener;
+
+    /** The handle's listener for the grip and the floating card's handle: one instance. */
+    @NonNull
+    private com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandleListener() {
+        if (mKeyboardHandleListener == null) mKeyboardHandleListener = new ControlBarHost().keyboardHandle();
+        return mKeyboardHandleListener;
+    }
+
+    @Nullable private com.termux.app.controlbar.KeyboardHandleMenu mKeyboardHandleMenu;
+
+    /** The long-press popup of the handle: Close, and the other style. */
+    @NonNull
+    private com.termux.app.controlbar.KeyboardHandleMenu keyboardHandleMenu() {
+        if (mKeyboardHandleMenu == null) {
+            mKeyboardHandleMenu = new com.termux.app.controlbar.KeyboardHandleMenu(
+                new com.termux.app.controlbar.KeyboardHandleMenu.Host() {
+                    @Override public boolean floating() {
+                        return isKeyboardFloating();
+                    }
+
+                    @Override public boolean sheetSet() {
+                        return mKeyboardSheet.sheet() != null || mKeyboardSheet.engaged();
+                    }
+
+                    @Override public void onAction(@NonNull com.termux.app.controlbar.KeyboardHandle.Action action) {
+                        switch (action) {
+                            case CLOSE:
+                                // Away for now: the handle's own tap.
+                                keyboardHandleListener().onSwiped(
+                                    com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+                                break;
+                            case FLOATING:
+                                setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.FLOATING);
+                                break;
+                            case DOCKED:
+                                setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.DOCKED);
+                                break;
+                        }
+                    }
+                });
+        }
+        return mKeyboardHandleMenu;
+    }
+
     /**
-     * Whether the launcher keyboard can stand for a handle: on and enabled, docked (a floating
-     * card has its own grab), and neither a hardware nor the phone's keyboard in its place.
+     * Whether the launcher keyboard can stand for a handle: on and enabled (docked or
+     * floating), and neither a hardware nor the phone's keyboard in its place.
      */
     private boolean keyboardHandleAppliesNow() {
         return com.termux.app.controlbar.KeyboardHandle.applies(mInAppKeyboard != null,
             isInAppKeyboardEnabled(), mInAppKeyboard != null && mInAppKeyboard.yieldsToHardwareKeyboard(),
-            isKeyboardFloating(), isImeVisible());
+            isImeVisible());
     }
 
     /**
@@ -41710,9 +41945,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Compares before setting: nothing redraws when nothing changed.
      */
     private void syncKeyboardGrip() {
+        // The floating card's handle follows the same inks, so a theme, scheme or accent change
+        // reaches it where it reaches the docked grip.
+        com.termux.app.controlbar.KeyboardHandleDrawable floatingArt = mFloatingHandleArt;
+        if (floatingArt != null) floatingArt.setInks(controlBarInk(), resolveAzGestureAccentColor());
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
-        boolean shown = mControlBar != null && mControlBar.keyboardGripShown();
+        // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
+        boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
         if (shown) grip.setInks(controlBarInk(), resolveAzGestureAccentColor());
         grip.setShown(shown);
     }

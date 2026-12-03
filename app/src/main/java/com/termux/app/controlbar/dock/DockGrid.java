@@ -64,8 +64,10 @@ public final class DockGrid {
      */
     public DockGrid(float start, float end, float gap, int cells) {
         mStart = start;
-        mGap = gap;
-        mCellSize = cells < 1 ? 0f : Math.max(0f, (end - start - gap * (cells - 1)) / cells);
+        // When the gaps alone would not fit, they shrink so every span stays inside start..end.
+        float axis = Math.max(0f, end - start);
+        mGap = cells < 2 ? Math.max(0f, gap) : Math.min(Math.max(0f, gap), axis / (cells - 1));
+        mCellSize = cells < 1 ? 0f : Math.max(0f, (axis - mGap * (cells - 1)) / cells);
     }
 
     /** The size of one cell along the axis, px. */
