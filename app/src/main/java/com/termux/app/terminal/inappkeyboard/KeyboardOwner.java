@@ -221,8 +221,12 @@ public final class KeyboardOwner {
             case MOUSE_MODE_RAISED:
             case EDITOR_OPENED:
                 // Something else asking for a keyboard already up owns nothing; the same kind
-                // asking again (another field taking focus) is the one it is up for now.
-                if (mUp && mOwner == raiserOf(event)) mRaisedOn = mPlaces.placeNow();
+                // asking again at rest (another field taking focus) is the one it is up for now.
+                // Asked again while the wall moves, it keeps its page: nothing says which end asked.
+                if (mUp && mOwner == raiserOf(event)) {
+                    Object place = mPlaces.placeNow();
+                    if (place != null) mRaisedOn = place;
+                }
                 return mUp ? Do.NOTHING : Do.SHOW;
             case FIELD_LEFT:
                 return end(Raiser.FIELD);
@@ -296,19 +300,22 @@ public final class KeyboardOwner {
 
     /**
      * The wall came to rest on {@code place} (every settle, a slide that came back included): a
-     * raise made while it moved belongs to it.
+     * raise made while it moved belongs to it, parked since (a hardware keyboard) or not.
      */
     public void onWallSettled(@NonNull Object place) {
-        if (mRaisedOn == null && heldByPageRaiser()) mRaisedOn = place;
+        if (mRaisedOn == null && isPageRaiser(mOwner)) mRaisedOn = place;
     }
 
     /**
-     * Whether the keyboard is up, not parked, for a field, an entry or the drawer's search: none
-     * of them yours, so the page left does not remember it up.
+     * Whether the keyboard is up (or heading up in a move), not parked, for a field, an entry or
+     * the drawer's search: none of them yours, so the page left does not remember it up.
      */
     public boolean heldByPageRaiser() {
-        return mUp && mAway == Away.NONE
-            && (mOwner == Raiser.FIELD || mOwner == Raiser.ENTRY || mOwner == Raiser.DRAWER_SEARCH);
+        return mUp && mAway == Away.NONE && isPageRaiser(mOwner);
+    }
+
+    private static boolean isPageRaiser(@Nullable Raiser raiser) {
+        return raiser == Raiser.FIELD || raiser == Raiser.ENTRY || raiser == Raiser.DRAWER_SEARCH;
     }
 
     /**

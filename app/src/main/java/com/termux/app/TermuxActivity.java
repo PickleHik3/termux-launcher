@@ -28847,6 +28847,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (page != com.termux.app.page.PageKind.TERMINAL) {
             KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, getCurrentFocus());
         }
+        // Kept up for the arriving page's raiser: that raiser's show (or its move's landing) is the
+        // confirmation, and a travel preview under it lands through mLandTravelKeyboardRunnable.
         if (mInAppKeyboard == null || keepUp) return;
         boolean wanted = restWantsKeyboard(page);
         // A keyboard the slide pre-rolled is only a preview: the place wanting it confirms it here,

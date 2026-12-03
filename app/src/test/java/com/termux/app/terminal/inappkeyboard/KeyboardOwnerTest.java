@@ -694,14 +694,54 @@ public class KeyboardOwnerTest {
         w.b.on(Event.FIELD_FOCUSED);
         assertEquals(PageChange.ARRIVING, w.settle(HOME, AI, false));
         assertTrue(w.b.up());
-        // The arriving page's field takes focus before the page left's lets go: up all along.
-        Wall swapped = new Wall();
-        swapped.b.on(Event.FIELD_FOCUSED);
-        swapped.slide();
-        assertEquals(Do.NOTHING, swapped.b.on(Event.FIELD_FOCUSED));
-        assertEquals(PageChange.ARRIVING, swapped.settle(HOME, AI, false));
-        assertTrue(swapped.b.up());
-        assertEquals(Raiser.FIELD, swapped.b.owner.owner());
+        // At rest, another field taking focus while it is up is the one it is up for.
+        Wall atRest = new Wall();
+        atRest.b.on(Event.FIELD_FOCUSED);
+        atRest.at = AI;
+        assertEquals(Do.NOTHING, atRest.b.on(Event.FIELD_FOCUSED));
+        assertEquals(AI, atRest.b.owner.raisedOn());
+    }
+
+    @Test public void aSameKindAskMidSlideKeepsThePageLeftsStamp() {
+        // Nothing says which end asked while the wall moved: the Home field's keyboard stays Home's.
+        Wall w = new Wall();
+        w.b.on(Event.FIELD_FOCUSED);
+        w.slide();
+        assertEquals(Do.NOTHING, w.b.on(Event.FIELD_FOCUSED));
+        assertEquals(HOME, w.b.owner.raisedOn());
+        assertEquals(PageChange.PLACE, w.settle(HOME, AI, false));
+        assertFalse(w.b.up());
+        Wall wants = new Wall();
+        wants.b.on(Event.ENTRY_OPENED);
+        wants.slide();
+        wants.b.on(Event.ENTRY_OPENED);
+        assertEquals(PageChange.HANDOVER, wants.settle(HOME, AI, true));
+        assertEquals(Raiser.USER, wants.b.owner.owner());
+    }
+
+    @Test public void aHardwareParkMadeMidSlideIsStampedByTheSettle() {
+        Wall w = new Wall();
+        w.slide();
+        w.b.owner.showDone(Raiser.FIELD, false, Outcome.REFUSED_FOR_HARDWARE);
+        assertNull(w.b.owner.raisedOn());
+        w.settle(HOME, HOME, false);
+        assertEquals(HOME, w.b.owner.raisedOn());
+        // Back when the hardware keyboard goes, at rest: the place in front's.
+        w.at = AI;
+        assertEquals(Do.SHOW, w.b.owner.on(Event.HARDWARE_KEYBOARD_GONE));
+        w.b.owner.showDone(null, false, Outcome.APPLIED);
+        assertEquals(AI, w.b.owner.raisedOn());
+        assertEquals(Raiser.FIELD, w.b.owner.owner());
+    }
+
+    @Test public void aShowStillMovingCountsAsHeldForThePageLeft() {
+        // A tap on a field then a swipe: the show the mover took has not landed yet.
+        for (Event raise : PAGE_RAISERS) {
+            Wall w = new Wall();
+            w.b.on(raise, Outcome.DEFERRED);
+            assertTrue(raise.name(), w.b.owner.heldByPageRaiser());
+            assertEquals(raise.name(), HOME, w.b.owner.raisedOn());
+        }
     }
 
     @Test public void aDestinationThatWantsTheKeyboardKeepsItAsItsOwnWithNoHide() {
