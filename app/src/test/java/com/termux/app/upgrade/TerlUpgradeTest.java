@@ -179,7 +179,7 @@ public class TerlUpgradeTest {
 
     private boolean offersStartIn(boolean terl) {
         store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, terl).commit();
-        for (com.termux.app.settings.SettingAdapter adapter :
+        for (com.termux.shared.termux.settings.registry.SettingAdapter adapter :
                 com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
             if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) return true;
         }
