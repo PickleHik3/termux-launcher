@@ -607,6 +607,49 @@ public class KeyboardOwnerTest {
         assertEquals("Home's park stays Home's", Away.HOME, home.away());
     }
 
+    // ---- A wall page change ends what something else raised -----------------------------------
+
+    @Test public void aPageChangeLowersWhatAFieldAnEntryOrTheDrawerSearchRaised() {
+        Event[] raisers = {Event.FIELD_FOCUSED, Event.ENTRY_OPENED, Event.DRAWER_SEARCH_OPENED};
+        for (Event raise : raisers) {
+            Board b = new Board();
+            assertEquals(raise.name(), Do.SHOW, b.on(raise));
+            assertTrue(raise.name(), b.owner.endsOnPageChange());
+            assertEquals(raise.name(), Do.HIDE, b.on(Event.WALL_PAGE_CHANGED));
+            assertFalse(raise.name(), b.up());
+            assertNull(raise.name(), b.owner.owner());
+        }
+    }
+
+    @Test public void aPageChangeLeavesYoursAndTheOtherRaisersEndsAlone() {
+        Board yours = raisedByYou();
+        assertFalse(yours.owner.endsOnPageChange());
+        assertEquals(Do.NOTHING, yours.on(Event.WALL_PAGE_CHANGED));
+        assertTrue(yours.up());
+        // Raised by something else, then claimed by you: yours now.
+        Board claimed = new Board();
+        claimed.on(Event.DRAWER_SEARCH_OPENED);
+        claimed.on(Event.TERMINAL_TAP);
+        assertEquals(Do.NOTHING, claimed.on(Event.WALL_PAGE_CHANGED));
+        assertTrue(claimed.up());
+        for (Event raise : new Event[] {Event.MOUSE_MODE_RAISED, Event.EDITOR_OPENED}) {
+            Board b = new Board();
+            b.on(raise);
+            assertEquals(raise.name(), Do.NOTHING, b.on(Event.WALL_PAGE_CHANGED));
+            assertTrue(raise.name(), b.up());
+        }
+        assertEquals("nothing up, nothing to end", Do.NOTHING, new Board().on(Event.WALL_PAGE_CHANGED));
+    }
+
+    @Test public void aPageChangeForgetsAParkedSearchKeyboard() {
+        Board b = new Board();
+        b.on(Event.DRAWER_SEARCH_OPENED);
+        b.on(Event.DRAWER_SCROLLED);
+        assertEquals(Do.NOTHING, b.on(Event.WALL_PAGE_CHANGED));
+        assertNull(b.owner.owner());
+        assertEquals("the drawer's close brings nothing back", Do.NOTHING, b.on(Event.DRAWER_CLOSED));
+    }
+
     // ---- The property: random events and outcomes, invariants after every step ---------------
 
     private static final Outcome[] SHOW_OUTCOMES = {Outcome.APPLIED, Outcome.DEFERRED, Outcome.REFUSED,
@@ -728,6 +771,13 @@ public class KeyboardOwnerTest {
             case EDITOR_CLOSED:
                 if (owner != null && owner == raiserEnding(event)) {
                     assertNull("its raiser ended while parked, " + at, o.owner());
+                    assertEquals(at, Away.NONE, o.away());
+                    return;
+                }
+                break;
+            case WALL_PAGE_CHANGED:
+                if (owner == Raiser.FIELD || owner == Raiser.ENTRY || owner == Raiser.DRAWER_SEARCH) {
+                    assertNull("a page change ended its parked raiser, " + at, o.owner());
                     assertEquals(at, Away.NONE, o.away());
                     return;
                 }

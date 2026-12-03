@@ -28754,6 +28754,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallKeyboard(@NonNull com.termux.app.page.PageKind page,
                                   boolean leavingKeyboardUp, boolean remember) {
+        // A keyboard something else raised for the page left (a field, the palette, the drawer's
+        // search) goes with it; the place left does not remember it, and the arriving place's own
+        // rest applies below.
+        if (page != mLastWallPage && mInAppKeyboard != null && mInAppKeyboard.ownerEndsOnPageChange()) {
+            leavingKeyboardUp = false;
+            mInAppKeyboard.onOwnerEvent(
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.WALL_PAGE_CHANGED,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        }
         if (page != mLastWallPage && remember) rememberPlaceKeyboard(mLastWallPage, leavingKeyboardUp);
         // Home's keyboard is the page in front's from this landing on.
         mHomeKeyboardPageId = page == com.termux.app.page.PageKind.HOME ? mHomeSeam.pageInFront() : -1;

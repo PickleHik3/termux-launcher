@@ -706,6 +706,11 @@ public final class TermuxInAppKeyboard {
         return answer;
     }
 
+    /** Whether the owner is a raiser a wall page change ends ({@link KeyboardOwner#endsOnPageChange}). */
+    public boolean ownerEndsOnPageChange() {
+        return !mDestroyed && mOwner.endsOnPageChange();
+    }
+
     /**
      * Where a {@link HideReason#PARKED} hide parks the keyboard: the place whose event last asked
      * for one. A move's landing repeats that hide later, by when the owner has it parked already.

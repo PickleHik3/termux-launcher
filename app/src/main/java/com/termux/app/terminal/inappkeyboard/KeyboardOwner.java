@@ -125,7 +125,13 @@ public final class KeyboardOwner {
         /** The screen went off, or you left the launcher. */
         LEFT_LAUNCHER,
         /** The screen came on, or you came back. */
-        RETURNED
+        RETURNED,
+        /**
+         * The wall settled on another page: what a field, an entry or the drawer's search raised
+         * for the page left goes (the destination's own rest applies after). Yours stays; so does
+         * a mouse mode's or an editor's, which have their own ends.
+         */
+        WALL_PAGE_CHANGED
     }
 
     /** What the keyboard does for an {@link Event}. */
@@ -232,6 +238,8 @@ public final class KeyboardOwner {
                 return end(Raiser.MOUSE_MODE);
             case EDITOR_CLOSED:
                 return end(Raiser.EDITOR);
+            case WALL_PAGE_CHANGED:
+                return endsOnPageChange() ? end(mOwner) : Do.NOTHING;
             case HOME_ARRIVED:
                 if (mUp) return Do.HIDE;
                 // Parked for a hardware keyboard already: away for Home now, so the hardware
@@ -257,6 +265,11 @@ public final class KeyboardOwner {
                 // Nobody lowered it: it stays as it is, whoever raised it.
                 return Do.NOTHING;
         }
+    }
+
+    /** Whether the owner is a raiser tied to the page being left: a field, an entry, the drawer's search. */
+    public boolean endsOnPageChange() {
+        return mOwner == Raiser.FIELD || mOwner == Raiser.ENTRY || mOwner == Raiser.DRAWER_SEARCH;
     }
 
     /** {@code raiser}'s thing ended: what it raised goes, unless somebody else claimed it since. */
