@@ -148,11 +148,10 @@ shown tab opens minimize, maximize, close and the chevron (Proposed; not asked).
   keyboard down, its top edge peeks at the bottom of the screen so the pill stays reachable. The
   Keyboard tool leaves the Workspace bar.
 - **Tapping a terminal raises the keyboard**, as today.
-- **Kept down.** When the user deliberately drags the keyboard down, taps on a terminal no longer
-  raise it. It ends with a swipe up on the keyboard pill, or when the launcher restarts.
-  - Only the user's own drag starts it. The keyboard going down for another reason (the drawer
-    scrolling, Home coming to the front) does not (Proposed).
-  - It is one state for the whole Workspace area and holds across windows, bays and Workspaces.
+- **Kept down** is replaced (2026-12-03) by the keyboard model,
+  [`keyboard-model-2026-12-03.md`](keyboard-model-2026-12-03.md): whoever raised the keyboard lowers
+  it; a keyboard the user put away is away for now, and a terminal tap brings it back. The keyboard
+  is still one for the whole Workspace area, across windows, bays and Workspaces.
 - **Keyboard up: windows keep their places and only resize.** Nothing swaps places.
   - The top window focused: it grows downward and the bottom row becomes a strip along the bottom.
   - A bottom window focused: the top window becomes a strip along the top; the focused window

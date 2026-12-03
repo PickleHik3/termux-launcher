@@ -437,16 +437,21 @@ public final class SheetsController {
         boolean raised = mDrawerRaisedKeyboard;
         mDrawerRaisedKeyboard = false;
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (!com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
-                mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
-            return;
         com.termux.app.x11.DisplayFrameContentPolicy frameContent = mHost.frameContent();
         if (mHost.isDisplayTouchpadFrame() && frameContent.isKeyboardContent()) {
-            mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
+            // The Display frame's keyboard has no owner: lowered only while it is still up.
+            if (com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
+                    mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
+                mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
         } else if (keyboard != null) {
             mDrawerKeyboardChanging = true;
             try {
-                keyboard.hide(TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
+                // Whoever raised it lowers it: only what the search raised and nobody claimed. The
+                // end reaches the owner even when the list's scroll parked the keyboard, so the
+                // owner forgets that park and the drawer's close brings nothing back.
+                keyboard.onOwnerEvent(
+                    com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SEARCH_ENDED,
+                    TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH, TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
             } finally {
                 mDrawerKeyboardChanging = false;
             }
@@ -479,10 +484,11 @@ public final class SheetsController {
             boolean wasUp = keyboard.isVisible();
             if (route == com.termux.app.x11.DisplayKeyboardRoute.DrawerSearch.TURN_ON_AND_RAISE) {
                 // Switched off with the keyboard key, and tapping the search asks for it back.
-                // Nobody's pin either: held off from the visibility listener like the raise below.
+                // Nobody's pin either: held off from the visibility listener like the raise below,
+                // and raised as the search's, so the drawer's close lowers it unless you claim it.
                 mDrawerKeyboardChanging = true;
                 try {
-                    keyboard.setTurnedOff(false);
+                    keyboard.turnOnFor(TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH);
                 } finally {
                     mDrawerKeyboardChanging = false;
                 }
@@ -988,9 +994,10 @@ public final class SheetsController {
     /** The in-app keyboard the palette raised goes down with it. */
     public void lowerPaletteKeyboard() {
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (keyboard == null || !keyboard.isVisible()) return;
-        keyboard.hide(
-            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+        if (keyboard == null) return;
+        // Whoever raised it lowers it: a tap on a terminal or the handle meanwhile made it yours.
+        keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
     }
 
 

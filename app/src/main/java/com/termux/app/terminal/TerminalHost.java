@@ -176,6 +176,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Puts the in-app keyboard down, with the same distinction. */
     boolean hideInAppKeyboard(boolean fromFocus);
 
+    /**
+     * A pane program's text field that raised the keyboard ended (blurred, off screen): whoever
+     * raised the keyboard lowers it, so it goes only if that field raised it and nobody claimed it
+     * since. False when it stayed.
+     */
+    default boolean fieldLetKeyboardGo() { return hideInAppKeyboard(true); }
+
     // --- Keybind hints ---
 
     boolean isKeybindHintPopupVisible();

@@ -51,9 +51,12 @@ public class PaneTextFieldPolicyTest {
     }
 
     @Test
-    public void aKeyboardTheUserClosedIsNotLoweredAgain() {
+    public void aFieldsEndReachesTheOwnerWhileTheKeyboardIsDown() {
+        // Review 8c37 (as #4 for Linux fields): the keyboard's owner decides; one the user closed
+        // has no owner, so nothing is lowered, and a park for the field is forgotten.
         policy.focused("a", true, false, true);
         policy.blurred("a", true);
+        assertEquals(LOWER, policy.lowerDue(false));
         assertEquals(NONE, policy.lowerDue(false));
     }
 
