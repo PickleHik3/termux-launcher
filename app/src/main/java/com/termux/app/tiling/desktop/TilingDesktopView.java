@@ -2958,6 +2958,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                                                long focusedId, @NonNull Set<Long> live, boolean animate) {
             mLayout = layout;
             mPlaced++;
+            mStripRest = -scroll;
             Map<Long, WindowFrame> keep = new HashMap<>();
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (!live.contains(placement.windowId)) continue;
@@ -3017,12 +3018,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mSwipeMaxScroll;
         /** Counts {@link #placeWindows}: a step that relaid out the page has set where the strip goes. */
         int mPlaced;
+        /** Where the strip rests for the focused bay as last laid out: the number a focus scroll animates to. */
+        private float mStripRest = Float.NaN;
         private int mSwipePlaced;
 
         /** A row swipe is claimed: the strip stops where it is and the finger owns its offset. */
         void swipeBegin() {
             stopStrip();
             mSwipePlaced = mPlaced;
+            // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
+            if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
             mSwipeMaxScroll = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - roomOf(this).width());
         }
@@ -3040,7 +3045,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         void swipeSettleBack() {
-            float target = -mSwipeStartScroll;
+            // Where the focused bay rests now: a focus slide the swipe cut short, or a room that changed meanwhile, are in it.
+            float target = Float.isNaN(mStripRest) ? -mSwipeStartScroll : mStripRest;
             float from = mStrip.getTranslationX();
             if (from == target) return;
             stopStrip();
@@ -3863,10 +3869,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Claimed, then a second finger: nothing steps, the frame keeps the gesture to its end. */
         private static final int SWIPE_SPENT = 3;
         private int mSwipe = SWIPE_IDLE;
-        private float mSwipeDownX;
         /** Where the finger landed on the screen: the frame moves with the row, so the drag is measured here. */
         private float mSwipeDownRawX;
-        private float mSwipeDownY;
+        private float mSwipeDownRawY;
         private long mSwipeDownTime;
         /** Made on the first watched touch and kept: one per frame, cleared per gesture. */
         @Nullable private VelocityTracker mSwipeVelocity;
@@ -3919,9 +3924,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 case MotionEvent.ACTION_DOWN:
                     mSwipe = mListener.terminalGivesSwipe(mWindowId) ? SWIPE_WATCHING : SWIPE_IDLE;
                     if (mSwipe == SWIPE_WATCHING) {
-                        mSwipeDownX = ev.getX();
                         mSwipeDownRawX = ev.getRawX();
-                        mSwipeDownY = ev.getY();
+                        mSwipeDownRawY = ev.getRawY();
                         mSwipeDownTime = ev.getEventTime();
                         if (mSwipeVelocity == null) mSwipeVelocity = VelocityTracker.obtain();
                         mSwipeVelocity.clear();
@@ -3932,8 +3936,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 case MotionEvent.ACTION_POINTER_DOWN: {
                     if (mSwipe != SWIPE_WATCHING) return false;
                     addScreenMovement(ev);
-                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getX() - mSwipeDownX,
-                        ev.getY() - mSwipeDownY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
+                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getRawX() - mSwipeDownRawX,
+                        ev.getRawY() - mSwipeDownRawY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
                         mTouchSlop, ViewConfiguration.getLongPressTimeout());
                     if (start == RowSwipePolicy.Start.WAIT) return false;
                     // Asked again at the claim: a selection or mouse tracking may have begun meanwhile.

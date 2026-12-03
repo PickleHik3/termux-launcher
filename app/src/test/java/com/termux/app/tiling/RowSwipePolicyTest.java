@@ -94,4 +94,15 @@ public class RowSwipePolicyTest {
         assertEquals(16L, RowSwipePolicy.settleMs(0f, 1000f, 500L));
         assertEquals(500L, RowSwipePolicy.settleMs(10f, 0f, 500L));
     }
+
+    @Test
+    public void aStillFingerUnderAMovingFrameDoesNotClaim() {
+        // Screen deltas: the finger has not moved, whatever the frame under it did.
+        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(0f, 0f, 50L, 1, SLOP, LONG_PRESS));
+    }
+
+    @Test
+    public void aRealHorizontalDragOnTheScreenStillClaims() {
+        assertEquals(RowSwipePolicy.Start.CLAIM, RowSwipePolicy.start(-SLOP * 3f, 2f, 50L, 1, SLOP, LONG_PRESS));
+    }
 }
