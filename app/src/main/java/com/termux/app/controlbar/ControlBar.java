@@ -391,10 +391,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
 
         /**
-         * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
-         * and keeps it down; a drag moves it with the finger where it can (#490). Asked on each touch.
+         * Who hears the keyboard's handle and peek card ({@link KeyboardHandle}): up shows the
+         * launcher's keyboard, down puts it away and keeps it down; a drag moves it with the
+         * finger where it can (#490). Asked on each touch.
          */
-        @NonNull default KeyboardPill.Listener keyboardPill() { return KeyboardPill.Listener.NONE; }
+        @NonNull default KeyboardHandle.Listener keyboardHandle() { return KeyboardHandle.Listener.NONE; }
 
         /** Opens search. */
         void openSearch();
@@ -506,8 +507,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
     private boolean mRaised;
     @NonNull private final FullScreenHandleView mHandle;
-    /** The keyboard pill (spec "The tiling wall"): on a Workspace, in the gap under the bar. */
-    @NonNull private final KeyboardPillView mKeyboardPill;
+    /** The keyboard's peek card (spec "The tiling wall"): on a Workspace with the keyboard down. */
+    @NonNull private final KeyboardPeekView mKeyboardPeek;
+    /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
+    private boolean mKeyboardHandleShown;
+    /** Whether the stack's ride shows the peek card: the keyboard down, or moving. */
+    private boolean mPeekRides = true;
     @Nullable private FullScreenHost mFullScreenHost;
     @Nullable private android.animation.ValueAnimator mRaiseAnimation;
     /** How far below its place the raising bar stands now, in px. */
@@ -551,19 +556,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView = new ControlBarView(context, this);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
-        mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
-            @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
-                mHost.keyboardPill().onSwiped(swipe);
+        mKeyboardPeek = new KeyboardPeekView(context, new KeyboardHandle.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) {
+                mHost.keyboardHandle().onSwiped(swipe);
             }
             @Override public int onDragBegin(boolean opening) {
-                return mHost.keyboardPill().onDragBegin(opening);
+                return mHost.keyboardHandle().onDragBegin(opening);
             }
             @Override public void onDrag(float dyPx) {
-                mHost.keyboardPill().onDrag(dyPx);
+                mHost.keyboardHandle().onDrag(dyPx);
             }
             @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
-                mHost.keyboardPill().onDragEnd(dyPx, vyPxPerSec);
+                mHost.keyboardHandle().onDragEnd(dyPx, vyPxPerSec);
             }
+        });
+        // The card wears the keyboard's glass as soon as it has a size.
+        mKeyboardPeek.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
         });
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -596,10 +605,42 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mHandle;
     }
 
-    /** The keyboard pill, added to the pages host beside the bar. */
+    /** The keyboard's peek card, added to the pages host over the stack. */
     @NonNull
-    public View keyboardPillView() {
-        return mKeyboardPill;
+    public View keyboardPeekView() {
+        return mKeyboardPeek;
+    }
+
+    /**
+     * Whether the keyboard's handle stands here: on a Workspace under a bottom bar that rides the
+     * keyboard, with a launcher keyboard that can stand for it ({@link KeyboardHandle.Listener#applies}).
+     * The keyboard's grip in its glass and the peek card both read it.
+     */
+    public boolean keyboardHandleShown() {
+        return mKeyboardHandleShown && mHost.keyboardHandle().applies();
+    }
+
+    /**
+     * The stack's ride for the peek card: shown ({@code rides}, the keyboard down or moving) and
+     * {@code tyPx} up from its rest on the keyboard's top. Visibility between VISIBLE and
+     * INVISIBLE and a translation only: nothing is laid out per frame.
+     */
+    public void ridePeek(boolean rides, float tyPx) {
+        mPeekRides = rides;
+        syncPeek();
+        if (mKeyboardPeek.getTranslationY() != tyPx) {
+            mKeyboardPeek.setTranslationY(tyPx);
+            // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
+            mKeyboardPeek.invalidate();
+        }
+    }
+
+    /** The peek card's visibility: GONE where no handle stands, else whether the ride shows it. */
+    private void syncPeek() {
+        int peek = !keyboardHandleShown() ? View.GONE : mPeekRides ? View.VISIBLE : View.INVISIBLE;
+        if (mKeyboardPeek.getVisibility() == peek) return;
+        if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
+        mKeyboardPeek.setVisibility(peek);
     }
 
     /** Where the activity hears of full screen and asks about motion. */
@@ -758,7 +799,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mRideTyPx = tyPx;
         // The handle stands where the bar's bottom is, and rides with it.
         if (mHandle.getTranslationY() != tyPx) mHandle.setTranslationY(tyPx);
-        if (mKeyboardPill.getTranslationY() != tyPx) mKeyboardPill.setTranslationY(tyPx);
         float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
@@ -1015,19 +1055,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
         syncStatusOnScreen();
         syncAzRow();
-        // The keyboard pill stands on a Workspace under a bottom bar that rides the keyboard.
+        // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
-        int pill = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard()
-            ? View.VISIBLE : View.GONE;
-        if (mKeyboardPill.getVisibility() != pill) {
-            if (pill == View.VISIBLE) mKeyboardPill.setInk(mHost.ink());
-            mKeyboardPill.setVisibility(pill);
+        boolean handle = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard();
+        if (mKeyboardHandleShown != handle) {
+            mKeyboardHandleShown = handle;
+            mHost.keyboardHandle().shownChanged();
         }
-        int handle = mFull.handleShown() && !mRaised ? View.VISIBLE : View.GONE;
-        if (mHandle.getVisibility() != handle) {
+        syncPeek();
+        int fullHandle = mFull.handleShown() && !mRaised ? View.VISIBLE : View.GONE;
+        if (mHandle.getVisibility() != fullHandle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
-            if (handle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
-            mHandle.setVisibility(handle);
+            if (fullHandle == View.VISIBLE) mHandle.setPillInk(mHost.ink());
+            mHandle.setVisibility(fullHandle);
         }
     }
 
@@ -1150,6 +1190,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         View pill = mHandle.pill();
         if (pill.getWidth() > 0 && pill.getHeight() > 0) {
             mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));
+        }
+        mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
+        if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
+            mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
         }
     }
 

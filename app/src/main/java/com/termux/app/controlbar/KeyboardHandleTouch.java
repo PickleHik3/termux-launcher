@@ -1,0 +1,124 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * A finger on the keyboard's handle or its peek card ({@link KeyboardHandle}): the press lights
+ * the handle at once ({@link KeyboardHandleDrawable#setPressed}), a tap shows or hides the
+ * keyboard, a vertical drag moves it with the finger where it can follow and else counts as a
+ * swipe. The handle in the keyboard and the peek card share it, so both read one gesture.
+ */
+public final class KeyboardHandleTouch {
+
+    @NonNull private final KeyboardHandle.Listener mListener;
+    @NonNull private final KeyboardHandleDrawable mHandle;
+    /** Whether a tap here shows the keyboard (the peek card) or hides it (the handle). */
+    private final boolean mPeek;
+    private final float mDensity;
+    private final float mTouchSlop;
+    private float mDownY;
+    private boolean mTracking;
+    /** Whether this touch asked to drag the keyboard yet, and whether it is dragging it. */
+    private boolean mDragAsked;
+    private boolean mDragging;
+    @Nullable private VelocityTracker mVelocity;
+
+    public KeyboardHandleTouch(@NonNull Context context, @NonNull KeyboardHandle.Listener listener,
+                               @NonNull KeyboardHandleDrawable handle, boolean peek) {
+        mListener = listener;
+        mHandle = handle;
+        mPeek = peek;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    /** Whether a touch is under way. */
+    public boolean tracking() {
+        return mTracking;
+    }
+
+    /**
+     * Takes a touch event on {@code view}; a touch is taken from its down, which the caller hands
+     * over only when it starts on the handle.
+     */
+    public boolean onTouchEvent(@NonNull View view, @NonNull MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownY = ev.getRawY();
+                mTracking = true;
+                mDragAsked = false;
+                mDragging = false;
+                if (mVelocity == null) mVelocity = VelocityTracker.obtain();
+                else mVelocity.clear();
+                mVelocity.addMovement(ev);
+                if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
+                mHandle.setPressed(true);
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (!mTracking) return false;
+                if (mVelocity != null) mVelocity.addMovement(ev);
+                float dy = ev.getRawY() - mDownY;
+                if (!mDragAsked && Math.abs(dy) > mTouchSlop) {
+                    mDragAsked = true;
+                    mDragging = mListener.onDragBegin(dy < 0f) > 0;
+                }
+                if (mDragging) mListener.onDrag(dy);
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                if (!mTracking) return false;
+                mTracking = false;
+                mHandle.setPressed(false);
+                float dy = ev.getRawY() - mDownY;
+                float vy = 0f;
+                if (mVelocity != null) {
+                    mVelocity.addMovement(ev);
+                    mVelocity.computeCurrentVelocity(1000);
+                    vy = mVelocity.getYVelocity();
+                }
+                if (mDragging) {
+                    mDragging = false;
+                    mListener.onDragEnd(dy, vy);
+                    return true;
+                }
+                KeyboardHandle.Swipe swipe = mDragAsked ? KeyboardHandle.release(dy, vy, mDensity)
+                    : KeyboardHandle.tap(mPeek);
+                if (swipe != KeyboardHandle.Swipe.NONE) {
+                    if (!mDragAsked) view.playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    mListener.onSwiped(swipe);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                if (!mTracking) return false;
+                mTracking = false;
+                mHandle.setPressed(false);
+                // A drag taken away settles from where the finger left it.
+                if (mDragging) {
+                    mDragging = false;
+                    mListener.onDragEnd(ev.getRawY() - mDownY, 0f);
+                }
+                return true;
+            default:
+                return mTracking;
+        }
+    }
+
+    /** Lets the velocity tracker go: the view left the window. */
+    public void release() {
+        if (mVelocity != null) {
+            mVelocity.recycle();
+            mVelocity = null;
+        }
+        mTracking = false;
+        mDragging = false;
+        mHandle.setPressed(false);
+    }
+}

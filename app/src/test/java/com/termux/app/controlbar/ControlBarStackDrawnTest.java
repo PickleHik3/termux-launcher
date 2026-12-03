@@ -55,7 +55,7 @@ public class ControlBarStackDrawnTest {
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
     /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
-    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
+    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
     private RelativeLayout host;
     private LinearLayout stack;

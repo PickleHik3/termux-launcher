@@ -8709,6 +8709,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The foot the keyboard's host was last dressed with; what the shape model reads. */
     private int mDressedKeyboardFootPx;
+    /** The side gap the keyboard's glass was last dressed in, in px: the peek card's sides. */
+    private int mDressedKeyboardSidePx;
 
     /** The keyboard's foot now: the kept band while it wears it, else 0. */
     private int inAppKeyboardFootPx() {
@@ -8750,7 +8752,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A floating card keeps a thin 3dp rim at the sides and none above and below: its handle row
         // and the keyboard's own margins are rim enough.
         int innerPadding = floating ? Math.round(dpToPx(3)) : capsule ? Math.round(dpToPx(6)) : 0;
-        int innerTopPadding = floating ? 0 : innerPadding;
+        // Under Terl's bar a docked keyboard keeps a band above its keys for its grab handle,
+        // inside its glass (KeyboardGrip): the same room on Home and on a Workspace, so the
+        // keyboard's height never changes with the place in front; only a Workspace draws it.
+        int innerTopPadding = keyboardHandleTopPaddingPx(floating ? 0 : innerPadding, floating);
+        mDressedKeyboardSidePx = floating ? 0 : horizontalMargin;
         // The user's own chin allowance, from Settings, and it lands in a different place per shape:
         // padding inside the docked slab, a taller gap under the floating capsule. In the stack the
         // capsule's gap is not this host's to carry: the stack's own bottom margin is the one edge
@@ -8794,7 +8800,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardGeometry.markHeightDirty();
             // The host moved inside the stack, so its wallpaper crop is cut again.
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP);
+            // The peek card takes the keyboard's sides again, after this pass.
+            if (mControlBarLayout != null) mControlBarLayout.post();
         }
+        syncKeyboardGrip();
         return changed;
     }
 
@@ -30627,11 +30636,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardMoveWindows = false;
     }
 
-    /** A drag on the pill began: the move under the finger, or 0 to leave the release to a swipe. */
-    private int beginKeyboardPillDrag(boolean opening) {
+    /**
+     * A drag on the keyboard's handle or peek card began: the move under the finger, or 0 to leave
+     * the release to a swipe.
+     */
+    private int beginKeyboardHandleDrag(boolean opening) {
         if (mInAppKeyboard == null || mInAppKeyboard.isTurnedOff()) return 0;
         if (!beginKeyboardMove(opening)) return 0;
-        if (MotionLog.enabled) logKeyboardDragBegin("pill", opening, mKeyboardMoveTravelPx);
+        if (MotionLog.enabled) logKeyboardDragBegin("handle", opening, mKeyboardMoveTravelPx);
         mKeyboardMoveDragging = true;
         mKeyboardMoveReason = opening
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
@@ -30639,7 +30651,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mKeyboardMoveTravelPx;
     }
 
-    private void dragKeyboardPill(float dyPx) {
+    private void dragKeyboardHandle(float dyPx) {
         if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
         float reveal = com.termux.app.wall.KeyboardReveal.reveal(mKeyboardSwipeFromOpen ? 1f : 0f, dyPx,
             mKeyboardMoveTravelPx);
@@ -30648,10 +30660,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The finger let go of the pill: the move settles up or down by the wall's keyboard swipe's
-     * rule, and a move that changed the keyboard is the pill's swipe (kept down, or freed).
+     * The finger let go of the handle: the move settles up or down by the wall's keyboard swipe's
+     * rule, and a move that changed the keyboard is the handle's swipe (kept down, or freed).
      */
-    private void endKeyboardPillDrag(float dyPx, float vyPxPerSec) {
+    private void endKeyboardHandleDrag(float dyPx, float vyPxPerSec) {
         if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
         boolean fromOpen = mKeyboardSwipeFromOpen;
         // The wall's keyboard swipe's arithmetic and rule: a third of the way, or a flick.
@@ -30661,24 +30673,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, mKeyboardMoveTravelPx),
             com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * getResources().getDisplayMetrics().density
                 / mKeyboardMoveTravelPx);
-        // Landing as the pill's own show or hide (KEYBOARD_ACTION), whichever way it settles.
+        // Landing as the handle's own show or hide (KEYBOARD_ACTION), whichever way it settles.
         mKeyboardMoveReason = open
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
             : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
         if (open != fromOpen && mInAppKeyboard != null) {
-            mKeyboardPill.swiped(open ? com.termux.app.controlbar.KeyboardPill.Swipe.UP
-                : com.termux.app.controlbar.KeyboardPill.Swipe.DOWN);
-            mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
+            mKeyboardHandle.swiped(open ? com.termux.app.controlbar.KeyboardHandle.Swipe.UP
+                : com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+            mInAppKeyboard.setKeptDown(mKeyboardHandle.keptDown());
         }
         if (MotionLog.enabled) {
-            MotionLog.log("kbd-drag-end", "src=pill reveal=" + reveal + " vy=" + vyPxPerSec
+            MotionLog.log("kbd-drag-end", "src=handle reveal=" + reveal + " vy=" + vyPxPerSec
                 + " open=" + open + " from=" + fromOpen);
         }
         mKeyboardMove.set(reveal);
         settleKeyboardMove(open);
     }
 
-    /** Motion log: a finger took the keyboard's travel ({@code src} pill or wall). */
+    /** Motion log: a finger took the keyboard's travel ({@code src} handle or wall). */
     private void logKeyboardDragBegin(@NonNull String src, boolean opening, int travelPx) {
         MotionLog.log("kbd-drag-begin", "src=" + src + " show=" + opening + " reveal="
             + mKeyboardSwipeShown + " travel=" + travelPx
@@ -40010,9 +40022,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reach over its room.
         host.addView(mControlBar.handleView(), host.indexOfChild(bottomStack),
             mControlBarLayout.handleParams());
-        // The keyboard pill (ADR 0048 §6): in the gap under the bar, riding with it.
-        host.addView(mControlBar.keyboardPillView(), host.indexOfChild(bottomStack),
-            mControlBarLayout.keyboardPillParams());
+        // The keyboard's peek card (ADR 0048 §6): its top border with the keyboard down, over the
+        // stack so it rides on the keyboard's top as the keyboard rises past it.
+        host.addView(mControlBar.keyboardPeekView(), host.indexOfChild(bottomStack) + 1,
+            mControlBarLayout.keyboardPeekParams());
+        // Its handle inside the keyboard's own glass.
+        View keyboardGlassHost = findViewById(R.id.inapp_keyboard_view_host);
+        if (keyboardGlassHost != null) keyboardGrip().attach(keyboardGlassHost);
+        syncKeyboardGrip();
         installAzJoinedRow(host, bottomStack);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean fullScreen) {
@@ -40427,6 +40444,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean held() {
             return mStackRenderer.held();
+        }
+
+        @Override public int keyboardTopPx() {
+            if (mStack == null) emptyTopPx(false, false);
+            return com.termux.app.controlbar.StackDrawnTop.keyboardTopPx(mKeyboardColumn, false);
+        }
+
+        @Override public int keyboardSidePx() {
+            // The keyboard's glass's left in the stack's parent, walked up its parents (read at a
+            // layout, never per frame); the side gap it was dressed in until it has a place.
+            if (mStack == null) emptyTopPx(false, false);
+            View glass = findViewById(R.id.inapp_keyboard_view_host);
+            if (mStack == null || glass == null || glass.getWidth() <= 0) return mDressedKeyboardSidePx;
+            int left = 0;
+            View view = glass;
+            while (view != null && view != mStack) {
+                left += view.getLeft();
+                android.view.ViewParent parent = view.getParent();
+                view = parent instanceof View ? (View) parent : null;
+            }
+            if (view == null) return mDressedKeyboardSidePx;
+            return Math.max(0, mStack.getLeft() + left);
         }
 
         @Override public float heldTranslationPx(float restPx) {
@@ -41267,38 +41306,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        @NonNull @Override public com.termux.app.controlbar.KeyboardPill.Listener keyboardPill() {
-            return mKeyboardPillListener;
+        @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
+            return mKeyboardHandleListener;
         }
 
-        /** The keyboard pill's swipes and drags. */
-        private final com.termux.app.controlbar.KeyboardPill.Listener mKeyboardPillListener =
-                new com.termux.app.controlbar.KeyboardPill.Listener() {
-        @Override public void onSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
+        /** The keyboard handle's taps, swipes and drags. */
+        private final com.termux.app.controlbar.KeyboardHandle.Listener mKeyboardHandleListener =
+                new com.termux.app.controlbar.KeyboardHandle.Listener() {
+        @Override public void onSwiped(@NonNull com.termux.app.controlbar.KeyboardHandle.Swipe swipe) {
             if (mInAppKeyboard == null) return;
-            mKeyboardPill.swiped(swipe);
-            mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
-            if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
+            mKeyboardHandle.swiped(swipe);
+            mInAppKeyboard.setKeptDown(mKeyboardHandle.keptDown());
+            if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.UP) {
                 if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
                 // One move where the keyboard can travel (#490); else at once, as before.
                 if (!mInAppKeyboard.isHeadingUp()) mInAppKeyboard.show(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isHeadingUp()) {
+            } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN && mInAppKeyboard.isHeadingUp()) {
                 mInAppKeyboard.hide(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             }
         }
 
         @Override public int onDragBegin(boolean opening) {
-            return beginKeyboardPillDrag(opening);
+            return beginKeyboardHandleDrag(opening);
         }
 
         @Override public void onDrag(float dyPx) {
-            dragKeyboardPill(dyPx);
+            dragKeyboardHandle(dyPx);
         }
 
         @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
-            endKeyboardPillDrag(dyPx, vyPxPerSec);
+            endKeyboardHandleDrag(dyPx, vyPxPerSec);
+        }
+
+        @Nullable @Override public Drawable glass(@NonNull View anchor) {
+            // The keyboard's own glass through the glass service, at the keyboard card's radius
+            // held to the card's height.
+            float radius = isInAppKeyboardCapsule()
+                ? Math.min(mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight())
+                : 0f;
+            return terlGlass(com.termux.app.look.TerlSurface.KEYBOARD, radius, anchor);
+        }
+
+        @Override public boolean applies() {
+            return keyboardHandleAppliesNow();
+        }
+
+        @Override public void shownChanged() {
+            syncKeyboardGrip();
         }
         };
 
@@ -41414,9 +41470,53 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** The keyboard pill's kept-down state: in memory only, so a restart frees the keyboard. */
-    @NonNull private final com.termux.app.controlbar.KeyboardPill mKeyboardPill =
-        new com.termux.app.controlbar.KeyboardPill();
+    /** The keyboard handle's kept-down state: in memory only, so a restart frees the keyboard. */
+    @NonNull private final com.termux.app.controlbar.KeyboardHandle mKeyboardHandle =
+        new com.termux.app.controlbar.KeyboardHandle();
+
+    /** The keyboard's handle inside its own glass; built with the control bar. */
+    @Nullable private com.termux.app.controlbar.KeyboardGrip mKeyboardGrip;
+
+    @NonNull
+    private com.termux.app.controlbar.KeyboardGrip keyboardGrip() {
+        if (mKeyboardGrip == null) {
+            mKeyboardGrip = new com.termux.app.controlbar.KeyboardGrip(this,
+                new ControlBarHost().keyboardHandle());
+        }
+        return mKeyboardGrip;
+    }
+
+    /**
+     * Whether the launcher keyboard can stand for a handle: on and enabled, docked (a floating
+     * card has its own grab), and neither a hardware nor the phone's keyboard in its place.
+     */
+    private boolean keyboardHandleAppliesNow() {
+        return mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isTurnedOff()
+            && !mInAppKeyboard.yieldsToHardwareKeyboard() && !isKeyboardFloating() && !isImeVisible();
+    }
+
+    /**
+     * Shows the handle in the keyboard's glass where the peek card stands for the keyboard down
+     * ({@link com.termux.app.controlbar.ControlBar#keyboardHandleShown}), dressed in the bar's inks.
+     * Compares before setting: nothing redraws when nothing changed.
+     */
+    private void syncKeyboardGrip() {
+        com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
+        if (grip == null) return;
+        boolean shown = mControlBar != null && mControlBar.keyboardHandleShown();
+        if (shown) grip.setInks(controlBarInk(), resolveAzGestureAccentColor());
+        grip.setShown(shown);
+    }
+
+    /**
+     * The room the keyboard's glass keeps above its keys for the handle, in px, or
+     * {@code innerTopPx} where no handle can stand: under Terl's control bar, docked.
+     */
+    private int keyboardHandleTopPaddingPx(int innerTopPx, boolean floating) {
+        if (mControlBar == null || floating) return innerTopPx;
+        return com.termux.app.controlbar.KeyboardHandle.keyboardTopPaddingPx(innerTopPx,
+            keyboardGrip().bandPx());
+    }
 
     /** Whether Home was the place the tiling desktop last committed in front. */
     private boolean mFrontCommittedHome = true;

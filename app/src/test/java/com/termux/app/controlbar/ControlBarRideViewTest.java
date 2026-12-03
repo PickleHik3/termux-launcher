@@ -46,8 +46,8 @@ public class ControlBarRideViewTest {
     private static final int H = 800;
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
-    /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
-    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
+    /** The keyboard's peek card under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
+    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
@@ -60,6 +60,8 @@ public class ControlBarRideViewTest {
     private ControlBar bar;
     private ControlBarLayout layout;
     private boolean keyboardUp;
+    /** Android's mandatory bottom gesture inset. */
+    private int gesture;
     /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
     private int emptyTop;
     private int barMoves;
@@ -79,6 +81,7 @@ public class ControlBarRideViewTest {
         bar.view().setId(View.generateViewId());
         layout = new ControlBarLayout(bar, host, accessory, null, new ControlBarLayout.Host() {
             @Override public int keptBottomPx() { return 0; }
+            @Override public int gestureBottomPx() { return gesture; }
             // The in-app keyboard stays laid out while it is down.
             @Override public int keyboardDownLaidOutPx() { return KEYBOARD; }
             @Override public boolean launcherKeyboardShown() { return keyboardUp; }
@@ -134,34 +137,25 @@ public class ControlBarRideViewTest {
     }
 
     /**
-     * Emulator, 2026-11-30: the pill stood in the bar's margin alone, inside Android's home
-     * gesture, and a swipe up on it went home. With the keyboard down a Workspace's bar keeps the
-     * pill's band under it and the whole pill stands there; with the keyboard up the bar keeps
-     * only its margin over the keyboard and the pill is centred on that margin.
+     * Emulator, 2026-11-30: a grab in the bar's margin alone stood inside Android's home gesture,
+     * and a swipe up on it went home. With the keyboard down a Workspace's bar stands on the
+     * keyboard's peek card: the card's top is the bar's floor (one owner,
+     * {@link KeyboardHandle#peekTopPx}), and the card stands above the home gesture.
      */
-    @Test public void theKeyboardPillStandsInItsBandWithTheKeyboardDownAndOnTheMarginWithItUp() {
-        keyboardUp = false;
-        settle();
-        layout.sync();
-        settle();
-        drawStack(0f);
-        RelativeLayout.LayoutParams down = layout.keyboardPillParams();
-        assertTrue("keyboard down: its foot on the screen", down.bottomMargin >= 0);
-        assertTrue("keyboard down: its head under the bar",
-            H - down.bottomMargin - down.height >= barDrawnBottom());
-        assertEquals("keyboard down: centred under the bar", (H + barDrawnBottom()) / 2f,
-            H - down.bottomMargin - down.height / 2f, 0.5f);
-
-        keyboardUp = true;
-        settle();
-        layout.sync();
-        settle();
-        drawStack(1f);
-        RelativeLayout.LayoutParams up = layout.keyboardPillParams();
-        assertEquals("keyboard up: the bar its margin over the keyboard", keyboardDrawnTop() - MARGIN,
-            barDrawnBottom(), 0.5f);
-        float middle = H - up.bottomMargin - up.height / 2f;
-        assertEquals("keyboard up: centred on the margin", keyboardDrawnTop() - MARGIN / 2f, middle, 0.5f);
+    @Test public void theBarStandsOnThePeekCardWhichStandsAboveTheHomeGesture() {
+        for (int inset : new int[] {0, 24}) {
+            gesture = inset;
+            keyboardUp = false;
+            settle();
+            layout.sync();
+            settle();
+            drawStack(0f);
+            RelativeLayout.LayoutParams peek = layout.keyboardPeekParams();
+            assertEquals(inset + ": the card's foot above the gesture", inset, peek.bottomMargin);
+            assertEquals(inset + ": the card is the band tall", BAND, peek.height);
+            assertEquals(inset + ": the bar its margin over the card's top",
+                H - peek.bottomMargin - peek.height - MARGIN, barDrawnBottom(), 0.5f);
+        }
     }
 
     @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
