@@ -443,13 +443,15 @@ public final class Bays {
         List<Long> trail = new ArrayList<>();
         for (long t : before.trail) {
             Long now = shownOf.get(t);
-            if (now == null) {
-                // Its window went: a bay that stands is kept in the trail by one that stayed in it.
-                int own = before.bayOf(t);
-                if (own >= 0) {
-                    for (long w : before.bays.get(own).windows()) {
-                        now = shownOf.get(w);
-                        if (now != null) break;
+            int own = before.bayOf(t);
+            if (own >= 0 && (now == null || !find(before.bays.get(own).root, now))) {
+                // Its window went, or joined a tab group shown in another bay: the bay it left, if it
+                // stands, is kept in the trail by a window that stayed in it.
+                for (long w : before.bays.get(own).windows()) {
+                    Long there = shownOf.get(w);
+                    if (there != null && (now == null || find(before.bays.get(own).root, there))) {
+                        now = there;
+                        break;
                     }
                 }
             }

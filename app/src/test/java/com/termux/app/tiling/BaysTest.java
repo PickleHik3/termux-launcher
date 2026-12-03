@@ -309,6 +309,25 @@ public class BaysTest {
     }
 
     @Test
+    public void tabMergeKeepsTheSurvivingBaysVisit() {
+        // Bays: [1 2] [3 4] [5]; visit 3, then 5.
+        Bays.State state = open(1, 2);
+        state = Bays.newBay(state, 3);
+        state = Bays.split(state, 3, 4, false, PHONE);
+        state = Bays.newBay(state, 5);
+        state = Bays.focus(Bays.focus(state, 3), 5);
+        assertEquals(3, Bays.landingAfterClose(state, 5));
+        // Window 3 joins 1's tab group: its leaf is in the first bay; window 4 stays in the second.
+        java.util.List<long[]> tiles = new java.util.ArrayList<>();
+        tiles.add(new long[] {1, 3});
+        tiles.add(new long[] {2});
+        tiles.add(new long[] {4});
+        tiles.add(new long[] {5});
+        Bays.State synced = Bays.sync(tiles, state, 5, PHONE);
+        assertEquals("the second bay, not the one the tab went to", 4, Bays.landingAfterClose(synced, 5));
+    }
+
+    @Test
     public void theTrailMovesWithASwapAcrossBays() {
         Bays.State state = threeBays();
         state = Bays.focus(Bays.focus(state, 3), 1);
