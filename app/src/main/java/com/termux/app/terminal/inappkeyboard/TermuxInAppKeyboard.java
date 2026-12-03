@@ -703,8 +703,38 @@ public final class TermuxInAppKeyboard {
     /** Tells the owner how a show naming {@code raiser} for {@code reason} came out. */
     private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason,
                              @NonNull KeyboardOwner.Outcome outcome) {
-        mOwner.showDone(raiser, reason != null && KeyboardOwner.claims(reason), outcome);
+        confirmShow(raiser, claimsFor(raiser, reason), outcome);
+    }
+
+    private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, boolean claims,
+                             @NonNull KeyboardOwner.Outcome outcome) {
+        mOwner.showDone(raiser, claims, outcome);
         rememberOwner();
+    }
+
+    /** Whether a show naming {@code raiser} for {@code reason} is you claiming a keyboard already up. */
+    private static boolean claimsFor(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason) {
+        return raiser == KeyboardOwner.Raiser.USER && reason != null && KeyboardOwner.claims(reason);
+    }
+
+    /*
+     * The show the mover took and has not landed yet (its reason, raiser and claim). The move's
+     * pre-roll (showForTravel inside Mover#move) and its landing (show again with the same reason)
+     * name this show's raiser, not their own reason's: a field's keyboard is the field's from the
+     * first frame of its rise to its landing. Cleared by the landing and by any hide.
+     */
+    private boolean mMoveShowPending;
+    @Nullable private ShowReason mMoveShowReason;
+    @Nullable private KeyboardOwner.Raiser mMoveShowRaiser;
+    private boolean mMoveShowClaims;
+    /** True while a show is asking the mover: a pre-roll then belongs to that show. */
+    private boolean mAskingMoverToShow;
+
+    private void forgetMoveShow() {
+        mMoveShowPending = false;
+        mMoveShowReason = null;
+        mMoveShowRaiser = null;
+        mMoveShowClaims = false;
     }
 
     /** Tells the owner how a hide for {@code reason} came out. */
@@ -736,9 +766,43 @@ public final class TermuxInAppKeyboard {
             confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
             return;
         }
-        if (mMover != null && (!isVisible() || mMover.moving()) && mMover.move(true, reason)) {
-            confirmShow(raiser, reason, KeyboardOwner.Outcome.DEFERRED);
-            return;
+        boolean claims = claimsFor(raiser, reason);
+        if (mMover != null && (!isVisible() || mMover.moving())) {
+            // Recorded before the mover runs: its pre-roll, and a landing inside move(), read it.
+            boolean wasPending = mMoveShowPending;
+            ShowReason wasReason = mMoveShowReason;
+            KeyboardOwner.Raiser wasRaiser = mMoveShowRaiser;
+            boolean wasClaims = mMoveShowClaims;
+            boolean wasAsking = mAskingMoverToShow;
+            mMoveShowPending = true;
+            mMoveShowReason = reason;
+            mMoveShowRaiser = raiser;
+            mMoveShowClaims = claims;
+            mAskingMoverToShow = true;
+            boolean taken;
+            try {
+                taken = mMover.move(true, reason);
+            } finally {
+                mAskingMoverToShow = wasAsking;
+            }
+            if (taken) {
+                confirmShow(raiser, claims, KeyboardOwner.Outcome.DEFERRED);
+                return;
+            }
+            // Not taken: this is at once, or the landing of the show recorded before it.
+            if (mMoveShowPending && mMoveShowReason == reason && mMoveShowRaiser == raiser
+                    && mMoveShowClaims == claims) {
+                mMoveShowPending = wasPending;
+                mMoveShowReason = wasReason;
+                mMoveShowRaiser = wasRaiser;
+                mMoveShowClaims = wasClaims;
+            }
+        }
+        if (mMoveShowPending && mMoveShowReason == reason) {
+            // The landing: the show the mover took names who raised it.
+            raiser = mMoveShowRaiser;
+            claims = mMoveShowClaims;
+            forgetMoveShow();
         }
         Trace.beginSection("Keyboard.show");
         try {
@@ -760,7 +824,7 @@ public final class TermuxInAppKeyboard {
             // takes over typing, so it does not run the show's view and geometry work again.
             if (!repeatsTravelShow) showInternal();
             // Confirmed before anyone hears of it, so a listener asking the owner reads it up.
-            confirmShow(raiser, reason, KeyboardOwner.Outcome.APPLIED);
+            confirmShow(raiser, claims, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
         } finally {
             Trace.endSection();
@@ -788,12 +852,18 @@ public final class TermuxInAppKeyboard {
             return;
         Objects.requireNonNull(reason, "reason");
         KeyboardOwner.Raiser raiser = KeyboardOwner.raiserFor(reason);
+        boolean claims = claimsFor(raiser, reason);
+        if (mAskingMoverToShow && mMoveShowPending) {
+            // A move's pre-roll: the keyboard rises for the show that asked the mover, as its raiser's.
+            raiser = mMoveShowRaiser;
+            claims = mMoveShowClaims;
+        }
         if (mPreferences.isKeyboardTurnedOff()) {
-            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED);
+            confirmShow(raiser, claims, KeyboardOwner.Outcome.REFUSED);
             return;
         }
         if (!mayShowBesideHardwareKeyboard(reason)) {
-            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
+            confirmShow(raiser, claims, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
             return;
         }
         Trace.beginSection("Keyboard.showForTravel");
@@ -803,7 +873,7 @@ public final class TermuxInAppKeyboard {
             mVisible = true;
             if (!wasVisible) mShownForTravel = true;
             showInternal();
-            confirmShow(raiser, reason, KeyboardOwner.Outcome.APPLIED);
+            confirmShow(raiser, claims, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
         } finally {
             Trace.endSection();
@@ -829,6 +899,8 @@ public final class TermuxInAppKeyboard {
             return;
         }
         if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
+            // A hide turns a pending show's move round: that show will not land.
+            forgetMoveShow();
             confirmHide(reason, KeyboardOwner.Outcome.DEFERRED);
             return;
         }
@@ -846,6 +918,7 @@ public final class TermuxInAppKeyboard {
             // Down on a place that has its own fields, the IME goes back to the place.
             syncPlaceSystemIme();
             // Confirmed before anyone hears of it, so a listener asking the owner reads it down.
+            forgetMoveShow();
             confirmHide(reason, KeyboardOwner.Outcome.APPLIED);
             if (wasVisible && reason != HideReason.FOCUS) notifyVisibilityChanged(false);
         } finally {
@@ -872,6 +945,20 @@ public final class TermuxInAppKeyboard {
             hide(HideReason.KEYBOARD_ACTION);
         else
             show(ShowReason.KEYBOARD_ACTION);
+    }
+
+    /**
+     * Switches the keyboard back on for {@code reason}'s show, which names who raised it: the
+     * drawer's search turning it on raises the search's keyboard, which goes with the search, not
+     * yours. {@link #setTurnedOff}(false) is the keyboard key's: yours.
+     */
+    public void turnOnFor(@NonNull ShowReason reason) {
+        if (mDestroyed)
+            return;
+        mPreferences.setKeyboardTurnedOff(false);
+        if (!mEnabled)
+            return;
+        show(reason);
     }
 
     /** Watch every show and hide that is not a focus signal; pass null to stop. */

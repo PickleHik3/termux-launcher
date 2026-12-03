@@ -39,7 +39,7 @@ import androidx.annotation.Nullable;
  * <ul>
  *   <li><b>A.</b> The owner is set exactly while the keyboard is up or parked; a parked keyboard
  *   is down. A show that names no raiser is yours (a parked keyboard coming back keeps its
- *   raiser); every hide but a park clears the owner. Home, the drawer's list and a hardware
+ *   raiser), and a parked keyboard you raised stays yours whoever brings it back; every hide but a park clears the owner. Home, the drawer's list and a hardware
  *   keyboard are parks (they give it back by themselves); the wall's page change, a person's
  *   hide, switching the keyboard off or disabling it in settings, and the teardown are ends (only
  *   a person, or a show of its own, raises it again). A hide of a keyboard already down changes
@@ -294,7 +294,7 @@ public final class KeyboardOwner {
                 if (mUp) {
                     if (claims || mOwner == null) mOwner = Raiser.USER;
                 } else {
-                    mOwner = raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
+                    mOwner = raiserFromDown(raiser);
                 }
                 mUp = true;
                 mAway = Away.NONE;
@@ -302,7 +302,7 @@ public final class KeyboardOwner {
             case REFUSED_FOR_HARDWARE:
                 if (mUp) return;
                 // Down for the hardware keyboard, the raiser's until it goes.
-                mOwner = raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
+                mOwner = raiserFromDown(raiser);
                 mAway = Away.HARDWARE;
                 return;
             case REFUSED:
@@ -310,6 +310,19 @@ public final class KeyboardOwner {
             default:
                 // Nothing changed on screen, so nothing changes here.
         }
+    }
+
+    /**
+     * Who owns a keyboard a show naming {@code raiser} brings up from down (or parks for the
+     * hardware keyboard). A keyboard you raised that a place parked stays yours whoever brings it
+     * back (the drawer's search over a list that scrolled it away): you raised it, so only you
+     * lower it. Otherwise the raiser named; none named, a parked keyboard's own return keeps its
+     * owner, and a show from nothing is yours.
+     */
+    @NonNull
+    private Raiser raiserFromDown(@Nullable Raiser raiser) {
+        if (mOwner == Raiser.USER) return Raiser.USER;
+        return raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
     }
 
     /**

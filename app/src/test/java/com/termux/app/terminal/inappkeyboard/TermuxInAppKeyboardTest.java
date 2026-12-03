@@ -1511,6 +1511,153 @@ public class TermuxInAppKeyboardTest {
         return ReflectionHelpers.getField(view, "_pasteShowsPicture");
     }
 
+    // ---- Review 8c37: every show names its real raiser -----------------------------------------
+
+    /**
+     * A mover like the activity's: a show it takes pre-rolls the keyboard for travel with the
+     * keyboard key's reason (TermuxActivity#preRollTravelKeyboard), then lands as the show it was
+     * asked for, later or (with {@link #landInside}) inside the ask.
+     */
+    private final class PreRollMover implements TermuxInAppKeyboard.Mover {
+        boolean landInside;
+        boolean moving;
+        boolean opening;
+        private boolean landing;
+        private Enum<?> asked;
+
+        @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+            if (landing) return false;
+            asked = reason;
+            moving = true;
+            opening = show;
+            if (show) mController.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+            if (landInside) land();
+            return true;
+        }
+        @Override public boolean moving() { return moving; }
+        @Override public boolean opening() { return opening; }
+
+        void land() {
+            landing = true;
+            moving = false;
+            try {
+                if (opening) mController.show((TermuxInAppKeyboard.ShowReason) asked);
+                else mController.hide((TermuxInAppKeyboard.HideReason) asked);
+            } finally {
+                landing = false;
+            }
+        }
+    }
+
+    /** Review 8c37 #1: a field's keyboard is the field's from its pre-roll to its later landing. */
+    @Test
+    public void aMovesPreRollKeepsAFieldsKeyboardTheFieldsThroughItsLanding() {
+        preRollKeepsTheFieldsKeyboard(false);
+    }
+
+    /** Review 8c37 #1: the same with the move landing inside the ask (a 0 ms move). */
+    @Test
+    public void aMovesPreRollAndLandingInsideTheAskKeepAFieldsKeyboardTheFields() {
+        preRollKeepsTheFieldsKeyboard(true);
+    }
+
+    private void preRollKeepsTheFieldsKeyboard(boolean inside) {
+        createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        PreRollMover mover = new PreRollMover();
+        mover.landInside = inside;
+        mController.setMover(mover);
+
+        assertEquals(KeyboardOwner.Do.SHOW, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS));
+        assertEquals("pre-rolled as the field's", KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+        if (!inside) mover.land();
+        assertTrue(mController.isVisible());
+        assertEquals("landed as the field's", KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, mController.owner().memory());
+
+        mover.landInside = true;
+        assertEquals(KeyboardOwner.Do.HIDE, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.USER_EVENT));
+        assertFalse("the field's end lowers it", mController.isVisible());
+        assertNull(mController.owner().owner());
+    }
+
+    /** Review 8c37 #1: the palette's keyboard, pre-rolled as the terminal's, is still the palette's. */
+    @Test
+    public void aMovesPreRollKeepsThePalettesKeyboardThePalettes() {
+        createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        PreRollMover mover = new PreRollMover();
+        mController.setMover(mover);
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_OPENED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
+        mover.land();
+        assertEquals(KeyboardOwner.Raiser.ENTRY, mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, mController.owner().memory());
+
+        // You claiming it meanwhile still makes it yours: a pre-roll does not undo a claim.
+        mController.onOwnerEvent(KeyboardOwner.Event.TERMINAL_TAP,
+            TermuxInAppKeyboard.ShowReason.TERMINAL_TAP, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+        assertEquals(KeyboardOwner.Do.NOTHING, mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL));
+        assertTrue(mController.isVisible());
+    }
+
+    /** Review 8c37 #1: a hide that turns a pending show round leaves nothing for a later show. */
+    @Test
+    public void aHideDuringAFieldsMoveForgetsTheFieldsPendingShow() {
+        createdWithStore();
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        PreRollMover mover = new PreRollMover();
+        mController.setMover(mover);
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mover.land();
+        assertFalse(mController.isVisible());
+        mController.setMover(null);
+        mController.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        assertEquals("yours, not the field's left over", KeyboardOwner.Raiser.USER, mController.owner().owner());
+    }
+
+    /** Review 8c37 #4: a field kept out by a hardware keyboard that ends brings nothing back. */
+    @Test
+    public void aFieldParkedForAHardwareKeyboardThatEndsLeavesItDownWhenTheHardwareGoes() {
+        mPreferences.setSoftKeyboardEnabledOnlyIfNoHardware(true);
+        boolean[] attached = {false};
+        mController.setHardwareKeyboardDetector(() -> attached[0]);
+        createdWithStore();
+        mController.hide(USER_EVENT);
+        attached[0] = true;
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        assertEquals(KeyboardOwner.Away.HARDWARE, mController.owner().away());
+        // The field's end, delivered while the keyboard is down (LinuxTextFieldPolicy LOWER).
+        assertEquals(KeyboardOwner.Do.NOTHING, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, USER_EVENT));
+        attached[0] = false;
+        mController.onConfigurationChanged(new Configuration());
+        assertFalse("no keyboard for a field that is gone", mController.isVisible());
+        assertNull(mController.owner().owner());
+    }
+
+    /** Review 8c37 #5: turning the keyboard on for a raiser's show makes it that raiser's. */
+    @Test
+    public void turningTheKeyboardOnForTheDrawersSearchRaisesTheSearchsKeyboard() {
+        createdWithStore();
+        mController.setTurnedOff(true);
+        assertFalse(mController.isVisible());
+        mController.turnOnFor(TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH);
+        assertTrue(mController.isVisible());
+        assertFalse(mController.isTurnedOff());
+        assertEquals(KeyboardOwner.Raiser.DRAWER_SEARCH, mController.owner().owner());
+        mController.setTurnedOff(true);
+        mController.setTurnedOff(false);
+        assertEquals("the keyboard key's is yours", KeyboardOwner.Raiser.USER, mController.owner().owner());
+    }
+
     private TermuxInAppKeyboard newController() throws Exception {
         mLayoutFile = new File(temporaryFolder.newFolder(), "layout.xml");
         return new TermuxInAppKeyboard(mHost, mPreferences, new DirectExecutorService(),

@@ -482,10 +482,11 @@ public final class SheetsController {
             boolean wasUp = keyboard.isVisible();
             if (route == com.termux.app.x11.DisplayKeyboardRoute.DrawerSearch.TURN_ON_AND_RAISE) {
                 // Switched off with the keyboard key, and tapping the search asks for it back.
-                // Nobody's pin either: held off from the visibility listener like the raise below.
+                // Nobody's pin either: held off from the visibility listener like the raise below,
+                // and raised as the search's, so the drawer's close lowers it unless you claim it.
                 mDrawerKeyboardChanging = true;
                 try {
-                    keyboard.setTurnedOff(false);
+                    keyboard.turnOnFor(TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH);
                 } finally {
                     mDrawerKeyboardChanging = false;
                 }

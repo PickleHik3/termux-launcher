@@ -17,6 +17,8 @@ import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.surfaces.SurfaceEditorController;
+import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.view.TerminalView;
 
@@ -120,6 +122,87 @@ public class SheetsControllerTest {
         assertFalse(mSheets.drawerRaisedKeyboardClaimed());
         mSheets.claimDrawerRaisedKeyboard();
         assertTrue(mSheets.drawerRaisedKeyboardClaimed());
+    }
+
+    /** A launcher keyboard on a fake host, shown and hidden at once (no mover), up at start. */
+    private TermuxInAppKeyboard realKeyboard() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            new com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences(mHost.activity,
+                mHost.activity.getSharedPreferences("sheets-keyboard-" + System.nanoTime(),
+                    android.content.Context.MODE_PRIVATE), null);
+        preferences.setInAppKeyboardEnabled(true);
+        TermuxInAppKeyboard keyboard = new TermuxInAppKeyboard(new KeyboardHost(mHost.activity), preferences);
+        keyboard.onCreate(null);
+        mHost.keyboard = keyboard;
+        return keyboard;
+    }
+
+    private static void event(TermuxInAppKeyboard keyboard, KeyboardOwner.Event event) {
+        keyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
+            TermuxInAppKeyboard.HideReason.USER_EVENT);
+    }
+
+    /** Review 8c37 #2: raise, drawer, scroll it away, tap search, close: up and still yours. */
+    @Test
+    public void searchOverAKeyboardTheDrawerScrolledAwayLeavesItYoursThroughTheClose() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            event(keyboard, KeyboardOwner.Event.TERMINAL_TAP);
+            assertTrue(keyboard.isVisible());
+            event(keyboard, KeyboardOwner.Event.DRAWER_SCROLLED);
+            assertFalse(keyboard.isVisible());
+
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+
+            // The drawer closes: its search's end, then the scroll's park handed back.
+            mSheets.lowerDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.DRAWER_CLOSED);
+            assertTrue("you raised it: it stays up", keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+            assertEquals(KeyboardOwner.Memory.UP, keyboard.owner().memory());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
+    /** Review 8c37 #5: search turns a switched-off keyboard on as its own, gone with the drawer. */
+    @Test
+    public void searchRaisingASwitchedOffKeyboardLowersItWithTheDrawer() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.setTurnedOff(true);
+            assertFalse(keyboard.isVisible());
+
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertFalse(keyboard.isTurnedOff());
+            assertEquals(KeyboardOwner.Raiser.DRAWER_SEARCH, keyboard.owner().owner());
+
+            mSheets.lowerDrawerSearchKeyboard();
+            assertFalse("only the search asked for it", keyboard.isVisible());
+            assertNull(keyboard.owner().owner());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
+    /** Review 8c37 #5: the same, claimed by a terminal tap meanwhile: the close leaves it. */
+    @Test
+    public void searchRaisingASwitchedOffKeyboardYouClaimedLeavesItUpWithTheDrawerClosed() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.setTurnedOff(true);
+            mSheets.requestAppDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.TERMINAL_TAP);
+
+            mSheets.lowerDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+        } finally {
+            keyboard.onDestroy();
+        }
     }
 
     // ------------------------------------------------------------------ interceptors
@@ -280,6 +363,44 @@ public class SheetsControllerTest {
 
     // ------------------------------------------------------------------ the fake
 
+    /** The launcher keyboard's host: a container and a terminal view, nothing more. */
+    private static final class KeyboardHost implements InAppKeyboardHost {
+        final android.widget.FrameLayout container;
+        final TerminalView terminalView;
+
+        KeyboardHost(Activity activity) {
+            container = new android.widget.FrameLayout(activity);
+            container.setVisibility(View.GONE);
+            terminalView = new TerminalView(activity, null);
+        }
+
+        @Override public View getKeyboardContainer() { return container; }
+        @Override public void attachKeyboardView(View keyboardView) {
+            container.removeAllViews();
+            container.addView(keyboardView);
+        }
+        @Override public void detachKeyboardView() { container.removeAllViews(); }
+        @Override public void invalidateKeyboardMeasurement() { }
+        @Override public void requestAccessoryGeometrySync() { }
+        @Override public void setKeyboardHeightAdjustmentVisible(boolean visible) { }
+        @Override public TerminalView getTerminalView() { return terminalView; }
+        @Override public com.termux.terminal.TerminalSession getCurrentSession() { return null; }
+        @Override public void restoreLegacySoftKeyboardState() { }
+        @Override public void runOnMain(Runnable runnable) { runnable.run(); }
+        @Override public void paste() { }
+        @Override public void copySelection() { }
+        @Override public void requestTextLayout() { }
+        @Override public void requestNumericLayout() { }
+        @Override public void requestGreekMathLayout() { }
+        @Override public void requestForwardLayout() { }
+        @Override public void requestBackwardLayout() { }
+        @Override public void openLauncherSettings() { }
+        @Override public void hideKeyboard() { }
+        @Override public void setComposePending(boolean pending) { }
+        @Override public void toggleCapsLock() { }
+        @Override public void debugLog(String message) { }
+    }
+
     private static final class FakeHost implements SheetsController.Host {
         final Activity activity;
         int systemImeRequests;
@@ -326,7 +447,8 @@ public class SheetsControllerTest {
         @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }
         @Override public void restoreInAppKeyboardTypingClaim() { typingClaimRestores++; }
-        @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() { return null; }
+        @Nullable TermuxInAppKeyboard keyboard;
+        @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() { return keyboard; }
         @Override public boolean ensureInAppTypingKeyboard() { typingKeyboardAsks++; return true; }
         @Override public boolean handKeysToActivePane() { return false; }
         @Nullable @Override public TerminalView terminalView() { return null; }

@@ -447,6 +447,26 @@ public class KeyboardOwnerTest {
         assertFalse(b.up());
     }
 
+    @Test public void aParkedKeyboardYouRaisedStaysYoursWhoeverBringsItBack() {
+        // Review 8c37 #2: raise, drawer, scroll it away, tap search: still yours.
+        Board b = raisedByYou();
+        assertEquals(Do.HIDE, b.on(Event.DRAWER_SCROLLED));
+        assertEquals(Do.SHOW, b.on(Event.DRAWER_SEARCH_OPENED));
+        assertTrue(b.up());
+        assertEquals(Raiser.USER, b.owner.owner());
+        assertEquals(Away.NONE, b.owner.away());
+        assertEquals("search's end leaves it", Do.NOTHING, b.on(Event.DRAWER_SEARCH_ENDED));
+        assertEquals(Do.NOTHING, b.on(Event.DRAWER_CLOSED));
+        assertTrue(b.up());
+        assertEquals(Memory.UP, b.owner.memory());
+        // A field's park is not promoted: the search brings it up as the search's.
+        Board f = new Board();
+        f.on(Event.FIELD_FOCUSED);
+        f.on(Event.DRAWER_SCROLLED);
+        f.on(Event.DRAWER_SEARCH_OPENED);
+        assertEquals(Raiser.DRAWER_SEARCH, f.owner.owner());
+    }
+
     @Test public void anAutomaticShowKeptOutForAHardwareKeyboardIsParkedForItsRaiser() {
         // Review 5d222a84b #3: the gate refusing keeps the owner true to the screen.
         Board b = new Board();
@@ -686,14 +706,14 @@ public class KeyboardOwnerTest {
                 assertTrue(at, o.up());
                 assertEquals(at, Away.NONE, o.away());
                 Raiser expected = up ? (claims || owner == null ? Raiser.USER : owner)
-                    : raiser != null ? raiser : owner != null ? owner : Raiser.USER;
+                    : owner == Raiser.USER ? Raiser.USER : raiser != null ? raiser : owner != null ? owner : Raiser.USER;
                 assertEquals(at, expected, o.owner());
                 return;
             case REFUSED_FOR_HARDWARE:
                 if (!up) {
                     assertFalse(at, o.up());
                     assertEquals(at, Away.HARDWARE, o.away());
-                    assertEquals(at, raiser != null ? raiser : owner != null ? owner : Raiser.USER, o.owner());
+                    assertEquals(at, owner == Raiser.USER ? Raiser.USER : raiser != null ? raiser : owner != null ? owner : Raiser.USER, o.owner());
                     return;
                 }
                 break;
