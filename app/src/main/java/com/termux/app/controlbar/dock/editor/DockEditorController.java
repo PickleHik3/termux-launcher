@@ -114,6 +114,10 @@ public final class DockEditorController {
     @Nullable private Slot mPick;
     /** The button a pick under way changes: remembered when the pick opens, so a form cannot retarget. */
     @Nullable private DockEdit.Spot mPickSpot;
+    /** True while a replacement is being written: its own step must not cancel the pick. */
+    private boolean mReplacing;
+    /** The refusal a held block gets for a later page (said as {@link Say#BLOCK_FIRST_PAGE}). */
+    private static final String BLOCK_PAGE = "block-first-page";
     /** The user's extra keys read when the editor opened, their fingerprint, and whether the card is answered. */
     @Nullable private DockExtraKeysSource.Pages mExtraKeys;
     @Nullable private String mExtraFingerprint;
@@ -630,7 +634,9 @@ public final class DockEditorController {
         DockEdit.Result result = tryPlace(place.drop);
         holdCancel();
         if (!result.isOk()) {
-            if (result.message() == null) say(Say.NOT_ALLOWED); else notice(result.message());
+            if (BLOCK_PAGE.equals(result.message())) say(Say.BLOCK_FIRST_PAGE);
+            else if (result.message() == null) say(Say.NOT_ALLOWED);
+            else notice(result.message());
             return false;
         }
         if (!step(result, result.spot())) return false;
@@ -651,12 +657,40 @@ public final class DockEditorController {
      */
     @NonNull
     private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
+        // The same rules as tapping an entry: a block only goes where the Dock shows it, a shorter turning row
+        // gets the page in front made as part of the same step.
+        if (mHeldBlock != null && drop.page > 0) return DockEdit.Result.refused(BLOCK_PAGE);
+        Grown grown = grow(layouts(), drop.row, drop.page);
+        if (grown.failed != null) return grown.failed;
         DockEdit.Result added = mHeldBlock != null
-            ? DockEdit.add(layouts(), mKind, drop.row, drop.page, mHeldBlock)
-            : DockEdit.add(layouts(), mKind, drop.row, drop.page, mHeldButton);
+            ? DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldBlock)
+            : DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldButton);
         DockEdit.Spot at = added.spot();
         if (!added.isOk() || at == null || at.first == drop.first) return added;
         return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first);
+    }
+
+    /** What {@link #grow} made: the layouts with the page there, or the refusal that stopped it. */
+    private static final class Grown {
+        @NonNull final DockLayouts base;
+        @Nullable final DockEdit.Result failed;
+        Grown(@NonNull DockLayouts base, @Nullable DockEdit.Result failed) {
+            this.base = base;
+            this.failed = failed;
+        }
+    }
+
+    /** {@code base} with row {@code row} given pages up to {@code page}, as part of the step that adds there. */
+    @NonNull
+    private Grown grow(@NonNull DockLayouts base, int row, int page) {
+        List<DockRow> rows = base.of(mKind).rows();
+        if (row < 0 || row >= rows.size()) return new Grown(base, null);
+        while (base.of(mKind).rows().get(row).pageCount() <= page) {
+            DockEdit.Result grown = DockEdit.addPage(base, mKind, row);
+            if (!grown.isOk()) return new Grown(base, grown);
+            base = grown.layouts();
+        }
+        return new Grown(base, null);
     }
 
     // ------------------------------------------------------------------------------ the sheet
@@ -728,7 +762,13 @@ public final class DockEditorController {
             DockButton next = pick == Slot.TAP
                 ? new DockButton(button.tap(), current.up(), current.label(), null)
                 : current.withUp(button.tap());
-            boolean done = step(DockEdit.setButton(layouts(), mKind, spot, next), spot);
+            mReplacing = true;
+            boolean done;
+            try {
+                done = step(DockEdit.setButton(layouts(), mKind, spot, next), spot);
+            } finally {
+                mReplacing = false;
+            }
             if (done) {
                 // Back on the Button card, showing what was picked.
                 mPick = null;
@@ -777,17 +817,12 @@ public final class DockEditorController {
                 skipped = true;
                 continue;
             }
-            DockLayouts base = layouts();
-            DockEdit.Result grown = null;
-            while (base.of(mKind).rows().get(row).pageCount() <= page) {
-                grown = DockEdit.addPage(base, mKind, row);
-                if (!grown.isOk()) break;
-                base = grown.layouts();
-            }
-            if (grown != null && !grown.isOk()) {
-                last = grown;
+            Grown grown = grow(layouts(), row, page);
+            if (grown.failed != null) {
+                last = grown.failed;
                 continue;
             }
+            DockLayouts base = grown.base;
             DockEdit.Result result = adding.into(base, row, page);
             if (result.isOk()) return step(result, result.spot());
             last = result;
@@ -972,6 +1007,8 @@ public final class DockEditorController {
         if (mSession == null || railed()) return false;
         DockLayouts before = mSession.current();
         String message = mSession.apply(result);
+        // Any other change to the Dock may have moved the button a replacement is for: the replacement ends.
+        if (!mReplacing && mSession.current() != before) cancelPick();
         if (message != null) {
             // The session found the Dock changed elsewhere: what was selected may not exist now.
             if (mSession.current() != before) {
