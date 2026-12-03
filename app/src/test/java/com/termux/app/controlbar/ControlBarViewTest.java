@@ -341,23 +341,50 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("az raise", "az track", "az cancel"), heard);
     }
 
-    /** The quick reply: a slide up from a tool, the free room or the marks opens it once, and taps nothing. */
-    @Test public void aSlideUpOnTheBarOpensTheQuickReplyOnce() {
+    /** The quick reply: a slide up opens it only from a pinned icon showing a dot. */
+    private void dockWithOneDot() {
         view.setQuickReplyEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 50f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 26f, -40f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 26f, -40f, 0));
-        assertEquals(Arrays.asList("reply"), heard);
+        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Chat", "chat.pkg"),
+            new ControlBarView.PinnedApp(null, "Phone", "phone.pkg")));
+        view.setDotPackages(java.util.Collections.singleton("chat.pkg"));
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 96);
         heard.clear();
-        swipe(markX(1), 26f, markX(1), -60f);
-        assertEquals("from a mark", Arrays.asList("reply"), heard);
+    }
+
+    @Test public void aSlideUpFromAnIconShowingADotOpensTheQuickReplyOnce() {
+        dockWithOneDot();
+        float x = 6f + 20f;
+        assertEquals(ControlBarView.APP_BASE, view.virtualViewAt(x, 70f));
+        swipe(x, 70f, x, -40f);
+        assertEquals(Arrays.asList("reply"), heard);
+    }
+
+    @Test public void aSlideUpFromAnIconWithoutADotOpensNoQuickReply() {
+        dockWithOneDot();
+        float x = 6f + 20f;
+        // The second icon: the dotted one is first at x.
+        float second = x;
+        for (float px = x; px < 380f; px += 2f) {
+            if (view.virtualViewAt(px, 70f) == ControlBarView.APP_BASE + 1) { second = px; break; }
+        }
+        assertEquals(ControlBarView.APP_BASE + 1, view.virtualViewAt(second, 70f));
+        swipe(second, 70f, second, -40f);
+        assertFalse(heard.contains("reply"));
+    }
+
+    @Test public void aSlideUpFromOffTheIconsOpensNoQuickReply() {
+        dockWithOneDot();
+        swipe(380f, 70f, 380f, -40f);
+        assertFalse(heard.contains("reply"));
+        swipe(readingX(), readingY(), readingX(), -40f);
+        assertFalse(heard.contains("reply"));
     }
 
     @Test public void aShortSlideUpOpensNoQuickReply() {
-        view.setQuickReplyEnabled(true);
+        dockWithOneDot();
         float travel = QuickReplyGesture.OPEN_DP * activity.getResources().getDisplayMetrics().density;
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
