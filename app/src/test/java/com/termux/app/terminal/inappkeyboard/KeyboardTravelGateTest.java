@@ -62,7 +62,7 @@ public class KeyboardTravelGateTest {
     }
 
     @Test
-    public void theDrawerKeepsTheStackSoItsSearchKeyboardShowsAtOnce() {
+    public void underTheDrawerItsOwnRevealMovesTheKeyboardNotTheTravel() {
         Ask ask = free(true, true);
         ask.home = true;
         ask.drawerEngaged = true;

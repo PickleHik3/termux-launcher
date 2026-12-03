@@ -248,6 +248,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          */
         void layOutAccessoryStackForRaisedKeyboard();
 
+        /**
+         * Lands a keyboard move or swipe still under way, before the drawer measures the stack and
+         * takes it over: its geometry is captured at rest, and nothing else writes the stack's
+         * translation once the drawer owns it.
+         */
+        default void settleKeyboardMotion() {}
+
         /** Claims (or releases) the in-app keyboard's single interceptor slot for the search. */
         void setInterceptorActive(boolean active);
 
@@ -405,11 +412,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * The search keyboard's reveal, {@code k ∈ [0,1]}. A second, independent transition: the drawer
      * is already open and {@code p} pinned at 1 when a keystroke brings the keyboard up
      * <em>through</em> the plane, so the bands the open drawer pushed away have to come back without
-     * {@code p} moving at all. Same spring constants as the drawer's own, and ticked in the same
-     * {@link #doFrame} — a second {@link Choreographer} loop would render the two on different
-     * frames, and the plane's bottom edge and the keyboard's top are the same edge to the eye.
+     * {@code p} moving at all. The keyboard's one move ({@code controlbar/KeyboardMoveChannel}:
+     * 300 ms up, 250 ms down, emphasized), the same curve and time the keyboard has on every other
+     * place: the drawer owns the stack while it is open, so this channel is the one owner of the
+     * keyboard's reveal then. Ticked in the same {@link #doFrame} — a second {@link Choreographer}
+     * loop would render the two on different frames, and the plane's bottom edge and the
+     * keyboard's top are the same edge to the eye.
      */
-    private final Spring mReveal = new Spring(0f, STIFFNESS, DAMPING);
+    private final com.termux.app.controlbar.KeyboardMoveChannel mReveal =
+        new com.termux.app.controlbar.KeyboardMoveChannel(0f);
     private final AppDrawerSearchController mSearch;
     private final AppDrawerCategoryNudgePolicy mCategoryNudge = new AppDrawerCategoryNudgePolicy();
     /** Read per open: the Android-keyboard search, through the content's own text field. */
@@ -1307,7 +1318,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mKeyboardScrollHolding = true;
         float k = 1f - hidden;
         mReveal.value = k;
-        mReveal.vel = 0f;
         // Target held at the value: nothing chases it while the finger drives it.
         mReveal.target = k;
         if (hidden >= 1f) {
@@ -1644,6 +1654,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     private boolean captureGeometry(@NonNull AppDrawerGestureArbiter.Pull pull,
                                     @NonNull AppDrawerPullGeometry.Seed seed) {
+        // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
+        mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
         View dock = seedView(seed);
         if (host == null || dock == null || host.getWidth() <= 0 || host.getHeight() <= 0
@@ -2172,7 +2184,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mReveal.value);
         if (start == mReveal.value) return;
         mReveal.value = start;
-        mReveal.vel = 0f;
     }
 
     @NonNull

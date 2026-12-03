@@ -23441,6 +23441,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             layOutAccessoryStackForDrawerKeyboard();
         }
 
+        @Override public void settleKeyboardMotion() {
+            settleKeyboardSwipeTravelNow();
+        }
+
         @Override public void setInterceptorActive(boolean active) {
             setAppDrawerInterceptorActive(active);
         }
@@ -30297,7 +30301,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void logKeyboardTravelRefused(boolean opening, boolean forMove,
             @NonNull com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why why) {
         if (!MotionLog.enabled) return;
-        MotionLog.log(forMove ? "kbd-move-refused" : "kbd-swipe-refused", "why="
+        // Under the open drawer the keyboard still moves, on the drawer's own frame loop
+        // (AppDrawerController's reveal, KeyboardMoveChannel): handed over, not refused.
+        String event = why == com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.Why.DRAWER
+            ? (forMove ? "kbd-move-drawer" : "kbd-swipe-drawer")
+            : (forMove ? "kbd-move-refused" : "kbd-swipe-refused");
+        MotionLog.log(event, "why="
             + com.termux.app.terminal.inappkeyboard.KeyboardTravelGate.word(why) + " show=" + opening
             + " home=" + mPages.isCommitted(com.termux.app.page.PageKind.HOME));
     }
@@ -30393,21 +30402,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The pre-rolled keyboard, up already, becomes the one the person asked for; the
                 // display's policy hears it here, since the keyboard itself saw no change to
                 // report. A move asked for with a reason (#490) lands as that show or hide.
+                // Either way at once: the travel has drawn it, and a second move must not start
+                // from the far end (a hide still sees the keyboard visible here).
                 Enum<?> reason = mKeyboardMoveReason;
                 mKeyboardMoveReason = null;
-                if (reason != null && mInAppKeyboard != null) {
-                    landKeyboardMoveAs(open, reason);
-                } else {
-                    // The swipe's show or hide is the one the travel just drew: at once, never a
-                    // second move from the far end (a hide still sees the keyboard visible here).
-                    boolean inside = mKeyboardMoveInside;
-                    mKeyboardMoveInside = true;
-                    try {
-                        applyBorderKeyboardSwipe(open, mKeyboardSwipeFromOpen);
-                    } finally {
-                        mKeyboardMoveInside = inside;
-                    }
-                }
+                mKeyboardLanding.land(open, mKeyboardSwipeFromOpen,
+                    mInAppKeyboard != null ? reason : null, mKeyboardLands);
                 if (open && mDisplayServer.controller() != null && !mTouchpad.isRaisingDisplayFrameKeyboard())
                     mDisplayServer.controller().onUserKeyboardIntent(true);
             } else if (keyboardPreRolled && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
@@ -30463,7 +30463,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The show or hide a running move lands as (#490); null for the pill drag's own landing. */
     @Nullable private Enum<?> mKeyboardMoveReason;
     /** True while the move is taking the travel or landing: the keyboard's own calls then happen at once. */
-    private boolean mKeyboardMoveInside;
+    private final com.termux.app.terminal.inappkeyboard.KeyboardMoveLanding mKeyboardLanding =
+        new com.termux.app.terminal.inappkeyboard.KeyboardMoveLanding();
+    /** How a travel lands: the move's own show or hide, or the swipe's. */
+    private final com.termux.app.terminal.inappkeyboard.KeyboardMoveLanding.Lands mKeyboardLands =
+        new com.termux.app.terminal.inappkeyboard.KeyboardMoveLanding.Lands() {
+            @Override public void landAs(boolean open, @NonNull Enum<?> reason) {
+                landKeyboardMoveAs(open, reason);
+            }
+            @Override public void landSwipe(boolean open, boolean fromOpen) {
+                applyBorderKeyboardSwipe(open, fromOpen);
+            }
+        };
 
     /**
      * The launcher keyboard asks whether a show ({@code show}) or hide for {@code reason} runs as
@@ -30471,7 +30482,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * One already running turns round toward the new ask.
      */
     private boolean moveKeyboardFor(boolean show, @NonNull Enum<?> reason) {
-        if (mKeyboardMoveInside) return false;
+        if (!mKeyboardLanding.mayStartMove()) return false;
         boolean reduced = isReducedMotionEnabled();
         boolean floating = isKeyboardFloating();
         com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way way = show
@@ -30500,15 +30511,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** A move landed as the show or hide it was asked for, with that reason. */
     private void landKeyboardMoveAs(boolean open, @NonNull Enum<?> reason) {
-        boolean inside = mKeyboardMoveInside;
-        mKeyboardMoveInside = true;
+        boolean inside = mKeyboardLanding.enter();
         try {
             if (open) mInAppKeyboard.show(
                 (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason) reason);
             else mInAppKeyboard.hide(
                 (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) reason);
         } finally {
-            mKeyboardMoveInside = inside;
+            mKeyboardLanding.exit(inside);
         }
     }
 
@@ -30517,11 +30527,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Every place the keyboard docks travels, Home's pages included: there the keyboard rises
         // over the dock (HomeKeyboardCover), drawn from the same translation by the stack's scene.
         int travelPx;
-        mKeyboardMoveInside = true;
+        boolean inside = mKeyboardLanding.enter();
         try {
             travelPx = beginKeyboardSwipeTravel(opening, true);
         } finally {
-            mKeyboardMoveInside = false;
+            mKeyboardLanding.exit(inside);
         }
         if (travelPx <= 0) return false;
         mKeyboardMoving = true;
@@ -30569,6 +30579,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ticker.setInterpolator(null);
         ticker.addUpdateListener(a -> {
             if (mKeyboardMoveTicker != a) return;
+            // The drawer took the stack (it settles a move before it measures, so this is the
+            // fail-safe): land now rather than write a translation the drawer owns.
+            if (mSheets.isAppDrawerEngaged()) {
+                finishKeyboardMove(open);
+                return;
+            }
             applyKeyboardMove(mKeyboardMove.revealAt(a.getCurrentPlayTime()));
         });
         ticker.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -30600,11 +30616,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardMoving = false;
         mKeyboardMoveDragging = false;
         mKeyboardMove.set(open ? 1f : 0f);
-        mKeyboardMoveInside = true;
+        boolean inside = mKeyboardLanding.enter();
         try {
             finishKeyboardSwipeTravel(open);
         } finally {
-            mKeyboardMoveInside = false;
+            mKeyboardLanding.exit(inside);
             mKeyboardMoveReason = null;
         }
         if (mKeyboardMoveWindows && mTilingDesktop != null) mTilingDesktop.endKeyboardMove();

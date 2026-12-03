@@ -16,8 +16,9 @@ import androidx.annotation.NonNull;
  * on: those are decided on release. A move's show or hide is decided before it begins, so it
  * travels on Home like anywhere else.</p>
  *
- * <p>The app drawer stays instant: while it is engaged it owns the stack's transforms and freezes
- * its geometry, and the travel writes the same translation.</p>
+ * <p>Under the open app drawer this travel stands aside: the drawer owns the stack's transforms and
+ * freezes its geometry, so its own frame loop moves the keyboard's band on the same curve and time
+ * ({@code controlbar/KeyboardMoveChannel}) and the keyboard's show or hide itself is at once.</p>
  */
 public final class KeyboardTravelGate {
 
@@ -31,7 +32,7 @@ public final class KeyboardTravelGate {
         /** The wall is sliding or off its rest, or a crossing still holds the chrome. */
         CROSSING,
         REDUCED_MOTION,
-        /** The app drawer owns the stack. */
+        /** The app drawer owns the stack: its own reveal moves the keyboard instead. */
         DRAWER,
         /** The Appearance editor owns the stack. */
         EDITOR,
