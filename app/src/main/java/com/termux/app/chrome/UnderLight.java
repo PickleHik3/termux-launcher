@@ -1,0 +1,90 @@
+package com.termux.app.chrome;
+
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.DrawableWrapper;
+import android.graphics.drawable.LayerDrawable;
+
+import androidx.annotation.ColorInt;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * The light beneath a glass slab (ADR 0033, amendment 2026-12-03): a lamp under the slab whose light
+ * runs nearly flat along its underside. A ray from the eye through the flat face goes straight down
+ * and never meets it; through the edge's lens zone the Snell bend leans the ray over, and the share
+ * of the lamp it meets in place of the ground is its lean, as a share of the steepest lean the index
+ * allows, to the power {@link #LEAN_POWER}. {@link GlassRefraction}'s program draws it; the focused
+ * window lights it ({@code tiling.desktop.FocusRim}).
+ *
+ * <p>Values only, plus {@link #apply}, which hands a light to whatever glass a view wears.</p>
+ */
+public final class UnderLight {
+
+    private UnderLight() {}
+
+    /** The power of the lean the lamp's seen share follows: the program's {@code kUnderPow}. */
+    public static final float LEAN_POWER = 2f;
+
+    /** A glass that can be lit from beneath; it keeps the light across a re-dress. */
+    public interface Lit {
+        /** The lamp in {@code colour} (sRGB) at {@code strength} 0..1; 0 puts it out. */
+        void setUnderLight(@ColorInt int colour, float strength);
+    }
+
+    /**
+     * The program's {@code uUnder}: the lamp's colour in linear light (rgb) and its strength (w),
+     * all 0 for a lamp that is out. Written into {@code out}, four floats.
+     */
+    public static void uniform(@ColorInt int colour, float strength, @NonNull float[] out) {
+        float k = Math.max(0f, Math.min(1f, strength));
+        if (!(k > 0f)) {
+            out[0] = 0f;
+            out[1] = 0f;
+            out[2] = 0f;
+            out[3] = 0f;
+            return;
+        }
+        out[0] = toLinear((colour >> 16) & 0xFF);
+        out[1] = toLinear((colour >> 8) & 0xFF);
+        out[2] = toLinear(colour & 0xFF);
+        out[3] = k;
+    }
+
+    /**
+     * How much of the lamp a ray leaning {@code lean} (0 straight down, 1 the steepest the index
+     * allows) sees in place of the ground, at {@code strength}: the program's mix weight.
+     */
+    public static float seenShare(float lean, float strength) {
+        float l = Math.max(0f, Math.min(1f, lean));
+        float k = Math.max(0f, Math.min(1f, strength));
+        return (float) Math.pow(l, LEAN_POWER) * k;
+    }
+
+    /** An sRGB channel 0..255 in linear light, 0..1. */
+    static float toLinear(int channel) {
+        float c = Math.max(0, Math.min(255, channel)) / 255f;
+        return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+
+    /**
+     * Lights {@code glass} from beneath: every part of it that can be lit ({@link Lit}) takes the
+     * lamp, through the layers and wrappers a glass stack is built of. A glass with no such part
+     * (a flat tint, a picture drawn without the program) shows nothing. Run at a cue change or a
+     * re-dress, never per frame.
+     */
+    public static void apply(@Nullable Drawable glass, @ColorInt int colour, float strength) {
+        if (glass == null) return;
+        if (glass instanceof Lit) {
+            ((Lit) glass).setUnderLight(colour, strength);
+            return;
+        }
+        if (glass instanceof LayerDrawable) {
+            LayerDrawable layers = (LayerDrawable) glass;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) apply(layers.getDrawable(i), colour, strength);
+            return;
+        }
+        if (glass instanceof DrawableWrapper) {
+            apply(((DrawableWrapper) glass).getDrawable(), colour, strength);
+        }
+    }
+}

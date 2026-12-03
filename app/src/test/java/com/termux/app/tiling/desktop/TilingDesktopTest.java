@@ -565,30 +565,42 @@ public class TilingDesktopTest {
         };
     }
 
-    /** The focus cue: one tile wears it, focus moves it, and Opacity 100 leaves only the rim. */
-    @Test public void focusCueMovesWithFocusAndLeavesOnlyTheRimOnASolidWindow() {
+    /**
+     * The focus cue is light beneath the focused tile's glass: one tile is lit, focus moves it, no
+     * frame draws a rim or a glow of its own over the window, and Opacity 100 puts the light out.
+     */
+    @Test public void focusCueIsLightBeneathTheFocusedGlassAndGoesOutOnASolidWindow() {
         TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(glassLook());
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         idle();
-        TilingDesktopView view = (TilingDesktopView) desktop.view();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
         for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
         assertEquals(2, frames.size());
         int lit = 0;
-        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.underLightNow() > 0f) lit++;
         assertEquals("one window wears the cue", 1, lit);
-        TilingDesktopView.WindowFrame was = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+        for (TilingDesktopView.WindowFrame f : frames) {
+            assertNull("no rim is drawn over the window", f.getForeground());
+        }
 
         desktop.run(TilingInput.Command.LEFT);
         desktop.run(TilingInput.Command.RIGHT);
         idle();
         lit = 0;
-        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.underLightNow() > 0f) lit++;
         assertEquals("focus moving never leaves two cues", 1, lit);
 
-        TilingDesktopView.WindowFrame focused = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
-        assertTrue(focused.glowCueNow() > 0f || WindowLook.DEFAULT.glassOpacity() >= 100);
+        TilingDesktopView.WindowFrame focused = frames.get(0).underLightNow() > 0f ? frames.get(0) : frames.get(1);
+        TilingDesktopView.WindowFrame other = focused == frames.get(0) ? frames.get(1) : frames.get(0);
+        assertEquals(1f, focused.underLightNow(), 0f);
+        assertEquals("the focused glass itself is lit", 1f,
+            com.termux.app.chrome.UnderLightProbe.strength(focused.getBackground()), 0f);
+        assertEquals("the other glass is not", 0f,
+            com.termux.app.chrome.UnderLightProbe.strength(other.getBackground()), 0f);
+
         view.setLook(new WindowLook.Source() {
             @Override public int gapDp() { return 8; }
             @Override public int cornerDp() { return 14; }
@@ -603,8 +615,8 @@ public class TilingDesktopTest {
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
         });
         idle();
-        assertEquals("a solid window keeps the rim", 1f, focused.rimCueNow(), 0f);
-        assertEquals("and has no glass to light", 0f, focused.glowCueNow(), 0f);
+        assertEquals("a solid window has no glass to light", 0f, focused.underLightNow(), 0f);
+        assertNull("and no stroke stands in", focused.getForeground());
     }
 
     // ---- review fix-up: the drag through the real touch path ------------------------------------------

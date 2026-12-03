@@ -30,4 +30,14 @@ public class FocusRimTest {
         assertEquals(0f, FocusRim.cueStrength(true, false, false), 0f);
         assertEquals(0f, FocusRim.cueStrength(false, true, true), 0f);
     }
+
+    /** The light beneath the glass: focused among others, lone, unfocused, and Solid. */
+    @Test public void theLightBeneathFollowsTheCueAndIsOutWithNoGlassToSeeItThrough() {
+        assertEquals("focused among others", 1f, FocusRim.underLight(true, true, false, 30), 0f);
+        assertEquals("lone, Rim on", FocusGlow.QUIET, FocusRim.underLight(true, false, true, 30), 0f);
+        assertEquals("lone, Rim off", 0f, FocusRim.underLight(true, false, false, 30), 0f);
+        assertEquals("unfocused", 0f, FocusRim.underLight(false, true, true, 30), 0f);
+        assertEquals("Solid", 0f, FocusRim.underLight(true, true, true, 100), 0f);
+        assertEquals("Clear", 1f, FocusRim.underLight(true, true, true, 0), 0f);
+    }
 }

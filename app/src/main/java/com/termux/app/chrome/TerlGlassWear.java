@@ -644,7 +644,11 @@ public final class TerlGlassWear {
      * The drawable a view is handed: it draws whatever its glass was last dressed as, so a policy
      * event or a landed frame swaps the picture without the owner dressing again.
      */
-    static final class SwappingGlass extends DrawableWrapper {
+    static final class SwappingGlass extends DrawableWrapper implements UnderLight.Lit {
+        /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
+        private int mUnderColour;
+        private float mUnderStrength;
+
         SwappingGlass() {
             super(null);
         }
@@ -652,8 +656,19 @@ public final class TerlGlassWear {
         void show(@Nullable Drawable glass) {
             Rect bounds = getBounds();
             setDrawable(glass);
-            if (glass != null) glass.setBounds(bounds);
+            if (glass != null) {
+                glass.setBounds(bounds);
+                if (mUnderStrength > 0f) UnderLight.apply(glass, mUnderColour, mUnderStrength);
+            }
             invalidateSelf();
+        }
+
+        @Override
+        public void setUnderLight(int colour, float strength) {
+            if (mUnderColour == colour && mUnderStrength == strength) return;
+            mUnderColour = colour;
+            mUnderStrength = strength;
+            UnderLight.apply(getDrawable(), colour, strength);
         }
 
         @Override

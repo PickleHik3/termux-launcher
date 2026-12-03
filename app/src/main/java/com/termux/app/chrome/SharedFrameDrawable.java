@@ -50,7 +50,8 @@ import java.util.Objects;
  * a background, both of which size the drawable to the view, and neither host pads, so drawable
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
-public final class SharedFrameDrawable extends Drawable implements LiveSceneFrame.Surface {
+public final class SharedFrameDrawable extends Drawable
+        implements LiveSceneFrame.Surface, UnderLight.Lit {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -76,6 +77,9 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     @Nullable private BitmapShader mClearShader;
     /** A finger on this surface, in its own coordinates; see {@link #setTouch}. */
     private boolean mTouchOn;
+    /** The light beneath ({@link UnderLight#uniform}): linear rgb and strength, all 0 while out. */
+    private final float[] mUnder = new float[4];
+    private final float[] mUnderNext = new float[4];
     private float mTouchX, mTouchY, mTouchRadiusPx, mTouchIntensity;
 
     /** Fancier Glass, or null for the plain draw. */
@@ -257,6 +261,33 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         invalidateSelf();
     }
 
+    /**
+     * The light beneath the slab ({@link UnderLight}) in {@code colour} at {@code strength}; 0 puts
+     * it out. Drawn by the program only, so a plain draw shows none. Written only on a change.
+     */
+    @Override
+    public void setUnderLight(int colour, float strength) {
+        UnderLight.uniform(colour, strength, mUnderNext);
+        if (java.util.Arrays.equals(mUnderNext, mUnder)) return;
+        System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
+        syncUnderLight();
+        if (mProgram != null) invalidateSelf();
+    }
+
+    /** The light beneath's strength as last set, read back by tests. */
+    @VisibleForTesting
+    float underLightStrength() {
+        return mUnder[3];
+    }
+
+    /** The light beneath as the programs should carry it, after either was set or replaced. */
+    private void syncUnderLight() {
+        GlassRefraction.Program program = mProgram;
+        if (program != null) program.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+        GlassRefraction.Program previous = mPreviousProgram;
+        if (previous != null) previous.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+    }
+
     /** The touch state as the program should carry it, after the program was set or replaced. */
     private void syncTouch() {
         GlassRefraction.Program program = mProgram;
@@ -319,6 +350,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         if (previousShader == null) {
             if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
             mPreviousProgram = null;
+            syncUnderLight();
             return;
         }
         GlassRefraction.Program previous = mPreviousProgram;
@@ -334,6 +366,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             previous.setInput(previousShader);
             previous.applyTo(mPreviousPaint);
         }
+        syncUnderLight();
     }
 
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */

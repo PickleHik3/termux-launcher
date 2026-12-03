@@ -1,0 +1,103 @@
+package com.termux.app.chrome;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+/**
+ * The light beneath the slab (ADR 0033, amendment 2026-12-03): its uniform, how much of it a bent
+ * ray sees, where the program adds it, and that a window's glass keeps it across a re-dress.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class UnderLightTest {
+
+    private static final int ACCENT = 0xFF3366CC;
+
+    @Test public void theUniformIsTheColourInLinearLightAndTheStrength() {
+        float[] u = new float[4];
+        UnderLight.uniform(ACCENT, 1f, u);
+        assertEquals(UnderLight.toLinear(0x33), u[0], 1e-6f);
+        assertEquals(UnderLight.toLinear(0x66), u[1], 1e-6f);
+        assertEquals(UnderLight.toLinear(0xCC), u[2], 1e-6f);
+        assertEquals(1f, u[3], 0f);
+        UnderLight.uniform(0xFFFFFFFF, 0.5f, u);
+        assertEquals(1f, u[0], 1e-6f);
+        assertEquals(0.5f, u[3], 0f);
+    }
+
+    @Test public void aLampThatIsOutWritesNothing() {
+        float[] u = {9f, 9f, 9f, 9f};
+        UnderLight.uniform(ACCENT, 0f, u);
+        for (float v : u) assertEquals(0f, v, 0f);
+    }
+
+    @Test public void linearLightFollowsTheSrgbCurve() {
+        assertEquals(0f, UnderLight.toLinear(0), 0f);
+        assertEquals(1f, UnderLight.toLinear(255), 1e-6f);
+        // Mid grey is about a fifth of the light, not half.
+        assertEquals(0.2159f, UnderLight.toLinear(128), 1e-3f);
+    }
+
+    @Test public void theFaceSeesNoneAndTheSteepestLeanSeesTheWholeLamp() {
+        assertEquals(0f, UnderLight.seenShare(0f, 1f), 0f);
+        assertEquals(1f, UnderLight.seenShare(1f, 1f), 1e-6f);
+        assertEquals(0.5f, UnderLight.seenShare(1f, 0.5f), 1e-6f);
+        // It rises with the lean, slower than the lean: it hugs the steep outer zone.
+        float half = UnderLight.seenShare(0.5f, 1f);
+        assertTrue(half > 0f && half < 0.5f);
+        assertTrue(UnderLight.seenShare(0.8f, 1f) > half);
+    }
+
+    @Test public void theProgramSeesTheLampByTheLeanBeforeTheFresnelLetsItThrough() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("uniform float4 uUnder;"));
+        assertTrue(agsl.contains("const float kUnderPow = " + UnderLight.LEAN_POWER + ";"));
+        int lean = agsl.indexOf("lean = float3(shiftR, shiftG, shiftB)");
+        int mixAt = agsl.indexOf("lin = mix(lin, uUnder.rgb, seen);");
+        int fresnel = agsl.indexOf("lin = lin * (1.0 - fres) + sky;");
+        assertTrue("the lean is the bend's", lean > agsl.indexOf("shiftG = slabT * bendT;"));
+        assertTrue("seen by the lean", mixAt > lean);
+        assertTrue("let through by the Fresnel after", fresnel > mixAt);
+        // No constant ring: the term reads no distance from the outline of its own.
+        String term = agsl.substring(agsl.indexOf("if (uUnder.w > 0.0) {", lean + 1), mixAt);
+        assertTrue(term, !term.contains("inside"));
+    }
+
+    @Test public void theStoredFrameKeepsItsLightAndAStackHandsItOn() {
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        LayerDrawable stack = new LayerDrawable(new Drawable[] {backdrop, new ColorDrawable(0x40000000)});
+        UnderLight.apply(stack, ACCENT, 1f);
+        assertEquals(1f, backdrop.underLightStrength(), 0f);
+        UnderLight.apply(stack, ACCENT, 0f);
+        assertEquals(0f, backdrop.underLightStrength(), 0f);
+    }
+
+    @Test public void aWindowsGlassKeepsItsLightWhenItIsDressedAgain() {
+        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable first = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        worn.show(first);
+        worn.setUnderLight(ACCENT, 0.5f);
+        assertEquals(0.5f, first.underLightStrength(), 0f);
+        SharedFrameDrawable landed = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        worn.show(landed);
+        assertEquals("a landed frame is lit as the one before", 0.5f, landed.underLightStrength(), 0f);
+    }
+}
