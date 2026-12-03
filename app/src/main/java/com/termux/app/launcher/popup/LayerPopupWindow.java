@@ -612,12 +612,6 @@ public final class LayerPopupWindow extends PopupWindow {
             if (!mShowing || !LayerPopupWindow.this.isTouchable()) return false;
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
-                // TLNIGHT diag (revert after one pong capture): where a press lands against the card.
-                android.util.Log.i("TLNIGHT", "popup down x=" + event.getX() + " y=" + event.getY()
-                    + " onCard=" + onCard(event.getX(), event.getY()) + " showing=" + mShowing
-                    + " slot=" + mSlot.getX() + "," + mSlot.getY() + " " + mSlot.getWidth() + "x" + mSlot.getHeight()
-                    + " focusable=" + LayerPopupWindow.this.isFocusable()
-                    + " outside=" + LayerPopupWindow.this.isOutsideTouchable());
                 if (onCard(event.getX(), event.getY())) {
                     mGesture = GESTURE_INSIDE;
                 } else if (LayerPopupWindow.this.isFocusable()) {

@@ -585,12 +585,6 @@ public final class TerminalCommandPaletteController
             resolveAnchor();
         }
         mBarPlaced = true;
-        android.util.Log.i("TLNIGHT", "palette open t=" + android.os.SystemClock.uptimeMillis()
-            + " barGlass=" + mBarGlass + " barRowTop=" + mBarRowTop + " anchorY=" + mAnchorY
-            + " maxHeight=" + mMaxHeightPx + " roomTop=" + mBarRoomTop + " inset=" + mBarInsetPx
-            + " lift=" + mBarLiftPx + " rowL/R=" + mBarRowLeft + "/" + mBarRowRight
-            + " chrome(searchRow)h=" + mView.chromeHeight() + " results=" + mView.wantedResultsHeight()
-            + " frame=" + mFrame + " mode=" + mMode);
         mView.setOverBarGlass(mBarGlass);
         resolveSeed();
         mView.setModalBounds(mModalBounds);
