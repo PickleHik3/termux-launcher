@@ -295,6 +295,30 @@ public class BaysTest {
         assertEquals("bay with 4 still stands in the trail", 4, Bays.landingAfterClose(state, 1));
     }
 
+    @Test
+    public void aBayKeepsItsPlaceInTheTrailWhenItsMarkerWindowGoesThroughSync() {
+        // Bays: [1 2] [3] [4]; visit the first bay (2 last), then 4, then 3.
+        Bays.State state = open(1, 2);
+        state = Bays.newBay(state, 3);
+        state = Bays.newBay(state, 4);
+        state = Bays.focus(Bays.focus(state, 2), 3);
+        assertEquals(2, Bays.landingAfterClose(state, 3));
+        // Window 2, the first bay's marker, exits in the background; window 1 stays in that bay.
+        Bays.State synced = Bays.sync(tiles(1, 3, 4), state, 3, PHONE);
+        assertEquals("the bay visited last still is the bay left", 1, Bays.landingAfterClose(synced, 3));
+    }
+
+    @Test
+    public void theTrailMovesWithASwapAcrossBays() {
+        Bays.State state = threeBays();
+        state = Bays.focus(Bays.focus(state, 3), 1);
+        // The focused window 1 trades places with 2: it stands in the middle bay now.
+        state = Bays.swap(state, 1, 2);
+        assertEquals("the bay it left, visited just before", 2, Bays.landingAfterClose(state, 1));
+        assertEquals(1, state.bayOf(1));
+        assertEquals(0, state.bayOf(2));
+    }
+
     // ---- manual splits -------------------------------------------------------------------------------
 
     @Test

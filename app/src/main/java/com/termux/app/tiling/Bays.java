@@ -443,6 +443,16 @@ public final class Bays {
         List<Long> trail = new ArrayList<>();
         for (long t : before.trail) {
             Long now = shownOf.get(t);
+            if (now == null) {
+                // Its window went: a bay that stands is kept in the trail by one that stayed in it.
+                int own = before.bayOf(t);
+                if (own >= 0) {
+                    for (long w : before.bays.get(own).windows()) {
+                        now = shownOf.get(w);
+                        if (now != null) break;
+                    }
+                }
+            }
             if (now != null && !trail.contains(now)) trail.add(now);
         }
         State state = new State(bays, NONE, before.first, toArray(trail));
@@ -738,7 +748,10 @@ public final class Bays {
             for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
             bays.add(new Bay(swapLeaves(bay.root, a, b), recent));
         }
-        return state.derive(bays, state.focused, state.first);
+        // The visit trail moves with the windows.
+        long[] trail = state.trail.clone();
+        for (int i = 0; i < trail.length; i++) trail[i] = trail[i] == a ? b : trail[i] == b ? a : trail[i];
+        return new State(bays, state.focused, state.first, trail);
     }
 
     @NonNull
