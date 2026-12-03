@@ -209,7 +209,9 @@ public final class ControlBarLayout {
     public RelativeLayout.LayoutParams firstParams() {
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        mBar.setForm(formNow());
+        ControlBarForm first = formNow();
+        mBar.setTyping(typingFor(mTypingSeen));
+        mBar.setForm(first);
         apply(params, mBar.form());
         addRoomAnchor();
         syncRoomAnchor(mBar.form());
@@ -223,6 +225,15 @@ public final class ControlBarLayout {
     ControlBarForm formNow() {
         mTypingSeen = mLauncher.launcherKeyboardShown();
         return formFor(mTypingSeen);
+    }
+
+    /**
+     * Whether a keyboard is up on a rest with the launcher's keyboard up or down
+     * ({@code launcherUp}): the launcher's or the phone's own. The Dock layout's rows marked
+     * typing show then, those marked keyboard down otherwise.
+     */
+    boolean typingFor(boolean launcherUp) {
+        return launcherUp || mLauncher.phoneKeyboardShown();
     }
 
     /**
@@ -427,6 +438,7 @@ public final class ControlBarLayout {
         if (!(mBar.view().getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         ControlBarForm before = mBar.form();
         ControlBarForm form = formNow();
+        mBar.setTyping(typingFor(mTypingSeen));
         mBar.setForm(form);
         View bar = mBar.view();
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.getLayoutParams();
@@ -548,7 +560,7 @@ public final class ControlBarLayout {
     public int rideFloorAbovePx() {
         ControlBarForm form = mBar.form();
         return floorPx() + marginPx()
-            + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW));
+            + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW, true));
     }
 
     /**
@@ -607,7 +619,8 @@ public final class ControlBarLayout {
      */
     public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
         ControlBarForm form = formFor(keyboardUp);
-        int room = form == mBar.form() ? roomPx(form) : thicknessPx(form);
+        boolean typing = typingFor(keyboardUp);
+        int room = form == mBar.form() && typing == mBar.typing() ? roomPx(form) : thicknessPx(form, typing);
         return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx,
             mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(), room);
     }
@@ -853,12 +866,23 @@ public final class ControlBarLayout {
      * Home's A–Z joins it at the bottom ({@link ControlBar#azRowAsked}); a rail's width.
      */
     private int thicknessPx(@NonNull ControlBarForm form) {
+        return thicknessPx(form, mBar.typing());
+    }
+
+    /**
+     * {@link #thicknessPx(ControlBarForm)} with a keyboard up or down ({@code typing}): the Dock
+     * layout's rows shown in that state count ({@link ControlBar#buttonRowsDp}).
+     */
+    private int thicknessPx(@NonNull ControlBarForm form, boolean typing) {
         ControlBarPlacement.Place place = mBar.place();
+        float buttons = mBar.buttonRowsDp(typing);
+        float layout = mBar.layoutDp(typing);
         // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
         if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked(),
-            mBar.statusInDock()));
-        return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked(), mBar.statusInDock()));
+            mBar.statusInDock(), buttons, layout));
+        return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked(), mBar.statusInDock(),
+            buttons, layout));
     }
 
     /**

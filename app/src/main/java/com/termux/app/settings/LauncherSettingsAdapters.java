@@ -62,6 +62,7 @@ public final class LauncherSettingsAdapters {
             LayoutSettingsAdapter.DEVICE, redress));
         adapters.add(new UseAsAdapter(UseAsAdapter.over(app)));
         adapters.add(new StartInAdapter(StartInAdapter.over(app)));
+        adapters.add(new DockLayoutSettingsAdapter(com.termux.app.controlbar.dock.DockLayoutStore.shared(app)));
         return adapters;
     }
 

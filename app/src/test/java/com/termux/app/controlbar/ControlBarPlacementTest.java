@@ -180,4 +180,25 @@ public class ControlBarPlacementTest {
         assertEquals(6f, ControlBarPlacement.edgeGapPx(4f, 52f, 48f), 1e-4f);
         assertEquals(4f, ControlBarPlacement.edgeGapPx(4f, 40f, 48f), 1e-4f);
     }
+
+    @Test
+    public void theLayoutsButtonRowsAddToEveryRowFormButTheRail() {
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            for (boolean az : new boolean[] {false, true}) {
+                for (boolean status : new boolean[] {false, true}) {
+                    for (ControlBarForm form : ControlBarForm.values()) {
+                        float without = ControlBarPlacement.thicknessDp(form, place, az, status);
+                        // No rows: exactly the thickness it was.
+                        assertEquals(without, ControlBarPlacement.thicknessDp(form, place, az, status, 0f), 0f);
+                        float grown = form.isRail() ? without : without + 88f;
+                        assertEquals(grown, ControlBarPlacement.thicknessDp(form, place, az, status, 88f), 0f);
+                    }
+                }
+            }
+        }
+        // A Workspace's one row with one key row under it.
+        assertEquals(96f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
+            ControlBarPlacement.Place.WORKSPACE, false, true, 44f), 0f);
+        assertEquals(0f, ControlBarPlacement.buttonRowsDp(ControlBarForm.ONE_ROW, -4f), 0f);
+    }
 }

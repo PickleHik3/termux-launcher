@@ -22,8 +22,8 @@ Each answer was ours, and each was wrong for someone.
    Home's. Terminal and Linux apps ship linked as one arrangement and can be split.
 2. **A layout is rows of buttons on a grid.** A button sends a key or a combination, arms a
    modifier, types text, runs a launcher action, opens an app or opens the text field. Wide things
-   with their own behaviour (the pinned apps, the A–Z strip, the place chip, the readings, the
-   search field) are blocks, placed the same way. The extra keys are buttons; the separate strip
+   with their own behaviour (the pinned apps, the A–Z strip, the place chip, the readings)
+   are blocks, placed the same way. The extra keys are buttons; the separate strip
    retires under Terl.
 3. **The user owns the arrangement.** Every button and block can be moved, resized or removed, an
    empty Dock included. The Dock never rearranges itself for the program in front. What ships
