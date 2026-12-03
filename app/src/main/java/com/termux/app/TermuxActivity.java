@@ -21083,11 +21083,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Hosting first: the geometry pass the keyboard then asks for has to see the keyboard where
         // it is going to be, not where it was.
         Trace.beginSection("Place.keyboardForm");
-        // DIAG(kb-float-terl): revert before merge.
-        android.util.Log.d("KbFloatTerl", "t=" + android.os.SystemClock.uptimeMillis()
-            + " place layout form=" + layout.keyboardForm + " lastWall=" + mLastWallPage
-            + " terl=" + isTerlDesktopOn() + " variant=" + chromeVariant()
-            + " storedHere=" + keyboardFormForCurrentPlace());
         if (mFloatingKeyboard != null)
             mFloatingKeyboard.onKeyboardFormResolved(layout.keyboardForm);
         if (mInAppKeyboard != null) {
