@@ -895,7 +895,10 @@ public final class ControlBarView extends View {
 
     /** How far the open palette stands above the row so it clears the folded tabs' pills, px. */
     int paletteClearPx() {
-        return FoldTabRow.paletteClearPx(mPalettePx > 0f, mFoldRowPx);
+        // Held while the closing palette's outline still stands above the row, so its content
+        // never drops onto the pills before the morph ends.
+        boolean standing = mPalettePx > 0f || (mMorph != null && outlineHeightPx() > mRoomPx);
+        return FoldTabRow.paletteClearPx(standing, mFoldRowPx);
     }
 
     /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
@@ -910,18 +913,21 @@ public final class ControlBarView extends View {
 
     /** Whether the folded tabs float above the bar now: a Workspace's row, shown. */
     private boolean foldFloats() {
-        return mRows != null && mRows.folded() && !mKit.form.isRail() && getVisibility() == VISIBLE;
+        return mRows != null && mRows.folded() && !mKit.form.isRail() && getVisibility() != GONE;
     }
 
     /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
     private void syncFoldRow() {
         if (mFoldRow == null) return;
         boolean on = foldFloats();
+        // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
+        // Workspaces' bottom does not move.
+        boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
         mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
             height, gap);
-        int visibility = on ? VISIBLE : GONE;
+        int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
         if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
         if (on && params != null && params.height != Math.round(height)) {
@@ -1220,6 +1226,8 @@ public final class ControlBarView extends View {
         boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;
         mKit.accent = accent;
+        // The pills draw their content in this ink from the row, a sibling of the bar.
+        if (mFoldRow != null) mFoldRow.invalidate();
         mKit.capsuleBacking = ReadingPill.backingColor(ink);
         mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
         if (accentChanged) {

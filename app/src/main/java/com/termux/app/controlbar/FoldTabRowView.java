@@ -31,6 +31,34 @@ final class FoldTabRowView extends FrameLayout {
         void onMore();
     }
 
+    /** A pill: what it targets now, and what it targeted when the finger went down. */
+    private static final class Pill extends View {
+        static final long MORE = Long.MIN_VALUE;
+        long target = MORE;
+        long pressed;
+        boolean hasPressed;
+
+        Pill(Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent event) {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                pressed = target;
+                hasPressed = true;
+            }
+            return super.onTouchEvent(event);
+        }
+
+        /** Whether a click now still means the pill it went down on (a click without touch always does). */
+        boolean consumeStillTarget() {
+            boolean same = !hasPressed || pressed == target;
+            hasPressed = false;
+            return same;
+        }
+    }
+
     @NonNull private final FoldTabDrawer mDrawer;
     @NonNull private final Listener mListener;
     @NonNull private final Runnable mPillsMoved;
@@ -100,7 +128,12 @@ final class FoldTabRowView extends FrameLayout {
             removeView(gone);
         }
         while (mPills.size() < slots) {
-            View pill = new View(getContext());
+            final Pill pill = new Pill(getContext());
+            pill.setOnClickListener(v -> {
+                if (!pill.consumeStillTarget()) return;
+                if (pill.target == Pill.MORE) mListener.onMore();
+                else mListener.onTab(pill.target);
+            });
             pill.setClickable(true);
             pill.setBackground(plain());
             pill.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -110,16 +143,16 @@ final class FoldTabRowView extends FrameLayout {
             mPills.add(pill);
         }
         for (int i = 0; i < slots; i++) {
-            View pill = mPills.get(i);
+            Pill pill = (Pill) mPills.get(i);
             final int index = i;
             boolean more = index >= mDrawer.cells.size();
             if (more) {
                 pill.setContentDescription(getContext().getResources().getQuantityString(
                     com.termux.R.plurals.control_bar_tabs_hidden, mDrawer.hidden, mDrawer.hidden));
-                pill.setOnClickListener(v -> mListener.onMore());
+                pill.target = Pill.MORE;
             } else {
                 pill.setContentDescription(mDrawer.spoken(getContext(), index));
-                pill.setOnClickListener(v -> mListener.onTab(mDrawer.tab(index).windowId));
+                pill.target = mDrawer.tab(index).windowId;
             }
         }
         requestLayout();
