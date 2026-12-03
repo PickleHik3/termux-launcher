@@ -72,8 +72,6 @@ public final class EditModeControls {
             null, R.string.appearance_row_keyboard_float_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
             null, R.string.appearance_row_keyboard_split_gap));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EXTRA_KEYS), kb,
-            "terl.extra_keys", R.string.edit_mode_extra_keys));
         own(list, TerlSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
         own(list, TerlSurface.WINDOWS, win, R.string.edit_mode_windows_opacity, R.string.edit_mode_windows_blur);
         // Global.

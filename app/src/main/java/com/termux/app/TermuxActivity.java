@@ -3453,6 +3453,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             nudgeContent.post(this::showGlassResetNudgeIfDue);
         if (nudgeContent != null && com.termux.app.setup.AppearanceResetCard.isDue(mPreferences))
             nudgeContent.post(this::showAppearanceResetCardIfDue);
+        if (nudgeContent != null && com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))
+            nudgeContent.post(this::showExtraKeysMovedNoticeIfDue);
         // A permission page the setup cards sent the person to may have been answered.
         if (mSetupWizard != null) mSetupWizard.onActivityResumed();
         // A distro installed in a shell while we were away still needs its sound drop-in.
@@ -3676,6 +3678,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
         com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences,
             this::openAppearanceSurface);
+    }
+
+    /**
+     * The one-time notice that the extra keys moved into the Dock, once it is due: the same gate
+     * as the Appearance reset card (a Home page, after the setup wizard), and never beside it.
+     */
+    private void showExtraKeysMovedNoticeIfDue() {
+        if (isFinishing() || isDestroyed() || mPreferences == null) return;
+        if (!com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) return;
+        if (com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) return;
+        if (setupWizardComesFirst()) return;
+        if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
+        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        com.termux.app.setup.ExtraKeysMovedCard.showIfDue(this, mPreferences, this::openDockEditor);
     }
 
     /**
@@ -16708,6 +16724,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The same editor opened on one target's set; null opens it on Global, as always. */
     void showExtraKeysRowEditor(@Nullable com.termux.app.terminal.io.ExtraKeysTarget target) {
+        // With the Terl desktop on the strip's keys are Dock buttons: every door lands here.
+        if (com.termux.app.settings.ExtraKeysMoved.opensDockEditor(isTerlDesktopOn())) {
+            openDockEditor();
+            return;
+        }
         startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
             com.termux.app.fragments.settings.termux.ExtraKeysEditorFragment.class,
             R.string.settings_edit_extra_keys_title, target == null ? null : target.name(), null));
@@ -16908,6 +16929,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void openExtraKeys() {
             showExtraKeysRowEditor();
+        }
+
+        @Override public void openDockEditor() {
+            mEditMode.leave();
+            TermuxActivity.this.openDockEditor();
         }
 
         @Override public void openKeyboardStyle() {
@@ -17431,7 +17457,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case IDLE_ANIMATIONS: return mPreferences.isIdleAnimationsEnabled() ? 1 : 0;
                     case IDLE_TEAR_RATE: return mPreferences.getIdleTearRate();
                     case ADAPTIVE_LEGIBILITY: return mPreferences.isAdaptiveLegibility() ? 1 : 0;
-                    case EXTRA_KEYS: return mPreferences.isTerlExtraKeysRowShown() ? 1 : 0;
                     case KEYBOARD_HEIGHT:
                         return Math.round(mPreferences.getInAppKeyboardHeightScale() * 100f);
                     case KEY_SPACING:
@@ -17525,11 +17550,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (mTermuxTerminalSessionActivityClient != null)
                             mTermuxTerminalSessionActivityClient.refreshMaterialTerminalColorsIfNeeded();
                         break;
-                    case EXTRA_KEYS:
-                        mPreferences.setTerlExtraKeysRowShown((Integer) value != 0);
-                        // The row stands under the bar or goes: the arrangement is resolved again.
-                        syncPlaceLayout();
-                        break;
                     case KEYBOARD_HEIGHT:
                         mPreferences.setInAppKeyboardHeightScale((Integer) value / 100f);
                         // The size's one owner, as the grip and the Layout editor: the keyboard,
@@ -17613,7 +17633,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
-            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
@@ -19660,7 +19679,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return arrangement;
         // Home's A–Z is Terl's own (home.az_edge, off by default), never v1's stored alphabets. At
         // the bottom it is a row of the bar's card, not a row of the stack.
-        return arrangement.underControlBar(mPreferences.isTerlExtraKeysRowShown(),
+        // The old extra-keys strip never shows here: its keys are Dock buttons now.
+        return arrangement.underControlBar(false,
             terlAzJoinsBar() ? null
                 : com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge()));
     }

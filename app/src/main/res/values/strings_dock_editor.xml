@@ -127,4 +127,16 @@
     <string name="dock_editor_no_turning_row">Every row here stays on every page.</string>
     <string name="dock_editor_text_refused">Type one line of text.</string>
     <string name="dock_editor_not_a_key">\"%s\" is not a key.</string>
+
+    <!-- The doors to the Dock editor. -->
+    <string name="terl_settings_heading_dock">Dock</string>
+    <string name="terl_settings_arrange_dock_title">Arrange the Dock</string>
+    <string name="terl_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
+    <string name="dock_editor_door_label">Buttons and rows</string>
+
+    <!-- The one-time notice that the extra-keys strip moved into the Dock. -->
+    <string name="extra_keys_moved_title">Your extra keys moved to the Dock</string>
+    <string name="extra_keys_moved_line">Add them back and arrange them in the Dock editor.</string>
+    <string name="extra_keys_moved_dismiss">Dismiss</string>
+    <string name="extra_keys_moved_open">Open</string>
 </resources>

@@ -127,7 +127,7 @@ public class EditModeControlsTest {
             "motion.idle_animations", "motion.idle_tear_rate", "terminal.adaptive_legibility"}) {
             assertEquals(effect, win, EditModeControls.cardOf(effect));
         }
-        assertEquals(kb, EditModeControls.cardOf("terl.extra_keys"));
+        assertNull("the strip's switch is no longer offered", EditModeControls.cardOf("terl.extra_keys"));
         assertEquals(kb, EditModeControls.cardOf(com.termux.app.settings.KeySpacingAdapter.ID));
         assertEquals(kb, EditModeControls.of(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT)).card);
     }
