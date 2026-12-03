@@ -58,10 +58,18 @@ public final class TerminalSheetController
          */
         void yieldCompetingPlanes();
 
-        /** Makes a keyboard available for typing into the sheet, if the in-app keyboard is on. */
+        /**
+         * Makes a keyboard available for typing into the sheet, if the in-app keyboard is on: one
+         * it raises is the sheet's (the keyboard owner's {@code ENTRY}).
+         */
         void ensureInAppTypingKeyboard();
 
-        /** Claims (or releases) the in-app keyboard's single interceptor slot for the plane. */
+        /**
+         * Claims (or releases) the in-app keyboard's single interceptor slot for the plane. The
+         * release is the last sheet closing: a keyboard {@link #ensureInAppTypingKeyboard()} raised
+         * goes down with it, unless you claimed it meanwhile (the keyboard owner's
+         * {@code ENTRY_CLOSED}).
+         */
         void setSheetInterceptorActive(boolean active);
 
         /** Whether a raw screen point lands on the in-app keyboard — the keys the sheet is typed with. */
@@ -661,6 +669,7 @@ public final class TerminalSheetController
     }
 
     private void onEmptied() {
+        // The sheets' typing ended: the host lowers what they raised with the slot.
         mHost.setSheetInterceptorActive(false);
         if (mPlane != null) mPlane.setVisibility(View.INVISIBLE);
         if (mBackdrop != null) mBackdrop.close();
