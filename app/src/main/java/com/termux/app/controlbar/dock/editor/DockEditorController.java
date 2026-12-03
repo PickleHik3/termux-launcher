@@ -471,8 +471,14 @@ public final class DockEditorController {
                 : current.withUp(button.tap());
             boolean done = step(DockEdit.setButton(layouts(), mKind, spot, next), spot);
             if (done) {
+                // Back on the Button card, showing what was picked.
+                mPick = null;
                 closeCardQuietly();
-                closeSheet();
+                if (mSheet) {
+                    mSheet = false;
+                    if (mScreen != null) mScreen.closeSheet();
+                }
+                openCard(Card.BUTTON);
             }
             return done;
         }
@@ -521,6 +527,12 @@ public final class DockEditorController {
         if (!isOpen()) return;
         if (card == Card.BUTTON && selectedButton() == null) return;
         if (card == Card.ROW && selectedRow() == null) return;
+        // A form opened from the sheet takes the sheet's place (the sheet would cover it); a pick
+        // under way stays, so the form's button fills the slot.
+        if ((card == Card.TEXT || card == Card.COMBINATION || card == Card.APP) && mSheet) {
+            mSheet = false;
+            if (mScreen != null) mScreen.closeSheet();
+        }
         mCard = card;
         if (mScreen != null) mScreen.showCard(card);
     }
@@ -531,9 +543,9 @@ public final class DockEditorController {
         mCard = null;
         if (mScreen != null) mScreen.closeCard();
         // A form opened from a picking sheet goes back to the sheet's card when the sheet is gone.
-        if ((was == Card.TEXT || was == Card.COMBINATION || was == Card.APP) && mPick != null && !mSheet
-            && selectedButton() != null) {
-            openCard(Card.BUTTON);
+        if ((was == Card.TEXT || was == Card.COMBINATION || was == Card.APP) && mPick != null && !mSheet) {
+            mPick = null;
+            if (selectedButton() != null) openCard(Card.BUTTON);
         }
     }
 

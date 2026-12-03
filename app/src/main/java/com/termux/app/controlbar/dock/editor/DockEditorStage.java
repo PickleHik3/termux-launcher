@@ -47,6 +47,10 @@ public interface DockEditorStage {
      * typing or always; false: keyboard down or always) with {@code page} in front (0-based,
      * clamped to the layout's pages; a row marked every page shows its only page). Takes the Dock's
      * touch away until {@link #clear}. Calling it again while shown changes what is placed.
+     *
+     * <p>While shown, the card keeps an empty line under the last row, 28 dp tall
+     * ({@code DockEditorOverlay.PAGE_LINE_DP}), where the editor draws "Page 1 of 2", the page dots
+     * and "+ Add page"; {@link Geometry#card} includes it.
      */
     void show(@NonNull DockLayoutKind kind, boolean typing, int page);
 

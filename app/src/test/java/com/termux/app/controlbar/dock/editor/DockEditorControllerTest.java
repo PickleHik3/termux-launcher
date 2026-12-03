@@ -246,6 +246,27 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void aFormFromAPickingSheetFillsTheSlotAndComesBackToTheButtonCard() {
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(Card.BUTTON);
+        controller.pickFor(Slot.TAP);
+        controller.openCombination();
+        assertSame(Card.COMBINATION, controller.card());
+        assertFalse(controller.sheetOpen());
+        assertTrue(controller.placeButton(DockEditorForms.combination("ctrl+c", null, stored).button));
+        assertEquals(DockAct.key("ctrl+c"), stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().tap());
+        assertSame(Card.BUTTON, controller.card());
+        assertNull(controller.picking());
+        // Back out of a form while picking: the Button card again, the pick over.
+        controller.pickFor(Slot.UP);
+        controller.openCard(Card.TEXT);
+        assertTrue(controller.onBack());
+        assertSame(Card.BUTTON, controller.card());
+        assertNull(controller.picking());
+    }
+
+    @Test
     public void rowsStepAndRowMarks() {
         controller.open();
         controller.stepRows(1);
