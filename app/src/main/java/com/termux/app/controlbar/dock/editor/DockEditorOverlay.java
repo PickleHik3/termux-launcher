@@ -385,7 +385,13 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
-                if (mDown == null || mDrag == Drag.NONE) return true;
+                if (mDown == null) return true;
+                if (mDrag == Drag.NONE) {
+                    // A swipe that began outside the Dock is a drag that does nothing, not a tap.
+                    if (mDown.kind == DockEditorGestures.Kind.OUTSIDE
+                        && Math.hypot(x - mDownX, y - mDownY) >= mSlop) mDragging = true;
+                    return true;
+                }
                 if (!mDragging && Math.hypot(x - mDownX, y - mDownY) < mSlop) return true;
                 mDragging = true;
                 track(x, y);
@@ -405,7 +411,7 @@ final class DockEditorOverlay extends View {
                 }
                 Target down = mDown;
                 boolean dragged = mDragging;
-                if (down != null && dragged) finishDrag(down);
+                if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
                 resetTouch();
                 if (down != null && !dragged) {
                     mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE

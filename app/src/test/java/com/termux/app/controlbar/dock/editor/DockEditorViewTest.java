@@ -172,6 +172,18 @@ public class DockEditorViewTest {
         assertTrue(touch(100f, 40f));
     }
 
+    @Test
+    public void outsideSwipeIsConsumedWithoutClearingSelection() {
+        open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        layout();
+        long now = SystemClock.uptimeMillis();
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 100f, 40f, 0)));
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_MOVE, 100f, 400f, 0)));
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, 100f, 400f, 0)));
+        assertTrue(!controller.selection().isEmpty());
+    }
+
     private static void collect(View root, Class<?> type, List<View> out) {
         if (type.isInstance(root)) out.add(root);
         if (root instanceof android.view.ViewGroup) {
