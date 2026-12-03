@@ -76,6 +76,23 @@ public final class AssistantMessage {
                             @NonNull String state, @Nullable String errorCode, long createdMs,
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, null);
+    }
+
+    /**
+     * The mood tag the model ended this answer with, raw with the whitespace before it. No page
+     * reads it: it is only appended to the answer in the history sent back, so a runtime that
+     * fingerprints its own reply sees the text it produced. Null for none.
+     */
+    @Nullable public final String moodTag;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String moodTag) {
+        this.moodTag = moodTag;
         this.card = card;
         this.thinking = thinking;
         this.thinkingMs = thinkingMs;
