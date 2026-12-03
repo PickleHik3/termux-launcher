@@ -3261,6 +3261,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mNoticePillStream = false;
                 return super.dispatchTouchEvent(ev);
             }
+            // The Dock editor's overlay is above all the chrome below: its streams go to the views.
+            if (!com.termux.app.controlbar.dock.editor.DockEditorTouchPolicy.underlyingChromeMayClaim(
+                mControlBar != null && mControlBar.isStaged())) return dispatchTouchToViews(ev);
             // A hold on the Home pill picks it up: the surface long-press never sees that stream.
             int pillAction = ev.getActionMasked();
             if (pillAction == MotionEvent.ACTION_DOWN) mHomePillStream = homePillClaimsDown(ev);
