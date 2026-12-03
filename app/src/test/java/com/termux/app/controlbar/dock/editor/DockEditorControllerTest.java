@@ -782,6 +782,56 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void turningPageCancelsReplacement() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0), key("tab", 1))
+            .withPage(1, Collections.singletonList(key("up", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(Card.BUTTON);
+        controller.pickFor(Slot.TAP);
+        controller.openCard(Card.TEXT);
+        DockLayouts before = stored;
+        controller.turnTo(1);
+        assertNull(controller.card());
+        assertNull(controller.picking());
+        assertEquals(before, stored);
+    }
+
+    @Test
+    public void addBlockOnLaterPageCannotSaveInvisibleBlock() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide, row(DockRow.Show.ALWAYS, false, key("up", 0)));
+        controller.open();
+        controller.turnTo(1);
+        controller.select(Selection.row(1));
+        DockLayouts before = stored;
+        controller.picked(entry("block:marks"));
+        assertEquals(before, stored);
+        assertEquals(Collections.singletonList(Say.BLOCK_FIRST_PAGE), screen.said);
+    }
+
+    @Test
+    public void toggleTypingResolvesPageBeforeAdding() {
+        DockRow down = row(DockRow.Show.KEYBOARD_DOWN, false, key("esc", 0))
+            .withPage(1, Collections.singletonList(key("tab", 0))).withPage(2, Collections.singletonList(key("up", 0)));
+        DockRow always = row(DockRow.Show.ALWAYS, false, key("left", 0)).withPage(1, Collections.singletonList(key("right", 0)));
+        storeTerminal(down, always);
+        controller.open();
+        controller.turnTo(2);
+        assertEquals(2, controller.page());
+        controller.toggleTyping();
+        // A page the new state lacks falls back to the first, as the bar's own policy does.
+        assertEquals(0, controller.page());
+        assertEquals("show terminal typing 0", stage.last);
+        controller.picked(entry("key:tab"));
+        DockLayout layout = stored.of(DockLayoutKind.TERMINAL);
+        assertEquals(2, layout.rows().get(1).pageCount());
+        assertEquals(2, layout.rows().get(1).pages().get(0).size());
+        assertEquals(1, layout.rows().get(1).pages().get(1).size());
+    }
+
+    @Test
     public void addNeverTargetsAHiddenRow() {
         // No row shows while typing: the add is refused with words.
         typing = true;

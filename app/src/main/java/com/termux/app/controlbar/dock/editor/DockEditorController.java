@@ -93,7 +93,7 @@ public final class DockEditorController {
     public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
-    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
+    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BLOCK_FIRST_PAGE, BUTTON_GONE, NOT_ALLOWED }
 
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
@@ -341,6 +341,8 @@ public final class DockEditorController {
         closeCardQuietly();
         mTyping = !mTyping;
         mSelection = Selection.NONE;
+        // The page in front is resolved against the new state before it is staged or added to.
+        mPage = com.termux.app.controlbar.DockPages.pageOf(mPage, pageCount());
         mStage.show(mKind, mTyping, mPage);
         refresh();
     }
@@ -364,6 +366,7 @@ public final class DockEditorController {
         int clamped = Math.max(0, Math.min(pageCount() - 1, page));
         if (clamped == mPage) return;
         closeSelectionCard();
+        cancelPick();
         mPage = clamped;
         mSelection = Selection.NONE;
         mStage.show(mKind, mTyping, mPage);
@@ -699,7 +702,7 @@ public final class DockEditorController {
         if (entry.block != null) {
             if (mPick != null) return;
             DockBlock block = entry.block;
-            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+            place(true, (base, row, page) -> DockEdit.add(base, mKind, row, page, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -738,7 +741,7 @@ public final class DockEditorController {
             }
             return done;
         }
-        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
+        boolean done = place(false, (base, row, page) -> DockEdit.add(base, mKind, row, page, button));
         if (done) closeCardQuietly();
         return done;
     }
@@ -754,7 +757,7 @@ public final class DockEditorController {
      * of the same step), never on another page. When no row shows here, or none has room, it is said.
      * The new item is selected.
      */
-    private boolean place(@NonNull Adding adding) {
+    private boolean place(boolean block, @NonNull Adding adding) {
         List<DockRow> all = layout().rows();
         int preferred = mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
@@ -766,8 +769,14 @@ public final class DockEditorController {
             return false;
         }
         DockEdit.Result last = null;
+        boolean skipped = false;
         for (int row : rows) {
             int page = pageOf(row);
+            // A block makes its row stay on every page, so it only goes where the Dock shows it: page one.
+            if (block && page > 0) {
+                skipped = true;
+                continue;
+            }
             DockLayouts base = layouts();
             DockEdit.Result grown = null;
             while (base.of(mKind).rows().get(row).pageCount() <= page) {
@@ -782,6 +791,10 @@ public final class DockEditorController {
             DockEdit.Result result = adding.into(base, row, page);
             if (result.isOk()) return step(result, result.spot());
             last = result;
+        }
+        if (last == null && skipped) {
+            say(Say.BLOCK_FIRST_PAGE);
+            return false;
         }
         return step(last, null);
     }
