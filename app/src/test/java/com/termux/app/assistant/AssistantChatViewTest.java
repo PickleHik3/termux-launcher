@@ -2,6 +2,7 @@ package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -52,6 +53,7 @@ public class AssistantChatViewTest {
     }
 
     private static void layout(View view, int widthPx, int heightPx) {
+        view.forceLayout();
         view.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, widthPx, heightPx);
@@ -155,23 +157,87 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void idleShowsTheHeroAndComposingTheHeaderMini() {
+    public void idleShowsTheEmptyBlockAndComposingStepsItAside() {
         AssistantChatView chat = newChat();
         chat.showEmpty(true);
-        chat.showHeaderMark(false);
-        assertTrue(chat.isHeroShown());
-        assertFalse(chat.isHeaderMarkShown());
-        chat.showHeaderMark(true);
-        assertFalse(chat.isHeroShown());
-        assertTrue(chat.isHeaderMarkShown());
-        chat.showHeaderMark(false);
-        assertTrue(chat.isHeroShown());
-        assertFalse(chat.isHeaderMarkShown());
-        // A conversation has neither in the page's head.
+        chat.setComposing(false);
+        assertTrue(chat.isEmptyShown());
+        chat.setComposing(true);
+        assertFalse(chat.isEmptyShown());
+        chat.setComposing(false);
+        assertTrue(chat.isEmptyShown());
+        // A conversation has no empty block.
         chat.showEmpty(false);
-        assertFalse(chat.isHeroShown());
-        chat.showHeaderMark(true);
-        assertFalse(chat.isHeaderMarkShown());
+        assertFalse(chat.isEmptyShown());
+    }
+
+    @Test
+    public void theBandStandsAboveTheThreadAndTheEmptyBlockHoldsNoFace() {
+        AssistantChatView chat = newChat();
+        chat.showEmpty(true);
+        layout(chat, 1080, 1800);
+        // Header, band, thread: the band is the second child and the bot is its only one.
+        android.view.ViewGroup band = (android.view.ViewGroup) chat.getChildAt(1);
+        assertEquals(1, band.getChildCount());
+        assertTrue(band.getChildAt(0) instanceof com.termux.app.assistant.face.BotView);
+        assertEquals(chat.getChildAt(1).getBottom(), chat.getChildAt(2).getTop());
+        assertEquals(chat.bandHeightPx(), band.getHeight());
+        assertTrue(chat.bandHeightPx() > 0);
+        assertNull("the empty block holds no face", findBot(chat.getChildAt(2)));
+    }
+
+    private static View findBot(View v) {
+        if (v instanceof com.termux.app.assistant.face.BotView) return v;
+        if (!(v instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup g = (android.view.ViewGroup) v;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View f = findBot(g.getChildAt(i));
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    @Test
+    public void keyboardUpGivesTheBandBotBandsUpSizeAndDownReversesIt() {
+        AssistantChatView chat = newChat();
+        float d = chat.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d);
+        int h = Math.round(760 * d);
+        layout(chat, w, h);
+        // The canvas frame's table (10-bot.md): 358 x 760 down gives a 248 band and a 7.75 pitch.
+        com.termux.app.assistant.face.BotBand.Result down =
+            com.termux.app.assistant.face.BotBand.compute(w / d, h / d, false);
+        assertEquals(Math.round(down.bandDp * d), chat.bandHeightPx());
+        assertEquals(down.cellDp, chat.botCellDp(), 0f);
+        chat.setKeyboardUp(true);
+        layout(chat, w, h);
+        com.termux.app.assistant.face.BotBand.Result up =
+            com.termux.app.assistant.face.BotBand.compute(w / d, h / d, true);
+        assertEquals(Math.round(up.bandDp * d), chat.bandHeightPx());
+        assertEquals(up.cellDp, chat.botCellDp(), 0f);
+        assertTrue(up.cellDp < down.cellDp);
+        // At rest with the keyboard up the page is shorter, and the band stays: the down height is remembered.
+        layout(chat, w, h - Math.round(300 * d));
+        assertEquals(up.cellDp, chat.botCellDp(), 0f);
+        chat.setKeyboardUp(false);
+        layout(chat, w, h);
+        assertEquals(down.cellDp, chat.botCellDp(), 0f);
+    }
+
+    @Test
+    public void aSecondIdenticalAnswerSetsNothingAndALandscapeRoomHasNoBot() {
+        AssistantChatView chat = newChat();
+        float d = chat.getResources().getDisplayMetrics().density;
+        layout(chat, Math.round(360 * d), Math.round(760 * d));
+        chat.botView().layout(0, 0, 1, 1);
+        assertFalse(chat.botView().isLayoutRequested());
+        chat.measure(View.MeasureSpec.makeMeasureSpec(Math.round(360 * d), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(Math.round(760 * d), View.MeasureSpec.EXACTLY));
+        assertFalse("the same answer asks for no layout of the bot", chat.botView().isLayoutRequested());
+        // Landscape (760 x 330): the cell would be 2.25 dp, under the floor: no band.
+        layout(chat, Math.round(760 * d), Math.round(330 * d));
+        assertEquals(0, chat.bandHeightPx());
+        assertEquals(0f, chat.botCellDp(), 0f);
     }
 
     @Test
@@ -195,7 +261,7 @@ public class AssistantChatViewTest {
         chat.setOnDevice(true);
         assertTrue(chat.isSublineShown());
         assertEquals("E4B · on phone", chat.chipText().toString());
-        chat.showHeaderMark(true);
+        chat.setComposing(true);
         assertEquals("E4B", chat.chipText().toString());
     }
 

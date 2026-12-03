@@ -31,11 +31,16 @@ import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
 import com.termux.app.ReducedMotion;
+import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.assistant.face.FaceDirector;
 import com.termux.app.assistant.face.FaceState;
 import com.termux.app.assistant.face.FaceStateMapper;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.assistant.mood.AppMoodEvents;
+import com.termux.app.assistant.mood.MoodEngine;
+import com.termux.app.assistant.mood.MoodRecipes;
+import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.fragments.settings.termux.TaiModelCentreFragment;
 
@@ -70,11 +75,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;
 
-    /** What the page's face views offer the controller: join the director, swap hero for header mark. */
+    /** What the page's views offer the controller: the bot's director to draw, and the screen to dress for. */
     interface FaceViews {
-        void bindFace(@NonNull FaceDirector director);
-
-        void showHeaderMark(boolean shown);
+        void bindBot(@NonNull BotDirector director);
 
         /** The page's screen changed: the composer dresses for it. */
         void setScreen(@NonNull Screen screen);
@@ -92,17 +95,27 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     };
 
     private final Context context;
+    /** The bar mark's director: never active here, it runs for the bar alone while a request does. */
     private final FaceDirector director;
+    private final FaceClock faceClock;
+    private final MoodEngine moodEngine = new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE);
+    private final BotDirector bot;
+    private final float[] moodDeltas = new float[MoodRecipes.CHEMICALS];
     private final FaceViews faceViews;
+    /** The message whose answer is being watched for the bot (0 when none), and how much of its text was seen. */
+    private long botRequestId;
+    private int botLiveLength;
+    /** Messages whose answer the person stopped or that failed: a tag arriving for one never applies. */
+    private long stoppedId;
+    private long failedId;
+    /** The answer whose done impulse the tag already applied. */
+    private long moodDoneId;
     private boolean dictating;
     private boolean threadEmpty = true;
-    private long unsureRowId;
     @Nullable private Screen screen;
     private boolean fieldFocused;
     /** The launcher's keyboard was seen up while the field held focus: its going down then ends the typing. */
     private boolean keyboardSeenUp;
-    private long reactedErrorId = -1L;
-    private boolean errorSeeded;
     private boolean faceTail;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
@@ -157,9 +170,12 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
                             @NonNull FaceViews faceViews, @Nullable FaceClock faceClock) {
         this.context = context;
         this.faceViews = faceViews;
-        director = new FaceDirector(faceClock == null ? INERT_CLOCK : faceClock, new java.util.Random());
+        this.faceClock = faceClock == null ? INERT_CLOCK : faceClock;
+        director = new FaceDirector(this.faceClock, new java.util.Random());
         director.setReducedMotion(ReducedMotion.isEnabled(context));
-        faceViews.bindFace(director);
+        bot = new BotDirector(this.faceClock, new java.util.Random(), moodEngine);
+        bot.setReducedMotion(ReducedMotion.isEnabled(context));
+        faceViews.bindBot(bot);
         this.page = page;
         this.host = host;
         this.self = self;
@@ -201,8 +217,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         stopFaceTail();
         engine.addListener(this);
         status.addObserver(this);
-        errorSeeded = false;
-        director.setActive(true);
         updateFace();
         reload();
         loadRecent();
@@ -226,7 +240,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         offers.onHidden();
         engine.removeListener(this);
         dictating = false;
-        director.setActive(false);
         updateFace();
         if (engine.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
@@ -247,6 +260,15 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     void releaseFace() {
         stopFaceTail();
         director.release();
+        bot.release();
+    }
+
+    @NonNull BotDirector botForTest() {
+        return bot;
+    }
+
+    @NonNull MoodEngine moodEngineForTest() {
+        return moodEngine;
     }
 
     void onDetached() {
@@ -348,7 +370,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         rc.generatingId = generating;
         rc.liveText = generating == 0L ? null : engine.liveText(generating);
         rc.sending = sending;
-        rc.unsureRowId = unsureRowId;
         AssistantCards cards = AssistantCards.shared();
         cards.adopt(messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
@@ -372,7 +393,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         updateNotice();
         updateAnswerStatus();
         updateFace();
-        noteErrorForFace();
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (generating == 0L && !messages.isEmpty() && AssistantMessage.STATE_STREAMING
             .equals(messages.get(messages.size() - 1).state) && !renderScheduled) {
@@ -407,6 +427,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
         applyFace(kind == AssistantModelStatus.Kind.REMOTE_READY ? AssistantModelStatus.Kind.READY : kind,
             dictating, phase);
+        trackBot(kind);
         boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED;
         chatView.setOnDevice(onPhone);
@@ -416,11 +437,100 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     /** The director's state and attention for what the assistant is doing (tests feed it directly). */
     void applyFace(@Nullable AssistantModelStatus.Kind kind, boolean dictating,
                    @NonNull FaceStateMapper.RequestPhase phase) {
-        FaceState state = FaceStateMapper.forPage(kind, dictating, phase);
-        director.setState(state);
-        boolean toward = fieldFocused && state == FaceState.READY;
-        director.setAttention(toward ? FaceStateMapper.FIELD_ATTENTION_X : 0,
-            toward ? FaceStateMapper.FIELD_ATTENTION_Y : 0);
+        director.setState(FaceStateMapper.forPage(kind, dictating, phase));
+    }
+
+    // ------------------------------------------------------------------------------ bot
+
+    /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
+    private void trackBot(@Nullable AssistantModelStatus.Kind kind) {
+        bot.setAsleep(kind != null && FaceStateMapper.forModel(kind) == FaceState.ASLEEP);
+        bot.setFieldFocused(fieldFocused);
+        long id = engine.generatingMessageId();
+        if (id == 0L) {
+            if (botRequestId != 0L) botRequestGone();
+            return;
+        }
+        if (id != botRequestId) {
+            botRequestId = id;
+            botLiveLength = 0;
+        }
+        if (!containsMessage(id)) return;
+        String live = engine.liveText(id);
+        botText(live == null ? 0 : live.length());
+    }
+
+    /** Visible text of the running answer is {@code length} long: the first word ends the waiting, growth flaps the mouth. */
+    void botText(int length) {
+        if (length <= 0) {
+            bot.setWaiting(true);
+            return;
+        }
+        bot.setWaiting(false);
+        if (length > botLiveLength) bot.onSpeechText(faceClock.nowMs());
+        botLiveLength = length;
+    }
+
+    /** The request left the engine: stopped by the person (no event), or read from the store how it ended. */
+    private void botRequestGone() {
+        final long id = botRequestId;
+        botRequestId = 0L;
+        botLiveLength = 0;
+        bot.setWaiting(false);
+        if (id == stoppedId) {
+            bot.endSpeech();
+            return;
+        }
+        try {
+            io.execute(() -> {
+                AssistantMessage m = store.message(id);
+                SettingsCard card = m == null || m.card == null ? null : SettingsCard.fromJson(m.card);
+                final String state = m == null ? null : m.state;
+                final boolean noMatch = card != null && card.kind == SettingsCard.Kind.NO_MATCH;
+                main.post(() -> botRequestEnded(id, state, noMatch));
+            });
+        } catch (RuntimeException rejected) {
+            bot.endSpeech();
+        }
+    }
+
+    /** How the request ended, as the store has it: done (and a no-match card), error, or stopped elsewhere. */
+    void botRequestEnded(long messageId, @Nullable String state, boolean noMatchCard) {
+        if (messageId == stoppedId) {
+            bot.endSpeech();
+        } else if (AssistantMessage.STATE_COMPLETE.equals(state)) {
+            if (moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
+            if (noMatchCard) moodEvent(AppMoodEvents.SETTING_FAILED);
+            bot.onAnswerEnd();
+        } else if (AssistantMessage.STATE_ERROR.equals(state)) {
+            failedId = messageId;
+            moodEvent(AppMoodEvents.ERROR);
+            bot.endSpeech();
+        } else {
+            if (AssistantMessage.STATE_STOPPED.equals(state)) failedId = messageId;
+            bot.endSpeech();
+        }
+    }
+
+    /** One app event into the chemistry: advance to now first, so the elapsed time is not lost. */
+    private void moodEvent(int event) {
+        bot.advanceEngine();
+        AppMoodEvents.apply(moodEngine, event);
+        bot.onMoodChanged();
+    }
+
+    /** The answer's tag: its impulses, then the Answer done event. Never after stop or error. */
+    @Override
+    public void onMoodTag(long changedChat, long messageId, @NonNull MoodTag tag) {
+        if (messageId == stoppedId || messageId == failedId || tag.isEmpty()) return;
+        bot.advanceEngine();
+        MoodRecipes.expand(tag, moodDeltas);
+        for (int c = 0; c < moodDeltas.length; c++) {
+            if (moodDeltas[c] != 0f) moodEngine.impulse(c, moodDeltas[c], 0f, MoodEngine.NO_SOURCE);
+        }
+        AppMoodEvents.apply(moodEngine, AppMoodEvents.ANSWER_DONE);
+        bot.onMoodChanged();
+        moodDoneId = messageId;
     }
 
     /** The screen from the thread and the composer; the header, hero, title and composer follow it, each only on a change. */
@@ -432,13 +542,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             return;
         }
         screen = next;
-        faceViews.showHeaderMark(next == Screen.COMPOSING);
         faceViews.setScreen(next);
         setTitleFor(next);
-    }
-
-    long unsureRowIdForTest() {
-        return unsureRowId;
     }
 
     private void setTitleFor(@NonNull Screen s) {
@@ -446,42 +551,18 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
     }
 
-    /** A new error reads UNSURE once; what the chat already held on opening does not. */
-    private void noteErrorForFace() {
-        AssistantMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
-        errorForFace(last != null && AssistantMessage.STATE_ERROR.equals(last.state) ? last.id : -1L);
-    }
-
-    /** The newest message's error id (or -1); the first call after opening only records it. */
-    void errorForFace(long errorId) {
-        if (!errorSeeded) {
-            errorSeeded = true;
-            reactedErrorId = errorId;
-            return;
-        }
-        if (errorId > 0 && errorId != reactedErrorId) {
-            director.react(FaceDirector.Reaction.UNSURE);
-            // The status row keeps the mini through the reaction, then goes (05).
-            unsureRowId = errorId;
-            scheduleRender();
-            main.postDelayed(() -> {
-                if (unsureRowId != errorId) return;
-                unsureRowId = 0L;
-                if (shown) render();
-            }, FaceStateMapper.Reaction.UNSURE.durationMs);
-        }
-        reactedErrorId = errorId;
-    }
-
     private void reactToCard(@NonNull FaceStateMapper.CardResult result) {
-        FaceStateMapper.Reaction reaction = FaceStateMapper.forCard(result);
-        if (reaction == FaceStateMapper.Reaction.PLEASED) director.react(FaceDirector.Reaction.PLEASED);
-        else if (reaction == FaceStateMapper.Reaction.UNSURE) director.react(FaceDirector.Reaction.UNSURE);
+        if (result == FaceStateMapper.CardResult.APPLIED) moodEvent(AppMoodEvents.SETTING_APPLIED);
+        else if (result == FaceStateMapper.CardResult.APPLY_FAILED
+            || result == FaceStateMapper.CardResult.CHANGED_SINCE) moodEvent(AppMoodEvents.SETTING_FAILED);
     }
 
     private final AssistantEngine.Listener faceTailListener = new AssistantEngine.Listener() {
         @Override public void onMessageChanged(long chatId, long messageId) { main.post(AssistantPageController.this::faceTick); }
         @Override public void onChatsChanged() { main.post(AssistantPageController.this::faceTick); }
+        @Override public void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
+            AssistantPageController.this.onMoodTag(chatId, messageId, tag);
+        }
     };
 
     /** With the page away, a running request keeps the face (and the bar mark) current until it ends. */
@@ -552,10 +633,17 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         AssistantModelStatus.Snapshot snap = snapshot;
         boolean ready = snap != null && AssistantModelPresenter.canAnswer(snap);
         engine.setModelReady(ready);
+        boolean accepted;
         if (ready && !hasWaiting()) {
-            if (engine.send(id, text)) noteSending(id, text);
-            else chatView.composer().setText(text);
-        } else if (!engine.hold(id, text)) {
+            accepted = engine.send(id, text);
+            if (accepted) noteSending(id, text);
+        } else {
+            accepted = engine.hold(id, text);
+        }
+        if (accepted) {
+            moodEvent(AppMoodEvents.SEND);
+            bot.onSend();
+        } else {
             chatView.composer().setText(text);
         }
         render();
@@ -579,7 +667,15 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     @Override
     public void onStop() {
+        noteStopped(engine.generatingMessageId());
         engine.stop();
+        bot.endSpeech();
+        updateFace();
+    }
+
+    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
+    void noteStopped(long messageId) {
+        if (messageId != 0L) stoppedId = messageId;
     }
 
     @Override
@@ -588,6 +684,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         for (AssistantMessage candidate : messages) if (candidate.id == messageId) m = candidate;
         AssistantRows.ErrorKind kind = m != null && AssistantMessage.STATE_ERROR.equals(m.state)
             ? AssistantRows.errorKind(m.errorCode) : null;
+        if (stoppedId == messageId) stoppedId = 0L;
+        if (failedId == messageId) failedId = 0L;
+        bot.endSpeech();
         boolean needsModel = kind == AssistantRows.ErrorKind.MODEL_STOPPED || kind == AssistantRows.ErrorKind.NOT_LOADED
             || kind == AssistantRows.ErrorKind.MEMORY;
         if (needsModel) {
@@ -698,6 +797,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         cutIndex = -1;
         chatTitle = "";
         sending = Collections.emptyList();
+        bot.endSpeech();
         prefs().edit().remove(KEY_CHAT).apply();
         loadSeq++;
         loadRecent();
@@ -716,6 +816,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     private void openChat(long id) {
+        bot.endSpeech();
         chatId = id;
         messages = Collections.emptyList();
         cutIndex = -1;
