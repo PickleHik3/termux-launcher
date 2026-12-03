@@ -10171,26 +10171,53 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences.getSharedPreferences()).moves()) {
             return record;
         }
-        int[] home = new int[4];
-        if (record != null) {
-            System.arraycopy(record.home, 0, home, 0, 4);
-        } else {
-            android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-            com.termux.app.wall.WallCanvas.legacyHomeInto(width, height,
-                Math.min(screen.widthPixels, screen.heightPixels),
-                Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch, home);
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
+            record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
+            Math.max(screen.widthPixels, screen.heightPixels), wallpaperStacks(),
+            mWallCanvasScratch);
+        if (next == record) return record;
+        scheduleWallCanvasRefit(picture, record, next);
+        // The crop in use is what is on disk: it changes when the write lands.
+        return record;
+    }
+
+    /** The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. */
+    @Nullable private String mWallRefitTried;
+    @Nullable private java.util.concurrent.ExecutorService mWallRefitExecutor;
+
+    /**
+     * Writes a re-fitted record on the wallpaper worker, once per picture. When it lands the facts
+     * are read again from disk and the backdrops redrawn; a failed write leaves the previous record
+     * and crop in place.
+     */
+    private void scheduleWallCanvasRefit(@NonNull File picture,
+            @Nullable com.termux.app.chrome.WallCanvasRecord previous,
+            @NonNull com.termux.app.chrome.WallCanvasRecord next) {
+        String key = picture.lastModified() + ":" + picture.length();
+        if (key.equals(mWallRefitTried)) return;
+        mWallRefitTried = key;
+        if (mWallRefitExecutor == null) {
+            mWallRefitExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "wall-canvas-refit");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            });
         }
-        int[] fitted = new int[4];
-        if (!com.termux.app.wall.WallCanvas.refitVerticalReachInto(width, height, home, fitted)) {
-            return record;
-        }
-        com.termux.app.chrome.WallCanvasRecord next = record == null
-            ? new com.termux.app.chrome.WallCanvasRecord(width, height, fitted, 0, 0, null)
-            : new com.termux.app.chrome.WallCanvasRecord(record.pictureWidth, record.pictureHeight,
-                fitted, record.photoWidth, record.photoHeight, record.source);
-        if (!next.fits(width, height)) return record;
-        com.termux.app.chrome.WallCanvasRecord.write(picture, next);
-        return next;
+        mWallRefitExecutor.execute(() -> {
+            boolean written = com.termux.app.chrome.WallCanvasRecord.writeIfCurrent(picture,
+                previous, next);
+            if (!written) return;
+            mAccessoryRenderHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                refreshWallpaperSourceFacts();
+                mChrome.blurCache().clearForWallpaperChange();
+                updateTerminalGlassFrost();
+                mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS
+                    | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+            });
+        });
     }
 
     /** Re-themes the activity when the app-only colours it wears no longer apply. */
