@@ -116,6 +116,27 @@ public class DockEditorGesturesTest {
     }
 
     @Test
+    public void aHeldButtonLandsOnTheCellUnderTheFinger() {
+        Geometry g = geometry();
+        // Over cell 7 of row 2 (x 300 is cell 7): that cell, whether or not the model will accept it.
+        assertEquals("Drop{2/0/7}", DockEditorGestures.place(g, 1, 320, 190).toString());
+        // Over an occupied cell: still that cell (the model says no or swaps).
+        assertEquals("Drop{0/0/0}", DockEditorGestures.place(g, 1, 45, 130).toString());
+        // Two cells wide at the right end: kept inside the grid.
+        assertEquals("Drop{2/0/8}", DockEditorGestures.place(g, 2, 415, 190).toString());
+        // Between the rows' bounds but inside the card: the nearest row.
+        assertEquals(0, DockEditorGestures.place(g, 1, 100, 105).row);
+    }
+
+    @Test
+    public void aHeldButtonOutsideTheDockLandsNowhere() {
+        Geometry g = geometry();
+        assertNull(DockEditorGestures.place(g, 1, 200, 50));
+        assertNull(DockEditorGestures.place(g, 1, 500, 130));
+        assertNull(DockEditorGestures.place(Geometry.EMPTY, 1, 200, 130));
+    }
+
+    @Test
     public void barHandlesGiveWholeCells() {
         Geometry g = geometry();
         Item wide = g.item(DockEdit.Spot.of(0, 0, 3));

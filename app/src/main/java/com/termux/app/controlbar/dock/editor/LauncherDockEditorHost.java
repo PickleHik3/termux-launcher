@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Resources;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -12,6 +14,8 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
+import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -25,6 +29,7 @@ import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
+import com.termux.shared.termux.TermuxConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +50,8 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull private final BooleanSupplier mTyping;
     @NonNull private final Runnable mSystemIme;
     @NonNull private final DockLayoutStore mStore;
+    /** The fingerprint of the extra keys the "Your extra keys" card was answered for. */
+    private static final String EXTRA_KEYS_ANSWERED = "dock_editor_extra_keys_answered";
 
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
                                   @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
@@ -69,6 +76,49 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     public void copyText(@NonNull String text) {
         ClipboardManager clipboard = (ClipboardManager) mActivity.getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("terl.conf", text));
+    }
+
+    @Nullable
+    @Override
+    public DockExtraKeysSource.Pages extraKeys() {
+        return DockExtraKeysSource.read(mActivity);
+    }
+
+    @Nullable
+    @Override
+    public String extraKeysAnswered() {
+        return preferences().getString(EXTRA_KEYS_ANSWERED, null);
+    }
+
+    /** The launcher's ordinary preferences; {@code apply()} writes in the background. */
+    @Override
+    public void rememberExtraKeys(@Nullable String fingerprint) {
+        SharedPreferences.Editor editor = preferences().edit();
+        if (fingerprint == null) editor.remove(EXTRA_KEYS_ANSWERED);
+        else editor.putString(EXTRA_KEYS_ANSWERED, fingerprint);
+        editor.apply();
+    }
+
+    @NonNull
+    private SharedPreferences preferences() {
+        return mActivity.getSharedPreferences(
+            TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE);
+    }
+
+    @NonNull
+    @Override
+    public DockEditorImportNotice.Phrases importPhrases() {
+        final Resources res = mActivity.getResources();
+        return new DockEditorImportNotice.Phrases() {
+            @NonNull @Override public String added(int count) {
+                return res.getQuantityString(R.plurals.dock_editor_extra_added, count, count);
+            }
+            @NonNull @Override public String leftOut(@NonNull String keys) {
+                return res.getString(R.string.dock_editor_extra_left_out, keys);
+            }
+            @NonNull @Override public String noRoom() { return res.getString(R.string.dock_editor_extra_no_room); }
+            @NonNull @Override public String nothing() { return res.getString(R.string.dock_editor_extra_nothing); }
+        };
     }
 
     @NonNull

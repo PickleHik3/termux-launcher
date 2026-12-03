@@ -143,6 +143,16 @@ public final class DockEdit {
     // Items
     // ----------------------------------------------------------------------------------------
 
+    /**
+     * Whole layouts as one step, for what a bulk change built (the extra-keys import): checked by
+     * {@link DockLimits} like every other step; null layouts are refused.
+     */
+    @NonNull
+    public static Result whole(@Nullable DockLayouts next) {
+        if (next == null) return Result.refused(NO_LAYOUT);
+        return check(next, null);
+    }
+
     /** Adds {@code button} (named when it needs a name) into the first run of free cells in the row and page. */
     @NonNull
     public static Result add(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int row, int page,

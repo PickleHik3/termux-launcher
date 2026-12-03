@@ -10,6 +10,8 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutExport;
 import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockExtraKeysImport;
+import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
@@ -50,6 +52,14 @@ public final class DockEditorController {
         boolean typing();
         /** Puts {@code text} on the clipboard. */
         void copyText(@NonNull String text);
+        /** The extra keys the user wrote in {@code termux.properties}, or null when there are none. */
+        @Nullable DockExtraKeysSource.Pages extraKeys();
+        /** The fingerprint of the extra keys the card was last answered for (added or closed), or null. */
+        @Nullable String extraKeysAnswered();
+        /** Remembers {@code fingerprint} as answered (null forgets it); stored without waiting. */
+        void rememberExtraKeys(@Nullable String fingerprint);
+        /** The sentences of the notice after the keys were added. */
+        @NonNull DockEditorImportNotice.Phrases importPhrases();
         /** Builds the editor's views; called once per opening. */
         @NonNull Screen createScreen(@NonNull DockEditorController controller);
     }
@@ -95,6 +105,18 @@ public final class DockEditorController {
     @Nullable private Card mCard;
     private boolean mSheet;
     @Nullable private Slot mPick;
+    /** The user's extra keys read when the editor opened, their fingerprint, and whether the card is answered. */
+    @Nullable private DockExtraKeysSource.Pages mExtraKeys;
+    @Nullable private String mExtraFingerprint;
+    private boolean mExtraAnswered = true;
+    /** What the Dock held before the keys were added and how many steps Undo held after: Undo past it brings the card back. */
+    @Nullable private DockLayouts mBeforeImport;
+    private int mImportStep = -1;
+    /** The button or block held over the Dock from the sheet, and the last place worked out for it. */
+    @Nullable private DockButton mHeldButton;
+    @Nullable private DockBlock mHeldBlock;
+    @Nullable private Placement mHeldPlace;
+    @Nullable private DockLayouts mHeldPlaceFor;
     private final DockEditorStage.Listener mGeometryListener = this::onGeometryChanged;
 
     public DockEditorController(@NonNull Host host) {
@@ -119,6 +141,14 @@ public final class DockEditorController {
         mCard = null;
         mSheet = false;
         mPick = null;
+        mHeldButton = null;
+        mHeldBlock = null;
+        mHeldPlace = null;
+        mBeforeImport = null;
+        mImportStep = -1;
+        mExtraKeys = mHost.extraKeys();
+        mExtraFingerprint = DockExtraKeysFingerprint.of(mExtraKeys);
+        mExtraAnswered = mExtraFingerprint == null || mExtraFingerprint.equals(mHost.extraKeysAnswered());
         mStage.setListener(mGeometryListener);
         mStage.show(mKind, mTyping, mPage);
         mScreen = mHost.createScreen(this);
@@ -136,6 +166,9 @@ public final class DockEditorController {
         mCard = null;
         mSheet = false;
         mPick = null;
+        mHeldButton = null;
+        mHeldBlock = null;
+        mHeldPlace = null;
         mSelection = Selection.NONE;
         if (screen != null) screen.dispose();
     }
@@ -408,10 +441,173 @@ public final class DockEditorController {
 
     private void afterSessionStep(@Nullable String message) {
         if (message != null) notice(message);
+        if (mImportStep >= 0 && mSession != null
+            && (mSession.changes() < mImportStep || mSession.current().equals(mBeforeImport)
+                || mSession.current().equals(mSession.start()))) {
+            // The keys are off the Dock again: the card offers them again.
+            mImportStep = -1;
+            mBeforeImport = null;
+            mExtraAnswered = false;
+            mHost.rememberExtraKeys(null);
+        }
         closeCardQuietly();
         mSelection = Selection.NONE;
         clampPage();
         refresh();
+    }
+
+    // ------------------------------------------------------------------------------ extra keys
+
+    /** Whether the "Your extra keys" card shows: keys were written, not answered, and nothing else is open. */
+    public boolean extraKeysCardShown() {
+        return isOpen() && !mExtraAnswered && mExtraKeys != null && !mSheet && mCard == null;
+    }
+
+    /** The card's close glyph: hidden until the lines change. */
+    public void dismissExtraKeys() {
+        if (!isOpen() || mExtraAnswered) return;
+        answerExtraKeys();
+        refresh();
+    }
+
+    /**
+     * "Add them to the Dock": the keys become button rows of the Terminal layout as one step, the
+     * editor turns to Terminal with the keyboard down, and the notice says what came over. A
+     * refusal (no room) changes nothing, says why and keeps the card.
+     */
+    public void addExtraKeys() {
+        DockExtraKeysSource.Pages pages = mExtraKeys;
+        if (!isOpen() || mSession == null || mExtraAnswered || pages == null) return;
+        DockExtraKeysImport.Result result = DockExtraKeysImport.apply(layouts(), pages.page1, pages.page2);
+        String words = DockEditorImportNotice.of(mHost.importPhrases(), result.added(), result.leftOut(), result.noRoom());
+        if (result.noRoom()) {
+            notice(words);
+            return;
+        }
+        if (!result.changed()) {
+            // Nothing could come over: say why once and stop offering the same lines.
+            answerExtraKeys();
+            notice(words);
+            refresh();
+            return;
+        }
+        DockLayouts before = mSession.current();
+        String refusal = mSession.apply(DockEdit.whole(result.layouts()));
+        if (refusal != null) {
+            notice(refusal);
+            refresh();
+            return;
+        }
+        mBeforeImport = before;
+        mImportStep = mSession.changes();
+        answerExtraKeys();
+        closeCardQuietly();
+        mKind = DockLayoutKind.TERMINAL;
+        mTyping = false;
+        mPage = 0;
+        mSelection = Selection.NONE;
+        mStage.show(mKind, mTyping, mPage);
+        notice(words);
+        refresh();
+    }
+
+    private void answerExtraKeys() {
+        mExtraAnswered = true;
+        mHost.rememberExtraKeys(mExtraFingerprint);
+    }
+
+    // ------------------------------------------------------------------------------ hold to place
+
+    /** Where a held button or block would land, and whether the model takes it. */
+    public static final class Placement {
+        @NonNull public final DockEditorGestures.Drop drop;
+        /** The cells the held thing covers. */
+        public final int width;
+        public final boolean valid;
+        /** The model's words when not {@link #valid}. */
+        @Nullable public final String why;
+
+        Placement(@NonNull DockEditorGestures.Drop drop, int width, boolean valid, @Nullable String why) {
+            this.drop = drop;
+            this.width = width;
+            this.valid = valid;
+            this.why = why;
+        }
+    }
+
+    /**
+     * A long press on a sheet chip picks the button or block up to place it on the Dock; true when
+     * it was picked up (not while the sheet picks a tap or swipe-up act). The sheet gets out of the
+     * way and follows the finger through {@link #holdAt}, then {@link #holdRelease} or {@link #holdCancel}.
+     */
+    public boolean beginHold(@Nullable DockButton button, @Nullable DockBlock block) {
+        if (!isOpen() || !mSheet || mPick != null || (button == null) == (block == null)) return false;
+        mHeldButton = button;
+        mHeldBlock = block;
+        mHeldPlace = null;
+        return true;
+    }
+
+    public boolean holding() {
+        return mHeldButton != null || mHeldBlock != null;
+    }
+
+    /** The place under ({@code x}, {@code y}), or null outside the Dock. */
+    @Nullable
+    public Placement holdAt(float x, float y) {
+        if (!holding()) return null;
+        int width = mHeldBlock != null ? mHeldBlock.minCells() : DockEdit.DEFAULT_BUTTON_WIDTH;
+        DockEditorGestures.Drop drop = DockEditorGestures.place(geometry(), width, x, y);
+        if (drop == null) return null;
+        Placement last = mHeldPlace;
+        if (last != null && last.drop.equals(drop) && mHeldPlaceFor == layouts()) return last;
+        DockEdit.Result result = tryPlace(drop);
+        mHeldPlace = new Placement(drop, width, result.isOk(), result.message());
+        mHeldPlaceFor = layouts();
+        return mHeldPlace;
+    }
+
+    /**
+     * The finger lifted at ({@code x}, {@code y}): the thing is added there as one step and the
+     * sheet closes (true). Outside the Dock it is cancelled, and a refused place says why; the
+     * sheet reopens either way (false).
+     */
+    public boolean holdRelease(float x, float y) {
+        Placement place = holdAt(x, y);
+        if (place == null) {
+            holdCancel();
+            return false;
+        }
+        DockEdit.Result result = tryPlace(place.drop);
+        holdCancel();
+        if (!result.isOk()) {
+            notice(result.message() == null ? "That change is not allowed." : result.message());
+            return false;
+        }
+        if (!step(result, result.spot())) return false;
+        closeSheet();
+        return true;
+    }
+
+    /** Puts the held thing down without adding it. */
+    public void holdCancel() {
+        mHeldButton = null;
+        mHeldBlock = null;
+        mHeldPlace = null;
+    }
+
+    /**
+     * Adds the held thing into the row and page of {@code drop} and moves it to the cell: the model's
+     * {@code add} takes the first free run, so a cell asks for add then move, kept as one step.
+     */
+    @NonNull
+    private DockEdit.Result tryPlace(@NonNull DockEditorGestures.Drop drop) {
+        DockEdit.Result added = mHeldBlock != null
+            ? DockEdit.add(layouts(), mKind, drop.row, drop.page, mHeldBlock)
+            : DockEdit.add(layouts(), mKind, drop.row, drop.page, mHeldButton);
+        DockEdit.Spot at = added.spot();
+        if (!added.isOk() || at == null || at.first == drop.first) return added;
+        return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first);
     }
 
     // ------------------------------------------------------------------------------ the sheet
@@ -423,6 +619,7 @@ public final class DockEditorController {
         closeCardQuietly();
         mSheet = true;
         if (mScreen != null) mScreen.showSheet();
+        refresh();
     }
 
     /** From the Button card: the sheet picks the button's tap or swipe-up act. */
@@ -431,15 +628,18 @@ public final class DockEditorController {
         mPick = slot;
         mSheet = true;
         if (mScreen != null) mScreen.showSheet();
+        refresh();
     }
 
     public void closeSheet() {
         if (!mSheet) return;
         mSheet = false;
+        holdCancel();
         boolean picking = mPick != null;
         mPick = null;
         if (mScreen != null) mScreen.closeSheet();
         if (picking && mCard == null && selectedButton() != null) openCard(Card.BUTTON);
+        refresh();
     }
 
     /** An entry of the sheet was tapped. */
@@ -552,6 +752,7 @@ public final class DockEditorController {
             mPick = null;
             if (selectedButton() != null) openCard(Card.BUTTON);
         }
+        refresh();
     }
 
     /** Closes the Button or Row card, which belong to the selection about to change. */

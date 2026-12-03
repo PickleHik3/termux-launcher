@@ -63,6 +63,9 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     @NonNull private final List<View> mNothingViews = new ArrayList<>();
     @NonNull private final List<View> mSelectedViews = new ArrayList<>();
 
+    /** Stands in {@link #mCardShows} while the "Your extra keys" card is up. */
+    private static final Object EXTRA_KEYS_CARD = new Object();
+
     private int mInsetBottom;
     private int mInsetLeft;
     private int mInsetRight;
@@ -172,7 +175,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             LinearLayout.LayoutParams.WRAP_CONTENT));
         mSelectedViews.add(mPill);
 
-        mSheet = new DockEditorSheet(context, controller, apps);
+        mSheet = new DockEditorSheet(context, controller, apps, mOverlay);
         addView(mSheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         mSheet.setVisibility(GONE);
 
@@ -269,8 +272,18 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         if (card != null) {
             Object shows = DockEditorCards.shows(card, mController);
             if (!Objects.equals(shows, mCardShows)) buildCard(card);
+        } else if (mController.extraKeysCardShown()) {
+            // No other card or sheet is open: the extra keys are offered in the card's place.
+            if (mCardShows != EXTRA_KEYS_CARD) {
+                mCardHolder.removeAllViews();
+                DockEditorCards.extraKeys(mCardHolder, mController);
+                mCardShows = EXTRA_KEYS_CARD;
+                show(mCardHolder, true);
+            }
+        } else if (mCardShows == EXTRA_KEYS_CARD) {
+            closeCard();
         }
-        if (mSheet.getVisibility() == VISIBLE) mSheet.refresh();
+        if (mSheet.isOpen()) mSheet.refresh();
     }
 
     /** The foot stands directly above the Dock's card, or at the screen's foot while there is none. */
@@ -354,7 +367,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     @Override
     public void dispose() {
         removeCallbacks(mPostedRefresh);
-        mSheet.close();
+        mSheet.closeImmediate();
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
     }
 
