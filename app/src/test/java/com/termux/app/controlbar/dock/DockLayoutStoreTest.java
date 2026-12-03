@@ -236,4 +236,82 @@ public class DockLayoutStoreTest {
         assertNull(failing.update(changed));
         assertEquals(changed, failing.current());
     }
+
+    @Test
+    public void preferenceWriteFailureRefusesUpdate() {
+        FakePrefs prefs = new FakePrefs();
+        DockLayoutStore store = new DockLayoutStore(new DockLayoutStore.PrefsStorage(prefs),
+            () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run);
+        store.addListener(told::add);
+        DockLayouts before = store.current();
+        DockLayouts changed = before.with(DockLayoutKind.TERMINAL,
+            withSecondRow(before.of(DockLayoutKind.TERMINAL)));
+        prefs.commits = false;
+        String refused = store.update(changed);
+        assertNotNull(refused);
+        assertFalse(refused.isEmpty());
+        assertEquals(before, store.current());
+        assertFalse(store.stored());
+        assertTrue(told.isEmpty());
+        // The prefs' own copy is put back, so a reader of the same file does not see the draft.
+        assertTrue(prefs.values.isEmpty());
+        prefs.commits = true;
+        assertNull(store.update(changed));
+        assertEquals(changed, store.current());
+        assertEquals(1, told.size());
+        assertFalse(prefs.values.isEmpty());
+    }
+
+    /** SharedPreferences in memory whose commit reports what {@link #commits} says, as a full disk would. */
+    private static final class FakePrefs implements android.content.SharedPreferences {
+        final Map<String, Object> values = new LinkedHashMap<>();
+        boolean commits = true;
+
+        @Override public Map<String, ?> getAll() { return new LinkedHashMap<>(values); }
+        @Override public String getString(String key, String fallback) {
+            Object value = values.get(key);
+            return value instanceof String ? (String) value : fallback;
+        }
+        @Override public java.util.Set<String> getStringSet(String key, java.util.Set<String> fallback) { return fallback; }
+        @Override public int getInt(String key, int fallback) { return fallback; }
+        @Override public long getLong(String key, long fallback) { return fallback; }
+        @Override public float getFloat(String key, float fallback) { return fallback; }
+        @Override public boolean getBoolean(String key, boolean fallback) { return fallback; }
+        @Override public boolean contains(String key) { return values.containsKey(key); }
+        @Override public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) { }
+        @Override public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener listener) { }
+
+        @Override
+        public Editor edit() {
+            return new Editor() {
+                final Map<String, Object> put = new LinkedHashMap<>();
+                boolean clear;
+
+                @Override public Editor putString(String key, String value) { put.put(key, value); return this; }
+                @Override public Editor putStringSet(String key, java.util.Set<String> value) { put.put(key, value); return this; }
+                @Override public Editor putInt(String key, int value) { put.put(key, value); return this; }
+                @Override public Editor putLong(String key, long value) { put.put(key, value); return this; }
+                @Override public Editor putFloat(String key, float value) { put.put(key, value); return this; }
+                @Override public Editor putBoolean(String key, boolean value) { put.put(key, value); return this; }
+                @Override public Editor remove(String key) { put.put(key, null); return this; }
+                @Override public Editor clear() { clear = true; return this; }
+
+                /** Like the platform: memory changes first, then the disk write may fail. */
+                @Override
+                public boolean commit() {
+                    apply();
+                    return commits;
+                }
+
+                @Override
+                public void apply() {
+                    if (clear) values.clear();
+                    for (Map.Entry<String, Object> entry : put.entrySet()) {
+                        if (entry.getValue() == null) values.remove(entry.getKey());
+                        else values.put(entry.getKey(), entry.getValue());
+                    }
+                }
+            };
+        }
+    }
 }

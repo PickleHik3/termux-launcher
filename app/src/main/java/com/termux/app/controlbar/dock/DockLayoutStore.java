@@ -44,7 +44,7 @@ public final class DockLayoutStore {
         @NonNull
         Map<String, String> read();
 
-        /** Replaces every stored line. */
+        /** Replaces every stored line; throws when they could not be kept, so nothing is reported saved. */
         void write(@NonNull Map<String, String> lines);
     }
 
@@ -76,11 +76,24 @@ public final class DockLayoutStore {
             return lines;
         }
 
+        /**
+         * Writes with {@code commit()}, so a write the disk refused throws instead of passing for
+         * saved; the file is small and written only on an explicit save. On a failure the
+         * in-memory copy is put back to the lines it held, so a later read does not see the draft.
+         */
         @Override
         public void write(@NonNull Map<String, String> lines) {
+            Map<String, String> before = read();
+            if (put(lines).commit()) return;
+            put(before).commit();
+            throw new IllegalStateException("the Dock layouts file could not be written");
+        }
+
+        @NonNull
+        private SharedPreferences.Editor put(@NonNull Map<String, String> lines) {
             SharedPreferences.Editor editor = mPrefs.edit().clear();
             for (Map.Entry<String, String> entry : lines.entrySet()) editor.putString(entry.getKey(), entry.getValue());
-            editor.apply();
+            return editor;
         }
     }
 
