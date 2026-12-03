@@ -293,15 +293,14 @@ public class AppearanceSurfaceControllerTest {
         assertNotNull(carried);
         surface.onHostDestroyed();
 
-        FakeHost nextHost = new FakeHost(activity);
-        nextHost.tookVideo = true;
-        AppearanceSurfaceController next = new AppearanceSurfaceController(nextHost, editor);
+        host.tookVideo = true;
+        AppearanceSurfaceController next = new AppearanceSurfaceController(host, editor);
         editor.presented = false;
         assertTrue(next.reopen(carried, null));
         ShadowLooper.runUiThreadTasks();
         assertTrue(next.isWallpaperShown());
         assertNull("the waiting video keeps the side, the carried one is not restored",
-            nextHost.page.restoredSide);
+            host.page.restoredSide);
     }
 
     @Test
@@ -937,6 +936,7 @@ public class AppearanceSurfaceControllerTest {
                                              @NonNull Consumer<AppearanceSurfaceController.OverviewPage> ready) {
             this.navigator = navigator;
             events.add("build");
+            page.tookVideo = tookVideo;
             if (deferBuild) {
                 built = ready;
                 return;
