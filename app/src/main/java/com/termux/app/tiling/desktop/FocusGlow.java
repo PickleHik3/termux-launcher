@@ -64,4 +64,14 @@ public final class FocusGlow {
     public static float rimInsetPx(float gapPx, float strokePx) {
         return gapPx + strokePx / 2f;
     }
+
+    /** A ring {@code widthPx} wide centred {@code centre} in from the outline: its outer edge, in px inward. */
+    public static float ringOuterPx(float centre, float widthPx) {
+        return centre - widthPx / 2f;
+    }
+
+    /** The same ring's inner edge, in px inward. */
+    public static float ringInnerPx(float centre, float widthPx) {
+        return centre + widthPx / 2f;
+    }
 }

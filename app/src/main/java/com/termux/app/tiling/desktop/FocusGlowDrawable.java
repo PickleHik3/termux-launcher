@@ -4,7 +4,9 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
@@ -15,9 +17,11 @@ import androidx.annotation.NonNull;
  * One half of a window's focus cue, in its outline: the {@linkplain #GLOW glow}, a soft accent a few dp
  * deep hugging the edge, drawn beneath the content on the window's glass (so text is never tinted); or
  * the {@linkplain #RIM rim}, a thin lit line about 1dp in, strongest along the top and fading down the
- * sides, drawn over the content at the very edge. Static: redrawn only when its window's focus or look
- * changes; the shaders are built at a cue change, a layout or a drag settling, never in a draw. They
- * are laid in the drawable's own coordinates, so the box may stand anywhere in its canvas.
+ * sides, drawn over the content at the very edge.
+ *
+ * <p>Static, and built once per cue change: the gradients run over a unit height and each ring is a
+ * clip of the box, filled through a vertical scale to the box's height, so a resize or a live drag
+ * keeps the fade true and builds nothing. They are laid in the drawable's own coordinates.
  */
 final class FocusGlowDrawable extends Drawable {
 
@@ -32,21 +36,19 @@ final class FocusGlowDrawable extends Drawable {
     private final float mDensity;
     private final int mParts;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Path mRing = new Path();
+    @NonNull private final RectF mRect = new RectF();
     private final Shader[] mGlowShaders = new Shader[FocusGlow.GLOW_BAND_ALPHA.length];
     private Shader mRimShader;
     private float mRadius;
     private int mAccent;
     private float mStrength;
-    /** The height the shaders were built for (0: none). */
-    private int mBuiltHeight;
-    /** A live drag or resize: the shaders built are kept (the fade is a touch off) until it settles. */
-    private boolean mLive;
     private int mAlpha = 255;
 
     FocusGlowDrawable(float density, int parts) {
         mDensity = density;
         mParts = parts;
-        mPaint.setStyle(Paint.Style.STROKE);
+        mRing.setFillType(Path.FillType.EVEN_ODD);
     }
 
     /** Shows the cue at {@code strength} 0..1 in {@code accent} (0 hides it). */
@@ -54,24 +56,8 @@ final class FocusGlowDrawable extends Drawable {
         if (accent == mAccent && strength == mStrength) return;
         mAccent = accent;
         mStrength = strength;
-        mBuiltHeight = 0;
-        if (!getBounds().isEmpty()) build(getBounds().height());
+        if (strength > 0f) build();
         invalidateSelf();
-    }
-
-    /** During a live drag or resize the shaders are not rebuilt per height; settling rebuilds once. */
-    void setLive(boolean live) {
-        if (mLive == live) return;
-        mLive = live;
-        if (!live && mBuiltHeight != getBounds().height() && !getBounds().isEmpty()) {
-            build(getBounds().height());
-            invalidateSelf();
-        }
-    }
-
-    /** Ends a live drag whose box is discarded: nothing is rebuilt for it (the next drag seeds its own). */
-    void dismiss() {
-        mLive = false;
     }
 
     void setCornerRadius(float radius) {
@@ -80,57 +66,59 @@ final class FocusGlowDrawable extends Drawable {
         invalidateSelf();
     }
 
-    @Override protected void onBoundsChange(Rect bounds) {
-        if (bounds.isEmpty() || mStrength <= 0f) return;
-        if (mLive && mBuiltHeight > 0) return;
-        if (mBuiltHeight != bounds.height()) build(bounds.height());
-    }
-
-    /** Builds the gradients for {@code height}: at a layout, a cue change or a drag settling, never in a draw. */
-    private void build(int height) {
-        if (mStrength <= 0f) return;
-        float h = Math.max(1, height);
+    /** Builds the unit-height gradients: only at a cue change, never in a draw or a move. */
+    private void build() {
         if ((mParts & RIM) != 0) {
-            mRimShader = new LinearGradient(0, 0, 0, h, FocusGlow.rim(mAccent, true, mStrength),
+            mRimShader = new LinearGradient(0, 0, 0, 1f, FocusGlow.rim(mAccent, true, mStrength),
                 FocusGlow.rim(mAccent, false, mStrength), Shader.TileMode.CLAMP);
         }
         if ((mParts & GLOW) != 0) {
             for (int i = 0; i < mGlowShaders.length; i++) {
-                mGlowShaders[i] = new LinearGradient(0, 0, 0, h, FocusGlow.glow(mAccent, i, true, mStrength),
+                mGlowShaders[i] = new LinearGradient(0, 0, 0, 1f, FocusGlow.glow(mAccent, i, true, mStrength),
                     FocusGlow.glow(mAccent, i, false, mStrength), Shader.TileMode.CLAMP);
             }
         }
-        mBuiltHeight = height;
     }
 
     @Override public void draw(@NonNull Canvas canvas) {
         if (mStrength <= 0f || mAlpha == 0) return;
         Rect b = getBounds();
-        if (b.isEmpty() || mBuiltHeight == 0) return;
-        float w = b.width();
-        float h = b.height();
-        // The shaders start at the box's own top: draw in its coordinates.
+        if (b.isEmpty()) return;
         int save = canvas.save();
         canvas.translate(b.left, b.top);
         mPaint.setAlpha(mAlpha);
-        if ((mParts & GLOW) != 0) {
+        if ((mParts & GLOW) != 0 && mGlowShaders[0] != null) {
             float band = Math.max(1f, BAND_DP * mDensity);
-            mPaint.setStrokeWidth(band);
             for (int i = 0; i < mGlowShaders.length; i++) {
-                float inset = FocusGlow.glowInsetPx(i, band);
-                float r = Math.max(0f, mRadius - inset);
-                mPaint.setShader(mGlowShaders[i]);
-                canvas.drawRoundRect(inset, inset, w - inset, h - inset, r, r, mPaint);
+                float centre = FocusGlow.glowInsetPx(i, band);
+                drawRing(canvas, mGlowShaders[i], b.width(), b.height(), centre, band);
             }
         }
-        if ((mParts & RIM) != 0) {
+        if ((mParts & RIM) != 0 && mRimShader != null) {
             float stroke = Math.max(1f, RIM_STROKE_DP * mDensity);
-            float inset = FocusGlow.rimInsetPx(RIM_INSET_DP * mDensity, stroke);
-            float r = Math.max(0f, mRadius - inset);
-            mPaint.setShader(mRimShader);
-            mPaint.setStrokeWidth(stroke);
-            canvas.drawRoundRect(inset, inset, w - inset, h - inset, r, r, mPaint);
+            drawRing(canvas, mRimShader, b.width(), b.height(), FocusGlow.rimInsetPx(RIM_INSET_DP * mDensity, stroke),
+                stroke);
         }
+        canvas.restoreToCount(save);
+    }
+
+    /** A ring {@code width} wide centred {@code centre} in from the outline, filled with {@code shader} over the box. */
+    private void drawRing(@NonNull Canvas canvas, @NonNull Shader shader, float w, float h, float centre, float width) {
+        float outer = FocusGlow.ringOuterPx(centre, width);
+        float inner = FocusGlow.ringInnerPx(centre, width);
+        mRing.reset();
+        mRect.set(outer, outer, w - outer, h - outer);
+        float ro = Math.max(0f, mRadius - outer);
+        mRing.addRoundRect(mRect, ro, ro, Path.Direction.CW);
+        mRect.set(inner, inner, w - inner, h - inner);
+        float ri = Math.max(0f, mRadius - inner);
+        mRing.addRoundRect(mRect, ri, ri, Path.Direction.CW);
+        mPaint.setShader(shader);
+        int save = canvas.save();
+        canvas.clipPath(mRing);
+        // The unit gradient is stretched to the box's height; the clip above is already in true px.
+        canvas.scale(1f, h);
+        canvas.drawRect(0f, 0f, w, 1f, mPaint);
         canvas.restoreToCount(save);
     }
 

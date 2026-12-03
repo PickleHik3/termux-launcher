@@ -49,4 +49,15 @@ public class FocusGlowTest {
         assertEquals(6.25f, FocusGlow.glowInsetPx(2, 2.5f), 0f);
         assertEquals(1.5f, FocusGlow.rimInsetPx(1f, 1f), 0f);
     }
+
+    @Test public void bandsTileTheDepthWithoutGapsAndTheRimSitsAtItsGap() {
+        float band = 2.5f;
+        for (int i = 0; i < 3; i++) {
+            assertEquals(i * band, FocusGlow.ringOuterPx(FocusGlow.glowInsetPx(i, band), band), 0f);
+            assertEquals((i + 1) * band, FocusGlow.ringInnerPx(FocusGlow.glowInsetPx(i, band), band), 0f);
+        }
+        float centre = FocusGlow.rimInsetPx(1f, 1f);
+        assertEquals(1f, FocusGlow.ringOuterPx(centre, 1f), 0f);
+        assertEquals(2f, FocusGlow.ringInnerPx(centre, 1f), 0f);
+    }
 }

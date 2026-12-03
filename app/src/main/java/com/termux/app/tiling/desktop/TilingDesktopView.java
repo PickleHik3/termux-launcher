@@ -3234,6 +3234,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             View content = getChildCount() > 0 ? getChildAt(0) : null;
             if (content != null) content.setAlpha(WindowLook.linuxAlpha(percent));
             wearGround();
+            // An opaque client is an opaque ground: the glow re-reads it.
+            setGlowCue(mCueColour, mCueStrength);
         }
 
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
@@ -3334,12 +3336,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Over an opaque ground (Opacity 100) there is no glass to light: rim only, at rest and in a drag.
          */
         void setGlowCue(int colour, float cue) {
+            mCueColour = colour;
+            mCueStrength = cue;
             mGlow.setCue(colour, glowStrength(cue));
             invalidate();
         }
 
+        private int mCueColour;
+        private float mCueStrength;
+
         private float glowStrength(float cue) {
-            return mLook.glassOpacity() >= 100 ? 0f : cue;
+            boolean opaqueLinux = mGround == GROUND_LINUX && mLinuxOpacity >= 100;
+            return mLook.glassOpacity() >= 100 || opaqueLinux ? 0f : cue;
         }
 
         private void applyRim() {
@@ -3677,8 +3685,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Seeded from the laid-out size, so the live moves never build.
             mDragGlow.setBounds(0, 0, getWidth(), getHeight());
             mDragRim.setBounds(0, 0, getWidth(), getHeight());
-            mDragGlow.setLive(true);
-            mDragRim.setLive(true);
         }
 
         /**
@@ -3772,8 +3778,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
             mLiveReach = 0;
-            mDragGlow.dismiss();
-            mDragRim.dismiss();
             if (mDragWidth < 0f) {
                 applyClip();
                 return;
@@ -4533,7 +4537,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mDrag == DRAG_RESIZE) {
                     // Seeded from the laid-out size, so the live moves never build.
                     mGhost.setBounds(0, 0, getWidth(), getHeight());
-                    mGhost.setLive(true);
                     ((ViewGroup) getParent()).getOverlay().add(mGhost);
                 }
             }
@@ -4576,7 +4579,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void endDrag() {
             if (mDragging && mDrag == DRAG_RESIZE && getParent() instanceof ViewGroup)
                 ((ViewGroup) getParent()).getOverlay().remove(mGhost);
-            mGhost.dismiss();
             mDrag = DRAG_NONE;
             mDragging = false;
             mDragged = null;
