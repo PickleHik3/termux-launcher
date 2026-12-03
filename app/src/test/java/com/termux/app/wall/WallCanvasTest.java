@@ -273,27 +273,27 @@ public class WallCanvasTest {
     // ---- The vertical reach: Terl's stack ----
 
     @Test
-    public void theDefaultFramingLeavesAnEighthOfAScreenAboveAndBelow() {
+    public void theDefaultFramingLeavesAnEighthOfAScreenBelowOnly() {
         int[] canvas = new int[4];
         int[] home = new int[4];
         WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
             canvas, home);
-        // The canvas is 1.25 screens tall at the picture's full height: 0.8 picture px per px.
-        assertArrayEquals(new int[] {1152, 0, 2448, 2400}, canvas);
-        assertArrayEquals(new int[] {1152, 240, 2016, 2160}, home);
+        // The canvas is 1.125 screens tall at the picture's full height, home at its top.
+        assertArrayEquals(new int[] {1080, 0, 2520, 2400}, canvas);
+        assertArrayEquals(new int[] {1080, 0, 2040, 2133}, home);
         WallCanvas.Layout layout = new WallCanvas.Layout();
         WallCanvas.layout(3600, 2400, home, SW, SH, null, new float[4], layout);
-        assertEquals(SH / 8, layout.reach[WallCanvas.TOP]);
+        assertEquals("nothing is allowed above", 0, layout.reach[WallCanvas.TOP]);
         assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
         assertEquals(SW / 2, layout.reach[WallCanvas.RIGHT]);
     }
 
     @Test
-    public void reachAboveAndBelowIsHeldToTheStandard() {
+    public void reachBelowIsHeldToTheStandardAndNoneIsGivenAbove() {
         WallCanvas.Layout layout = new WallCanvas.Layout();
         WallCanvas.layout(1080, 5000, new int[] {0, 1000, 1080, 3400}, SW, SH, null, new float[4],
             layout);
-        assertEquals(SH / 8, layout.reach[WallCanvas.TOP]);
+        assertEquals(0, layout.reach[WallCanvas.TOP]);
         assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
     }
 
@@ -317,12 +317,15 @@ public class WallCanvasTest {
     }
 
     @Test
-    public void aFramingWithNoRoomAboveOrBelowIsZoomedInOnceAroundItsCentre() {
+    public void aFramingWithNoRoomBelowIsZoomedInOnceKeepingItsTop() {
         // Framed before the reach: the stored picture is the home view's height.
         int[] home = {0, 0, 1080, 2400};
         int[] fitted = new int[4];
         assertTrue(WallCanvas.refitVerticalReachInto(1620, 2400, home, fitted));
-        assertArrayEquals(new int[] {108, 240, 972, 2160}, fitted);
+        assertArrayEquals("the top stays, the bottom is cropped by an eighth of the new height",
+            new int[] {60, 0, 1020, 2133}, fitted);
+        assertEquals("zoom 1/1.125", 2400 / 1.125f,
+            fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP], 1f);
         assertEquals("the screen's aspect is kept", 1080f / 2400f,
             (fitted[WallCanvas.RIGHT] - fitted[WallCanvas.LEFT])
                 / (float) (fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP]), 1e-3f);
@@ -345,11 +348,13 @@ public class WallCanvasTest {
     }
 
     @Test
-    public void aTallEnoughPictureIsOnlyMovedNotZoomed() {
+    public void aTallEnoughPictureIsLeftAlone() {
         int[] fitted = new int[4];
-        assertTrue(WallCanvas.refitVerticalReachInto(1080, 3000, new int[] {0, 0, 1080, 2400},
+        assertTrue(!WallCanvas.refitVerticalReachInto(1080, 3000, new int[] {0, 0, 1080, 2400},
             fitted));
-        assertArrayEquals(new int[] {0, 300, 1080, 2700}, fitted);
+        assertTrue(WallCanvas.refitVerticalReachInto(3000, 3000, new int[] {0, 500, 1080, 2900},
+            fitted));
+        assertEquals("the top edge stays where it was", 500, fitted[WallCanvas.TOP]);
     }
 
     @Test

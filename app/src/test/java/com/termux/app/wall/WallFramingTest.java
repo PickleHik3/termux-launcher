@@ -40,21 +40,21 @@ public class WallFramingTest {
             canvas, home);
         assertEquals(home[WallCanvas.LEFT], f.homeLeft(), EPS);
         assertEquals(home[WallCanvas.TOP], f.homeTop(), EPS);
-        assertEquals("zoomed in by the reach above and below", 0.8f, f.unit(), EPS);
+        assertEquals("zoomed in by the reach below", 1f / 1.125f, f.unit(), EPS);
         assertEquals("half a screen to the right", SW / 2, f.reachPx(WallCanvas.RIGHT));
         assertEquals("no page left of Home page 1: no left reach", 0, f.reachPx(WallCanvas.LEFT));
-        assertEquals("an eighth of a screen above", SH / 8, f.reachPx(WallCanvas.TOP));
-        assertEquals("and below", SH / 8, f.reachPx(WallCanvas.BOTTOM));
+        assertEquals("none above: the drift never goes up", 0, f.reachPx(WallCanvas.TOP));
+        assertEquals("an eighth of a screen below", SH / 8, f.reachPx(WallCanvas.BOTTOM));
     }
 
     @Test
     public void aPhotoFramingKeepsTheVerticalReachWhereverItIsDraggedOrZoomed() {
         WallFraming f = photo(3600, 2400, 0f);
         f.zoomBy(0.01f, SW / 2f, SH / 2f);
-        assertEquals(SH / 8, f.reachPx(WallCanvas.TOP));
+        assertEquals(0, f.reachPx(WallCanvas.TOP));
         assertEquals(SH / 8, f.reachPx(WallCanvas.BOTTOM));
         f.dragBy(0f, 100_000f);
-        assertEquals("dragged down to the top: the room above holds", SH / 8,
+        assertEquals("dragged down to the top: nothing is held above", 0,
             f.reachPx(WallCanvas.TOP));
         f.zoomBy(2f, 0f, 0f);
         f.dragBy(0f, -100_000f);
@@ -84,18 +84,18 @@ public class WallFramingTest {
         int[] home = new int[4];
         f.storedSizeInto(size);
         f.storedHomeInto(home);
-        assertArrayEquals(new int[] {SW + SW / 2, SH / 8 + SH + SH / 8}, size);
-        assertArrayEquals(new int[] {0, SH / 8, SW, SH / 8 + SH}, home);
+        assertArrayEquals(new int[] {SW + SW / 2, SH + SH / 8}, size);
+        assertArrayEquals(new int[] {0, 0, SW, SH}, home);
         WallCanvas.Layout layout = new WallCanvas.Layout();
         WallCanvas.layout(size[0], size[1], home, SW, SH, null, new float[4], layout);
         assertEquals(SW / 2, layout.reach[WallCanvas.RIGHT]);
         assertEquals(0, layout.reach[WallCanvas.LEFT]);
-        assertEquals(SH / 8, layout.reach[WallCanvas.TOP]);
+        assertEquals(0, layout.reach[WallCanvas.TOP]);
         assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
         float[] source = new float[4];
         f.sourceInto(source);
         assertEquals("the source keeps the stored picture's aspect at the photo's scale",
-            (float) (SW + SW / 2) / (SH / 8 + SH + SH / 8),
+            (float) (SW + SW / 2) / (SH + SH / 8),
             (source[WallCanvas.RIGHT] - source[WallCanvas.LEFT])
                 / (source[WallCanvas.BOTTOM] - source[WallCanvas.TOP]), 1e-3f);
     }

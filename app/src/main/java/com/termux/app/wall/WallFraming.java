@@ -20,9 +20,9 @@ import androidx.annotation.NonNull;
  * Layered photo adds its layers' margin. The reach a framing gives is what the photo offers beyond
  * the home view up to that standard, so it shortens as the photo runs out.</p>
  *
- * <p>Above and below, every framing has {@link WallCanvas#STANDARD_REACH_VERTICAL}, the room the
+ * <p>Below, every framing has {@link WallCanvas#STANDARD_REACH_BELOW}, the room the
  * picture drifts through as Terl's stack moves. A photo framing holds it: the least zoom and the
- * drag leave that much of the photo above and below the home view, so a framing never stores less
+ * drag leave that much of the photo below the home view, so a framing never stores less
  * than a load would re-fit it to ({@link WallCanvas#refitVerticalReachInto}). A video's centre
  * cover does not hold it (it opens on the fit it always had) and gives what a move leaves.</p>
  */
@@ -153,12 +153,12 @@ public final class WallFraming {
      */
     public float maxUnit() {
         return Math.min((float) mPhotoWidth / mScreenWidth,
-            mPhotoHeight / (mScreenHeight * (1f + 2f * heldVertical())));
+            mPhotoHeight / (mScreenHeight * (1f + heldVertical())));
     }
 
-    /** The vertical reach the drag and zoom keep in the photo, in screens. */
+    /** The reach below the drag and zoom keep in the photo, in screens. */
     private float heldVertical() {
-        return mHoldsVertical ? WallCanvas.STANDARD_REACH_VERTICAL : 0f;
+        return mHoldsVertical ? WallCanvas.STANDARD_REACH_BELOW : 0f;
     }
 
     /** The most zoom: {@link #MAX_ZOOM} times the least. */
@@ -196,16 +196,15 @@ public final class WallFraming {
         float height = mScreenHeight * mUnit;
         float room = heldVertical() * height;
         mHomeLeft = clamp(mHomeLeft, 0f, Math.max(0f, mPhotoWidth - width));
-        mHomeTop = clamp(mHomeTop, Math.min(room, Math.max(0f, mPhotoHeight - height) / 2f),
-            Math.max(0f, Math.max(0f, mPhotoHeight - height) - room));
+        mHomeTop = clamp(mHomeTop, 0f, Math.max(0f, Math.max(0f, mPhotoHeight - height) - room));
     }
 
     // ---- Reach --------------------------------------------------------------------------------
 
     /**
      * The reach this framing gives on {@code side}, in whole screen pixels: what the photo offers
-     * beyond the home view, up to the standard ({@link WallCanvas#STANDARD_REACH_VERTICAL} above
-     * and below).
+     * beyond the home view, up to the standard ({@link WallCanvas#STANDARD_REACH_BELOW} below;
+     * none above, the drift never goes up).
      */
     public int reachPx(int side) {
         if (mReachHeld) return 0;
@@ -218,9 +217,9 @@ public final class WallFraming {
             room = (mPhotoWidth - mHomeLeft) / mUnit - mScreenWidth;
             standard = mStandardRight;
         } else {
-            room = side == WallCanvas.TOP ? mHomeTop / mUnit
-                : (mPhotoHeight - mHomeTop) / mUnit - mScreenHeight;
-            int standardPx = Math.round(WallCanvas.STANDARD_REACH_VERTICAL * mScreenHeight);
+            if (side == WallCanvas.TOP) return 0;
+            room = (mPhotoHeight - mHomeTop) / mUnit - mScreenHeight;
+            int standardPx = Math.round(WallCanvas.STANDARD_REACH_BELOW * mScreenHeight);
             return Math.max(0, Math.min(standardPx, Math.round(room)));
         }
         int standardPx = Math.round(standard * mScreenWidth);
@@ -251,13 +250,13 @@ public final class WallFraming {
         float h = Math.max(1, viewHeight - 2 * (preview ? 0 : insetPx));
         float left = preview ? 0f : mStandardLeft;
         float right = preview ? 0f : mStandardRight;
-        float vertical = preview ? 0f : WallCanvas.STANDARD_REACH_VERTICAL;
+        float vertical = preview ? 0f : WallCanvas.STANDARD_REACH_BELOW;
         float span = (left + 1f + right) * mScreenWidth;
-        float scale = Math.min(w / span, h / ((1f + 2f * vertical) * mScreenHeight));
+        float scale = Math.min(w / span, h / ((1f + vertical) * mScreenHeight));
         float spanLeft = (viewWidth - span * scale) / 2f;
         out.scale = scale;
         out.cell[WallCanvas.LEFT] = spanLeft + left * mScreenWidth * scale;
-        out.cell[WallCanvas.TOP] = (viewHeight - mScreenHeight * scale) / 2f;
+        out.cell[WallCanvas.TOP] = (viewHeight - (1f + vertical) * mScreenHeight * scale) / 2f;
         out.cell[WallCanvas.RIGHT] = out.cell[WallCanvas.LEFT] + mScreenWidth * scale;
         out.cell[WallCanvas.BOTTOM] = out.cell[WallCanvas.TOP] + mScreenHeight * scale;
         int reachLeft = preview ? 0 : reachPx(WallCanvas.LEFT);

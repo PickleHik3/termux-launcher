@@ -19,7 +19,7 @@ unfixed findings were listed for the developer to file as issues, not kept here.
 ## Agent
 
 - 2026-12-04 · feat/stack-wallpaper-drift (one wallpaper drifts down through Terl's stack) · With `terl.desktop` on, Drift on, a staging build, pong on a photo wallpaper set before this build, and two or three Workspaces with windows. Passes when:
-  - The existing photo has been re-fitted on the first start: Home 1 shows it a quarter closer (an eighth of a screen of picture kept above and below), its edges cropped a little more, no blank band at any edge; the lock screen is compared with Home 1 after an unlock (the system copy is not re-cut by this change: note any shift).
+  - The existing photo has been re-fitted on the first start: Home 1 shows it about 12% closer (an eighth of a screen of picture kept below only; its top edge stays, the bottom is cropped), no blank band at any edge; the lock screen is compared with Home 1 after an unlock (the system copy is not re-cut by this change: note any shift).
   - Home → Workspace 1 → the last Workspace with windows drifts the picture up a little at each step (an eighth of a screen in all, spread over the Workspaces), the same under a finger drag, a settle and a tap move; the empty Workspace waiting below the last moves nothing; between Workspaces nothing moves sideways, and the sideways place is Home's row's.
   - The windows' glass, the control bar and pinned windows stay on the picture behind them while the stack slides and at rest (no step at the landing, no picture a frame behind); at rest nothing draws (gfxinfo).
   - Drift off, landscape and reduce motion: nothing drifts. A shader that reads `tlViewOffset` and a framed video with room below follow the drift; a Layered photo does not drift.

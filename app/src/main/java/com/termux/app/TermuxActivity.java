@@ -10134,9 +10134,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A plain photo's home view re-fitted to the standard reach above and below
+     * A plain photo's home view re-fitted to the standard reach below
      * ({@link com.termux.app.wall.WallCanvas#refitVerticalReachInto}), written beside the picture
-     * so it happens once: a photo framed before the reach existed zooms in by the reach's share,
+     * so it happens once: a photo framed before the reach existed zooms in by about 12% (its bottom cropped, its top kept),
      * and one with no record at all gets one, from the part its first page showed. A framing that
      * already has the room comes back as it was, so this costs a comparison on every later read.
      * A Layered photo (its layers are cut for its own canvas), a shader's or a video's still

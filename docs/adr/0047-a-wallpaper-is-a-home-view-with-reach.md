@@ -69,3 +69,13 @@ home screen in the middle and the picture's extension drawn outward.
    subject's bounds, and memory follows the subject's size.
 
 Landscape keeps its rule: no parallax, the home view alone.
+
+## Amendment, 2026-12-04: reach below for Terl's drift
+
+Under Terl a photo keeps one eighth of a screen below its home view, the room the one wallpaper
+drifts down through as the stack moves. Nothing is kept above: Home anchors at the home view, so
+the drift never goes up. Existing photos are re-fitted once on load (about 12% zoom, the home
+view's top kept and the bottom cropped); the blur cache budget grows by the same eighth, 72 to
+81 MB, since the frame is that much taller. Layered photos and shader or video stills are not
+re-fitted. This replaces "no wallpaper pays memory for it" above, and "older wallpapers are
+untouched" for photos.

@@ -29,13 +29,12 @@ public final class WallCanvas {
      */
     public static final float STANDARD_REACH_LEFT = 0.25f;
     /**
-     * The standard reach above and below the home view, in screens: under Terl the Workspaces
-     * stand below Home and the picture drifts down into the reach below as the stack moves
-     * ({@link #stackPanPx}). Every framing keeps it on both sides, so the home view sits centred
-     * in the room it drifts through; a stored framing without it is re-fitted on load
-     * ({@link #refitVerticalReachInto}).
+     * The standard reach below the home view, in screens: under Terl the Workspaces stand below
+     * Home and the picture drifts down into it as the stack moves ({@link #stackPanPx}). Home
+     * anchors at the home view, so nothing is kept above it. Every framing keeps it; a stored
+     * framing without it is re-fitted on load ({@link #refitVerticalReachInto}).
      */
-    public static final float STANDARD_REACH_VERTICAL = 0.125f;
+    public static final float STANDARD_REACH_BELOW = 0.125f;
 
     public static final int LEFT = 0;
     public static final int TOP = 1;
@@ -64,11 +63,11 @@ public final class WallCanvas {
      * ({@code outCanvas}) and the home view's ({@code outHome}), both in picture pixels.
      *
      * <p>The canvas is {@code margin + reachLeft + 1 + reachRight + margin} screens wide and
-     * {@code margin + reachVertical + 1 + reachVertical + margin} tall, the vertical reach being
-     * {@link #STANDARD_REACH_VERTICAL}. A picture wide enough gets all of it at full height,
+     * {@code margin + 1 + reachBelow + margin} tall, the reach below being
+     * {@link #STANDARD_REACH_BELOW}. A picture wide enough gets all of it at full height,
      * centred across; a narrower one keeps its full height and gives up sideways reach, both sides
      * alike; one too narrow for the home view and its margins is zoomed until they fit, centred
-     * down, with no sideways reach. The vertical reach is always given: the zoom makes the room.
+     * down, with no sideways reach. The reach below is always given: the zoom makes the room.
      * The picture is never stretched.</p>
      *
      * @param marginsFraction the margins as shares of the screen ({@link MarginRule}), or null
@@ -83,12 +82,12 @@ public final class WallCanvas {
 
     /**
      * {@link #defaultFraming(int, int, int, int, float, float, float[], int[], int[])} with
-     * {@code reachVerticalScreens} above and below in place of the standard: 0 for a video's
+     * {@code reachBelowScreens} below the home view in place of the standard: 0 for a video's
      * centre cover, which opens on the fit it always had.
      */
     public static void defaultFraming(int pictureWidth, int pictureHeight, int screenWidth,
                                       int screenHeight, float reachLeftScreens,
-                                      float reachRightScreens, float reachVerticalScreens,
+                                      float reachRightScreens, float reachBelowScreens,
                                       @Nullable float[] marginsFraction,
                                       @NonNull int[] outCanvas, @NonNull int[] outHome) {
         double pw = Math.max(1, pictureWidth);
@@ -101,9 +100,9 @@ public final class WallCanvas {
         double mB = margin(marginsFraction, BOTTOM);
         double rL = Math.max(0f, reachLeftScreens);
         double rR = Math.max(0f, reachRightScreens);
-        double rV = Math.max(0f, reachVerticalScreens);
+        double rV = Math.max(0f, reachBelowScreens);
         // In screen pixels.
-        double canvasHeight = (mT + rV + 1 + rV + mB) * sh;
+        double canvasHeight = (mT + 1 + rV + mB) * sh;
         double coreWidth = (mL + 1 + mR) * sw;
         double fullWidth = coreWidth + (rL + rR) * sw;
         double pictureAspect = pw / ph;
@@ -136,7 +135,7 @@ public final class WallCanvas {
         outCanvas[RIGHT] = clampRound(left + width * unit, pictureWidth);
         outCanvas[BOTTOM] = clampRound(top + canvasHeight * unit, pictureHeight);
         double homeLeft = left + (mL * sw + givenLeft) * unit;
-        double homeTop = top + (mT + rV) * sh * unit;
+        double homeTop = top + mT * sh * unit;
         outHome[LEFT] = clampRound(homeLeft, pictureWidth);
         outHome[TOP] = clampRound(homeTop, pictureHeight);
         outHome[RIGHT] = clampRound(homeLeft + sw * unit, pictureWidth);
@@ -163,8 +162,8 @@ public final class WallCanvas {
     /**
      * The reach and margins a framing gives: the room around the home view on each side, scaled
      * to the screen, less the margin the rule asks for; sideways reach is held to the standard
-     * ({@link #STANDARD_REACH_LEFT}, {@link #STANDARD_REACH_RIGHT}) and reach above and below to
-     * {@link #STANDARD_REACH_VERTICAL}, and what is past it is room nobody uses. The rule's margins depend on the reach, so they are asked twice: once for a
+     * ({@link #STANDARD_REACH_LEFT}, {@link #STANDARD_REACH_RIGHT}) and reach below to
+     * {@link #STANDARD_REACH_BELOW}, and what is past it is room nobody uses. No reach above is allowed: the drift never goes up. The rule's margins depend on the reach, so they are asked twice: once for a
      * canvas with no reach, then for the reach that leaves. A side with less room than its margin
      * keeps what it has.
      *
@@ -200,8 +199,8 @@ public final class WallCanvas {
             Math.min(scratch[RIGHT], roomR - out.reach[RIGHT])));
         out.margin[TOP] = (int) Math.floor(Math.min(scratch[TOP], roomT));
         out.margin[BOTTOM] = (int) Math.floor(Math.min(scratch[BOTTOM], roomB));
-        double maxV = STANDARD_REACH_VERTICAL * screenHeight;
-        out.reach[TOP] = (int) Math.floor(clamp(roomT - out.margin[TOP], 0, maxV));
+        double maxV = STANDARD_REACH_BELOW * screenHeight;
+        out.reach[TOP] = 0;
         out.reach[BOTTOM] = (int) Math.floor(clamp(roomB - out.margin[BOTTOM], 0, maxV));
     }
 
@@ -250,13 +249,13 @@ public final class WallCanvas {
     // ---- Re-fitting a stored framing ------------------------------------------------------------
 
     /**
-     * A stored home view re-fitted so it has the standard reach above and below
-     * ({@link #STANDARD_REACH_VERTICAL} of its own height on each side), written to {@code out};
-     * returns whether it changed. A home view that already has the room (within a pixel) is left
-     * as it is, so a framing zoomed in further keeps its framing, and a second pass changes
-     * nothing. Otherwise the home view keeps its centre and aspect and shrinks only as far as the
-     * picture's height needs (a zoom in), then moves the least that gives both sides their room;
-     * across it stays inside the picture. Pure; picture pixels in and out.
+     * A stored home view re-fitted so it has the standard reach below
+     * ({@link #STANDARD_REACH_BELOW} of its own height), written to {@code out}; returns whether
+     * it changed. A home view that already has the room (within a pixel) is left as it is, so a
+     * framing zoomed in further keeps its framing, and a second pass changes nothing. Otherwise
+     * the home view keeps its top edge and aspect and shrinks only as far as the room needs (a
+     * zoom in, the bottom cropped); across it keeps its centre and stays inside the picture. Pure;
+     * picture pixels in and out.
      */
     public static boolean refitVerticalReachInto(int pictureWidth, int pictureHeight,
                                                  @NonNull int[] home, @NonNull int[] out) {
@@ -264,25 +263,18 @@ public final class WallCanvas {
         int width = home[RIGHT] - home[LEFT];
         int height = home[BOTTOM] - home[TOP];
         if (width <= 0 || height <= 0 || pictureWidth <= 0 || pictureHeight <= 0) return false;
-        double need = STANDARD_REACH_VERTICAL * height;
-        if (home[TOP] >= need - 1 && pictureHeight - home[BOTTOM] >= need - 1) return false;
-        int fitted = (int) Math.min(height,
-            Math.floor(pictureHeight / (1 + 2.0 * STANDARD_REACH_VERTICAL)));
+        if (pictureHeight - home[BOTTOM] >= STANDARD_REACH_BELOW * height - 1) return false;
+        int fitted = (int) Math.min(height, Math.floor(
+            (pictureHeight - Math.max(0, home[TOP])) / (1 + (double) STANDARD_REACH_BELOW)));
         if (fitted <= 0) return false;
         int fittedWidth = (int) Math.min(pictureWidth, Math.round((double) width * fitted / height));
-        int room = (int) Math.ceil(STANDARD_REACH_VERTICAL * fitted);
-        double centreY = (home[TOP] + home[BOTTOM]) / 2.0;
         double centreX = (home[LEFT] + home[RIGHT]) / 2.0;
-        int top = (int) Math.round(centreY - fitted / 2.0);
-        top = Math.max(room, Math.min(pictureHeight - room - fitted, top));
         int left = (int) Math.round(centreX - fittedWidth / 2.0);
         left = Math.max(0, Math.min(pictureWidth - fittedWidth, left));
         out[LEFT] = left;
-        out[TOP] = top;
         out[RIGHT] = left + fittedWidth;
-        out[BOTTOM] = top + fitted;
-        return out[LEFT] != home[LEFT] || out[TOP] != home[TOP] || out[RIGHT] != home[RIGHT]
-            || out[BOTTOM] != home[BOTTOM];
+        out[BOTTOM] = home[TOP] + fitted;
+        return out[LEFT] != home[LEFT] || out[RIGHT] != home[RIGHT] || out[BOTTOM] != home[BOTTOM];
     }
 
     /**
