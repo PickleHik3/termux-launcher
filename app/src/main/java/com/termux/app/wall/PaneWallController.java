@@ -531,6 +531,9 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             if (view == null) return;
             mAssistantView = null;
             mAssistantPage = null;
+            if (view instanceof com.termux.app.assistant.AssistantPageView) {
+                ((com.termux.app.assistant.AssistantPageView) view).destroy();
+            }
             if (mPages != null && mAssistantPageId != PaneWallLayout.NO_PAGE) mPages.remove(mAssistantPageId);
             mAssistantPageId = PaneWallLayout.NO_PAGE;
             mWall.setPageView(PageKind.ASSISTANT, null);
