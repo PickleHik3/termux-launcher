@@ -2030,14 +2030,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mQuickReply == null) return false;
         java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
         // The pressed app's own conversation leads the picks; none of it, no card.
-        return !picks.isEmpty() && picks.get(0).packageName.equals(start);
+        return startsTheCard(picks, start);
+    }
+
+    private static boolean startsTheCard(@NonNull java.util.List<QuickReplyPicks.Conversation> picks,
+                                         @Nullable String start) {
+        return QuickReplyPicks.leadsWith(picks, start);
     }
 
     @Override
     public boolean onQuickReplyOpen(@NonNull java.util.Set<String> dotted, @Nullable String start) {
         if (mQuickReply == null) return false;
         java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
-        if (picks.isEmpty()) return false;
+        // The notifications may have changed since the claim: open only on the pressed app's own.
+        if (!startsTheCard(picks, start)) return false;
         if (mSwitcher != null) mSwitcher.close();
         boolean opened = mQuickReply.open(mView, picks);
         if (opened) sheetOpened();

@@ -459,7 +459,9 @@ public final class ControlBarView extends View {
     @NonNull
     private Set<String> dockDots() {
         mDockDots.clear();
-        if (!mDeckShown) return mDockDots;
+        // Only Home's deck holds pinned icons (a Workspace's tools row holds pins only as search
+        // matches). Search matches fill the same cells but are picks, not pins: no Quick reply.
+        if (!mDeckShown || mSearchShown) return mDockDots;
         // Only the icons in front: the page's cells are the ones whose dots are on screen.
         int end = Math.min(mPinned.size(), mPinnedFirst + mPinnedCells.size());
         for (int i = mPinnedFirst; i < end; i++) {
