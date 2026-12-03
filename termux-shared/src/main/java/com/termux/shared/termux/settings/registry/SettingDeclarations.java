@@ -458,21 +458,6 @@ public final class SettingDeclarations {
         .saidAs("show the drawer button", "hide the drawer button").notOffered();
 
     /**
-     * Under the Terl desktop, whether the control bar stays shown under the open app drawer; off
-     * by default, the drawer then reaching the screen's bottom edge. Its row is Terl Settings ›
-     * Home › App drawer; not offered by the Assistant until the switch-over, as
-     * {@link #TERL_DESKTOP} is not.
-     */
-    @NonNull
-    public static final SettingDeclaration TERL_BAR_IN_DRAWER = SettingDeclaration.bool(
-        "terl.bar_in_drawer", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_IN_DRAWER, TERMUX_APP.DEFAULT_VALUE_TERL_BAR_IN_DRAWER,
-        SettingRefresh.LISTENER).described("Show the control bar in the drawer",
-        "Keeps the control bar under the app drawer while it is open.")
-        .saidAs("keep the bar when the drawer is open", "the drawer hides the control bar",
-            "make the drawer full height").notOffered();
-
-    /**
      * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427). Its
      * row comes with the Control bar card (#452); until the switch-over it is not offered by the
      * Assistant, as {@link #TERL_DESKTOP} is not.
@@ -500,17 +485,6 @@ public final class SettingDeclarations {
         "off", false, SettingRefresh.RESTYLE).described("A–Z letters",
         "Where Home's A–Z letters stand: off, or along the left, right or bottom edge.")
         .saidAs("show the alphabet on Home", "put the letters on the right").notOffered();
-
-    /**
-     * Under the Terl desktop, whether Home's page glyph row stands under the Home grid (the Home
-     * card's Page dots): off by default, the control bar showing a dot per Home page.
-     */
-    @NonNull
-    public static final SettingDeclaration HOME_PAGE_DOTS = SettingDeclaration.bool(
-        "home.page_dots", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_HOME_PAGE_DOTS,
-        TERMUX_APP.DEFAULT_VALUE_TERL_HOME_PAGE_DOTS, SettingRefresh.RESTYLE).described("Page dots",
-        "Shows a row of Home's pages under the Home grid, beside the control bar's dots.")
-        .saidAs("show the page dots on Home", "hide the page row").notOffered();
 
     /**
      * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
@@ -578,7 +552,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, Arrays.asList("sans", "mono"),
         Arrays.asList("sans", "mono"), TERMUX_APP.DEFAULT_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, false,
         SettingRefresh.RESTYLE).described("Widget numerals",
-        "Whether Home's clock and widgets draw their numbers plain or evenly spaced.")
+        "Whether Home's clock and widgets draw their numbers in a sans or a monospaced face.")
         .saidAs("change the clock's font", "use monospaced numbers on the widgets");
 
     /** App icons drawn in grey. */
@@ -876,8 +850,8 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
-            HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
+            HOME_AZ_EDGE, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             LINUX_OPACITY,

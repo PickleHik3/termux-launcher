@@ -249,6 +249,55 @@ public class TermuxInAppKeyboardTest {
         assertFalse(mController.isHeadingUp());
     }
 
+    /**
+     * The activity's mover in miniature: it takes an ask only where {@link KeyboardMoveLanding}
+     * lets a move start, and counts the timed moves it starts.
+     */
+    private static final class LandingMover implements TermuxInAppKeyboard.Mover {
+        final KeyboardMoveLanding landing = new KeyboardMoveLanding();
+        final List<String> moves = new java.util.ArrayList<>();
+
+        @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+            if (!landing.mayStartMove()) return false;
+            moves.add((show ? "show " : "hide ") + reason.name());
+            return true;
+        }
+    }
+
+    /**
+     * A wall swipe down off a pane's bottom border, finger-driven to the end, lands as the
+     * border swipe's hide (TOOL) with the keyboard still visible: it hides at once, once, and
+     * starts no timed move from the keyboard-up end. A later show of its own still moves.
+     */
+    @Test
+    public void aCompletedBorderSwipeHidesOnceAndStartsNoMove() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        LandingMover mover = new LandingMover();
+        mController.setMover(mover);
+        assertTrue(mController.isVisible());
+        List<Boolean> heard = new java.util.ArrayList<>();
+        mController.setVisibilityListener(heard::add);
+
+        mover.landing.land(false, true, null, new KeyboardMoveLanding.Lands() {
+            @Override public void landAs(boolean open, @NonNull Enum<?> reason) {
+                throw new AssertionError("a swipe lands as the swipe's hide");
+            }
+            @Override public void landSwipe(boolean open, boolean fromOpen) {
+                // TerminalHost#hideInAppKeyboard(false), the border swipe's hide.
+                mController.hide(TermuxInAppKeyboard.HideReason.TOOL);
+            }
+        });
+
+        assertFalse(mController.isVisible());
+        assertEquals(List.of(false), heard);
+        assertTrue("no timed move from the far end", mover.moves.isEmpty());
+        assertTrue(mover.landing.mayStartMove());
+
+        mController.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        assertEquals(List.of("show TERMINAL_TAP"), mover.moves);
+    }
+
     @Test
     public void toggleShowAndHideKeepTheirReasons() {
         mPreferences.setInAppKeyboardEnabled(true);

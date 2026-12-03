@@ -68,15 +68,13 @@ public final class ControlBarLayout {
         }
 
         /**
-         * The bar was laid out again or took another form: what ends at its top (the drawer sheet)
-         * reads it again.
+         * The bar was laid out again or took another form.
          */
         default void barMoved() {}
 
         /**
          * The bar's drawn top moved ({@link #drawnTopAbovePx}): by a ride, or by a layout landing
-         * after the frame that read it. What ends at its top (the drawer sheet) follows it on the
-         * same frame (round 6: the sheet stood over the bar for a frame of the drawer's settle).
+         * after the frame that read it; what stands above the bar (the command palette) follows it.
          */
         default void barRode() {}
     }
@@ -133,6 +131,20 @@ public final class ControlBarLayout {
          */
         default float heldTranslationPx(float restPx) {
             return restPx;
+        }
+
+        /**
+         * The launcher keyboard's top as drawn on this frame, in the stack's own coordinates
+         * (translations inside the stack counted, the stack's own left out), or -1 when it is not
+         * drawn: the keyboard's peek card rides on it ({@link KeyboardHandle#peekRideTyPx}).
+         */
+        default int keyboardTopPx() {
+            return -1;
+        }
+
+        /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
+        default int keyboardSidePx() {
+            return 0;
         }
     }
 
@@ -240,7 +252,16 @@ public final class ControlBarLayout {
         // At once, in the pass that asked: the handle and the Workspaces' room change together.
         syncWorkspaces(mBar.form());
         syncHandle();
-        syncKeyboardPill();
+        syncKeyboardPeek();
+    }
+
+    /**
+     * {@link KeyboardHandle.Listener#applies} flipped: the card follows now, and the bar's floor
+     * and the card's place are laid out again after this frame.
+     */
+    public void keyboardHandleAppliesChanged() {
+        mBar.keyboardHandleAppliesChanged();
+        post();
     }
 
     /** The handle's layout parameters, for adding it to the host: at the bar's bottom, centred. */
@@ -254,36 +275,66 @@ public final class ControlBarLayout {
         return params;
     }
 
-    /** The keyboard pill's layout parameters: centred in the gap under the bar's bottom. */
+    /**
+     * The keyboard's peek card's layout parameters: the keyboard's top border, {@link
+     * KeyboardHandle#BAND_DP} tall across the keyboard's width, standing on Android's navigation
+     * above its home gesture ({@link KeyboardHandle#peekBottomPx}). Its top is the bar's floor
+     * ({@link #floorPx}): one owner, {@link KeyboardHandle#peekTopPx}.
+     */
     @NonNull
-    public RelativeLayout.LayoutParams keyboardPillParams() {
+    public RelativeLayout.LayoutParams keyboardPeekParams() {
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
-            px(KeyboardPillView.TOUCH_WIDTH_DP), px(KeyboardPillView.TOUCH_HEIGHT_DP));
+            ViewGroup.LayoutParams.MATCH_PARENT, px(KeyboardHandle.BAND_DP));
         params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        params.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        params.bottomMargin = keyboardPillBottomPx();
+        int side = mLauncher.stack().keyboardSidePx();
+        params.leftMargin = side;
+        params.rightMargin = side;
+        params.bottomMargin = keyboardPeekBottomPx();
         return params;
     }
 
-    /**
-     * The keyboard pill's foot: the pill is centred between the bar's bottom and what the bar
-     * stands over. With the keyboard down that is the pill's own band over Android's navigation,
-     * above the home gesture; with the keyboard up, or rows shown, the bar's margin over them.
-     */
-    private int keyboardPillBottomPx() {
-        int middle = (stoodOnPx() + settledBottomPx(marginPx())) / 2;
-        return Math.max(0, middle - px(KeyboardPillView.TOUCH_HEIGHT_DP) / 2);
+    private int keyboardPeekBottomPx() {
+        return KeyboardHandle.peekBottomPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx());
     }
 
-    /** Moves the keyboard pill with the bar's bottom where it is not; only what changed. */
-    private void syncKeyboardPill() {
-        View pill = mBar.keyboardPillView();
-        if (!(pill.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
-        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) pill.getLayoutParams();
-        int bottom = keyboardPillBottomPx();
-        if (params.bottomMargin == bottom) return;
+    /** Moves the peek card to the keyboard's foot and sides where it is not; only what changed. */
+    private void syncKeyboardPeek() {
+        View peek = mBar.keyboardPeekView();
+        if (!(peek.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) peek.getLayoutParams();
+        int bottom = keyboardPeekBottomPx();
+        int side = mLauncher.stack().keyboardSidePx();
+        int height = px(KeyboardHandle.BAND_DP);
+        if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
+            && params.height == height) return;
         params.bottomMargin = bottom;
-        pill.setLayoutParams(params);
+        params.leftMargin = side;
+        params.rightMargin = side;
+        params.height = height;
+        peek.setLayoutParams(params);
+    }
+
+    /**
+     * The peek card on this frame: shown while the keyboard is down or moving, and riding on the
+     * keyboard's drawn top once that passes the card's rest (translation only).
+     */
+    private void ridePeek(float translationPx) {
+        boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown(),
+            mLauncher.launcherKeyboardShown(), translationPx);
+        float ty = 0f;
+        float above = -1f;
+        int band = px(KeyboardHandle.BAND_DP);
+        int keyboardTop = rides ? mLauncher.stack().keyboardTopPx() : -1;
+        if (keyboardTop >= 0 && mStack.getVisibility() == View.VISIBLE) {
+            above = hostBottom() - (mStack.getTop() + mStack.getTranslationY() + keyboardTop);
+            ty = KeyboardHandle.peekRideTyPx(above, KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(),
+                mLauncher.gestureBottomPx(), band));
+        }
+        // One drawing owner: the card only while it is all the strip there is, and while it is,
+        // the keyboard's glass is not drawn under it (one layer of glass on every row).
+        boolean owns = KeyboardHandle.peekOwnsStrip(true, rides, ty);
+        mBar.ridePeek(owns, rides, ty,
+            KeyboardHandle.glassCutPx(owns, above, keyboardPeekBottomPx(), band));
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
@@ -386,7 +437,8 @@ public final class ControlBarLayout {
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
-        syncKeyboardPill();
+        syncKeyboardPeek();
+        ridePeek(mStackTranslationPx);
         int inset = 0;
         if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
             ControlBarPlacement.thicknessDp(form, mBar.place()));
@@ -421,6 +473,7 @@ public final class ControlBarLayout {
             mBar.ride(0f);
             // Nothing to ride: the fold stands at the keyboard's rest.
             mBar.fold(foldAt(restTranslationPx()));
+            ridePeek(translationPx);
             return;
         }
         int gap = marginPx();
@@ -447,6 +500,7 @@ public final class ControlBarLayout {
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
             floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
+        ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
         int top = drawnTopAbovePx();
@@ -808,21 +862,22 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The room the keyboard pill takes over Android's navigation under a Workspace's row, in dp:
-     * with the margin, the pill's touch height, so on gesture navigation the pill stands above the
-     * home gesture (emulator, 2026-11-30: a swipe up on a pill in the margin alone went home).
+     * The room the keyboard's peek card takes over Android's navigation under a Workspace's row,
+     * in dp: the card stands above the home gesture (emulator, 2026-11-30: a swipe up on a pill in
+     * the bar's margin alone went home).
      */
-    static final float KEYBOARD_PILL_BAND_DP = KeyboardPillView.TOUCH_HEIGHT_DP
-        - ControlBarPlacement.DEFAULT_MARGIN_DP;
+    static final float KEYBOARD_PEEK_DP = KeyboardHandle.BAND_DP;
 
     /**
      * The least the bar stands over, above the screen's bottom: Android's navigation, and under a
-     * Workspace's row the keyboard pill's band (ADR 0048 §6). A stack drawn taller than this (the
-     * keyboard up, rows shown) takes its place, so the band costs nothing over the keyboard.
+     * Workspace's row the keyboard's peek card (ADR 0048 §6), whose top is this floor
+     * ({@link KeyboardHandle#peekTopPx}, the one owner). A stack drawn taller than this (the
+     * keyboard up, rows shown) takes its place, so the card costs nothing over the keyboard.
      */
     private int floorPx() {
-        boolean pill = !mBar.homeInFront() && !mBar.form().isRail();
-        return mLauncher.keptBottomPx() + (pill ? px(KEYBOARD_PILL_BAND_DP) : 0);
+        boolean peek = !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
+        return peek ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
+            px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
     }
 
     /** The bar's margin: its air on the sides and below it. */

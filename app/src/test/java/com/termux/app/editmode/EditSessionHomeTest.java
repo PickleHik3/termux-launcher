@@ -23,8 +23,8 @@ public class EditSessionHomeTest {
         int columns = 4;
         int rows = 6;
         String labels = LABEL_DEFAULT;
-        boolean dots = true;
         String az = AZ_BOTTOM;
+        String numerals = NUMERALS_SANS;
         boolean landscape;
         /** Landscape's own counts; null while they follow portrait's. */
         Integer landscapeColumns;
@@ -46,8 +46,8 @@ public class EditSessionHomeTest {
         @Override public void setRows(int r) { rows = Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, r)); }
         @NonNull @Override public String labels() { return labels; }
         @Override public void setLabels(@NonNull String size) { labels = size; }
-        @Override public boolean pageDots() { return dots; }
-        @Override public void setPageDots(boolean on) { dots = on; }
+        @NonNull @Override public String numerals() { return numerals; }
+        @Override public void setNumerals(@NonNull String face) { numerals = face; }
         @NonNull @Override public String azEdge() { return az; }
         @Override public void setAzEdge(@NonNull String edge) { az = edge; }
         @Override public void onEmptyTap(@Nullable Runnable tap) { }
@@ -189,28 +189,40 @@ public class EditSessionHomeTest {
     }
 
     @Test
-    public void labelsDotsAndAzEdgeAreOneStepEachAndUndo() {
+    public void labelsAndAzEdgeAreOneStepEachAndUndo() {
         EditSession session = begin();
         session.setLabels(EditSession.Home.LABEL_LARGE);
-        session.setPageDots(false);
         session.setAzEdge(EditSession.Home.AZ_LEFT);
-        assertEquals(3, session.changeCount());
+        assertEquals(2, session.changeCount());
         assertEquals("large", fake.labels);
-        assertFalse(fake.dots);
         assertEquals("left", fake.az);
         session.undo();
         assertEquals("bottom", fake.az);
         session.undo();
-        assertTrue(fake.dots);
-        session.undo();
         assertEquals("default", fake.labels);
+    }
+
+    @Test
+    public void numeralsAreOneStepAndUndo() {
+        EditSession session = begin();
+        session.setNumerals(EditSession.Home.NUMERALS_MONO);
+        assertEquals(1, session.changeCount());
+        assertEquals("mono", fake.numerals);
+        session.undo();
+        assertEquals("sans", fake.numerals);
+    }
+
+    @Test
+    public void numeralsChosenAgainChangeNothing() {
+        EditSession session = begin();
+        session.setNumerals(EditSession.Home.NUMERALS_SANS);
+        assertFalse(session.canUndo());
     }
 
     @Test
     public void aSettingChosenAgainChangesNothing() {
         EditSession session = begin();
         session.setAzEdge(EditSession.Home.AZ_BOTTOM);
-        session.setPageDots(true);
         assertFalse(session.canUndo());
     }
 

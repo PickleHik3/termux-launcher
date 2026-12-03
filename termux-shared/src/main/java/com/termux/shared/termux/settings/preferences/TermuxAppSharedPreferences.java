@@ -1090,13 +1090,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE_NUDGED, true, false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_IN_DRAWER}. */
-    public boolean isTerlBarInDrawer() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_IN_DRAWER,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_IN_DRAWER);
-    }
-
     /** Writes the control bar's Drawer item ({@link #isTerlDrawerToolShown}). */
     public void setTerlDrawerToolShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
@@ -1182,19 +1175,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_HOME_AZ_EDGE, true);
         return edge == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_HOME_AZ_EDGE : edge;
-    }
-
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_HOME_PAGE_DOTS}. */
-    public boolean isTerlHomePageDotsShown() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_PAGE_DOTS,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_HOME_PAGE_DOTS);
-    }
-
-    /** Writes whether Home's page glyph row stands under Terl ({@link #isTerlHomePageDotsShown}). */
-    public void setTerlHomePageDotsShown(boolean shown) {
-        SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_PAGE_DOTS, shown, false);
     }
 
     /** Writes Home's A–Z edge under Terl ({@link #getTerlHomeAzEdge}). */

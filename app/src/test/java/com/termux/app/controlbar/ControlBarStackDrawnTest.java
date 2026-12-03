@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -55,7 +56,7 @@ public class ControlBarStackDrawnTest {
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
     /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
-    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
+    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
     private RelativeLayout host;
     private LinearLayout stack;
@@ -143,6 +144,7 @@ public class ControlBarStackDrawnTest {
             @Override public void barRode() { barRides++; }
         });
         host.addView(bar.view(), host.indexOfChild(stack), layout.firstParams());
+        bar.onFrontChanged();
         settle();
     }
 
@@ -188,6 +190,18 @@ public class ControlBarStackDrawnTest {
 
     private float rowsDrawnTop() {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
+    }
+
+    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+        bar.setForm(ControlBarForm.RAIL);
+        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
     }
 
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
@@ -353,7 +367,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Show the control bar in the drawer off (the default): while the drawer is on screen the bar
+     * While the drawer is on screen the bar
      * stands under its sheet, keeping its layout (the sheet grows from its place, its ride goes
      * on) and drawing nothing; then it is back as it was.
      */
@@ -368,6 +382,12 @@ public class ControlBarStackDrawnTest {
         assertEquals(height, bar.view().getHeight());
         bar.setUnderSheet(false);
         assertEquals(View.VISIBLE, bar.view().getVisibility());
+    }
+
+    @Test public void theBarIsUnderTheSheetFromTheFirstPullFrameAndBackAtZero() {
+        assertFalse("closed", ControlBar.underSheetAt(0f));
+        assertTrue("first frame", ControlBar.underSheetAt(0.01f));
+        assertTrue("open", ControlBar.underSheetAt(1f));
     }
 
     @Test public void rowsWithNothingShownTakeNoRoomUnderTheBar() {

@@ -248,6 +248,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          */
         void layOutAccessoryStackForRaisedKeyboard();
 
+        /**
+         * Lands a keyboard move or swipe still under way, before the drawer measures the stack and
+         * takes it over: its geometry is captured at rest, and nothing else writes the stack's
+         * translation once the drawer owns it.
+         */
+        default void settleKeyboardMotion() {}
+
         /** Claims (or releases) the in-app keyboard's single interceptor slot for the search. */
         void setInterceptorActive(boolean active);
 
@@ -295,19 +302,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default boolean scrollPutsKeyboardDown() { return false; }
 
         /**
-         * The band the drawer ends above as drawn on this frame, or -1 when it is the rest's
-         * ({@link #sheetsBandPx}) on every frame. Under the control bar it is the bar's drawn top:
-         * the sheet's bottom follows the bar through its ride (the keyboard the scroll sends away
-         * carries the bar down, and the sheet with it: one settle). The content keeps the rest's.
-         */
-        default int liveSheetsBandPx() { return -1; }
-
-        /**
          * How far this frame slides the built-in keyboard's band down from where it stands up
          * ({@link AppDrawerKeyboardSeparation#keyboardSlidePx}; 0 at its top, all of it at reveal
          * 0), -1 while it moves none (no band, a keyboard that stays, the system keyboard); told
-         * before the frame reads {@link #liveSheetsBandPx}, so what rides on the keyboard (the
-         * control bar) moves on the same frame.
+         * so what rides on the keyboard (the control bar) moves on the same frame.
          */
         default void keyboardBandSlid(float slidePx) {}
 
@@ -405,11 +403,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * The search keyboard's reveal, {@code k ∈ [0,1]}. A second, independent transition: the drawer
      * is already open and {@code p} pinned at 1 when a keystroke brings the keyboard up
      * <em>through</em> the plane, so the bands the open drawer pushed away have to come back without
-     * {@code p} moving at all. Same spring constants as the drawer's own, and ticked in the same
-     * {@link #doFrame} — a second {@link Choreographer} loop would render the two on different
-     * frames, and the plane's bottom edge and the keyboard's top are the same edge to the eye.
+     * {@code p} moving at all. The keyboard's one move ({@code controlbar/KeyboardMoveChannel}:
+     * 300 ms up, 250 ms down, emphasized), the same curve and time the keyboard has on every other
+     * place: the drawer owns the stack while it is open, so this channel is the one owner of the
+     * keyboard's reveal then. Ticked in the same {@link #doFrame} — a second {@link Choreographer}
+     * loop would render the two on different frames, and the plane's bottom edge and the
+     * keyboard's top are the same edge to the eye.
      */
-    private final Spring mReveal = new Spring(0f, STIFFNESS, DAMPING);
+    private final com.termux.app.controlbar.KeyboardMoveChannel mReveal =
+        new com.termux.app.controlbar.KeyboardMoveChannel(0f);
     private final AppDrawerSearchController mSearch;
     private final AppDrawerCategoryNudgePolicy mCategoryNudge = new AppDrawerCategoryNudgePolicy();
     /** Read per open: the Android-keyboard search, through the content's own text field. */
@@ -1017,7 +1019,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The reveal rides this loop rather than one of its own: the plane's bottom edge and the
         // keyboard's top are the same edge to the eye, and two Choreographer callbacks would show
         // them a frame apart.
-        boolean revealMoving = mReveal.tick(reducedMotion, dt);
+        boolean revealMoving = mReveal.tickAt(reducedMotion, frameTimeNanos);
         // The rope and the scrub highlight, on this loop rather than one of their own — the growing
         // rectangle and the letters inside it are one surface.
         AppDrawerContentView content = mContent;
@@ -1307,7 +1309,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mKeyboardScrollHolding = true;
         float k = 1f - hidden;
         mReveal.value = k;
-        mReveal.vel = 0f;
         // Target held at the value: nothing chases it while the finger drives it.
         mReveal.target = k;
         if (hidden >= 1f) {
@@ -1636,6 +1637,28 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         warmUp();
     }
 
+    /** The nearest view holding both {@code a} and {@code b} (or one of them), else null. */
+    @Nullable
+    private static View commonRoot(@Nullable View a, @Nullable View b) {
+        if (a == null || b == null) return a != null ? a : b;
+        for (View up = b; up != null; ) {
+            for (View other = a; other != null; ) {
+                if (other == up) return up;
+                other = other.getParent() instanceof View ? (View) other.getParent() : null;
+            }
+            up = up.getParent() instanceof View ? (View) up.getParent() : null;
+        }
+        return a;
+    }
+
+    /** Lays {@code view} out at its own bounds, only when a layout was requested and it has a size. */
+    private static void layOutIfRequested(@Nullable View view) {
+        if (view == null || !view.isLayoutRequested() || view.getWidth() <= 0 || view.getHeight() <= 0) return;
+        view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.getHeight(), View.MeasureSpec.EXACTLY));
+        view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getBottom());
+    }
+
     /**
      * Everything the transition reads, sampled once per gesture.
      *
@@ -1644,8 +1667,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     private boolean captureGeometry(@NonNull AppDrawerGestureArbiter.Pull pull,
                                     @NonNull AppDrawerPullGeometry.Seed seed) {
+        // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
+        mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
         View dock = seedView(seed);
+        // The landing asked for a layout it has not had: lay out the root the host and the dock
+        // share (they sit in different layers), so the bounds read below are the landing's, not
+        // the moving stack's.
+        layOutIfRequested(commonRoot(host, dock));
         if (host == null || dock == null || host.getWidth() <= 0 || host.getHeight() <= 0
             || dock.getWidth() <= 0 || dock.getHeight() <= 0) return false;
 
@@ -1741,9 +1770,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         FrameLayout host = mHostLayout;
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return null;
         host.getLocationOnScreen(mHostLocation);
-        // The band this rect ends above: a frame whose band is drawn elsewhere shifts by the
-        // difference (AppDrawerKeyboardSeparation#withBandAt).
-        mOpenRectBandPx = sheetsBandPx();
         if (!mRoundedStyle) {
             return AppDrawerKeyboardSeparation.dockedCardRestFrame(host.getWidth(),
                 host.getHeight(), hostBleedTopPx(), sheetsBandPx(), mHost.searchKeyboardMarginPx(),
@@ -1784,9 +1810,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         ViewGroup.MarginLayoutParams margins = hostMargins();
         return margins == null ? 0f : Math.max(0f, -margins.topMargin);
     }
-
-    /** The band {@link #mOpenRect} was resolved to end above ({@link #sheetsBandPx}). */
-    private float mOpenRectBandPx;
 
     /** The band at the screen's bottom the host reaches through, from the one owner. */
     private float sheetsBandPx() {
@@ -2172,7 +2195,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mReveal.value);
         if (start == mReveal.value) return;
         mReveal.value = start;
-        mReveal.vel = 0f;
     }
 
     @NonNull
@@ -2382,15 +2404,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * The band the drawer ends above ({@link Host#sheetsBandPx}) moved without its host laying out
-     * (the control bar settled for the keyboard going): the open rect is read again, as a host
-     * layout reads it.
-     */
-    public void onSheetsBandChanged() {
-        onHostLayoutChanged();
-    }
-
-    /**
      * Recomputes <em>only</em> the open rect. Not the bands, not the gap, not the dock rect: those
      * are frozen for the life of the transition on purpose, and a layout pass provoked by the system
      * IME rising is precisely the moment re-reading them would bake the transforms already applied
@@ -2483,33 +2496,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * first — the rounded accessory recipe pins the keyboard to its bottom edge.
      */
     private void applyFrame(float progress) {
-        mApplyingFrame = true;
-        try {
-            applyFrameNow(progress);
-        } finally {
-            mApplyingFrame = false;
-        }
+        applyFrameNow(progress);
         if (!mCapturingSettledScene) payKeyboardDownIfSlidAway();
     }
-
-    /** True while {@link #applyFrame} writes: what it tells the host may answer back, not re-enter. */
-    private boolean mApplyingFrame;
-
-    /**
-     * The control bar's drawn top moved outside this drawer's frame (its layout landed, or the
-     * stack it rides was drawn): the sheet ending at its top is drawn again now, so the two never
-     * stand a frame apart (round 6: a frame of the settle showed the sheet over the bar).
-     */
-    public void onBarRode() {
-        if (!mEngaged || mApplyingFrame || mCapturingSettledScene) return;
-        // The frame already drawn carried this band (a sheet-band change in the same pass): one
-        // geometry pass, nothing drawn twice.
-        if (mHost.liveSheetsBandPx() == mFrameLiveBandPx) return;
-        applyFrame(mProgress.value);
-    }
-
-    /** The live band the last frame ended above ({@link Host#liveSheetsBandPx}). */
-    private int mFrameLiveBandPx = Integer.MIN_VALUE;
 
     /**
      * A keyboard the scroll sent away goes down for real once the reveal has slid it all the way
@@ -2637,9 +2626,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mHost.keyboardBandSlid(!bandMoves ? -1f : keyboardSlides ? keyboardSlidePx
             : AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
                 mKeyboardBand.topPx, k));
-        mFrameLiveBandPx = mHost.liveSheetsBandPx();
-        openRect = AppDrawerKeyboardSeparation.withBandAt(openRect, mOpenRectBandPx,
-            mFrameLiveBandPx);
         Frame frame = AppDrawerTransitionGeometry.resolvePlaneFrame(dockRect, openRect, p,
             lift + seedOffset);
         boolean scrimAroundKeyboard = scrimRunsAroundKeyboard(k,

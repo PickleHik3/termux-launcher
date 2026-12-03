@@ -112,7 +112,8 @@ public final class EditModeControls {
             null, R.string.edit_mode_icon_size));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MONOCHROME), home,
             null, R.string.edit_mode_monochrome));
-        list.add(new Control(EditSession.Setting.PAGE_DOTS, home, "home.page_dots", R.string.edit_mode_page_dots));
+        list.add(new Control(EditSession.Setting.NUMERALS, home, "home.numerals",
+            R.string.edit_mode_numerals));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
         // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_STATUS, bar, "bar.status_place", R.string.edit_mode_status));

@@ -128,7 +128,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.TERL_DESKTOP.id, Fate.CARRY);
         m.put(SettingDeclarations.TERL_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TERL_DRAWER_TOOL.id, Fate.CARRY);
-        m.put(SettingDeclarations.TERL_BAR_IN_DRAWER.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
@@ -146,8 +145,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.DOCK_REFLECTION.id, Fate.FRESH);
         // Home's A–Z under Terl starts at Terl's default (off), never v1's alphabets.
         m.put(SettingDeclarations.HOME_AZ_EDGE.id, Fate.FRESH);
-        // Home's glyph row under Terl starts off, never v1's page indicator.
-        m.put(SettingDeclarations.HOME_PAGE_DOTS.id, Fate.FRESH);
         // Home's icons and labels: behaviour of Home's grid with a row in Settings › Home, carried.
         m.put(SettingDeclarations.HOME_LABELS.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_LABEL_SIZE.id, Fate.CARRY);
