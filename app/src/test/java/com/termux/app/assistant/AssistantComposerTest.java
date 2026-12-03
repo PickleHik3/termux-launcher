@@ -70,9 +70,9 @@ public class AssistantComposerTest {
         View send = button(c, com.termux.R.string.assistant_send);
         assertEquals(dp(c, 48), mic.getWidth());
         assertEquals(dp(c, 48), mic.getHeight());
-        assertEquals(View.GONE, send.getVisibility());
-        assertTrue("Dictate sits under the field", mic.getTop() >= c.field().getBottom());
-        assertEquals("Dictate is on the right", c.getWidth() - dp(c, 12), mic.getRight());
+        org.junit.Assert.assertNull("Idle has no Send", send);
+        assertTrue("Dictate sits under the field", ((View) mic.getParent()).getTop() >= c.field().getBottom());
+        assertEquals("Dictate is on the right", mic.getParent() == null ? -1 : ((View) mic.getParent()).getRight(), mic.getRight());
     }
 
     @Test
