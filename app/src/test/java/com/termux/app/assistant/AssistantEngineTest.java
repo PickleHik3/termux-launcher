@@ -752,12 +752,26 @@ public class AssistantEngineTest {
         assertEquals("Hello there.", last(chat).text);
         assertEquals(AssistantMessage.STATE_COMPLETE, last(chat).state);
         assertNoTagAnywhere();
+        assertNoTagAnywhere();
+        // The model's own tag goes back with its reply (the runtime fingerprints what it produced);
+        // the page's copy stays stripped.
         engine.send(chat, "again");
-        for (int i = 0; i < new JSONObject(transport.bodies.get(1)).getJSONArray("messages").length(); i++) {
-            String content = new JSONObject(transport.bodies.get(1)).getJSONArray("messages")
-                .getJSONObject(i).getString("content");
-            if (i > 0) assertFalse(content, content.contains("[[mood"));
-        }
+        JSONArray sent = chat(new JSONObject(transport.bodies.get(1)));
+        assertEquals("Hello there.\n" + TAG, sent.getJSONObject(1).getString("content"));
+        assertEquals("Hello there.", store.messages(chat).get(1).text);
+        assertEquals("\n" + TAG, store.messages(chat).get(1).moodTag);
+    }
+
+    @Test
+    public void aRetryDropsTheOldRawTag() throws Exception {
+        long chat = store.createChat(1);
+        transport.script = (body, sink) -> sink.onEvent(delta("One\n" + TAG));
+        engine.send(chat, "q");
+        AssistantMessage first = last(chat);
+        transport.script = (body, sink) -> sink.onEvent(delta("Two"));
+        assertTrue(engine.retry(first.id));
+        assertEquals("Two", last(chat).text);
+        assertNull(last(chat).moodTag);
     }
 
     @Test

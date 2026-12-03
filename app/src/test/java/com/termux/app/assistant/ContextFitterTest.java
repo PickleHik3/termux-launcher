@@ -162,4 +162,16 @@ public class ContextFitterTest {
         assertEquals(512, ContextFitter.answerReserve(2048));
         assertEquals(0, ContextFitter.answerReserve(0));
     }
+
+    @Test
+    public void anOlderAnswerGoesBackWithItsRawMoodTagAndTheNewestQuestionDoesNot() {
+        AssistantMessage tagged = new AssistantMessage(nextId++, 1, AssistantMessage.ROLE_ASSISTANT, "Hi",
+            AssistantMessage.STATE_COMPLETE, null, 0, null, null, null, null, null, null,
+            "\n[[mood: calm 0.2]]");
+        ContextFitter.Result r = ContextFitter.fit(
+            java.util.Arrays.asList(user("one"), tagged, user("two")), 4096);
+        assertEquals(3, r.sent.size());
+        assertEquals("Hi\n[[mood: calm 0.2]]", r.sent.get(1).text);
+        assertEquals("two", r.sent.get(2).text);
+    }
 }

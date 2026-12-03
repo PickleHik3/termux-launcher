@@ -388,6 +388,7 @@ public final class AssistantEngine {
             g.messageId = g.retryMessageId;
             store.updateMessage(g.messageId, "", AssistantMessage.STATE_STREAMING, null, now);
             store.setThinking(g.messageId, null, null);
+            store.setMoodTag(g.messageId, null);
             cards.remove(g.messageId);
         }
         notifyChats();
@@ -470,6 +471,7 @@ public final class AssistantEngine {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
                 deliverMood(g, mood);
+                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
             }
         }
