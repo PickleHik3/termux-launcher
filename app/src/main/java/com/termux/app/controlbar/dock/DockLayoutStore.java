@@ -48,6 +48,20 @@ public final class DockLayoutStore {
         void write(@NonNull Map<String, String> lines);
     }
 
+    /** The layouts to store, made from the ones held, under the store's lock ({@link #update(Rewrite)}). */
+    public interface Rewrite {
+        /** The layouts to store in place of {@code current}; throws to store nothing. */
+        @NonNull
+        DockLayouts rewrite(@NonNull DockLayouts current) throws Refused;
+    }
+
+    /** A {@link Rewrite} that stores nothing, and why in plain words. */
+    public static final class Refused extends Exception {
+        public Refused(@NonNull String reason) {
+            super(reason);
+        }
+    }
+
     /** Told after the layouts changed. */
     public interface Listener {
         void onDockLayoutsChanged(@NonNull DockLayouts layouts);
@@ -77,23 +91,16 @@ public final class DockLayoutStore {
         }
 
         /**
-         * Writes with {@code commit()}, so a write the disk refused throws instead of passing for
-         * saved; the file is small and written only on an explicit save. On a failure the
-         * in-memory copy is put back to the lines it held, so a later read does not see the draft.
+         * Writes with {@code apply()}, as every other setting's store does: the in-memory lines are
+         * the truth at once and the platform writes them to disk off the main thread (settings
+         * files are applied on the main looper, where {@code commit()} would stall the home
+         * screen). A write the disk refuses later is not observable here, as for any preference.
          */
         @Override
         public void write(@NonNull Map<String, String> lines) {
-            Map<String, String> before = read();
-            if (put(lines).commit()) return;
-            put(before).commit();
-            throw new IllegalStateException("the Dock layouts file could not be written");
-        }
-
-        @NonNull
-        private SharedPreferences.Editor put(@NonNull Map<String, String> lines) {
             SharedPreferences.Editor editor = mPrefs.edit().clear();
             for (Map.Entry<String, String> entry : lines.entrySet()) editor.putString(entry.getKey(), entry.getValue());
-            return editor;
+            editor.apply();
         }
     }
 
@@ -216,6 +223,25 @@ public final class DockLayoutStore {
             }
         }
         return save(next, shipped);
+    }
+
+    /**
+     * {@link #update(DockLayouts)} with layouts made from the ones held at that moment, under the
+     * store's lock, so no other writer's change lands between reading and storing. Null when saved
+     * (or when nothing changed); else the reason, with nothing saved.
+     */
+    @Nullable
+    public synchronized String update(@NonNull Rewrite rewrite) {
+        refresh();
+        DockLayouts current = mCurrent;
+        DockLayouts next;
+        try {
+            next = rewrite.rewrite(current);
+        } catch (Refused e) {
+            String reason = e.getMessage();
+            return reason == null || reason.isEmpty() ? "The layouts cannot be stored." : reason;
+        }
+        return next == current ? null : update(next);
     }
 
     /**

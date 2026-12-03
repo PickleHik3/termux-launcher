@@ -238,34 +238,34 @@ public class DockLayoutStoreTest {
     }
 
     @Test
-    public void preferenceWriteFailureRefusesUpdate() {
+    public void prefsStorageNeverCommitsAndAThrowingStorageStillRefuses() {
         FakePrefs prefs = new FakePrefs();
         DockLayoutStore store = new DockLayoutStore(new DockLayoutStore.PrefsStorage(prefs),
             () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run);
-        store.addListener(told::add);
         DockLayouts before = store.current();
         DockLayouts changed = before.with(DockLayoutKind.TERMINAL,
             withSecondRow(before.of(DockLayoutKind.TERMINAL)));
-        prefs.commits = false;
-        String refused = store.update(changed);
-        assertNotNull(refused);
-        assertFalse(refused.isEmpty());
-        assertEquals(before, store.current());
-        assertFalse(store.stored());
-        assertTrue(told.isEmpty());
-        // The prefs' own copy is put back, so a reader of the same file does not see the draft.
-        assertTrue(prefs.values.isEmpty());
-        prefs.commits = true;
+        // The editor fails the test on commit(): a write blocks no thread, the main one included.
         assertNull(store.update(changed));
         assertEquals(changed, store.current());
-        assertEquals(1, told.size());
         assertFalse(prefs.values.isEmpty());
+        assertEquals(changed, new DockLayoutStore(new DockLayoutStore.PrefsStorage(prefs),
+            () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run).current());
+
+        DockLayoutStore throwing = new DockLayoutStore(new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return new LinkedHashMap<>(); }
+            @Override public void write(Map<String, String> lines) { throw new IllegalStateException("disk full"); }
+        }, () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run);
+        throwing.addListener(told::add);
+        assertNotNull(throwing.update(changed));
+        assertEquals(before, throwing.current());
+        assertFalse(throwing.stored());
+        assertTrue(told.isEmpty());
     }
 
-    /** SharedPreferences in memory whose commit reports what {@link #commits} says, as a full disk would. */
+    /** SharedPreferences in memory whose editor fails the test when {@code commit()} is called. */
     private static final class FakePrefs implements android.content.SharedPreferences {
         final Map<String, Object> values = new LinkedHashMap<>();
-        boolean commits = true;
 
         @Override public Map<String, ?> getAll() { return new LinkedHashMap<>(values); }
         @Override public String getString(String key, String fallback) {
@@ -296,11 +296,9 @@ public class DockLayoutStoreTest {
                 @Override public Editor remove(String key) { put.put(key, null); return this; }
                 @Override public Editor clear() { clear = true; return this; }
 
-                /** Like the platform: memory changes first, then the disk write may fail. */
                 @Override
                 public boolean commit() {
-                    apply();
-                    return commits;
+                    throw new AssertionError("commit() writes on the calling thread; the store uses apply()");
                 }
 
                 @Override
