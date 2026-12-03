@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButtonNaming;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -33,11 +34,6 @@ import java.util.Set;
  */
 public final class DockEdit {
 
-    /**
-     * The least width of a block in cells. The model has one rule for every item (at least one
-     * cell, {@link DockLimits.Reason#BAD_WIDTH}) and no per-block minimum, so this is that rule.
-     */
-    public static final int MIN_BLOCK_WIDTH = 1;
     /** A button's width when it is added: one cell until the user stretches it. */
     public static final int DEFAULT_BUTTON_WIDTH = 1;
 
@@ -165,7 +161,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(NO_LAYOUT);
-        return addItem(layouts, kind, row, page, MIN_BLOCK_WIDTH, DockItem.block(block, 0, MIN_BLOCK_WIDTH));
+        return addItem(layouts, kind, row, page, block.minCells(), DockItem.block(block, 0, block.minCells()));
     }
 
     @NonNull
@@ -272,9 +268,10 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = items.get(at);
-        int least = item.isBlock() ? MIN_BLOCK_WIDTH : DEFAULT_BUTTON_WIDTH;
+        int least = item.isBlock() ? item.block().minCells() : DEFAULT_BUTTON_WIDTH;
         if (width < least) {
-            return Result.refused(item.isBlock() ? "A block must be at least one cell wide."
+            return Result.refused(item.isBlock()
+                ? "The " + blockName(item.block()) + " must be at least " + least + " cells wide."
                 : "A button must be at least one cell wide.");
         }
         if (first < 0 || (long) first + width > layout.cells()) {
@@ -541,6 +538,18 @@ public final class DockEdit {
     // ----------------------------------------------------------------------------------------
     // Helpers
     // ----------------------------------------------------------------------------------------
+
+    @NonNull
+    private static String blockName(@NonNull DockBlock block) {
+        switch (block) {
+            case PINNED_APPS: return "Pinned apps";
+            case AZ: return "A-Z strip";
+            case PLACE: return "place chip";
+            case MARKS: return "marks";
+            case READINGS: return "readings";
+            default: return "search field";
+        }
+    }
 
     @Nullable
     private static Result guard(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind) {

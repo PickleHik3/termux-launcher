@@ -104,7 +104,8 @@ public class DockEditTest {
         DockLayouts next = ok(result);
         DockItem added = items(next, 0, 0).get(3);
         assertEquals(DockBlock.MARKS, added.block());
-        assertEquals(DockEdit.MIN_BLOCK_WIDTH, added.width());
+        assertEquals(DockBlock.MARKS.minCells(), added.width());
+        assertEquals(2, added.width());
     }
 
     @Test
@@ -409,10 +410,11 @@ public class DockEditTest {
     public void aBlockResizesFromItsMinimumToTheRow() {
         DockLayouts layouts = base();
         DockEdit.Spot apps = spot(0, 0, 0);
-        DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockEdit.MIN_BLOCK_WIDTH));
-        assertEquals(DockEdit.MIN_BLOCK_WIDTH, narrow.of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0).width());
+        DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockBlock.PINNED_APPS.minCells()));
+        assertEquals(3, narrow.of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0).width());
         ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 10));
-        assertTrue(refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 0)).contains("block"));
+        assertTrue(refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 2)).contains("Pinned apps must be at least 3 cells"));
+        refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 0));
     }
 
     // ---- pills ----
@@ -635,5 +637,20 @@ public class DockEditTest {
         layouts = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, spot(1, 1, 0), 0, 6));
         layouts = ok(DockEdit.moveRow(layouts, DockLayoutKind.HOME, 1, 0));
         assertEquals(4, layouts.of(DockLayoutKind.HOME).rows().size());
+    }
+
+    @Test
+    public void everyBlockIsAddedAtItsOwnSmallestWidthAndNoNarrower() {
+        for (DockBlock block : DockBlock.values()) {
+            if (block == DockBlock.AZ) continue;
+            DockLayouts layouts = ok(DockEdit.addRow(base(), T, 1, DockRow.Show.TYPING));
+            DockEdit.Result added = DockEdit.add(layouts, T, 2, 0, block);
+            DockLayouts next = ok(added);
+            DockItem item = items(next, 2, 0).get(0);
+            assertEquals(block.toString(), block.minCells(), item.width());
+            if (block.minCells() > 1) {
+                refused(DockEdit.resize(next, T, added.spot(), 0, block.minCells() - 1));
+            }
+        }
     }
 }

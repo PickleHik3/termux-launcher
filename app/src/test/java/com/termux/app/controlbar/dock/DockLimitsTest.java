@@ -338,4 +338,16 @@ public class DockLimitsTest {
             assertFalse(DockLimits.all(shipped).toString(), DockLimits.check(shipped).isProblem());
         }
     }
+
+    @Test
+    public void aBlockNarrowerThanItsSmallestWidthIsRefusedNamingTheBlock() {
+        DockLimits.Problem problem = check(layout(always(block(DockBlock.PINNED_APPS, 0, 2))));
+        assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
+        assertEquals("The Pinned apps must be at least 3 cells wide.", problem.message());
+        assertEquals("The place chip must be at least 2 cells wide.",
+            check(layout(always(block(DockBlock.PLACE, 0, 1)))).message());
+        assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
+        assertEquals(1, DockBlock.AZ.minCells());
+        for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
+    }
 }

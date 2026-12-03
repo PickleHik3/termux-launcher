@@ -221,7 +221,7 @@ public class DockLayoutTextTest {
     @Test
     public void aTokenIsResolvedBlockThenDefinedNameThenModifierThenActionThenAppThenFieldThenKey() {
         Map<String, String> map = lines(
-            "bar.terminal.row.1", "chip esc ctrl search app:org.a/.B field up mine",
+            "bar.terminal.row.1", "chip*2 esc ctrl search app:org.a/.B field up mine",
             "bar.button.mine", "key tab");
         List<DockItem> items = parsed(map).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PLACE, items.get(0).block());

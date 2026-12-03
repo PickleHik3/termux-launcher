@@ -10,22 +10,32 @@ import androidx.annotation.Nullable;
  */
 public enum DockBlock {
     /** The app deck: one shared block, the same pins, pages and folders wherever it is placed. */
-    PINNED_APPS("apps"),
+    PINNED_APPS("apps", 3),
     /** The A-Z strip; a row holding only this is not counted toward the row limit. */
-    AZ("az"),
+    AZ("az", 1),
     /** The place chip: the Workspace number with its window dots; on Home, the Home mark. */
-    PLACE("chip"),
+    PLACE("chip", 2),
     /** The window marks (a dot per Home page on Home). */
-    MARKS("marks"),
+    MARKS("marks", 2),
     /** The readings. */
-    READINGS("readings"),
+    READINGS("readings", 2),
     /** The search field. */
-    SEARCH_FIELD("search_field");
+    SEARCH_FIELD("search_field", 3);
 
     private final String mId;
+    private final int mMinCells;
 
-    DockBlock(@NonNull String id) {
+    DockBlock(@NonNull String id, int minCells) {
         mId = id;
+        mMinCells = minCells;
+    }
+
+    /**
+     * The fewest cells the block is drawn in. The A-Z strip has its own rule (alone in its row) and
+     * stays at one.
+     */
+    public int minCells() {
+        return mMinCells;
     }
 
     /** The name in a row line. */
