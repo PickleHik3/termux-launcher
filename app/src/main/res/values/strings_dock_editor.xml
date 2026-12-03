@@ -83,7 +83,8 @@
     <string name="dock_editor_sheet_up_title">What a swipe up does</string>
     <string name="dock_editor_close">Close</string>
     <string name="dock_editor_search">Search keys, actions and apps</string>
-    <string name="dock_editor_sheet_line">Tap one to drop it in the first free cell.</string>
+    <string name="dock_editor_sheet_line">Hold one to place it on the Dock, or tap to drop it in the first free cell.</string>
+    <string name="dock_editor_nothing_matches">Nothing matches.</string>
     <string name="dock_editor_group_keys">Keys</string>
     <string name="dock_editor_group_text">Text</string>
     <string name="dock_editor_group_actions">Actions</string>
@@ -127,4 +128,17 @@
     <string name="dock_editor_no_turning_row">Every row here stays on every page.</string>
     <string name="dock_editor_text_refused">Type one line of text.</string>
     <string name="dock_editor_not_a_key">\"%s\" is not a key.</string>
+
+    <!-- The card that offers the keys of the old extra-keys strip. -->
+    <string name="dock_editor_extra_title">Your extra keys</string>
+    <string name="dock_editor_extra_text">Add the keys from your old extra-keys strip to the Terminal layout.</string>
+    <string name="dock_editor_extra_add">Add them to the Dock</string>
+    <string name="dock_editor_extra_hide">Hide</string>
+    <plurals name="dock_editor_extra_added">
+        <item quantity="one">Added %d key to the Terminal layout.</item>
+        <item quantity="other">Added %d keys to the Terminal layout.</item>
+    </plurals>
+    <string name="dock_editor_extra_left_out">Left out, the Dock has no button for: %s.</string>
+    <string name="dock_editor_extra_no_room">The Terminal layout has no room for another row. Nothing was added.</string>
+    <string name="dock_editor_extra_nothing">There were no keys to add.</string>
 </resources>

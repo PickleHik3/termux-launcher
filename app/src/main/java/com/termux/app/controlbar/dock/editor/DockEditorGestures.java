@@ -290,6 +290,22 @@ public final class DockEditorGestures {
     }
 
     /**
+     * Where a new button or block {@code width} cells wide, held over ({@code x}, {@code y}), would
+     * be set down: the row nearest the finger and the cell under it, kept inside the grid. Null
+     * when the finger is outside the Dock's card (lifting there cancels) or the geometry has no
+     * rows. Whether the model accepts the place is its own answer.
+     */
+    @Nullable
+    public static Drop place(@NonNull Geometry geometry, int width, float x, float y) {
+        if (geometry.isEmpty() || !geometry.card.contains(x, y)) return null;
+        Row row = nearestRow(geometry, y);
+        if (row == null || row.cells.isEmpty()) return null;
+        int first = nearestCell(row, x);
+        first = Math.max(0, Math.min(row.cells.size() - Math.max(1, width), first));
+        return new Drop(row.index, row.page, first);
+    }
+
+    /**
      * The cells {@code item} covers while a bar handle is dragged to {@code x}: the left handle
      * moves the first cell (the last stays), the right one the last (the first stays); at least
      * one cell either way. The model judges the answer (room, a block's least width).

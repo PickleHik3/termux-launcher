@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -28,12 +29,15 @@ import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+@RunWith(RobolectricTestRunner.class)
 public class DockEditorControllerTest {
 
     private static final String REFUSED = "refused";
@@ -48,6 +52,10 @@ public class DockEditorControllerTest {
     private boolean typing;
     private String copied;
     private DockEditorController controller;
+    /** The extra keys the user wrote (null: none), what was last answered, and every remember call. */
+    private DockExtraKeysSource.Pages extra;
+    private String answered;
+    private final List<String> remembered = new ArrayList<>();
 
     @Before
     public void setUp() {
@@ -59,7 +67,7 @@ public class DockEditorControllerTest {
         DockLayouts start = stored;
         controller = new DockEditorController(new DockEditorController.Host() {
             @NonNull @Override public DockEditorStage stage() { return stage; }
-            @NonNull @Override public DockLayouts layouts() { return start; }
+            @NonNull @Override public DockLayouts layouts() { return stored; }
             @NonNull @Override public DockLayouts shipped() { return shipped; }
             @NonNull @Override public DockEditSession.Sink sink() {
                 return new DockEditSession.Sink() {
@@ -75,6 +83,20 @@ public class DockEditorControllerTest {
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
             @Override public void copyText(@NonNull String text) { copied = text; }
+            @Nullable @Override public DockExtraKeysSource.Pages extraKeys() { return extra; }
+            @Nullable @Override public String extraKeysAnswered() { return answered; }
+            @Override public void rememberExtraKeys(@Nullable String fingerprint) {
+                answered = fingerprint;
+                remembered.add(fingerprint);
+            }
+            @NonNull @Override public DockEditorImportNotice.Phrases importPhrases() {
+                return new DockEditorImportNotice.Phrases() {
+                    @NonNull @Override public String added(int count) { return "added " + count; }
+                    @NonNull @Override public String leftOut(@NonNull String keys) { return "left out " + keys; }
+                    @NonNull @Override public String noRoom() { return "no room"; }
+                    @NonNull @Override public String nothing() { return "nothing"; }
+                };
+            }
             @NonNull @Override public DockEditorController.Screen createScreen(@NonNull DockEditorController c) {
                 screen.created++;
                 return screen;
@@ -379,6 +401,190 @@ public class DockEditorControllerTest {
     }
 
     @NonNull
+    private static DockExtraKeysSource.Pages keys(String page1, String page2) {
+        java.util.Map<String, String> lines = new java.util.HashMap<>();
+        lines.put("extra-keys", page1);
+        if (page2 != null) lines.put("extra-keys2", page2);
+        return DockExtraKeysSource.read(lines::get);
+    }
+
+    // ------------------------------------------------------------------------------ extra keys
+
+    @Test
+    public void theExtraKeysCardShowsWhenTheUserWroteKeysAndHidesWithNone() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        assertTrue(controller.extraKeysCardShown());
+        controller.close();
+        extra = null;
+        controller.open();
+        assertFalse(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void theExtraKeysCardWaitsWhileASheetOrACardIsOpen() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.openSheet();
+        assertFalse(controller.extraKeysCardShown());
+        controller.closeSheet();
+        assertTrue(controller.extraKeysCardShown());
+        controller.openCard(Card.GRID);
+        assertFalse(controller.extraKeysCardShown());
+        controller.closeCard();
+        assertTrue(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void addingTheExtraKeysIsOneStepOnTheTerminalLayoutWithTheKeyboardDown() {
+        extra = keys("[[ESC,TAB],[CTRL,ALT]]", null);
+        front = DockLayoutKind.HOME;
+        typing = true;
+        controller.open();
+        controller.addExtraKeys();
+        assertEquals(DockLayoutKind.TERMINAL, controller.kind());
+        assertFalse(controller.typing());
+        assertEquals("show terminal down 0", stage.last);
+        // The shipped row's one key stays; the old rows came after it.
+        assertEquals(3, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(1, controller.changes());
+        assertEquals("added 4", screen.notices.get(screen.notices.size() - 1));
+        assertFalse(controller.extraKeysCardShown());
+        assertEquals(DockExtraKeysFingerprint.of(extra), answered);
+        // Undo takes the step back as one.
+        controller.undo();
+        assertEquals(1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+    }
+
+    @Test
+    public void leftOutKeysAreSaidWithTheNotice() {
+        extra = keys("[[ESC,'tool:nothing.here']]", null);
+        controller.open();
+        controller.addExtraKeys();
+        String notice = screen.notices.get(screen.notices.size() - 1);
+        assertTrue(notice, notice.startsWith("added 1"));
+        assertTrue(notice, notice.contains("left out"));
+    }
+
+    @Test
+    public void closingTheCardHidesItAndRemembersTheLines() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.dismissExtraKeys();
+        assertFalse(controller.extraKeysCardShown());
+        assertEquals(DockExtraKeysFingerprint.of(extra), answered);
+        assertEquals(0, controller.changes());
+        // Opened again with the same lines: still hidden.
+        controller.close();
+        controller.open();
+        assertFalse(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void changedLinesShowTheCardAgain() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.dismissExtraKeys();
+        controller.close();
+        extra = keys("[[ESC,TAB,F1]]", null);
+        controller.open();
+        assertTrue(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void undoAfterAddingBringsTheCardBackAndForgetsTheAnswer() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.addExtraKeys();
+        assertFalse(controller.extraKeysCardShown());
+        controller.undo();
+        assertTrue(controller.extraKeysCardShown());
+        assertNull(answered);
+        // And it can be added again.
+        controller.addExtraKeys();
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().size());
+    }
+
+    @Test
+    public void aRefusedImportChangesNothingAndSaysWhy() {
+        controller.open();
+        controller.chooseKind(DockLayoutKind.TERMINAL);
+        for (int i = 0; i < 3; i++) controller.stepRows(1);
+        DockLayouts full = stored;
+        int changes = controller.changes();
+        extra = keys("[[ESC,TAB]]", null);
+        controller.close();
+        controller.open();
+        controller.addExtraKeys();
+        assertEquals(full, stored);
+        assertEquals(0, controller.changes());
+        assertEquals("no room", screen.notices.get(screen.notices.size() - 1));
+        assertTrue(controller.extraKeysCardShown());
+        assertTrue(remembered.isEmpty());
+        assertTrue(changes > 0);
+    }
+
+    // ------------------------------------------------------------------------------ hold to place
+
+    private DockEditorStage.Geometry oneRowGeometry() {
+        return new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 220),
+            Collections.singletonList(DockEditorGesturesTest.row(0, 110, 160)));
+    }
+
+    @Test
+    public void aHeldButtonIsAddedAtTheCellItIsLiftedOverAsOneStep() {
+        controller.open();
+        stage.geometry = oneRowGeometry();
+        controller.openSheet();
+        assertTrue(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
+        DockEditorController.Placement over = controller.holdAt(280, 130);
+        assertEquals("Drop{0/0/6}", over.drop.toString());
+        assertTrue(over.valid);
+        assertTrue(controller.holdRelease(280, 130));
+        assertFalse(controller.sheetOpen());
+        List<DockItem> items = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0);
+        assertEquals(2, items.size());
+        assertEquals(6, items.get(1).first());
+        assertEquals(1, controller.changes());
+        assertEquals(DockEdit.Spot.of(0, 0, 6), controller.selection().single());
+    }
+
+    @Test
+    public void liftingOutsideTheDockCancelsAndKeepsTheSheet() {
+        controller.open();
+        stage.geometry = oneRowGeometry();
+        controller.openSheet();
+        assertTrue(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
+        assertNull(controller.holdAt(200, 20));
+        DockLayouts before = stored;
+        assertFalse(controller.holdRelease(200, 20));
+        assertEquals(before, stored);
+        assertTrue(controller.sheetOpen());
+        assertFalse(controller.holding());
+    }
+
+    @Test
+    public void aRefusedDropSaysWhyAndKeepsTheSheet() {
+        controller.open();
+        stage.geometry = oneRowGeometry();
+        controller.openSheet();
+        assertTrue(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
+        refuseSaves = true;
+        DockLayouts before = stored;
+        assertFalse(controller.holdRelease(280, 130));
+        assertEquals(before, stored);
+        assertEquals("The Dock could not be saved. Nothing was changed.", screen.notices.get(screen.notices.size() - 1));
+        assertTrue(controller.sheetOpen());
+    }
+
+    @Test
+    public void nothingIsHeldWhileThePickerPicksAnAct() {
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.pickFor(Slot.UP);
+        assertFalse(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
+    }
+
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
         for (DockPickerCatalogue.Entry entry : controller.entries()) if (entry.id.equals(id)) return entry;
         throw new AssertionError("no entry " + id);
@@ -387,12 +593,13 @@ public class DockEditorControllerTest {
     private static final class FakeStage implements DockEditorStage {
         String last;
         @Nullable Listener listener;
+        Geometry geometry = Geometry.EMPTY;
 
         @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
             last = "show " + kind.id() + " " + (typing ? "typing" : "down") + " " + page;
         }
         @Override public void clear() { last = "clear"; }
-        @NonNull @Override public Geometry geometry() { return Geometry.EMPTY; }
+        @NonNull @Override public Geometry geometry() { return geometry; }
         @Override public void setListener(@Nullable Listener l) { listener = l; }
     }
 

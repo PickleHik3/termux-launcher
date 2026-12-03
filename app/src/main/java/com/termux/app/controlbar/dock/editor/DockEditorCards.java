@@ -83,6 +83,28 @@ final class DockEditorCards {
         }
     }
 
+    // ------------------------------------------------------------------------------ extra keys
+
+    /** The "Your extra keys" card: one sentence, the button that adds them, and a glyph that hides it. */
+    static void extraKeys(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
+        Context context = holder.getContext();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_extra_title));
+        column.addView(DockEditorLook.sentence(context, context.getString(R.string.dock_editor_extra_text)));
+        LinearLayout actions = new LinearLayout(context);
+        actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        column.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.ImageButton hide = DockEditorLook.glyphButton(context, R.drawable.ic_rl_close,
+            context.getString(R.string.dock_editor_extra_hide), DockEditorLook.ink(context));
+        hide.setOnClickListener(v -> controller.dismissExtraKeys());
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        actions.addView(hide, new LinearLayout.LayoutParams(touch, touch));
+        View spacer = new View(context);
+        actions.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_extra_add), true,
+            v -> controller.addExtraKeys());
+    }
+
     // ------------------------------------------------------------------------------ Button
 
     private static void buttonCard(@NonNull Context context, @NonNull ViewGroup holder,
