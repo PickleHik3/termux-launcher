@@ -1948,6 +1948,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * takes the framed photo in place; null while there is none.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage mLiveWallpaperPage;
+    /** The Photo | Video | Shader host of {@link #mLiveWallpaperPage}; null while there is none. */
+    @Nullable private com.termux.app.chrome.wallpaper.WallpaperLiveHost mLiveWallpaperHost;
+    /**
+     * The video picker's framing step, launched by the activity under a fixed key: its answer
+     * reaches the picker up when it returns, or one opened again for it, even when the host that
+     * launched it was let go or the activity was rebuilt meanwhile.
+     */
+    @Nullable private ActivityResultLauncher<com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request>
+        mWallpaperVideoFramingLauncher;
+    private final com.termux.app.chrome.wallpaper.VideoFramingTrip mVideoFramingTrip =
+        new com.termux.app.chrome.wallpaper.VideoFramingTrip();
     /** The help screen, launched for its result: what the reader asked the launcher to do. */
     @Nullable private ActivityResultLauncher<android.content.Intent> mHelpScreenLauncher;
     /** The page the reader was on when they asked, so closing the overlay lands them back on it. */
@@ -2612,6 +2623,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPendingPaneLayoutState = savedInstanceState.getBundle(ARG_PANE_LAYOUT);
             mPendingWallState = savedInstanceState;
             mAppearanceHandover.take(savedInstanceState);
+            mVideoFramingTrip.restore(savedInstanceState);
         } else {
             // No instance state while the process lives on: the layout the last activity left.
             mPendingPaneLayoutState = sProcessPaneLayout;
@@ -3458,6 +3470,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         reopenAppearanceAfterRelaunch();
+        reopenFramedVideoAfterRelaunch();
         View nudgeContent = findViewById(android.R.id.content);
         if (nudgeContent != null && com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))
             nudgeContent.post(this::showGlassResetNudgeIfDue);
@@ -12813,6 +12826,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAppearance.onHostDestroyed();
         mEditModePicker.release();
         mLiveWallpaperPage = null;
+        mLiveWallpaperHost = null;
         rememberProcessPaneLayout();
         mArrangementAutosaveHandler.removeCallbacks(mArrangementAutosave);
         // First: what follows (the keyboard's teardown among it) must not book passes or holds
@@ -12935,6 +12949,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxService != null) sProcessPaneLayout = paneLayout;
         if (mPaneWallController != null) mPaneWallController.onSaveInstanceState(savedInstanceState);
         saveAppearanceRelaunch(savedInstanceState);
+        mVideoFramingTrip.save(savedInstanceState);
     }
 
     /**
@@ -12945,6 +12960,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void saveAppearanceRelaunch(@NonNull Bundle out) {
         mAppearanceHandover.save(mAppearance.carry(), mAppearanceFromSettings, out);
+    }
+
+    /**
+     * A framed video's answer that came in with no picker, and the activity rebuilt before the
+     * picker it opened was built, is carried here: the picker opens again on Video once, and
+     * takes it as it is built.
+     */
+    private void reopenFramedVideoAfterRelaunch() {
+        if (!com.termux.app.chrome.wallpaper.VideoFramingTrip.reopenOnRestore(
+                mVideoFramingTrip.hasWaiting(), mAppearanceHandover.pending() != null,
+                mEditModePicker.isShown() || mAppearance.isOpen())) return;
+        View root = findViewById(R.id.activity_termux_root_view);
+        Runnable open = () -> {
+            if (isFinishing() || isDestroyed() || !mVideoFramingTrip.hasWaiting()) return;
+            reopenPickerForFramedVideo();
+        };
+        if (root != null) root.post(open);
+        else open.run();
     }
 
     /**
@@ -23198,6 +23231,76 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Contract(),
             this::handleWallpaperFramingResult
         );
+        mWallpaperVideoFramingLauncher = registerForActivityResult(
+            new com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Contract(),
+            this::handleVideoFramingResult
+        );
+    }
+
+    /** The video picker's Choose video: the picked video's framing step, its answer kept by the activity. */
+    private boolean launchVideoFraming(@NonNull Uri video,
+            @NonNull com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request request) {
+        if (mWallpaperVideoFramingLauncher == null) return false;
+        try {
+            mWallpaperVideoFramingLauncher.launch(request);
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Opening the video framing step failed", e);
+            return false;
+        }
+        mVideoFramingTrip.launched(video, mEditMode.isOpen());
+        return true;
+    }
+
+    /**
+     * The video's framing step ended: the picker up now takes it; with none up (let go while the
+     * launcher was behind the step, or the activity rebuilt) the picker opens again on Video and
+     * takes it as it is built ({@link #takeWaitingFramedVideo}).
+     */
+    private void handleVideoFramingResult(@Nullable Integer resultCode) {
+        com.termux.app.chrome.wallpaper.WallpaperLiveHost host = mLiveWallpaperHost;
+        boolean hostUp = host != null && !host.isReleased();
+        switch (mVideoFramingTrip.onResult(resultCode, hostUp)) {
+            case DELIVER:
+                takeWaitingFramedVideo(host);
+                return;
+            case REOPEN:
+                if (isFinishing() || isDestroyed()) {
+                    mVideoFramingTrip.takeWaiting();
+                    discardPendingVideoFraming();
+                    return;
+                }
+                // Rebuilt with the Appearance surface handed on: its reopen builds the picker,
+                // which takes the answer.
+                if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) return;
+                // Posted by the opener: results arrive while the activity is still coming back.
+                reopenPickerForFramedVideo();
+                return;
+            default:
+                discardPendingVideoFraming();
+        }
+    }
+
+    /** Opens the picker for a waiting framed video, through the door the step was entered by. */
+    private void reopenPickerForFramedVideo() {
+        mWallpaperDoorFromEditMode = mVideoFramingTrip.waitingFromEditMode();
+        resumeWallpaper(null);
+    }
+
+    /** The next Terl picker opens over edit mode's Wallpaper card though edit mode is closed now. */
+    private boolean mWallpaperDoorFromEditMode;
+
+    /** Hands a framing answer still waiting to {@code host}, the picker up or just built. */
+    private void takeWaitingFramedVideo(@Nullable com.termux.app.chrome.wallpaper.WallpaperLiveHost host) {
+        com.termux.app.chrome.wallpaper.VideoFramingTrip.Answer answer = mVideoFramingTrip.takeWaiting();
+        if (answer == null) return;
+        if (host == null || !host.takeFramedVideo(answer.video, answer.resultCode))
+            discardPendingVideoFraming();
+    }
+
+    private void discardPendingVideoFraming() {
+        final Context app = getApplicationContext();
+        new Thread(() -> com.termux.app.chrome.scene.VideoFramingStore.discardPending(app),
+            "WallpaperVideoFramingDiscard").start();
     }
 
     /**
@@ -24361,18 +24464,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // terl-back: EDIT_MODE
-        // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay.
+        // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay. The
+        // wallpaper picker a door opened alone (no edit mode under it) is held here too.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return mEditMode.onBack();
+                if (mEditMode.isOpen()) return mEditMode.onBack();
+                return mEditModePicker.onBack();
             }
             @Override public boolean isOpen() {
-                return mEditMode.isOpen();
+                return mEditMode.isOpen() || mEditModePicker.isShown();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                // The picker's Photo… is out: edit mode and its picker wait for the photo.
+                // A photo, a video or a shader's picture is out at a pick or framing step: edit
+                // mode and its picker wait for the answer.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
-                    && mWallpaperPhotoReturn != null && mEditModePicker.page() != null) return;
+                    && com.termux.app.editmode.EditModeWallpaperPicker.staysThroughStop(
+                        mEditModePicker.page() != null, mWallpaperPhotoReturn != null,
+                        mVideoFramingTrip.isOut(), mEditModePicker.awaitingResult())) return;
                 // The look moved (a new wallpaper's colours): edit mode is built again in it,
                 // on the same card and session, so the picker's Done still lands on the card.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
@@ -24383,6 +24491,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return;
                 }
                 mEditMode.leave();
+                // A picker standing alone has no edit mode to take it down.
+                mEditModePicker.close();
             }
             // Edit mode leaves at once, its views with it: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -27706,8 +27816,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Edit mode's Wallpaper card with the picker over it (#8): a Wallpaper door under Terl, or
-     * the picker's Photo… come back ({@code restore}) to a window that lost the picker meanwhile.
+     * The Terl wallpaper picker (#8): over edit mode's Wallpaper card when edit mode is open (its
+     * Change), else alone, so a door from Home's menu, a sheet or launcherctl shows the picker
+     * and no edit-mode card first, and Done or Back lands where the door was used. Also the
+     * picker's Photo… come back ({@code restore}) to a window that lost the picker meanwhile.
      */
     private void openEditModeWallpaper(
             @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
@@ -27716,12 +27828,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !isTerlDesktopOn()) return;
-            mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
-            if (!mEditMode.isOpen()) return;
+            boolean overCard = mEditMode.isOpen() || mWallpaperDoorFromEditMode;
+            mWallpaperDoorFromEditMode = false;
+            if (com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, overCard)
+                    == com.termux.app.editmode.EditModeWallpaperPicker.Stand.OVER_EDIT_MODE) {
+                mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
+            }
             // A photo's return state is the picker's to open on; a fresh door has none.
             if (restore != null) mEditModePicker.close();
             mEditModePickerRestore = restore;
             mEditModePicker.show();
+            // The picker stands in its own layer, which the cursor's count does not watch.
+            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -27851,6 +27969,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
                 liveHost.setPageLeftOfHomeSource(
                     () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
+                liveHost.setVideoFramingDoor(TermuxActivity.this::launchVideoFraming);
                 liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
                     @Override
                     public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
@@ -27882,6 +28001,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
                         liveHost.root());
                 mLiveWallpaperPage = picker;
+                mLiveWallpaperHost = liveHost;
+                // A framed video whose picker was let go meanwhile: this one takes it, on Video.
+                takeWaitingFramedVideo(liveHost);
                 ready.accept(new com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage() {
                     @NonNull @Override public View root() { return shell.root(); }
                     @NonNull @Override public CharSequence title() { return picker.title(); }
@@ -27889,6 +28011,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void onHidden() { picker.onHidden(); }
                     @Override public void release() {
                         if (mLiveWallpaperPage == picker) mLiveWallpaperPage = null;
+                        if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
                         liveHost.release();
                         picker.release();
                     }
@@ -27916,6 +28039,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
                         picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
+                    @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
+                    @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
                 });
             });
         }
@@ -27992,9 +28117,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * both, the picker put down; else the Appearance editor.
      */
     private void openLookFromPicker() {
-        if (isTerlDesktopOn() && mEditMode.isOpen()) {
+        if (isTerlDesktopOn() && (mEditMode.isOpen() || mEditModePicker.isShown())) {
             mEditModePicker.close();
-            mEditMode.openCard(com.termux.app.editmode.EditModeController.Card.GLOBAL);
+            // A picker that stood alone has no edit mode under it: it opens on the Global card.
+            mEditMode.open(com.termux.app.editmode.EditModeController.Card.GLOBAL);
             return;
         }
         mAppearance.open();
@@ -41796,8 +41922,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.tiling.TilingWorkspace workspace = stack.workspace(number);
                 if (workspace == null) continue;
                 for (com.termux.app.tiling.TilingWindow window : workspace.windows())
-                    out.add(new Window(window.id(), paletteWindowTitle(window), number,
+                    out.add(new Window(window.id(), paletteWindowTitle(window, number), number,
                         window.id() == focused));
+            }
+            // The window in front leads, so a capped search lists it first.
+            for (int i = 1; i < out.size(); i++) {
+                if (out.get(i).focused) {
+                    out.add(0, out.remove(i));
+                    break;
+                }
             }
             return out;
         }
@@ -41852,19 +41985,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
     }
 
-    /** A window's name in the palette's jump rows: its own, a shell's title, else its kind's. */
+    /**
+     * A window's name in the palette's jump rows: its own; else its shell's title or its kind's,
+     * with its Workspace so that unnamed windows differ.
+     */
     @NonNull
-    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window) {
+    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window,
+                                      int workspace) {
         String name = window.name();
-        if ((name == null || name.isEmpty()) && window.kind() == com.termux.app.tiling.WindowKind.SHELL
-            && mTilingDesktop != null) name = mTilingDesktop.shellTitle(window.id());
         if (name != null && !name.isEmpty()) return name;
-        switch (window.kind()) {
-            case SHELL: return getString(R.string.palette_window_shell);
-            case DISPLAY: return getString(R.string.palette_window_display);
-            case LINUX_APP: return getString(R.string.palette_window_linux_app);
-            default: return getString(R.string.palette_window_assistant);
+        String title = window.kind() == com.termux.app.tiling.WindowKind.SHELL && mTilingDesktop != null
+            ? mTilingDesktop.shellTitle(window.id()) : null;
+        if (title == null || title.isEmpty()) {
+            switch (window.kind()) {
+                case SHELL: title = getString(R.string.palette_window_shell); break;
+                case DISPLAY: title = getString(R.string.palette_window_display); break;
+                case LINUX_APP: title = getString(R.string.palette_window_linux_app); break;
+                default: title = getString(R.string.palette_window_assistant);
+            }
         }
+        return getString(R.string.palette_window_in_workspace, title, workspace);
     }
 
     /**
