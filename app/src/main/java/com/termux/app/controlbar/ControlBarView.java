@@ -1190,7 +1190,7 @@ public final class ControlBarView extends View {
         cancelGestures();
         mButtonRows = rows;
         stopTurn();
-        mDockPages = rows.pages();
+        mDockPages = rows.pages(mTyping);
         // A layout that lost the page in front shows its first.
         mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
@@ -1210,6 +1210,10 @@ public final class ControlBarView extends View {
         cancelGestures();
         stopTurn();
         mTyping = typing;
+        // The rows that show change with the state, and with them the pages: the one in front
+        // goes back within range when the other state has fewer.
+        mDockPages = mButtonRows.pages(typing);
+        mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
         place();
         invalidate();
@@ -2762,6 +2766,7 @@ public final class ControlBarView extends View {
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
+        mStripStart = 0f;
         mStripBandFrom = 0f;
         mStripBandTo = 0f;
         mStripRail = false;
@@ -3736,12 +3741,13 @@ public final class ControlBarView extends View {
             // A tool's cell there is the tool's, with its gestures, in either placement.
             // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it
             // but on a tool, which keeps its own gestures.
+            // A swipe still settling is caught where it is, as the deck's is, before the press is
+            // tested: a tool of a turning row rejoins the cells only once the settle is placed.
+            if (mTurning) settleNow();
             mDownOnTurning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
             mDownOnButtons = mDownOnTurning || onButtonRows(y) && (hit(mButtonCells, x, y) >= 0
                 || (placement() != DockPlacement.Case.CHANGED && hit(mToolCells, x, y) < 0));
             if (mDownOnButtons) {
-                // A swipe still settling is caught where it is, as the deck's is.
-                if (mTurning) settleNow();
                 mDownX = x;
                 mDownY = y;
                 mDownTime = event.getEventTime();
@@ -4386,6 +4392,8 @@ public final class ControlBarView extends View {
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
         stopPageAnimation();
+        // A turn's settle or dots fade ends with the view: nothing runs on a detached one.
+        stopTurn();
         mPagePos = mAppPage;
         mPressIndex = -1;
         mPressScale = 1f;
