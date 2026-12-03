@@ -462,6 +462,7 @@ public final class EditModeController {
     private boolean mHomeCardOn;
     @Nullable private TextView mHomeChip;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
+    @NonNull private final List<Chip> mNumeralsChips = new ArrayList<>();
     @Nullable private TextView mWallpaperChip;
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
     @Nullable private android.widget.Switch mDriftSwitch;
@@ -787,6 +788,7 @@ public final class EditModeController {
         mToolRows.clear();
         mHomeChip = null;
         mAzChips.clear();
+        mNumeralsChips.clear();
         mWallpaperChip = null;
         mThemeChips.clear();
         mDriftSwitch = null;
@@ -1558,8 +1560,8 @@ public final class EditModeController {
 
     /**
      * The Home card, as the prototype's: Columns and Rows (steppers, 3 to 12), Labels, Icon size, Monochrome
-     * icons, the page dots and where the A–Z letters stand. Home's other settings (folders, label
-     * size and shadow, two-line labels, numerals, icon packs) are in Settings › Home.
+     * icons, Widget numerals (Sans or Mono) and where the A–Z letters stand. Home's other settings
+     * (folders, label size and shadow, two-line labels, icon packs) are in Settings › Home.
      */
     private View buildHomeCard(@NonNull Context context) {
         ScrollView scroll = scrollPanel(context);
@@ -1628,6 +1630,20 @@ public final class EditModeController {
                     on ? EditSession.ON : EditSession.OFF);
                 refresh();
             });
+        }
+
+        // Widget numerals: the label over Sans and Mono, after the icon and label rows.
+        LinearLayout numerals = segmentRow(context, card, R.string.edit_mode_numerals);
+        String[] faces = {EditSession.Home.NUMERALS_SANS, EditSession.Home.NUMERALS_MONO};
+        int[] faceNames = {R.string.edit_mode_numerals_sans, R.string.edit_mode_numerals_mono};
+        for (int i = 0; i < faces.length; i++) {
+            String face = faces[i];
+            mNumeralsChips.add(new Chip(face, addChip(context, numerals,
+                context.getString(faceNames[i]), view -> {
+                    if (mSession == null) return;
+                    mSession.setNumerals(face);
+                    refresh();
+                })));
         }
 
         // Four places: the label over its segments, so they read whole at a large font scale.
@@ -1746,6 +1762,7 @@ public final class EditModeController {
         mRowStepper = null;
         mHomeKeyedChips.clear();
         mAzChips.clear();
+        mNumeralsChips.clear();
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) old.getLayoutParams();
@@ -1776,6 +1793,7 @@ public final class EditModeController {
             Math.min(EditSession.Home.MAX_COLUMNS, Math.max(columns, home.maxColumns())), accent);
         showStepper(mRowStepper, rows, EditSession.Home.MIN_ROWS,
             Math.min(EditSession.Home.MAX_ROWS, Math.max(rows, home.maxRows())), accent);
+        for (Chip chip : mNumeralsChips) showChip(chip.view, chip.value.equals(home.numerals()), accent);
         for (Chip chip : mAzChips) showChip(chip.view, chip.value.equals(home.azEdge()), accent);
     }
 

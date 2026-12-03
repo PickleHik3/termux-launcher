@@ -17537,6 +17537,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeSettings();
             }
 
+            @NonNull @Override public String numerals() {
+                return mPreferences == null ? NUMERALS_SANS
+                    : mPreferences.getAppLauncherBuiltinWidgetStyle();
+            }
+
+            @Override public void setNumerals(@NonNull String face) {
+                if (mPreferences == null) return;
+                mPreferences.setAppLauncherBuiltinWidgetStyle(face);
+                // The restyle Settings' row runs: the built-in widgets and clock redress.
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
+            }
+
             // Terl's own edge (home.az_edge): off by default, whatever v1's layout stores.
             @NonNull @Override public String azEdge() {
                 if (mPreferences == null) return AZ_OFF;

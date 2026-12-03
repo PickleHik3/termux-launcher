@@ -85,6 +85,9 @@ public final class EditSession {
         String LABEL_SMALL = "small";
         String LABEL_DEFAULT = "default";
         String LABEL_LARGE = "large";
+        /** {@link #numerals}: the face of the numbers on Home's clock and widgets, as Settings stores it. */
+        String NUMERALS_SANS = "sans";
+        String NUMERALS_MONO = "mono";
 
         /** Whether the launcher has a Home (it has none under Use Terl as Terminal). */
         boolean available();
@@ -145,6 +148,13 @@ public final class EditSession {
         String labels();
 
         void setLabels(@NonNull String size);
+
+        /** The numerals' face: {@link #NUMERALS_SANS} or {@link #NUMERALS_MONO}. */
+        @NonNull
+        String numerals();
+
+        /** Writes the face and has the clock and widgets redress at once. */
+        void setNumerals(@NonNull String face);
 
         /** Where the A&#8211;Z letters stand: {@link #AZ_OFF}, {@link #AZ_LEFT}, {@link #AZ_RIGHT} or {@link #AZ_BOTTOM}. */
         @NonNull
@@ -393,7 +403,7 @@ public final class EditSession {
     public static final class Setting {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
-            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
+            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL,
             BAR_STYLE, BAR_READINGS }
 
@@ -443,6 +453,7 @@ public final class EditSession {
             return kind == Kind.COLUMNS || kind == Kind.LANDSCAPE_COLUMNS;
         }
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
+        static final Setting NUMERALS = new Setting(Kind.NUMERALS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
         static final Setting BAR_READING = new Setting(Kind.BAR_READING, null, null);
         static final Setting BAR_RAIL = new Setting(Kind.BAR_RAIL, null, null);
@@ -569,6 +580,7 @@ public final class EditSession {
                     case LANDSCAPE_COLUMNS: return LANDSCAPE_COLUMNS;
                     case LANDSCAPE_ROWS: return LANDSCAPE_ROWS;
                     case LABELS: return LABELS;
+                    case NUMERALS: return NUMERALS;
                     case AZ_EDGE: return AZ_EDGE;
                     case BAR_READING: return BAR_READING;
                     case BAR_RAIL: return BAR_RAIL;
@@ -773,6 +785,13 @@ public final class EditSession {
         if (!editable(Setting.LABELS)) return;
         reconcile();
         oneStep(Setting.LABELS, size);
+    }
+
+    /** Sets the numerals' face on Home's clock and widgets ({@link Home#NUMERALS_SANS} or mono), as one step. */
+    public void setNumerals(@NonNull String face) {
+        if (!editable(Setting.NUMERALS)) return;
+        reconcile();
+        oneStep(Setting.NUMERALS, face);
     }
 
     /** Moves Home's A&#8211;Z letters ({@link Home#AZ_OFF}, left, right or bottom), as one step. */
@@ -1162,6 +1181,7 @@ public final class EditSession {
             case LANDSCAPE_COLUMNS:
             case LANDSCAPE_ROWS:
             case LABELS:
+            case NUMERALS:
             case AZ_EDGE: return mHome != null && mHome.available();
             case BAR_READING:
             case BAR_RAIL:
@@ -1206,6 +1226,7 @@ public final class EditSession {
             case LANDSCAPE_COLUMNS: return mHome == null ? null : mHome.landscapeColumns();
             case LANDSCAPE_ROWS: return mHome == null ? null : mHome.landscapeRows();
             case LABELS: return mHome == null ? null : mHome.labels();
+            case NUMERALS: return mHome == null ? null : mHome.numerals();
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
             case BAR_READING: return mBar == null ? null : (mBar.reading() ? 1 : 0);
             case BAR_RAIL: return mBar == null ? null : mBar.railSide();
@@ -1252,6 +1273,7 @@ public final class EditSession {
             case LANDSCAPE_COLUMNS: if (mHome != null) mHome.setLandscapeColumns((Integer) value); break;
             case LANDSCAPE_ROWS: if (mHome != null) mHome.setLandscapeRows((Integer) value); break;
             case LABELS: if (mHome != null) mHome.setLabels((String) value); break;
+            case NUMERALS: if (mHome != null) mHome.setNumerals((String) value); break;
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
             case BAR_READING: if (mBar != null) mBar.setReading((Integer) value != 0); break;
             case BAR_RAIL: if (mBar != null) mBar.setRailSide((String) value); break;

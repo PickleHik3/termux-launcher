@@ -567,7 +567,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, Arrays.asList("sans", "mono"),
         Arrays.asList("sans", "mono"), TERMUX_APP.DEFAULT_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, false,
         SettingRefresh.RESTYLE).described("Widget numerals",
-        "Whether Home's clock and widgets draw their numbers plain or evenly spaced.")
+        "Whether Home's clock and widgets draw their numbers in a sans or a monospaced face.")
         .saidAs("change the clock's font", "use monospaced numbers on the widgets");
 
     /** App icons drawn in grey. */
