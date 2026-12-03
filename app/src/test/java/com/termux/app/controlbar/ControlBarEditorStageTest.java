@@ -346,6 +346,21 @@ public class ControlBarEditorStageTest {
     }
 
     @Test
+    public void aToolsGlyphIsTheOneTheDockDraws() {
+        int drawn = 0;
+        for (ControlBarTool tool : ControlBarTool.values()) {
+            DockAct act = DockAct.action(ControlBarToolOrder.id(tool));
+            if (DockButtonLook.toolOf(act) != tool || ControlBarView.toolGlyphRes(tool) == 0) continue;
+            assertNotNull(tool.name(), ControlBar.toolGlyph(activity, act));
+            drawn++;
+        }
+        assertTrue(drawn >= 2);
+        // The Text field borrows the keyboard's glyph; a key has none.
+        assertNotNull(ControlBar.toolGlyph(activity, DockAct.textField()));
+        assertNull(ControlBar.toolGlyph(activity, DockAct.key("esc")));
+    }
+
+    @Test
     public void theRailAnswersEmpty() {
         front(Place.home(0), homeWithKeys());
         view.setForm(ControlBarForm.RAIL);

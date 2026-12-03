@@ -1305,6 +1305,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mEditorStage;
     }
 
+    /**
+     * The glyph the Dock draws for {@code act} when it runs one of the bar's tools (Search,
+     * Navigation, the Text field's keyboard...), or null for any other act. A fresh drawable each
+     * call for the caller to keep (a chip's icon): it draws it into its own rectangle with
+     * {@code setBounds} and tints it with {@code setTint}, as the Dock tints it with its ink.
+     */
+    @Nullable
+    public static Drawable toolGlyph(@NonNull Context context, @NonNull DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        int glyph = tool == null ? 0 : ControlBarView.toolGlyphRes(tool);
+        if (glyph == 0) return null;
+        Drawable drawable = androidx.core.content.ContextCompat.getDrawable(context, glyph);
+        return drawable == null ? null : drawable.mutate();
+    }
+
     /** The layout kind of the window in front ({@link DockButtonRows#kindOf}). */
     @NonNull
     public DockLayoutKind frontLayoutKind() {

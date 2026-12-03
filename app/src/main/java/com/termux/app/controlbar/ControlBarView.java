@@ -774,16 +774,11 @@ public final class ControlBarView extends View {
         mKit.fontScale = getResources().getConfiguration().fontScale;
         mKit.text.setTypeface(mKit.labelFace);
         mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
-        mToolIcons.put(ControlBarTool.DRAWER, icon(R.drawable.ic_ms_apps));
-        mToolIcons.put(ControlBarTool.KEYBOARD, icon(R.drawable.ic_ms_keyboard));
-        mToolIcons.put(ControlBarTool.SPLIT, icon(R.drawable.ic_ms_splitscreen));
-        mToolIcons.put(ControlBarTool.NEW_TERMINAL, icon(R.drawable.ic_assistant_add));
-        mToolIcons.put(ControlBarTool.WINDOW_MENU, icon(R.drawable.ic_ms_more_horiz));
+        for (ControlBarTool tool : ControlBarTool.values()) {
+            int glyph = toolGlyphRes(tool);
+            if (glyph != 0) mToolIcons.put(tool, icon(glyph));
+        }
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
-        mToolIcons.put(ControlBarTool.MOUSE_MODE, icon(R.drawable.ic_ms_mouse));
-        // Placeholder until the four-arrow navigation glyph is drawn.
-        mToolIcons.put(ControlBarTool.NAVIGATION, icon(R.drawable.ic_ms_open_with));
-        mToolIcons.put(ControlBarTool.SEARCH, icon(R.drawable.ic_ms_search));
         mKindIcons.put(WindowKind.SHELL, icon(R.drawable.ic_ms_terminal));
         mKindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
         mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
@@ -869,6 +864,23 @@ public final class ControlBarView extends View {
         });
         // An app carried out of the drawer is Home's; the bar passes its points on (DeckDragRelay).
         setOnDragListener(new DeckDragRelay());
+    }
+
+    /** The glyph each tool is drawn with, 0 for a tool drawn without one (the pinned apps). */
+    @DrawableRes
+    static int toolGlyphRes(@NonNull ControlBarTool tool) {
+        switch (tool) {
+            case DRAWER: return R.drawable.ic_ms_apps;
+            case KEYBOARD: return R.drawable.ic_ms_keyboard;
+            case SPLIT: return R.drawable.ic_ms_splitscreen;
+            case NEW_TERMINAL: return R.drawable.ic_assistant_add;
+            case WINDOW_MENU: return R.drawable.ic_ms_more_horiz;
+            case MOUSE_MODE: return R.drawable.ic_ms_mouse;
+            // Placeholder until the four-arrow navigation glyph is drawn.
+            case NAVIGATION: return R.drawable.ic_ms_open_with;
+            case SEARCH: return R.drawable.ic_ms_search;
+            default: return 0;
+        }
     }
 
     @Nullable
