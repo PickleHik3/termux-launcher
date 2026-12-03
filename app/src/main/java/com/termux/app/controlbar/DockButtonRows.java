@@ -51,7 +51,8 @@ public final class DockButtonRows {
     private final float mRowDp;
     private final int mCells;
     /** How many pages the layout's turning rows go through ({@link DockPages#pageCount}). */
-    private final int mPages;
+    private final int mPagesDown;
+    private final int mPagesTyping;
     /** How the layout is placed with the keyboard down and while typing ({@link DockPlacement}). */
     @NonNull private final DockPlacement.Case mCaseDown;
     @NonNull private final DockPlacement.Case mCaseTyping;
@@ -68,7 +69,8 @@ public final class DockButtonRows {
         mBelowTyping = new ArrayList<>();
         mRowDp = layout == null ? DockLayout.DEFAULT_ROW_HEIGHT_DP : layout.rowHeightDp();
         mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
-        mPages = DockPages.pageCount(layout);
+        mPagesDown = DockPages.pageCount(layout, false);
+        mPagesTyping = DockPages.pageCount(layout, true);
         mCaseDown = DockPlacement.caseOf(layout, shipped, false);
         mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
         if (layout == null) return;
@@ -262,7 +264,12 @@ public final class DockButtonRows {
 
     /** How many pages the layout's turning rows go through; 1 for none. A row's height is the same on each. */
     public int pages() {
-        return mPages;
+        return Math.max(mPagesDown, mPagesTyping);
+    }
+
+    /** How many pages the turning rows that show in the keyboard state {@code typing} go through; 1 for none. */
+    public int pages(boolean typing) {
+        return typing ? mPagesTyping : mPagesDown;
     }
 
     /** How many cells a row has across. */
@@ -296,7 +303,7 @@ public final class DockButtonRows {
         // The rows each state draws, not the layout: the same layout over another derived one may
         // draw other rows.
         DockButtonRows that = (DockButtonRows) other;
-        return mRowDp == that.mRowDp && mCells == that.mCells && mPages == that.mPages && mAboveDown.equals(that.mAboveDown)
+        return mRowDp == that.mRowDp && mCells == that.mCells && mPagesDown == that.mPagesDown && mPagesTyping == that.mPagesTyping && mAboveDown.equals(that.mAboveDown)
             && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
             && mBelowTyping.equals(that.mBelowTyping) && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)

@@ -38,6 +38,19 @@ final class DockPages {
         return pages;
     }
 
+    /**
+     * How many pages the turning rows that show in the keyboard state {@code typing} go through; a
+     * row hidden in that state adds none.
+     */
+    static int pageCount(@Nullable DockLayout layout, boolean typing) {
+        if (layout == null) return 1;
+        int pages = 1;
+        for (DockRow row : layout.rows()) {
+            if (turns(row) && row.shows(typing)) pages = Math.max(pages, row.pages().size());
+        }
+        return pages;
+    }
+
     /** Whether a sideways swipe turns pages: more than one page and a turning row among {@code shown}. */
     static boolean swipes(@NonNull List<DockRow> shown, int pages) {
         if (pages <= 1) return false;

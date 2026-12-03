@@ -65,6 +65,7 @@ public class ControlBarPagesTest {
     private final ExtraKeyModifiers modifiers = new ExtraKeyModifiers();
     private final List<String> sent = new ArrayList<>();
     private long at;
+    private int searches;
     /** The pins the host gives the bar. */
     private final List<ControlBarView.PinnedApp> pins = new ArrayList<>();
 
@@ -252,6 +253,72 @@ public class ControlBarPagesTest {
     }
 
     @Test
+    public void hiddenRowsDoNotAddPages() {
+        DockRow down = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.singletonList(key("tab", 0)))
+            .withPage(1, Collections.singletonList(key("f1", 0))).withPage(2, Collections.singletonList(key("f2", 0)));
+        DockRow typing = DockRow.of(DockRow.Show.TYPING, false, Collections.singletonList(key("home", 0)));
+        show(Arrays.asList(down, typing));
+        assertEquals(3, view.dockPages());
+        swipe(cellOf("tab").centerX(), cellOf("tab").centerY(), -250f, 120L);
+        assertEquals(1, view.dockPage());
+        bar.setTyping(true);
+        lay();
+        assertEquals(1, view.dockPages());
+        assertEquals(0, view.dockPage());
+        assertEquals(-1, actionId(R.string.dock_next_page));
+        assertEquals(-1, actionId(R.string.dock_previous_page));
+        RectF home = cellOf("home");
+        assertNotNull(home);
+        event(MotionEvent.ACTION_DOWN, home.centerX(), home.centerY(), 0);
+        event(MotionEvent.ACTION_MOVE, home.centerX() - 200f, home.centerY(), 40);
+        assertFalse(view.dockTurning());
+        event(MotionEvent.ACTION_UP, home.centerX() - 200f, home.centerY(), 80);
+        assertEquals(0, view.dockPage());
+        bar.setTyping(false);
+        lay();
+        assertEquals(3, view.dockPages());
+        assertTrue(actionId(R.string.dock_next_page) != -1);
+    }
+
+    @Test
+    public void aSettleInFlightDoesNotRunAfterTheViewDetaches() {
+        show(Arrays.asList(stays(), turning(2)));
+        RectF tab = cellOf("tab");
+        event(MotionEvent.ACTION_DOWN, tab.centerX(), tab.centerY(), 0);
+        event(MotionEvent.ACTION_MOVE, tab.centerX() - 100f, tab.centerY(), 40);
+        event(MotionEvent.ACTION_MOVE, tab.centerX() - 250f, tab.centerY(), 80);
+        event(MotionEvent.ACTION_UP, tab.centerX() - 250f, tab.centerY(), 120);
+        view.onDetachedFromWindow();
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        // The listener never heard the turn: the bar's kept page is still the first.
+        assertEquals(0, bar.dockPage(DockLayoutKind.HOME));
+        assertEquals(0, view.dockPage());
+        assertFalse(view.dockTurning());
+    }
+
+    @Test
+    public void aPressThatCatchesASettlingTurnHitsTheToolOnThePageThatArrived() {
+        DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("tab", 0)))
+            .withPage(1, Collections.singletonList(DockItem.button(
+                DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0, 1, DockItem.NO_PILL)));
+        show(Arrays.asList(stays(), tools));
+        RectF tab = cellOf("tab");
+        event(MotionEvent.ACTION_DOWN, tab.centerX(), tab.centerY(), 0);
+        event(MotionEvent.ACTION_MOVE, tab.centerX() - 100f, tab.centerY(), 40);
+        event(MotionEvent.ACTION_MOVE, tab.centerX() - 250f, tab.centerY(), 80);
+        event(MotionEvent.ACTION_UP, tab.centerX() - 250f, tab.centerY(), 120);
+        // The settle has not run: the press lands in it, where the Search tool will stand.
+        assertTrue(view.dockTurning());
+        long t = SystemClock.uptimeMillis();
+        float y = tab.centerY() + view.contentTopPx();
+        view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, tab.centerX(), y, 0));
+        view.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, tab.centerX(), y, 0));
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        assertEquals(1, view.dockPage());
+        assertEquals(1, searches);
+    }
+
+    @Test
     public void anArmedCtrlSurvivesAPageTurn() {
         show(Arrays.asList(stays(), turning(2)));
         tapAt(cellOf("ctrl"));
@@ -294,7 +361,7 @@ public class ControlBarPagesTest {
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return pins; }
         @Override public void openPinnedApp(int index) { }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
-        @Override public void openSearch() { }
+        @Override public void openSearch() { searches++; }
         @Override public void openDrawer() { }
         @Override public void openOverview() { }
         @Override public boolean drawerToolShown() { return false; }

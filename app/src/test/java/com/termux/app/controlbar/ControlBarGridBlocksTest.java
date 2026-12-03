@@ -332,6 +332,27 @@ public class ControlBarGridBlocksTest {
         assertEquals(pips[0], pips[1]);
     }
 
+    @Test public void theStripKeepsNothingOfARemovedCapsule() {
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
+        DockRow place = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PLACE, 0, 4), key("esc", 9));
+        DockRow marks = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.MARKS, 0, 10));
+        // The capsule in the second row, the marks row first, then the capsule's row gone.
+        show(Arrays.asList(marks, place), terminal, front);
+        assertFalse(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
+        show(Collections.singletonList(marks), terminal, front);
+        assertTrue(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
+        RectF pip = view.zoneBounds(ControlBarRows.Zone.MARKS);
+        assertFalse(pip.isEmpty());
+        // The marks row is the only row: the strip stands in it, not where the capsule was.
+        float rowBottom = view.contentTopPx() + 8f + 44f;
+        assertTrue("pip " + pip, pip.bottom <= rowBottom + 0.5f);
+        // With no marks block at all, nothing of the strip is left to touch.
+        show(Collections.singletonList(row(DockRow.Show.ALWAYS, key("esc", 0))), terminal, front);
+        assertTrue(view.zoneBounds(ControlBarRows.Zone.MARKS).isEmpty());
+    }
+
     @Test public void layoutChangeCancelsToolAndPinGestures() {
         DockLayout shipped = DockLayoutDefaults.home(true, false, false);
         // A row swap under a finger on a tool: Search at cell 1, then Navigation there.
