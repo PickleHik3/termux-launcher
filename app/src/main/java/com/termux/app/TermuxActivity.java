@@ -3841,6 +3841,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void maybeOfferExtraKeysDefaultRow() {
         if (mExtraKeysDefaultOfferShowing || mPreferences == null) return;
+        if (!ExtraKeysDefaultOffer.isInPlay(isTerlDesktopOn())) return;
         if (setupWizardComesFirst()) return;
         if (isFinishing() || isDestroyed()) return;
         // Cheapest check first: once answered, nothing else is read on any later resume.
