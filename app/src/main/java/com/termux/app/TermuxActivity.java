@@ -1876,7 +1876,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static volatile boolean sPendingAppDrawerReloadOnNextResume = false;
 
     private static final int SUGGESTION_BAR_MIN_BUTTON_DP = 56;
-    private static final int SUGGESTION_BAR_MAX_INPUT_CHARS = 10;
     private static final long EMPTY_SESSION_RECOVERY_DEBOUNCE_MS = 1500L;
     private static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
@@ -2015,6 +2014,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mInAppKeyboard != null && mInAppKeyboard.isVisible() || mLastDispatchedImeBottomPx > 0;
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
+        @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
         @Override public void showPhoneKeyboard(@NonNull View view) {
             onSystemImeRequested();
             KeyboardUtils.showSoftKeyboard(TermuxActivity.this, view);
@@ -14225,6 +14225,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public boolean shouldProcessSuggestionBarKeyEvent(int keyCode) {
+        com.termux.app.controlbar.TerlPrefixSearch terl = terlPrefixSearch();
+        if (terl != null) {
+            return (keyCode == android.view.KeyEvent.KEYCODE_DEL
+                || keyCode == android.view.KeyEvent.KEYCODE_ENTER) && terl.listeningKey();
+        }
         if (!isSuggestionBarEnabled() || mSuggestionBarView == null) {
             return false;
         }
@@ -14236,6 +14241,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Consumes navigation only while a literal app-search command is visible in the normal buffer. */
     private boolean handleTerminalAppSearchKey(int keyCode) {
+        com.termux.app.controlbar.TerlPrefixSearch terl = terlPrefixSearch();
+        if (terl != null) return terl.onKeyDown(keyCode);
         if (mTerminalView == null || mSuggestionBarView == null) return false;
         boolean literalMode = mSuggestionBarExplicitSearchActive
             && mTerminalView.isCurrentInputAppSearchMode();
@@ -14265,6 +14272,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public boolean shouldProcessSuggestionBarCodePoint(int codePoint, boolean ctrlDown) {
+        com.termux.app.controlbar.TerlPrefixSearch terl = terlPrefixSearch();
+        if (terl != null) return !ctrlDown && terl.listening(codePoint);
         if (ctrlDown || !isSuggestionBarEnabled() || mSuggestionBarView == null) {
             return false;
         }
@@ -36436,6 +36445,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * drop a pending refresh and leave the coalescing flag stuck.
      */
     void noteShellActivity(@Nullable TerminalSession session) {
+        // The terminal's app search reads its word again once the shell's echo has landed.
+        if (mTerlPrefixSearch != null) mTerlPrefixSearch.onScreenChanged();
         if (session == null || !isSplitPanesEnabled()) return;
         int pid = session.getPid();
         if (pid <= 0) return;
@@ -40908,7 +40919,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * going to a window that is already open is not a launch, as v1 has no such step.
      */
     private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-        if (mTilingDesktop == null) return;
+        openOnDesktopLaunched(entry);
+    }
+
+    /** As {@link #openOnDesktop}; true when an app started (and was counted). */
+    private boolean openOnDesktopLaunched(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+        if (mTilingDesktop == null) return false;
         com.termux.app.launcher.AppOpen.Target target =
             com.termux.app.launcher.AppOpen.targetOf(entry.appRef);
         com.termux.app.launcher.AppOpen.Action tap =
@@ -40935,6 +40951,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
         }
         if (launched) recordControlBarLaunch(entry);
+        return launched;
     }
 
     /**
@@ -43203,6 +43220,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // A held leader's release may never arrive while another window has the keys.
         if (!hasFocus && mTerlHintCard != null) mTerlHintCard.reset();
+        // The typed app search is over when the keys go elsewhere: the bar shows its tools again.
+        if (!hasFocus && mTerlPrefixSearch != null) mTerlPrefixSearch.leave();
         if (!hasFocus || mIsInvalidState || !mIsVisible) {
             return;
         }
@@ -43219,6 +43238,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void reloadSuggestionBar(char inputChar) {
+        com.termux.app.controlbar.TerlPrefixSearch terl = terlPrefixSearch();
+        if (terl != null) {
+            terl.onChar(inputChar);
+            return;
+        }
         if (!isSuggestionBarEnabled() || mSuggestionBarView == null || mTerminalView == null) {
             return;
         }
@@ -43245,6 +43269,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void reloadSuggestionBar(boolean delete, boolean enter) {
+        com.termux.app.controlbar.TerlPrefixSearch terl = terlPrefixSearch();
+        if (terl != null) {
+            terl.onKey(delete, enter);
+            return;
+        }
         if (!isSuggestionBarEnabled() || mSuggestionBarView == null || mTerminalView == null) {
             return;
         }
@@ -43272,39 +43301,118 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private String normalizeSuggestionBarInput(String rawInput) {
-        if (rawInput == null) {
-            return "";
-        }
-        String trimmedRaw = rawInput.trim();
-        if (trimmedRaw.isEmpty()) {
-            return "";
-        }
-        if (trimmedRaw.indexOf(' ') >= 0) {
-            return "";
-        }
-        if (containsAppSearchSeparator(trimmedRaw)) {
-            return "";
-        }
-        if (trimmedRaw.length() > SUGGESTION_BAR_MAX_INPUT_CHARS) {
-            return "";
-        }
-        return trimmedRaw;
+        return com.termux.app.controlbar.PrefixSearchModel.normalize(rawInput);
     }
 
-    private boolean containsAppSearchSeparator(String value) {
-        for (int i = 0; i < value.length(); i++) {
-            switch (value.charAt(i)) {
-                case '/':
-                case '.':
-                case '-':
-                case '_':
-                case ':':
-                    return true;
-                default:
-                    break;
+    /** The terminal's app search for the Terl bar; null with Terl off, where v1's row owns it. */
+    @Nullable
+    private com.termux.app.controlbar.TerlPrefixSearch terlPrefixSearch() {
+        if (mTilingDesktop == null || mControlBar == null) {
+            if (mTerlPrefixSearch != null) {
+                mTerlPrefixSearch.leave();
+                mTerlPrefixSearch = null;
             }
+            return null;
         }
-        return false;
+        if (mTerlPrefixSearch == null) {
+            mTerlPrefixSearch = new com.termux.app.controlbar.TerlPrefixSearch(
+                new TerlPrefixSearchHost());
+            mControlBar.setSearchResultTap(mTerlPrefixSearch::onResultTapped);
+            mControlBar.setSearchEnded(mTerlPrefixSearch::leave);
+        }
+        return mTerlPrefixSearch;
+    }
+
+    @Nullable private com.termux.app.controlbar.TerlPrefixSearch mTerlPrefixSearch;
+    @Nullable private java.util.concurrent.ExecutorService mTerlSearchExecutor;
+    private final android.os.Handler mTerlSearchMain =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** What the Terl bar's app search asks of the focused terminal, the catalogue and the bar. */
+    private final class TerlPrefixSearchHost implements com.termux.app.controlbar.TerlPrefixSearch.Host {
+        @Nullable
+        private TerminalView view() {
+            TerminalView view = getTerminalView();
+            if (view != null) view.setSplitChar(getSuggestionBarSplitChar());
+            return view;
+        }
+
+        @Override public boolean barCanShowResults() {
+            return mControlBar != null && mControlBar.canShowSearchResults();
+        }
+
+        @Override public char prefixChar() {
+            return getSuggestionBarSplitChar();
+        }
+
+        @Nullable @Override public String typedAfterPrefix(@Nullable Character pending) {
+            TerminalView view = view();
+            if (view == null) return null;
+            return pending == null ? view.getCurrentInput() : view.getCurrentInput(pending);
+        }
+
+        @Override public boolean prefixOnLine() {
+            TerminalView view = view();
+            return view != null && view.isCurrentInputAppSearchMode();
+        }
+
+        @Override public boolean alternateBuffer() {
+            TerminalView view = getTerminalView();
+            return view != null && view.isAlternateBufferActive();
+        }
+
+        @Override public void clearTypedLine() {
+            TerminalView view = view();
+            if (view != null) view.clearInputLine();
+        }
+
+        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
+            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
+                .getAllApps();
+        }
+
+        @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> rank(
+                @NonNull List<com.termux.app.launcher.model.LauncherAppEntry> catalogue,
+                @NonNull String query) {
+            // v1's tolerance (SuggestionBarView.searchTolerance), so the matches are the ones users had.
+            return com.termux.app.launcher.data.LauncherRankingEngine.filterAndRank(catalogue, query, 70);
+        }
+
+        @Override public void runOffMain(@NonNull Runnable task) {
+            if (mTerlSearchExecutor == null) {
+                java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(
+                    0, 1, 20, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.LinkedBlockingQueue<>());
+                mTerlSearchExecutor = pool;
+            }
+            mTerlSearchExecutor.execute(task);
+        }
+
+        @Override public void runOnMain(@NonNull Runnable task) {
+            mTerlSearchMain.post(task);
+        }
+
+        @Override public boolean launch(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
+            return openOnDesktopLaunched(entry);
+        }
+
+        @Override public int capacity() {
+            return mControlBar == null ? 0 : mControlBar.searchCapacity();
+        }
+
+        @Override public int showResults(@NonNull List<com.termux.app.launcher.model.LauncherAppEntry> results,
+                                         int focus) {
+            if (mControlBar == null) return 0;
+            com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+            List<com.termux.app.controlbar.ControlBarView.PinnedApp> apps = new ArrayList<>();
+            for (com.termux.app.launcher.model.LauncherAppEntry entry : results) {
+                apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
+                    provider.icons().artwork(entry), entry.label != null ? entry.label : "",
+                    entry.appRef.packageName, entry));
+            }
+            return mControlBar.showSearchResults(apps, focus);
+        }
     }
 
     public static void updateTermuxActivityStyling(Context context, boolean recreateActivity) {
