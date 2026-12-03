@@ -39916,7 +39916,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
         // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
-        mTilingDesktop.setKeyboardUp(() -> isInAppKeyboardShown() || isImeVisible());
+        // A floating keyboard lies over the windows and takes no room.
+        mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
+            isInAppKeyboardShown(), isKeyboardFloating(), isImeVisible()));
         mTilingDesktop.setNameAsker((current, named) -> {
             if (isFinishing()) return;
             // The dialog types through the system keyboard: its Hold first.
