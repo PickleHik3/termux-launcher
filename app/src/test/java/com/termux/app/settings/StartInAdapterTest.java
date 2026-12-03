@@ -20,8 +20,10 @@ public class StartInAdapterTest {
 
     private final List<String> writes = new ArrayList<>();
     private String stored = null;
+    private boolean terl = true;
     private final StartInAdapter adapter = new StartInAdapter(new StartInAdapter.Store() {
         @Override public String read() { return stored; }
+        @Override public boolean applies() { return terl; }
         @Override public void write(String value) {
             writes.add(value);
             stored = value;
@@ -62,6 +64,24 @@ public class StartInAdapterTest {
         stored = "workspace";
         assertNull(registry.set(StartInAdapter.ID, SettingsRegistry.DEFAULT).refusal());
         assertEquals("home", registry.get(StartInAdapter.ID));
+    }
+
+    @Test
+    public void aChoiceEqualToTheShownValueIsStillWritten() {
+        assertNull(registry.set(StartInAdapter.ID, "home").refusal());
+        assertEquals(Collections.singletonList("home"), writes);
+    }
+
+    @Test
+    public void refusesAWriteWhileTerlIsOff() {
+        terl = false;
+        SettingsRegistry.Refusal refusal = registry.set(StartInAdapter.ID, "workspace").refusal();
+        assertNotNull(refusal);
+        assertEquals("home.start_in applies with the Terl desktop on", refusal.reason);
+        assertTrue(writes.isEmpty());
+        terl = true;
+        assertNull(registry.set(StartInAdapter.ID, "workspace").refusal());
+        assertEquals(Collections.singletonList("workspace"), writes);
     }
 
     @Test

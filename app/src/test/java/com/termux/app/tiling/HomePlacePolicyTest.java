@@ -52,6 +52,19 @@ public class HomePlacePolicyTest {
     }
 
     @Test
+    public void workspaceHomeAfterOverlayExit() {
+        assertTrue("Start in = Workspace: closing an overlay goes on to Workspace 1",
+            HomePlacePolicy.homeAfterClose(StartIn.WORKSPACE, true));
+        assertFalse("Start in = Home: the page underneath stays",
+            HomePlacePolicy.homeAfterClose(StartIn.HOME, true));
+        assertFalse(HomePlacePolicy.homeAfterClose(null, true));
+        for (StartIn startIn : StartIn.values()) {
+            assertFalse("Terminal only keeps the place underneath",
+                HomePlacePolicy.homeAfterClose(startIn, false));
+        }
+    }
+
+    @Test
     public void noStartInReadsAsHome() {
         assertNull(HomePlacePolicy.coldStart(null, true));
         assertEquals(Place.home(0), HomePlacePolicy.homePress(null, true, -1));

@@ -14,7 +14,10 @@ public final class HomeExitPolicy {
     public enum Step {
         /** A surface holds unsaved changes: it asks, and nothing else moves meanwhile. */
         ASK,
-        /** Close everything open; the wall stays on the page underneath. */
+        /**
+         * Close everything open; the wall stays on the page underneath. Under Terl with Start in =
+         * Workspace the desktop goes on to Workspace 1 ({@code HomePlacePolicy.homeAfterClose}).
+         */
         CLOSE_STAY,
         /** Nothing open, launcher in front: the home page. */
         GO_HOME,
