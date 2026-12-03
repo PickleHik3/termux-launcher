@@ -214,6 +214,7 @@ public final class WallpaperLiveHost {
      * must stay up while the launcher is stopped under it, or the answer finds no one.
      */
     private boolean mAwaitingResult;
+    private boolean mFramedVideoTaken;
     /** The framing step for a shader's photo, and the pick and shader it is framing. */
     @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
     @Nullable private Uri mFramingPhoto;
@@ -404,6 +405,11 @@ public final class WallpaperLiveHost {
     /** Whether a pick or framing step this host launched has not answered yet. */
     public boolean awaitingResult() {
         return mAwaitingResult && !mReleased;
+    }
+
+    /** Whether a framed video was handed to this host: its side is Video, whatever side was carried. */
+    public boolean tookFramedVideo() {
+        return mFramedVideoTaken && !mReleased;
     }
 
     /** Whether this host was let go: a framing answer then goes to the next one. */
@@ -1486,6 +1492,7 @@ public final class WallpaperLiveHost {
      */
     public boolean takeFramedVideo(@NonNull Uri uri, @Nullable Integer resultCode) {
         if (mReleased || mVideo == null) return false;
+        mFramedVideoTaken = true;
         if (mKind != WallpaperMotion.Kind.VIDEO) showKind(WallpaperMotion.Kind.VIDEO);
         if (resultCode != null && resultCode == Activity.RESULT_CANCELED) {
             final Context app = mContext.getApplicationContext();

@@ -148,6 +148,14 @@ public final class AppearanceSurfaceController {
         default boolean awaitingResult() {
             return false;
         }
+
+        /**
+         * Whether the page took a framed video as it was built: it stands on Video and importing,
+         * and a carried side must not turn it away. False by default.
+         */
+        default boolean tookFramedVideo() {
+            return false;
+        }
     }
 
     /** What the picker asks of the surface. */
@@ -832,7 +840,7 @@ public final class AppearanceSurfaceController {
             // A relaunch's picker shows the side it stood on, before it says when it can draw.
             AppearanceReturnState side = mCarriedSide;
             mCarriedSide = null;
-            if (side != null && side.wallpaperSide != null)
+            if (side != null && side.wallpaperSide != null && !built.tookFramedVideo())
                 built.restoreSide(side.wallpaperSide, side.wallpaperScrollY);
             built.whenReady(() -> {
                 if (!live(token) || mOverview != built)

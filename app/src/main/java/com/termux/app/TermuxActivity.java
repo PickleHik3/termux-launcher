@@ -27910,6 +27910,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
                     @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
+                    @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
                 });
             });
         }
