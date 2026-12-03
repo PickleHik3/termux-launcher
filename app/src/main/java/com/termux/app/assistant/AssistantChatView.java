@@ -220,6 +220,24 @@ final class AssistantChatView extends LinearLayout {
         this.listener = listener;
     }
 
+    /** How far the foot (offers, notice, answer line, composer) is lifted over the thread, px. */
+    private int footLiftPx;
+
+    /**
+     * Lifts the foot {@code px} above where it is laid out, over the thread's bottom, so it stays
+     * on the pane's drawn bottom while the keyboard and the bar ride under it
+     * ({@code PageKeyboardRide}); 0 puts it back. A translation only: nothing is laid out.
+     */
+    void setFootLiftPx(int px) {
+        int lift = Math.max(0, px);
+        if (lift == footLiftPx) return;
+        footLiftPx = lift;
+        // The top bar and the thread stay; every strip below the thread moves together.
+        for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
+            getChildAt(i).setTranslationY(-lift);
+        }
+    }
+
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
 
     @NonNull RecyclerView thread() { return thread; }

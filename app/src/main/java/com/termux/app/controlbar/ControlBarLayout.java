@@ -439,10 +439,51 @@ public final class ControlBarLayout {
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
         int top = drawnTopAbovePx();
-        if (top != mToldTopAbovePx) {
+        // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
+        int outlineTop = Math.round(drawnOutlineTopAbovePx());
+        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx) {
             mToldTopAbovePx = top;
+            mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
         }
+    }
+
+    /** The outline's drawn top last told ({@link Host#barRode}); MIN_VALUE before the first. */
+    private int mToldOutlineTopAbovePx = Integer.MIN_VALUE;
+
+    /**
+     * How far the bar's outline is drawn above the host's bottom on this frame: where the stack
+     * carries its bottom and the rows the outline draws now (Home's top row folding away as the
+     * keyboard comes up, {@link ControlBarFold}). What stands on the bar as the user sees it (a
+     * wall page's foot, {@link PageKeyboardRide}) ends here. Before the bar rides, its rest's.
+     */
+    public float drawnOutlineTopAbovePx() {
+        if (!mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx)
+            || mBar.view().getHeight() <= 0) return topAbovePx();
+        return mDrawnBottomAbovePx + mBar.outlineHeightPx();
+    }
+
+    /**
+     * Whether the bar is riding the keyboard away from its rest on this frame: its drawn bottom is
+     * not the one it is laid out for (or will be, once a posted layout lands), on a stack drawn
+     * away from its rest's translation.
+     */
+    public boolean ridingKeyboard() {
+        if (!mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx)
+            || mLauncher.stack().held()) return false;
+        return Math.abs(mStackTranslationPx - restTranslationPx()) >= 0.5f
+            && Math.abs(mDrawnBottomAbovePx - settledBottomPx(marginPx())) >= 0.5f;
+    }
+
+    /**
+     * The lowest the bar's drawn top goes while it rides the keyboard, above the host's bottom:
+     * standing on Android's navigation (or the pill's band) at its gap, at its thinnest rows (the
+     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride.
+     */
+    public int rideFloorAbovePx() {
+        ControlBarForm form = mBar.form();
+        return floorPx() + marginPx()
+            + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW));
     }
 
     /**

@@ -4260,6 +4260,24 @@ public final class PaneWallLayout extends ViewGroup
         return mPageBottomInsetPx[kind.roomKind().ordinal()];
     }
 
+    /**
+     * The bottom inset each kind's page was last laid out at ({@link #pageBottomInsetPx} as the
+     * last layout pass read it): a set inset lands a pass later, and what draws against the page
+     * on the frames between reads where it stands, not where it is going. -1 before its first.
+     */
+    private final int[] mLaidOutBottomInsetPx = laidOutInsetsNone();
+
+    private static int[] laidOutInsetsNone() {
+        int[] insets = new int[PageKind.values().length];
+        java.util.Arrays.fill(insets, -1);
+        return insets;
+    }
+
+    /** {@code kind}'s page's bottom inset as last laid out; -1 before its first layout. */
+    public int laidOutPageBottomInsetPx(@NonNull PageKind kind) {
+        return mLaidOutBottomInsetPx[kind.roomKind().ordinal()];
+    }
+
     /** How far {@code child} ends above the wall's bottom, beyond its frame. */
     private int pageBottomInsetPx(@NonNull View child) {
         // A live neighbour stands at the size the Terminal page does, so its shells never resize.
@@ -4339,6 +4357,9 @@ public final class PaneWallLayout extends ViewGroup
                 child.measure(MeasureSpec.makeMeasureSpec(right - left, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(bottom - top, MeasureSpec.EXACTLY));
             }
+            // Recorded first: the page's own layout listeners read it as it lands.
+            PageKind kind = pageKindOf(child);
+            if (kind != null) mLaidOutBottomInsetPx[kind.roomKind().ordinal()] = pageBottomInsetPx(kind);
             child.layout(left, top, right, bottom);
         }
         publishBackExclusion();

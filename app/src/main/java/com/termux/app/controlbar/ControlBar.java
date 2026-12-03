@@ -797,6 +797,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setFold(fold);
     }
 
+    /**
+     * The outline's drawn height, px, from the view's bottom up: its rows as this frame draws them
+     * (a fold or a morph under way), the view's height at rest. Allocates nothing.
+     */
+    public int outlineHeightPx() {
+        return Math.max(0, mView.getHeight() - mView.drawnTopPx());
+    }
+
     /** How far edit mode lifts the bar above its strip, in px. */
     private float mEditLiftPx;
 

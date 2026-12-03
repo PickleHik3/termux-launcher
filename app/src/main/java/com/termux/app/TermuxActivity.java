@@ -21350,6 +21350,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             wall.setPageBottomInsetPx(kind, pageWallInsetPx(kind));
             moved |= wall.pageBottomInsetPx(kind) != before;
         }
+        // A new front page or rest: the Assistant's cut is read again (uncut away from the front).
+        applyAssistantKeyboardRide();
         int frontRoomPx = frontPageRoomPx();
         boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
         // The body surface is laid out once, at the smallest room any page has, and cut down to a
@@ -21390,6 +21392,73 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * first, ends above the bar (#424), so nothing tappable lies under it.
      */
     private int pageWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
+        int rest = pageRestWallInsetPx(kind);
+        if (kind != com.termux.app.page.PageKind.ASSISTANT || !assistantRidesBar()) return rest;
+        // While the bar rides the keyboard the Assistant is laid out once, under the bar's lowest
+        // top, and cut to its drawn top on each frame (applyAssistantKeyboardRide).
+        return com.termux.app.controlbar.PageKeyboardRide.laidOutInsetPx(rest, mAssistantRiding,
+            mControlBarLayout.rideFloorAbovePx());
+    }
+
+    /** Whether the Assistant page stands on a row-form bar in front: its foot rides the keyboard with the bar. */
+    private boolean assistantRidesBar() {
+        return mControlBarLayout != null && mControlBar != null && !mControlBar.form().isRail()
+            && mLastWallPage == com.termux.app.page.PageKind.ASSISTANT;
+    }
+
+    /** Whether the Assistant's layout stands for a ride (PageKeyboardRide#laidOutInsetPx), as last written. */
+    private boolean mAssistantRiding;
+
+    /** The Assistant page whose layout landings re-cut it; null before the first ride. */
+    @Nullable private View mAssistantRidePage;
+
+    private final View.OnLayoutChangeListener mAssistantRelaid =
+        (v, l, t, r, b, ol, ot, or, ob) -> applyAssistantKeyboardRide();
+
+    private final Runnable mAssistantRoomWrite = this::writeAssistantRoom;
+
+    /**
+     * The Assistant's foot on the bar's drawn top, on every frame the bar rides
+     * ({@link com.termux.app.controlbar.PageKeyboardRide}): a ride's start and landing each write
+     * its room once; every frame between only cuts its outline and lifts its composer. The cut is
+     * read against the inset the page is laid out at now, so a room written this frame and laid
+     * out on the next draws no frame off the bar; its landing cuts it again (the page's layout
+     * listener). Terl off, a rail, or another page in front: uncut.
+     */
+    private void applyAssistantKeyboardRide() {
+        if (mPaneWallController == null) return;
+        com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
+        View view = wall.pageView(com.termux.app.page.PageKind.ASSISTANT);
+        if (!(view instanceof com.termux.app.assistant.AssistantPageView)) return;
+        if (view != mAssistantRidePage) {
+            if (mAssistantRidePage != null) mAssistantRidePage.removeOnLayoutChangeListener(mAssistantRelaid);
+            view.addOnLayoutChangeListener(mAssistantRelaid);
+            mAssistantRidePage = view;
+        }
+        boolean rides = assistantRidesBar() && !mCrossing.crossing();
+        boolean riding = rides && mControlBarLayout.ridingKeyboard();
+        if (riding != mAssistantRiding) {
+            mAssistantRiding = riding;
+            // Never a layout asked for from inside one (a landing's listener runs in its pass).
+            if (wall.isInLayout()) wall.post(mAssistantRoomWrite);
+            else writeAssistantRoom();
+        }
+        ((com.termux.app.assistant.AssistantPageView) view).setKeyboardRidePx(rides
+            ? com.termux.app.controlbar.PageKeyboardRide.cutPx(
+                wall.laidOutPageBottomInsetPx(com.termux.app.page.PageKind.ASSISTANT),
+                mControlBarLayout.drawnOutlineTopAbovePx())
+            : 0);
+    }
+
+    /** Writes the Assistant's room for the ride or the rest it stands for now; compared in the wall. */
+    private void writeAssistantRoom() {
+        if (mPaneWallController == null || mCrossingController == null || mCrossing.crossing()) return;
+        mPaneWallController.wall().setPageBottomInsetPx(com.termux.app.page.PageKind.ASSISTANT,
+            pageWallInsetPx(com.termux.app.page.PageKind.ASSISTANT));
+    }
+
+    /** {@code kind}'s wall inset at its own rest, under the bar where it stands under one. */
+    private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
         int room = mCrossingController.travelRestReservationPx(roomPlaceOf(kind));
         // A rail stands beside the pages, not under them (the wall's side inset, #427).
         if (mControlBar == null || mControlBar.form().isRail())
@@ -40347,6 +40416,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // keyboard going away under it gives its room back (pong, 11-28).
             com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
             if (drawer != null) drawer.onSheetsBandChanged();
+            applyAssistantKeyboardRide();
         }
 
         @Override public void barRode() {
@@ -40354,6 +40424,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // lands outside the drawer's own frame on the same frame (round 6).
             com.termux.app.launcher.drawer.AppDrawerController drawer = mSheets.appDrawerControllerIfBuilt();
             if (drawer != null) drawer.onBarRode();
+            // The Assistant's foot stands on the bar's drawn top on the same frame.
+            applyAssistantKeyboardRide();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
                 mSheets.commandPaletteIfBuilt();
