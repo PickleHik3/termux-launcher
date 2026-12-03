@@ -130,7 +130,7 @@ public final class DockShippedLayouts {
 
     /**
      * Home's apps row with the order the stored tools give: the Pinned apps block before the Drawer
-     * action when it stands first, or gone when the order leaves it out. An order that matches the
+     * action when it stands first, or gone when the order leaves it out, and the A-Z strip with it. An order that matches the
      * shipped row leaves the layout as it is.
      */
     @NonNull
@@ -151,8 +151,10 @@ public final class DockShippedLayouts {
         if (apps == null) return home;
         int appsAt = tools.indexOf(ControlBarTool.PINNED_APPS);
         int drawerAt = tools.indexOf(ControlBarTool.DRAWER);
+        boolean dropAz = false;
         if (appsAt < 0) {
             items.remove(apps);
+            dropAz = true;
         } else if (drawer != null && drawerAt >= 0 && appsAt < drawerAt) {
             int first = drawer.first();
             items.set(items.indexOf(apps), apps.withFirst(first));
@@ -162,6 +164,10 @@ public final class DockShippedLayouts {
         }
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(rowIndex, DockRow.of(row.show(), row.everyPage(), items));
+        // The A-Z strip needs Pinned apps to show with it (DockLimits): it goes when they do.
+        if (dropAz) {
+            for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).isAzStrip()) rows.remove(i);
+        }
         return home.withRows(rows);
     }
 

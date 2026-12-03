@@ -87,8 +87,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String OWN = "own";
     private static final int MAX_NUMBER_DIGITS = String.valueOf(DockLayoutExport.MOST_LINE_NUMBER).length();
-    /** The most rows a layout can hold: every row counts with the keyboard down or while typing. */
-    private static final int MOST_ROWS = DockLimits.MAX_ROWS_KEYBOARD_DOWN + DockLimits.MAX_ROWS_TYPING;
+    private static final int MOST_ROWS = DockLimits.MOST_ROWS;
 
     /** An id, read: the layout, what of it, and the row and page numbers. */
     private static final class Target {

@@ -91,6 +91,13 @@ final class DockButtonDrawer {
         }
     }
 
+    /** The text button {@code index} draws as its legend, after {@link #prepare}; null when it draws none. */
+    @Nullable
+    CharSequence legendText(int index) {
+        Layout legend = index >= 0 && index < mLegends.size() ? mLegends.get(index) : null;
+        return legend == null ? null : legend.getText();
+    }
+
     @NonNull
     private TextPaint paintFor(@NonNull DockButtonLook.Size size) {
         switch (size) {
@@ -164,8 +171,8 @@ final class DockButtonDrawer {
                     Drawable icon = appArt.icon(button.tap());
                     if (icon != null) {
                         drawApp(canvas, icon, cell, dimmed);
-                    } else if (appArt.unfit(button.tap())) {
-                        // Over the icons' budget: the button reads as its label instead.
+                    } else {
+                        // No icon yet, or over the icons' budget: the button reads as its label.
                         drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left,
                             cell.centerY(), legendInk, true);
                     }

@@ -16556,6 +16556,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
         // Up or down, and whose, outlives a restart (the keyboard model, 2026-12-03).
         mInAppKeyboard.setOwnerStore(new com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs(this));
+        // A field, an entry or the drawer's search raises the keyboard for the page in front; one
+        // raised while the wall moves belongs to where it comes to rest (syncPlaceState).
+        mInAppKeyboard.setPlaceSource(() -> mPaneWallController != null
+            && mPaneWallController.wall().isMoving() ? null : mLastWallPage);
         // Every show and hide a person or the screen asks for runs as the keyboard's one move (#490).
         mInAppKeyboard.setMover(new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.Mover() {
             @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
@@ -28839,14 +28843,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallKeyboard(@NonNull com.termux.app.page.PageKind page,
                                   boolean leavingKeyboardUp, boolean remember) {
-        if (page != mLastWallPage && remember) rememberPlaceKeyboard(mLastWallPage, leavingKeyboardUp);
+        com.termux.app.page.PageKind left = mLastWallPage;
+        boolean change = page != left && remember;
+        // A keyboard a field, an entry or the drawer's search holds up is not the user's: the
+        // page left does not remember it up.
+        if (change) rememberPlaceKeyboard(left, leavingKeyboardUp
+            && !(mInAppKeyboard != null && mInAppKeyboard.owner().heldByPageRaiser()));
         // Home's keyboard is the page in front's from this landing on.
         mHomeKeyboardPageId = page == com.termux.app.page.PageKind.HOME ? mHomeSeam.pageInFront() : -1;
         // A first settle on the seeded page commits nothing new; the arrangement is still checked
         // (it only acts on a change), as the settle from the Terminal's window always did.
         if (!commitWallPage(page) && !remember) syncChromeArrangement();
+        // What the page left's raiser held up ends with it (the rest below takes it down, or keeps
+        // it as its own); what the arriving page's raised stays (KeyboardOwner.onPageCommitted).
+        boolean arrivingRaiserKeeps = change && mInAppKeyboard != null
+            && mInAppKeyboard.onWallPageCommitted(left, page, restWantsKeyboard(page));
         Trace.beginSection("Settle.placeKeyboard");
-        applyPlaceKeyboard(page);
+        applyPlaceKeyboard(page, arrivingRaiserKeeps);
         Trace.endSection();
         // Wherever the wall came to rest, a restored float's landing has been had.
         mKeyboardForRestoredFloat = false;
@@ -28904,6 +28917,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Puts the keyboard where the place on screen remembers it, without recording anything. */
     private void applyPlaceKeyboard(@NonNull com.termux.app.page.PageKind page) {
+        applyPlaceKeyboard(page, false);
+    }
+
+    /** {@link #applyPlaceKeyboard}; {@code keepUp}: a keyboard up for the page's own raiser stays. */
+    private void applyPlaceKeyboard(@NonNull com.termux.app.page.PageKind page, boolean keepUp) {
         if (page == com.termux.app.page.PageKind.DISPLAY) {
             // The terminal's keybind hints have no meaning over the display; nothing here is
             // a launcher chord.
@@ -28914,7 +28932,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (page != com.termux.app.page.PageKind.TERMINAL) {
             KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, getCurrentFocus());
         }
-        if (mInAppKeyboard == null) return;
+        // Kept up for the arriving page's raiser: that raiser's show (or its move's landing) is the
+        // confirmation, and a travel preview under it lands through mLandTravelKeyboardRunnable.
+        if (mInAppKeyboard == null || keepUp) return;
         boolean wanted = restWantsKeyboard(page);
         // A keyboard the slide pre-rolled is only a preview: the place wanting it confirms it here,
         // as the show the travel stood in for (it lands without redoing the travel's work).
@@ -28945,6 +28965,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // corrected here. No keyboard is recorded for a page that was never left.
         boolean first = !mWallSettledOnce;
         mWallSettledOnce = true;
+        // A raise made while the wall moved belongs to where it came to rest.
+        if (mInAppKeyboard != null) mInAppKeyboard.onWallSettled(page);
         com.termux.app.page.PageKind from =
             first ? com.termux.app.page.PageKind.TERMINAL : mLastWallPage;
         if (page == from) {

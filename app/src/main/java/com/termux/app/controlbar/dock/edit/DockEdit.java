@@ -177,7 +177,10 @@ public final class DockEdit {
         return finish(layouts, kind, setPage(layout, row, page, next), Spot.of(row, page, first));
     }
 
-    /** Removes the item; an emptied page of a row with several pages goes too, an emptied row stays. */
+    /**
+     * Removes the item. An emptied page stays, so the later pages keep their place, and so does an
+     * emptied row; {@link #removePage} removes a page.
+     */
     @NonNull
     public static Result remove(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot) {
         Result guard = guard(layouts, kind);

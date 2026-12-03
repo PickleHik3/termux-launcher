@@ -26,6 +26,11 @@ public final class DockLimits {
     public static final int MAX_ROWS_KEYBOARD_DOWN = 4;
     /** The most counted rows that show while typing. */
     public static final int MAX_ROWS_TYPING = 3;
+    /**
+     * The most rows a layout can hold: every counted row shows with the keyboard down or while
+     * typing, and the A-Z strip is the one row that counts in neither.
+     */
+    public static final int MOST_ROWS = MAX_ROWS_KEYBOARD_DOWN + MAX_ROWS_TYPING + 1;
 
     private static final int NONE = -1;
 

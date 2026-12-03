@@ -15,7 +15,7 @@ import java.util.Set;
 public final class DockLayoutExport {
 
     /** Rows a fresh Dock can hold at most, as far as an export clears the ones the layout lacks. */
-    private static final int SURPLUS_ROWS = 8;
+    private static final int SURPLUS_ROWS = DockLimits.MOST_ROWS;
     private static final String DEFAULT = "default";
     /** The highest row or page number a settings line can name. */
     public static final int MOST_LINE_NUMBER = 999;

@@ -155,19 +155,34 @@ final class DockButtonArt {
      * given back), so the caller reads them ({@link #resolve}) once it is out of its layout pass.
      */
     boolean want(@NonNull List<DockItem> placed) {
+        return want(placed, java.util.Collections.<DockItem>emptyList());
+    }
+
+    /**
+     * As {@link #want(List)}, and also the App buttons of {@code beside}: the other pages of the
+     * rows in front, so a swipe that turns the pages never waits on an icon. The page in front
+     * comes first, so when the pages hold more App buttons than the budget has room for it is the
+     * later ones that do not fit, and their buttons draw their label.
+     */
+    boolean want(@NonNull List<DockItem> placed, @NonNull List<DockItem> beside) {
         mScratch.clear();
-        for (int i = 0; i < placed.size(); i++) {
-            DockItem item = placed.get(i);
-            if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
-            String key = keyOf(item.button().tap());
-            if (!mScratch.contains(key)) mScratch.add(key);
-        }
+        collect(placed);
+        collect(beside);
         if (mScratch.equals(mWanted) && !mReleased) return false;
         mWanted.clear();
         mWanted.addAll(mScratch);
         mCatalogueAsked = false;
         newGeneration();
         return true;
+    }
+
+    private void collect(@NonNull List<DockItem> items) {
+        for (int i = 0; i < items.size(); i++) {
+            DockItem item = items.get(i);
+            if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
+            String key = keyOf(item.button().tap());
+            if (!mScratch.contains(key)) mScratch.add(key);
+        }
     }
 
     private void newGeneration() {

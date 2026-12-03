@@ -137,6 +137,14 @@ final class DockButtonLook {
             case KEY:
             case MODIFIER:
                 return keyLegend(act.value());
+            case KEYS: {
+                StringBuilder out = new StringBuilder();
+                for (String part : act.parts()) {
+                    if (out.length() > 0) out.append(' ');
+                    out.append(keyLegend(part));
+                }
+                return out.toString();
+            }
             case TEXT:
                 return act.value();
             case APP: {

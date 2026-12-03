@@ -129,4 +129,11 @@ public class DockButtonLookTest {
     private static DockButtonLook.Size size(DockButton button) {
         return DockButtonLook.size(button, DockButtonLook.legend(button));
     }
+
+    @Test
+    public void aKeySequenceReadsItsPartsJoinedBySpaces() {
+        DockButton seq = DockButton.of(DockAct.keys(java.util.Arrays.asList("ctrl+b", "d")));
+        assertEquals("Ctrl+B d", DockButtonLook.legend(seq));
+        assertEquals("Go", DockButtonLook.legend(seq.withLabel("Go")));
+    }
 }

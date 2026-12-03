@@ -19,7 +19,7 @@ import java.util.Locale;
  * A Dock button's keys as the old extra-keys strip names them (ADR 0051), pure: a Dock key reaches
  * the window in front through the strip's own sender, so Esc, Ctrl+C, Paste or Scroll do there
  * exactly what the strip's key of that name does. What a button sends is a list of keys sent in
- * turn: one for a key or a combination, one per character (and Enter) for text.
+ * turn: one for a key or a combination, one per part for a key sequence, one per character (and Enter) for text.
  */
 final class DockKeys {
 
@@ -73,6 +73,15 @@ final class DockKeys {
             case KEY: {
                 ExtraKeyButton key = button(spec(act.value()), isCombination(act.value()));
                 return key == null ? Collections.<ExtraKeyButton>emptyList() : Collections.singletonList(key);
+            }
+            case KEYS: {
+                List<String> parts = act.parts();
+                List<ExtraKeyButton> keys = new ArrayList<>(parts.size());
+                for (String part : parts) {
+                    ExtraKeyButton key = button(spec(part), isCombination(part));
+                    if (key != null) keys.add(key);
+                }
+                return keys;
             }
             case TEXT: {
                 String text = act.value();

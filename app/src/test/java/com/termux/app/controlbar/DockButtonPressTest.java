@@ -136,4 +136,15 @@ public class DockButtonPressTest {
         assertEquals("U", up.get(0).getKey());
         assertTrue(DockKeys.of(DockAct.action("search")).isEmpty());
     }
+
+    @Test
+    public void aKeySequenceSendsEachPartInTurnAndDoesNotRepeat() {
+        DockAct act = DockAct.keys(java.util.Arrays.asList("ctrl+b", "d"));
+        List<ExtraKeyButton> keys = DockKeys.of(act);
+        assertEquals(2, keys.size());
+        assertEquals("CTRL b", keys.get(0).getKey());
+        assertTrue(keys.get(0).isMacro());
+        assertEquals("d", keys.get(1).getKey());
+        assertEquals(ExtraKeyPressPolicy.Kind.PLAIN, DockButtonPress.kindOf(DockButton.of(act), true));
+    }
 }
