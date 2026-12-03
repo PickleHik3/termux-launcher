@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -74,5 +75,15 @@ public class KeyboardSheetLookTest {
         org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false));
         LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
         org.junit.Assert.assertSame(card, KeyboardSheetLook.outline(card, true));
+    }
+
+    @Test
+    public void theSheetDressesTheFloatingFrameNotTheKeysHost() {
+        Object keys = "keys";
+        Object frame = "frame";
+        assertEquals(frame, KeyboardSheetLook.dressTarget(keys, frame, true));
+        assertEquals(keys, KeyboardSheetLook.dressTarget(keys, frame, false));
+        assertEquals("no frame yet, nothing wears it", null,
+            KeyboardSheetLook.dressTarget(keys, null, true));
     }
 }

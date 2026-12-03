@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -71,6 +72,8 @@ public class ControlBarRideViewTest {
     private int glassTop = -1;
     /** Whether the launcher keyboard can stand for a handle ({@link KeyboardHandle.Listener#applies}). */
     private boolean handleApplies = true;
+    /** What the handle and the card asked of the keyboard. */
+    private final List<KeyboardHandle.Swipe> swipes = new ArrayList<>();
     private int barMoves;
     private final List<Runnable> posted = new ArrayList<>();
     /** The keyboard's glass inside the stack, from its top, with the handle in it. */
@@ -375,6 +378,37 @@ public class ControlBarRideViewTest {
     }
 
     /**
+     * A Floating keyboard is not in the stack (the glass reads none): put away, the same card
+     * stands at the bottom for it, and a tap or a pull-up on it asks for the keyboard back; up
+     * (its own card on screen) the card is out of the way.
+     */
+    @Test public void thePeekCardStandsForAPutAwayFloatingKeyboard() {
+        glassTop = -1;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        assertTrue(bar.keyboardHandleShown());
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
+
+        View card = bar.keyboardPeekView();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
+            android.view.MotionEvent.ACTION_DOWN, 100f, H - 8f, 0);
+        card.dispatchTouchEvent(down);
+        card.dispatchTouchEvent(android.view.MotionEvent.obtain(0L, 40L,
+            android.view.MotionEvent.ACTION_UP, 100f, H - 8f, 0));
+        assertEquals("a tap brings it back", Arrays.asList(KeyboardHandle.Swipe.UP), swipes);
+
+        // Up in its own card: nothing of the bar's stands for it.
+        keyboardUp = true;
+        layout.sync();
+        settle();
+        drawStack(1f);
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
+    }
+
+    /**
      * Emulator 12-03 (kb-fold logs): on a fall the keyboard reports down well after its slide, and
      * the bar's form returns with that report. A page landing on the keyboard-down rest in between
      * is laid out for the form the bar returns to, so the report lays it out no more: the page's
@@ -614,7 +648,7 @@ public class ControlBarRideViewTest {
         @Override public void openOverview() { calls.add("overview"); }
         @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
             return new KeyboardHandle.Listener() {
-                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
+                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { swipes.add(swipe); }
                 @Override public boolean applies() { return handleApplies; }
                 @Nullable @Override public Drawable glass(@NonNull View anchor) {
                     glassWorn++;
