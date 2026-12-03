@@ -380,7 +380,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Turns Home to page {@code page}. */
         void showHomePage(int page);
 
-        /** Home's pinned apps, in order, for the bar's own drawing and spoken labels. */
+        /**
+         * Home's pinned apps, in order, for the bar's own drawing and spoken labels; with the
+         * Most-used apps page on, the apps it holds follow them, each marked
+         * {@link ControlBarView.PinnedApp#mostUsed}, and open and hold by their index here.
+         */
         @NonNull List<ControlBarView.PinnedApp> pinnedApps();
 
         /** Opens pinned app {@code index}. */
@@ -1117,7 +1121,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName, app.entry, app.folderId));
+                app.packageName, app.entry, app.folderId, app.mostUsed));
         }
         mView.setPinnedApps(apps);
     }

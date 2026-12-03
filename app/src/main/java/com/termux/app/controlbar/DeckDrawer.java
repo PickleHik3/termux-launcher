@@ -197,13 +197,13 @@ final class DeckDrawer {
         canvas.clipRect(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
         canvas.translate(g.deckLeft - pagePos * g.pageWidth(), g.deckTop);
         for (int i = 0; i < source.appCount(); i++) {
-            int page = i / g.perPage;
+            int page = g.pageOf(i);
             // Only the pages on screen: the one in front and, mid-swipe, its neighbour.
             if (Math.abs(page - pagePos) >= 1f) continue;
             if (i == mHidden || picked(i)) continue;
             int iconSaved = canvas.save();
             float shift = mShifts != null && i < mShiftCount ? mShifts[i] : 0f;
-            canvas.translate(page * g.pageWidth() + g.slotLeft(i % g.perPage) - g.deckLeft + shift, 0f);
+            canvas.translate(page * g.pageWidth() + g.slotLeft(g.slotOf(i)) - g.deckLeft + shift, 0f);
             if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.iconCentreY - g.deckTop);
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
@@ -288,7 +288,7 @@ final class DeckDrawer {
                 node.setClipToBounds(false);
                 mIconNodes[i] = node;
             }
-            float x = (i / g.perPage) * g.pageWidth() + g.slotLeft(i % g.perPage) - g.deckLeft;
+            float x = g.pageOf(i) * g.pageWidth() + g.slotLeft(g.slotOf(i)) - g.deckLeft;
             int nodeLeft = (int) Math.floor(x);
             float fraction = x - nodeLeft;
             node.setPosition(nodeLeft, 0, nodeLeft + target, deckH);

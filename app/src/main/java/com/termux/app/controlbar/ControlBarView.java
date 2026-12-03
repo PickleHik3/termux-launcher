@@ -323,6 +323,11 @@ public final class ControlBarView extends View {
         @Nullable public final LauncherAppEntry entry;
         /** The dock folder this tile opens, its {@link #icon} the folder's preview; null for an app. */
         @Nullable public final String folderId;
+        /**
+         * An app of the Most-used apps page rather than a pin: it stands after every pin, opens and
+         * holds as an app, and is never carried, reordered or dropped into.
+         */
+        public final boolean mostUsed;
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
             this(icon, label, null);
@@ -341,6 +346,13 @@ public final class ControlBarView extends View {
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
                          @Nullable String packageName, @Nullable LauncherAppEntry entry,
                          @Nullable String folderId) {
+            this(icon, label, packageName, entry, folderId, false);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
+                         @Nullable String folderId, boolean mostUsed) {
+            this.mostUsed = mostUsed;
             this.icon = icon;
             this.label = label;
             this.packageName = packageName;
@@ -490,6 +502,8 @@ public final class ControlBarView extends View {
     private float mReadingPlacedPx = Float.NaN;
     @Nullable private ControlBarRows mRows;
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
+    /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
+    private int mPinCount;
     @NonNull private final Access mAccess;
     /** The place badge's backing for the ink ({@link PlacePill}), worked out as the ink changes. */
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
@@ -628,7 +642,7 @@ public final class ControlBarView extends View {
     @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
     @NonNull private final DeckDrawer.Source mDeckSource = new DeckDrawer.Source() {
         @Override public int appCount() {
-            return mPinned.size();
+            return deckAppCount();
         }
 
         @NonNull @Override public PinnedApp app(int index) {
@@ -1171,6 +1185,8 @@ public final class ControlBarView extends View {
         // An icon from outside over the deck starts its gap again on the new pins at its next move.
         if (mDrop.active() && mLiftSource < 0) endDrop();
         mPinned = new ArrayList<>(apps);
+        mPinCount = 0;
+        while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
         mArtFeed.setApps(mPinned);
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
@@ -1180,9 +1196,14 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /** How many pins the bar holds, apps and folders. */
+    /** How many pins the bar holds, apps and folders; the Most-used apps are not counted. */
     int pinnedAppCount() {
-        return mPinned.size();
+        return mPinCount;
+    }
+
+    /** How many apps the deck draws: the pins and the Most-used apps one page holds. */
+    private int deckAppCount() {
+        return mDeckShown ? mPinCount + mDeck.trailing : mPinned.size();
     }
 
     /** The packages whose pinned icons carry a notification dot; empty while dots are off. */
@@ -2051,11 +2072,11 @@ public final class ControlBarView extends View {
         for (ControlBarRows.Zone zone : zones) {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
-        mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinned.size(),
-            mKit.density, mAppsPerPage);
+        mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinCount,
+            mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
         followDeckCorner();
         // An app carried in from outside over a short deck opens one more cell to land in.
-        if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
+        if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
         float cy = mDeck.iconCentreY;
         // Home's other tools (the drawer) stand in the spread's first cells, centred in them.
         int leadingCell = 0;
@@ -2093,8 +2114,8 @@ public final class ControlBarView extends View {
     private void placeVisiblePinned() {
         mPinnedCells.clear();
         if (!mDeckShown) return;
-        mPinnedFirst = mAppPage * mDeck.perPage;
-        int shown = Math.min(mDeck.perPage, mPinned.size() - mPinnedFirst);
+        mPinnedFirst = mDeck.firstOf(mAppPage);
+        int shown = mDeck.shownOn(mAppPage);
         float cy = mDeck.iconCentreY;
         // A wide spread's cell owns its share of the row across, never more than a target down.
         float half = Math.min(mDeck.targetPx, dp(AppDeckLayout.TARGET_DP)) / 2f;
@@ -3125,7 +3146,7 @@ public final class ControlBarView extends View {
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         // On the deck the finger stays the icon's: a move past the lift distance lifts it.
-        if (mDeckShown && mPinnedFirst + index < mPinned.size()) mPinCarry.longPress();
+        if (mDeckShown && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
         else mPinCarry.cancel();
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();
@@ -3383,7 +3404,7 @@ public final class ControlBarView extends View {
                 openDeckCell(true);
                 x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
             }
-            mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
+            mDrop.begin(mPinCount, mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
         }
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
@@ -3425,9 +3446,11 @@ public final class ControlBarView extends View {
 
     /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
     void beginLift(int index) {
-        if (!mDeckShown || index < 0 || index >= mPinned.size()) return;
+        if (!mDeckShown || index < 0 || index >= mPinCount) return;
         mLiftSource = index;
-        mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, index, mergeable(index));
+        // The Most-used page steps aside for the carry, which counts the pins alone.
+        if (mDeck.trailing > 0) place();
+        mDrop.begin(mPinCount, mDeck.perPage, mAppPage, index, mergeable(index));
         applyShifts(false);
     }
 
@@ -3472,7 +3495,7 @@ public final class ControlBarView extends View {
 
     /** The deck's hidden-by-pick mask, from the picked keys and the pins as they stand. */
     private void syncPickedPins() {
-        int n = mPinned.size();
+        int n = mPinCount;
         if (mPickedMask.length < n) mPickedMask = new boolean[n];
         java.util.Arrays.fill(mPickedMask, false);
         boolean any = false;
@@ -3498,6 +3521,16 @@ public final class ControlBarView extends View {
     void endDeckCarry() {
         mLiftSource = -1;
         endDrop();
+        // The Most-used page comes back once nothing is carried.
+        if (mDeckShown && mPinned.size() > mPinCount && mDeck.trailing == 0) {
+            place();
+            invalidate();
+        }
+    }
+
+    /** Whether a carry is under way, which hides the Most-used page: the drop counts pins alone. */
+    private boolean carryHoldsDeck() {
+        return mLiftSource >= 0 || mDeckOpenCell;
     }
 
     private void endDrop() {
@@ -3517,7 +3550,7 @@ public final class ControlBarView extends View {
     /** Whether each pin takes the app carried (pin {@code lifted}, or -1 from outside) as a folder; reused. */
     @NonNull
     private boolean[] mergeable(int lifted) {
-        int n = mPinned.size();
+        int n = mPinCount;
         if (mMergeable.length < n) mMergeable = new boolean[n];
         // A folder carried takes no folder; an app may go into any other pin (the store says no
         // to a folder that is full or holds it already).
@@ -3689,7 +3722,7 @@ public final class ControlBarView extends View {
 
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
     private void applyShifts(boolean animate) {
-        int n = mPinned.size();
+        int n = mPinCount;
         if (mShift.length < n) {
             mShift = java.util.Arrays.copyOf(mShift, n);
             mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, n);
@@ -3712,7 +3745,7 @@ public final class ControlBarView extends View {
                 animator.setInterpolator(mEase);
                 animator.addUpdateListener(a -> {
                     float f = (float) a.getAnimatedValue();
-                    int count = Math.min(mPinned.size(), mShift.length);
+                    int count = Math.min(mPinCount, mShift.length);
                     for (int i = 0; i < count; i++) {
                         mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
                     }
@@ -4372,11 +4405,11 @@ public final class ControlBarView extends View {
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
             }
             int pin = pinOfNode(id);
-            if (pin >= 0 && mEditTap == null) {
+            if (pin >= 0 && pin < mPinCount && mEditTap == null) {
                 // The moves a drag makes, for a screen reader.
                 Context context = getContext();
                 if (pin > 0) addPinAction(node, Listener.PIN_MOVE_LEFT, context.getString(R.string.deck_pin_move_left));
-                if (pin < mPinned.size() - 1) {
+                if (pin < mPinCount - 1) {
                     addPinAction(node, Listener.PIN_MOVE_RIGHT, context.getString(R.string.deck_pin_move_right));
                 }
                 if (mPinned.get(pin).folderId != null || mPinned.get(pin).entry != null) {

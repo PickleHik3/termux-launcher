@@ -59,6 +59,11 @@ public final class LauncherUsageStatsStore {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Map<String, UsageStat> usageByStableId = new HashMap<>();
     private final Runnable persistRunnable = this::persist;
+    private final java.util.concurrent.CopyOnWriteArrayList<Runnable> launchListeners =
+        new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Runnable notifyLaunchListeners = () -> {
+        for (Runnable listener : launchListeners) listener.run();
+    };
     private boolean loaded;
     /** Bumped by every mutation, so a reader can tell "nothing launched since" without diffing. */
     private long version;
@@ -93,6 +98,23 @@ public final class LauncherUsageStatsStore {
         version++;
         mainHandler.removeCallbacks(persistRunnable);
         mainHandler.postDelayed(persistRunnable, PERSIST_DEBOUNCE_MS);
+        if (!launchListeners.isEmpty()) mainHandler.post(notifyLaunchListeners);
+    }
+
+    /** How many times {@code stableId} was launched; 0 for an app never opened. */
+    public synchronized int launchCount(@NonNull String stableId) {
+        ensureLoaded();
+        UsageStat stat = usageByStableId.get(stableId);
+        return stat == null ? 0 : Math.max(0, stat.count);
+    }
+
+    /** {@code listener} runs on the main thread after a launch is recorded; kept until removed. */
+    public void addLaunchListener(@NonNull Runnable listener) {
+        launchListeners.addIfAbsent(listener);
+    }
+
+    public void removeLaunchListener(@NonNull Runnable listener) {
+        launchListeners.remove(listener);
     }
 
     public synchronized void clear() {
@@ -101,6 +123,7 @@ public final class LauncherUsageStatsStore {
         loaded = true;
         version++;
         sharedPreferences.edit().putString(PREFS_KEY_USAGE_STATS_V1, "").apply();
+        if (!launchListeners.isEmpty()) mainHandler.post(notifyLaunchListeners);
     }
 
     /** A counter that changes whenever a ranking this store produces could change. */
