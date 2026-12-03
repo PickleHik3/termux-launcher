@@ -3,22 +3,14 @@ package com.termux.app.tiling.desktop;
 /**
  * The cue for which window takes the typing: with two or more windows on the Workspace, the
  * focused one wears the accent as light on its glass ({@link FocusGlow}, see {@link #cueStrength}), while
- * the others wear none (drawn whatever the Look's glass, Solid and Clear included, in the Look's rim
- * colour). A lone window and every unfocused one keep what
- * {@link WindowLook#rimWidthPx} gives, because a cue that never changes tells nothing.
+ * the others wear none (drawn whatever the Look's glass, Solid and Clear included). A lone window wears a
+ * quieter one when the Look's rim is on, because a cue that never changes tells nothing. Where the
+ * window's ground is opaque (Solid, Opacity 100, or an opaque Linux or card content) there is no glass
+ * to light and the glow lies hidden under it: the lit rim alone is the cue there.
  */
 public final class FocusRim {
 
     private FocusRim() { }
-
-    /** The focused window's rim among others, in dp (the Look's own is {@link TilingDesktopView#RIM_DP}). */
-    public static final float STRONG_DP = 2f;
-
-    /** The rim's width in px for a window: the Look's own, or {@link #STRONG_DP} for the focused one among others. */
-    public static int widthPx(boolean focused, boolean crowded, boolean rimOn, float lookRimDp, float density) {
-        if (focused && crowded) return Math.max(1, Math.round(Math.max(STRONG_DP, lookRimDp) * density));
-        return WindowLook.rimWidthPx(focused, rimOn, lookRimDp, density);
-    }
 
     /** Whether a Workspace of {@code windowsOnScreen} windows shows the cue. */
     public static boolean crowded(int windowsOnScreen) {

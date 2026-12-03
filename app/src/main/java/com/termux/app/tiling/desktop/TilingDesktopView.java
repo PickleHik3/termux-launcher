@@ -4144,8 +4144,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final Runnable mBarHold = this::onBarHold;
         @NonNull private final FocusGlowDrawable mRim = new FocusGlowDrawable(mDensity, FocusGlowDrawable.RIM);
         @NonNull private final FocusGlowDrawable mGlow = new FocusGlowDrawable(mDensity, FocusGlowDrawable.GLOW);
-        @NonNull private final FocusGlowDrawable mGhost = new FocusGlowDrawable(mDensity,
-            FocusGlowDrawable.GLOW | FocusGlowDrawable.RIM);
+        @NonNull private final FocusGlowDrawable mGhost = new FocusGlowDrawable(mDensity, FocusGlowDrawable.RIM);
         @NonNull private final Paint mGrip = new Paint(Paint.ANTI_ALIAS_FLAG);
         @Nullable private FloatGeometry.Box mBox;
         @Nullable private FloatGeometry.Room mRoom;
