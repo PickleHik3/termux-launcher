@@ -58,8 +58,8 @@ public class TilingStackTest {
         assertWaitingAtEndOnly(stack);
         assertEquals(2, stack.workspaceCount());
 
+        long b = stack.openIn(Place.workspace(2), SHELL, false);
         stack.goTo(Place.workspace(2));
-        long b = stack.open(SHELL);
         stack.open(SHELL);
         assertWaitingAtEndOnly(stack);
         assertEquals(3, stack.workspaceCount());
@@ -943,8 +943,10 @@ public class TilingStackTest {
         stack.focusLeft();
         assertEquals(WindowKind.LINUX_APP, stack.frontKind());
 
-        stack.goTo(Place.workspace(2));
-        assertNull("the waiting Workspace is empty", stack.frontKind());
+        assertFalse(stack.goTo(Place.workspace(2)));
+        stack.openIn(Place.workspace(2), SHELL, false);
+        assertTrue(stack.goTo(Place.workspace(2)));
+        assertEquals(WindowKind.SHELL, stack.frontKind());
     }
 
     @Test
@@ -1131,8 +1133,12 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(2));
         assertFalse("down stops at the last Workspace with windows", stack.focusDown());
         assertEquals(Place.workspace(2), stack.current());
+        assertFalse("a direct go cannot enter it either", stack.goTo(Place.workspace(3)));
+        assertEquals(Place.workspace(2), stack.current());
 
         openInto(stack, 3);
+        assertTrue("it is a place once a window is in it", stack.goTo(Place.workspace(3)));
+        assertTrue(stack.goTo(Place.workspace(2)));
         assertEquals(3, stack.reachableCount());
         assertTrue(stack.focusDown());
         assertEquals(Place.workspace(3), stack.current());
@@ -1446,6 +1452,7 @@ public class TilingStackTest {
         assertEquals(Place.workspace(1), stack.current());
         assertFalse("pressed there it stays", stack.homePress(HomePlacePolicy.StartIn.WORKSPACE));
 
+        stack.openIn(Place.workspace(2), SHELL, false);
         stack.goTo(Place.workspace(2));
         assertTrue(stack.homePress(HomePlacePolicy.StartIn.WORKSPACE));
         assertEquals(Place.workspace(1), stack.current());
@@ -1462,6 +1469,7 @@ public class TilingStackTest {
         assertFalse(stack.homePress(HomePlacePolicy.StartIn.HOME));
 
         TilingStack terminal = TilingStack.firstStart(0, "/home");
+        terminal.openIn(Place.workspace(2), SHELL, false);
         terminal.goTo(Place.workspace(2));
         assertTrue("without Home it is Workspace 1", terminal.homePress(HomePlacePolicy.StartIn.HOME));
         assertEquals(Place.workspace(1), terminal.current());

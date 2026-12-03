@@ -611,7 +611,8 @@ public final class TilingStack {
             setCurrent(-1);
             return true;
         }
-        if (place.workspaceNumber() > workspaces.size()) return false;
+        // The empty Workspace waiting at the end is not a place to go to; opening a window there starts it.
+        if (place.workspaceNumber() > reachableCount()) return false;
         setCurrent(place.workspaceNumber() - 1);
         return true;
     }
