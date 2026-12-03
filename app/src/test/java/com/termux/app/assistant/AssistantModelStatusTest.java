@@ -25,6 +25,7 @@ public class AssistantModelStatusTest {
         final Set<String> loadingIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final Set<String> downloaded = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final Map<String, AssistantModelStatus.Download> downloads = new HashMap<>();
+        AssistantModelStatus.RemotePick remote;
 
         @NonNull @Override public String defaultModelId() { return defaultId; }
         @NonNull @Override public ModelAvailability.State stateOf(@NonNull String id) {
@@ -34,6 +35,7 @@ public class AssistantModelStatusTest {
             if (d != null && d.inProgress) return ModelAvailability.State.DOWNLOADING;
             return downloaded.contains(id) ? ModelAvailability.State.ON_PHONE : ModelAvailability.State.MISSING;
         }
+        @Nullable @Override public AssistantModelStatus.RemotePick remote() { return remote; }
         @Nullable @Override public AssistantModelStatus.Download download(@NonNull String id) { return downloads.get(id); }
     }
 
@@ -144,5 +146,32 @@ public class AssistantModelStatusTest {
         src.downloaded.add(E4B);
         status.pollOnce();
         assertEquals(first + 1, heard.size());
+    }
+
+    @Test
+    public void remoteReadyIsNotCollapsedToNoneWhenNoGemmaIsOnThePhone() {
+        FakeSource src = new FakeSource();
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", true);
+        AssistantModelStatus.Snapshot s = AssistantModelStatus.compute(src);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_READY, kind(s.defaultModel));
+        assertEquals("remote/gpt-x", s.defaultModel.modelId);
+        assertEquals(AssistantModelStatus.Kind.NOT_DOWNLOADED, kind(s.gemmaE2b));
+    }
+
+    @Test
+    public void remoteNotSetUpIsItsOwnKind() {
+        FakeSource src = new FakeSource();
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", false);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_NOT_SET_UP, kind(AssistantModelStatus.compute(src).defaultModel));
+    }
+
+    @Test
+    public void remoteWinsOverALocalDefaultWhenTheRequestGoesRemote() {
+        FakeSource src = new FakeSource();
+        src.loadedIds.add(E2B);
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", true);
+        AssistantModelStatus.Snapshot s = AssistantModelStatus.compute(src);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_READY, kind(s.defaultModel));
+        assertEquals(AssistantModelStatus.Kind.READY, kind(s.gemmaE2b));
     }
 }

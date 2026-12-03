@@ -388,7 +388,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         AssistantModelStatus.Kind kind = snap == null ? AssistantModelStatus.Kind.NONE : snap.defaultModel.state.kind;
         AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(engine.isGenerating(),
             live == null || live.isEmpty(), kind, engine.answerPhase());
-        String name = snap == null ? "" : context.getString(AssistantModelPresenter.fullName(snap.defaultModel.modelId));
+        String name = snap == null ? "" : modelName(snap.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
 
@@ -405,7 +405,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         }
         AssistantModelStatus.Snapshot snap = snapshot;
         AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
-        applyFace(kind, dictating, phase);
+        applyFace(kind == AssistantModelStatus.Kind.REMOTE_READY ? AssistantModelStatus.Kind.READY : kind,
+            dictating, phase);
         boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED;
         chatView.setOnDevice(onPhone);
@@ -937,7 +938,15 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             return;
         }
         chatView.setChip(AssistantModelPresenter.chip(snap),
-            context.getString(AssistantModelPresenter.shortName(snap.defaultModel.modelId)));
+            modelName(snap.defaultModel.modelId, true));
+    }
+
+    /** A remote model by the server's id; a local one by its full or short name. */
+    @NonNull
+    private String modelName(@NonNull String modelId, boolean shortForm) {
+        if (AssistantModelPresenter.isRemote(modelId)) return AssistantModelPresenter.remoteName(modelId);
+        return context.getString(shortForm ? AssistantModelPresenter.shortName(modelId)
+            : AssistantModelPresenter.fullName(modelId));
     }
 
     private void updateNotice() {
@@ -951,7 +960,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         AssistantModelStatus.Entry def = snap.defaultModel;
         AssistantModelPresenter.Failure failure = failures.get(def.modelId);
         if (failure == null) failure = AssistantModelPresenter.Failure.NONE;
-        String name = context.getString(AssistantModelPresenter.fullName(def.modelId));
+        String name = modelName(def.modelId, false);
         Runnable choose = this::openModelSheet;
         Runnable tryAgain = () -> {
             failures.remove(def.modelId);
@@ -989,6 +998,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
                 context.getString(R.string.assistant_try_again), tryAgain, false);
         }
         switch (kind) {
+            case REMOTE_NOT_SET_UP:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_no_model_title),
+                    context.getString(R.string.assistant_notice_no_model_body), -1, false,
+                    context.getString(R.string.assistant_choose_model), choose, null, null, false);
             case NONE:
             case NOT_DOWNLOADED:
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_no_model_title),
