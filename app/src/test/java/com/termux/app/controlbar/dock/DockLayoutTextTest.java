@@ -521,4 +521,14 @@ public class DockLayoutTextTest {
             assertFalse(bad, DockLimits.all(layouts).isEmpty());
         }
     }
+
+    @Test
+    public void namedActionWithAShortNameIdIsRefusedBeforeFormatting() {
+        // Chosen: refused by DockLimits, since "action menu" would read back as window_menu.
+        DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(menu, 0)));
+        Map<String, DockButton> defined = new LinkedHashMap<>();
+        defined.put("m", menu);
+        assertFalse(DockLimits.all(new DockLayouts(home, home, null, defined)).isEmpty());
+    }
 }

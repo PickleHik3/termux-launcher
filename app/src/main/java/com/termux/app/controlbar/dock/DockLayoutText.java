@@ -142,6 +142,11 @@ public final class DockLayoutText {
 
     private DockLayoutText() {}
 
+    /** Whether {@code act} is an action whose id is a short name of another action, so "action id" would read back changed. */
+    static boolean collidesWithShortName(@NonNull DockAct act) {
+        return act.kind() == DockAct.Kind.ACTION && SHORT_TO_ACTION.containsKey(act.value());
+    }
+
     @NonNull
     private static Map<String, String> shortNames() {
         Map<String, String> map = new LinkedHashMap<>();

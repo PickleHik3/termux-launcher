@@ -38,7 +38,8 @@ public final class DockLayoutDefaults {
      * Terminal's one row, shown always and on every page: the place chip, a pill of New window and
      * Mouse mode, then at the end a pill of Navigation and Search. Today's Workspace row gives
      * terminals New window and Linux windows New window and Mouse mode; the mouse button shows on
-     * both here.
+     * both here. Its row holds the place block, so it keeps the Workspace row's own 52 dp height and
+     * does not take {@link DockLayout#rowHeightDp()}, which is for rows of buttons only.
      */
     @NonNull
     public static DockLayout terminal() {

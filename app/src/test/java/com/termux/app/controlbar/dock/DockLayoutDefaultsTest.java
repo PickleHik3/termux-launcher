@@ -133,4 +133,15 @@ public class DockLayoutDefaultsTest {
         for (DockItem item : DockLayoutDefaults.terminal().rows().get(0).itemsOf(0)) covered += item.width();
         assertEquals(DockLayout.DEFAULT_CELLS - 4, covered);
     }
+
+    @Test
+    public void everyShippedRowHoldsABlockOrIsTheAzStrip() {
+        List<DockLayout> shipped = new ArrayList<>();
+        shipped.add(DockLayoutDefaults.terminal());
+        shipped.add(DockLayoutDefaults.home(true, true, true));
+        shipped.add(DockLayoutDefaults.home(false, false, false));
+        for (DockLayout layout : shipped) {
+            for (DockRow row : layout.rows()) assertTrue(row.toString(), row.holdsBlock() || row.isAzStrip());
+        }
+    }
 }
