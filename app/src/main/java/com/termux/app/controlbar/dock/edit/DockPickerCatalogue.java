@@ -73,6 +73,15 @@ public final class DockPickerCatalogue {
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing) {
+        return entries(editing, Collections.<String>emptyList());
+    }
+
+    /**
+     * As {@link #entries(DockLayout)}, and every id in {@code launcherActions} (the action ids the
+     * launcher knows) that is not already offered as a Dock tool is an Actions entry too.
+     */
+    @NonNull
+    public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions) {
         List<Entry> out = new ArrayList<>();
         for (String key : KEYS) {
             out.add(new Entry(Group.KEYS, "key:" + key, DockButton.of(DockAct.key(key)), null));
@@ -85,6 +94,16 @@ public final class DockPickerCatalogue {
         }
         out.add(new Entry(Group.ACTIONS, "key:" + DockNames.PASTE, DockButton.of(DockAct.key(DockNames.PASTE)), null));
         out.add(new Entry(Group.ACTIONS, "key:" + DockNames.SCROLL, DockButton.of(DockAct.key(DockNames.SCROLL)), null));
+        out.add(new Entry(Group.ACTIONS, "field", DockButton.of(DockAct.textField()), null));
+        if (launcherActions != null) {
+            for (String action : launcherActions) {
+                if (action == null || DockAct.isToolAction(action) || !DockAct.isWord(action)) continue;
+                String id = "action:" + action;
+                boolean seen = false;
+                for (Entry e : out) if (e.id.equals(id)) { seen = true; break; }
+                if (!seen) out.add(new Entry(Group.ACTIONS, id, DockButton.of(DockAct.action(action)), null));
+            }
+        }
         for (DockBlock block : DockBlock.values()) {
             if (editing != null && placed(editing, block)) continue;
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));

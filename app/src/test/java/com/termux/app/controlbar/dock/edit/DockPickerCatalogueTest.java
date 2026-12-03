@@ -131,4 +131,25 @@ public class DockPickerCatalogueTest {
         }
         assertTrue(EnumSet.allOf(DockPickerCatalogue.Group.class).size() == 5);
     }
+
+    @Test
+    public void offersTextFieldAndNonBarActions() {
+        List<DockPickerCatalogue.Entry> plain = DockPickerCatalogue.entries(null);
+        assertTrue(has(plain, "field"));
+        for (DockPickerCatalogue.Entry entry : plain) {
+            if (entry.id.equals("field")) {
+                assertEquals(DockPickerCatalogue.Group.ACTIONS, entry.group);
+                assertEquals(DockAct.textField(), entry.button.act());
+            }
+        }
+        List<String> ids = java.util.Arrays.asList("wall.go", DockAct.TOOL_ACTIONS.get(0), "wall.go");
+        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.entries(null, ids);
+        assertTrue(has(all, "action:wall.go"));
+        int count = 0;
+        for (DockPickerCatalogue.Entry entry : all) if (entry.id.equals("action:wall.go")) count++;
+        assertEquals(1, count);
+        count = 0;
+        for (DockPickerCatalogue.Entry entry : all) if (entry.id.equals("action:" + DockAct.TOOL_ACTIONS.get(0))) count++;
+        assertEquals(1, count);
+    }
 }
