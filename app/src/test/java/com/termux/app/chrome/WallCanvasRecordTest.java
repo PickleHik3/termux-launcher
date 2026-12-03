@@ -102,4 +102,27 @@ public class WallCanvasRecordTest {
         assertArrayEquals(new int[] {54, 36, 1134, 2436},
             ManagedWallpaper.recordOf(Uri.fromFile(staged), full).home);
     }
+
+    @Test
+    public void failedRefitWritePreservesPreviousRecord() throws IOException {
+        File picture = temporary.newFile("wall.png");
+        WallCanvasRecord previous = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400},
+            0, 0, null);
+        assertTrue(WallCanvasRecord.write(picture, previous));
+        WallCanvasRecord next = new WallCanvasRecord(1620, 2400, new int[] {60, 0, 1020, 2133},
+            0, 0, null);
+        // The temporary file cannot be created: the write fails.
+        assertTrue(WallCanvasRecord.tempFor(picture).mkdir());
+
+        assertFalse(WallCanvasRecord.writeIfCurrent(picture, previous, next));
+
+        assertEquals("the previous record is still the one read", previous,
+            WallCanvasRecord.read(picture, 1620, 2400));
+        assertTrue("a write that lands replaces it atomically",
+            WallCanvasRecord.tempFor(picture).delete()
+                && WallCanvasRecord.writeIfCurrent(picture, previous, next));
+        assertEquals(next, WallCanvasRecord.read(picture, 1620, 2400));
+        assertFalse("a stale previous writes nothing",
+            WallCanvasRecord.writeIfCurrent(picture, previous, previous));
+    }
 }

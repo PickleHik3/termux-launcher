@@ -59,7 +59,7 @@ public class WallVideoTest {
     public void zeroPanIsTheHomeViewExactly() {
         float[] home = framedHome();
         float[] window = new float[4];
-        WallVideo.windowInto(home, 0f, window);
+        WallVideo.windowInto(home, 0f, 0f, window);
         assertArrayEquals(home, window, EPS);
     }
 
@@ -67,9 +67,9 @@ public class WallVideoTest {
     public void theWindowMovesByTheHomeViewsWidthPerScreenOfPan() {
         float[] home = {0.2f, 0f, 0.4f, 1f};
         float[] window = new float[4];
-        WallVideo.windowInto(home, 0.5f, window);
+        WallVideo.windowInto(home, 0.5f, 0f, window);
         assertArrayEquals(new float[] {0.3f, 0f, 0.5f, 1f}, window, EPS);
-        WallVideo.windowInto(home, -0.25f, window);
+        WallVideo.windowInto(home, -0.25f, 0f, window);
         assertArrayEquals(new float[] {0.15f, 0f, 0.35f, 1f}, window, EPS);
     }
 
@@ -79,21 +79,31 @@ public class WallVideoTest {
         float[] home = framedHome();
         float reachScreens = WallCanvas.STANDARD_REACH_RIGHT;
         float[] window = new float[4];
-        WallVideo.windowInto(home, reachScreens, window);
+        WallVideo.windowInto(home, reachScreens, 0f, window);
         assertTrue(window[WallCanvas.RIGHT] <= 1f + EPS);
         assertEquals(home[WallCanvas.RIGHT] + reachScreens * (home[WallCanvas.RIGHT]
             - home[WallCanvas.LEFT]), window[WallCanvas.RIGHT], 5e-3f);
     }
 
     @Test
+    public void theStacksPanMovesTheWindowDownByTheHomeViewsHeightPerScreen() {
+        float[] home = {0.2f, 0.1f, 0.4f, 0.8f};
+        float[] window = new float[4];
+        WallVideo.windowInto(home, 0f, 0.125f, window);
+        assertArrayEquals(new float[] {0.2f, 0.1875f, 0.4f, 0.8875f}, window, EPS);
+        WallVideo.windowInto(home, 0f, 5f, window);
+        assertArrayEquals("held inside the frame", new float[] {0.2f, 0.3f, 0.4f, 1f}, window, EPS);
+    }
+
+    @Test
     public void thePanNeverLeavesTheFrame() {
         float[] home = {0.7f, 0f, 0.9f, 1f};
         float[] window = new float[4];
-        WallVideo.windowInto(home, 5f, window);
+        WallVideo.windowInto(home, 5f, 0f, window);
         assertArrayEquals(new float[] {0.8f, 0f, 1f, 1f}, window, EPS);
-        WallVideo.windowInto(home, -9f, window);
+        WallVideo.windowInto(home, -9f, 0f, window);
         assertArrayEquals(new float[] {0f, 0f, 0.2f, 1f}, window, EPS);
-        WallVideo.windowInto(home, Float.NaN, window);
+        WallVideo.windowInto(home, Float.NaN, 0f, window);
         assertArrayEquals(home, window, EPS);
     }
 
@@ -103,7 +113,7 @@ public class WallVideoTest {
         float[] home = {0.3f, 0f, 0.5f, 1f};
         float[] window = new float[4];
         float pan = WallCanvas.anchoredPanPx(2.5f, 5, 0, 0, 0) / SW;
-        WallVideo.windowInto(home, pan, window);
+        WallVideo.windowInto(home, pan, 0f, window);
         assertArrayEquals(home, window, EPS);
     }
 

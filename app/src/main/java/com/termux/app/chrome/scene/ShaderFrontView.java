@@ -62,6 +62,7 @@ final class ShaderFrontView extends View {
     private boolean mIs24 = true;
     private boolean mTickPosted;
     private float mPanPx;
+    private float mPanDownPx;
     /** The size the pictures were asked for; a different size asks again. */
     private int mAskedW, mAskedH;
     private int mGeneration;
@@ -83,6 +84,13 @@ final class ShaderFrontView extends View {
     void setPanPx(float panPx) {
         if (panPx == mPanPx) return;
         mPanPx = panPx;
+        if (mFollowsPan.getAsBoolean() && hasContent()) invalidate();
+    }
+
+    /** Terl's stack pan down in pixels; applied only while the shader follows the pan. */
+    void setPanDownPx(float panPx) {
+        if (panPx == mPanDownPx) return;
+        mPanDownPx = panPx;
         if (mFollowsPan.getAsBoolean() && hasContent()) invalidate();
     }
 
@@ -198,9 +206,9 @@ final class ShaderFrontView extends View {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        boolean pans = mPanPx != 0f && mFollowsPan.getAsBoolean();
+        boolean pans = (mPanPx != 0f || mPanDownPx != 0f) && mFollowsPan.getAsBoolean();
         int save = canvas.save();
-        if (pans) canvas.translate(-mPanPx, 0f);
+        if (pans) canvas.translate(-mPanPx, -mPanDownPx);
         WallpaperClockArt art = mArt;
         if (mClock != null && art != null) art.draw(canvas);
         Bitmap front = mFront;

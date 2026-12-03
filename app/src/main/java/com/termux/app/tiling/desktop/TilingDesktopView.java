@@ -215,6 +215,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         default void onHomeMoved(float travel) {}
 
+        /**
+         * The stack's position or its ends changed: {@code position} is the one value a drag and a
+         * settle both write ({@link #setPosition}), {@code firstLevel} the top of the stack (Home,
+         * or Workspace 1 without it), {@code lastLevel} the lowest level a slide rests on without
+         * a carried window. Numbers only.
+         */
+        default void onStackMoved(float position, int firstLevel, int lastLevel) {}
+
         /** Navigation mode (#433): the view slid (a pan or a carried window at an edge); the live set may follow. */
         void onNavigationMoved();
 
@@ -356,6 +364,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The levels the view may slide between: Home (or Workspace 1) to the last Workspace. */
     private int mFirstLevel;
     private int mLastLevel;
+    /** The last level the wallpaper drifts to ({@link #setLevelBounds}); the first when no window is open. */
+    private int mTravelLevel;
     private float mNavDownX;
     private float mNavDownY;
     @NonNull private final Runnable mLongPress = this::onNavigationLongPress;
@@ -387,6 +397,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mEdgePan = new NavigationEdgePan(NAVIGATION_EDGE_DP * mDensity, NAVIGATION_EDGE_DWELL_MS);
         mFirstLevel = hasHome ? 0 : 1;
         mLastLevel = 1;
+        mTravelLevel = mFirstLevel;
         setWillNotDraw(false);
         setClipChildren(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -825,7 +836,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
         placeHome();
+        placeStack();
         applyVisibility();
+    }
+
+    private float mToldPosition = Float.NaN;
+    private int mToldFirstLevel = -1;
+    private int mToldLastLevel = -1;
+
+    /** Tells where the stack stands, for the wallpaper's drift: only when something changed. */
+    private void placeStack() {
+        if (mPosition == mToldPosition && mFirstLevel == mToldFirstLevel
+            && mTravelLevel == mToldLastLevel) {
+            return;
+        }
+        mToldPosition = mPosition;
+        mToldFirstLevel = mFirstLevel;
+        mToldLastLevel = mTravelLevel;
+        mListener.onStackMoved(mPosition, mFirstLevel, mTravelLevel);
     }
 
     /**
@@ -2062,9 +2090,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** The levels the view may slide between: {@code first} (Home 0, else 1) to {@code last}. */
-    void setLevelBounds(int first, int last) {
+    void setLevelBounds(int first, int last, int lastOccupied) {
         mFirstLevel = first;
         mLastLevel = Math.max(first, last);
+        // The wallpaper drifts to the last Workspace with windows: none, no travel.
+        mTravelLevel = Math.max(first, lastOccupied);
+        placeStack();
     }
 
     private boolean mWorkspaceOneEmpty;

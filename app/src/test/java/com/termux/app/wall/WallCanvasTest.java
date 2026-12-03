@@ -29,7 +29,7 @@ public class WallCanvasTest {
         int[] canvas = new int[4];
         int[] home = new int[4];
         // A 3:2 landscape photo, 3600 x 2400: plenty of width.
-        WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
+        WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, 0f, null,
             canvas, home);
         assertEquals(0, canvas[WallCanvas.TOP]);
         assertEquals(2400, canvas[WallCanvas.BOTTOM]);
@@ -44,7 +44,7 @@ public class WallCanvasTest {
         int[] home = new int[4];
         float[] margins = {0.05f, 0.02f, 0.06f, 0.02f};
         WallCanvas.defaultFraming(8000, 2496, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
-            WallCanvas.STANDARD_REACH_RIGHT, margins, canvas, home);
+            WallCanvas.STANDARD_REACH_RIGHT, 0f, margins, canvas, home);
         // 2496 tall = 1.04 screens at one picture pixel per screen pixel.
         assertEquals(0, canvas[WallCanvas.TOP]);
         assertEquals(2496, canvas[WallCanvas.BOTTOM]);
@@ -61,7 +61,7 @@ public class WallCanvasTest {
         int[] canvas = new int[4];
         int[] home = new int[4];
         // 1350 x 2400: a quarter screen of room beside the home view, not half.
-        WallCanvas.defaultFraming(1350, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
+        WallCanvas.defaultFraming(1350, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, 0f, null,
             canvas, home);
         assertArrayEquals(new int[] {0, 0, 1350, 2400}, canvas);
         assertArrayEquals("the home view is one screen at full height",
@@ -75,7 +75,7 @@ public class WallCanvasTest {
     public void aPictureNarrowerThanTheScreenIsZoomedUntilTheHomeViewFits() {
         int[] canvas = new int[4];
         int[] home = new int[4];
-        WallCanvas.defaultFraming(540, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
+        WallCanvas.defaultFraming(540, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, 0f, null,
             canvas, home);
         assertEquals(540, home[WallCanvas.RIGHT] - home[WallCanvas.LEFT]);
         assertEquals(1200, home[WallCanvas.BOTTOM] - home[WallCanvas.TOP]);
@@ -99,7 +99,7 @@ public class WallCanvasTest {
         assertEquals("held to half a screen", 540, layout.reach[WallCanvas.RIGHT]);
         assertEquals(64, layout.margin[WallCanvas.RIGHT]);
         assertEquals(24, layout.margin[WallCanvas.TOP]);
-        assertEquals(26, layout.reach[WallCanvas.TOP]);
+        assertEquals("no reach above", 0, layout.reach[WallCanvas.TOP]);
         assertEquals(24, layout.margin[WallCanvas.BOTTOM]);
     }
 
@@ -166,7 +166,7 @@ public class WallCanvasTest {
     public void theLockScreenGetsTheHomeViewOfADefaultFraming() {
         int[] canvas = new int[4];
         int[] home = new int[4];
-        WallCanvas.defaultFraming(1620, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
+        WallCanvas.defaultFraming(1620, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, 0f, null,
             canvas, home);
         int[] part = new int[4];
         WallCanvas.systemPartInto(1620, 2400, home, SW, SH, part);
@@ -268,5 +268,141 @@ public class WallCanvasTest {
         assertEquals(-270f, WallCanvas.settlingPanPx(-200f, -300f, 1f, 270, 540), 0f);
         assertEquals(540f, WallCanvas.settlingPanPx(500f, 300f, 1f, 270, 540), 0f);
         assertEquals(-50f, WallCanvas.settlingPanPx(-200f, 300f, 0.5f, 270, 540), 0f);
+    }
+
+    // ---- The vertical reach: Terl's stack ----
+
+    @Test
+    public void theDefaultFramingLeavesAnEighthOfAScreenBelowOnly() {
+        int[] canvas = new int[4];
+        int[] home = new int[4];
+        WallCanvas.defaultFraming(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, null,
+            canvas, home);
+        // The canvas is 1.125 screens tall at the picture's full height, home at its top.
+        assertArrayEquals(new int[] {1080, 0, 2520, 2400}, canvas);
+        assertArrayEquals(new int[] {1080, 0, 2040, 2133}, home);
+        WallCanvas.Layout layout = new WallCanvas.Layout();
+        WallCanvas.layout(3600, 2400, home, SW, SH, null, new float[4], layout);
+        assertEquals("nothing is allowed above", 0, layout.reach[WallCanvas.TOP]);
+        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
+        assertEquals(SW / 2, layout.reach[WallCanvas.RIGHT]);
+    }
+
+    @Test
+    public void reachBelowIsHeldToTheStandardAndNoneIsGivenAbove() {
+        WallCanvas.Layout layout = new WallCanvas.Layout();
+        WallCanvas.layout(1080, 5000, new int[] {0, 1000, 1080, 3400}, SW, SH, null, new float[4],
+            layout);
+        assertEquals(0, layout.reach[WallCanvas.TOP]);
+        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
+    }
+
+    @Test
+    public void theFrameHoldsTheReachBelowOnlyUnderAStack() {
+        WallCanvas.Layout layout = new WallCanvas.Layout();
+        layout.reach[WallCanvas.TOP] = 300;
+        layout.reach[WallCanvas.RIGHT] = 540;
+        layout.reach[WallCanvas.BOTTOM] = 300;
+        layout.margin[WallCanvas.TOP] = 36;
+        layout.margin[WallCanvas.BOTTOM] = 36;
+        int[] extents = new int[4];
+        WallCanvas.frameExtentsInto(layout, true, true, extents);
+        assertArrayEquals("the reach above is never panned to", new int[] {0, 36, 540, 336},
+            extents);
+        WallCanvas.frameExtentsInto(layout, true, false, extents);
+        assertArrayEquals(new int[] {0, 36, 540, 36}, extents);
+        WallCanvas.frameExtentsInto(layout, false, true, extents);
+        assertArrayEquals("drift off or landscape: the home view alone", new int[] {0, 0, 0, 0},
+            extents);
+    }
+
+    @Test
+    public void aFramingWithNoRoomBelowIsZoomedInOnceKeepingItsTop() {
+        // Framed before the reach: the stored picture is the home view's height.
+        int[] home = {0, 0, 1080, 2400};
+        int[] fitted = new int[4];
+        assertTrue(WallCanvas.refitVerticalReachInto(1620, 2400, home, fitted));
+        assertArrayEquals("the top stays, the bottom is cropped by an eighth of the new height",
+            new int[] {60, 0, 1020, 2133}, fitted);
+        assertEquals("zoom 1/1.125", 2400 / 1.125f,
+            fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP], 1f);
+        assertEquals("the screen's aspect is kept", 1080f / 2400f,
+            (fitted[WallCanvas.RIGHT] - fitted[WallCanvas.LEFT])
+                / (float) (fitted[WallCanvas.BOTTOM] - fitted[WallCanvas.TOP]), 1e-3f);
+        int[] again = new int[4];
+        assertTrue("a second pass changes nothing",
+            !WallCanvas.refitVerticalReachInto(1620, 2400, fitted, again));
+        assertArrayEquals(fitted, again);
+        WallCanvas.Layout layout = new WallCanvas.Layout();
+        WallCanvas.layout(1620, 2400, fitted, SW, SH, null, new float[4], layout);
+        assertEquals(0, layout.reach[WallCanvas.TOP]);
+        assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
+    }
+
+    @Test
+    public void aFramingWithMoreRoomKeepsItsZoom() {
+        int[] home = {500, 400, 1040, 1600};
+        int[] fitted = new int[4];
+        assertTrue(!WallCanvas.refitVerticalReachInto(3000, 3000, home, fitted));
+        assertArrayEquals(home, fitted);
+    }
+
+    @Test
+    public void aTallEnoughPictureIsLeftAlone() {
+        int[] fitted = new int[4];
+        assertTrue(!WallCanvas.refitVerticalReachInto(1080, 3000, new int[] {0, 0, 1080, 2400},
+            fitted));
+        assertTrue(WallCanvas.refitVerticalReachInto(3000, 3000, new int[] {0, 500, 1080, 2900},
+            fitted));
+        assertEquals("the top edge stays where it was", 500, fitted[WallCanvas.TOP]);
+    }
+
+    @Test
+    public void aWallpaperWithNoRecordStartsFromWhatItsFirstPageShowed() {
+        int[] home = new int[4];
+        WallCanvas.legacyHomeInto(1620, 2400, SW, SH, new float[4], home);
+        assertArrayEquals(new int[] {0, 0, 1080, 2400}, home);
+    }
+
+    @Test
+    public void theStackPansFromHomeToTheLastWorkspaceWithWindows() {
+        assertEquals("Home rests on the home view", 0f, WallCanvas.stackPanPx(0f, 0, 2, 300), 0f);
+        assertEquals(150f, WallCanvas.stackPanPx(1f, 0, 2, 300), 1e-4f);
+        assertEquals(225f, WallCanvas.stackPanPx(1.5f, 0, 2, 300), 1e-4f);
+        assertEquals("the last real Workspace at the reach's end",
+            300f, WallCanvas.stackPanPx(2f, 0, 2, 300), 0f);
+        assertEquals("the empty Workspace waiting below is out of reach",
+            300f, WallCanvas.stackPanPx(3f, 0, 2, 300), 0f);
+        assertEquals("no Workspace below the top: still", 0f,
+            WallCanvas.stackPanPx(1f, 1, 1, 300), 0f);
+        assertEquals("no reach: still", 0f, WallCanvas.stackPanPx(2f, 0, 2, 0), 0f);
+        assertEquals("without Home, Workspace 1 is the top", 0f,
+            WallCanvas.stackPanPx(1f, 1, 3, 300), 0f);
+        assertEquals(300f, WallCanvas.stackPanPx(3f, 1, 3, 300), 0f);
+    }
+
+    @Test
+    public void aDragAndASettleThroughTheStackReadOnePan() {
+        // Both write the stack's one position: a drag's path and a settle's spring through the
+        // same positions get the same pan, continuous, and land on the level's own pan.
+        float[] drag = {0f, 0.2f, 0.55f, 0.9f, 1.3f};
+        float[] settle = {1.3f, 1.12f, 1.03f, 0.995f, 1f};
+        for (float p : drag) {
+            assertEquals(WallCanvas.anchoredPanPx(p, 3, 0, 0, 300),
+                WallCanvas.stackPanPx(p, 0, 2, 300), 0f);
+        }
+        for (float p : settle) {
+            assertEquals(WallCanvas.anchoredPanPx(p, 3, 0, 0, 300),
+                WallCanvas.stackPanPx(p, 0, 2, 300), 0f);
+        }
+        assertEquals(WallCanvas.stackPanPx(1f, 0, 2, 300),
+            WallCanvas.stackPanPx(settle[settle.length - 1], 0, 2, 300), 0f);
+        float previous = WallCanvas.stackPanPx(0f, 0, 3, 300);
+        for (float p = 0.001f; p <= 4f; p += 0.001f) {
+            float pan = WallCanvas.stackPanPx(p, 0, 3, 300);
+            assertTrue("no jump at " + p, Math.abs(pan - previous) < 1f);
+            assertTrue("never back up at " + p, pan >= previous);
+            previous = pan;
+        }
     }
 }

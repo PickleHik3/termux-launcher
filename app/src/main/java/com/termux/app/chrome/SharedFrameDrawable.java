@@ -474,7 +474,8 @@ public final class SharedFrameDrawable extends Drawable
         if (bounds.isEmpty() || frame == null || frame.isRecycled() || shader == null) return;
         GlassSource source = mSource;
         int kind = source.select(false, LiveSceneFrame.current(), frame, shader, mFrameRect,
-            mParallax == null ? 0f : mParallax.offsetPx());
+            mParallax == null ? 0f : mParallax.offsetPx(),
+            mParallax == null ? 0f : mParallax.offsetYPx());
         boolean hardwareCanvas = canvas.isHardwareAccelerated();
         // The live frame is a hardware bitmap: a software pass (a RealtimeBlurView capturing the
         // window) sits it out rather than throwing.
@@ -523,7 +524,7 @@ public final class SharedFrameDrawable extends Drawable
         if (fading) {
             // The retired frame shares this rect; only its own pixel size may differ.
             aim(mAim, mFrameRect, previous.getWidth(), previous.getHeight(), mOrigin[0],
-                mOrigin[1], source.parallaxPx());
+                mOrigin[1], source.parallaxPx(), source.parallaxYPx());
             unscale(mAim, ownScale);
             GlassRefraction.Program previousProgram = program == null ? null : mPreviousProgram;
             if (previousProgram != null) {
@@ -603,23 +604,24 @@ public final class SharedFrameDrawable extends Drawable
      * from a surface whose own origin is {@code (originX, originY)}: the frame is scaled from its
      * stored size up to the rect, then moved so that this surface's local {@code (0, 0)} samples
      * the frame at {@code origin - rect + offset}. The parallax carries the wallpaper left under
-     * the surface, so the sample moves right by the same amount.
+     * the surface, so the sample moves right by the same amount; Terl's stack pan
+     * ({@code offsetYPx}) carries it up, so the sample moves down.
      *
      * @param out {@code {scaleX, scaleY, translateX, translateY}}: local = frame * scale + translate
      */
     static void aim(@NonNull float[] out, @NonNull Rect frameRect, int frameWidth, int frameHeight,
-                    int originX, int originY, float offsetPx) {
+                    int originX, int originY, float offsetPx, float offsetYPx) {
         out[0] = frameRect.width() / (float) Math.max(1, frameWidth);
         out[1] = frameRect.height() / (float) Math.max(1, frameHeight);
         out[2] = frameRect.left - originX - offsetPx;
-        out[3] = frameRect.top - originY;
+        out[3] = frameRect.top - originY - offsetYPx;
     }
 
-    /** {@link #aim(float[], Rect, int, int, int, int, float)} as the shader matrix the plain draw sets. */
+    /** {@link #aim(float[], Rect, int, int, int, int, float, float)} as the shader matrix the plain draw sets. */
     static void aim(@NonNull Matrix out, @NonNull Rect frameRect, int frameWidth, int frameHeight,
-                    int originX, int originY, float offsetPx) {
+                    int originX, int originY, float offsetPx, float offsetYPx) {
         float[] aim = new float[4];
-        aim(aim, frameRect, frameWidth, frameHeight, originX, originY, offsetPx);
+        aim(aim, frameRect, frameWidth, frameHeight, originX, originY, offsetPx, offsetYPx);
         matrixOf(out, aim);
     }
 

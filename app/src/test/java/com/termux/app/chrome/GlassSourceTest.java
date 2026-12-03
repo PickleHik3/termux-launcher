@@ -61,7 +61,7 @@ public class GlassSourceTest {
         BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         Rect rect = new Rect(0, 0, 100, 200);
         GlassSource source = new GlassSource();
-        assertEquals(GlassSource.STORED, source.select(false, null, frame, shader, rect, 7f));
+        assertEquals(GlassSource.STORED, source.select(false, null, frame, shader, rect, 7f, 0f));
         assertSame(frame, source.bitmap());
         assertSame(shader, source.shader());
         assertSame(rect, source.rect());
@@ -77,7 +77,7 @@ public class GlassSourceTest {
         BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         frame.recycle();
         GlassSource source = new GlassSource();
-        assertEquals(GlassSource.NONE, source.select(false, null, frame, shader, new Rect(), 0f));
+        assertEquals(GlassSource.NONE, source.select(false, null, frame, shader, new Rect(), 0f, 0f));
         assertNull(source.bitmap());
         assertFalse(source.crossfades());
     }
@@ -87,7 +87,7 @@ public class GlassSourceTest {
         Bitmap frame = Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888);
         BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         GlassSource source = new GlassSource();
-        assertEquals(GlassSource.LIVE, source.select(true, null, frame, shader, new Rect(), 3f));
+        assertEquals(GlassSource.LIVE, source.select(true, null, frame, shader, new Rect(), 3f, 0f));
         assertNull(source.bitmap());
         assertNull(source.shader());
         assertEquals(0f, source.parallaxPx(), 0f);
@@ -100,11 +100,31 @@ public class GlassSourceTest {
         BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         Rect rect = new Rect(0, 0, 1620, 2412);
         GlassSource source = new GlassSource();
-        source.select(false, null, frame, shader, rect, 12f);
+        source.select(false, null, frame, shader, rect, 12f, 0f);
         float[] viaSource = new float[4];
         source.aim(viaSource, 30, 900);
         float[] direct = new float[4];
-        SharedFrameDrawable.aim(direct, rect, 405, 603, 30, 900, 12f);
+        SharedFrameDrawable.aim(direct, rect, 405, 603, 30, 900, 12f, 0f);
         for (int i = 0; i < 4; i++) assertEquals(direct[i], viaSource[i], 0f);
+    }
+
+    @Test
+    public void theStacksPanMovesTheStoredFramesSampleDownAndTheScenesNot() {
+        Bitmap frame = Bitmap.createBitmap(405, 603, Bitmap.Config.ARGB_8888);
+        BitmapShader shader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Rect rect = new Rect(0, 0, 1620, 2700);
+        GlassSource source = new GlassSource();
+        source.select(false, null, frame, shader, rect, 12f, 150f);
+        assertEquals(150f, source.parallaxYPx(), 0f);
+        float[] panned = new float[4];
+        source.aim(panned, 30, 900);
+        source.select(false, null, frame, shader, rect, 12f, 0f);
+        float[] still = new float[4];
+        source.aim(still, 30, 900);
+        assertEquals("the frame is drawn 150 px higher: the sample is 150 px lower",
+            still[3] - 150f, panned[3], 0f);
+        assertEquals(still[2], panned[2], 0f);
+        source.select(false, null, null, null, rect, 12f, 150f);
+        assertEquals(0f, source.parallaxYPx(), 0f);
     }
 }

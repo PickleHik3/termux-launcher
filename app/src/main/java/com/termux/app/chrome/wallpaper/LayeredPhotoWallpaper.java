@@ -327,8 +327,10 @@ public final class LayeredPhotoWallpaper {
             WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
                 reachLeft, reachRight, margins, canvas);
         } else {
+            // The layers' canvas keeps its own margins above and below and no stack reach: its
+            // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
             WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, margins, canvas, home);
+                reachRight, 0f, margins, canvas, home);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];

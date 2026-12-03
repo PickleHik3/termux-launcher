@@ -440,8 +440,9 @@ public final class WallpaperBackdropView extends View {
         // The dim covers the view whatever the offset; only the picture slides under it. The
         // frame is wider than the screen by the offset's whole travel, so no edge ever shows.
         float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
         int save = canvas.save();
-        canvas.translate(-offsetPx, 0f);
+        canvas.translate(-offsetPx, -offsetYPx);
         if (fading) {
             // Both frames share this backdrop's own rect — a crossfade only ever starts when the
             // geometry held, never across a rotation — so one dest rect draws either of them.

@@ -3,6 +3,9 @@ package com.termux.app.chrome;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -54,5 +57,21 @@ public class WallpaperSourceFactsTest {
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 101L, 200L, 30, 40));
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 100L, 201L, 30, 40));
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 100L, 200L, 31, 40));
+    }
+
+    @Test
+    public void terlOffPreservesExistingFraming() {
+        float[] scratch = new float[4];
+        // Framed before the reach below existed: the home view is the picture's whole height.
+        WallCanvasRecord framed = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400},
+            0, 0, null);
+        assertSame("Terl off leaves a framing alone",
+            framed, WallCanvasRecord.refitted(framed, 1620, 2400, 1080, 2400, false, scratch));
+        assertNull("and gives a wallpaper with no record none",
+            WallCanvasRecord.refitted(null, 1620, 2400, 1080, 2400, false, scratch));
+        WallCanvasRecord fitted = WallCanvasRecord.refitted(framed, 1620, 2400, 1080, 2400, true,
+            scratch);
+        assertNotSame("Terl on re-fits it", framed, fitted);
+        assertTrue(fitted.home[3] < 2400);
     }
 }

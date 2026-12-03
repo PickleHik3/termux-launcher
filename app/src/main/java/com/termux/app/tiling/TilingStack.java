@@ -122,6 +122,17 @@ public final class TilingStack {
         return Math.max(1, workspaces.size() - 1);
     }
 
+    /**
+     * The last Workspace that holds a window (its number), or 0 when none does: how far the
+     * wallpaper may drift down the stack. An empty stack has nowhere to drift to.
+     */
+    public int lastOccupiedWorkspace() {
+        for (int i = workspaces.size() - 1; i >= 0; i--) {
+            if (!workspaces.get(i).isEmpty()) return i + 1;
+        }
+        return 0;
+    }
+
     /** Home's pages, then the Workspaces, top to bottom. */
     @NonNull
     public List<Place> places() {

@@ -156,15 +156,70 @@ public final class WallCanvasRecord {
         return record != null && record.fits(width, height) ? record : null;
     }
 
-    /** Writes the record beside {@code picture}; false when it could not be written. */
+    /** Beside the record while it is written. */
+    @NonNull
+    static File tempFor(@NonNull File picture) {
+        return new File(picture.getParentFile(), picture.getName() + SUFFIX + ".tmp");
+    }
+
+    /**
+     * Writes the record beside {@code picture}, atomically (a temporary file renamed over it), so a
+     * write that fails leaves the previous record readable; false when it could not be written.
+     */
     public static boolean write(@NonNull File picture, @NonNull WallCanvasRecord record) {
-        try (FileOutputStream out = new FileOutputStream(fileFor(picture), false)) {
-            out.write(record.format().getBytes(StandardCharsets.UTF_8));
+        File temp = tempFor(picture);
+        try {
+            try (FileOutputStream out = new FileOutputStream(temp, false)) {
+                out.write(record.format().getBytes(StandardCharsets.UTF_8));
+                out.getFD().sync();
+            }
+            if (!temp.renameTo(fileFor(picture))) throw new IOException("rename failed");
             return true;
         } catch (IOException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to write the home view record", e);
+            if (temp.isFile() && !temp.delete()) {
+                Logger.logError(LOG_TAG, "Failed to remove a half-written home view record");
+            }
             return false;
         }
+    }
+
+    /**
+     * Replaces {@code previous} (what the picture's record was when the change was worked out; null
+     * for none) with {@code next}, but only while the record on disk still is {@code previous}: a
+     * picture replaced meanwhile keeps its own. Off the main thread; false when nothing was written.
+     */
+    public static boolean writeIfCurrent(@NonNull File picture, @Nullable WallCanvasRecord previous,
+                                         @NonNull WallCanvasRecord next) {
+        WallCanvasRecord current = read(picture, next.pictureWidth, next.pictureHeight);
+        if (current == null ? previous != null : !current.equals(previous)) return false;
+        return write(picture, next);
+    }
+
+    /**
+     * The home view record a plain photo is shown with under Terl: re-fitted to the standard reach
+     * below ({@link WallCanvas#refitVerticalReachInto}), the part its first page showed standing in
+     * for a missing record. {@code record} itself (the same instance, null included) when Terl is
+     * off (a crop is left alone there, ADR 0047) or the framing already has the room.
+     */
+    @Nullable
+    public static WallCanvasRecord refitted(@Nullable WallCanvasRecord record, int width,
+                                            int height, int screenShortPx, int screenLongPx,
+                                            boolean terlOn, @NonNull float[] scratch) {
+        if (!terlOn || width <= 0 || height <= 0) return record;
+        int[] home = new int[4];
+        if (record != null) {
+            System.arraycopy(record.home, 0, home, 0, 4);
+        } else {
+            WallCanvas.legacyHomeInto(width, height, screenShortPx, screenLongPx, scratch, home);
+        }
+        int[] fitted = new int[4];
+        if (!WallCanvas.refitVerticalReachInto(width, height, home, fitted)) return record;
+        WallCanvasRecord next = record == null
+            ? new WallCanvasRecord(width, height, fitted, 0, 0, null)
+            : new WallCanvasRecord(record.pictureWidth, record.pictureHeight, fitted,
+                record.photoWidth, record.photoHeight, record.source);
+        return next.fits(width, height) ? next : record;
     }
 
     /**

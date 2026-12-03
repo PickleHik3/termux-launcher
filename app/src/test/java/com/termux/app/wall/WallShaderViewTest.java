@@ -61,7 +61,7 @@ public class WallShaderViewTest {
         // The guide's example: the window is the home view moved by the offset in its own widths.
         float[] home = {0.2f, 0f, 0.5f, 1f};
         float[] window = new float[4];
-        WallVideo.windowInto(home, 0.5f, window);
+        WallVideo.windowInto(home, 0.5f, 0f, window);
         assertEquals(0.35f, window[WallCanvas.LEFT], EPS);
         assertEquals(0.65f, window[WallCanvas.RIGHT], EPS);
     }

@@ -40,6 +40,7 @@ public final class GlassSource {
     @Nullable private BitmapShader mShader;
     @Nullable private Rect mRect;
     private float mParallaxPx;
+    private float mParallaxYPx;
     private int mGeneration;
     /** A scene frame was out at the last {@link #select}. */
     private boolean mSceneOn;
@@ -82,11 +83,12 @@ public final class GlassSource {
      * @param stored           the stored frame, or null
      * @param storedShader     the shader over it
      * @param storedRect       the screen rect it was captured for; held by reference, not copied
-     * @param storedParallaxPx the wallpaper's live offset under it
+     * @param storedParallaxPx  the wallpaper's live offset under it
+     * @param storedParallaxYPx the offset's y, Terl's stack pan ({@link WallpaperParallax#offsetYPx})
      */
     public int select(boolean liveShown, @Nullable LiveSceneFrame.Frame scene,
                       @Nullable Bitmap stored, @Nullable BitmapShader storedShader,
-                      @NonNull Rect storedRect, float storedParallaxPx) {
+                      @NonNull Rect storedRect, float storedParallaxPx, float storedParallaxYPx) {
         boolean storedHeld = stored != null && !stored.isRecycled() && storedShader != null;
         int kind = pick(liveShown, scene != null, storedHeld);
         mKind = kind;
@@ -98,16 +100,19 @@ public final class GlassSource {
             mShader = scene.shader;
             mRect = LiveSceneFrame.rect();
             mParallaxPx = 0f;
+            mParallaxYPx = 0f;
         } else if (kind == STORED) {
             mBitmap = stored;
             mShader = storedShader;
             mRect = storedRect;
             mParallaxPx = storedParallaxPx;
+            mParallaxYPx = storedParallaxYPx;
         } else {
             mBitmap = null;
             mShader = null;
             mRect = null;
             mParallaxPx = 0f;
+            mParallaxYPx = 0f;
         }
         mSceneOn = scene != null;
         return kind;
@@ -158,9 +163,14 @@ public final class GlassSource {
         return mParallaxPx;
     }
 
+    /** The offset's y under the selected frame: the stored frame's stack pan, else 0. */
+    public float parallaxYPx() {
+        return mParallaxYPx;
+    }
+
     /**
      * The selected frame's aim from a surface whose own origin is at {@code (originX, originY)} on
-     * screen, as {@link SharedFrameDrawable#aim(float[], Rect, int, int, int, int, float)} writes
+     * screen, as {@link SharedFrameDrawable#aim(float[], Rect, int, int, int, int, float, float)} writes
      * it: the one aim the program and the plain draw take, whichever frame is selected. Writes
      * nothing without a frame.
      */
@@ -169,7 +179,7 @@ public final class GlassSource {
         Rect rect = mRect;
         if (bitmap == null || rect == null) return;
         SharedFrameDrawable.aim(out, rect, bitmap.getWidth(), bitmap.getHeight(), originX, originY,
-            mParallaxPx);
+            mParallaxPx, mParallaxYPx);
     }
 
     /** Whether a frame replaced under this source fades in ({@link FrameCrossfade}): the stored frame only. */

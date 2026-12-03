@@ -1689,6 +1689,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * home view record, which keeps the old pan (ADR 0047).
      */
     private int mWallpaperPanLeftPx;
+    /**
+     * The reach below the home view Terl's stack pans down into, in screen px
+     * ({@link com.termux.app.wall.WallCanvas#stackPanPx}); 0 while nothing pans, with no stack, or
+     * for a wallpaper with no record.
+     */
+    private int mWallpaperPanDownPx;
+    /** The stack's live position, its top and its last Workspace with windows, as Terl told them. */
+    private float mStackPosition;
+    private int mStackFirstLevel;
+    private int mStackLastLevel;
     /** True when the wallpaper has a home view record: the pan is anchored on Home page 1. */
     private boolean mWallpaperPanAnchored;
     /** The managed picture's home view record, read with the source facts; null when none. */
@@ -5653,6 +5663,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 public float parallaxOffsetPx() {
                     return mWallpaperParallax.offsetPx();
                 }
+
+                @Override
+                public float parallaxOffsetYPx() {
+                    return mWallpaperParallax.offsetYPx();
+                }
             });
         }
         return mLiveBackdrop;
@@ -5717,7 +5732,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 record.home, frame.width(), frame.height(), wallCanvasMarginRule(),
                 mWallCanvasScratch, mWallCanvasLayout);
             int[] extents = mWallCanvasExtents;
-            com.termux.app.wall.WallCanvas.frameExtentsInto(mWallCanvasLayout, panning, extents);
+            boolean stacked = wallpaperStacks();
+            com.termux.app.wall.WallCanvas.frameExtentsInto(mWallCanvasLayout, panning, stacked,
+                extents);
             com.termux.app.wall.WallCanvas.frameSourceInto(record.home, frame.height(), extents,
                 mWallFrameSource);
             mWallFrameSourceSet = true;
@@ -5726,6 +5743,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.RIGHT] : 0;
             mWallpaperPanLeftPx = panning
                 ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.LEFT] : 0;
+            mWallpaperPanDownPx = panning && stacked
+                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.BOTTOM] : 0;
             frame.left -= extents[com.termux.app.wall.WallCanvas.LEFT];
             frame.top -= extents[com.termux.app.wall.WallCanvas.TOP];
             frame.right += extents[com.termux.app.wall.WallCanvas.RIGHT];
@@ -5735,6 +5754,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWallFrameSourceSet = false;
         mWallpaperPanAnchored = false;
         mWallpaperPanLeftPx = 0;
+        mWallpaperPanDownPx = 0;
         mWallCanvasLayout.clear();
         int spanPx = frame.width();
         if (panning) {
@@ -5775,6 +5795,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      *                     a second time here
      */
     private void syncWallpaperParallax(boolean pagesReaimed) {
+        // The stack's pan reads the frame's reach below, which the cut before this may have moved.
+        syncWallpaperStackPan();
         int rowCount = mPaneWallController == null ? 0 : mPaneWallController.rowCount();
         boolean recounted = mWallpaperParallaxRowCount > 0 && rowCount != mWallpaperParallaxRowCount;
         mWallpaperParallaxRowCount = rowCount;
@@ -5796,11 +5818,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mWallpaperPanLeftPx, sparePx);
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
-        if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
         placeLayeredPhoto(offsetPx);
         if (mScene != null) mScene.setWallPanPx(offsetPx);
+        redrawWallpaperReaders(pagesReaimed);
+    }
+
+    /**
+     * Whether Terl's stack stands below Home, so the wallpaper's frame holds the reach below it
+     * for the stack's pan: the running desktop, or the switch that starts one at the next launch.
+     */
+    private boolean wallpaperStacks() {
+        return mTilingDesktop != null || isTerlDesktopOn();
+    }
+
+    /**
+     * Puts the wallpaper where Terl's stack is: the pan down is a function of the stack's one
+     * position ({@link com.termux.app.wall.WallCanvas#stackPanPx}), which a drag and a settle both
+     * write, so both move the picture on the same curve. Per frame of a move through the stack:
+     * one number written and, when it moved, the readers told. Drift off, landscape and reduce
+     * motion leave no reach below ({@link #getWallpaperCaptureFrameRect}), so nothing moves.
+     */
+    private void syncWallpaperStackPan() {
+        if (mWallpaperParallaxHeld) return;
+        float panPx = mTilingDesktop == null ? 0f : com.termux.app.wall.WallCanvas.stackPanPx(
+            mStackPosition, mStackFirstLevel, mStackLastLevel, mWallpaperPanDownPx);
+        // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
+        // video has no still to read it from.
+        if (mScene != null) {
+            mScene.setStackDrift(mTilingDesktop != null && mPreferences != null
+                && mPreferences.isWallpaperParallaxEnabled() && !isReducedMotionEnabled()
+                && getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_PORTRAIT,
+                mStackPosition, mStackFirstLevel, mStackLastLevel);
+        }
+        if (!mWallpaperParallax.setOffsetYPx(panPx)) return;
+        redrawWallpaperReaders(false);
+    }
+
+    /**
+     * The wallpaper's offset moved: every surface that samples the frame at it is drawn again.
+     * Allocation-free after the first call.
+     *
+     * @param pagesReaimed true from the wall's own offset tick, which re-aims the pages' own
+     *                     widgets itself
+     */
+    private void redrawWallpaperReaders(boolean pagesReaimed) {
+        if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
-        // Home page change as the dock does; a transform alone redraws nothing.
+        // Home page change as the dock does, and the stack's pan on the Workspaces; a transform
+        // alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
         // The pane slabs and the tab are re-aimed by the glass service on every frame that draws
         // (SlabAim), so only the pages' own widgets are told here.
@@ -10137,6 +10203,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The home view record moves with the picture (ADR 0047); one that does not fit it is none.
         mWallCanvasRecord = width > 0 && height > 0
             ? com.termux.app.chrome.WallCanvasRecord.read(exact, width, height) : null;
+        if (width > 0 && height > 0) {
+            mWallCanvasRecord = refitWallCanvasRecord(exact, width, height, mWallCanvasRecord);
+        }
         com.termux.app.chrome.WallpaperSourceFacts facts = com.termux.app.chrome.WallpaperSourceFacts.of(
             storedManagedWallpaperSystemId(), getCurrentSystemWallpaperId(), present,
             exact.lastModified(), exact.length(), width, height, storedWallpaperAppOnly());
@@ -10147,6 +10216,72 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAccessoryRenderHandler.removeCallbacks(mWallpaperColorsCheck);
         mAccessoryRenderHandler.post(mWallpaperColorsCheck);
         return facts;
+    }
+
+    /**
+     * A plain photo's home view re-fitted to the standard reach below
+     * ({@link com.termux.app.wall.WallCanvas#refitVerticalReachInto}), written beside the picture
+     * so it happens once: a photo framed before the reach existed zooms in by about 12% (its bottom cropped, its top kept),
+     * and one with no record at all gets one, from the part its first page showed. A framing that
+     * already has the room comes back as it was, so this costs a comparison on every later read.
+     * A Layered photo (its layers are cut for its own canvas), a shader's or a video's still
+     * (their framing is their own) are left alone.
+     */
+    @Nullable
+    private com.termux.app.chrome.WallCanvasRecord refitWallCanvasRecord(@NonNull File picture,
+            int width, int height, @Nullable com.termux.app.chrome.WallCanvasRecord record) {
+        if (mPreferences == null || wallCanvasMarginRule() != null
+            || com.termux.app.chrome.scene.ShaderStore.readMotion(
+                mPreferences.getSharedPreferences()).moves()) {
+            return record;
+        }
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
+            record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
+            Math.max(screen.widthPixels, screen.heightPixels), wallpaperStacks(),
+            mWallCanvasScratch);
+        if (next == record) return record;
+        scheduleWallCanvasRefit(picture, record, next);
+        // The crop in use is what is on disk: it changes when the write lands.
+        return record;
+    }
+
+    /** The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. */
+    @Nullable private String mWallRefitTried;
+    @Nullable private java.util.concurrent.ExecutorService mWallRefitExecutor;
+
+    /**
+     * Writes a re-fitted record on the wallpaper worker, once per picture. When it lands the facts
+     * are read again from disk and the backdrops redrawn; a failed write leaves the previous record
+     * and crop in place.
+     */
+    private void scheduleWallCanvasRefit(@NonNull File picture,
+            @Nullable com.termux.app.chrome.WallCanvasRecord previous,
+            @NonNull com.termux.app.chrome.WallCanvasRecord next) {
+        String key = picture.lastModified() + ":" + picture.length();
+        if (key.equals(mWallRefitTried)) return;
+        mWallRefitTried = key;
+        if (mWallRefitExecutor == null) {
+            mWallRefitExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "wall-canvas-refit");
+                thread.setDaemon(true);
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            });
+        }
+        mWallRefitExecutor.execute(() -> {
+            boolean written = com.termux.app.chrome.WallCanvasRecord.writeIfCurrent(picture,
+                previous, next);
+            if (!written) return;
+            mAccessoryRenderHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                refreshWallpaperSourceFacts();
+                mChrome.blurCache().clearForWallpaperChange();
+                updateTerminalGlassFrost();
+                mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS
+                    | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+            });
+        });
     }
 
     /** Re-themes the activity when the app-only colours it wears no longer apply. */
@@ -39027,6 +39162,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.graphics.Bitmap frame;
         android.graphics.Rect frameRect;
         float parallaxPx;
+        float parallaxYPx = 0f;
         android.graphics.ColorFilter groundFilter;
         if (live != null && !live.bitmap.isRecycled()
                 && live.bitmap.getConfig() != android.graphics.Bitmap.Config.HARDWARE
@@ -39043,6 +39179,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (frame == null) return null;
             frameRect = mChrome.blurCache().frameRectRef();
             parallaxPx = mWallpaperParallax.offsetPx();
+            parallaxYPx = mWallpaperParallax.offsetYPx();
         }
         if (frameRect.isEmpty()) return null;
         int[] location = new int[2];
@@ -39054,7 +39191,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // aim); without it the card showed Home's stretch of the picture under any window, so a
         // window switch began with the wallpaper a step per window the wrong way.
         matrix.postTranslate(frameRect.left - location[0] - parallaxPx,
-            frameRect.top - location[1]);
+            frameRect.top - location[1] - parallaxYPx);
         android.graphics.BitmapShader shader = new android.graphics.BitmapShader(
             frame, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
         shader.setLocalMatrix(matrix);
@@ -39258,6 +39395,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else {
             mChrome.blurCache().copyFrameRect(mSwitchFrostRect);
             frost.showFrame(stored, mSwitchFrostRect, mWallpaperParallax.offsetPx(),
+                mWallpaperParallax.offsetYPx(),
                 glassGroundFilter(false), switchGapTint());
         }
         int ticket = mSwitchFrostHold.begin(android.os.SystemClock.uptimeMillis(), travelMs,
@@ -40559,6 +40697,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), terlStartIn());
         mTilingDesktop.setMarkSource(new TerlMarks());
+        // The wallpaper drifts down with the stack (WallCanvas#stackPanPx).
+        mTilingDesktop.setStackWatcher((position, firstLevel, lastLevel) -> {
+            mStackPosition = position;
+            mStackFirstLevel = firstLevel;
+            mStackLastLevel = lastLevel;
+            syncWallpaperStackPan();
+        });
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's
@@ -42653,6 +42798,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
             return mPaneController;
         }
+
 
         @Override public void moveHome(float travel) {
             // Home is v1's content column: it goes up by its own height (its bottom reaches under

@@ -4415,6 +4415,25 @@ public class TilingDesktopTest {
         assertEquals(waiting, desktop.stack().placeOf(floating));
     }
 
+    @Test public void emptyStackReportsNoWallpaperTravel() {
+        TilingDesktop desktop = start();
+        int[] told = {-1, -1};
+        desktop.setStackWatcher((position, first, last) -> {
+            told[0] = first;
+            told[1] = last;
+        });
+        idle();
+        assertEquals("Home to the Workspace holding a window", 0, told[0]);
+        assertEquals(1, told[1]);
+
+        long shell = desktop.stack().workspace(1).windows().get(0).id();
+        desktop.onWindowButton(shell, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+        idle();
+
+        assertEquals(0, desktop.stack().lastOccupiedWorkspace());
+        assertEquals("no window, no travel", told[0], told[1]);
+    }
+
     @NonNull private TilingDesktop start() {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),

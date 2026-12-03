@@ -2591,6 +2591,39 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!mDestroyed) mHost.moveHome(travel);
     }
 
+    /** Told where the stack stands as it moves, for the wallpaper's drift. */
+    public interface StackWatcher {
+        /**
+         * The stack stands at {@code position} (a level: 0 Home, n Workspace n) between its top,
+         * {@code firstLevel} (Home, or Workspace 1 without Home), and its last Workspace with
+         * windows, {@code lastLevel} ({@code WallCanvas#stackPanPx}). Called as the stack slides
+         * or settles, and when either end changes; only numbers are written.
+         */
+        void moveStack(float position, int firstLevel, int lastLevel);
+    }
+
+    @Nullable private StackWatcher mStackWatcher;
+    private float mStackPosition;
+    private int mStackFirstLevel;
+    private int mStackLastLevel;
+
+    /** Sets who is told where the stack stands; told at once where it stands now. */
+    public void setStackWatcher(@Nullable StackWatcher watcher) {
+        mStackWatcher = watcher;
+        if (watcher != null && !mDestroyed) {
+            watcher.moveStack(mStackPosition, mStackFirstLevel, mStackLastLevel);
+        }
+    }
+
+    @Override
+    public void onStackMoved(float position, int firstLevel, int lastLevel) {
+        mStackPosition = position;
+        mStackFirstLevel = firstLevel;
+        mStackLastLevel = lastLevel;
+        StackWatcher watcher = mStackWatcher;
+        if (!mDestroyed && watcher != null) watcher.moveStack(position, firstLevel, lastLevel);
+    }
+
     @Override
     public void onMoveSettled() {
         // The move landed: no landing is predicted any more.
@@ -3290,7 +3323,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int count = mStack.workspaceCount();
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with windows: the empty one waiting at the end is out of reach.
-        mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount());
+        mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount(), mStack.lastOccupiedWorkspace());
         TilingWorkspace one = mStack.workspace(1);
         mView.setWorkspaceOneEmpty(one != null && one.isEmpty());
         // Live window residency: the places that hold views are the centre's ring with its band
