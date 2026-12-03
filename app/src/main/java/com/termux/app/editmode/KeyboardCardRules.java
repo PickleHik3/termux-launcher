@@ -66,17 +66,6 @@ public final class KeyboardCardRules {
         return stored;
     }
 
-    /**
-     * The layout that holds the keyboard's form. There is one keyboard for every place under Terl,
-     * so its form is Home's layout document's whatever page edit mode was opened from or is in
-     * front, and whichever layout a page wears; with Terl off each layout keeps its own. {@code PlaceLayoutStore#placeKeyboardForm} reads it and
-     * {@code setPlaceKeyboardForm} writes it through here, for the card and for every consumer.
-     */
-    @NonNull
-    public static <T> T formLayout(boolean terl, @NonNull T own, @NonNull T home) {
-        return terl ? home : own;
-    }
-
     /** Width and Floating height stand only for the Floating form. */
     public static boolean showsFloatingRows(@Nullable KeyboardForm form) {
         return form == KeyboardForm.FLOATING;

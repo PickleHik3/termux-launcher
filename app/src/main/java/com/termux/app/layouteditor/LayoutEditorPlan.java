@@ -238,7 +238,8 @@ public final class LayoutEditorPlan {
 
     @NonNull
     public PlaceLayout.KeyboardForm keyboardForm() {
-        return mRoot.placeKeyboardForm(mShownOrientation, mVariant);
+        return com.termux.app.editmode.KeyboardCardRules.worn(
+            mRoot.placeKeyboardForm(mShownOrientation, mVariant), mRoot.isTerlDesktop());
     }
 
     /** The dock's handle dragged. */

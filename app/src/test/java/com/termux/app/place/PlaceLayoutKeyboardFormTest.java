@@ -1,6 +1,7 @@
 package com.termux.app.place;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 import android.app.Application;
@@ -154,6 +155,34 @@ public class PlaceLayoutKeyboardFormTest {
             assertEveryPageWears("Home layout " + on + ", fresh store", store(),
                 KeyboardForm.FLOATING);
         }
+    }
+
+    /** The Home layout switch writes no form where Home had none: Docked is never written. */
+    @Test
+    public void underTerlTurningTheHomeLayoutOnWritesNoFormKeyWhereHomeHadNone() {
+        setTerl(true);
+        PlaceLayoutStore store = store();
+        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
+        store.forVariant(LayoutVariant.HOME).setKeyboardForm(PlaceOrientation.LANDSCAPE,
+            KeyboardForm.FLOATING);
+        store.setHomeLayout(true);
+        assertEquals(KeyboardForm.FLOATING, store.forVariant(LayoutVariant.HOME)
+            .keyboardForm(PlaceOrientation.LANDSCAPE));
+        assertFalse(prefs.contains("layout.home.portrait.keyboard_form"));
+    }
+
+    /** A Split stored before Terl reads as Docked on the card, and Docked is then no change. */
+    @Test
+    public void underTerlAStoredSplitReadsAsDockedThroughThePlan() {
+        PlaceLayoutStore store = store();
+        store.setPlaceKeyboardForm(P, LayoutVariant.HOME, KeyboardForm.SPLIT);
+        assertEquals(KeyboardForm.SPLIT, card(store, PageKind.HOME).keyboardForm());
+        setTerl(true);
+        com.termux.app.layouteditor.LayoutEditorPlan plan = card(store, PageKind.HOME);
+        assertEquals(KeyboardForm.DOCKED, plan.keyboardForm());
+        assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.NONE,
+            plan.setKeyboardForm(KeyboardForm.DOCKED));
+        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P, LayoutVariant.HOME));
     }
 
     /**

@@ -587,20 +587,7 @@ public final class PlaceLayoutStore {
     public void setHomeLayout(boolean on) {
         if (mStore == null || hasHomeLayout() == on) return;
         if (on) {
-            // Under Terl Home's form is the one keyboard's ({@link #placeKeyboardForm}), not part
-            // of the arrangement copied: it stays what it was.
-            PlaceLayoutStore home = forVariant(LayoutVariant.HOME);
-            KeyboardForm[] kept = null;
-            if (mPreferences.isTerlDesktopEnabled()) {
-                kept = new KeyboardForm[PlaceOrientation.values().length];
-                for (PlaceOrientation orientation : PlaceOrientation.values())
-                    kept[orientation.ordinal()] = home.keyboardForm(orientation);
-            }
             copyIntoHomeLayout(LayoutVariant.NORMAL);
-            if (kept != null) {
-                for (PlaceOrientation orientation : PlaceOrientation.values())
-                    home.setKeyboardForm(orientation, kept[orientation.ordinal()]);
-            }
         }
         writeBoolean(homeLayoutKey(), on);
     }
@@ -613,7 +600,9 @@ public final class PlaceLayoutStore {
     /**
      * {@code target}'s arrangement and design set to {@code worn}'s: every arrangement key but the
      * widget grid's (Home's whichever layout asks) and the linked sizes (read from the normal
-     * layout), and the Dock design with its toggles.
+     * layout), and the Dock design with its toggles. Under Terl Home's keyboard form is the one
+     * keyboard's ({@link #placeKeyboardForm}), not part of the arrangement: copying into Home
+     * leaves it as it was, stored or absent.
      */
     private void copyIntoLayout(@NonNull LayoutVariant worn, @NonNull LayoutVariant target) {
         PlaceLayoutStore source = forVariant(worn);
@@ -623,9 +612,11 @@ public final class PlaceLayoutStore {
             source.variantKey(orientation, KEY_DOCK_HEIGHT);
         Map<String, ?> all = mStore.getAll();
         SharedPreferences.Editor editor = mStore.edit();
+        boolean keepForm = target == LayoutVariant.HOME && mPreferences.isTerlDesktopEnabled();
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (String key : ARRANGEMENT_KEYS) {
                 if (isGridKey(key)) continue;
+                if (keepForm && KEY_KEYBOARD_FORM.equals(key)) continue;
                 String home = layoutKey(target, orientation, key);
                 // A linked key is read from the normal layout; a stale copy is only dropped.
                 if (isLinkedKey(key)) editor.remove(home);
@@ -1080,7 +1071,7 @@ public final class PlaceLayoutStore {
     /**
      * The keyboard form {@code own} wears: under Terl the one keyboard's, which lives in Home's
      * layout document ({@link LayoutVariant#HOME}, the same document whichever layout a page
-     * wears, {@link com.termux.app.editmode.KeyboardCardRules#formLayout}); else {@code own}'s.
+     * wears, {@code KeyboardCardRules}); else {@code own}'s.
      * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
      * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
      * rides the editor's draft like any other: Discard and Undo put it back. The stored per-layout
@@ -1098,10 +1089,14 @@ public final class PlaceLayoutStore {
         forVariant(formVariant(own)).setKeyboardForm(orientation, form);
     }
 
+    /** Whether the Terl desktop is on, for what the keyboard form shows under it. */
+    public boolean isTerlDesktop() {
+        return mPreferences.isTerlDesktopEnabled();
+    }
+
     @NonNull
     private LayoutVariant formVariant(@NonNull LayoutVariant own) {
-        return com.termux.app.editmode.KeyboardCardRules.formLayout(
-            mPreferences.isTerlDesktopEnabled(), own, LayoutVariant.HOME);
+        return mPreferences.isTerlDesktopEnabled() ? LayoutVariant.HOME : own;
     }
 
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */

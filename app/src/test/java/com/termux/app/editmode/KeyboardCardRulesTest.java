@@ -88,10 +88,4 @@ public class KeyboardCardRulesTest {
         assertEquals(0, KeyboardCardRules.splitGapPercent(-1));
         assertEquals(45, KeyboardCardRules.splitGapPercent(99));
     }
-
-    @Test
-    public void theFormIsHomesUnderTerlAndTheLayoutsOwnWithTerlOff() {
-        assertEquals("home", KeyboardCardRules.formLayout(true, "own", "home"));
-        assertEquals("own", KeyboardCardRules.formLayout(false, "own", "home"));
-    }
 }
