@@ -2725,6 +2725,7 @@
     <string name="palette_jump_float_page">Float · page %1$d</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · in front</string>
+    <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>
     <string name="palette_window_shell">Terminal</string>
     <string name="palette_window_display">Display</string>
     <string name="palette_window_linux_app">Linux app</string>
