@@ -28754,15 +28754,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallKeyboard(@NonNull com.termux.app.page.PageKind page,
                                   boolean leavingKeyboardUp, boolean remember) {
-        // A keyboard something else raised for the page left (a field, the palette, the drawer's
-        // search) goes with it; the place left does not remember it, and the arriving place's own
-        // rest applies below.
-        if (page != mLastWallPage && mInAppKeyboard != null && mInAppKeyboard.ownerEndsOnPageChange()) {
-            leavingKeyboardUp = false;
-            mInAppKeyboard.onOwnerEvent(
-                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.WALL_PAGE_CHANGED,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        // A keyboard something else raised for the page left goes with it, unless the arriving
+        // place's rest wants it up (KeyboardOwner.onPageChange).
+        if (page != mLastWallPage && mInAppKeyboard != null) {
+            leavingKeyboardUp = mInAppKeyboard.onWallPageChanged(restWantsKeyboard(page), leavingKeyboardUp);
         }
         if (page != mLastWallPage && remember) rememberPlaceKeyboard(mLastWallPage, leavingKeyboardUp);
         // Home's keyboard is the page in front's from this landing on.
@@ -31205,6 +31200,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    private boolean mPageLeavingMarked;
+
     private void onWallOffsetChangedTraced(float offsetPx) {
         // A perfetto counter beside the stack's (applyAccessoryStackTranslation), so
         // a trace shows whether the chrome lands with the wall or after it.
@@ -31219,6 +31216,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncCanvasTopReach();
         // The terminal's own frame line stays put while its page leaves: it fades.
         syncTerminalFrameLineTravel();
+        // The slide's first frame marks which raiser is the page left's (KeyboardOwner.markPageLeaving).
+        if (offsetPx == 0f) {
+            mPageLeavingMarked = false;
+        } else if (!mPageLeavingMarked) {
+            mPageLeavingMarked = true;
+            if (mInAppKeyboard != null) mInAppKeyboard.markPageLeaving();
+        }
         // The dock, the keyboard and the status bar's content travel with the wall
         // between the two places' states, as transforms only.
         mCrossingController.syncChromeTravel(offsetPx);

@@ -706,9 +706,30 @@ public final class TermuxInAppKeyboard {
         return answer;
     }
 
-    /** Whether the owner is a raiser a wall page change ends ({@link KeyboardOwner#endsOnPageChange}). */
-    public boolean ownerEndsOnPageChange() {
-        return !mDestroyed && mOwner.endsOnPageChange();
+    /** A slide off the page began ({@link KeyboardOwner#markPageLeaving}). */
+    public void markPageLeaving() {
+        if (!mDestroyed) mOwner.markPageLeaving();
+    }
+
+    /**
+     * The wall settled on another page ({@link KeyboardOwner#onPageChange}). Returns whether the
+     * place left is to remember the keyboard up: {@code leavingKeyboardUp} unless its raiser's
+     * end lowered it.
+     */
+    public boolean onWallPageChanged(boolean destinationWantsKeyboard, boolean leavingKeyboardUp) {
+        if (mDestroyed) return leavingKeyboardUp;
+        switch (mOwner.onPageChange(destinationWantsKeyboard)) {
+            case END:
+                hide(HideReason.WALL_PAGE);
+                rememberOwner();
+                // A hide the keyboard did not run leaves the memory as it was.
+                return leavingKeyboardUp && mOwner.up();
+            case HANDOVER:
+                rememberOwner();
+                return leavingKeyboardUp;
+            default:
+                return leavingKeyboardUp;
+        }
     }
 
     /**

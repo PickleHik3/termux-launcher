@@ -125,13 +125,7 @@ public final class KeyboardOwner {
         /** The screen went off, or you left the launcher. */
         LEFT_LAUNCHER,
         /** The screen came on, or you came back. */
-        RETURNED,
-        /**
-         * The wall settled on another page: what a field, an entry or the drawer's search raised
-         * for the page left goes (the destination's own rest applies after). Yours stays; so does
-         * a mouse mode's or an editor's, which have their own ends.
-         */
-        WALL_PAGE_CHANGED
+        RETURNED
     }
 
     /** What the keyboard does for an {@link Event}. */
@@ -238,8 +232,6 @@ public final class KeyboardOwner {
                 return end(Raiser.MOUSE_MODE);
             case EDITOR_CLOSED:
                 return end(Raiser.EDITOR);
-            case WALL_PAGE_CHANGED:
-                return endsOnPageChange() ? end(mOwner) : Do.NOTHING;
             case HOME_ARRIVED:
                 if (mUp) return Do.HIDE;
                 // Parked for a hardware keyboard already: away for Home now, so the hardware
@@ -267,8 +259,52 @@ public final class KeyboardOwner {
         }
     }
 
-    /** Whether the owner is a raiser tied to the page being left: a field, an entry, the drawer's search. */
-    public boolean endsOnPageChange() {
+    /** What a wall page change does to the keyboard now up ({@link #onPageChange}). */
+    public enum PageChange {
+        /** Nothing: yours, down, parked, another place's own raiser, or raised for the arriving page. */
+        KEEP,
+        /** What a field, an entry or the drawer's search raised for the page left goes. */
+        END,
+        /** The arriving place wants the keyboard up: it stays, as the place's own (yours). */
+        HANDOVER
+    }
+
+    @Nullable private Raiser mLeaving;
+    private boolean mMarked;
+
+    /**
+     * A slide off the page began: the raiser up now (a field, an entry or the drawer's search,
+     * and up, not parked) is the left page's. One raised after this, mid-slide, is the arriving
+     * page's and the settle leaves it.
+     */
+    public void markPageLeaving() {
+        mMarked = true;
+        mLeaving = mUp && mAway == Away.NONE && endsOnPageChange() ? mOwner : null;
+    }
+
+    /**
+     * The wall settled on another page, whose rest wants the keyboard up or not: the one place
+     * that decides whether a raiser tied to the page left ends. Only an up keyboard is ended (a
+     * park for a hardware keyboard or the drawer keeps its own); with no slide marked, as for a
+     * jump, whatever is up is the left page's. An {@link PageChange#END} commits nothing yet: the
+     * keyboard hides and confirms it ({@link #hideDone}). Consumes the mark.
+     */
+    @NonNull
+    public PageChange onPageChange(boolean destinationWantsKeyboard) {
+        boolean marked = mMarked;
+        Raiser leaving = mLeaving;
+        mMarked = false;
+        mLeaving = null;
+        if (!mUp || mAway != Away.NONE || !endsOnPageChange()) return PageChange.KEEP;
+        if (marked && leaving != mOwner) return PageChange.KEEP;
+        if (destinationWantsKeyboard) {
+            mOwner = Raiser.USER;
+            return PageChange.HANDOVER;
+        }
+        return PageChange.END;
+    }
+
+    private boolean endsOnPageChange() {
         return mOwner == Raiser.FIELD || mOwner == Raiser.ENTRY || mOwner == Raiser.DRAWER_SEARCH;
     }
 
@@ -338,6 +374,7 @@ public final class KeyboardOwner {
                     if (claims || mOwner == null) mOwner = Raiser.USER;
                 } else {
                     mOwner = raiserFromDown(raiser);
+                    mLeaving = null;
                 }
                 mUp = true;
                 mAway = Away.NONE;
