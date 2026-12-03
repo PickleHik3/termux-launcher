@@ -74,21 +74,28 @@ public final class DockButtonRows {
         boolean fixedDown = mCaseDown == DockPlacement.Case.UNCHANGED;
         boolean fixedTyping = mCaseTyping == DockPlacement.Case.UNCHANGED;
         List<DockRow> rows = layout.rows();
-        int firstShipped = -1;
-        for (int i = 0; i < rows.size(); i++) {
-            if (!isButtonRow(rows.get(i), shipped)) {
-                firstShipped = i;
-                break;
-            }
-        }
+        int firstDown = firstShipped(rows, shipped, false);
+        int firstTyping = firstShipped(rows, shipped, true);
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
             if (!isButtonRow(row, shipped)) continue;
-            boolean above = firstShipped >= 0 && i < firstShipped;
             // Bands beside the fixed rows exist only where the fixed rows keep their placement.
-            if (fixedDown && row.shows(false)) (above ? mAboveDown : mBelowDown).add(row);
-            if (fixedTyping && row.shows(true)) (above ? mAboveTyping : mBelowTyping).add(row);
+            if (fixedDown && row.shows(false)) {
+                (firstDown >= 0 && i < firstDown ? mAboveDown : mBelowDown).add(row);
+            }
+            if (fixedTyping && row.shows(true)) {
+                (firstTyping >= 0 && i < firstTyping ? mAboveTyping : mBelowTyping).add(row);
+            }
         }
+    }
+
+    /** The index of the first shipped row shown while {@code typing}; -1 when none shows. */
+    private static int firstShipped(@NonNull List<DockRow> rows, @Nullable DockLayout shipped, boolean typing) {
+        for (int i = 0; i < rows.size(); i++) {
+            DockRow row = rows.get(i);
+            if (row.shows(typing) && DockPlacement.hasItems(row) && !isButtonRow(row, shipped)) return i;
+        }
+        return -1;
     }
 
     private static void gridRows(@NonNull DockLayout layout, boolean typing, @NonNull List<DockRow> rows,
