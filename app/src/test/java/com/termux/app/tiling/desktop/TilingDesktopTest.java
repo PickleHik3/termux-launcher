@@ -1549,6 +1549,37 @@ public class TilingDesktopTest {
         assertEquals(0f, page.getTranslationY(), 0f);
     }
 
+    /** The last window of the Workspace in front ends: the view lands on the one visited last, not on the empty one below. */
+    @Test public void aShellEndingTheFrontWorkspacesLastWindowLandsOnTheOneVisitedLast() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, null);
+        stack.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        stack.openIn(Place.workspace(3), WindowSpec.shell(null), false);
+        stack.goTo(Place.workspace(3));
+        store.save(TilingDesktopStore.encode(stack, new HashMap<>()));
+        TilingDesktop desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(2)));
+        idle();
+
+        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        idle();
+
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertEquals(3, desktop.stack().focusedWindowId());
+        assertEquals(3, desktop.stack().workspaceCount());
+        assertEquals(2f, ((TilingDesktopView) desktop.view()).position(), 0f);
+    }
+
+    /** Nothing below the last Workspace with windows can be reached; with every window gone Workspace 1 stays. */
+    @Test public void theEmptyWorkspaceAtTheEndCannotBeSteppedInto() {
+        TilingDesktop desktop = start();
+        desktop.onTool("workspace.go.1");
+        idle();
+        assertFalse(desktop.canStepPlace(1));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
     /** A parked window's shell that ends closes its window, as a shown one's does. */
     @Test public void aParkedShellThatEndsClosesItsWindow() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
@@ -2178,12 +2209,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.linuxWindowOpened(70, "firefox", null, false);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
         idle();
         assertEquals(Place.workspace(4), desktop.stack().current());
         // Three places down, after the dwell (live window residency: two away is the band).
@@ -3725,8 +3753,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
         desktop.run(TilingInput.Command.UP);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
@@ -3813,11 +3840,9 @@ public class TilingDesktopTest {
 
         // Three Workspaces down, after the dwell, Workspace 1 is no longer live: its tile parks,
         // its pinned Float shows (live window residency: two away is the band, where it stays).
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
         idle();
         pastTheDwell();
         assertEquals(Place.workspace(4), desktop.front());
@@ -3859,8 +3884,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        startWorkspace(desktop);
         idle();
         assertEquals(3, desktop.frontFocusedWindowId());
 
@@ -4473,11 +4497,26 @@ public class TilingDesktopTest {
 
     // ---- the leader's tools (#439) ---------------------------------------------------------------
 
+    /**
+     * A new Workspace below the last, the way the user makes one: a terminal opens in the front
+     * Workspace, is sent down to the waiting one (which then holds a window), and the view follows.
+     */
+    private void startWorkspace(@NonNull TilingDesktop desktop) {
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        int waiting = desktop.workspaceCount();
+        assertTrue(desktop.onTool("window.send." + waiting));
+        assertTrue(desktop.goTo(Place.workspace(waiting)));
+    }
+
     @Test public void goingToAWorkspaceByNumber() {
         TilingDesktop desktop = start();
         assertTrue(desktop.onTool("workspace.go.1"));
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
+        startWorkspace(desktop);
+        desktop.goTo(Place.workspace(1));
+        idle();
+        assertFalse("the empty Workspace waiting at the end is not a place", desktop.onTool("workspace.go.3"));
         assertTrue(desktop.onTool("workspace.go.2"));
         idle();
         assertEquals(Place.workspace(2), desktop.stack().current());
@@ -4598,7 +4637,7 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = floatOnWorkspaceOne(service);
         long before = service.effectAreaPx();
-        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
         assertTrue(view(desktop).isMoving());
         assertEquals("mid-slide the Float keeps its grant", before, service.effectAreaPx());
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -4611,10 +4650,7 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = floatOnWorkspaceOne(service);
         assertEquals(Place.workspace(1), desktop.stack().placeOf(2));
-        for (int i = 0; i < 3; i++) {
-            desktop.run(TilingInput.Command.DOWN);
-            desktop.run(TilingInput.Command.NEW_TERMINAL);
-        }
+        for (int i = 0; i < 3; i++) startWorkspace(desktop);
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue(desktop.goTo(Place.workspace(1)));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);

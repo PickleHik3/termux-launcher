@@ -187,11 +187,27 @@ public final class Bays {
         @NonNull public final List<Bay> bays;
         public final long focused;
         public final int first;
+        /**
+         * One window of each bay the focus has been in, the bay most recently left first: the
+         * bays' visit order, by identity of a window rather than a bay's place. Not saved.
+         */
+        @NonNull final long[] trail;
 
         State(@NonNull List<Bay> bays, long focused, int first) {
+            this(bays, focused, first, new long[0]);
+        }
+
+        State(@NonNull List<Bay> bays, long focused, int first, @NonNull long[] trail) {
             this.bays = Collections.unmodifiableList(new ArrayList<>(bays));
             this.focused = focused;
             this.first = Math.max(0, first);
+            this.trail = trail;
+        }
+
+        /** This state with other bays, focus and first bay, the visit trail carried over. */
+        @NonNull
+        State derive(@NonNull List<Bay> bays, long focused, int first) {
+            return new State(bays, focused, first, trail);
         }
 
         /** The bay holding {@code id}, or -1. */
@@ -424,10 +440,15 @@ public final class Bays {
             splitting = id;
         }
         Long shownFocus = shownOf.get(focused);
-        State state = new State(bays, NONE, before.first);
+        List<Long> trail = new ArrayList<>();
+        for (long t : before.trail) {
+            Long now = shownOf.get(t);
+            if (now != null && !trail.contains(now)) trail.add(now);
+        }
+        State state = new State(bays, NONE, before.first, toArray(trail));
         if (shownFocus != null) {
             // Focus that moved brings its window into view; focus that stayed leaves pushes as they are.
-            state = shownFocus == previousFocus ? new State(state.bays, shownFocus, state.first)
+            state = shownFocus == previousFocus ? state.derive(state.bays, shownFocus, state.first)
                 : focus(state, shownFocus);
         }
         return withFirst(state, metrics.shown());
@@ -526,7 +547,7 @@ public final class Bays {
             if (bay < first) first = bay;
             if (bay >= first + shown) first = bay - shown + 1;
         }
-        return first == state.first ? state : new State(state.bays, state.focused, first);
+        return first == state.first ? state : state.derive(state.bays, state.focused, first);
     }
 
     // ---- focus, splits and new bays ------------------------------------------------------------------
@@ -539,14 +560,25 @@ public final class Bays {
     @NonNull
     public static State focus(@NonNull State state, long id) {
         int b = state.bayOf(id);
-        if (b < 0) return new State(state.bays, NONE, state.first);
+        if (b < 0) return state.derive(state.bays, NONE, state.first);
         Bay bay = state.bays.get(b);
         List<Long> recent = new ArrayList<>();
         recent.add(id);
         for (long r : bay.recent) if (r != id) recent.add(r);
         List<Bay> bays = new ArrayList<>(state.bays);
         bays.set(b, new Bay(pinToward(bay.root, id), toArray(recent)));
-        return new State(bays, id, state.first);
+        // The bay's visit comes first; each other bay keeps its order, once.
+        List<Long> trail = new ArrayList<>();
+        trail.add(id);
+        List<Integer> seen = new ArrayList<>();
+        seen.add(b);
+        for (long t : state.trail) {
+            int at = state.bayOf(t);
+            if (at < 0 || seen.contains(at)) continue;
+            seen.add(at);
+            trail.add(t);
+        }
+        return new State(bays, id, state.first, toArray(trail));
     }
 
     @NonNull
@@ -581,7 +613,7 @@ public final class Bays {
         Node root = replaceLeaf(bay.root, id, Split.even(!beside ^ turned, new Leaf(id), new Leaf(newId)));
         List<Bay> bays = new ArrayList<>(state.bays);
         bays.set(b, new Bay(root, bay.recent));
-        return withFirst(focus(new State(bays, state.focused, state.first), newId), metrics.shown());
+        return withFirst(focus(state.derive(bays, state.focused, state.first), newId), metrics.shown());
     }
 
     /** Screen sides for {@link #placeBeside}. */
@@ -609,7 +641,7 @@ public final class Bays {
         Bay bay = without.bays.get(b);
         List<Bay> bays = new ArrayList<>(without.bays);
         bays.set(b, new Bay(replaceLeaf(bay.root, target, split), bay.recent));
-        return withFirst(focus(new State(bays, without.focused, without.first), id), metrics.shown());
+        return withFirst(focus(without.derive(bays, without.focused, without.first), id), metrics.shown());
     }
 
     /** A dropped window {@code id} becomes a bay of its own left ({@code left}) or right of {@code target}'s bay. */
@@ -621,7 +653,7 @@ public final class Bays {
         int at = b < 0 ? (left ? 0 : without.bays.size()) : left ? b : b + 1;
         List<Bay> bays = new ArrayList<>(without.bays);
         bays.add(at, new Bay(new Leaf(id), new long[0]));
-        return withFirst(focus(new State(bays, without.focused, without.first), id), metrics.shown());
+        return withFirst(focus(without.derive(bays, without.focused, without.first), id), metrics.shown());
     }
 
     /** A new full-screen bay holding {@code newId}, right of the focused one (leader+Shift+Return); it takes focus. */
@@ -631,7 +663,7 @@ public final class Bays {
         int at = b < 0 ? state.bays.size() : b + 1;
         List<Bay> bays = new ArrayList<>(state.bays);
         bays.add(at, new Bay(new Leaf(newId), new long[0]));
-        return focus(new State(bays, state.focused, state.first), newId);
+        return focus(state.derive(bays, state.focused, state.first), newId);
     }
 
     @NonNull
@@ -656,7 +688,44 @@ public final class Bays {
             for (long r : bay.recent) if (r != id) recent.add(r);
             bays.add(new Bay(root, toArray(recent)));
         }
-        return new State(bays, state.focused == id ? NONE : state.focused, state.first);
+        // A window of the bay it stood in keeps that bay's place in the trail.
+        int own = state.bayOf(id);
+        long stand = NONE;
+        if (own >= 0) for (long w : state.bays.get(own).windows()) if (w != id) { stand = w; break; }
+        List<Long> trail = new ArrayList<>();
+        for (long t : state.trail) {
+            long kept = t == id ? stand : t;
+            if (kept != NONE && !trail.contains(kept)) trail.add(kept);
+        }
+        return new State(bays, state.focused == id ? NONE : state.focused, state.first, toArray(trail));
+    }
+
+    /**
+     * The window that takes focus when window {@code id}, the only one in its bay, goes: in the bay
+     * visited last (the trail), else the one left of its own, else the one right; there, the window
+     * focused last in it, else its first. {@link #NONE} when {@code id} shares its bay with another
+     * window (the stack's neighbour rule applies), when it is in no bay, or when no other bay
+     * exists. Allocation-free.
+     */
+    public static long landingAfterClose(@NonNull State state, long id) {
+        int b = state.bayOf(id);
+        if (b < 0 || state.bays.get(b).size() != 1) return NONE;
+        for (long t : state.trail) {
+            int at = state.bayOf(t);
+            if (at >= 0 && at != b) return windowOf(state.bays.get(at));
+        }
+        if (b > 0) return windowOf(state.bays.get(b - 1));
+        if (b + 1 < state.bays.size()) return windowOf(state.bays.get(b + 1));
+        return NONE;
+    }
+
+    /** The window focused last in {@code bay}, else its first in fill order; {@link #NONE} for an empty one. */
+    private static long windowOf(@Nullable Bay bay) {
+        if (bay == null || bay.root == null) return NONE;
+        for (long recent : bay.recent) if (find(bay.root, recent)) return recent;
+        Node node = bay.root;
+        while (node instanceof Split) node = ((Split) node).first;
+        return node instanceof Leaf ? ((Leaf) node).id : NONE;
     }
 
     /** Windows {@code a} and {@code b} trade places, each keeping the other's size. */
@@ -669,7 +738,7 @@ public final class Bays {
             for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
             bays.add(new Bay(swapLeaves(bay.root, a, b), recent));
         }
-        return new State(bays, state.focused, state.first);
+        return state.derive(bays, state.focused, state.first);
     }
 
     @NonNull
@@ -917,7 +986,7 @@ public final class Bays {
         Bay bay = state.bays.get(edge.bay);
         List<Bay> bays = new ArrayList<>(state.bays);
         bays.set(edge.bay, new Bay(replaceAt(bay.root, edge.path, 0, split), bay.recent));
-        return new State(bays, state.focused, state.first);
+        return state.derive(bays, state.focused, state.first);
     }
 
     @Nullable
@@ -989,11 +1058,7 @@ public final class Bays {
         if (next < 0 || next >= state.bays.size()) return NONE;
         Bay bay = state.bays.get(next);
         // A bay caught empty mid-change steps nowhere rather than failing under the finger.
-        if (bay == null || bay.root == null) return NONE;
-        for (long recent : bay.recent) if (find(bay.root, recent)) return recent;
-        Node node = bay.root;
-        while (node instanceof Split) node = ((Split) node).first;
-        return node instanceof Leaf ? ((Leaf) node).id : NONE;
+        return windowOf(bay);
     }
 
     private static long pick(@NonNull Bay bay, @NonNull List<Placed> candidates, boolean bottomLeft) {

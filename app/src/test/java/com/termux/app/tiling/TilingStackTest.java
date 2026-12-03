@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -89,20 +90,6 @@ public class TilingStackTest {
         assertEquals(Place.workspace(2), stack.placeOf(c));
         assertEquals("mail", stack.workspace(2).name());
         assertEquals(2, stack.workspace(2).number());
-    }
-
-    @Test
-    public void closingTheLastWindowOfTheCurrentWorkspaceLandsOnTheOneThatTakesItsNumber() {
-        TilingStack stack = TilingStack.empty(1);
-        openInto(stack, 1);
-        long b = openInto(stack, 2);
-        long c = openInto(stack, 3);
-        stack.goTo(Place.workspace(2));
-
-        stack.close(b);
-
-        assertEquals(Place.workspace(2), stack.current());
-        assertEquals(c, stack.focusedWindowId());
     }
 
     @Test
@@ -308,11 +295,7 @@ public class TilingStackTest {
         assertTrue(stack.focusDown());
         assertEquals(Place.workspace(2), stack.current());
         assertEquals(two, stack.focusedWindowId());
-        assertTrue(stack.focusDown());
-        assertEquals(Place.workspace(3), stack.current());
-        assertEquals(TilingStack.NO_WINDOW, stack.focusedWindowId());
-        assertFalse(stack.focusDown());
-        assertTrue(stack.focusUp());
+        assertFalse("the waiting Workspace is out of reach", stack.focusDown());
         assertTrue(stack.focusUp());
         assertTrue(stack.focusUp());
         assertEquals(Place.home(0), stack.current());
@@ -1095,7 +1078,7 @@ public class TilingStackTest {
     }
 
     @Test
-    public void aCopyLandsInFrontOfTheWaitingWorkspaceEvenWhenThatIsInFront() throws Exception {
+    public void aCopyLandsInFrontOfTheWaitingWorkspaceAndTheViewStaysOnIt() throws Exception {
         TilingStack source = TilingStack.empty(0);
         source.openIn(Place.workspace(1), SHELL, false);
         TilingStack target = TilingStack.empty(0);
@@ -1105,7 +1088,7 @@ public class TilingStackTest {
 
         assertEquals(2, target.workspaceCount());
         assertEquals(1, target.workspace(1).windows().size());
-        assertEquals("the waiting Workspace stays in front", Place.workspace(2), target.current());
+        assertEquals("the copy is in front, not the empty one after it", Place.workspace(1), target.current());
     }
 
     @Test
@@ -1133,6 +1116,146 @@ public class TilingStackTest {
     }
 
     // ---- helpers ---------------------------------------------------------------------------------
+
+    // ---- the waiting Workspace is out of reach; a Workspace that empties lands elsewhere ---------------
+
+    @Test
+    public void theWaitingWorkspaceIsOutOfReachOfPagingAndOnlyOpeningIntoItStartsAWorkspace() {
+        TilingStack stack = TilingStack.empty(1);
+        assertEquals("all empty: Workspace 1 alone", 1, stack.reachableCount());
+        openInto(stack, 1);
+        openInto(stack, 2);
+        assertEquals(3, stack.workspaceCount());
+        assertEquals(2, stack.reachableCount());
+
+        stack.goTo(Place.workspace(2));
+        assertFalse("down stops at the last Workspace with windows", stack.focusDown());
+        assertEquals(Place.workspace(2), stack.current());
+
+        openInto(stack, 3);
+        assertEquals(3, stack.reachableCount());
+        assertTrue(stack.focusDown());
+        assertEquals(Place.workspace(3), stack.current());
+    }
+
+    @Test
+    public void closingTheFrontWorkspacesLastWindowLandsOnTheWorkspaceVisitedLast() {
+        TilingStack stack = TilingStack.empty(1);
+        long a = openInto(stack, 1);
+        long b = openInto(stack, 2);
+        long c = openInto(stack, 3);
+        stack.goTo(Place.workspace(3));
+        stack.goTo(Place.workspace(2));
+
+        stack.close(b);
+
+        assertEquals("Workspace 3 was visited last and is Workspace 2 now", Place.workspace(2), stack.current());
+        assertEquals(c, stack.focusedWindowId());
+        assertEquals(Place.workspace(1), stack.placeOf(a));
+        assertEquals(3, stack.workspaceCount());
+    }
+
+    @Test
+    public void theLastVisitedIsTrackedByIdentityNotByNumber() {
+        TilingStack stack = TilingStack.empty(1);
+        long a = openInto(stack, 1);
+        long b = openInto(stack, 2);
+        long c = openInto(stack, 3);
+        stack.goTo(Place.workspace(1));
+        stack.goTo(Place.workspace(2));
+        // Workspace 1 goes while away from it: what was Workspace 3 is 2 now, Workspace 2 is 1.
+        stack.close(a);
+        assertEquals(Place.workspace(1), stack.current());
+        assertEquals(Place.workspace(1), stack.placeOf(b));
+
+        stack.goTo(Place.workspace(2));
+        stack.goTo(Place.workspace(1));
+        stack.close(b);
+
+        assertEquals(Place.workspace(1), stack.placeOf(c));
+        assertEquals("the one left last, still holding windows", Place.workspace(1), stack.current());
+        assertEquals(c, stack.focusedWindowId());
+    }
+
+    @Test
+    public void withNoVisitedOneTheFrontLandsAboveElseBelowElseOnWorkspaceOne() {
+        TilingStack above = TilingStack.empty(1);
+        long a = openInto(above, 1);
+        long b = openInto(above, 2);
+        openInto(above, 3);
+        above.goTo(Place.workspace(2));
+        above.close(b);
+        assertEquals("above", Place.workspace(1), above.current());
+        assertEquals(a, above.focusedWindowId());
+
+        TilingStack below = TilingStack.empty(1);
+        long first = openInto(below, 1);
+        long second = openInto(below, 2);
+        below.goTo(Place.workspace(1));
+        below.close(first);
+        assertEquals("below, renumbered to 1", Place.workspace(1), below.current());
+        assertEquals(second, below.focusedWindowId());
+
+        TilingStack none = TilingStack.empty(1);
+        long only = openInto(none, 1);
+        none.goTo(Place.workspace(1));
+        none.close(only);
+        assertEquals(Place.workspace(1), none.current());
+        assertEquals(1, none.reachableCount());
+        assertTrue(none.workspace(1).isEmpty());
+    }
+
+    @Test
+    public void aWorkspaceThatEmptiesOffScreenLeavesTheFrontWhereItIs() {
+        TilingStack stack = TilingStack.empty(1);
+        long a = openInto(stack, 1);
+        openInto(stack, 2);
+        long c = openInto(stack, 3);
+        stack.goTo(Place.workspace(3));
+        TilingWorkspace front = stack.workspace(3);
+
+        stack.close(stack.workspace(2).windows().get(0).id());
+
+        assertSame(front, stack.workspace(2));
+        assertEquals(Place.workspace(2), stack.current());
+        assertEquals(c, stack.focusedWindowId());
+        assertEquals(Place.workspace(1), stack.placeOf(a));
+    }
+
+    @Test
+    public void aFloatAndALinuxWindowGoTheSameWayWhenTheyAreTheLastOfAWorkspace() {
+        TilingStack stack = TilingStack.empty(1);
+        long a = openInto(stack, 1);
+        long linux = stack.openIn(Place.workspace(2), WindowSpec.linuxApp("org.x.app", null), false);
+        long floating = stack.openIn(Place.workspace(3), SHELL, true);
+        stack.goTo(Place.workspace(3));
+        stack.goTo(Place.workspace(2));
+
+        stack.close(linux);
+        assertEquals("the one visited last", Place.workspace(2), stack.current());
+        assertEquals(floating, stack.focusedWindowId());
+
+        stack.close(floating);
+        assertEquals(Place.workspace(1), stack.current());
+        assertEquals(a, stack.focusedWindowId());
+    }
+
+    @Test
+    public void aBaysChosenWindowTakesFocusWhenItsBayCloses() {
+        TilingStack stack = TilingStack.empty(1);
+        long a = openInto(stack, 1);
+        long b = openInto(stack, 1);
+        long c = openInto(stack, 1);
+        stack.goTo(Place.workspace(1));
+        stack.focusWindow(c);
+
+        stack.close(c, a);
+
+        assertEquals("the bays' choice, not the neighbour", a, stack.focusedWindowId());
+        stack.focusWindow(a);
+        stack.close(b, a);
+        assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedWindowId());
+    }
 
     private static long openInto(TilingStack stack, int number) {
         return stack.openIn(Place.workspace(number), SHELL, false);

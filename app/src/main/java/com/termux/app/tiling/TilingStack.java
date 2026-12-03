@@ -60,6 +60,13 @@ public final class TilingStack {
     private int homePage;
     /** The Workspace in front by index, or -1 for Home. */
     private int current = -1;
+    /**
+     * The Workspaces the user left, the one left last first, by identity: numbers shift when a
+     * Workspace goes. Closing the front Workspace's last window lands on the first that still holds
+     * windows ({@link #normalize}).
+     */
+    private final List<TilingWorkspace> visited = new ArrayList<>();
+    private static final int MAX_VISITED = 32;
     private long nextId = 1;
 
     private TilingStack(int homePageCount) {
@@ -104,6 +111,15 @@ public final class TilingStack {
     /** Every Workspace, the waiting one included. */
     public int workspaceCount() {
         return workspaces.size();
+    }
+
+    /**
+     * How many Workspaces the user can move between: those holding windows, or 1 when none does
+     * (Workspace 1, empty, with the add button). The empty one waiting at the end is not among
+     * them; a window opened into it makes it one.
+     */
+    public int reachableCount() {
+        return Math.max(1, workspaces.size() - 1);
     }
 
     /** Home's pages, then the Workspaces, top to bottom. */
@@ -224,9 +240,25 @@ public final class TilingStack {
 
     /** Closes window {@code id}; focus falls to its neighbour. False when there is none. */
     public boolean close(long id) {
+        return close(id, NO_WINDOW);
+    }
+
+    /**
+     * Closes window {@code id}. When it had its Workspace's focus and {@code landOn} is another
+     * window of that Workspace, focus goes there instead of to the neighbour: the window the bays
+     * name when a bay's last window goes ({@code Bays.landingAfterClose}).
+     */
+    public boolean close(long id, long landOn) {
         TilingWindow window = window(id);
         if (window == null) return false;
+        Place at = placeOf(id);
+        TilingWindow land = landOn == NO_WINDOW || landOn == id ? null : window(landOn);
+        TilingWorkspace workspace = at == null || at.isHome() ? null : workspaces.get(at.workspaceNumber() - 1);
+        boolean hadFocus = workspace != null && workspace.focused == window;
         detach(window);
+        if (hadFocus && land != null && !land.minimised && workspace.windows().contains(land)) {
+            focusIn(workspace, land);
+        }
         normalize();
         return true;
     }
@@ -576,11 +608,11 @@ public final class TilingStack {
         if (place.isHome()) {
             if (place.homePage() >= homeFloats.size()) return false;
             homePage = place.homePage();
-            current = -1;
+            setCurrent(-1);
             return true;
         }
         if (place.workspaceNumber() > workspaces.size()) return false;
-        current = place.workspaceNumber() - 1;
+        setCurrent(place.workspaceNumber() - 1);
         return true;
     }
 
@@ -628,11 +660,11 @@ public final class TilingStack {
     public boolean home() {
         if (homeFloats.isEmpty()) {
             if (current == 0) return false;
-            current = 0;
+            setCurrent(0);
             return true;
         }
         if (current < 0) return false;
-        current = -1;
+        setCurrent(-1);
         return true;
     }
 
@@ -913,6 +945,9 @@ public final class TilingStack {
                 stack.current = Math.max(0, number - 1);
             }
             stack.normalize();
+            // A save that left the empty Workspace at the end in front comes back on the last with windows.
+            if (stack.current >= 0 && stack.workspaces.size() > 1 && stack.current == stack.workspaces.size() - 1)
+                stack.current = stack.workspaces.size() - 2;
             return stack;
         } catch (SavedFormException e) {
             throw e;
@@ -961,8 +996,7 @@ public final class TilingStack {
         if (workspace.isEmpty()) return ids;
         int at = workspaces.size() - 1;
         workspaces.add(at, workspace);
-        // The waiting Workspace in front moved down one: it stays in front.
-        if (current >= at) current++;
+        // The waiting Workspace in front is now the added one's place: the copy is in front.
         normalize();
         return ids;
     }
@@ -970,21 +1004,20 @@ public final class TilingStack {
     // ---- the rules -------------------------------------------------------------------------------
 
     /**
-     * Drops every empty Workspace and leaves one waiting at the end, renumbering the rest. A
-     * Workspace in front that goes leaves the one that takes its number in front.
+     * Drops every empty Workspace and leaves one waiting at the end, renumbering the rest. When
+     * the Workspace in front goes (or is the waiting one) the view lands by {@link #landingAfterFront}.
      */
     private void normalize() {
         TilingWorkspace front = current >= 0 && current < workspaces.size() ? workspaces.get(current) : null;
         int frontIndex = current;
+        List<TilingWorkspace> old = new ArrayList<>(workspaces);
         TilingWorkspace waiting = !workspaces.isEmpty() && workspaces.get(workspaces.size() - 1).isEmpty()
             ? workspaces.get(workspaces.size() - 1) : new TilingWorkspace();
         List<TilingWorkspace> kept = new ArrayList<>();
-        int keptAboveFront = 0;
         for (int i = 0; i < workspaces.size(); i++) {
             TilingWorkspace workspace = workspaces.get(i);
             if (workspace.isEmpty()) continue;
             kept.add(workspace);
-            if (i < frontIndex) keptAboveFront++;
         }
         kept.add(waiting);
         workspaces.clear();
@@ -997,10 +1030,32 @@ public final class TilingStack {
             }
         }
         for (List<TilingWindow> page : homeFloats) for (TilingWindow window : page) window.fullScreen = false;
+        visited.retainAll(workspaces);
         if (current >= 0 || homeFloats.isEmpty()) {
             int index = workspaces.indexOf(front);
-            current = index >= 0 ? index : Math.min(Math.max(0, keptAboveFront), workspaces.size() - 1);
+            current = index >= 0 ? index : landingAfterFront(old, frontIndex);
         }
+    }
+
+    /**
+     * Where the view lands when the Workspace in front is gone: the one visited last that still
+     * holds windows, else the nearest above, else the nearest below; Workspace 1 when none does.
+     * {@code old} is the stack as it stood, {@code frontIndex} the front's place in it.
+     */
+    private int landingAfterFront(@NonNull List<TilingWorkspace> old, int frontIndex) {
+        for (TilingWorkspace workspace : visited) {
+            int at = workspaces.indexOf(workspace);
+            if (at >= 0 && !workspace.isEmpty()) return at;
+        }
+        for (int i = Math.min(frontIndex, old.size()) - 1; i >= 0; i--) {
+            int at = workspaces.indexOf(old.get(i));
+            if (at >= 0 && !old.get(i).isEmpty()) return at;
+        }
+        for (int i = Math.max(0, frontIndex + 1); i < old.size(); i++) {
+            int at = workspaces.indexOf(old.get(i));
+            if (at >= 0 && !old.get(i).isEmpty()) return at;
+        }
+        return 0;
     }
 
     @NonNull
@@ -1137,6 +1192,18 @@ public final class TilingStack {
         }
     }
 
+    /** Puts Workspace index {@code next} (-1 for Home) in front, noting the Workspace it leaves. */
+    private void setCurrent(int next) {
+        if (next == current) return;
+        if (current >= 0 && current < workspaces.size()) {
+            TilingWorkspace left = workspaces.get(current);
+            visited.remove(left);
+            visited.add(0, left);
+            if (visited.size() > MAX_VISITED) visited.remove(visited.size() - 1);
+        }
+        current = next;
+    }
+
     private boolean sideways(int step) {
         if (current < 0) {
             int page = homePage + step;
@@ -1172,8 +1239,8 @@ public final class TilingStack {
         }
         int top = homeFloats.isEmpty() ? 0 : -1;
         int next = current + step;
-        if (next < top || next >= workspaces.size()) return false;
-        current = next;
+        if (next < top || next >= reachableCount()) return false;
+        setCurrent(next);
         return true;
     }
 

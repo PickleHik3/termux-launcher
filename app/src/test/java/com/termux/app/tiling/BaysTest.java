@@ -249,6 +249,52 @@ public class BaysTest {
         assertEquals(1, state.bays.size());
     }
 
+    // ---- where focus lands when a bay's last window goes ---------------------------------------------
+
+    private static Bays.State threeBays() {
+        return Bays.newBay(Bays.newBay(open(1), 2), 3);
+    }
+
+    @Test
+    public void theLastWindowOfABayLandsOnTheBayVisitedLast() {
+        Bays.State state = Bays.focus(threeBays(), 1);
+        // 1 is focused, 3 was in focus before it, then 2: not the neighbour 2 but 3.
+        assertEquals(3, Bays.landingAfterClose(state, 1));
+        state = Bays.focus(Bays.focus(state, 2), 1);
+        assertEquals(2, Bays.landingAfterClose(state, 1));
+    }
+
+    @Test
+    public void withNoTrailItLandsOnTheBayLeftElseRight() {
+        Bays.State saved = Bays.decode(Bays.encode(threeBays()));
+        assertEquals(2, Bays.landingAfterClose(saved, 3));
+        assertEquals(1, Bays.landingAfterClose(saved, 2));
+        assertEquals("first bay: right", 2, Bays.landingAfterClose(saved, 1));
+    }
+
+    @Test
+    public void theLandingBayGivesTheWindowFocusedLastInIt() {
+        Bays.State state = open(1, 2, 3);
+        state = Bays.newBay(state, 4);
+        state = Bays.focus(Bays.focus(state, 2), 3);
+        state = Bays.focus(state, 4);
+        assertEquals(3, Bays.landingAfterClose(state, 4));
+    }
+
+    @Test
+    public void aWindowSharingItsBayAndAWindowOutsideTheBaysHaveNoLanding() {
+        assertEquals(Bays.NONE, Bays.landingAfterClose(open(1, 2), 2));
+        assertEquals(Bays.NONE, Bays.landingAfterClose(threeBays(), 99));
+        assertEquals(Bays.NONE, Bays.landingAfterClose(open(1), 1));
+    }
+
+    @Test
+    public void theTrailSurvivesAWindowGoingFromABayThatStays() {
+        Bays.State state = Bays.focus(Bays.split(threeBays(), 3, 4, false, PHONE), 1);
+        state = Bays.remove(state, 3);
+        assertEquals("bay with 4 still stands in the trail", 4, Bays.landingAfterClose(state, 1));
+    }
+
     // ---- manual splits -------------------------------------------------------------------------------
 
     @Test
