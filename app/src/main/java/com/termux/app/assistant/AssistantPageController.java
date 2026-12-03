@@ -112,13 +112,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private long moodDoneId;
     private boolean dictating;
     private boolean threadEmpty = true;
-    private long unsureRowId;
     @Nullable private Screen screen;
     private boolean fieldFocused;
     /** The launcher's keyboard was seen up while the field held focus: its going down then ends the typing. */
     private boolean keyboardSeenUp;
-    private long reactedErrorId = -1L;
-    private boolean errorSeeded;
     private boolean faceTail;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
@@ -220,7 +217,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         stopFaceTail();
         engine.addListener(this);
         status.addObserver(this);
-        errorSeeded = false;
         updateFace();
         reload();
         loadRecent();
@@ -374,7 +370,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         rc.generatingId = generating;
         rc.liveText = generating == 0L ? null : engine.liveText(generating);
         rc.sending = sending;
-        rc.unsureRowId = unsureRowId;
         AssistantCards cards = AssistantCards.shared();
         cards.adopt(messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
@@ -398,7 +393,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         updateNotice();
         updateAnswerStatus();
         updateFace();
-        noteErrorForFace();
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (generating == 0L && !messages.isEmpty() && AssistantMessage.STATE_STREAMING
             .equals(messages.get(messages.size() - 1).state) && !renderScheduled) {
@@ -552,39 +546,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         setTitleFor(next);
     }
 
-    long unsureRowIdForTest() {
-        return unsureRowId;
-    }
-
     private void setTitleFor(@NonNull Screen s) {
         chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
             : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
-    }
-
-    /** A new error reads UNSURE once; what the chat already held on opening does not. */
-    private void noteErrorForFace() {
-        AssistantMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
-        errorForFace(last != null && AssistantMessage.STATE_ERROR.equals(last.state) ? last.id : -1L);
-    }
-
-    /** The newest message's error id (or -1); the first call after opening only records it. */
-    void errorForFace(long errorId) {
-        if (!errorSeeded) {
-            errorSeeded = true;
-            reactedErrorId = errorId;
-            return;
-        }
-        if (errorId > 0 && errorId != reactedErrorId) {
-            // The status row keeps the mini through the reaction, then goes (05).
-            unsureRowId = errorId;
-            scheduleRender();
-            main.postDelayed(() -> {
-                if (unsureRowId != errorId) return;
-                unsureRowId = 0L;
-                if (shown) render();
-            }, FaceStateMapper.Reaction.UNSURE.durationMs);
-        }
-        reactedErrorId = errorId;
     }
 
     private void reactToCard(@NonNull FaceStateMapper.CardResult result) {
