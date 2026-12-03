@@ -211,4 +211,29 @@ public class DockLayoutStoreTest {
         assertEquals(1, told.size());
         assertTrue(other.isEmpty());
     }
+
+    @Test
+    public void failedWriteLeavesLayoutUnchanged() {
+        final boolean[] fail = {true};
+        DockLayoutStore failing = new DockLayoutStore(new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return new LinkedHashMap<>(file); }
+            @Override public void write(Map<String, String> lines) {
+                if (fail[0]) throw new RuntimeException("disk full");
+                file.clear();
+                file.putAll(lines);
+            }
+        }, () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run);
+        failing.addListener(told::add);
+        DockLayouts before = failing.current();
+        DockLayouts changed = before.with(DockLayoutKind.TERMINAL,
+            withSecondRow(before.of(DockLayoutKind.TERMINAL)));
+        assertNotNull(failing.update(changed));
+        assertEquals(before, failing.current());
+        assertFalse(failing.stored());
+        assertTrue(file.isEmpty());
+        assertTrue(told.isEmpty());
+        fail[0] = false;
+        assertNull(failing.update(changed));
+        assertEquals(changed, failing.current());
+    }
 }
