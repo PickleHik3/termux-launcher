@@ -39,29 +39,18 @@ public class UseAsSettingTest {
     }
 
     @Test
-    public void underTerlHomeScreenStartsOnHomeAgainAfterTerminalOnly() {
+    public void explicitWorkspaceSurvivesSettingsRoundTrip() {
         Context context = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         prefs.getSharedPreferences().edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        UseAsSetting.write(context, UseAs.HOME);
+        // The user's own choice in Settings › Home › Start in.
+        prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);
+
         UseAsSetting.write(context, UseAs.TERMINAL);
-        // The welcome sheet's Terminal only makes the terminal the start.
-        prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);
-
         UseAsSetting.write(context, UseAs.HOME);
 
-        assertEquals(TERMUX_APP.LAUNCHER_START_IN_HOME,
-            TermuxAppSharedPreferences.build(context).getLauncherStartIn());
-    }
-
-    @Test
-    public void withoutTerlHomeScreenKeepsItsStartIn() {
-        Context context = RuntimeEnvironment.getApplication();
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        prefs.getSharedPreferences().edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, false).commit();
-        prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);
-
-        UseAsSetting.write(context, UseAs.HOME);
-
+        assertEquals(UseAs.HOME, UseAsSetting.read(context));
         assertEquals(TERMUX_APP.LAUNCHER_START_IN_TERMINAL,
             TermuxAppSharedPreferences.build(context).getLauncherStartIn());
     }

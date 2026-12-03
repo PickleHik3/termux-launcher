@@ -7,7 +7,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.wall.UseAs;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
  * Use as as it is stored, for the screens that only hold a {@link Context} (Settings, the welcome
@@ -33,11 +32,5 @@ public final class UseAsSetting {
         // their ids stay, so nothing a page holds is lost. The launcher's store hears the write.
         WallPagesStore.open(context).edit(pages ->
             useAs.showsHomePage() ? pages.attachDetached() : pages.detachHomes());
-        // Under Terl, Home screen starts on Home again: Terminal only had made the terminal the
-        // start (the welcome sheet writes it), and that must not outlive the choice.
-        if (useAs.showsHomePage() && prefs.isTerlDesktopEnabled()
-                && !TERMUX_APP.LAUNCHER_START_IN_HOME.equals(prefs.getLauncherStartIn())) {
-            prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_HOME);
-        }
     }
 }
