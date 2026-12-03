@@ -12,8 +12,8 @@ has. All strings go in `app/src/main/res/values/strings_assistant.xml`.
 
 ## New
 
-Only if open question 7 says the face is spoken to accessibility. Content descriptions, one per
-state, plain nouns:
+The canvas labels every face as an image, "Assistant, <state>", so the face is spoken. Content
+descriptions, one per state, plain nouns:
 
 | Key | Text |
 |---|---|
@@ -23,9 +23,19 @@ state, plain nouns:
 | `assistant_face_answering` | Assistant, answering |
 | `assistant_face_asleep` | Assistant, no model loaded |
 
-`pleased` and `unsure` are brief reactions and are not announced. Nothing else is new; the
-deferred quick-action tiles' labels ("Find an app", "Summarize clipboard", "Ask about this screen")
-are **not** added now.
+`pleased` and `unsure` are brief reactions and are not announced.
+
+Also new, from the canvas:
+
+| Key | Text | Note |
+|---|---|---|
+| `assistant_card_not_now` | Not now | The card's second button (`06`) |
+| `assistant_card_not_applied` | Not applied | Caption after Not now; wording pending README question 9 |
+| `assistant_idle_subline` | Runs on this phone. Nothing leaves it. | Shown only for an on-device model; pending README question 6 |
+| `assistant_chip_on_phone` | on phone | The chip's Idle suffix; pending README question 5 |
+
+The deferred quick-action tiles' labels ("Change a setting", "Find an app", "Summarize clipboard",
+"Ask about this screen") are **not** added now.
 
 ## Tests
 

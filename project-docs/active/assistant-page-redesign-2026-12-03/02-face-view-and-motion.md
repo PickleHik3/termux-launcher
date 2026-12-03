@@ -6,9 +6,12 @@
   onSurface at 8% over the pane (reads on glass and on Solid). Accent: palette `primary`. White:
   palette `onSurface`. Dot colour for accent a and white w is `(1-a-w)*off + a*accent + w*white`
   mixed in ints; one reused `Paint`; `drawCircle` per dot (221 hero, 63 mini). No `Bitmap`, no
-  cached `RenderNode`: nothing here keeps pixels, so no memory budget is owed. Sizes (*proposed*,
-  check against the canvas): hero width 60% of the pane width capped at 220 dp, height from 13/17;
-  mini 36 x 28 dp (3 dp pitch).
+  cached `RenderNode`: nothing here keeps pixels, so no memory budget is owed. Sizes (canvas):
+  dot to gap is 10:3. Hero on the page: dot 5 dp, gap 1.5 dp, 109 x 83 dp. Mini in the header and the
+  bar: dot 2, gap 1, 26 x 20 dp. Mini beside the "Thinking" status: dot 3, gap 1, 35 x 27 dp.
+  `FaceView` takes dot and gap in dp and measures to `cols*dot + (cols-1)*gap` by the same for rows.
+  Soft cheeks and the spark's tail are the accent at 42% (canvas `SOFT`); asleep lights its dots in
+  onSurfaceVariant at 45%.
 - `FaceDirector`, not a view. Owns one `FaceTimeline`, `FaceMorph`, `FaceLeds` and the channel
   arrays; feeds one or two `FaceView`s (hero and header mini share a director so they never
   disagree). API: `setState(FaceState)`, `setAttention(x, y)` (-1..1, held), `react(Reaction)` with
@@ -24,7 +27,7 @@
    frame is the target's canonical sample; then the director stops scheduling.
 3. Loops (`LISTENING`, `THINKING`, `ANSWERING`) draw only while the state they mirror lasts:
    listening while dictating, thinking and answering while a request runs. They end with the
-   activity. `THINKING` stops after 30 s and holds its pose (*proposed*, open question 4).
+   activity. `THINKING` stops after 30 s and holds its pose (*proposed*, README question 12).
    `ASLEEP` is a loop in the generator; on the page it is held as one still frame (a breathing face
    at rest breaks rule 1) and only `doze` and `wake` are animated.
 4. Idle gestures only in `READY` and only while active: next blink after a uniform 3.5 to 7.5 s;
@@ -45,7 +48,7 @@
 ## Attention
 
 `setAttention` aims the gaze with held values: composer focused and typing looks down at the field,
-(0, +1) (*proposed*); otherwise (0, 0). The eyes move once on change (saccade 52 to 60 ms) and stay.
+(0, +1) (*proposed*; the canvas does not draw it); otherwise (0, 0). The eyes move once on change (saccade 52 to 60 ms) and stay.
 No touch tracking.
 
 ## Hot path
@@ -54,7 +57,7 @@ No allocation per frame: three reused `FaceParams`, the channel arrays and the `
 `FaceView.onDraw` reads two `float[]` and draws; it sets no layout, text or visibility. Per frame
 at 60 Hz: 221 circles plus one `FaceRaster.render` (14,144 subcell samples per channel at SS 8).
 The slice measures `render` on pong (ask first) and names the display rate; if it exceeds 2 ms,
-take SS 4 (open question 6). Emulator numbers do not count for frame time.
+take SS 4 (README question 13). Emulator numbers do not count for frame time.
 
 ## Tests
 

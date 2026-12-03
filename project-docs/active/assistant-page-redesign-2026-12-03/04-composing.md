@@ -1,39 +1,42 @@
 # 04 Composing (typing and dictating)
 
-Adds the face's reaction to wave-1 sheet 02 (composer sizes, growth to six lines, dictation are
-unchanged). Starts after the bottom-edge branch merges, because it touches the same listener
-wiring; it does not change composer geometry.
+From the canvas "Composing" frame. Adds the face's reaction to wave-1 sheet 02. Starts after the
+bottom-edge branch merges, because it touches the same listener wiring; it does not change composer
+geometry. Composer layout itself is README question 2.
 
-## What the user sees
+## What the canvas shows
 
-| Moment | Face | Where |
-|---|---|---|
-| Field focused, keyboard up | Hero hides; the header mini shows `READY` with attention (0, +1) (open question 2) | Room: the keyboard leaves about 300 dp, a hero plus heading plus composer does not fit. |
-| Typing | Same; no per-keystroke reaction (a reaction on every key would be a continuous animation) | |
-| Send enabled | none | |
-| Dictating (wave-1 02.6 Listening row) | Mini `LISTENING` (the seven-bar meter), hero too when it is visible | Level bars in the composer stay; the face's meter is its own procedural loop, not fed by the mic level. |
-| Dictation Done or Cancel | Mini returns to `READY` by a morph (0.72 s) | |
-| Send tapped | `THINKING` begins at once (see `05`) | |
+- Keyboard up (292 dp tall in the canvas), the thread area empty (the quick-action chips that fill
+  it in the canvas are deferred), the composer above the keyboard.
+- No hero. The header carries a 26 x 20 mini (`READY`, dot 2, gap 1) between the Chats button and the
+  title "Assistant". The header has no New chat button in this frame (question 4).
+- Composer while focused: accent border 1.5 px; field 16 sp at 1.4 line height, two rows showing;
+  Dictate 44 touch; Send 48 round in the accent with an up-arrow glyph.
 
-The header mini and the hero share one `FaceDirector`; swapping which view shows is a visibility
-change on keyboard up and down, compared before it is set (no layout inside layout).
+## Face rules
 
-## Keyboard up and down, system IME
+| Moment | Face |
+|---|---|
+| Field focused, keyboard up | Mini `READY`, attention (0, +1) toward the field (*proposed*, not drawn in the canvas) |
+| Typing | no reaction per keystroke (a reaction per key would be a continuous animation) |
+| Dictating (wave-1 02.6) | Mini `LISTENING`: the mouth is a meter. Level bars in the composer stay; the face's meter is its own procedural loop, not fed by the mic level |
+| Done or Cancel | back to `READY` by a morph (0.72 s) |
+| Send | `THINKING` at once (`05`) |
 
-Whichever keyboard is up (in-app or system), the rule is the same: the face reads
-`AssistantComposer.Listener.onFieldFocused`. Every path that shows the system IME already calls
-`TermuxActivity.onSystemImeRequested()`; the face adds no new IME path.
+One `FaceDirector` serves the hero and the header mini. Which is visible is a visibility change on
+keyboard up and down, compared before set (no layout inside layout). With the system IME the same
+rule holds: the face reads `AssistantComposer.Listener.onFieldFocused`; every path showing the
+system IME already calls `TermuxActivity.onSystemImeRequested()`, and the face adds none.
 
 ## Code
 
-- `AssistantComposer`: no change except the listener already exists (`onFieldFocused`,
-  `onMic`, `onDoneDictation`, `onCancelDictation`).
-- `AssistantPageController`: translates those callbacks into `FaceDirector.setState` and
-  `setAttention`.
-- `AssistantChatView`: a method `showHeaderMark(boolean)` toggling hero and mini.
+- `AssistantComposer`: no change (listener already has `onFieldFocused`, `onMic`, `onDoneDictation`,
+  `onCancelDictation`).
+- `AssistantPageController`: turns those callbacks into `FaceDirector.setState` and `setAttention`.
+- `AssistantChatView`: `showHeaderMark(boolean)` toggles hero and mini.
 
 ## Tests
 
-Pure `ComposingFaceTest` over the controller's mapping function: focus gives attention (0, +1) and
-READY; mic gives LISTENING; done and cancel give READY; send gives THINKING. `AssistantChatViewTest`:
-keyboard up hides the hero and shows the mini; down reverses it.
+Pure `ComposingFaceTest` on the controller's mapping: focus gives READY with attention (0, +1); mic
+gives LISTENING; done and cancel give READY; send gives THINKING. `AssistantChatViewTest`: keyboard up
+hides the hero and shows the mini, down reverses it.

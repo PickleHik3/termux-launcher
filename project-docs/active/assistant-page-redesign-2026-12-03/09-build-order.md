@@ -18,7 +18,7 @@ fixture `app/src/test/resources/face/`. Spec `01`. Gate: golden test within 0.01
 `FaceMark`; tests `FaceDirectorTest`, `FaceViewTest`, `FaceMarkTest`. Spec `02`, the pure part of
 `07`. Touches no existing file.
 
-**S3 Copy.** `res/values/strings_assistant.xml` only (if question 7 says so). Spec `08`.
+**S3 Copy.** `res/values/strings_assistant.xml` only. Spec `08`.
 
 **S4 State mapper.** New `assistant/face/FaceStateMapper` and its test: model status, request phase,
 errors, card results to state and reaction. Specs `03`, `04`, `05`, `06`. Pure; no existing file.
@@ -31,7 +31,8 @@ engine status, composer callbacks, card results; releases the director on detach
 `assistant/AssistantPageView` (shown and hidden, calls `setActive`). Spec `02`, `04`, `05`, `06`.
 Tests: `AssistantPageBackTest` and a new `AssistantPageFaceTest` for active and inactive.
 
-**S6 Idle, header and Composing views.** `assistant/AssistantChatView` (hero in the empty block,
+**S6 Idle, header, Composing and status-row views.** `assistant/AssistantThreadAdapter` (the status
+row's mini, `05`) and `assistant/AssistantChatView` (hero in the empty block,
 header mini, `showHeaderMark`). Specs `03`, `04`, `07` header. Test: `AssistantChatViewTest`
 additions. Depends on S5's API (`showHeaderMark`, `setActive` on the views); agree the two method
 names in the briefs. S5 and S6 touch disjoint files and may run in parallel once those names are
@@ -41,9 +42,11 @@ fixed.
 part. Depends on S2's `FaceMark` only, so it can start with Wave 3 and runs in parallel with S5 and
 S6.
 
-**S8 Setting-change card.** `assistant/AssistantCards.java`, `assistant/SettingsCard.java` only if
-the canvas comparison finds a difference; otherwise nothing. Spec `06`. Do not start before the
-developer answers the canvas comparison.
+**S8 Setting-change card.** `assistant/AssistantCards.java`, `assistant/SettingsCard.java`,
+`assistant/AssistantThreadAdapter.java` (card item and `declineCard`), strings from S3. Spec `06`.
+Runs after S6, because S6 also edits `AssistantThreadAdapter` (the status row's face, `05`); S5
+implements `declineCard` in `AssistantPageController`, so agree that name in the briefs. Not now's resolved look is README
+question 9.
 
 ## Merge and checks
 

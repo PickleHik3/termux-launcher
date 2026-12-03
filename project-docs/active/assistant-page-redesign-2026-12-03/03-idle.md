@@ -1,44 +1,52 @@
 # 03 Idle (empty chat)
 
-Replaces wave-1 sheet 01.1. A new chat, nothing typed, keyboard down. Canvas unread; numbers marked
-*proposed* need a check against it (README, "Could not be read").
+Replaces wave-1 sheet 01.1. A new chat, nothing typed, keyboard down. From the canvas "Idle" frame
+(390 x 844, px taken as dp). Where the canvas disagrees with wave-1 (README questions 1 to 7), this
+sheet keeps the wave-1 pane and numbers.
 
-## Layout (keyboard down, 412 x 915 dp, pane as wave-1 01.0)
+## Layout, top to bottom
 
-Top to bottom inside the pane, below the top bar (56):
-1. Hero face, centred horizontally, state `READY`, top margin 24 (*proposed*), size per `02`.
-2. Heading "What can I help with?" 24 below the face, margins 0 20, heading type 28/34 (unchanged).
-3. Recent chats rail as today (open question 1; kept by default), label and rail hidden when there are
-   no chats. The rail's 152 x 72 cards and 16 start inset are unchanged.
-4. Composer pinned at the bottom (unchanged).
+1. Header (see `07`): Chats button 44, title, model chip, New chat 44. No mini face here: the hero
+   is the face.
+2. Hero face, centred, `READY`: 109 x 83 dp (17 dots of 5 dp with 1.5 dp gaps; 13 rows). Section
+   padding 22 above and 14 below.
+3. Heading "What can I help with?" 10 below the face (6 extra margin), centred. Canvas 26/600,
+   tracking -0.01em; wave-1 28/34 stands (question 3).
+4. Subline "Runs on this phone. Nothing leaves it." 14 sp, onSurfaceVariant (question 6).
+5. Recent chats, 13/600, tracking 0.04em, onSurfaceVariant, margin 0 4: vertical rows (three,
+   newest first), each 56 high, corner 20, padding 0 14, a 1 px hairline, the title 15/500 single
+   line ellipsized over the date 12 sp, a chevron 18 at the end (question 7). Hidden with its label
+   when there are no chats.
+6. (Deferred: the 2x2 quick-action tile grid sits between 4 and 5 in the canvas. Not built.)
+7. Composer pinned at the bottom (`04`, question 2).
 
 The empty block is the existing `empty` LinearLayout in `AssistantChatView` (heading, rail label,
-rail). The face is added as its first child. Vertical centring: the block is centred in the thread
-area when it fits, else it scrolls with the thread's scroll view; the face never shrinks.
+rail); the face is added as its first child. The block scrolls with the thread when it does not fit
+(large font scale, a short screen); the face keeps its size.
 
 ## States
 
 | State | Face | Notes |
 |---|---|---|
-| Model ready | `READY`, idle blink and glance when active | The resting look. |
-| No model, or model not loaded | `ASLEEP`, still frame | Wave-1 04 stays: the inline notice below the heading. `doze` on entering, `wake` when the model becomes ready (open question 5). |
+| Model ready | `READY`; blink and glance when active | The resting look. |
+| No model, or not loaded | `ASLEEP`, still frame | Canvas: "Asleep: No model loaded". Wave-1 04's inline notice stays below. `doze` entering, `wake` when a model becomes ready. |
 | Model loading | `READY` | The chip already says Loading. |
-| Font scale large | face keeps its size; heading wraps to two lines; the block scrolls | Density and font scale rule. |
-| Keyboard up | see `04` | |
-| Glass off (Solid pane) | unchanged; off-dot colour is onSurface at 8% so it still reads | |
-| Light, dark, black, Material You, scheme chrome | colours come from `AssistantUi.Palette` only, never system resources directly | `LauncherSchemeTheme.isSchemeChromeActive()` already reaches the palette through `AssistantInk`. |
+| Keyboard up | hero hidden, see `04` | |
+| Glass off (Solid) | unchanged | Off dots are onSurface at 8%, so they still read. |
+| Light, dark, black, Material You, scheme chrome | colours from `AssistantUi.Palette` only | |
 
-Tap on the face: nothing in this spec (no easter egg). The face is not a button.
+Accent is the palette's `primary` (the canvas offers four accents; the app has one). The face is not
+a button.
 
 ## Code
 
-- `AssistantChatView`: add `FaceView hero` to `empty`; `showEmpty(boolean)` also tells the director
-  `setActive`. `setRecent` unchanged.
-- `AssistantPageController`: owns the `FaceDirector`, passes the model status in (`AssistantModelStatus`
-  already says ready, loading, absent) and maps it to `READY` or `ASLEEP`.
+- `AssistantChatView`: hero in `empty`; `showEmpty(boolean)` also calls the director's `setActive`;
+  recent rows replace the rail.
+- `AssistantPageController`: owns the `FaceDirector`; maps `AssistantModelStatus` to `READY` or
+  `ASLEEP`.
 
 ## Tests
 
-`AssistantChatViewTest` additions: empty state contains the hero; hero is hidden when a message
-exists; the rail is still hidden with no chats; the hero holds `ASLEEP` for a no-model status. Pure
-mapping test `FaceStateMapperTest`: model status to face state (no Android).
+`AssistantChatViewTest` additions: the empty state contains the hero; it is hidden once a message
+exists; recent rows hidden with no chats; `ASLEEP` for a no-model status. Pure `FaceStateMapperTest`:
+model status to face state.
