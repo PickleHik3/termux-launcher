@@ -28,14 +28,14 @@ public class AppDrawerSearchOnOpenPreferenceTest {
 
     private static final String KEY = "app_launcher_drawer_search_on_open";
 
-    @Test public void theDrawerPageLeavesTheSwitchToTerlsDrawerRow() {
+    @Test public void theDrawerPageKeepsTheSwitchForTerlOff() {
         Application app = RuntimeEnvironment.getApplication();
         PreferenceManager manager = new PreferenceManager(app);
         manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(app));
         PreferenceScreen screen = manager.inflateFromResource(
             app, R.xml.app_drawer_preferences, null);
 
-        assertNull(screen.findPreference(KEY));
+        assertTrue(screen.findPreference(KEY) instanceof androidx.preference.SwitchPreferenceCompat);
     }
 
     @Test public void theDataStoreRoundTripsIt() {

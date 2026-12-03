@@ -103,12 +103,9 @@ public class TerminalPreferencesFragmentTest {
     }
 
     @Test
-    public void theTerminalEngineRowIsTerlsTerminalCoreAndNotOnCompatibility() {
+    public void theTerminalEngineRowStaysOnCompatibilityForTerlOff() {
         TerminalClipboardPreferencesFragment fragment = launch(TerminalClipboardPreferencesFragment.class);
-        assertNull(fragment.findPreference("terminal_engine"));
-        for (com.termux.app.fragments.settings.SettingsSearchIndex.Entry entry :
-            com.termux.app.fragments.settings.SettingsSearchIndex.build(RuntimeEnvironment.getApplication()).entries())
-            assertFalse("terminal_engine".equals(entry.key));
+        assertNotNull(fragment.findPreference("terminal_engine"));
     }
 
     @Test
