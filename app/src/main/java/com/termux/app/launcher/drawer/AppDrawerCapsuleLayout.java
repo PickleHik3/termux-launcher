@@ -261,24 +261,6 @@ public final class AppDrawerCapsuleLayout {
     }
 
     /**
-     * The grid's top padding while a search shows its results: the rows rest on the capsule
-     * (the grid's bottom), as the results do in the mock, and scroll from the top when they fill
-     * the grid. Never above the content top.
-     *
-     * @param listHeightPx  the grid's height
-     * @param contentTopPx  the padding it keeps when not searching
-     * @param bottomPaddingPx the grid's bottom padding
-     * @param rows          the result rows
-     * @param rowHeightPx   one row's height
-     */
-    public static int resultsTopPaddingPx(int listHeightPx, int contentTopPx, int bottomPaddingPx,
-                                          int rows, float rowHeightPx) {
-        int content = Math.round(Math.max(0, rows) * Math.max(0f, rowHeightPx));
-        int anchored = listHeightPx - Math.max(0, bottomPaddingPx) - content;
-        return Math.max(Math.max(0, contentTopPx), anchored);
-    }
-
-    /**
      * The capsule's corner: concentric with the sheet's ({@code sheetCornerPx} less
      * {@link #EDGE_DP}), at least {@link ConcentricCorner#MIN_RADIUS_DP}, at most a full pill.
      */

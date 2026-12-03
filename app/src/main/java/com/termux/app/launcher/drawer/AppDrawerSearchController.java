@@ -82,6 +82,11 @@ public final class AppDrawerSearchController
         /** The arrow keys moved the highlight; either index may be {@link AppDrawerSearchSelection#NONE}. */
         default void onSearchHighlightChanged(int oldIndex, int newIndex) { }
 
+        /** Whether the list is stacked from the bottom, so the best match is nearest the search row. */
+        default boolean searchRowsReversed() {
+            return false;
+        }
+
         /** Results per row in the current presentation: 1 for a list, the column count for a grid. */
         default int searchColumns() {
             return 1;
@@ -208,10 +213,10 @@ public final class AppDrawerSearchController
         boolean moved;
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP:
-                moved = moveHighlight(-1, columns, true);
+                moved = moveHighlight(AppDrawerSearchOrderPolicy.upRowStep(rowsReversed()), columns, true);
                 break;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                moved = moveHighlight(1, columns, true);
+                moved = moveHighlight(-AppDrawerSearchOrderPolicy.upRowStep(rowsReversed()), columns, true);
                 break;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (columns <= 1) return false;
@@ -225,6 +230,11 @@ public final class AppDrawerSearchController
                 return false;
         }
         return true;
+    }
+
+    private boolean rowsReversed() {
+        ResultsListener listener = mListener;
+        return listener != null && listener.searchRowsReversed();
     }
 
     private int columns() {
