@@ -52,7 +52,7 @@ final class MarkDrawer {
             if (rows == null || pip >= rows.marks.size() || !rows.marks.get(pip).isAssistant()) return false;
             // Inside the thumb's fill, which stands TRACK_PAD in from the cell.
             float room = cell.width() - 2f * mKit.dp(PageSegments.TRACK_PAD_DP);
-            mAiMark.draw(canvas, cell, Math.min(mKit.dp(AI_MARK_W_DP), room), mKit.dp(AI_MARK_H_DP), ink, mMarkRect);
+            mAiMark.draw(canvas, cell, Math.min(mKit.dp(AI_MARK_W_DP), room), mKit.dp(AI_MARK_H_DP), ink, mMarkRect, mKit.density);
             return true;
         }
     };

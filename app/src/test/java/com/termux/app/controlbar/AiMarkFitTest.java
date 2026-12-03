@@ -7,6 +7,8 @@ import android.app.Application;
 import android.graphics.RectF;
 import android.os.Build;
 
+import com.termux.app.assistant.face.FaceMark;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -81,5 +83,38 @@ public class AiMarkFitTest {
         assertEquals(2, strip.indexAt(90f));
         MarkStrip tight = new MarkStrip(3, 30f, 2f, 57f, 50f);
         assertEquals(57f, tight.packedLength(), DELTA);
+    }
+
+    @Test
+    public void everyDrawnDotLiesInsideTheThumbStadiumAndTheReadyFaceKeepsItsEyesAndMouth() {
+        for (float d : DENSITIES) {
+            MarkStrip strip = strip(d, 3);
+            float height = PageSegments.heightPx(40f * d, d);
+            float top = PageSegments.top(20f * d, height);
+            RectF cell = new RectF(strip.cellStart(0), top, strip.cellEnd(0), top + height);
+            float room = cell.width() - 2f * PageSegments.TRACK_PAD_DP * d;
+            RectF mark = new RectF();
+            AiBarMark.place(cell, Math.min(MarkDrawer.AI_MARK_W_DP * d, room), MarkDrawer.AI_MARK_H_DP * d, mark);
+            RectF stadium = new RectF();
+            AiBarMark.thumbOutline(cell, d, new float[4], stadium);
+            float dot = Math.min(mark.width() / FaceMark.widthFor(1f), mark.height() / FaceMark.heightFor(1f));
+            float pitch = dot * 1.3f;
+            float r = dot / 2f;
+            float x0 = mark.centerX() - FaceMark.widthFor(dot) / 2f + r;
+            float y0 = mark.centerY() - FaceMark.heightFor(dot) / 2f + r;
+            int drawn = 0;
+            for (int row = 0; row < FaceMark.ROWS; row++) {
+                for (int col = 0; col < FaceMark.COLS; col++) {
+                    boolean inside = FaceMark.insideStadium(x0 + col * pitch, y0 + row * pitch, r, stadium);
+                    if (inside) drawn++;
+                    if (FaceMark.READY[row * FaceMark.COLS + col] > 0f) {
+                        assertTrue("lit dot " + col + "," + row + " drawn at " + d, inside);
+                    }
+                }
+            }
+            assertTrue("the corners drop, the rest stay at " + d,
+                drawn < FaceMark.COLS * FaceMark.ROWS && drawn > FaceMark.COLS * FaceMark.ROWS - 8);
+            assertTrue("dots stay 2 dp or wider at " + d, dot >= 2f * d);
+        }
     }
 }
