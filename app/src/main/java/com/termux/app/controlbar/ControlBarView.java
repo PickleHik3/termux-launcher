@@ -1181,8 +1181,8 @@ public final class ControlBarView extends View {
      */
     void setButtonRows(@NonNull DockButtonRows rows) {
         if (rows.equals(mButtonRows)) return;
-        // The button under a finger may be gone or another: its press ends with nothing sent.
-        cancelButton();
+        // What is under a finger may be gone or another: every gesture ends with nothing run.
+        cancelGestures();
         mButtonRows = rows;
         retargetMorph(false);
         place();
@@ -1197,8 +1197,8 @@ public final class ControlBarView extends View {
     /** A keyboard came up or went down: the rows marked for that state show. */
     void setTyping(boolean typing) {
         if (typing == mTyping) return;
-        // The other state's rows swap in: a press on the old rows ends with nothing sent.
-        cancelButton();
+        // The other state's rows swap in: every gesture on the old ones ends with nothing run.
+        cancelGestures();
         mTyping = typing;
         retargetMorph(false);
         place();
@@ -1384,14 +1384,15 @@ public final class ControlBarView extends View {
                 break;
             }
             case MARKS: {
-                // Where a Workspace's capsule shows, its pips stand there; this span is still the
-                // marks' row, where a sideways swipe steps.
+                // Where a Workspace's capsule shows, its pips stand there and the strip's geometry
+                // is the capsule's (placeCapsule), in whichever order the rows come: this span is
+                // left as room.
+                if (capsule) break;
                 mStripBandFrom = top;
                 mStripBandTo = bottom;
                 mStripStart = from;
                 mStripRoom = room;
                 mStripRail = false;
-                if (capsule) break;
                 // Home's numbered segments show only with more than one Home page.
                 int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                 float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
@@ -3405,6 +3406,11 @@ public final class ControlBarView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
+        mLastRawX = event.getRawX();
+        mLastRawY = event.getRawY();
+        // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mTouchSpent = false;
+        else if (mTouchSpent) return true;
         // An empty Dock takes no touch.
         if (placement() == DockPlacement.Case.EMPTY) return false;
         float x = event.getX();
@@ -3781,35 +3787,60 @@ public final class ControlBarView extends View {
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
-                removeCallbacks(mHold);
-                removeCallbacks(mThumbHold);
-                mReplyArmed = false;
-                if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
-                    mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
-                }
-                mPinCarry.ended();
-                if (mJoyUp) {
-                    stopJoystick();
-                    mListener.onJoystickCancel();
-                }
-                mSlide.cancel();
-                mTouch = TOUCH_NONE;
-                pressOut();
-                if (mPaging) {
-                    // A cancelled swipe goes back to the page it left.
-                    mPaging = false;
-                    setAppPage(mAppPage, true);
-                }
-                if (mCarried >= 0) mListener.onMarkDragCancelled();
-                mMarkHeld = false;
-                endCarry();
-                if (mAzUp) {
-                    mAzUp = false;
-                    mListener.onAzCancel();
-                }
+                endGestures();
                 return true;
             default:
                 return true;
+        }
+    }
+
+    /** The last touch's raw position, for a carry that flies back when the placement ends it. */
+    private float mLastRawX;
+    private float mLastRawY;
+    /** The placement changed under the finger: the rest of its stream is swallowed. */
+    private boolean mTouchSpent;
+
+    /**
+     * The placement changed (another layout, another keyboard state, an empty Dock): every gesture
+     * in flight on the bar ends with nothing run (a button's press, a tool, a pin, a mark, a
+     * reading, their pending holds) and the rest of the finger's stream is swallowed.
+     */
+    private void cancelGestures() {
+        cancelButton();
+        boolean live = mDownOnButtons || mTouch != TOUCH_NONE || mPaging || mAzUp || mJoyUp
+            || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
+        mDownOnButtons = false;
+        endGestures();
+        if (live) mTouchSpent = true;
+    }
+
+    /** Ends every gesture of the bar's own touch: a cancelled stream, or a placement that changed. */
+    private void endGestures() {
+        removeCallbacks(mHold);
+        removeCallbacks(mThumbHold);
+        mReplyArmed = false;
+        if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
+            mListener.onPinnedAppCarryEnd(mLastRawX, mLastRawY, true);
+        }
+        mPinCarry.ended();
+        if (mJoyUp) {
+            stopJoystick();
+            mListener.onJoystickCancel();
+        }
+        mSlide.cancel();
+        mTouch = TOUCH_NONE;
+        pressOut();
+        if (mPaging) {
+            // A cancelled swipe goes back to the page it left.
+            mPaging = false;
+            setAppPage(mAppPage, true);
+        }
+        if (mCarried >= 0) mListener.onMarkDragCancelled();
+        mMarkHeld = false;
+        endCarry();
+        if (mAzUp) {
+            mAzUp = false;
+            mListener.onAzCancel();
         }
     }
 
@@ -4159,6 +4190,12 @@ public final class ControlBarView extends View {
         if (!deckTakes()) return false;
         getLocationOnScreen(mDropAt);
         float y = rawY - mDropAt[1] - contentTopPx();
+        // On a changed layout's grid the deck may share its row with keys or blocks: only its own
+        // span along the row takes the app. The fixed rows' deck spans the row, beside it included.
+        if (placement() == DockPlacement.Case.CHANGED) {
+            float x = rawX - mDropAt[0];
+            if (x < mDeck.deckLeft || x > mDeck.deckRight) return false;
+        }
         return DockDropPolicy.carriedOverRow(y, mDeck.deckTop, mDeck.deckBottom, mKit.density);
     }
 
