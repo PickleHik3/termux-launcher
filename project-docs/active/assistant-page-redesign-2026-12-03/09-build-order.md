@@ -39,14 +39,19 @@ names in the briefs. S5 and S6 touch disjoint files and may run in parallel once
 fixed.
 
 **S7 Control bar mark.** `controlbar/MarkDrawer.java`, `controlbar/PagePill.java`. Spec `07`, bar
-part. Depends on S2's `FaceMark` only, so it can start with Wave 3 and runs in parallel with S5 and
+part: the mark mirrors the director while a request runs and parks on `READY` otherwise, so S7 also adds a
+bar-side listener on `FaceDirector` that redraws on frame changes only (needs S2's director API).
+Depends on S2's `FaceMark` and `FaceDirector` only, so it can start with Wave 3 and runs in parallel with S5 and
 S6.
+
+S7 tests: `MarkDrawer` draws the mark for the AI pip only; at rest (no request) the bar schedules no
+callback; during a request it redraws only when the director's frame changes; after the request ends,
+or at the 30 s cap, it draws once more and schedules nothing.
 
 **S8 Setting-change card.** `assistant/AssistantCards.java`, `assistant/SettingsCard.java`,
 `assistant/AssistantThreadAdapter.java` (card item and `declineCard`), strings from S3. Spec `06`.
 Runs after S6, because S6 also edits `AssistantThreadAdapter` (the status row's face, `05`); S5
-implements `declineCard` in `AssistantPageController`, so agree that name in the briefs. Not now's resolved look is README
-question 9.
+implements `declineCard` in `AssistantPageController`, so agree that name in the briefs. Not now's resolved look is "Not applied" kept in the thread (decided 12-03).
 
 ## Merge and checks
 

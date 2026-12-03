@@ -28,15 +28,14 @@ A card in the thread after the Assistant's sentence, full width of the thread:
 
 ## Not now
 
-New to this redesign: it closes the offer without changing anything. What the card then shows is
-README question 9; until it is answered, build it as: the buttons are replaced by a caption "Not
+New to this redesign: it closes the offer without changing anything. Decided 12-03: the card is
+resolved and kept in the thread like an Undo; the buttons are replaced by a caption "Not
 applied" (onSurfaceVariant, 13 sp). It never writes a setting.
 
 ## Face
 
 The canvas ties mood to events: "A setting that applies lifts the mood; a request it can't do lowers
-it." Played on the status row's mini (`05`); with none on screen, no face (the bar mark stays
-static):
+it." Played on the status row's mini (`05`); with none on screen, no face (the bar mark mirrors only a running request):
 
 | Event | Face |
 |---|---|

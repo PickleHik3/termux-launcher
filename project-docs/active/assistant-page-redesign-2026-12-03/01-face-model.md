@@ -32,7 +32,7 @@ on the release.
 
 `FaceRaster`, `FaceLeds` and `FaceTimeline` write into caller-owned arrays. Subcell scratch
 (17 x 13 x 64 = 14,144 floats per channel) is allocated once per `FaceRaster`. No boxing, `List`
-or lambdas in `render`. See README question 13 (SS 8 or 4).
+or lambdas in `render`. Start at SS 8 (decided 12-03); SS 4 only per `02`.
 
 ## State vocabulary
 

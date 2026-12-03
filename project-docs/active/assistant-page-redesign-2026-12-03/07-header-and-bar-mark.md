@@ -2,17 +2,17 @@
 
 ## Page header (canvas: 56 dp high)
 
-A 56 dp row, corner 28, padding 0 6, gap 8 (README question 1 for the pane). Left to right: Chats
-button 44 touch (history glyph 22); title 17 sp 600 (wave-1: 18/24 Medium, question 3); the model
+A 56 dp row, corner 28, padding 0 6, gap 8 (inside the page's one glass pane, decided 12-03). Left to right: Chats
+button 44 touch (history glyph 22); title 17 sp 600 (the canvas's type scale, decided 12-03); the model
 chip 36 high, corner 18, padding 0 12, gap 8, on a darker fill: status dot 8 (green when ready), the
-model name 14 sp 500, in Idle "· on phone" 14 sp 400, a chevron 14 (question 5); New chat button 44
+model name 14 sp 500, in Idle "· on phone" 14 sp 400, a chevron 14; New chat button 44
 touch.
 
 The 9x7 mini, 26 x 20 dp (dot 2, gap 1), sits **between the Chats button and the title in Composing
 only**. It is absent in Idle (the hero is the face) and in a conversation (the face is beside the
 status text, `05`). It is an image with a spoken label (`08`).
 
-Header title and New chat variants per state are question 4. The Chats header overlap is the other
+Title per state: "Assistant" in Idle and Composing, the chat's title in a conversation; New chat is absent in Composing. The Chats header overlap is the other
 branch's fix; do not touch it. The title keeps one line and ellipsizes; at large font scale the title
 gives way first.
 
@@ -54,5 +54,6 @@ scale with font).
 ## Tests
 
 `FaceMarkTest`: the cached ready frame matches the golden mini `ready`. Existing `MarkDrawer` tests
-stay green; add one: the AI page's pip draws the mark and other kinds do not; the mark schedules no
-callbacks.
+stay green; add one: the AI page's pip draws the mark and other kinds do not; at rest the mark
+schedules no callbacks; during a request it redraws only on director frame changes and stops after the
+request ends.

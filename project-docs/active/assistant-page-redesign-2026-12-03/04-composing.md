@@ -2,14 +2,14 @@
 
 From the canvas "Composing" frame. Adds the face's reaction to wave-1 sheet 02. Starts after the
 bottom-edge branch merges, because it touches the same listener wiring; it does not change composer
-geometry. Composer layout itself is README question 2.
+geometry. The composer is laid out as the canvas draws it for this screen (decided 12-03).
 
 ## What the canvas shows
 
 - Keyboard up (292 dp tall in the canvas), the thread area empty (the quick-action chips that fill
   it in the canvas are deferred), the composer above the keyboard.
 - No hero. The header carries a 26 x 20 mini (`READY`, dot 2, gap 1) between the Chats button and the
-  title "Assistant". The header has no New chat button in this frame (question 4).
+  title "Assistant". The header has no New chat button in this frame; the title is "Assistant" (decided 12-03).
 - Composer while focused: accent border 1.5 px; field 16 sp at 1.4 line height, two rows showing;
   Dictate 44 touch; Send 48 round in the accent with an up-arrow glyph.
 

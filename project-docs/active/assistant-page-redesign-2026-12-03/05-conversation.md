@@ -2,7 +2,7 @@
 
 From the canvas "Conversation" frame. Wave-1 sheets 01.3 to 01.10 (waiting, streaming, finished,
 markdown, stopped, error, cut-off, jump to latest) keep their layout, type and numbers; where the
-canvas differs (bubble 78% and tint, 15 sp text) it is README question 3. This sheet adds the face and
+canvas differs (bubble 78% and tint, 15 sp text) the canvas's type scale applies (decided 12-03). This sheet adds the face and
 the card (`06`).
 
 ## Where the face is
@@ -10,15 +10,15 @@ the card (`06`).
 The hero is gone once a message exists. The header has **no face** in a conversation (canvas: title,
 chip, New chat only). The face is a 35 x 27 mini (`THINKING`, dot 3, gap 1) at the end of the thread,
 left of the status text, in a row with 10 gap: "Thinking" 14 sp, onSurfaceVariant (the status line
-of wave-1 01.3; text is question 10). The row exists while a request runs and is replaced by the
+of wave-1 01.3; text is "Thinking", `assistant_status_thinking`, decided 12-03). The row exists while a request runs and is replaced by the
 answer's first words; at rest in a finished chat there is no face on the page. The control bar mark
-(`07`) is the only face then.
+(`07`) is the only face then; it mirrors the director while a request runs.
 
 ## State to face
 
 | Chat state | Face | Notes |
 |---|---|---|
-| Idle, finished chat | none on the page | The bar mark stays |
+| Idle, finished chat | none on the page | The bar mark parks on `READY` |
 | 01.3 Waiting for the first word | mini `THINKING` loop in the status row | Starts at Send with the 0.82 s `ready_to_thinking` morph |
 | 01.4 Streaming | the row goes: face and status are replaced by the growing answer | The mini does not follow the text; no `ANSWERING` loop on the page |
 | Finished | nothing | |

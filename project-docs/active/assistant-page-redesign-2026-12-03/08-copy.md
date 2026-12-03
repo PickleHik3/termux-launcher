@@ -30,9 +30,9 @@ Also new, from the canvas:
 | Key | Text | Note |
 |---|---|---|
 | `assistant_card_not_now` | Not now | The card's second button (`06`) |
-| `assistant_card_not_applied` | Not applied | Caption after Not now; wording pending README question 9 |
-| `assistant_idle_subline` | Runs on this phone. Nothing leaves it. | Shown only for an on-device model; pending README question 6 |
-| `assistant_chip_on_phone` | on phone | The chip's Idle suffix; pending README question 5 |
+| `assistant_card_not_applied` | Not applied | Caption after Not now; the card stays in the thread (decided 12-03) |
+| `assistant_idle_subline` | Runs on this phone. Nothing leaves it. | Shown only while the chosen model runs on the phone (decided 12-03) |
+| `assistant_chip_on_phone` | on phone | The chip's Idle suffix (decided 12-03) |
 
 The deferred quick-action tiles' labels ("Change a setting", "Find an app", "Summarize clipboard",
 "Ask about this screen") are **not** added now.
