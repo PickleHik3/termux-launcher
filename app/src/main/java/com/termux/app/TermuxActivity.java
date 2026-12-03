@@ -3451,6 +3451,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         reopenAppearanceAfterRelaunch();
+        mNoticeSequence.onResume();
         View nudgeContent = findViewById(android.R.id.content);
         if (nudgeContent != null && com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))
             nudgeContent.post(this::showGlassResetNudgeIfDue);
@@ -3679,9 +3680,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (setupWizardComesFirst()) return;
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
         if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
-        com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences,
-            this::openAppearanceSurface, this::retryExtraKeysMovedNotice);
+        com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences, () -> {
+            // The notice waits until the editor this opens has closed: its scrim never covers it.
+            mNoticeSequence.resetCardOpened();
+            openAppearanceSurface();
+        }, this::retryExtraKeysMovedNotice);
     }
+
+    /**
+     * Home came to the front: the Appearance reset card first when it is due (settling it asks for
+     * the extra-keys notice), else the extra-keys notice, so neither waits for another resume.
+     */
+    private void showNoticesOnHomeArrival() {
+        View bar = mControlBar == null ? null : mControlBar.view();
+        if (bar == null || mPreferences == null) return;
+        switch (com.termux.app.setup.NoticeSequence.onHomeArrival(
+            com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
+            com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences))) {
+            case RESET_CARD:
+                bar.post(this::showAppearanceResetCardIfDue);
+                break;
+            case EXTRA_KEYS_NOTICE:
+                bar.post(this::showExtraKeysMovedNoticeIfDue);
+                break;
+            default:
+                break;
+        }
+    }
+
+    @NonNull private final com.termux.app.setup.NoticeSequence mNoticeSequence =
+        new com.termux.app.setup.NoticeSequence();
 
     /** Asks again for the extra-keys notice, after the current event: Home came to the front, or the reset card was settled. */
     private void retryExtraKeysMovedNotice() {
@@ -3698,6 +3726,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
+        if (mNoticeSequence.extraKeysBlocked(mAppearance.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
                 currentWallPage() == com.termux.app.page.PageKind.HOME,
@@ -27899,6 +27928,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mOverviewRestore = null;
             syncTrackpadSheet();
             resumeSetupWizardAfterPicker();
+            // The extra-keys notice the reset card's Open held back comes now.
+            if (mNoticeSequence.onEditorClosed()) retryExtraKeysMovedNotice();
             // Always on turned on in the editor: the keyboard Home wants is up now, whatever the
             // editor did with the one it raised, and the notice the editor held back follows on
             // the arrangement after the close.
@@ -31687,7 +31718,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mSettledWallPage = page;
         settlePlaceChrome(page);
-        if (page == com.termux.app.page.PageKind.HOME) retryExtraKeysMovedNotice();
+        if (page == com.termux.app.page.PageKind.HOME) showNoticesOnHomeArrival();
         restoreInAppKeyboardTypingClaim();
         com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight flight = flights == null
             ? com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.NONE
