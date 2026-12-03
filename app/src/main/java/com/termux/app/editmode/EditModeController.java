@@ -461,7 +461,6 @@ public final class EditModeController {
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
     @Nullable private TextView mHomeChip;
-    @Nullable private android.widget.Switch mDotsSwitch;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
     @Nullable private TextView mWallpaperChip;
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
@@ -787,7 +786,6 @@ public final class EditModeController {
         mReadingChips.clear();
         mToolRows.clear();
         mHomeChip = null;
-        mDotsSwitch = null;
         mAzChips.clear();
         mWallpaperChip = null;
         mThemeChips.clear();
@@ -1632,12 +1630,6 @@ public final class EditModeController {
             });
         }
 
-        mDotsSwitch = addSwitchRow(context, card, R.string.edit_mode_page_dots, on -> {
-            if (mSession == null) return;
-            mSession.setPageDots(on);
-            refresh();
-        });
-
         // Four places: the label over its segments, so they read whole at a large font scale.
         card.addView(rowLabel(context, R.string.edit_mode_az));
         LinearLayout az = new LinearLayout(context);
@@ -1754,7 +1746,6 @@ public final class EditModeController {
         mRowStepper = null;
         mHomeKeyedChips.clear();
         mAzChips.clear();
-        mDotsSwitch = null;
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) old.getLayoutParams();
@@ -1770,9 +1761,6 @@ public final class EditModeController {
         if (home == null || !home.available() || mOpenCard != Card.HOME) return;
         mSettingSwitch = true;
         try {
-            if (mDotsSwitch != null && mDotsSwitch.isChecked() != home.pageDots()) {
-                mDotsSwitch.setChecked(home.pageDots());
-            }
             EditSession.Keyed keyed = windowSettings();
             if (keyed != null) {
                 showSwitch(mLabelsSwitch, keyed, EditSession.Keyed.LABELS_SHOWN);

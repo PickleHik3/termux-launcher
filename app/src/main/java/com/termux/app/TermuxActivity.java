@@ -17537,17 +17537,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeSettings();
             }
 
-            // Terl's own home.page_dots: off by default, whatever v1's page indicator holds.
-            @Override public boolean pageDots() {
-                return mPreferences != null && mPreferences.isTerlHomePageDotsShown();
-            }
-
-            @Override public void setPageDots(boolean on) {
-                if (mPreferences == null) return;
-                mPreferences.setTerlHomePageDotsShown(on);
-                applyHomeSettings();
-            }
-
             // Terl's own edge (home.az_edge): off by default, whatever v1's layout stores.
             @NonNull @Override public String azEdge() {
                 if (mPreferences == null) return AZ_OFF;
@@ -32744,10 +32733,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.home.HomeSettings.pageTransition(this),
             com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
-        // Under Terl the glyph row is Terl's own home.page_dots (off by default), not v1's choice.
+        // Under Terl Home's glyph row is always off: the control bar shows the pages.
         mWidgetPaneController.setPageIndicator(com.termux.app.wall.TerlWall.indicator(
-            com.termux.app.launcher.home.HomeSettings.pageIndicator(this), mTilingDesktop != null,
-            mPreferences != null && mPreferences.isTerlHomePageDotsShown()));
+            com.termux.app.launcher.home.HomeSettings.pageIndicator(this), mTilingDesktop != null));
         syncHomeBandLook();
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));

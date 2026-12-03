@@ -84,7 +84,7 @@ public class TerlSettingsTreeTest {
     public void everyRowStandsUnderThePlaceItAffects() {
         // Home: Home pages, A-Z, the drawer, notifications, wallpaper, the AI page, icons and labels.
         for (String id : Arrays.asList(UseAsAdapter.ID, SettingDeclarations.HOME_AI_PAGE.id,
-                SettingDeclarations.HOME_PAGE_DOTS.id, SettingDeclarations.HOME_AZ_EDGE.id,
+                SettingDeclarations.HOME_AZ_EDGE.id,
                 SettingDeclarations.HOME_LABEL_SIZE.id, SettingDeclarations.HOME_LABEL_TWO_LINES.id,
                 SettingDeclarations.HOME_LABEL_SHADOW.id, SettingDeclarations.HOME_FOLDERS.id,
                 SettingDeclarations.HOME_NUMERALS.id, SettingDeclarations.HOME_MONOCHROME_ICONS.id,
