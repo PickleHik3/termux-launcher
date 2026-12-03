@@ -122,6 +122,16 @@ public final class AssistantCards {
         return wrote;
     }
 
+    /** Closes an offered card without writing anything: it stays as "Not applied". False if it is not a proposed change. */
+    public boolean decline(long messageId) {
+        SettingsCard card = get(messageId);
+        if (card == null || card.kind != SettingsCard.Kind.CHANGES
+            || card.state() != SettingsCard.State.PROPOSED) return false;
+        card.setState(SettingsCard.State.NOT_APPLIED);
+        persist(messageId, card);
+        return true;
+    }
+
     /**
      * Puts back the values each setting held just before Apply, but only if every setting it wrote still holds
      * what Apply wrote. Otherwise nothing is written and the card reads "changed since". Returns

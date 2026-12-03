@@ -637,6 +637,14 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     @Override
+    public void declineCard(long messageId) {
+        if (AssistantCards.shared().decline(messageId)) {
+            reactToCard(FaceStateMapper.CardResult.NOT_NOW);
+            render();
+        }
+    }
+
+    @Override
     public void openSettingsSearch(@NonNull String query) {
         SettingsActivity.openSearch(context, query);
     }
