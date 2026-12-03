@@ -11,7 +11,7 @@ public final class DockEditorTouchPolicy {
     private DockEditorTouchPolicy() {}
 
     /** Whether chrome under the editor's overlay may claim a stream. */
-    public static boolean underlyingChromeMayClaim(boolean dockEditorStaged) {
-        return !dockEditorStaged;
+    public static boolean underlyingChromeMayClaim(boolean dockEditorOpen) {
+        return !dockEditorOpen;
     }
 }
