@@ -38,26 +38,28 @@ public final class DockEditorForms {
     /** The name the combination is read under; never stored. */
     private static final String FORM_NAME = "editor_form";
 
-    /** Said when typed text cannot be stored (DockAct's rule: one line, not empty). */
-    static final String TEXT_REFUSED = "Type one line of text.";
-
     private DockEditorForms() {}
 
-    /** A Text button: {@code text} typed, then Enter when {@code enter}; a blank label is none. */
+    /**
+     * A Text button: {@code text} typed, then Enter when {@code enter}; a blank label is none.
+     * {@code refused} is said when the text cannot be stored (DockAct's rule: one line, not empty).
+     */
     @NonNull
-    public static Answer text(@Nullable String text, boolean enter, @Nullable String label) {
+    public static Answer text(@Nullable String text, boolean enter, @Nullable String label, @NonNull String refused) {
         DockAct act = DockAct.text(text == null ? "" : text, enter);
-        if (!act.isValid()) return new Answer(null, TEXT_REFUSED);
+        if (!act.isValid()) return new Answer(null, refused);
         return new Answer(labelled(DockButton.of(act), label), null);
     }
 
     /**
      * A Key button from what was typed: one combination ({@code ctrl+c}) is a key, words separated
      * by spaces ({@code ctrl+b d}) a sequence. The line reader of {@code terl.conf} judges it, so
-     * the editor says exactly what the file would.
+     * the editor says exactly what the file would; {@code notAKey} (one {@code %s} for what was
+     * typed) is said when the reader gave no words of its own.
      */
     @NonNull
-    public static Answer combination(@Nullable String keys, @Nullable String label, @NonNull DockLayouts layouts) {
+    public static Answer combination(@Nullable String keys, @Nullable String label, @NonNull DockLayouts layouts,
+                                     @NonNull String notAKey) {
         String typed = keys == null ? "" : keys.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
         String line = (typed.indexOf(' ') >= 0 ? "keys " : "key ") + typed;
         Map<String, String> lines = Collections.singletonMap("bar.button." + FORM_NAME, line);
@@ -66,7 +68,7 @@ public final class DockEditorForms {
         DockButton found = parsed == null ? null : parsed.buttons().get(FORM_NAME);
         if (found == null) {
             String why = read.problems().isEmpty() ? null : read.problems().get(0).message();
-            return new Answer(null, why != null ? why : "\"" + typed + "\" is not a key.");
+            return new Answer(null, why != null ? why : String.format(Locale.ROOT, notAKey, typed));
         }
         return new Answer(labelled(DockButton.of(found.tap()), label), null);
     }

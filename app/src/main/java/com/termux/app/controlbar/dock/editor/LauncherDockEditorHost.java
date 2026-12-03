@@ -7,11 +7,15 @@ import android.content.Context;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import android.graphics.drawable.Drawable;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockLayoutSink;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
@@ -57,6 +61,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull @Override public DockLayouts layouts() { return mStore.current(); }
     @NonNull @Override public DockLayouts shipped() { return mStore.shipped(); }
     @NonNull @Override public DockEditSession.Sink sink() { return new DockLayoutSink(mStore); }
+    @NonNull @Override public List<String> launcherActions() { return DockNames.INSTANCE.actionIds(); }
     @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
 
@@ -102,9 +107,15 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         return out;
     }
 
+    @Nullable
+    @Override
+    public Drawable iconOf(@NonNull App app) {
+        return LauncherAppDataProvider.getInstance(mActivity).icons().artwork(app.entry);
+    }
+
     @NonNull
     private static App app(@NonNull LauncherAppEntry entry) {
-        return new App(entry.appRef.packageName, entry.appRef.activityName, entry.label, entry.icon);
+        return new App(entry);
     }
 
     @Override

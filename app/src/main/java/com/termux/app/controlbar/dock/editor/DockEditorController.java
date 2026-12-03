@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 /**
  * The Dock editor's owner (ADR 0051): one session of arranging the Dock in its real place. It
@@ -41,6 +42,8 @@ public final class DockEditorController {
         @NonNull DockLayouts shipped();
         /** Where each step is saved. */
         @NonNull DockEditSession.Sink sink();
+        /** The launcher's action ids the picker may offer ({@code DockNames.actionIds()}). */
+        @NonNull List<String> launcherActions();
         /** The layout of the window in front when the editor opens. */
         @NonNull DockLayoutKind frontKind();
         /** Whether the keyboard is up when the editor opens. */
@@ -137,13 +140,13 @@ public final class DockEditorController {
         if (screen != null) screen.dispose();
     }
 
-    /** Back: a card or the sheet first, then the selection, then the editor. False when closed. */
+    /** Back: the sheet or a card first (the sheet is on top), then the selection, then the editor. False when closed. */
     public boolean onBack() {
         if (!isOpen()) return false;
-        if (mCard != null) {
-            closeCard();
-        } else if (mSheet) {
+        if (mSheet) {
             closeSheet();
+        } else if (mCard != null) {
+            closeCard();
         } else if (!mSelection.isEmpty()) {
             select(Selection.NONE);
         } else {
@@ -199,7 +202,7 @@ public final class DockEditorController {
     /** The "Add button" sheet's entries for the layout being arranged. */
     @NonNull
     public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout());
+        return DockPickerCatalogue.entries(layout(), mHost.launcherActions());
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */
@@ -248,10 +251,10 @@ public final class DockEditorController {
     /** Shows {@code kind}'s layout; the selection goes. */
     public void chooseKind(@NonNull DockLayoutKind kind) {
         if (!isOpen() || kind == mKind) return;
+        closeCardQuietly();
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
-        closeCardQuietly();
         mStage.show(mKind, mTyping, mPage);
         refresh();
     }
@@ -259,9 +262,9 @@ public final class DockEditorController {
     /** Switches the previewed keyboard state. */
     public void toggleTyping() {
         if (!isOpen()) return;
+        closeCardQuietly();
         mTyping = !mTyping;
         mSelection = Selection.NONE;
-        closeCardQuietly();
         mStage.show(mKind, mTyping, mPage);
         refresh();
     }
@@ -276,8 +279,7 @@ public final class DockEditorController {
     /** The answer to the link card's question. */
     public void confirmLink() {
         closeCardQuietly();
-        mSelection = Selection.NONE;
-        step(DockEdit.link(layouts()), null);
+        step(DockEdit.link(layouts()), null, row -> -1);
     }
 
     /** Turns to page {@code page} (0-based) of the rows that turn. */
@@ -285,6 +287,7 @@ public final class DockEditorController {
         if (!isOpen()) return;
         int clamped = Math.max(0, Math.min(layout().pageCount() - 1, page));
         if (clamped == mPage) return;
+        closeSelectionCard();
         mPage = clamped;
         mSelection = Selection.NONE;
         mStage.show(mKind, mTyping, mPage);
@@ -319,8 +322,9 @@ public final class DockEditorController {
     /** Sets the selection (from a tap on the Dock); a card for the old one closes. */
     public void select(@NonNull Selection selection) {
         if (!isOpen() || selection.equals(mSelection)) return;
+        // The card closes first: a label typed for the old selection is committed on the way out.
+        closeSelectionCard();
         mSelection = selection;
-        if (mCard == Card.BUTTON || mCard == Card.ROW) closeCardQuietly();
         refresh();
     }
 
@@ -349,8 +353,10 @@ public final class DockEditorController {
     /** Moves row {@code from} to {@code to}; the row stays selected. */
     public boolean moveRow(int from, int to) {
         if (from == to) return true;
-        boolean done = step(DockEdit.moveRow(layouts(), mKind, from, to), null);
-        if (done) {
+        boolean itemsSelected = !mSelection.items.isEmpty();
+        boolean done = step(DockEdit.moveRow(layouts(), mKind, from, to), null, movedRow(from, to));
+        if (done && !itemsSelected) {
+            // Moving a row by its handle leaves that row selected.
             mSelection = Selection.row(to);
             refresh();
         }
@@ -361,9 +367,8 @@ public final class DockEditorController {
     public void removeSelected() {
         if (mSelection.row >= 0) {
             int row = mSelection.row;
-            mSelection = Selection.NONE;
             closeCardQuietly();
-            step(DockEdit.removeRow(layouts(), mKind, row), null);
+            step(DockEdit.removeRow(layouts(), mKind, row), null, removedRow(row));
             return;
         }
         if (mSelection.items.isEmpty()) return;
@@ -403,8 +408,8 @@ public final class DockEditorController {
 
     private void afterSessionStep(@Nullable String message) {
         if (message != null) notice(message);
-        mSelection = Selection.NONE;
         closeCardQuietly();
+        mSelection = Selection.NONE;
         clampPage();
         refresh();
     }
@@ -549,17 +554,25 @@ public final class DockEditorController {
         }
     }
 
+    /** Closes the Button or Row card, which belong to the selection about to change. */
+    private void closeSelectionCard() {
+        if (mCard == Card.BUTTON || mCard == Card.ROW) closeCardQuietly();
+    }
+
     private void closeCardQuietly() {
         if (mCard == null) return;
         mCard = null;
         if (mScreen != null) mScreen.closeCard();
     }
 
-    /** The Button card's label field. */
-    public void setLabel(@Nullable String label) {
+    /**
+     * The Button card's label field, committed for the button at {@code spot} it was built for;
+     * nothing happens when that is no longer the one thing selected.
+     */
+    public void setLabel(@NonNull DockEdit.Spot spot, @Nullable String label) {
+        if (!isOpen() || !spot.equals(mSelection.single())) return;
         DockButton current = selectedButton();
-        DockEdit.Spot spot = mSelection.single();
-        if (current == null || spot == null) return;
+        if (current == null) return;
         String trimmed = label == null ? "" : label.trim();
         String next = trimmed.isEmpty() ? null : trimmed;
         if (next == null ? current.label() == null : next.equals(current.label())) return;
@@ -606,8 +619,7 @@ public final class DockEditorController {
         }
         for (int i = rows.size() - 1; i >= 0; i--) {
             if (rows.get(i).shows(mTyping) && empty(rows.get(i))) {
-                if (mSelection.row == i) mSelection = Selection.NONE;
-                step(DockEdit.removeRow(layouts(), mKind, i), null);
+                step(DockEdit.removeRow(layouts(), mKind, i), null, removedRow(i));
                 return;
             }
         }
@@ -626,8 +638,7 @@ public final class DockEditorController {
 
     public void confirmReset() {
         closeCardQuietly();
-        mSelection = Selection.NONE;
-        if (mSession != null) step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null);
+        if (mSession != null) step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null, row -> -1);
     }
 
     /** "Copy as terl.conf": the layout in front's lines on the clipboard. */
@@ -643,18 +654,62 @@ public final class DockEditorController {
      * the store alone. {@code select} is selected after a saved step (null keeps what still stands).
      */
     private boolean step(@Nullable DockEdit.Result result, @Nullable DockEdit.Spot select) {
+        return step(result, select, row -> row);
+    }
+
+    /**
+     * {@code rowMap} says where each row index went when the step moved or removed rows (-1: gone),
+     * so the selection follows its rows.
+     */
+    private boolean step(@Nullable DockEdit.Result result, @Nullable DockEdit.Spot select,
+                         @NonNull IntUnaryOperator rowMap) {
         if (mSession == null) return false;
+        DockLayouts before = mSession.current();
         String message = mSession.apply(result);
         if (message != null) {
+            // The session found the Dock changed elsewhere: what was selected may not exist now.
+            if (mSession.current() != before) {
+                closeCardQuietly();
+                mSelection = Selection.NONE;
+                clampPage();
+            }
             notice(message);
             refresh();
             return false;
         }
         if (select != null) mSelection = Selection.item(select);
-        else mSelection = stillStanding(mSelection);
+        else mSelection = stillStanding(followRows(mSelection, rowMap));
         clampPage();
         refresh();
         return true;
+    }
+
+    /** Row {@code removed} went: later rows moved up one. */
+    private static IntUnaryOperator removedRow(int removed) {
+        return row -> row == removed ? -1 : row > removed ? row - 1 : row;
+    }
+
+    /** Row {@code from} moved to {@code to}: the rows between shifted the other way. */
+    private static IntUnaryOperator movedRow(int from, int to) {
+        return row -> {
+            if (row == from) return to;
+            if (from < to && row > from && row <= to) return row - 1;
+            if (from > to && row >= to && row < from) return row + 1;
+            return row;
+        };
+    }
+
+    /** The selection with its row indexes mapped; gone when a row it names is. */
+    @NonNull
+    private static Selection followRows(@NonNull Selection selection, @NonNull IntUnaryOperator rowMap) {
+        if (selection.row >= 0) return Selection.row(rowMap.applyAsInt(selection.row));
+        List<DockEdit.Spot> moved = new ArrayList<>();
+        for (DockEdit.Spot spot : selection.items) {
+            int row = rowMap.applyAsInt(spot.row);
+            if (row < 0) return Selection.NONE;
+            moved.add(DockEdit.Spot.of(row, spot.page, spot.first));
+        }
+        return Selection.items(moved);
     }
 
     /** The selection less what no longer stands in the layout. */

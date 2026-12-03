@@ -5,6 +5,8 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.model.LauncherAppEntry;
+
 import java.util.List;
 
 /** What the Dock editor's views need from the launcher beyond the controller's host: apps and the system keyboard. */
@@ -15,16 +17,18 @@ public interface DockEditorApps {
         @NonNull public final String packageName;
         @Nullable public final String activity;
         @NonNull public final CharSequence label;
-        @Nullable public final Drawable icon;
+        @NonNull public final LauncherAppEntry entry;
 
-        public App(@NonNull String packageName, @Nullable String activity, @NonNull CharSequence label,
-                   @Nullable Drawable icon) {
-            this.packageName = packageName;
-            this.activity = activity;
-            this.label = label;
-            this.icon = icon;
+        public App(@NonNull LauncherAppEntry entry) {
+            this.entry = entry;
+            this.packageName = entry.appRef.packageName;
+            this.activity = entry.appRef.activityName;
+            this.label = entry.label;
         }
     }
+
+    /** The icon to show for {@code app}, from the launcher's bounded icon store; null when it has none. */
+    @Nullable Drawable iconOf(@NonNull App app);
 
     /** The pinned apps, in the Dock's order: the sheet shows them as icons. */
     @NonNull List<App> pinnedApps();

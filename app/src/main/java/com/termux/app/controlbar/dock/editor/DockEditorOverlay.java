@@ -86,6 +86,8 @@ final class DockEditorOverlay extends View {
     @NonNull private float[] mPageDotX = new float[0];
     private float mPageLineY;
     private int mPageInFront;
+    /** The page count the last update was worked out for (the dots exist only with a page line). */
+    private int mPageCount = -1;
 
     /** The touch under way. */
     @Nullable private Target mDown;
@@ -152,12 +154,13 @@ final class DockEditorOverlay extends View {
         int pages = mController.layout().pageCount();
         int page = mController.page();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageDotX.length && page == mPageInFront) {
+            && pages == mPageCount && page == mPageInFront) {
             return;
         }
         mGeometry = geometry;
         mSelection = selection;
         mPageInFront = page;
+        mPageCount = pages;
         mRowRects.clear();
         mCellRects.clear();
         mRowHandles.clear();

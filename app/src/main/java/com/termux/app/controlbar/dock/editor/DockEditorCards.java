@@ -11,6 +11,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.controlbar.ControlBarTool;
@@ -21,6 +23,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Slot;
@@ -97,7 +100,9 @@ final class DockEditorCards {
         }
         LinearLayout label = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
         EditText field = DockEditorLook.field(context, button.label(), buttonName(context, button));
-        commitOnDone(field, apps, () -> controller.setLabel(field.getText().toString()));
+        // Committed to the button this card was built for, whatever is selected by then.
+        DockEdit.Spot spot = controller.selection().single();
+        if (spot != null) commitOnDone(field, apps, () -> controller.setLabel(spot, field.getText().toString()));
         label.addView(field);
     }
 
@@ -170,25 +175,21 @@ final class DockEditorCards {
         boolean[] enter = {false};
         LinearLayout enterRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_ends_enter), true);
         TextView[] chips = new TextView[2];
-        Runnable[] dress = new Runnable[1];
-        chips[0] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_off), true,
-            v -> { enter[0] = false; dress[0].run(); });
-        chips[1] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_on), false,
-            v -> { enter[0] = true; dress[0].run(); });
-        dress[0] = () -> {
-            enterRow.removeAllViews();
-            DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_off), !enter[0],
-                v -> { enter[0] = false; dress[0].run(); });
-            DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_on), enter[0],
-                v -> { enter[0] = true; dress[0].run(); });
+        Runnable dress = () -> {
+            DockEditorLook.dressChip(chips[0], !enter[0]);
+            DockEditorLook.dressChip(chips[1], enter[0]);
         };
+        chips[0] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_off), true,
+            v -> { enter[0] = false; dress.run(); });
+        chips[1] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_on), false,
+            v -> { enter[0] = true; dress.run(); });
         LinearLayout labelRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
         EditText label = DockEditorLook.field(context, null, null);
         imeOnFocus(label, apps);
         labelRow.addView(label);
         addButton(context, column, () -> {
             DockEditorForms.Answer answer = DockEditorForms.text(text.getText().toString(), enter[0],
-                label.getText().toString());
+                label.getText().toString(), context.getString(R.string.dock_editor_text_refused));
             submit(column, controller, answer);
         });
     }
@@ -207,33 +208,61 @@ final class DockEditorCards {
         imeOnFocus(label, apps);
         labelRow.addView(label);
         addButton(context, column, () -> submit(column, controller, DockEditorForms.combination(
-            keys.getText().toString(), label.getText().toString(), controller.layouts())));
+            keys.getText().toString(), label.getText().toString(), controller.layouts(),
+            context.getString(R.string.dock_editor_not_a_key))));
     }
 
     private static void appCard(@NonNull Context context, @NonNull ViewGroup holder,
                                 @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_app));
-        // The card scrolls past its share of the screen: the panel's ScrollView holds the column.
-        View scroll = (View) column.getParent();
-        scroll.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.45f)));
+        // The list scrolls inside its share of the screen.
         List<DockEditorApps.App> all = apps.allApps();
         int icon = DockEditorLook.dp(context, 32);
-        for (DockEditorApps.App app : all) {
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
-            ImageView image = new ImageView(context);
-            image.setImageDrawable(app.icon);
-            row.addView(image, new LinearLayout.LayoutParams(icon, icon));
-            TextView name = DockEditorLook.text(context, app.label, 15);
-            name.setPadding(DockEditorLook.dp(context, 12), 0, 0, 0);
-            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.setOnClickListener(v -> controller.placeButton(DockButton.of(DockAct.app(app.packageName, app.activity))));
-            row.setContentDescription(app.label);
-            column.addView(row);
-        }
+        int rowHeight = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8);
+        // Only the rows on screen exist, and each asks the launcher's bounded icon store as it binds.
+        RecyclerView list = new RecyclerView(context);
+        list.setLayoutManager(new LinearLayoutManager(context));
+        list.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        list.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                LinearLayout row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setMinimumHeight(rowHeight);
+                row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+                ImageView image = new ImageView(context);
+                row.addView(image, new LinearLayout.LayoutParams(icon, icon));
+                TextView name = DockEditorLook.text(context, "", 15);
+                name.setPadding(DockEditorLook.dp(context, 12), 0, 0, 0);
+                row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                return new RecyclerView.ViewHolder(row) {};
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                DockEditorApps.App app = all.get(position);
+                LinearLayout row = (LinearLayout) holder.itemView;
+                ((ImageView) row.getChildAt(0)).setImageDrawable(apps.iconOf(app));
+                ((TextView) row.getChildAt(1)).setText(app.label);
+                row.setOnClickListener(v -> controller.placeButton(DockButton.of(DockAct.app(app.packageName, app.activity))));
+                row.setContentDescription(app.label);
+            }
+
+            @Override
+            public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
+                ((ImageView) ((LinearLayout) holder.itemView).getChildAt(0)).setImageDrawable(null);
+            }
+
+            @Override
+            public int getItemCount() {
+                return all.size();
+            }
+        });
+        column.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.45f)));
     }
 
     private static void addButton(@NonNull Context context, @NonNull LinearLayout column, @NonNull Runnable add) {
