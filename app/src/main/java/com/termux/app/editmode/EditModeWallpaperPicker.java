@@ -89,6 +89,26 @@ public final class EditModeWallpaperPicker {
         return mPage;
     }
 
+    /** Where a Wallpaper door's picker stands. */
+    public enum Stand {
+        /** Terl off: the Appearance editor's picker. */
+        APPEARANCE_EDITOR,
+        /** Edit mode is open (its Wallpaper card's Change): the picker over its card; Done and Back land on it. */
+        OVER_EDIT_MODE,
+        /**
+         * A door from outside edit mode (Home's menu, a sheet, launcherctl): the picker alone, with no
+         * edit-mode card drawn first; Done and Back land where the door was used.
+         */
+        ALONE
+    }
+
+    /** Where the picker a Wallpaper door opens stands. */
+    @NonNull
+    public static Stand standFor(boolean terl, boolean editModeOpen) {
+        if (!terl) return Stand.APPEARANCE_EDITOR;
+        return editModeOpen ? Stand.OVER_EDIT_MODE : Stand.ALONE;
+    }
+
     /**
      * Whether the picker stays up through the launcher's stop: only while a pick or framing step it
      * launched is out ({@code photoOut}: the photo picker's; {@code videoOut}: a video's framing;

@@ -137,6 +137,14 @@ public class EditModeWallpaperPickerTest {
     }
 
     @Test
+    public void aDoorFromOutsideEditModeOpensThePickerAlone() {
+        assertEquals(EditModeWallpaperPicker.Stand.ALONE, EditModeWallpaperPicker.standFor(true, false));
+        assertEquals(EditModeWallpaperPicker.Stand.OVER_EDIT_MODE, EditModeWallpaperPicker.standFor(true, true));
+        assertEquals(EditModeWallpaperPicker.Stand.APPEARANCE_EDITOR, EditModeWallpaperPicker.standFor(false, false));
+        assertEquals(EditModeWallpaperPicker.Stand.APPEARANCE_EDITOR, EditModeWallpaperPicker.standFor(false, true));
+    }
+
+    @Test
     public void thePickerStaysThroughAStopOnlyWhileAStepItLaunchedIsOut() {
         assertFalse(EditModeWallpaperPicker.staysThroughStop(true, false, false, false));
         assertTrue(EditModeWallpaperPicker.staysThroughStop(true, true, false, false));

@@ -24336,13 +24336,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // terl-back: EDIT_MODE
-        // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay.
+        // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay. The
+        // wallpaper picker a door opened alone (no edit mode under it) is held here too.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return mEditMode.onBack();
+                if (mEditMode.isOpen()) return mEditMode.onBack();
+                return mEditModePicker.onBack();
             }
             @Override public boolean isOpen() {
-                return mEditMode.isOpen();
+                return mEditMode.isOpen() || mEditModePicker.isShown();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
@@ -24361,6 +24363,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return;
                 }
                 mEditMode.leave();
+                // A picker standing alone has no edit mode to take it down.
+                mEditModePicker.close();
             }
             // Edit mode leaves at once, its views with it: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -27684,8 +27688,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Edit mode's Wallpaper card with the picker over it (#8): a Wallpaper door under Terl, or
-     * the picker's Photo… come back ({@code restore}) to a window that lost the picker meanwhile.
+     * The Terl wallpaper picker (#8): over edit mode's Wallpaper card when edit mode is open (its
+     * Change), else alone, so a door from Home's menu, a sheet or launcherctl shows the picker
+     * and no edit-mode card first, and Done or Back lands where the door was used. Also the
+     * picker's Photo… come back ({@code restore}) to a window that lost the picker meanwhile.
      */
     private void openEditModeWallpaper(
             @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
@@ -27694,12 +27700,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !isTerlDesktopOn()) return;
-            mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
-            if (!mEditMode.isOpen()) return;
+            if (com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, mEditMode.isOpen())
+                    == com.termux.app.editmode.EditModeWallpaperPicker.Stand.OVER_EDIT_MODE) {
+                mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
+            }
             // A photo's return state is the picker's to open on; a fresh door has none.
             if (restore != null) mEditModePicker.close();
             mEditModePickerRestore = restore;
             mEditModePicker.show();
+            // The picker stands in its own layer, which the cursor's count does not watch.
+            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -27976,9 +27986,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * both, the picker put down; else the Appearance editor.
      */
     private void openLookFromPicker() {
-        if (isTerlDesktopOn() && mEditMode.isOpen()) {
+        if (isTerlDesktopOn() && (mEditMode.isOpen() || mEditModePicker.isShown())) {
             mEditModePicker.close();
-            mEditMode.openCard(com.termux.app.editmode.EditModeController.Card.GLOBAL);
+            // A picker that stood alone has no edit mode under it: it opens on the Global card.
+            mEditMode.open(com.termux.app.editmode.EditModeController.Card.GLOBAL);
             return;
         }
         mAppearance.open();
