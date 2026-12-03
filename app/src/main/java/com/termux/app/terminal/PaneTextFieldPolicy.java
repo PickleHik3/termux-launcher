@@ -79,7 +79,9 @@ final class PaneTextFieldPolicy {
         lowerPending = false;
         boolean wasRaised = raised;
         raised = false;
-        return wasRaised && keyboardUp ? Action.LOWER : Action.NONE;
+        // The owner hears every end of a field that asked for the keyboard, down or not: one parked
+        // for it (a hardware keyboard attached) must not come back for a field that is gone.
+        return wasRaised ? Action.LOWER : Action.NONE;
     }
 
     /** Pane {@code owner} lost focus, went off screen or its session ended: forget its field. */

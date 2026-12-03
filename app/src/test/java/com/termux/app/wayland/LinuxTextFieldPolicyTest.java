@@ -108,10 +108,22 @@ public class LinuxTextFieldPolicyTest {
     }
 
     @Test
-    public void aKeyboardAlreadyDownIsNotLoweredAgain() {
+    public void aLauncherFieldsEndReachesTheOwnerWhileTheKeyboardIsDown() {
+        // Review 8c37 #4: a field parked under a hardware keyboard asked for it; its end must
+        // reach the owner, or the keyboard comes back for a gone field when the hardware goes.
         p.focused(3, true, true, false);
         p.left(3);
+        assertEquals(Action.LOWER, p.lowerDue(false));
+        // Once: nothing pending after.
         assertEquals(Action.NONE, p.lowerDue(false));
+    }
+
+    @Test
+    public void aFieldThatRaisedNothingEndsWithNothingToLower() {
+        // The keyboard was already up (yours): the field asked nothing, so its end says nothing.
+        p.focused(3, true, true, true);
+        p.left(3);
+        assertEquals(Action.NONE, p.lowerDue(true));
     }
 
     @Test

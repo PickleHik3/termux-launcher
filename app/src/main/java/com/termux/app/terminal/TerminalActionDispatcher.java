@@ -2053,7 +2053,8 @@ public final class TerminalActionDispatcher {
         TerminalHost host = currentHost();
         if (host == null) return;
         if (textFields.lowerDue(host.isKeyboardUp()) == PaneTextFieldPolicy.Action.LOWER) {
-            host.hideInAppKeyboard(true);
+            // The field's end: the keyboard goes only if the field raised it and nobody claimed it.
+            host.fieldLetKeyboardGo();
         }
     }
 

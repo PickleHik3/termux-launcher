@@ -37,7 +37,7 @@ final class LinuxTextFieldPolicy {
         FOCUS_PHONE,
         /** Post {@link #lowerDue}: the keyboard goes down unless a field takes focus first. */
         LOWER_SOON,
-        /** Lower the launcher's keyboard now. */
+        /** The field that asked for the launcher's keyboard ended: its owner lowers what the field raised. */
         LOWER,
         /** Hide the phone's keyboard and take the window's input connection back. */
         LOWER_PHONE,
@@ -143,7 +143,10 @@ final class LinuxTextFieldPolicy {
         phone = false;
         raised = false;
         if (wasPhone) return wasRaised && keyboardUp ? Action.LOWER_PHONE : Action.RELEASE_PHONE;
-        return wasRaised && keyboardUp ? Action.LOWER : Action.NONE;
+        // The launcher keyboard's owner hears every end of a field that asked for it, down or not:
+        // a keyboard parked for the field (a hardware keyboard attached) must not come back for a
+        // field that is gone. The owner lowers only what the field raised.
+        return wasRaised ? Action.LOWER : Action.NONE;
     }
 
     /** Whether text typed for window {@code focusedId} goes to its field as text. */

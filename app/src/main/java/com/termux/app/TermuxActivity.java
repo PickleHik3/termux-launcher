@@ -25821,10 +25821,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mInAppKeyboard == null) return;
         mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());
-        if (focused) mInAppKeyboard.show(
-            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS);
+        mPageFieldHandler.removeCallbacks(mPageFieldLeft);
+        if (focused) {
+            mInAppKeyboard.show(
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS);
+        } else {
+            // The field's end, once focus has settled: focus moving to another field of the page
+            // is not one (the keyboard would drop and rise again in one frame).
+            mPageFieldHandler.post(mPageFieldLeft);
+        }
         restoreInAppKeyboardTypingClaim();
     }
+
+    /** Posts a page field's end, so focus moving within the page settles first. */
+    private final Handler mPageFieldHandler = new Handler(Looper.getMainLooper());
+
+    /** A page field lost focus and none took it: whoever raised the keyboard lowers it. */
+    private final Runnable mPageFieldLeft = () -> {
+        if (isFrontPageFieldTyping()) return;
+        mPageHost.fieldLetKeyboardGo();
+    };
 
     private final VoiceInputSession.Host mVoiceInputHost = new VoiceInputSession.Host() {
         @Override
@@ -42412,6 +42428,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.FOCUS
                 : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
             return true;
+        }
+
+        @Override public boolean fieldLetKeyboardGo() {
+            // The Display place's own keyboards keep their focus-signal route; the launcher's
+            // keyboard hears the field's end through its owner (whoever raised it lowers it).
+            if (mDisplayKeys.displayTakesSystemKeyboard() || mInAppKeyboard == null
+                    || !mInAppKeyboard.isEnabled())
+                return hideInAppKeyboard(true);
+            if (mDisplayServer.controller() != null
+                    && mDisplayServer.controller().onTextFocusSignal(false)) return true;
+            return mPageHost.fieldLetKeyboardGo();
         }
 
         @Override public boolean isKeybindHintPopupVisible() {
