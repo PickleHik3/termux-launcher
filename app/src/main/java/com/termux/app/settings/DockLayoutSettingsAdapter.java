@@ -11,17 +11,22 @@ import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockNames;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.shared.termux.settings.registry.SettingAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
 import com.termux.shared.termux.settings.registry.SettingRefresh;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * The Dock layouts (ADR 0051) as registry ids, so the settings, {@code launcherctl config} and
@@ -53,15 +58,20 @@ import java.util.Map;
  * {@code bar.linux_apps.} while it follows gives it its own copy of Terminal's first.
  *
  * <p>{@code default} removes a line: a row with its show line and pages (a row only while no later
- * one stands), a page, a button (only while no row uses it); a number goes back to its default, and
- * on {@code bar.linux_apps} the whole layout goes back to shipped. Removing a row the layout does
- * not have changes nothing. A value equal to the shipped layout is not kept as the user's own.
+ * one stands), a page with the pages after it (but not one the same file sets), a button (only
+ * while no row uses it); a number goes back to its default, and on {@code bar.linux_apps} the whole
+ * layout goes back to shipped. Removing a row or page the layout does not have changes nothing. A
+ * value equal to the shipped layout is not kept as the user's own. Linking Linux apps drops its
+ * own arrangement for good; {@code own} starts from a copy of Terminal's as it is then.
  *
  * <p>{@link #overrides} is true only for the lines of a layout the user has stored (and for buttons,
  * which only the user defines), so an export carries nothing for an untouched Dock. A stored layout
- * also lists the rows it lacks, up to the most a layout can show, as {@link #removed}: an export
- * writes them as {@code default}, so the file brings back an empty or shorter layout on a Dock
- * that has more rows.
+ * also lists the rows it lacks, up to the most a layout can show, and the page after each row's
+ * last, as {@link #removed}: an export writes them as {@code default}, so the file brings back an
+ * empty or shorter layout on a Dock that has more rows or pages.
+ *
+ * <p>A file's draft is stored line by line over the layouts as they are when it commits: an edit
+ * another writer saved meanwhile survives unless the file changed the same line.
  */
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
@@ -103,13 +113,12 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final class Draft {
         @NonNull final Map<String, String> start;
         @NonNull final Map<String, String> lines;
-        /** Linux apps' own lines from before the last follow, so {@code own} can put them back. */
-        @Nullable Map<String, String> wasOwn;
+        /** The ids a line of this draft wrote a value to; a removed page does not take these with it. */
+        @NonNull final Set<String> written = new HashSet<>();
 
-        Draft(@NonNull Map<String, String> start, @Nullable Map<String, String> wasOwn) {
+        Draft(@NonNull Map<String, String> start) {
             this.start = start;
             this.lines = new LinkedHashMap<>(start);
-            this.wasOwn = wasOwn;
         }
 
         boolean linked() {
@@ -131,8 +140,6 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     @NonNull private final DockLayoutStore mStore;
     /** The draft of the settings file this thread is in, if any ({@link #beginFile}). */
     @NonNull private final ThreadLocal<Draft> mFile = new ThreadLocal<>();
-    /** Linux apps' own lines from before the last follow that was stored. */
-    @Nullable private Map<String, String> mWasOwn;
 
     public DockLayoutSettingsAdapter(@NonNull DockLayoutStore store) {
         mStore = store;
@@ -244,7 +251,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     @Override
     public List<SettingDeclaration> declarations() {
         DockLayouts layouts = mStore.current();
-        Map<String, String> lines = DockLayoutText.format(layouts);
+        Map<String, String> lines = linesOf(layouts);
         List<SettingDeclaration> all = new ArrayList<>();
         for (String name : layouts.buttons().keySet()) add(all, BUTTON_PREFIX + name);
         for (DockLayoutKind kind : DockLayoutKind.values()) {
@@ -258,7 +265,12 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             }
             for (String id : lines.keySet()) if (id.startsWith(prefix + ".")) add(all, id);
             if (!stored) continue;
-            for (int row = layouts.of(kind).rows().size() + 1; row <= MOST_ROWS; row++) {
+            List<DockRow> rows = layouts.of(kind).rows();
+            // The page after each row's last: taking it away takes every later page of the reader's.
+            for (int row = 1; row <= rows.size(); row++) {
+                add(all, prefix + ".row." + row + ".page." + (rows.get(row - 1).pages().size() + 1));
+            }
+            for (int row = rows.size() + 1; row <= MOST_ROWS; row++) {
                 add(all, prefix + ".row." + row);
             }
         }
@@ -270,20 +282,32 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (target != null) into.add(describe(SettingDeclaration.text(id, "", SettingRefresh.LISTENER), target));
     }
 
-    /** A row a stored layout does not have, listed so an export can take it away from another Dock. */
+    /**
+     * A row a stored layout does not have, or a page past a row's last, listed so an export can
+     * take it away from another Dock.
+     */
     @Override
     public boolean removed(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
-        if (target == null || target.type != Type.ROW || target.kind == null) return false;
+        if (target == null || target.kind == null) return false;
+        if (target.type != Type.ROW && target.type != Type.PAGE) return false;
         if (target.row > MOST_ROWS || !mStore.isStored(target.kind)) return false;
         DockLayouts layouts = mStore.current();
         if (target.kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return false;
-        return target.row > layouts.of(target.kind).rows().size();
+        List<DockRow> rows = layouts.of(target.kind).rows();
+        if (target.type == Type.ROW) return target.row > rows.size();
+        return target.row <= rows.size() && target.page > rows.get(target.row - 1).pages().size();
     }
 
     // ----------------------------------------------------------------------------------------
     // Reading
     // ----------------------------------------------------------------------------------------
+
+    /** {@code layouts} as lines, a key that shares a word with an action or a button as {@code key:<name>}. */
+    @NonNull
+    private static Map<String, String> linesOf(@NonNull DockLayouts layouts) {
+        return DockLayoutText.format(layouts, DockNames.INSTANCE);
+    }
 
     /** The value as it stands: in this thread's file draft while a file is being read or saved. */
     @NonNull
@@ -293,7 +317,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (target == null) return "";
         Draft file = mFile.get();
         if (file != null) return valueIn(file.lines, target, declaration.id);
-        return valueIn(DockLayoutText.format(mStore.current()), target, declaration.id);
+        return valueIn(linesOf(mStore.current()), target, declaration.id);
     }
 
     @NonNull
@@ -448,8 +472,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private Draft draftNow() {
         // Shipped layouts follow their settings; a store whose source does not watch them catches up here.
         mStore.refresh();
-        return new Draft(new LinkedHashMap<>(DockLayoutText.format(mStore.current())),
-            mWasOwn == null ? null : new LinkedHashMap<>(mWasOwn));
+        return new Draft(new LinkedHashMap<>(linesOf(mStore.current())));
     }
 
     /**
@@ -464,26 +487,33 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (read.refusal != null) return read.refusal;
         String refused = mStore.update(read.layouts);
         if (refused != null) return new SettingsRegistry.Refusal(id == null ? refused : id + ": " + refused, null);
-        mWasOwn = draft.wasOwn;
         return null;
     }
 
     /**
-     * The draft's lines over the layouts as they stand now: a layout (or the buttons) the draft did
-     * not touch is taken as it is now, so a shipped layout that followed the settings meanwhile is
-     * not stored as the user's own.
+     * The draft's lines over the layouts as they stand now, line by line: a line the draft changed
+     * (set or took away) is the draft's, every other line is as it is now. So an edit another
+     * writer saved meanwhile survives unless the draft changed the same line, and a shipped layout
+     * that followed the settings meanwhile is not stored as the user's own.
      */
     @NonNull
     private Map<String, String> rebased(@NonNull Draft draft) {
-        Map<String, String> now = DockLayoutText.format(mStore.current());
+        Map<String, String> now = linesOf(mStore.current());
         if (now.equals(draft.start)) return draft.lines;
         Map<String, String> out = new LinkedHashMap<>(now);
-        String[] groups = {PREFIX + DockLayoutKind.HOME.id(), TERMINAL, LINUX, "bar.button"};
-        for (String group : groups) {
-            Map<String, String> mine = group(draft.lines, group);
-            if (mine.equals(group(draft.start, group))) continue;
-            out.keySet().removeAll(group(out, group).keySet());
-            out.putAll(mine);
+        Set<String> ids = new LinkedHashSet<>(draft.start.keySet());
+        ids.addAll(draft.lines.keySet());
+        for (String id : ids) {
+            String mine = draft.lines.get(id);
+            if (Objects.equals(mine, draft.start.get(id))) continue;
+            if (mine == null) out.remove(id);
+            else out.put(id, mine);
+        }
+        // A follow decided by either side leaves no lines of Linux apps' own behind.
+        if (out.containsKey(LINUX)) {
+            Map<String, String> own = group(out, LINUX);
+            own.remove(LINUX);
+            out.keySet().removeAll(own.keySet());
         }
         return out;
     }
@@ -514,14 +544,15 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 return null;
             }
             if (word.equals(OWN)) {
-                if (draft.linked()) unlink(draft, draft.wasOwn);
+                if (draft.linked()) unlink(draft);
                 return null;
             }
             return new SettingsRegistry.Refusal(id + " is follow (Terminal's arrangement) or own (its own)", null);
         }
         // A line of Linux apps while it follows gives it its own copy of Terminal's first.
-        if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) unlink(draft, null);
+        if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) unlink(draft);
         draft.lines.put(id, value.trim());
+        draft.written.add(id);
         return null;
     }
 
@@ -530,13 +561,14 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private SettingsRegistry.Refusal remove(@NonNull Draft draft, @NonNull Target target, @NonNull String id) {
         if (target.type == Type.LINUX_APPS) {
             // Back to shipped: its lines as the shipped layouts have them.
-            Map<String, String> shipped = group(DockLayoutText.format(mStore.shipped()), LINUX);
+            Map<String, String> shipped = group(linesOf(mStore.shipped()), LINUX);
             draft.lines.keySet().removeAll(group(draft.lines, LINUX).keySet());
             draft.lines.putAll(shipped);
             return null;
         }
         // Nothing of its own to remove while Linux apps follows Terminal.
         if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) return null;
+        draft.written.remove(id);
         switch (target.type) {
             case CELLS:
                 draft.lines.put(id, String.valueOf(DockLayout.DEFAULT_CELLS));
@@ -551,28 +583,32 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                     if (it.next().startsWith(id + ".page.")) it.remove();
                 }
                 break;
+            case PAGE:
+                // A page goes with the pages after it, but not with one this draft wrote.
+                String pages = id.substring(0, id.lastIndexOf('.') + 1);
+                draft.lines.remove(id);
+                for (Iterator<String> it = draft.lines.keySet().iterator(); it.hasNext(); ) {
+                    String each = it.next();
+                    if (!each.startsWith(pages) || draft.written.contains(each)) continue;
+                    if (number(each.substring(pages.length()), 2) > target.page) it.remove();
+                }
+                break;
             default:
                 draft.lines.remove(id);
         }
         return null;
     }
 
-    /** Linux apps follows Terminal; its own lines are kept for a later {@code own}. */
+    /** Linux apps follows Terminal; its own arrangement is dropped for good. */
     private static void follow(@NonNull Draft draft) {
         if (draft.linked()) return;
-        Map<String, String> own = group(draft.lines, LINUX);
-        draft.wasOwn = own;
-        draft.lines.keySet().removeAll(own.keySet());
+        draft.lines.keySet().removeAll(group(draft.lines, LINUX).keySet());
         draft.lines.put(LINUX, FOLLOW);
     }
 
-    /** Linux apps gets lines of its own: {@code own}, else a copy of Terminal's. */
-    private static void unlink(@NonNull Draft draft, @Nullable Map<String, String> own) {
+    /** Linux apps gets lines of its own: a copy of Terminal's as the draft has them now. */
+    private static void unlink(@NonNull Draft draft) {
         draft.lines.remove(LINUX);
-        if (own != null && !own.isEmpty()) {
-            draft.lines.putAll(own);
-            return;
-        }
         for (Map.Entry<String, String> entry : group(draft.lines, TERMINAL).entrySet()) {
             String id = entry.getKey();
             if (id.equals(TERMINAL)) continue;

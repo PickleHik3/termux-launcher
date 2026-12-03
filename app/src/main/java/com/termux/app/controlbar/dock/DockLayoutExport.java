@@ -8,8 +8,9 @@ import java.util.Set;
 
 /**
  * One layout as {@code terl.conf} text, for the editor's "Copy as terl.conf": the buttons the layout
- * uses first (a file applies line by line, so a button is defined before the row that uses it), then
- * the layout's own lines, each as {@code id = value}. Pure.
+ * uses first, then the layout's own lines, each as {@code id = value}, then {@code default} for the
+ * rows it lacks and for the page after each row's last, so the text pasted onto any Dock gives
+ * exactly this layout. Pure.
  */
 public final class DockLayoutExport {
 
@@ -25,7 +26,7 @@ public final class DockLayoutExport {
      */
     @NonNull
     public static String lines(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
-        Map<String, String> all = DockLayoutText.format(layouts);
+        Map<String, String> all = DockLayoutText.format(layouts, DockNames.INSTANCE);
         StringBuilder text = new StringBuilder();
         Set<String> used = new LinkedHashSet<>();
         DockLayout layout = layouts.of(kind);
@@ -54,6 +55,11 @@ public final class DockLayoutExport {
             append(text, id, entry.getValue());
         }
         if (!linked) {
+            // The page after each row's last goes, and with it every later page the reader's row has.
+            for (int row = 0; row < layout.rows().size(); row++) {
+                append(text, prefix + ".row." + (row + 1) + ".page." + (layout.rows().get(row).pages().size() + 1),
+                    DEFAULT);
+            }
             for (int row = SURPLUS_ROWS; row > layout.rows().size(); row--) {
                 append(text, prefix + ".row." + row, DEFAULT);
             }

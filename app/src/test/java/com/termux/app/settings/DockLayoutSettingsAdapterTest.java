@@ -201,12 +201,101 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals("10", registry.get("bar.terminal.cells"));
         assertNull(registry.set("bar.linux_apps", "follow").refusal());
         assertTrue(store.current().isLinked());
-        assertNull(registry.set("bar.linux_apps", "own").refusal());
-        assertNull(registry.set("bar.linux_apps", "follow terminal").refusal());
-        assertTrue(store.current().isLinked());
+        // Linking dropped the 12 cells for good: own starts from Terminal as it is now.
+        assertNull(registry.set("bar.terminal.row.2", "esc tab").refusal());
         assertNull(registry.set("bar.linux_apps", "own").refusal());
         assertFalse(store.current().isLinked());
+        assertEquals(store.current().of(DockLayoutKind.TERMINAL), store.current().of(DockLayoutKind.LINUX_APPS));
+        assertNull(registry.set("bar.linux_apps", "follow terminal").refusal());
+        assertTrue(store.current().isLinked());
+        // The same through an adapter that never saw the own arrangement.
+        assertNull(registry.set("bar.terminal.row.3", "f1 f2").refusal());
+        DockLayoutSettingsAdapter fresh = new DockLayoutSettingsAdapter(store);
+        assertNull(fresh.set(fresh.declaration("bar.linux_apps"), "own").refusal());
+        assertFalse(store.current().isLinked());
+        assertEquals(store.current().of(DockLayoutKind.TERMINAL), store.current().of(DockLayoutKind.LINUX_APPS));
         assertNotNull(registry.set("bar.linux_apps", "sideways").refusal());
+    }
+
+    @Test
+    public void fileAddsPinnedAppsBeforeAz() {
+        TerlConf.Outcome out = sync("bar.terminal.row.2 = apps*10\nbar.terminal.row.3 = az*10\n");
+        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
+        assertEquals("apps*10", registry.get("bar.terminal.row.2"));
+        assertEquals("az*10", registry.get("bar.terminal.row.3"));
+        // The strip before the apps it needs reads the same: the whole layout is judged once.
+        DockLayoutSettingsAdapterTest other = new DockLayoutSettingsAdapterTest();
+        out = other.sync("bar.terminal.row.3 = az*10\nbar.terminal.row.2 = apps*10\n");
+        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
+        assertEquals(store.current(), other.store.current());
+        // A single line is a file of one line: a strip with no apps row is refused.
+        DockLayoutSettingsAdapterTest single = new DockLayoutSettingsAdapterTest();
+        assertNotNull(single.registry.set("bar.terminal.row.2", "az*10").refusal());
+        assertFalse(single.store.stored());
+    }
+
+    @Test
+    public void copiedKeyboardDownAzRoundTrips() {
+        TerlConf.Outcome out = sync("bar.terminal.row.2 = apps*10\nbar.terminal.row.2.show = keyboard down\n"
+            + "bar.terminal.row.3 = az*10\nbar.terminal.row.3.show = keyboard down\n");
+        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
+        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
+        assertEquals(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, source.rows().get(1).show());
+        assertEquals(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, source.rows().get(2).show());
+
+        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
+        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
+        out = fresh.sync(copied);
+        assertEquals(out.errors + "\n" + copied, TerlConf.Kind.APPLIED, out.kind);
+        assertEquals(source, fresh.store.current().of(DockLayoutKind.TERMINAL));
+
+        String exported = SettingsFile.export(registry);
+        DockLayoutSettingsAdapterTest whole = new DockLayoutSettingsAdapterTest();
+        SettingsFile.Applied applied = SettingsFile.apply(exported, whole.registry);
+        assertTrue(applied.errors + "\n" + exported, applied.ok);
+        assertEquals(source, whole.store.current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void exportsReplaceSurplusPages() {
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.2 = esc tab\n").kind);
+        com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
+        String copied = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
+        String exported = SettingsFile.export(registry);
+        String paged = "bar.terminal.row.1.page.2 = esc\nbar.terminal.row.2 = esc\n"
+            + "bar.terminal.row.2.page.2 = f1 f2\nbar.terminal.row.2.page.3 = f3\n";
+
+        DockLayoutSettingsAdapterTest byCopy = new DockLayoutSettingsAdapterTest();
+        assertEquals(TerlConf.Kind.APPLIED, byCopy.sync(paged).kind);
+        assertEquals(3, byCopy.store.current().of(DockLayoutKind.TERMINAL).rows().get(1).pages().size());
+        TerlConf.Outcome out = byCopy.sync(copied);
+        assertEquals(out.errors + "\n" + copied, TerlConf.Kind.APPLIED, out.kind);
+        assertEquals(source, byCopy.store.current().of(DockLayoutKind.TERMINAL));
+
+        DockLayoutSettingsAdapterTest byExport = new DockLayoutSettingsAdapterTest();
+        assertEquals(TerlConf.Kind.APPLIED, byExport.sync(paged).kind);
+        SettingsFile.Applied applied = SettingsFile.apply(exported, byExport.registry);
+        assertTrue(applied.errors + "\n" + exported, applied.ok);
+        assertEquals(source, byExport.store.current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void fileCommitPreservesConcurrentRowEdit() {
+        DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
+        registry.beginFile();
+        try {
+            assertNull(registry.set("bar.terminal.row_height", "40").refusal());
+            assertNull(registry.set("bar.terminal.row.3", "f1").refusal());
+            assertNull(second.set(second.declaration("bar.terminal.row.2"), "esc tab").refusal());
+            assertNull(second.set(second.declaration("bar.terminal.row.3"), "f9").refusal());
+            assertNull(registry.finishFile(true));
+        } finally {
+            registry.endFile();
+        }
+        // A different line survives; on the same line the file wins.
+        assertEquals("40", registry.get("bar.terminal.row_height"));
+        assertEquals("esc tab", registry.get("bar.terminal.row.2"));
+        assertEquals("f1", registry.get("bar.terminal.row.3"));
     }
 
     @Test
