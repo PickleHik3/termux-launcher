@@ -3971,10 +3971,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // clearDragBox (or with the size the release lays out).
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, Math.round(width), Math.round(height));
+            // Its program draws the outline the box's corner has, as the outline does.
+            float dragRadius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(width), Math.round(height));
+            com.termux.app.chrome.GlassCorner.apply(glass, dragRadius);
             // The rim follows the drag box: the laid-out one would cross the window.
             mRim.setAlpha(0);
             mDragRim.setBounds(0, 0, Math.round(width), Math.round(height));
-            mDragRim.setCornerRadius(WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(width), Math.round(height)));
+            mDragRim.setCornerRadius(dragRadius);
             invalidateOutline();
             invalidate();
         }
@@ -3992,6 +3995,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             applyClip();
             Drawable glass = getBackground();
             if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
+            com.termux.app.chrome.GlassCorner.apply(glass, radiusPx());
             mRim.setAlpha(255);
             invalidateOutline();
             invalidate();

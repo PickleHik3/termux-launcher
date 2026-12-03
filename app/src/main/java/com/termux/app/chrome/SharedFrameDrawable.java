@@ -51,7 +51,7 @@ import java.util.Objects;
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
 public final class SharedFrameDrawable extends Drawable
-        implements LiveSceneFrame.Surface, UnderLight.Lit {
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -172,12 +172,38 @@ public final class SharedFrameDrawable extends Drawable
                               float cornerRadiusPx, int seams) {
         if (Objects.equals(look, mLook) && mLookDensity == density
             && mRimRadiusPx == cornerRadiusPx && mSeams == seams) return;
+        boolean hadLens = hasLensZone();
         mLook = look;
         mLookDensity = density;
         mRimRadiusPx = cornerRadiusPx;
         mSeams = seams;
         syncRefraction();
         invalidateSelf();
+        // A look that gains or loses its lens zone (Depth to or from 0) changes whether the lamp
+        // can be seen, with no new glass and no new bounds: the owner decides its cue again.
+        Runnable listener = mOnLightsChanged;
+        if (listener != null && hadLens != hasLensZone()) listener.run();
+    }
+
+    /** The outline's radius in px, the program's rim; a drag box clamps it to its size. */
+    @Override
+    public void setCornerRadiusPx(float radiusPx) {
+        GlassRefraction.Look look = mLook;
+        if (look == null) return;
+        setRefraction(look, mLookDensity, radiusPx, mSeams);
+    }
+
+    @Nullable private Runnable mOnLightsChanged;
+
+    @Override
+    public void setOnLightsChanged(@Nullable Runnable listener) {
+        mOnLightsChanged = listener;
+    }
+
+    /** The look has a lens zone: Depth above 0. At Depth 0 the shader skips the bend. */
+    private boolean hasLensZone() {
+        GlassRefraction.Look look = mLook;
+        return look != null && look.bendDp > 0;
     }
 
     /**
@@ -282,8 +308,7 @@ public final class SharedFrameDrawable extends Drawable
      * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
      */
     boolean canShowUnderLight() {
-        GlassRefraction.Look look = mLook;
-        return mProgram != null && look != null && look.bendDp > 0;
+        return mProgram != null && hasLensZone();
     }
 
     /** The light beneath's strength as last set, read back by tests. */
@@ -316,7 +341,7 @@ public final class SharedFrameDrawable extends Drawable
     }
 
     @VisibleForTesting
-    float refractionRadiusPx() {
+    public float refractionRadiusPx() {
         return mRimRadiusPx;
     }
 

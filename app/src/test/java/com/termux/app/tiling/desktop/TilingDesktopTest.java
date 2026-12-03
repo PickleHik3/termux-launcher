@@ -719,6 +719,92 @@ public class TilingDesktopTest {
         assertEquals("and back", 1f, focused.rimCueNow(), 0f);
     }
 
+    /** A glass whose ability to show the lamp is flipped by the test (a look change), telling its owner. */
+    private static final class DepthGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.UnderLight.Lit {
+        boolean lens = true;
+        Runnable listener;
+        DepthGlass() { super(0x40000000); }
+        @Override public boolean setUnderLight(int colour, float s) { return lens; }
+        @Override public void setOnLightsChanged(Runnable l) { listener = l; }
+        void setLens(boolean on) {
+            lens = on;
+            if (listener != null) listener.run();
+        }
+    }
+
+    /** Depth to or from 0 switches the cue with no re-dress, no new bounds and no new frame. */
+    @Test public void depthToggleSwitchesTheCue() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        DepthGlass depth = new DepthGlass();
+        glass.show(depth);
+        assertEquals("lens zone present: the lamp, no rim", 0f, focused.rimCueNow(), 0f);
+        depth.setLens(false);
+        assertEquals("Depth 0: the rim stands in", 1f, focused.rimCueNow(), 0f);
+        depth.setLens(true);
+        assertEquals("Depth back: the lamp again", 0f, focused.rimCueNow(), 0f);
+    }
+
+    /** The glass's program keeps the outline's corner through a gap drag, before, during and after a clamp change. */
+    @Test public void theShaderCornerFollowsTheOutlineThroughADrag() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.SharedFrameDrawable> shared = new ArrayList<>();
+        final WindowLook.Source base = glassLook(true);
+        view.setLook(new WindowLook.Source() {
+            @Override public int gapDp() { return base.gapDp(); }
+            @Override public int cornerDp() { return base.cornerDp(); }
+            @Override public int glassOpacity() { return base.glassOpacity(); }
+            @Override public int glassBlurDp() { return base.glassBlurDp(); }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(10, 10,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+                com.termux.app.chrome.SharedFrameDrawable d = new com.termux.app.chrome.SharedFrameDrawable(bmp,
+                    new android.graphics.Rect(0, 0, 10, 10), null, out -> { out[0] = 0; out[1] = 0; });
+                d.setRefraction(new com.termux.app.chrome.GlassRefraction.Look(9, 3, 40), 1f, radiusPx, 0);
+                shared.add(d);
+                return d;
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        });
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame tile = view.frameOf(desktop.stack().workspace(1).windows().get(0).id());
+        com.termux.app.chrome.SharedFrameDrawable glass = (com.termux.app.chrome.SharedFrameDrawable) tile.getBackground();
+        float laidOut = WindowLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, tile.getWidth(), tile.getHeight());
+        assertEquals("before the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
+        tile.prepareDragBox(0);
+        tile.setDragBox(0f, 0f, 12f, 12f);
+        float clamped = WindowLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, 12, 12);
+        assertTrue("the box is small enough to clamp the corner", clamped < laidOut);
+        assertEquals("during, in a clamp", clamped, glass.refractionRadiusPx(), 0.01f);
+        tile.setDragBox(0f, 0f, tile.getWidth(), tile.getHeight());
+        assertEquals("during, clamp released", laidOut, glass.refractionRadiusPx(), 0.01f);
+        tile.setDragBox(0f, 0f, 12f, 12f);
+        tile.clearDragBox();
+        assertEquals("after the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
+    }
+
     /** A drag's preview rim follows a glass swap while the drag is on, both ways. */
     @Test public void dragRimFollowsGlassSwaps() {
         TilingDesktop desktop = start();

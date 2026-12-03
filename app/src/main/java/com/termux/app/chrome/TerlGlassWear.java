@@ -644,7 +644,8 @@ public final class TerlGlassWear {
      * The drawable a view is handed: it draws whatever its glass was last dressed as, so a policy
      * event or a landed frame swaps the picture without the owner dressing again.
      */
-    public static final class SwappingGlass extends DrawableWrapper implements UnderLight.Lit {
+    public static final class SwappingGlass extends DrawableWrapper
+            implements UnderLight.Lit, GlassCorner.Rounded {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
@@ -658,11 +659,14 @@ public final class TerlGlassWear {
 
         public void show(@Nullable Drawable glass) {
             Rect bounds = getBounds();
+            UnderLight.watch(getDrawable(), null);
             setDrawable(glass);
             boolean lights = false;
             if (glass != null) {
                 glass.setBounds(bounds);
+                if (mCornerPx >= 0f) GlassCorner.apply(glass, mCornerPx);
                 lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
+                if (mOnLightsChanged != null) UnderLight.watch(glass, mGlassChanged);
             }
             invalidateSelf();
             if (lights == mLights) return;
@@ -682,6 +686,23 @@ public final class TerlGlassWear {
         @Override
         public void setOnLightsChanged(@Nullable Runnable listener) {
             mOnLightsChanged = listener;
+            UnderLight.watch(getDrawable(), listener == null ? null : mGlassChanged);
+        }
+
+        /** The glass shown tells it can now (or no longer) show the light: ask again, tell the owner. */
+        private final Runnable mGlassChanged = () -> {
+            mLights = UnderLight.apply(getDrawable(), mUnderColour, mUnderStrength);
+            Runnable listener = mOnLightsChanged;
+            if (listener != null) listener.run();
+        };
+
+        /** The outline's corner as last set, kept across a swap of the picture; -1 until set. */
+        private float mCornerPx = -1f;
+
+        @Override
+        public void setCornerRadiusPx(float radiusPx) {
+            mCornerPx = radiusPx;
+            GlassCorner.apply(getDrawable(), radiusPx);
         }
 
         @Override

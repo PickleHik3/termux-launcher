@@ -154,4 +154,42 @@ public class UnderLightTest {
         assertEquals("no lens zone, no light", false, UnderLight.apply(glass, ACCENT, 1f));
         assertEquals(false, glass.canShowUnderLight());
     }
+
+    @Test public void aLookThatGainsOrLosesItsLensZoneTellsTheOwnerThroughASwappingGlass() {
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable shared = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        shared.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 8f, 0);
+        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        worn.show(shared);
+        int[] calls = {0};
+        UnderLight.watch(worn, () -> calls[0]++);
+        shared.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 8f, 0);
+        assertEquals("the same look is nothing", 0, calls[0]);
+        shared.setRefraction(new GlassRefraction.Look(0, 3, 40), 1f, 8f, 0);
+        assertEquals("Depth to 0", 1, calls[0]);
+        shared.setRefraction(new GlassRefraction.Look(12, 3, 40), 1f, 8f, 0);
+        assertEquals("Depth back above 0", 2, calls[0]);
+        shared.setRefraction(new GlassRefraction.Look(14, 3, 40), 1f, 8f, 0);
+        assertEquals("Depth changed, lens zone unchanged", 2, calls[0]);
+        UnderLight.watch(worn, null);
+        shared.setRefraction(new GlassRefraction.Look(0, 3, 40), 1f, 8f, 0);
+        assertEquals("a cleared listener hears nothing", 2, calls[0]);
+    }
+
+    @Test public void aGlassesCornerReachesItsProgramAndSurvivesASwap() {
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable first = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        first.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 20f, 0);
+        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        worn.show(first);
+        GlassCorner.apply(new LayerDrawable(new Drawable[] {worn}), 5f);
+        assertEquals(5f, first.refractionRadiusPx(), 0f);
+        SharedFrameDrawable landed = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        landed.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 20f, 0);
+        worn.show(landed);
+        assertEquals("a landed frame takes the corner as it stands", 5f, landed.refractionRadiusPx(), 0f);
+    }
 }
