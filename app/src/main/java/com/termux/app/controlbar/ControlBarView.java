@@ -4703,7 +4703,7 @@ public final class ControlBarView extends View {
             return getContext().getString(R.string.dock_button_text_field);
         }
         if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
-            CharSequence name = mButtonArt.label(tap.packageName());
+            CharSequence name = mButtonArt.label(tap);
             if (name != null && name.length() > 0) return name;
         }
         ControlBarTool tool = DockButtonLook.toolOf(tap);

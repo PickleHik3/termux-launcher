@@ -31,20 +31,25 @@ import java.util.concurrent.Executor;
  */
 final class DockButtonArt {
 
-    /** Where App buttons' icons come from: the launcher's icon store. */
+    /**
+     * Where App buttons' icons come from: the launcher's icon store. An App button names a package
+     * and, optionally, one of its activities ({@code activity} null for the package's default
+     * entry): two launcher activities of one package are two entries, each with its own icon and
+     * name.
+     */
     interface Source {
-        /** The package's launcher icon, loading it on a miss; runs on the worker. Null for none. */
-        @Nullable Drawable icon(@NonNull String packageName);
+        /** The entry's launcher icon, loading it on a miss; runs on the worker. Null for none. */
+        @Nullable Drawable icon(@NonNull String packageName, @Nullable String activity);
 
-        /** The package's icon if the store holds it now, never loading; runs on the main thread. */
+        /** The entry's icon if the store holds it now, never loading; runs on the main thread. */
         @Nullable
-        default Drawable held(@NonNull String packageName) {
+        default Drawable held(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
 
         /** The app's name, as a screen reader says it; null when it is not known. */
         @Nullable
-        default CharSequence label(@NonNull String packageName) {
+        default CharSequence label(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
     }
@@ -60,7 +65,7 @@ final class DockButtonArt {
     @NonNull private Executor mMain;
     @Nullable private Source mSource;
     @Nullable private Catalogue mCatalogue;
-    /** The packages of the App buttons placed now, in order, no repeats. */
+    /** The App buttons placed now by what they open ({@link #keyOf}), in order, no repeats. */
     @NonNull private final List<String> mWanted = new ArrayList<>();
     /** Scratch for {@link #want}, kept so placing allocates no list. */
     @NonNull private final List<String> mScratch = new ArrayList<>();
@@ -69,7 +74,7 @@ final class DockButtonArt {
     @NonNull private final List<String> mLoading = new ArrayList<>();
     /** The icons were given back on a trim; nothing is read until the Dock is shown. */
     private boolean mReleased;
-    /** The catalogue was asked to tell its load for the packages wanted now. */
+    /** The catalogue was asked to tell its load for the entries wanted now. */
     private boolean mCatalogueAsked;
     /** Bumped by every new set, source, refresh or release: a load for an older one is dropped. */
     private int mGeneration;
@@ -100,7 +105,7 @@ final class DockButtonArt {
     }
 
     /**
-     * The App buttons placed now: whether the packages they want differ from those held (or were
+     * The App buttons placed now: whether the entries they want differ from those held (or were
      * given back), so the caller reads them ({@link #resolve}) once it is out of its layout pass.
      */
     boolean want(@NonNull List<DockItem> placed) {
@@ -108,8 +113,8 @@ final class DockButtonArt {
         for (int i = 0; i < placed.size(); i++) {
             DockItem item = placed.get(i);
             if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
-            String pkg = item.button().tap().packageName();
-            if (!mScratch.contains(pkg)) mScratch.add(pkg);
+            String key = keyOf(item.button().tap());
+            if (!mScratch.contains(key)) mScratch.add(key);
         }
         if (mScratch.equals(mWanted) && !mReleased) return false;
         mWanted.clear();
@@ -125,7 +130,7 @@ final class DockButtonArt {
     }
 
     /**
-     * Reads the icons of the packages wanted: keeps those held, drops those no longer placed,
+     * Reads the icons of the entries wanted: keeps those held, drops those no longer placed,
      * takes those the store holds and loads the rest on the worker. Does nothing while given back.
      */
     void resolve() {
@@ -140,45 +145,45 @@ final class DockButtonArt {
         }
         final Source source = mSource;
         List<String> load = null;
-        for (String pkg : mWanted) {
-            if (mIcons.containsKey(pkg) || mLoading.contains(pkg)) continue;
-            Drawable icon = source == null ? null : ownOf(safeHeld(source, pkg));
+        for (String key : mWanted) {
+            if (mIcons.containsKey(key) || mLoading.contains(key)) continue;
+            Drawable icon = source == null ? null : ownOf(safeIcon(source, key, true));
             if (icon != null) {
-                mIcons.put(pkg, icon);
+                mIcons.put(key, icon);
                 changed = true;
             } else if (source != null) {
                 if (load == null) load = new ArrayList<>();
-                load.add(pkg);
+                load.add(key);
             }
         }
         if (load != null) {
             mLoading.addAll(load);
-            final List<String> packages = load;
+            final List<String> keys = load;
             final int generation = mGeneration;
             mWorker.execute(() -> {
-                final Drawable[] icons = new Drawable[packages.size()];
-                for (int i = 0; i < icons.length; i++) icons[i] = safeIcon(source, packages.get(i));
-                mMain.execute(() -> loaded(generation, packages, icons));
+                final Drawable[] icons = new Drawable[keys.size()];
+                for (int i = 0; i < icons.length; i++) icons[i] = safeIcon(source, keys.get(i), false);
+                mMain.execute(() -> loaded(generation, keys, icons));
             });
         }
         if (changed) mChanged.run();
     }
 
     /** A load landed on the main thread: kept unless the set, source or release moved on since. */
-    private void loaded(int generation, @NonNull List<String> packages, @NonNull Drawable[] icons) {
+    private void loaded(int generation, @NonNull List<String> keys, @NonNull Drawable[] icons) {
         if (generation != mGeneration || mReleased) return;
         boolean changed = false;
         boolean missing = false;
         for (int i = 0; i < icons.length; i++) {
-            String pkg = packages.get(i);
-            mLoading.remove(pkg);
-            if (!mWanted.contains(pkg) || mIcons.containsKey(pkg)) continue;
+            String key = keys.get(i);
+            mLoading.remove(key);
+            if (!mWanted.contains(key) || mIcons.containsKey(key)) continue;
             Drawable icon = ownOf(icons[i]);
             if (icon == null) {
                 missing = true;
                 continue;
             }
-            mIcons.put(pkg, icon);
+            mIcons.put(key, icon);
             changed = true;
         }
         Catalogue catalogue = mCatalogue;
@@ -231,45 +236,57 @@ final class DockButtonArt {
         return true;
     }
 
-    /** The icon held for {@code packageName}; null for none. A map read, for drawing. */
-    @Nullable
-    Drawable icon(@NonNull String packageName) {
-        return mIcons.get(packageName);
+    /**
+     * What an App act opens, as the icons are keyed: its spec, the package or
+     * {@code package/activity}, so two activities of one package hold two icons.
+     */
+    @NonNull
+    static String keyOf(@NonNull DockAct app) {
+        return app.value();
     }
 
-    /** The app's name for {@code packageName} from the source; null when unknown. */
+    /** The icon held for the App act {@code app}; null for none. A map read, for drawing. */
     @Nullable
-    CharSequence label(@NonNull String packageName) {
+    Drawable icon(@NonNull DockAct app) {
+        return mIcons.get(keyOf(app));
+    }
+
+    /** The icon held for {@code key} ({@link #keyOf}); null for none. */
+    @Nullable
+    Drawable icon(@NonNull String key) {
+        return mIcons.get(key);
+    }
+
+    /** The app's name for the App act {@code app} from the source; null when unknown. */
+    @Nullable
+    CharSequence label(@NonNull DockAct app) {
         Source source = mSource;
         if (source == null) return null;
         try {
-            return source.label(packageName);
+            return source.label(app.packageName(), app.activity());
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    /** The icons held now, by package. */
+    /** The icons held now, by {@link #keyOf}. */
     @NonNull
     Map<String, Drawable> icons() {
         return mIcons;
     }
 
+    /**
+     * The icon for {@code key} ({@link #keyOf}): the one the store holds when {@code heldOnly}
+     * (main thread, no load), else loaded on a miss (the worker).
+     */
     @Nullable
-    private static Drawable safeIcon(@NonNull Source source, @NonNull String pkg) {
+    private static Drawable safeIcon(@NonNull Source source, @NonNull String key, boolean heldOnly) {
         try {
-            return source.icon(pkg);
+            DockAct app = DockAct.app(key);
+            return heldOnly ? source.held(app.packageName(), app.activity())
+                : source.icon(app.packageName(), app.activity());
         } catch (RuntimeException e) {
             // An icon that cannot be read is no icon; the Dock stands.
-            return null;
-        }
-    }
-
-    @Nullable
-    private static Drawable safeHeld(@NonNull Source source, @NonNull String pkg) {
-        try {
-            return source.held(pkg);
-        } catch (RuntimeException e) {
             return null;
         }
     }

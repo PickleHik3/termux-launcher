@@ -966,20 +966,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     // ---- the Dock layouts (ADR 0051) --------------------------------------------------------------
 
-    /** Where App buttons' icons come from: the launcher's icon store. */
+    /**
+     * Where App buttons' icons come from: the launcher's icon store. A button names a package and,
+     * optionally, one of its activities ({@code activity} null for the package's default entry);
+     * each entry has its own icon and name, as its tap opens it.
+     */
     public interface AppIcons {
-        /** The package's launcher icon, loading it on a miss; called off the main thread. Null for none. */
-        @Nullable Drawable icon(@NonNull String packageName);
+        /** The entry's launcher icon, loading it on a miss; called off the main thread. Null for none. */
+        @Nullable Drawable icon(@NonNull String packageName, @Nullable String activity);
 
-        /** The package's icon if the store holds it now, never loading; called on the main thread. */
+        /** The entry's icon if the store holds it now, never loading; called on the main thread. */
         @Nullable
-        default Drawable held(@NonNull String packageName) {
+        default Drawable held(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
 
         /** The app's name, as a screen reader says an App button; null when not known. */
         @Nullable
-        default CharSequence label(@NonNull String packageName) {
+        default CharSequence label(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
     }
@@ -991,16 +995,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
         mView.setButtonArtSource(icons == null ? null : new DockButtonArt.Source() {
-                @Nullable @Override public Drawable icon(@NonNull String packageName) {
-                    return icons.icon(packageName);
+                @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                    return icons.icon(packageName, activity);
                 }
 
-                @Nullable @Override public Drawable held(@NonNull String packageName) {
-                    return icons.held(packageName);
+                @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
+                    return icons.held(packageName, activity);
                 }
 
-                @Nullable @Override public CharSequence label(@NonNull String packageName) {
-                    return icons.label(packageName);
+                @Nullable @Override public CharSequence label(@NonNull String packageName, @Nullable String activity) {
+                    return icons.label(packageName, activity);
                 }
             },
             catalogue == null ? null : catalogue::whenLoaded);

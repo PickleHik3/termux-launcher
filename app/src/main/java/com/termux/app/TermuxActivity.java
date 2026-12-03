@@ -40519,28 +40519,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         dockLayouts.addListener(mDockLayoutsListener);
         mControlBar.setAppIcons(new com.termux.app.controlbar.ControlBar.AppIcons() {
-            // A held icon is taken on the main thread; a miss loads on the Dock's art thread.
+            // A held icon is taken on the main thread; a miss loads on the Dock's art thread. A
+            // button naming an activity shows and says that entry, as its tap opens it.
             @Override
-            public android.graphics.drawable.Drawable icon(@androidx.annotation.NonNull String packageName) {
-                com.termux.app.launcher.data.LauncherAppDataProvider provider =
-                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-                com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
-                return entry == null ? null : provider.icons().artwork(entry);
+            public android.graphics.drawable.Drawable icon(@androidx.annotation.NonNull String packageName,
+                                                           @androidx.annotation.Nullable String activity) {
+                com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
+                return entry == null ? null : com.termux.app.launcher.data.LauncherAppDataProvider
+                    .getInstance(TermuxActivity.this).icons().artwork(entry);
             }
 
             @Override
-            public android.graphics.drawable.Drawable held(@androidx.annotation.NonNull String packageName) {
-                com.termux.app.launcher.data.LauncherAppDataProvider provider =
-                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-                com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
-                return entry == null ? null : provider.icons().peek(entry);
+            public android.graphics.drawable.Drawable held(@androidx.annotation.NonNull String packageName,
+                                                           @androidx.annotation.Nullable String activity) {
+                com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
+                return entry == null ? null : com.termux.app.launcher.data.LauncherAppDataProvider
+                    .getInstance(TermuxActivity.this).icons().peek(entry);
             }
 
             @Override
-            public CharSequence label(@androidx.annotation.NonNull String packageName) {
-                com.termux.app.launcher.model.LauncherAppEntry entry =
-                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
-                        .findDefaultByPackage(packageName);
+            public CharSequence label(@androidx.annotation.NonNull String packageName,
+                                      @androidx.annotation.Nullable String activity) {
+                com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
                 return entry == null ? null : entry.label;
             }
         }, apps::warmAsync);
@@ -41306,13 +41306,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         openOnDesktopLaunched(entry);
     }
 
-    /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
-    private void openDockApp(@NonNull String packageName, @Nullable String activity) {
+    /**
+     * The catalogue entry a Dock App button names (ADR 0051): the activity's when it names one and
+     * it is there, else the package's default. Its tap, icon and spoken name all read this.
+     */
+    @Nullable
+    private com.termux.app.launcher.model.LauncherAppEntry dockAppEntry(@NonNull String packageName,
+                                                                       @Nullable String activity) {
         com.termux.app.launcher.data.LauncherAppDataProvider provider =
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
         com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
             : provider.findByRef(new com.termux.app.launcher.model.AppRef(packageName, activity));
-        if (entry == null) entry = provider.findDefaultByPackage(packageName);
+        return entry != null ? entry : provider.findDefaultByPackage(packageName);
+    }
+
+    /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
+    private void openDockApp(@NonNull String packageName, @Nullable String activity) {
+        com.termux.app.launcher.model.LauncherAppEntry entry = dockAppEntry(packageName, activity);
         if (entry == null) return;
         if (mTilingDesktop != null) {
             openOnDesktop(entry);

@@ -149,7 +149,7 @@ final class DockButtonDrawer {
                     break;
                 }
                 case APP_ICON: {
-                    Drawable icon = appIcons.get(button.tap().packageName());
+                    Drawable icon = appIcons.get(DockButtonArt.keyOf(button.tap()));
                     if (icon != null) drawApp(canvas, icon, cell, dimmed);
                     break;
                 }

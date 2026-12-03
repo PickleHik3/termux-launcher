@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -69,11 +70,11 @@ public class ControlBarAppIconsTest {
             work -> new Handler(Looper.getMainLooper()).post(work));
         // The store holds what it can give: a held icon is taken at once.
         bar.setAppIcons(new ControlBar.AppIcons() {
-            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
 
-            @Nullable @Override public Drawable held(@NonNull String packageName) {
+            @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
         }, this::whenLoaded);
@@ -176,7 +177,7 @@ public class ControlBarAppIconsTest {
             job -> new Handler(Looper.getMainLooper()).post(job));
         // Nothing held: every icon is a miss the store must load.
         bar.setAppIcons(new ControlBar.AppIcons() {
-            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                 loadedOn[0] = Thread.currentThread();
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
@@ -215,6 +216,60 @@ public class ControlBarAppIconsTest {
         bar.view().dispatchWindowVisibilityChanged(View.VISIBLE);
         ShadowLooper.idleMainLooper();
         assertNotNull(held());
+    }
+
+    @Test
+    public void twoActivitiesOfOnePackageShowAndSayTheirOwnEntry() {
+        final Bitmap inbox = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        final Bitmap compose = Bitmap.createBitmap(9, 9, Bitmap.Config.ARGB_8888);
+        final Bitmap app = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                if (!MAIL.equals(packageName)) return null;
+                Bitmap art = activity == null ? app : activity.endsWith("Inbox") ? inbox : compose;
+                return new BitmapDrawable(activity().getResources(), art);
+            }
+
+            @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
+                return icon(packageName, activity);
+            }
+
+            @Nullable @Override public CharSequence label(@NonNull String packageName, @Nullable String activity) {
+                return activity == null ? "Mail" : activity.endsWith("Inbox") ? "Inbox" : "Compose";
+            }
+        }, this::whenLoaded);
+        DockAct inboxAct = DockAct.app(MAIL, MAIL + ".Inbox");
+        DockAct composeAct = DockAct.app(MAIL, MAIL + ".Compose");
+        DockAct appAct = DockAct.app(MAIL);
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.button(DockButton.of(inboxAct), 0));
+        items.add(DockItem.button(DockButton.of(composeAct), 1));
+        items.add(DockItem.button(DockButton.of(appAct), 2));
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        lay();
+
+        DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
+        assertEquals(3, art.icons().size());
+        assertNotSame(art.icon(inboxAct), art.icon(composeAct));
+        assertSame(inbox, sourceOf(art.icon(inboxAct)));
+        assertSame(compose, sourceOf(art.icon(composeAct)));
+        assertSame(app, sourceOf(art.icon(appAct)));
+        assertEquals("Inbox", String.valueOf(art.label(inboxAct)));
+        assertEquals("Compose", String.valueOf(art.label(composeAct)));
+        assertEquals("Mail", String.valueOf(art.label(appAct)));
+    }
+
+    private Activity activity() {
+        return activity;
+    }
+
+    /** The store's bitmap under the Dock's icon. */
+    @Nullable
+    private static Bitmap sourceOf(@Nullable Drawable icon) {
+        return icon == null ? null : ((BitmapDrawable) icon).getBitmap();
     }
 
     private static final class FakeDesktop implements ControlBar.Desktop {
