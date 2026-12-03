@@ -80,7 +80,9 @@ public class AssistantPageFaceTest {
     @Test public void theBotDrawsNothingWhileInactiveAndCancelsEverythingOnGoingInactive() {
         AssistantPageView view = page();
         BotDirector bot = view.controllerForTest().botForTest();
-        assertTrue("created inactive: nothing pending", clock.frames.isEmpty() && clock.delayed.isEmpty());
+        // A shown page makes its bot active; hidden, it goes inactive and cancels what it had.
+        view.setVisibility(View.GONE);
+        assertTrue("hidden: nothing pending", clock.frames.isEmpty() && clock.delayed.isEmpty());
         bot.setActive(true);
         bot.onSend();
         view.controllerForTest().botText(0);
@@ -101,6 +103,8 @@ public class AssistantPageFaceTest {
     @Test public void theBarsDirectorFollowsTheModelAndIsNeverMadeActive() {
         AssistantPageView view = page();
         AssistantPageController c = view.controllerForTest();
+        // Hidden, the page's bot posts nothing, so any frame here would be the bar's director's.
+        view.setVisibility(View.GONE);
         c.applyFace(Kind.READY, false, RequestPhase.NONE);
         assertEquals(FaceState.READY, view.faceDirector().state());
         assertTrue("the bar's director was never made active", clock.frames.isEmpty());
