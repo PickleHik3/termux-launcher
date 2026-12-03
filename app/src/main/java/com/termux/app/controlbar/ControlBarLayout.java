@@ -301,14 +301,19 @@ public final class ControlBarLayout {
         boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown(),
             mLauncher.launcherKeyboardShown(), translationPx);
         float ty = 0f;
+        float above = -1f;
+        int band = px(KeyboardHandle.BAND_DP);
         int keyboardTop = rides ? mLauncher.stack().keyboardTopPx() : -1;
         if (keyboardTop >= 0 && mStack.getVisibility() == View.VISIBLE) {
-            float above = hostBottom() - (mStack.getTop() + mStack.getTranslationY() + keyboardTop);
+            above = hostBottom() - (mStack.getTop() + mStack.getTranslationY() + keyboardTop);
             ty = KeyboardHandle.peekRideTyPx(above, KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(),
-                mLauncher.gestureBottomPx(), px(KeyboardHandle.BAND_DP)));
+                mLauncher.gestureBottomPx(), band));
         }
-        // One drawing owner: the card only while it is all the strip there is.
-        mBar.ridePeek(KeyboardHandle.peekOwnsStrip(true, rides, ty), ty);
+        // One drawing owner: the card only while it is all the strip there is, and while it is,
+        // the keyboard's glass is not drawn under it (one layer of glass on every row).
+        boolean owns = KeyboardHandle.peekOwnsStrip(true, rides, ty);
+        mBar.ridePeek(owns, rides, ty,
+            KeyboardHandle.glassCutPx(owns, above, keyboardPeekBottomPx(), band));
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */

@@ -40029,6 +40029,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Its handle inside the keyboard's own glass.
         View keyboardGlassHost = findViewById(R.id.inapp_keyboard_view_host);
         if (keyboardGlassHost != null) keyboardGrip().attach(keyboardGlassHost);
+        mControlBar.pairKeyboardGrip(keyboardGrip());
         syncKeyboardGrip();
         installAzJoinedRow(host, bottomStack);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
@@ -41339,6 +41340,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? Math.min(mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight())
                 : 0f;
             return terlGlass(com.termux.app.look.TerlSurface.KEYBOARD, radius, anchor);
+        }
+
+        @Override public void letGlassGo(@NonNull View anchor) {
+            terlGlassWear().letGo(anchor);
         }
 
         @Override public boolean applies() {

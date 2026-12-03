@@ -18,9 +18,10 @@ import com.termux.R;
  * Workspace, its top border peeks from the screen's bottom, {@link KeyboardHandle#BAND_DP} tall,
  * above Android's home gesture: the keyboard's glass with the same handle in the middle. A tap
  * shows the keyboard, a pull up brings it out under the finger ({@link KeyboardHandleTouch}).
- * While the keyboard rises past it the card rides on the keyboard's top
- * ({@link KeyboardHandle#peekRideTyPx}), covering the keyboard's own band, so the two read as one
- * surface. Translation only per frame; nothing repaints at rest.
+ * While the keyboard's top passes through the card's band the card is the keyboard's top border
+ * and the keyboard's glass is drawn only below it ({@link KeyboardHandle#glassCutPx}); past the
+ * card's top the keyboard draws its band itself, where the card stood. One layer of glass, one
+ * handle, at every frame. Translation only per frame; nothing repaints at rest.
  */
 final class KeyboardPeekView extends View {
 
@@ -41,6 +42,17 @@ final class KeyboardPeekView extends View {
     /** The scheme's ink and the accent the press glows in. */
     void setInks(int ink, int accent) {
         mHandle.setInks(ink, accent);
+    }
+
+    /** The card's handle. */
+    @NonNull
+    KeyboardHandleDrawable handle() {
+        return mHandle;
+    }
+
+    /** A press on the card lights {@code other} too (the handle in the keyboard's glass). */
+    void pressTogether(@NonNull KeyboardHandleDrawable other) {
+        mTouch.pressTogether(other);
     }
 
     /** The keyboard's glass, as the glass service wears it for this card; null for none. */

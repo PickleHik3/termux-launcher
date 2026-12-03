@@ -71,6 +71,12 @@ public class ControlBarRideViewTest {
     private boolean handleApplies = true;
     private int barMoves;
     private final List<Runnable> posted = new ArrayList<>();
+    /** The keyboard's glass inside the stack, from its top, with the handle in it. */
+    private View keyboardGlass;
+    private KeyboardGrip grip;
+    /** How often the card's glass was worn and let go. */
+    private int glassWorn;
+    private int glassLetGo;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -82,6 +88,11 @@ public class ControlBarRideViewTest {
             ViewGroup.LayoutParams.MATCH_PARENT, KEYBOARD);
         stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         host.addView(accessory, stackParams);
+        keyboardGlass = new View(activity);
+        accessory.addView(keyboardGlass, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        grip = new KeyboardGrip(activity, KeyboardHandle.Listener.NONE);
+        grip.attach(keyboardGlass);
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         bar.view().setId(View.generateViewId());
         layout = new ControlBarLayout(bar, host, accessory, null, new ControlBarLayout.Host() {
@@ -107,6 +118,8 @@ public class ControlBarRideViewTest {
             @Override public void barMoved() { barMoves++; }
         });
         host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
+        host.addView(bar.keyboardPeekView(), host.indexOfChild(accessory) + 1, layout.keyboardPeekParams());
+        bar.pairKeyboardGrip(grip);
         bar.onFrontChanged();
         settle();
     }
@@ -184,22 +197,140 @@ public class ControlBarRideViewTest {
             float above = H - keyboardDrawnTop();
             assertEquals("reveal " + reveal + ": the card owns only while the keyboard is at its rest",
                 above <= BAND + 0.5f, peek);
+            assertOneLayerOfGlass("reveal " + reveal);
         }
+        // Review round 6 (P1): the keyboard's top halfway through the card's band. The card is the
+        // keyboard's top border: it draws the band whole, and the keyboard's glass is drawn only
+        // below the card's foot, meeting it.
+        rideTo(KEYBOARD - BAND / 2f);
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertFalse(bar.keyboardGripShown());
+        assertEquals("the keyboard's glass is cut where it stands under the card", BAND / 2,
+            glassCut());
+        assertOneLayerOfGlass("halfway through the band");
         // The hand-off: the keyboard's top on the card's top, then a pixel past it.
-        float ty = KEYBOARD - BAND;
-        accessory.setTranslationY(ty);
-        layout.ride(ty);
-        runPosted();
+        rideTo(KEYBOARD - BAND);
         assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
         assertFalse(bar.keyboardGripShown());
         assertEquals("the card at its rest: where the keyboard's band is", 0f,
             bar.keyboardPeekView().getTranslationY(), 0.5f);
-        ty = KEYBOARD - BAND - 3;
+        assertEquals("the keyboard's whole band stands under the card, undrawn", BAND, glassCut());
+        assertOneLayerOfGlass("at the hand-off");
+        float before = H - BAND;
+        rideTo(KEYBOARD - BAND - 3);
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
+        assertTrue(bar.keyboardGripShown());
+        assertEquals("past it the keyboard draws its band itself", 0, glassCut());
+        assertEquals("the glass's top moves only with the keyboard across the hand-off", before - 3,
+            keyboardDrawnTop() + glassTop + glassCut(), 0.5f);
+        assertOneLayerOfGlass("past the hand-off");
+        // And back down: the card takes the strip again, the keyboard cut under it.
+        rideTo(KEYBOARD - BAND / 4f);
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertOneLayerOfGlass("going down through the band");
+    }
+
+    /**
+     * Review round 6 (P2): a card that cannot show on any frame (the keyboard up at rest) holds no
+     * glass entry, so it takes no Live slot from a surface on the screen; it wears its glass again
+     * as soon as the keyboard leaves its rest, before it can own the strip. A ride's frames neither
+     * let go nor wear it again.
+     */
+    @Test public void hiddenPeekReleasesLiveGlass() {
+        glassTop = 0;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertTrue("the card wears its glass once it has a size", glassWorn > 0);
+        assertEquals(0, glassLetGo);
+        int worn = glassWorn;
+
+        keyboardUp = true;
+        for (float reveal = 0.25f; reveal < 1f; reveal += 0.25f) drawStack(reveal);
+        assertEquals("hidden mid-ride, the glass is kept for the way back", 0, glassLetGo);
+        drawStack(1f);
+        drawStack(1f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
+        assertEquals("up at rest, the card lets its glass go, once", 1, glassLetGo);
+        assertEquals("nothing worn on the ride's frames", worn, glassWorn);
+        bar.restyle();
+        assertEquals("a restyle does not dress a card that cannot show", worn, glassWorn);
+
+        keyboardUp = false;
+        drawStack(0.75f);
+        assertEquals("leaving the rest, the glass is worn again", worn + 1, glassWorn);
+        assertEquals("still hidden while the keyboard's own handle owns the strip", View.INVISIBLE,
+            bar.keyboardPeekView().getVisibility());
+        drawStack(0.25f);
+        drawStack(0f);
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertEquals(worn + 1, glassWorn);
+        assertEquals(1, glassLetGo);
+
+        // No handle here at all: the entry goes with it.
+        handleApplies = false;
+        drawStack(0f);
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        assertEquals(2, glassLetGo);
+        assertEquals("no cut outlives the handle", 0, glassCut());
+    }
+
+    /** A press on the card that drags the keyboard past the hand-off keeps the handle lit. */
+    @Test public void aDragPassingTheStripKeepsTheHandleLit() {
+        KeyboardHandleDrawable cardHandle = ((KeyboardPeekView) bar.keyboardPeekView()).handle();
+        KeyboardHandleTouch touch = new KeyboardHandleTouch(host.getContext(), KeyboardHandle.Listener.NONE,
+            cardHandle, true);
+        touch.pressTogether(grip.handle());
+        View card = bar.keyboardPeekView();
+        touch.onTouchEvent(card, android.view.MotionEvent.obtain(0L, 0L,
+            android.view.MotionEvent.ACTION_DOWN, 100f, H - 8f, 0));
+        assertTrue(cardHandle.pressed());
+        assertTrue("the keyboard's own handle shows lit when it takes the strip", grip.handle().pressed());
+        touch.onTouchEvent(card, android.view.MotionEvent.obtain(0L, 40L,
+            android.view.MotionEvent.ACTION_UP, 100f, H - 8f, 0));
+        assertFalse(cardHandle.pressed());
+        assertFalse(grip.handle().pressed());
+    }
+
+    /** The stack drawn {@code ty} below its up rest, ridden on this frame. */
+    private void rideTo(float ty) {
         accessory.setTranslationY(ty);
         layout.ride(ty);
         runPosted();
-        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
-        assertTrue(bar.keyboardGripShown());
+    }
+
+    /** How much of the keyboard glass's top is left undrawn now, px. */
+    private int glassCut() {
+        android.graphics.Rect clip = keyboardGlass.getClipBounds();
+        return clip == null ? 0 : clip.top;
+    }
+
+    /**
+     * One layer of glass on every row: where the card draws, the keyboard's glass is not drawn,
+     * and where the keyboard's glass reaches the card's foot it meets it with no gap.
+     */
+    private void assertOneLayerOfGlass(String at) {
+        View card = bar.keyboardPeekView();
+        float glassTopDrawn = keyboardDrawnTop() + glassTop + glassCut();
+        float uncut = keyboardDrawnTop() + glassTop;
+        if (card.getVisibility() != View.VISIBLE) {
+            assertEquals(at + ": no card, the keyboard's glass whole", uncut, glassTopDrawn, 0.01f);
+            return;
+        }
+        float cardTop = card.getTop() + card.getTranslationY();
+        float cardBottom = card.getBottom() + card.getTranslationY();
+        assertEquals(at + ": the card is the band tall", BAND, cardBottom - cardTop, 0.01f);
+        if (uncut >= H) return;
+        assertTrue(at + ": the keyboard's glass is not drawn under the card (" + glassTopDrawn
+            + " < " + cardBottom + ")", glassTopDrawn >= cardBottom - 0.5f);
+        if (uncut < cardBottom) {
+            assertEquals(at + ": the keyboard's glass meets the card's foot", cardBottom,
+                glassTopDrawn, 0.5f);
+        }
     }
 
     /** Review P2: the bar reserves the card's band only where the card can show. */
@@ -424,6 +555,11 @@ public class ControlBarRideViewTest {
             return new KeyboardHandle.Listener() {
                 @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
                 @Override public boolean applies() { return handleApplies; }
+                @Nullable @Override public Drawable glass(@NonNull View anchor) {
+                    glassWorn++;
+                    return new android.graphics.drawable.ColorDrawable(0x80FFFFFF);
+                }
+                @Override public void letGlassGo(@NonNull View anchor) { glassLetGo++; }
             };
         }
     }

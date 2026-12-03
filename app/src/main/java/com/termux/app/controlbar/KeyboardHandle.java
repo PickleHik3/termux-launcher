@@ -53,6 +53,13 @@ public final class KeyboardHandle {
         /** The keyboard's glass for the peek card {@code anchor}, as the glass service wears the keyboard's own; null for none. */
         @Nullable default Drawable glass(@NonNull View anchor) { return null; }
 
+        /**
+         * The peek card {@code anchor} cannot show on any frame now (the keyboard up at rest, or
+         * no handle here): its glass lets its entry go, so a Live slot it held goes to a surface
+         * on the screen. {@link #glass} wears it again before the card returns.
+         */
+        default void letGlassGo(@NonNull View anchor) { }
+
         /** A handle nobody hears. */
         Listener NONE = swipe -> { };
     }
@@ -161,6 +168,23 @@ public final class KeyboardHandle {
      */
     public static boolean peekOwnsStrip(boolean handleShown, boolean peekRides, float peekRideTyPx) {
         return handleShown && peekRides && peekRideTyPx > -0.5f;
+    }
+
+    /**
+     * How much of the keyboard's glass top is not drawn, in px, while the peek card owns the strip
+     * ({@code peekOwns}): the part standing above the card's foot ({@code peekBottomPx} above the
+     * screen's bottom) with the keyboard's glass top {@code keyboardTopAbovePx} above it, at most
+     * the band. The card is the keyboard's top border: while the keyboard's own top passes through
+     * the card's band, only the card draws there and the keyboard's glass meets the card's foot,
+     * so no row of the screen carries the glass twice and none between them carries none. At the
+     * hand-off the cut is the whole band, which the keyboard then draws where the card stood.
+     * 0 where the card does not own the strip or the keyboard's top is below the card's foot.
+     */
+    public static int glassCutPx(boolean peekOwns, float keyboardTopAbovePx, int peekBottomPx, int bandPx) {
+        if (!peekOwns) return 0;
+        float over = keyboardTopAbovePx - Math.max(0, peekBottomPx);
+        if (over <= 0f) return 0;
+        return Math.round(Math.min(over, Math.max(0, bandPx)));
     }
 
     /** The keyboard's glass and its handle own the strip: the handle stands and the card does not own it. */

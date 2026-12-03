@@ -32,6 +32,10 @@ public final class KeyboardHandleTouch {
     /** Whether the finger went past the slop sideways at any point: no tap, no swipe. */
     private boolean mAside;
     @Nullable private VelocityTracker mVelocity;
+    /** The finger that went down on the handle; only it moves the keyboard. */
+    private int mPointerId = MotionEvent.INVALID_POINTER_ID;
+    /** The other strip owner's handle, lit with this one ({@link #pressTogether}); null for none. */
+    @Nullable private KeyboardHandleDrawable mTogether;
 
     public KeyboardHandleTouch(@NonNull Context context, @NonNull KeyboardHandle.Listener listener,
                                @NonNull KeyboardHandleDrawable handle, boolean peek) {
@@ -54,8 +58,9 @@ public final class KeyboardHandleTouch {
     public boolean onTouchEvent(@NonNull View view, @NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                mDownX = ev.getRawX();
-                mDownY = ev.getRawY();
+                mPointerId = ev.getPointerId(0);
+                mDownX = rawX(ev, 0);
+                mDownY = rawY(ev, 0);
                 mTracking = true;
                 mDragAsked = false;
                 mDragging = false;
@@ -64,13 +69,16 @@ public final class KeyboardHandleTouch {
                 else mVelocity.clear();
                 addScreenMovement(mVelocity, ev);
                 if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
-                mHandle.setPressed(true);
+                setPressed(true);
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 if (!mTracking) return false;
                 if (mVelocity != null) addScreenMovement(mVelocity, ev);
-                float dy = ev.getRawY() - mDownY;
-                if (Math.abs(ev.getRawX() - mDownX) > mTouchSlop) mAside = true;
+                // Only the finger that went down on the handle moves the keyboard.
+                int index = ev.findPointerIndex(mPointerId);
+                if (index < 0) return true;
+                float dy = rawY(ev, index) - mDownY;
+                if (Math.abs(rawX(ev, index) - mDownX) > mTouchSlop) mAside = true;
                 if (!mDragAsked && !mAside && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
                     mDragging = mListener.onDragBegin(dy < 0f) > 0;
@@ -78,16 +86,32 @@ public final class KeyboardHandleTouch {
                 if (mDragging) mListener.onDrag(dy);
                 return true;
             }
+            case MotionEvent.ACTION_POINTER_UP: {
+                if (!mTracking) return false;
+                if (ev.getPointerId(ev.getActionIndex()) != mPointerId) return true;
+                // The finger that went down on the handle let go with another still down: the
+                // gesture ends as a cancel does (a drag settles from where it was let go, without
+                // a fling; no tap, no swipe), and the other finger never takes it over.
+                int index = ev.getActionIndex();
+                end(rawY(ev, index) - mDownY);
+                return true;
+            }
             case MotionEvent.ACTION_UP: {
                 if (!mTracking) return false;
+                int index = ev.findPointerIndex(mPointerId);
+                if (index < 0) {
+                    end(0f);
+                    return true;
+                }
                 mTracking = false;
-                mHandle.setPressed(false);
-                float dy = ev.getRawY() - mDownY;
+                mPointerId = MotionEvent.INVALID_POINTER_ID;
+                setPressed(false);
+                float dy = rawY(ev, index) - mDownY;
                 float vy = 0f;
                 if (mVelocity != null) {
                     addScreenMovement(mVelocity, ev);
                     mVelocity.computeCurrentVelocity(1000);
-                    vy = mVelocity.getYVelocity();
+                    vy = mVelocity.getYVelocity(ev.getPointerId(index));
                 }
                 if (mDragging) {
                     mDragging = false;
@@ -98,7 +122,7 @@ public final class KeyboardHandleTouch {
                 // whether or not a move came before it.
                 boolean moved = mDragAsked || Math.abs(dy) > mTouchSlop;
                 // A sideways drag past the slop is neither a tap nor a swipe.
-                boolean aside = !mDragAsked && (mAside || Math.abs(ev.getRawX() - mDownX) > mTouchSlop);
+                boolean aside = !mDragAsked && (mAside || Math.abs(rawX(ev, index) - mDownX) > mTouchSlop);
                 KeyboardHandle.Swipe swipe = aside ? KeyboardHandle.Swipe.NONE : moved ? KeyboardHandle.release(dy, vy, mDensity)
                     : KeyboardHandle.tap(mPeek);
                 if (swipe != KeyboardHandle.Swipe.NONE) {
@@ -107,19 +131,53 @@ public final class KeyboardHandleTouch {
                 }
                 return true;
             }
-            case MotionEvent.ACTION_CANCEL:
+            case MotionEvent.ACTION_CANCEL: {
                 if (!mTracking) return false;
-                mTracking = false;
-                mHandle.setPressed(false);
+                int index = ev.findPointerIndex(mPointerId);
                 // A drag taken away settles from where the finger left it.
-                if (mDragging) {
-                    mDragging = false;
-                    mListener.onDragEnd(ev.getRawY() - mDownY, 0f);
-                }
+                end(rawY(ev, index < 0 ? 0 : index) - mDownY);
                 return true;
+            }
             default:
                 return mTracking;
         }
+    }
+
+    /** The gesture ends without a tap or a swipe: a drag settles {@code dyPx} from the down, no fling. */
+    private void end(float dyPx) {
+        mTracking = false;
+        mPointerId = MotionEvent.INVALID_POINTER_ID;
+        setPressed(false);
+        if (mDragging) {
+            mDragging = false;
+            mListener.onDragEnd(dyPx, 0f);
+        }
+    }
+
+    /**
+     * Lights {@code other} with this handle's press: the strip's other owner, which takes the
+     * strip over in the middle of a drag (the card handing it to the keyboard's own handle).
+     */
+    public void pressTogether(@Nullable KeyboardHandleDrawable other) {
+        mTogether = other;
+    }
+
+    private void setPressed(boolean pressed) {
+        mHandle.setPressed(pressed);
+        KeyboardHandleDrawable together = mTogether;
+        if (together != null) together.setPressed(pressed);
+    }
+
+    /**
+     * Pointer {@code index}'s place on the screen: its own coordinates plus the event's offset,
+     * which every pointer shares ({@link MotionEvent#getRawX(int)} needs API 29).
+     */
+    private static float rawX(@NonNull MotionEvent ev, int index) {
+        return ev.getX(index) + (ev.getRawX() - ev.getX());
+    }
+
+    private static float rawY(@NonNull MotionEvent ev, int index) {
+        return ev.getY(index) + (ev.getRawY() - ev.getY());
     }
 
     /**
@@ -140,8 +198,10 @@ public final class KeyboardHandleTouch {
             mVelocity.recycle();
             mVelocity = null;
         }
+        // The press is the tracking touch's: a touch at rest leaves the glow a paired one lit.
+        if (mTracking) setPressed(false);
         mTracking = false;
         mDragging = false;
-        mHandle.setPressed(false);
+        mPointerId = MotionEvent.INVALID_POINTER_ID;
     }
 }

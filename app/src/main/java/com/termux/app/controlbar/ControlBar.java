@@ -511,8 +511,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final KeyboardPeekView mKeyboardPeek;
     /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
     private boolean mKeyboardHandleShown;
-    /** Whether the stack's ride shows the peek card: the keyboard down, or moving. */
+    /** Whether the peek card owns the strip on the stack's ride ({@link KeyboardHandle#peekOwnsStrip}). */
+    private boolean mPeekOwns = true;
+    /** Whether the keyboard is down or moving, so the card may own the strip on a frame: it keeps its glass. */
     private boolean mPeekRides = true;
+    /** Whether the card wears its glass now (its glass service entry held). */
+    private boolean mPeekGlassWorn;
+    /** The keyboard's glass top the card stands for while it owns the strip, px ({@link KeyboardHandle#glassCutPx}). */
+    private int mPeekGlassCutPx;
+    /** The handle in the keyboard's own glass, paired with the card: one press, one cut. */
+    @Nullable private KeyboardGrip mGrip;
     @Nullable private FullScreenHost mFullScreenHost;
     @Nullable private android.animation.ValueAnimator mRaiseAnimation;
     /** How far below its place the raising bar stands now, in px. */
@@ -625,17 +633,35 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * card is not the strip's owner ({@link KeyboardHandle#gripOwnsStrip}).
      */
     public boolean keyboardGripShown() {
-        return keyboardHandleShown() && !mPeekRides;
+        return keyboardHandleShown() && !mPeekOwns;
     }
 
     /**
-     * The stack's ride for the peek card: shown ({@code rides}, the keyboard down or moving) and
-     * {@code tyPx} up from its rest on the keyboard's top. Visibility between VISIBLE and
-     * INVISIBLE and a translation only: nothing is laid out per frame.
+     * Pairs the handle in the keyboard's own glass with the card: a press on either lights both
+     * handles, so a drag that passes the strip from one to the other keeps its glow, and the card
+     * cuts the keyboard's glass top while it owns the strip ({@link KeyboardHandle#glassCutPx}).
      */
-    public void ridePeek(boolean rides, float tyPx) {
-        boolean changed = mPeekRides != rides;
+    public void pairKeyboardGrip(@NonNull KeyboardGrip grip) {
+        if (mGrip == grip) return;
+        mGrip = grip;
+        mKeyboardPeek.pressTogether(grip.handle());
+        grip.pressTogether(mKeyboardPeek.handle());
+        syncGlassCut();
+    }
+
+    /**
+     * The stack's ride for the peek card: drawn while it owns the strip ({@code owns}), its glass
+     * kept while the keyboard is down or moving ({@code rides}), {@code tyPx} up from its rest on
+     * the keyboard's top, and the keyboard's glass top {@code glassCutPx} not drawn under it.
+     * Visibility between VISIBLE and INVISIBLE, a translation and a clip only: nothing is laid out
+     * per frame, and the card's glass entry changes only when the keyboard comes to rest up or
+     * leaves it.
+     */
+    public void ridePeek(boolean owns, boolean rides, float tyPx, int glassCutPx) {
+        boolean changed = mPeekOwns != owns;
+        mPeekOwns = owns;
         mPeekRides = rides;
+        mPeekGlassCutPx = owns ? Math.max(0, glassCutPx) : 0;
         syncPeek();
         // The keyboard's grip is the strip's other owner: it follows at once.
         if (changed) mHost.keyboardHandle().shownChanged();
@@ -646,12 +672,45 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
-    /** The peek card's visibility: GONE where no handle stands, else whether the ride shows it. */
+    /**
+     * The peek card's visibility: GONE where no handle stands, else whether it owns the strip. Its
+     * glass is worn before it shows and let go once it cannot show on any frame of the ride; the
+     * keyboard's glass cut follows on the same frame.
+     */
     private void syncPeek() {
-        int peek = !keyboardHandleShown() ? View.GONE : mPeekRides ? View.VISIBLE : View.INVISIBLE;
+        boolean handle = keyboardHandleShown();
+        syncPeekGlass(handle && mPeekRides);
+        syncGlassCut();
+        int peek = !handle ? View.GONE : mPeekOwns ? View.VISIBLE : View.INVISIBLE;
         if (mKeyboardPeek.getVisibility() == peek) return;
         if (peek == View.VISIBLE) mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         mKeyboardPeek.setVisibility(peek);
+    }
+
+    /**
+     * Wears the card's glass ({@code wears}) or lets its entry go, on a change only: a hidden card
+     * holds no Live slot an on-screen surface could have (performance.md, the Live budget). The
+     * let-go drawable stays as the background, undrawn while the card is hidden (a null background
+     * would lay the card out again), and is replaced before the card can show.
+     */
+    private void syncPeekGlass(boolean wears) {
+        if (wears == mPeekGlassWorn) return;
+        if (wears) {
+            // Not sized yet: its first layout dresses it (restyle).
+            if (mKeyboardPeek.getWidth() <= 0 || mKeyboardPeek.getHeight() <= 0) return;
+            mPeekGlassWorn = true;
+            mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
+        } else {
+            mPeekGlassWorn = false;
+            mHost.keyboardHandle().letGlassGo(mKeyboardPeek);
+        }
+    }
+
+    /** The keyboard's glass top cut under the card while it owns the strip; none where no handle stands. */
+    private void syncGlassCut() {
+        KeyboardGrip grip = mGrip;
+        if (grip == null) return;
+        grip.cutGlassTop(keyboardHandleShown() && mPeekOwns ? mPeekGlassCutPx : 0);
     }
 
     /** Where the activity hears of full screen and asks about motion. */
@@ -1206,7 +1265,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
-            mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
+            // Only a card that can show wears glass; a hidden one keeps no entry.
+            if (keyboardHandleShown() && mPeekRides) {
+                mPeekGlassWorn = true;
+                mKeyboardPeek.setGlass(mHost.keyboardHandle().glass(mKeyboardPeek));
+            } else {
+                syncPeekGlass(false);
+            }
         }
     }
 

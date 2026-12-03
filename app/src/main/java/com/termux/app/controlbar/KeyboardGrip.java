@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -29,6 +30,9 @@ public final class KeyboardGrip implements View.OnTouchListener {
     private final float mDensity;
     @Nullable private View mHost;
     private boolean mShown;
+    /** The host's clip while its top is cut ({@link #cutGlassTop}); reused, setClipBounds copies it. */
+    @NonNull private final Rect mCut = new Rect();
+    private int mCutPx;
 
     public KeyboardGrip(@NonNull Context context, @NonNull KeyboardHandle.Listener listener) {
         mListener = listener;
@@ -88,6 +92,43 @@ public final class KeyboardGrip implements View.OnTouchListener {
     /** The scheme's ink and the accent the press glows in. */
     public void setInks(int ink, int accent) {
         mHandle.setInks(ink, accent);
+    }
+
+    /** The handle drawn in the keyboard's glass. */
+    @NonNull
+    KeyboardHandleDrawable handle() {
+        return mHandle;
+    }
+
+    /** A press on the handle lights {@code other} too (the peek card's). */
+    void pressTogether(@NonNull KeyboardHandleDrawable other) {
+        mTouch.pressTogether(other);
+    }
+
+    /**
+     * Leaves the keyboard's glass undrawn in its top {@code px} ({@link KeyboardHandle#glassCutPx}),
+     * 0 for none: the peek card draws that strip. A clip on the host only, compared first; it
+     * clears where the handle goes away ({@link ControlBar} sends 0), so it cannot outlast the card.
+     */
+    public void cutGlassTop(int px) {
+        View host = mHost;
+        if (host == null) return;
+        int cut = Math.max(0, px);
+        int w = host.getWidth();
+        int h = host.getHeight();
+        if (cut == mCutPx && (cut == 0 || (mCut.right == w && mCut.bottom == h))) return;
+        mCutPx = cut;
+        if (cut == 0) {
+            host.setClipBounds(null);
+            return;
+        }
+        mCut.set(0, cut, w, h);
+        host.setClipBounds(mCut);
+    }
+
+    /** The keyboard's glass top left undrawn now, px. */
+    public int glassCutPx() {
+        return mCutPx;
     }
 
     /** The handle's bounds: the band across the host's top while shown, else none. */

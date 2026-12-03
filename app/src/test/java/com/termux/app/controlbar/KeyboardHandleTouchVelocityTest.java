@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -120,5 +122,73 @@ public class KeyboardHandleTouchVelocityTest {
             100f + 80f * density, 500f, 0));
         touch.onTouchEvent(view, MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_UP, 100f, 500f, 0));
         assertEquals(0, calls[0]);
+    }
+
+    /**
+     * Review round 6 (P2): only the finger that went down on the handle moves the keyboard. A
+     * second finger moving does not drag it; the first finger lifting ends the gesture as a cancel
+     * does (the drag settles where it was let go, no fling, no tap, no swipe); the second finger's
+     * moves and release afterwards do nothing.
+     */
+    @Test
+    public void liftingTheStartingPointerDoesNotTransferTheGesture() {
+        Context context = ApplicationProvider.getApplicationContext();
+        final java.util.List<String> calls = new java.util.ArrayList<>();
+        KeyboardHandleDrawable handle = new KeyboardHandleDrawable(context);
+        KeyboardHandleTouch touch = new KeyboardHandleTouch(context, new KeyboardHandle.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { calls.add("swipe " + swipe); }
+            @Override public int onDragBegin(boolean opening) { calls.add("begin " + opening); return 300; }
+            @Override public void onDrag(float dyPx) { calls.add("drag " + Math.round(dyPx)); }
+            @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
+                calls.add("end " + Math.round(dyPx) + " " + Math.round(vyPxPerSec));
+            }
+        }, handle, true);
+        View view = new View(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        float far = 80f * density;
+
+        // A second finger alone moving far: nothing moves.
+        touch.onTouchEvent(view, event(0L, MotionEvent.ACTION_DOWN, 0, 500f));
+        touch.onTouchEvent(view, event(10L, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 1, 500f, 500f));
+        touch.onTouchEvent(view, event(20L, MotionEvent.ACTION_MOVE, 2, 500f, 500f - far));
+        assertTrue("a second finger does not drag: " + calls, calls.isEmpty());
+
+        // The first finger drags; its id, not index 0, is followed.
+        touch.onTouchEvent(view, event(30L, MotionEvent.ACTION_MOVE, 2, 500f - far, 500f - far));
+        assertEquals(java.util.Arrays.asList("begin true", "drag " + Math.round(-far)), calls);
+        calls.clear();
+
+        // The first finger lifts with the second still down: the drag ends, no fling.
+        touch.onTouchEvent(view, event(40L, MotionEvent.ACTION_POINTER_UP, 2, 500f - far, 500f - far));
+        assertEquals(java.util.Arrays.asList("end " + Math.round(-far) + " 0"), calls);
+        assertFalse("the glow goes with the finger", handle.pressed());
+        calls.clear();
+
+        // The second finger carries on and lets go: no drag, no tap, no swipe.
+        touch.onTouchEvent(view, event(50L, MotionEvent.ACTION_MOVE, 3, 500f - 2 * far));
+        touch.onTouchEvent(view, event(60L, MotionEvent.ACTION_UP, 3, 500f - 2 * far));
+        assertTrue("the gesture is not handed on: " + calls, calls.isEmpty());
+        assertFalse(touch.tracking());
+    }
+
+    /**
+     * A touch event at {@code x} 100 with pointers whose ids and y follow {@code ys}: {@code ids}
+     * 0 is the first finger alone, 1 the action of the second going down (both), 2 both fingers,
+     * 3 the second finger alone.
+     */
+    private static MotionEvent event(long time, int action, int ids, float... ys) {
+        int[] pointerIds = ids == 0 ? new int[] {0} : ids == 3 ? new int[] {1} : new int[] {0, 1};
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[pointerIds.length];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[pointerIds.length];
+        for (int i = 0; i < pointerIds.length; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = pointerIds[i];
+            props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = 100f;
+            coords[i].y = ys[Math.min(i, ys.length - 1)];
+        }
+        return MotionEvent.obtain(0L, time, action, pointerIds.length, props, coords, 0, 0, 1f, 1f,
+            0, 0, 0, 0);
     }
 }
