@@ -644,30 +644,44 @@ public final class TerlGlassWear {
      * The drawable a view is handed: it draws whatever its glass was last dressed as, so a policy
      * event or a landed frame swaps the picture without the owner dressing again.
      */
-    static final class SwappingGlass extends DrawableWrapper implements UnderLight.Lit {
+    public static final class SwappingGlass extends DrawableWrapper implements UnderLight.Lit {
         /** The light beneath ({@link UnderLight}), handed to every glass this one shows. */
         private int mUnderColour;
         private float mUnderStrength;
+        /** Whether the glass shown draws the light, as last answered; the owner hears when a swap changes it. */
+        private boolean mLights;
+        @Nullable private Runnable mOnLightsChanged;
 
-        SwappingGlass() {
+        public SwappingGlass() {
             super(null);
         }
 
-        void show(@Nullable Drawable glass) {
+        public void show(@Nullable Drawable glass) {
             Rect bounds = getBounds();
             setDrawable(glass);
+            boolean lights = false;
             if (glass != null) {
                 glass.setBounds(bounds);
-                if (mUnderStrength > 0f) UnderLight.apply(glass, mUnderColour, mUnderStrength);
+                lights = UnderLight.apply(glass, mUnderColour, mUnderStrength);
             }
             invalidateSelf();
+            if (lights == mLights) return;
+            mLights = lights;
+            Runnable listener = mOnLightsChanged;
+            if (listener != null) listener.run();
         }
 
         @Override
         public boolean setUnderLight(int colour, float strength) {
             mUnderColour = colour;
             mUnderStrength = strength;
-            return UnderLight.apply(getDrawable(), colour, strength);
+            mLights = UnderLight.apply(getDrawable(), colour, strength);
+            return mLights;
+        }
+
+        @Override
+        public void setOnLightsChanged(@Nullable Runnable listener) {
+            mOnLightsChanged = listener;
         }
 
         @Override

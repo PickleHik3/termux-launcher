@@ -112,4 +112,29 @@ public class UnderLightTest {
         TerlGlassWear.SwappingGlass empty = new TerlGlassWear.SwappingGlass();
         assertEquals("nothing worn yet", false, UnderLight.apply(empty, ACCENT, 1f));
     }
+
+    /** A glass that answers that it draws the light. */
+    private static final class LitStub extends ColorDrawable implements UnderLight.Lit {
+        LitStub() { super(0x40000000); }
+        @Override public boolean setUnderLight(int colour, float strength) { return true; }
+    }
+
+    @Test public void aSwapThatChangesWhetherTheGlassLightsTellsItsOwnerOnce() {
+        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        int[] calls = {0};
+        UnderLight.watch(worn, () -> calls[0]++);
+        worn.setUnderLight(ACCENT, 1f);
+        assertEquals("the owner's own dress is not a swap", 0, calls[0]);
+        worn.show(new LitStub());
+        assertEquals("plain to lit", 1, calls[0]);
+        worn.show(new LitStub());
+        assertEquals("lit to lit: unchanged", 1, calls[0]);
+        worn.show(new ColorDrawable(0x40000000));
+        assertEquals("lit to plain", 2, calls[0]);
+        worn.show(null);
+        assertEquals("plain to none: unchanged", 2, calls[0]);
+        UnderLight.watch(worn, null);
+        worn.show(new LitStub());
+        assertEquals("a cleared listener hears nothing", 2, calls[0]);
+    }
 }

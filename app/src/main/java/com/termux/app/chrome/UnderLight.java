@@ -32,6 +32,13 @@ public final class UnderLight {
          * whether this glass draws the light: its program runs and samples a backdrop.
          */
         boolean setUnderLight(@ColorInt int colour, float strength);
+
+        /**
+         * Tells {@code listener} when this glass changes whether it draws the light on its own (a
+         * swap of the picture it shows), never per frame; null clears it. A glass that never swaps
+         * has nothing to tell.
+         */
+        default void setOnLightsChanged(@Nullable Runnable listener) {}
     }
 
     /**
@@ -67,6 +74,19 @@ public final class UnderLight {
     static float toLinear(int channel) {
         float c = Math.max(0, Math.min(255, channel)) / 255f;
         return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+
+    /** Hands {@code listener} (or null to clear it) to every {@link Lit} part of {@code glass}. */
+    public static void watch(@Nullable Drawable glass, @Nullable Runnable listener) {
+        if (glass == null) return;
+        if (glass instanceof Lit) {
+            ((Lit) glass).setOnLightsChanged(listener);
+        } else if (glass instanceof LayerDrawable) {
+            LayerDrawable layers = (LayerDrawable) glass;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) watch(layers.getDrawable(i), listener);
+        } else if (glass instanceof DrawableWrapper) {
+            watch(((DrawableWrapper) glass).getDrawable(), listener);
+        }
     }
 
     /**

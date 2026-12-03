@@ -3297,6 +3297,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The drawn rim: the cue where the light is not seen ({@link FocusRim#rimStrength}). */
         @NonNull private final FocusGlowDrawable mRim = new FocusGlowDrawable(mDensity, FocusGlowDrawable.RIM);
         private boolean mFocused;
+        /** Told by the glass when a swap changes whether it shows the light: the cue is decided again. */
+        @NonNull private final Runnable mOnLightsChanged = this::applyRim;
 
         WindowFrame(@NonNull Context context, long windowId, boolean inFloat) {
             super(context);
@@ -3451,9 +3453,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Live through the glass service: the route the desktop set at rest picks the draw.
             // Asked at no blur too: the glass service lets the window's entry go.
             Drawable glass = mLook.glass(radiusPx(), this, tintPercent, mWindowId, mInFloat);
+            // The old glass no longer tells this frame anything; the new one tells it when a swap
+            // of its picture changes whether it shows the light.
+            com.termux.app.chrome.UnderLight.watch(getBackground(), null);
             if (glass != null) {
                 mGlass = null;
                 setBackground(glass);
+                if (!mInFloat) com.termux.app.chrome.UnderLight.watch(glass, mOnLightsChanged);
                 // A new glass is out until lit: it takes the cue as it stands, or the rim stands in.
                 applyRim();
                 return;

@@ -558,6 +558,28 @@ public class TilingDesktopTest {
         }
     }
 
+    /** Windows that wear a swapping glass, which the test then swaps itself; {@code worn} collects them. */
+    @NonNull private static WindowLook.Source swappingLook(@NonNull List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn) {
+        final WindowLook.Source base = glassLook(true);
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return base.gapDp(); }
+            @Override public int cornerDp() { return base.cornerDp(); }
+            @Override public int glassOpacity() { return base.glassOpacity(); }
+            @Override public int glassBlurDp() { return base.glassBlurDp(); }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                com.termux.app.chrome.TerlGlassWear.SwappingGlass glass = new com.termux.app.chrome.TerlGlassWear.SwappingGlass();
+                worn.add(glass);
+                return glass;
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
     /** {@code lit}: each window wears a {@link LitGlass}; else the stored-frame glass, which runs no program here. */
     @NonNull private static WindowLook.Source glassLook(boolean lit) {
         android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(1000, 2000,
@@ -643,6 +665,34 @@ public class TilingDesktopTest {
         assertEquals("a solid window has no glass to light", 0f, focused.underLightNow(), 0f);
         assertEquals("and the drawn rim stands in", 1f, focused.rimCueNow(), 0f);
         assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
+    }
+
+    /** A glass that lands lit, or is swapped to a plain one, changes the frame's cue with no re-dress. */
+    @Test public void theRimFollowsTheGlassWhenItsPictureIsSwapped() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
+        assertEquals(2, frames.size());
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingDesktopView.WindowFrame f : frames) {
+            if (f.getBackground() instanceof com.termux.app.chrome.TerlGlassWear.SwappingGlass
+                && f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        assertEquals("nothing landed yet: the rim stands in", 1f, focused.rimCueNow(), 0f);
+        glass.show(new LitGlass());
+        assertEquals("a glass that lands lit takes the rim away", 0f, focused.rimCueNow(), 0f);
+        assertEquals(1f, ((LitGlass) glass.getDrawable()).strength, 0f);
+        glass.show(new android.graphics.drawable.ColorDrawable(0x40000000));
+        assertEquals("a swap to a plain frame brings the rim back", 1f, focused.rimCueNow(), 0f);
     }
 
     // ---- review fix-up: the drag through the real touch path ------------------------------------------
