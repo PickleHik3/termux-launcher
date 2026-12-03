@@ -7,7 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -19,6 +19,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
+import com.termux.app.assistant.face.FaceDirector;
+import com.termux.app.assistant.face.FaceParams;
+import com.termux.app.assistant.face.FaceView;
 
 import java.util.List;
 
@@ -39,7 +42,10 @@ final class AssistantChatView extends LinearLayout {
         void onOpenRecent(long chatId);
     }
 
-    /** A card of the empty state's Recent chats rail. */
+    /** The most Recent chats rows the empty state shows. */
+    static final int MAX_RECENT = 3;
+
+    /** A row of the empty state's Recent chats. */
     static final class Recent {
         final long id;
         @NonNull final String title;
@@ -62,9 +68,15 @@ final class AssistantChatView extends LinearLayout {
     private final FrameLayout threadFrame;
     private final LinearLayout empty;
     private final TextView heading;
+    private final TextView subline;
     private final TextView railLabel;
-    private final HorizontalScrollView rail;
-    private final LinearLayout railRow;
+    private final LinearLayout recentRows;
+    private final ScrollView emptyScroll;
+    private final FaceView hero;
+    private final FaceView headerMini;
+    private boolean emptyWanted;
+    private boolean headerMark;
+    private boolean onDevice;
     private final ImageButton jump;
     private final AssistantOffersView offers;
     private final AssistantNoticeView notice;
@@ -85,35 +97,44 @@ final class AssistantChatView extends LinearLayout {
         super(context);
         this.palette = palette;
         setOrientation(VERTICAL);
-        int size = AssistantUi.dp(context, 48);
+        int size = AssistantUi.dp(context, 44);
 
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        int barPad = AssistantUi.dp(context, 4);
-        bar.setPadding(barPad, barPad, barPad, barPad);
-        chatsButton = AssistantUi.iconButton(context, R.drawable.ic_assistant_chats, R.string.assistant_chats_button, 0, 24f);
+        int barPad = AssistantUi.dp(context, 6);
+        bar.setPadding(barPad, 0, barPad, 0);
+        int gap8 = AssistantUi.dp(context, 8);
+        chatsButton = AssistantUi.iconButton(context, R.drawable.ic_assistant_chats, R.string.assistant_chats_button, 0, 22f, 44f);
         bar.addView(chatsButton, new LayoutParams(size, size));
+        headerMini = new FaceView(context, FaceParams.MINI, 2f, 1f);
+        headerMini.setVisibility(GONE);
+        headerMini.setContentDescription(context.getString(R.string.assistant_face_ready));
+        LayoutParams mp = new LayoutParams(AssistantUi.dp(context, 26), AssistantUi.dp(context, 20));
+        mp.setMarginStart(gap8);
+        bar.addView(headerMini, mp);
         title = AssistantUi.text(context);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         LayoutParams tp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.setMargins(AssistantUi.dp(context, 4), 0, AssistantUi.dp(context, 4), 0);
+        tp.setMargins(gap8, 0, gap8, 0);
         bar.addView(title, tp);
         FrameLayout chipTouch = new FrameLayout(context);
         chip = AssistantUi.text(context);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         chip.setSingleLine(true);
-        chip.setCompoundDrawablePadding(AssistantUi.dp(context, 6));
-        chip.setPaddingRelative(AssistantUi.dp(context, 12), 0, AssistantUi.dp(context, 6), 0);
-        chip.setMinHeight(AssistantUi.dp(context, 32));
+        chip.setCompoundDrawablePadding(gap8);
+        chip.setPaddingRelative(AssistantUi.dp(context, 12), 0, AssistantUi.dp(context, 12), 0);
+        chip.setMinHeight(AssistantUi.dp(context, 36));
         chipTouch.addView(chip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            AssistantUi.dp(context, 32), Gravity.CENTER));
+            AssistantUi.dp(context, 36), Gravity.CENTER));
         chipTouch.setMinimumHeight(size);
         chipTouch.setClickable(true);
         bar.addView(chipTouch, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, size));
-        newChat = AssistantUi.iconButton(context, R.drawable.ic_assistant_add, R.string.assistant_new_chat, 0, 24f);
-        bar.addView(newChat, new LayoutParams(size, size));
+        newChat = AssistantUi.iconButton(context, R.drawable.ic_assistant_add, R.string.assistant_new_chat, 0, 22f, 44f);
+        LayoutParams np = new LayoutParams(size, size);
+        np.setMarginStart(gap8);
+        bar.addView(newChat, np);
         addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(context, 56)));
 
         threadFrame = new FrameLayout(context);
@@ -134,31 +155,51 @@ final class AssistantChatView extends LinearLayout {
 
         empty = new LinearLayout(context);
         empty.setOrientation(VERTICAL);
+        empty.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero = new FaceView(context, FaceParams.HERO, 5f, 1.5f);
+        hero.setContentDescription(context.getString(R.string.assistant_face_ready));
+        LayoutParams fp = new LayoutParams(AssistantUi.dp(context, 109), AssistantUi.dp(context, 83));
+        fp.topMargin = AssistantUi.dp(context, 22);
+        fp.bottomMargin = AssistantUi.dp(context, 16);
+        empty.addView(hero, fp);
         heading = AssistantUi.text(context);
         heading.setText(R.string.assistant_empty_heading);
-        int m20 = AssistantUi.dp(context, 20);
+        heading.setGravity(Gravity.CENTER_HORIZONTAL);
+        int m16 = AssistantUi.dp(context, 16);
         LayoutParams hp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hp.setMargins(m20, 0, m20, AssistantUi.dp(context, 24));
+        hp.setMargins(m16, 0, m16, 0);
         empty.addView(heading, hp);
+        subline = AssistantUi.text(context);
+        subline.setText(R.string.assistant_idle_subline);
+        subline.setGravity(Gravity.CENTER_HORIZONTAL);
+        subline.setVisibility(GONE);
+        LayoutParams sp0 = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp0.setMargins(m16, AssistantUi.dp(context, 10), m16, 0);
+        empty.addView(subline, sp0);
         railLabel = AssistantUi.text(context);
         railLabel.setText(R.string.assistant_recent_chats);
-        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(context, 20));
-        lp.setMargins(m20, 0, m20, AssistantUi.dp(context, 8));
+        railLabel.setSingleLine(true);
+        railLabel.setEllipsize(TextUtils.TruncateAt.END);
+        LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(m16 + AssistantUi.dp(context, 4), AssistantUi.dp(context, 20), m16 + AssistantUi.dp(context, 4),
+            AssistantUi.dp(context, 8));
         empty.addView(railLabel, lp);
-        rail = new HorizontalScrollView(context);
-        rail.setHorizontalScrollBarEnabled(false);
-        rail.setOverScrollMode(OVER_SCROLL_NEVER);
-        railRow = new LinearLayout(context);
-        railRow.setOrientation(HORIZONTAL);
-        railRow.setPadding(AssistantUi.dp(context, 16), 0, AssistantUi.dp(context, 16), 0);
-        rail.addView(railRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        recentRows = new LinearLayout(context);
+        recentRows.setOrientation(VERTICAL);
+        LayoutParams rp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.setMargins(m16, 0, m16, 0);
+        empty.addView(recentRows, rp);
+        // The block scrolls when it does not fit (large font, a short room); it stays at the bottom otherwise.
+        emptyScroll = new ScrollView(context);
+        emptyScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        emptyScroll.setVerticalScrollBarEnabled(false);
+        emptyScroll.addView(empty, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        empty.addView(rail, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
         ep.bottomMargin = AssistantUi.dp(context, 16);
-        threadFrame.addView(empty, ep);
-        empty.setVisibility(GONE);
+        threadFrame.addView(emptyScroll, ep);
+        emptyScroll.setVisibility(GONE);
 
         jump = AssistantUi.iconButton(context, R.drawable.ic_assistant_down, R.string.assistant_jump_latest, 0, 24f);
         jump.setVisibility(GONE);
@@ -337,9 +378,14 @@ final class AssistantChatView extends LinearLayout {
         palette = p;
         AssistantUi.tint(chatsButton, p.onSurface);
         AssistantUi.tint(newChat, newChat.isEnabled() ? p.onSurface : AssistantUi.disabledInk(p));
-        AssistantUi.type(title, 18f, 24f, true, p.onSurface);
-        AssistantUi.type(heading, 28f, 34f, false, p.onSurface);
-        AssistantUi.labelSmall(railLabel, p.onSurfaceVariant);
+        AssistantUi.typeWeight(title, 17f, 24f, 600, p.onSurface);
+        AssistantUi.typeWeight(heading, 26f, 32f, 600, p.onSurface);
+        heading.setLetterSpacing(-0.01f);
+        AssistantUi.bodySmall(subline, p.onSurfaceVariant);
+        AssistantUi.typeWeight(railLabel, 13f, 18f, 600, p.onSurfaceVariant);
+        railLabel.setLetterSpacing(0.04f);
+        AssistantUi.dressFace(hero, p);
+        AssistantUi.dressFace(headerMini, p);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
         ring.setColor(p.surfaceHighest);
@@ -368,8 +414,54 @@ final class AssistantChatView extends LinearLayout {
     }
 
     void showEmpty(boolean show) {
-        AssistantUi.setVisible(empty, show);
+        emptyWanted = show;
+        applyEmptyState();
     }
+
+    /** Binds the hero and the header mini (and the status row's mini) to the page's director. */
+    void bindFace(@NonNull FaceDirector director) {
+        hero.bind(director);
+        headerMini.bind(director);
+        adapter.bindFace(director);
+    }
+
+    /**
+     * True while the keyboard is up (Composing): the header mini shows and the empty block
+     * (hero included) steps aside; false (Idle): the hero shows when the thread is empty.
+     */
+    void showHeaderMark(boolean shown) {
+        headerMark = shown;
+        applyEmptyState();
+    }
+
+    /** Whether the chosen model runs on the phone: shows the Idle subline and the chip's suffix. */
+    void setOnDevice(boolean onDevice) {
+        this.onDevice = onDevice;
+        applyEmptyState();
+    }
+
+    private boolean idle() {
+        return emptyWanted && !headerMark;
+    }
+
+    private void applyEmptyState() {
+        AssistantUi.setVisible(emptyScroll, idle());
+        AssistantUi.setVisible(subline, onDevice);
+        // Composing is the empty thread with the keyboard up; a conversation has no face in the header.
+        AssistantUi.setVisible(headerMini, emptyWanted && headerMark);
+        AssistantUi.setVisible(newChat, !(emptyWanted && headerMark));
+        applyChip();
+    }
+
+    boolean isHeroShown() { return emptyScroll.getVisibility() == VISIBLE && hero.getVisibility() == VISIBLE; }
+
+    boolean isHeaderMarkShown() { return headerMini.getVisibility() == VISIBLE; }
+
+    boolean isSublineShown() { return emptyScroll.getVisibility() == VISIBLE && subline.getVisibility() == VISIBLE; }
+
+    int recentRowCount() { return recentRows.getChildCount(); }
+
+    @NonNull CharSequence chipText() { return chip.getText(); }
 
     // ------------------------------------------------------------------------------- chip
 
@@ -382,12 +474,24 @@ final class AssistantChatView extends LinearLayout {
 
     private void applyChip() {
         Context context = getContext();
-        AssistantUi.labelSmall(chip, palette.onSurface);
+        AssistantUi.type(chip, 14f, 20f, true, palette.onSurface);
         boolean none = chipState == AssistantModelPresenter.Chip.NO_MODEL;
-        GradientDrawable bg = AssistantUi.fill(none ? 0 : palette.surfaceHighest, AssistantUi.dp(this, 16));
+        GradientDrawable bg = AssistantUi.fill(none ? 0 : palette.surfaceHighest, AssistantUi.dp(this, 18));
         if (none) bg.setStroke(AssistantUi.dp(this, 1), palette.outline);
         chip.setBackground(bg);
-        chip.setText(none ? context.getString(R.string.assistant_chip_no_model) : chipName);
+        CharSequence label = none ? context.getString(R.string.assistant_chip_no_model) : chipName;
+        if (!none && idle() && onDevice) {
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(chipName);
+            sb.append(' ');
+            int from = sb.length();
+            sb.append("\u00B7 ").append(context.getString(R.string.assistant_chip_on_phone));
+            sb.setSpan(new android.text.style.TypefaceSpan("sans-serif"), from, sb.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(palette.onSurfaceVariant), from, sb.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label = sb;
+        }
+        if (!chip.getText().toString().contentEquals(label) || label instanceof android.text.Spanned) chip.setText(label);
         chip.setTextColor(none ? palette.onSurfaceVariant : palette.onSurface);
         android.graphics.drawable.Drawable start = null;
         int d8 = AssistantUi.dp(this, 8);
@@ -422,10 +526,10 @@ final class AssistantChatView extends LinearLayout {
         if (chevron != null) {
             chevron = chevron.mutate();
             androidx.core.graphics.drawable.DrawableCompat.setTint(chevron, palette.onSurfaceVariant);
-            chevron.setBounds(0, 0, AssistantUi.dp(this, 18), AssistantUi.dp(this, 18));
+            chevron.setBounds(0, 0, AssistantUi.dp(this, 14), AssistantUi.dp(this, 14));
         }
         chip.setCompoundDrawablesRelativeWithIntrinsicBounds(start, null, chevron, null);
-        chip.setPaddingRelative(AssistantUi.dp(this, 12), 0, AssistantUi.dp(this, none ? 12 : 6), 0);
+        chip.setPaddingRelative(AssistantUi.dp(this, 12), 0, AssistantUi.dp(this, 12), 0);
         int descRes;
         switch (chipState) {
             case READY: descRes = R.string.assistant_chip_ready; break;
@@ -442,35 +546,54 @@ final class AssistantChatView extends LinearLayout {
     void setRecent(@NonNull List<Recent> cards) {
         recent = cards;
         Context context = getContext();
-        railRow.removeAllViews();
-        AssistantUi.setVisible(railLabel, !cards.isEmpty());
-        AssistantUi.setVisible(rail, !cards.isEmpty());
-        for (Recent card : cards) {
-            LinearLayout box = new LinearLayout(context);
-            box.setOrientation(VERTICAL);
-            box.setPadding(AssistantUi.dp(context, 14), AssistantUi.dp(context, 12), AssistantUi.dp(context, 14),
-                AssistantUi.dp(context, 12));
-            box.setMinimumHeight(AssistantUi.dp(context, 72));
-            box.setBackground(AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 16)));
+        recentRows.removeAllViews();
+        int shown = Math.min(MAX_RECENT, cards.size());
+        AssistantUi.setVisible(railLabel, shown > 0);
+        AssistantUi.setVisible(recentRows, shown > 0);
+        for (int i = 0; i < shown; i++) {
+            Recent card = cards.get(i);
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int pad = AssistantUi.dp(context, 14);
+            row.setPadding(pad, AssistantUi.dp(context, 6), pad, AssistantUi.dp(context, 6));
+            row.setMinimumHeight(AssistantUi.dp(context, 56));
+            GradientDrawable bg = AssistantUi.fill(palette.surfaceHigh, AssistantUi.dp(context, 20));
+            bg.setStroke(1, palette.outlineVariant);
+            row.setBackground(bg);
+            LinearLayout col = new LinearLayout(context);
+            col.setOrientation(VERTICAL);
             TextView t = AssistantUi.text(context);
-            AssistantUi.labelSmall(t, palette.onSurface);
-            t.setMaxLines(2);
+            AssistantUi.typeWeight(t, 15f, 20f, 500, palette.onSurface);
+            t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setText(card.title);
             TextView w = AssistantUi.text(context);
             AssistantUi.meta(w, palette.onSurfaceVariant);
+            w.setSingleLine(true);
+            w.setEllipsize(TextUtils.TruncateAt.END);
             w.setText(card.when);
-            box.addView(t);
+            col.addView(t);
             LayoutParams wp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            wp.topMargin = AssistantUi.dp(context, 8);
-            box.addView(w, wp);
-            box.setContentDescription(card.title + ", " + card.when);
-            box.setOnClickListener(v -> {
+            wp.topMargin = AssistantUi.dp(context, 2);
+            col.addView(w, wp);
+            row.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.ImageView chevron = new android.widget.ImageView(context);
+            chevron.setImageResource(R.drawable.ic_assistant_chevron_end);
+            androidx.core.widget.ImageViewCompat.setImageTintList(chevron,
+                android.content.res.ColorStateList.valueOf(palette.onSurfaceVariant));
+            chevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LayoutParams cp = new LayoutParams(AssistantUi.dp(context, 18), AssistantUi.dp(context, 18));
+            cp.setMarginStart(AssistantUi.dp(context, 12));
+            row.addView(chevron, cp);
+            row.setContentDescription(card.title + ", " + card.when);
+            row.setClickable(true);
+            row.setOnClickListener(v -> {
                 if (listener != null) listener.onOpenRecent(card.id);
             });
-            LayoutParams bp = new LayoutParams(AssistantUi.dp(context, 152), ViewGroup.LayoutParams.WRAP_CONTENT);
-            bp.setMarginEnd(AssistantUi.dp(context, 8));
-            railRow.addView(box, bp);
+            LayoutParams bp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) bp.topMargin = AssistantUi.dp(context, 8);
+            recentRows.addView(row, bp);
         }
     }
 
