@@ -223,6 +223,14 @@ public final class KeyboardHandle {
     }
 
     /**
+     * The peek card's top-corner radius, px: {@code radiusPx} fitted to its band as it was before
+     * the card ran on under the navigation, so the foot below never rounds the top any further.
+     */
+    public static float peekTopRadiusPx(float radiusPx, int cardHeightPx, float bandPx) {
+        return Math.max(0f, Math.min(radiusPx, Math.min(cardHeightPx, bandPx) / 2f));
+    }
+
+    /**
      * How much of the card's foot draws on this frame, px up from the screen's bottom: the rows
      * under the keyboard's drawn bottom ({@code keyboardBottomAbovePx}), where the keyboard draws
      * no glass of its own. With no keyboard drawn ({@code keyboardTopAbovePx} not above its bottom,

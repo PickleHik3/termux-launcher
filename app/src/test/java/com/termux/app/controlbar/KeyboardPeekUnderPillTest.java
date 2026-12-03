@@ -200,4 +200,15 @@ public class KeyboardPeekUnderPillTest {
             KeyboardHandle.peekFootDrawnPx(true, 300f, 104f, peekBottom));
         assertEquals("not riding: nothing", 0, KeyboardHandle.peekFootDrawnPx(false, -1f, 0f, peekBottom));
     }
+
+    /** Review P2: the foot under the navigation never rounds the top corners further. */
+    @Test public void theTopCornersAreTheBandsWithOrWithoutAFoot() {
+        float band = 48f;
+        float large = 200f;
+        float alone = KeyboardHandle.peekTopRadiusPx(large, (int) band, band);
+        assertEquals(band / 2f, alone, 0f);
+        assertEquals(alone, KeyboardHandle.peekTopRadiusPx(large, (int) band + 72, band), 0f);
+        assertEquals(10f, KeyboardHandle.peekTopRadiusPx(10f, (int) band + 72, band), 0f);
+        assertEquals(0f, KeyboardHandle.peekTopRadiusPx(10f, 0, band), 0f);
+    }
 }

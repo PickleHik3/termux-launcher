@@ -42070,8 +42070,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             float band = com.termux.app.controlbar.KeyboardHandle.BAND_DP
                 * getResources().getDisplayMetrics().density;
             float radius = isInAppKeyboardCapsule()
-                ? Math.min(mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE),
-                    Math.min(anchor.getHeight(), band))
+                ? com.termux.app.controlbar.KeyboardHandle.peekTopRadiusPx(
+                    mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight(), band)
                 : 0f;
             return terlGlass(com.termux.app.look.TerlSurface.KEYBOARD, radius, anchor);
         }
