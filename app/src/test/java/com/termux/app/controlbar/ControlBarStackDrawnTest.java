@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -381,6 +382,12 @@ public class ControlBarStackDrawnTest {
         assertEquals(height, bar.view().getHeight());
         bar.setUnderSheet(false);
         assertEquals(View.VISIBLE, bar.view().getVisibility());
+    }
+
+    @Test public void theBarIsUnderTheSheetFromTheFirstPullFrameAndBackAtZero() {
+        assertFalse("closed", ControlBar.underSheetAt(0f));
+        assertTrue("first frame", ControlBar.underSheetAt(0.01f));
+        assertTrue("open", ControlBar.underSheetAt(1f));
     }
 
     @Test public void rowsWithNothingShownTakeNoRoomUnderTheBar() {

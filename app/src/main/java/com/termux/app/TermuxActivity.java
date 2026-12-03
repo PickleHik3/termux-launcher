@@ -23373,7 +23373,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onDrawerSheetFraction(float fraction, float progress) {
             onKeyboardSheetFraction(fraction, progress);
             // The bar stands under the drawer's sheet while it is on screen.
-            if (mControlBar != null) mControlBar.setUnderSheet(progress > 0f);
+            if (mControlBar != null) mControlBar.setUnderSheet(
+                com.termux.app.controlbar.ControlBar.underSheetAt(progress));
         }
 
         @Override public boolean inAppKeyboardShown() {
@@ -40305,16 +40306,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
                 com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace())) * density));
-    }
-
-    /**
-     * The bar's top above the screen's bottom at the stack's rest (the keyboard up or down): the
-     * same {@link com.termux.app.controlbar.ControlBarPlacement} number the bar is laid out from,
-     * so the drawer sheet's bottom follows the bar. Beside a rail, the stack's top and its gap.
-     */
-
-    private int controlBarTopNowPx() {
-        return mControlBarLayout == null ? 0 : mControlBarLayout.topAbovePx();
     }
 
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */

@@ -1149,6 +1149,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         showForState();
     }
 
+    /** The bar stands under the drawer's sheet from the pull's first frame until it is closed. */
+    public static boolean underSheetAt(float drawerProgress) {
+        return drawerProgress > 0f;
+    }
+
     /** Whether the bar stands under the drawer's sheet now. */
     public boolean underSheet() {
         return mUnderSheet;
