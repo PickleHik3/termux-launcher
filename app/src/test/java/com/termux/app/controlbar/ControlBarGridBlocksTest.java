@@ -59,6 +59,8 @@ public class ControlBarGridBlocksTest {
             @Override public void onMark(int index) { heard.add("mark " + index); }
             @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
+            @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
@@ -302,6 +304,93 @@ public class ControlBarGridBlocksTest {
         }
         System.out.println("grid vs fixed rows:\n" + report + "worst " + worst);
         assertTrue(report.toString(), worst <= GRID_TOLERANCE_PX);
+    }
+
+    @Test public void workspacePipsStayInCapsuleInEitherRowOrder() {
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
+        DockRow place = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PLACE, 0, 4), key("esc", 9));
+        DockRow marks = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.MARKS, 0, 10));
+        RectF[] pips = new RectF[2];
+        for (int order = 0; order < 2; order++) {
+            show(order == 0 ? Arrays.asList(place, marks) : Arrays.asList(marks, place), terminal, front);
+            assertEquals(DockPlacement.Case.CHANGED, view.placement());
+            RectF capsule = view.zoneBounds(ControlBarRows.Zone.PLACE);
+            RectF pip = view.zoneBounds(ControlBarRows.Zone.MARKS);
+            assertFalse(pip.isEmpty());
+            String where = "order " + order + ": pip " + pip + " capsule " + capsule;
+            assertTrue(where, capsule.contains(pip.centerX(), pip.centerY()));
+            assertTrue(where, pip.top >= capsule.top - 0.5f && pip.bottom <= capsule.bottom + 0.5f);
+            // Touch and the screen reader find the pip where it is drawn.
+            int node = view.virtualViewAt(pip.centerX(), pip.centerY());
+            assertTrue(where + " node " + node, node >= 0 && node < ControlBarView.TOOL_BASE);
+            pips[order] = new RectF(pip);
+            pips[order].offset(0f, -capsule.top);
+        }
+        // The same pip in the capsule, whichever row comes first.
+        assertEquals(pips[0], pips[1]);
+    }
+
+    @Test public void layoutChangeCancelsToolAndPinGestures() {
+        DockLayout shipped = DockLayoutDefaults.home(true, false, false);
+        // A row swap under a finger on a tool: Search at cell 1, then Navigation there.
+        List<DockRow> first = Collections.singletonList(row(DockRow.Show.ALWAYS, key("esc", 0),
+            tool(ControlBarTool.SEARCH, 1, DockItem.NO_PILL)));
+        List<DockRow> second = Collections.singletonList(row(DockRow.Show.ALWAYS, key("tab", 0),
+            tool(ControlBarTool.NAVIGATION, 1, DockItem.NO_PILL)));
+        show(first, shipped, ControlBarFront.home(1, 0));
+        RectF tool = new RectF(view.zoneBounds(ControlBarRows.Zone.SEARCH));
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, tool.centerX(), tool.centerY(), 0));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(second), shipped));
+        lay();
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, tool.centerX(), tool.centerY(), 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(heard.toString(), heard.isEmpty());
+
+        // A pin held down, then the Dock becomes empty: no release, no pending hold.
+        pins(3);
+        List<DockRow> deck = Collections.singletonList(row(DockRow.Show.ALWAYS,
+            DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
+        show(deck, shipped, ControlBarFront.home(1, 0));
+        RectF pin = new RectF(view.zoneBounds(ControlBarRows.Zone.TOOLS));
+        t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, pin.centerX(), pin.centerY(), 0));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(Collections.<DockRow>emptyList()), shipped));
+        assertEquals(DockPlacement.Case.EMPTY, view.placement());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, pin.centerX(), pin.centerY(), 0));
+        assertTrue(heard.toString(), heard.isEmpty());
+
+        // The same pin a second time, with the deck back: a press runs again.
+        show(deck, shipped, ControlBarFront.home(1, 0));
+        tap(pin.centerX(), pin.centerY());
+        assertEquals(Collections.singletonList("app 0"), heard);
+    }
+
+    @Test public void narrowDeckRejectsDropsOverAdjacentCells() {
+        activity.setContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
+        pins(3);
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
+            key("tab", 6)));
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        assertTrue(view.deckTakes());
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        RectF esc = view.mButtonCells.get(0);
+        RectF pin = view.zoneBounds(ControlBarRows.Zone.TOOLS);
+        float rawY = at[1] + view.contentTopPx() + pin.centerY();
+        com.termux.app.launcher.items.Payload app = new com.termux.app.launcher.items.Payload.App(
+            new com.termux.app.launcher.model.AppRef("pkg.new", "pkg.new.Main"));
+        // Over Esc, beside the deck: not the deck's.
+        assertFalse(view.overDeck(at[0] + esc.centerX(), rawY));
+        assertFalse(view.deckTarget().hover(app, at[0] + esc.centerX(), rawY));
+        // The same drop inside the deck lands.
+        assertTrue(view.overDeck(at[0] + pin.centerX(), rawY));
+        assertTrue(view.deckTarget().hover(app, at[0] + pin.centerX(), rawY));
     }
 
     private RectF[] parts() {

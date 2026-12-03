@@ -7,4 +7,8 @@
     <string name="dock_button_second_key">Send %1$s</string>
     <!-- A screen reader's long-press action on Ctrl, Alt, Shift or Fn on the Dock: it stays on. -->
     <string name="dock_button_lock">Lock</string>
+    <!-- A screen reader's action on the Dock: shows the next page of its button rows. -->
+    <string name="dock_next_page">Next page</string>
+    <!-- A screen reader's action on the Dock: shows the previous page of its button rows. -->
+    <string name="dock_previous_page">Previous page</string>
 </resources>

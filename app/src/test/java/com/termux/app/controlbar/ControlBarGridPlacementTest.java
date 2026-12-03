@@ -160,6 +160,37 @@ public class ControlBarGridPlacementTest {
     }
 
     @Test
+    public void changedHomeAzFollowsTheBlockNotTheLegacySetting() {
+        View row = new View(activity);
+        bar.setAzRow(row);
+        // The A–Z setting is off (or on a side): it does not want the letters at the bottom.
+        bar.setAzRowWanted(false);
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(1, keys("esc"));
+        rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+        show(rows);
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        assertTrue(bar.azFollowsGrid());
+        assertTrue("the layout's A–Z row shows", bar.azRowAsked());
+        assertEquals(View.VISIBLE, row.getVisibility());
+
+        // While typing the A–Z row is hidden: so are the letters.
+        bar.setTyping(true);
+        lay();
+        assertFalse(bar.azRowAsked());
+        assertEquals(View.GONE, row.getVisibility());
+
+        // The fixed rows: the setting decides again.
+        bar.setTyping(false);
+        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        assertFalse(bar.azFollowsGrid());
+        assertFalse(bar.azRowAsked());
+        bar.setAzRowWanted(true);
+        assertTrue(bar.azRowAsked());
+    }
+
+    @Test
     public void anEmptyDockHasNoRoomTakesNoTouchAndComesBack() {
         show(Collections.<DockRow>emptyList());
         assertEquals(DockPlacement.Case.EMPTY, view.placement());
