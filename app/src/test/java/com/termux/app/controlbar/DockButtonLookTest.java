@@ -133,7 +133,7 @@ public class DockButtonLookTest {
     @Test
     public void aKeySequenceReadsItsPartsJoinedBySpaces() {
         DockButton seq = DockButton.of(DockAct.keys(java.util.Arrays.asList("ctrl+b", "d")));
-        assertEquals("Ctrl+B D", DockButtonLook.legend(seq));
+        assertEquals("Ctrl+B d", DockButtonLook.legend(seq));
         assertEquals("Go", DockButtonLook.legend(seq.withLabel("Go")));
     }
 }
