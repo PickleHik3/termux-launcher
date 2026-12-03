@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Dock editor (ADR 0051): arranging the Dock in its place at the foot of the screen. -->
+<resources>
+    <!-- The strip's chip that opens the Add button sheet. -->
+    <string name="dock_editor_add_chip">Button</string>
+    <string name="dock_editor_add_label">Add a button</string>
+    <!-- A screen reader's name for the grid chip: cells across by rows showing. -->
+    <string name="dock_editor_grid_label">Grid, %1$d cells across by %2$d rows</string>
+    <string name="dock_editor_help_label">Dock editor help</string>
+
+    <!-- The context row with nothing selected: which Dock layout is arranged. -->
+    <string name="dock_editor_home">Home</string>
+    <string name="dock_editor_terminal">Terminal</string>
+    <string name="dock_editor_linux_apps">Linux apps</string>
+    <string name="dock_editor_linked">Linked</string>
+    <string name="dock_editor_link">Link</string>
+    <string name="dock_editor_linked_label">Linux apps follows Terminal. Tap to give it its own buttons.</string>
+    <string name="dock_editor_unlinked_label">Make Linux apps follow Terminal again</string>
+    <string name="dock_editor_show_typing">Show the Dock while typing</string>
+    <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
+
+    <!-- The context row with something selected. -->
+    <plurals name="dock_editor_cells">
+        <item quantity="one">%d cell</item>
+        <item quantity="other">%d cells</item>
+    </plurals>
+    <plurals name="dock_editor_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="dock_editor_row">Row</string>
+    <string name="dock_editor_group">Group in pill</string>
+    <string name="dock_editor_ungroup">Ungroup</string>
+    <string name="dock_editor_settings">Settings</string>
+    <string name="dock_editor_remove">Remove</string>
+
+    <!-- The page line under the rows. -->
+    <string name="dock_editor_page">Page %1$d of %2$d</string>
+    <string name="dock_editor_add_page">+ Add page</string>
+    <string name="dock_editor_go_to_page">Go to page %1$d</string>
+
+    <!-- The Button card. -->
+    <string name="dock_editor_card_button">Button</string>
+    <string name="dock_editor_tap">Tap</string>
+    <string name="dock_editor_swipe_up">Swipe up</string>
+    <string name="dock_editor_label">Label</string>
+    <string name="dock_editor_nothing">Nothing</string>
+    <string name="dock_editor_clear">Clear</string>
+    <!-- What a button does, as the Button card shows it: the kind, then what. -->
+    <string name="dock_editor_act">%1$s · %2$s</string>
+    <string name="dock_editor_act_key">Key</string>
+    <string name="dock_editor_act_keys">Keys</string>
+    <string name="dock_editor_act_modifier">Modifier</string>
+    <string name="dock_editor_act_text">Text</string>
+    <string name="dock_editor_act_action">Action</string>
+    <string name="dock_editor_act_app">App</string>
+    <string name="dock_editor_act_field">Text field</string>
+
+    <!-- The Row card. -->
+    <string name="dock_editor_card_row">Row</string>
+    <string name="dock_editor_shows">Shows</string>
+    <string name="dock_editor_show_always">Always</string>
+    <string name="dock_editor_show_keyboard_down">Keyboard down</string>
+    <string name="dock_editor_show_while_typing">Typing</string>
+    <string name="dock_editor_every_page">On every page</string>
+    <string name="dock_editor_off">Off</string>
+    <string name="dock_editor_on">On</string>
+
+    <!-- The Grid card. -->
+    <string name="dock_editor_card_grid">Grid</string>
+    <string name="dock_editor_cells_across">Cells across</string>
+    <string name="dock_editor_rows">Rows</string>
+    <string name="dock_editor_row_height">Row height</string>
+    <string name="dock_editor_dp">%1$d dp</string>
+    <string name="dock_editor_less">Less</string>
+    <string name="dock_editor_more">More</string>
+    <string name="dock_editor_reset">Reset this layout</string>
+    <string name="dock_editor_copy">Copy as terl.conf</string>
+
+    <!-- The Add button sheet. -->
+    <string name="dock_editor_sheet_title">Add button</string>
+    <string name="dock_editor_sheet_tap_title">What a tap does</string>
+    <string name="dock_editor_sheet_up_title">What a swipe up does</string>
+    <string name="dock_editor_close">Close</string>
+    <string name="dock_editor_search">Search keys, actions and apps</string>
+    <string name="dock_editor_sheet_line">Tap one to drop it in the first free cell.</string>
+    <string name="dock_editor_group_keys">Keys</string>
+    <string name="dock_editor_group_text">Text</string>
+    <string name="dock_editor_group_actions">Actions</string>
+    <string name="dock_editor_group_apps">Apps and blocks</string>
+    <string name="dock_editor_new_text">New text…</string>
+    <string name="dock_editor_combination">Combination…</string>
+    <string name="dock_editor_app">App…</string>
+    <string name="dock_editor_paste">Paste</string>
+    <string name="dock_editor_scroll">Scroll</string>
+    <string name="dock_editor_block_apps">Pinned apps</string>
+    <string name="dock_editor_block_az">A–Z</string>
+    <string name="dock_editor_block_place">Place</string>
+    <string name="dock_editor_block_marks">Marks</string>
+    <string name="dock_editor_block_readings">Readings</string>
+    <string name="dock_editor_block_search">Search field</string>
+
+    <!-- The New text and Combination cards. -->
+    <string name="dock_editor_card_text">New text</string>
+    <string name="dock_editor_text">Text</string>
+    <string name="dock_editor_ends_enter">Ends with Enter</string>
+    <string name="dock_editor_card_combination">Combination</string>
+    <string name="dock_editor_keys">Keys</string>
+    <string name="dock_editor_keys_hint">ctrl+c, or ctrl+b d</string>
+    <string name="dock_editor_add">Add</string>
+    <string name="dock_editor_card_app">App</string>
+
+    <!-- Help and the two questions. -->
+    <string name="dock_editor_card_help">Arranging the Dock</string>
+    <string name="dock_editor_help_text">Tap a button to pick it; tap another to pick both. Drag a picked button to move it, or its side handles to widen it. Drag a row by the handle at its left.</string>
+    <string name="dock_editor_reset_ask">Reset this layout?</string>
+    <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
+    <string name="dock_editor_reset_do">Reset</string>
+    <string name="dock_editor_link_ask">Link Linux apps to Terminal?</string>
+    <string name="dock_editor_link_text">Linux apps drops its own buttons and shows Terminal\'s.</string>
+    <string name="dock_editor_link_do">Link</string>
+    <string name="dock_editor_cancel">Cancel</string>
+
+    <!-- The editor's notices. -->
+    <string name="dock_editor_copied">Copied as terl.conf lines.</string>
+    <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>
+    <string name="dock_editor_no_turning_row">Every row here stays on every page.</string>
+</resources>
