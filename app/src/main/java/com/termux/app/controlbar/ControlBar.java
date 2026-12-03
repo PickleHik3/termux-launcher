@@ -1188,6 +1188,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.buttonRowsDp(typing);
     }
 
+    /**
+     * The layout in front's whole thickness while {@code typing} when it is placed on its grid or
+     * empty, dp (0: no Dock); NaN when it keeps the fixed rows ({@link DockButtonRows#layoutDp}).
+     */
+    public float layoutDp(boolean typing) {
+        return mView.layoutDp(typing);
+    }
+
     /** Ctrl, Alt, Shift and Fn's shared state, which armed and locked modifier buttons show. */
     public void setModifiers(@Nullable ExtraKeyModifiers modifiers) {
         if (mModifiers == modifiers) return;
@@ -1360,7 +1368,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
             : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
-                mView.buttonRowsDp(mView.typing()))
+                mView.buttonRowsDp(mView.typing()), mView.layoutDp(mView.typing()))
                 * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
