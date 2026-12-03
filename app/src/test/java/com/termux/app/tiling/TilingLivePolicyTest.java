@@ -19,6 +19,15 @@ public class TilingLivePolicyTest {
     }
 
     @Test
+    public void theAddTerminalButtonIsOnlyOnAnEmptyWorkspaceOne() {
+        assertTrue(TilingLivePolicy.showsNewTerminal(1, true));
+        assertFalse(TilingLivePolicy.showsNewTerminal(1, false));
+        assertFalse(TilingLivePolicy.showsNewTerminal(2, true));
+        assertFalse(TilingLivePolicy.showsNewTerminal(5, true));
+        assertFalse("Home has none", TilingLivePolicy.showsNewTerminal(0, true));
+    }
+
+    @Test
     public void aPlaceStandsOneHeightPerLevelFromThePosition() {
         assertEquals(0f, TilingLivePolicy.offsetPx(1, 1f, 800), 0f);
         assertEquals(800f, TilingLivePolicy.offsetPx(1, 0f, 800), 0f);

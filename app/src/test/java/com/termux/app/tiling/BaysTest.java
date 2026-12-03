@@ -249,6 +249,95 @@ public class BaysTest {
         assertEquals(1, state.bays.size());
     }
 
+    // ---- where focus lands when a bay's last window goes ---------------------------------------------
+
+    private static Bays.State threeBays() {
+        return Bays.newBay(Bays.newBay(open(1), 2), 3);
+    }
+
+    @Test
+    public void theLastWindowOfABayLandsOnTheBayVisitedLast() {
+        Bays.State state = Bays.focus(threeBays(), 1);
+        // 1 is focused, 3 was in focus before it, then 2: not the neighbour 2 but 3.
+        assertEquals(3, Bays.landingAfterClose(state, 1));
+        state = Bays.focus(Bays.focus(state, 2), 1);
+        assertEquals(2, Bays.landingAfterClose(state, 1));
+    }
+
+    @Test
+    public void withNoTrailItLandsOnTheBayLeftElseRight() {
+        Bays.State saved = Bays.decode(Bays.encode(threeBays()));
+        assertEquals(2, Bays.landingAfterClose(saved, 3));
+        assertEquals(1, Bays.landingAfterClose(saved, 2));
+        assertEquals("first bay: right", 2, Bays.landingAfterClose(saved, 1));
+    }
+
+    @Test
+    public void theLandingBayGivesTheWindowFocusedLastInIt() {
+        Bays.State state = open(1, 2, 3);
+        state = Bays.newBay(state, 4);
+        state = Bays.focus(Bays.focus(state, 2), 3);
+        state = Bays.focus(state, 4);
+        assertEquals(3, Bays.landingAfterClose(state, 4));
+    }
+
+    @Test
+    public void aWindowSharingItsBayAndAWindowOutsideTheBaysHaveNoLanding() {
+        assertEquals(Bays.NONE, Bays.landingAfterClose(open(1, 2), 2));
+        assertEquals(Bays.NONE, Bays.landingAfterClose(threeBays(), 99));
+        assertEquals(Bays.NONE, Bays.landingAfterClose(open(1), 1));
+    }
+
+    @Test
+    public void theTrailSurvivesAWindowGoingFromABayThatStays() {
+        Bays.State state = Bays.focus(Bays.split(threeBays(), 3, 4, false, PHONE), 1);
+        state = Bays.remove(state, 3);
+        assertEquals("bay with 4 still stands in the trail", 4, Bays.landingAfterClose(state, 1));
+    }
+
+    @Test
+    public void aBayKeepsItsPlaceInTheTrailWhenItsMarkerWindowGoesThroughSync() {
+        // Bays: [1 2] [3] [4]; visit the first bay (2 last), then 4, then 3.
+        Bays.State state = open(1, 2);
+        state = Bays.newBay(state, 3);
+        state = Bays.newBay(state, 4);
+        state = Bays.focus(Bays.focus(state, 2), 3);
+        assertEquals(2, Bays.landingAfterClose(state, 3));
+        // Window 2, the first bay's marker, exits in the background; window 1 stays in that bay.
+        Bays.State synced = Bays.sync(tiles(1, 3, 4), state, 3, PHONE);
+        assertEquals("the bay visited last still is the bay left", 1, Bays.landingAfterClose(synced, 3));
+    }
+
+    @Test
+    public void tabMergeKeepsTheSurvivingBaysVisit() {
+        // Bays: [1 2] [3 4] [5]; visit 3, then 5.
+        Bays.State state = open(1, 2);
+        state = Bays.newBay(state, 3);
+        state = Bays.split(state, 3, 4, false, PHONE);
+        state = Bays.newBay(state, 5);
+        state = Bays.focus(Bays.focus(state, 3), 5);
+        assertEquals(3, Bays.landingAfterClose(state, 5));
+        // Window 3 joins 1's tab group: its leaf is in the first bay; window 4 stays in the second.
+        java.util.List<long[]> tiles = new java.util.ArrayList<>();
+        tiles.add(new long[] {1, 3});
+        tiles.add(new long[] {2});
+        tiles.add(new long[] {4});
+        tiles.add(new long[] {5});
+        Bays.State synced = Bays.sync(tiles, state, 5, PHONE);
+        assertEquals("the second bay, not the one the tab went to", 4, Bays.landingAfterClose(synced, 5));
+    }
+
+    @Test
+    public void theTrailMovesWithASwapAcrossBays() {
+        Bays.State state = threeBays();
+        state = Bays.focus(Bays.focus(state, 3), 1);
+        // The focused window 1 trades places with 2: it stands in the middle bay now.
+        state = Bays.swap(state, 1, 2);
+        assertEquals("the bay it left, visited just before", 2, Bays.landingAfterClose(state, 1));
+        assertEquals(1, state.bayOf(1));
+        assertEquals(0, state.bayOf(2));
+    }
+
     // ---- manual splits -------------------------------------------------------------------------------
 
     @Test
