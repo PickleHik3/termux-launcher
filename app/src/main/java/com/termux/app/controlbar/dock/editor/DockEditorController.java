@@ -93,7 +93,7 @@ public final class DockEditorController {
     public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
-    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS }
+    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
 
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
@@ -627,7 +627,7 @@ public final class DockEditorController {
         DockEdit.Result result = tryPlace(place.drop);
         holdCancel();
         if (!result.isOk()) {
-            notice(result.message() == null ? "That change is not allowed." : result.message());
+            if (result.message() == null) say(Say.NOT_ALLOWED); else notice(result.message());
             return false;
         }
         if (!step(result, result.spot())) return false;
@@ -719,7 +719,7 @@ public final class DockEditorController {
             DockItem at = itemAt(spot);
             DockButton current = at == null || at.isBlock() ? null : at.button();
             if (current == null || spot == null) {
-                notice("That button is gone.");
+                say(Say.BUTTON_GONE);
                 return false;
             }
             DockButton next = pick == Slot.TAP

@@ -348,6 +348,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         switch (what) {
             case COPIED: words = R.string.dock_editor_copied; break;
             case NO_EMPTY_ROW: words = R.string.dock_editor_no_empty_row; break;
+            case BUTTON_GONE: words = R.string.dock_editor_button_gone; break;
+            case NOT_ALLOWED: words = R.string.dock_editor_not_allowed; break;
             case NO_ROW_SHOWS: words = R.string.dock_editor_no_row_shows; break;
             case NO_ROW_FOR_PAGE:
             default: words = R.string.dock_editor_no_turning_row; break;
