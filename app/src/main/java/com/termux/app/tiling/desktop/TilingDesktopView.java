@@ -364,6 +364,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The levels the view may slide between: Home (or Workspace 1) to the last Workspace. */
     private int mFirstLevel;
     private int mLastLevel;
+    /** The last level the wallpaper drifts to ({@link #setLevelBounds}); the first when no window is open. */
+    private int mTravelLevel;
     private float mNavDownX;
     private float mNavDownY;
     @NonNull private final Runnable mLongPress = this::onNavigationLongPress;
@@ -395,6 +397,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mEdgePan = new NavigationEdgePan(NAVIGATION_EDGE_DP * mDensity, NAVIGATION_EDGE_DWELL_MS);
         mFirstLevel = hasHome ? 0 : 1;
         mLastLevel = 1;
+        mTravelLevel = mFirstLevel;
         setWillNotDraw(false);
         setClipChildren(true);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -844,13 +847,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Tells where the stack stands, for the wallpaper's drift: only when something changed. */
     private void placeStack() {
         if (mPosition == mToldPosition && mFirstLevel == mToldFirstLevel
-            && mLastLevel == mToldLastLevel) {
+            && mTravelLevel == mToldLastLevel) {
             return;
         }
         mToldPosition = mPosition;
         mToldFirstLevel = mFirstLevel;
-        mToldLastLevel = mLastLevel;
-        mListener.onStackMoved(mPosition, mFirstLevel, mLastLevel);
+        mToldLastLevel = mTravelLevel;
+        mListener.onStackMoved(mPosition, mFirstLevel, mTravelLevel);
     }
 
     /**
@@ -2087,9 +2090,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** The levels the view may slide between: {@code first} (Home 0, else 1) to {@code last}. */
-    void setLevelBounds(int first, int last) {
+    void setLevelBounds(int first, int last, int lastOccupied) {
         mFirstLevel = first;
         mLastLevel = Math.max(first, last);
+        // The wallpaper drifts to the last Workspace with windows: none, no travel.
+        mTravelLevel = Math.max(first, lastOccupied);
         placeStack();
     }
 

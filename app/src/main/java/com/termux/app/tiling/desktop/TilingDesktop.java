@@ -3323,7 +3323,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int count = mStack.workspaceCount();
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with windows: the empty one waiting at the end is out of reach.
-        mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount());
+        mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount(), mStack.lastOccupiedWorkspace());
         TilingWorkspace one = mStack.workspace(1);
         mView.setWorkspaceOneEmpty(one != null && one.isEmpty());
         // Live window residency: the places that hold views are the centre's ring with its band
