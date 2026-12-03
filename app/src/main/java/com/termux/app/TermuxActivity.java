@@ -3685,10 +3685,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Asks again for the extra-keys notice, after the current event: Home came to the front, or the reset card was settled. */
     private void retryExtraKeysMovedNotice() {
-        View content = findViewById(android.R.id.content);
-        if (content != null && mPreferences != null
+        View bar = mControlBar == null ? null : mControlBar.view();
+        if (bar != null && mPreferences != null
                 && com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) {
-            content.post(this::showExtraKeysMovedNoticeIfDue);
+            bar.post(this::showExtraKeysMovedNoticeIfDue);
         }
     }
 
