@@ -61,8 +61,47 @@ public final class DockButtonRows {
     @NonNull private final List<DockRow> mGridTyping = new ArrayList<>();
     @NonNull private final List<Float> mGridDownDp = new ArrayList<>();
     @NonNull private final List<Float> mGridTypingDp = new ArrayList<>();
+    /** Each grid row's index in {@code DockLayout.rows()}, beside {@link #mGridDown} and {@link #mGridTyping}. */
+    @NonNull private final List<Integer> mGridDownIndex = new ArrayList<>();
+    @NonNull private final List<Integer> mGridTypingIndex = new ArrayList<>();
+    /** Staged for the Dock editor ({@link #staged}): every shown row on the grid, empty ones too. */
+    private final boolean mStaged;
+
+    /**
+     * A layout staged for the Dock editor ({@code DockEditorStage}): placed on its grid in one
+     * keyboard state whichever the keyboard is in, every row that shows in that state laid out
+     * (an empty one too, so its cells can take a drop), an empty layout as an empty card.
+     */
+    private DockButtonRows(@Nullable DockLayout layout, boolean typing) {
+        mStaged = true;
+        mAboveDown = new ArrayList<>();
+        mBelowDown = new ArrayList<>();
+        mAboveTyping = mAboveDown;
+        mBelowTyping = mBelowDown;
+        mRowDp = layout == null ? DockLayout.DEFAULT_ROW_HEIGHT_DP : layout.rowHeightDp();
+        mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
+        mPagesDown = DockPages.pageCount(layout, typing);
+        mPagesTyping = mPagesDown;
+        mCaseDown = DockPlacement.Case.CHANGED;
+        mCaseTyping = DockPlacement.Case.CHANGED;
+        if (layout == null) return;
+        List<DockRow> rows = layout.rows();
+        for (int i = 0; i < rows.size(); i++) {
+            DockRow row = rows.get(i);
+            if (!row.shows(typing)) continue;
+            float dp = DockPlacement.rowDp(row, layout);
+            // One state for both: the keyboard is neither raised nor lowered for the editor.
+            mGridDown.add(row);
+            mGridDownDp.add(dp);
+            mGridDownIndex.add(i);
+            mGridTyping.add(row);
+            mGridTypingDp.add(dp);
+            mGridTypingIndex.add(i);
+        }
+    }
 
     private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
+        mStaged = false;
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
         mAboveTyping = new ArrayList<>();
@@ -74,8 +113,8 @@ public final class DockButtonRows {
         mCaseDown = DockPlacement.caseOf(layout, shipped, false);
         mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
         if (layout == null) return;
-        if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, mGridDown, mGridDownDp);
-        if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, mGridTyping, mGridTypingDp);
+        if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, mGridDown, mGridDownDp, mGridDownIndex);
+        if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, mGridTyping, mGridTypingDp, mGridTypingIndex);
         boolean fixedDown = mCaseDown == DockPlacement.Case.UNCHANGED;
         boolean fixedTyping = mCaseTyping == DockPlacement.Case.UNCHANGED;
         List<DockRow> rows = layout.rows();
@@ -104,11 +143,14 @@ public final class DockButtonRows {
     }
 
     private static void gridRows(@NonNull DockLayout layout, boolean typing, @NonNull List<DockRow> rows,
-                                 @NonNull List<Float> heights) {
-        for (DockRow row : layout.rows()) {
+                                 @NonNull List<Float> heights, @NonNull List<Integer> indexes) {
+        List<DockRow> all = layout.rows();
+        for (int i = 0; i < all.size(); i++) {
+            DockRow row = all.get(i);
             if (!row.shows(typing) || !DockPlacement.hasItems(row)) continue;
             rows.add(row);
             heights.add(DockPlacement.rowDp(row, layout));
+            indexes.add(i);
         }
     }
 
@@ -147,6 +189,26 @@ public final class DockButtonRows {
     /** The height of {@link #gridRows}' row {@code index}, dp. */
     public float gridRowDp(boolean typing, int index) {
         return (typing ? mGridTypingDp : mGridDownDp).get(index);
+    }
+
+    /** The index in {@code DockLayout.rows()} of {@link #gridRows}' row {@code index}. */
+    public int gridRowIndex(boolean typing, int index) {
+        return (typing ? mGridTypingIndex : mGridDownIndex).get(index);
+    }
+
+    /** Whether these are a layout staged for the Dock editor ({@link #staged(DockLayout, boolean)}). */
+    public boolean staged() {
+        return mStaged;
+    }
+
+    /**
+     * {@code layout} staged for the Dock editor in the keyboard state {@code typing}: always on its
+     * grid, whichever state the keyboard is in, every row shown in that state laid out (an empty
+     * one too), and no layout or no rows an empty card ({@code DockEditorStage}).
+     */
+    @NonNull
+    public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing) {
+        return new DockButtonRows(layout, typing);
     }
 
     /**
@@ -303,17 +365,18 @@ public final class DockButtonRows {
         // The rows each state draws, not the layout: the same layout over another derived one may
         // draw other rows.
         DockButtonRows that = (DockButtonRows) other;
-        return mRowDp == that.mRowDp && mCells == that.mCells && mPagesDown == that.mPagesDown && mPagesTyping == that.mPagesTyping && mAboveDown.equals(that.mAboveDown)
+        return mStaged == that.mStaged && mRowDp == that.mRowDp && mCells == that.mCells && mPagesDown == that.mPagesDown && mPagesTyping == that.mPagesTyping && mAboveDown.equals(that.mAboveDown)
             && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
             && mBelowTyping.equals(that.mBelowTyping) && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
             && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)
-            && mGridTypingDp.equals(that.mGridTypingDp);
+            && mGridTypingDp.equals(that.mGridTypingDp) && mGridDownIndex.equals(that.mGridDownIndex)
+            && mGridTypingIndex.equals(that.mGridTypingIndex);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells,
+        return Objects.hash(mStaged, mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells,
             mCaseDown, mCaseTyping, mGridDown, mGridTyping);
     }
 }

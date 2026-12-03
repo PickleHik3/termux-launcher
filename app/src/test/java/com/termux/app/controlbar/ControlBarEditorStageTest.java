@@ -1,0 +1,258 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.editor.DockEditorStage;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.desktop.TilingDesktop;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The live Dock as the Dock editor's stage (ADR 0051, {@link DockEditorStage}): it stands in the
+ * asked layout on its grid, takes no ordinary touch and no nodes while it does, answers where
+ * everything stands, and goes back to the front's layout on {@code clear()}.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarEditorStageTest {
+
+    private Activity activity;
+    private ControlBar bar;
+    private ControlBarView view;
+    private DockEditorStage stage;
+    private Place place = Place.home(0);
+    private final List<String> sent = new ArrayList<>();
+    private final List<String> heard = new ArrayList<>();
+    private DockLayouts shipped;
+
+    @Before public void setUp() {
+        ControlBar.resetDockPages();
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        view = (ControlBarView) bar.view();
+        bar.setHomeKeyTarget(() -> true);
+        bar.setDockSender(new ControlBar.DockSender() {
+            @Override public void sendKey(@NonNull ExtraKeyButton key) {
+                sent.add("key " + key.getKey());
+            }
+
+            @Override public void openApp(@NonNull String packageName, @Nullable String activity) {
+                sent.add("app " + packageName);
+            }
+        });
+        shipped = DockLayoutDefaults.shipped(true, false, false);
+        stage = bar.editorStage();
+    }
+
+    private void front(@NonNull Place front, @NonNull DockLayouts layouts) {
+        place = front;
+        bar.onFrontChanged();
+        bar.setDockLayouts(layouts, shipped);
+        lay();
+    }
+
+    private void lay() {
+        int height = view.morphBoundsPx();
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(Math.max(0, height), View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, Math.max(0, height));
+        ShadowLooper.idleMainLooper();
+    }
+
+    private long downTime;
+
+    private boolean touch(int action, float x, float y) {
+        long now = SystemClock.uptimeMillis();
+        if (action == MotionEvent.ACTION_DOWN) downTime = now;
+        MotionEvent event = MotionEvent.obtain(downTime, now, action, x, y + view.contentTopPx(), 0);
+        boolean taken = view.dispatchTouchEvent(event);
+        event.recycle();
+        return taken;
+    }
+
+    private static DockRow keys(String... names) {
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        return DockRow.of(DockRow.Show.ALWAYS, true, items);
+    }
+
+    /** Home's shipped rows with a key row between them: a changed Home layout, on its grid. */
+    private DockLayouts homeWithKeys() {
+        List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
+        rows.add(1, keys("esc", "tab"));
+        return DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+    }
+
+    @Test
+    public void homesLayoutStandsOnAWorkspacePageWithHomesOwnBlocks() {
+        front(Place.home(0), homeWithKeys());
+        RectF homeChip = new RectF(view.zoneBounds(ControlBarRows.Zone.PLACE));
+        front(Place.workspace(2), homeWithKeys());
+        assertEquals(DockLayoutKind.TERMINAL, bar.frontLayoutKind());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertTrue(view.staged());
+        assertTrue(view.buttonRows().staged());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        // Home's key row and Home's deck stand, though a Workspace is in front.
+        assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
+        assertTrue(view.gridShows(DockBlock.PINNED_APPS));
+        // Home's place chip where Home itself stands it, not the Workspace's capsule.
+        assertTrue(homeChip.width() > 0f);
+        assertEquals(homeChip, view.zoneBounds(ControlBarRows.Zone.PLACE));
+    }
+
+    @Test
+    public void anUnchangedLayoutIsOnTheGridWhileShownAndFixedAfterClear() {
+        front(Place.home(0), shipped);
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        stage.clear();
+        lay();
+        assertFalse(view.staged());
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertSame(DockButtonRows.NONE, view.buttonRows());
+        // Calling it again with nothing shown does nothing.
+        stage.clear();
+        assertFalse(view.staged());
+    }
+
+    @Test
+    public void noKeyIsSentAndNoToolRunsWhileShownAndAPressInFlightIsCancelled() {
+        front(Place.home(0), homeWithKeys());
+        RectF esc = new RectF(view.mButtonCells.get(0));
+        touch(MotionEvent.ACTION_DOWN, esc.centerX(), esc.centerY());
+        assertTrue(view.buttonPressActive());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        assertFalse(view.buttonPressActive());
+        touch(MotionEvent.ACTION_UP, esc.centerX(), esc.centerY());
+        lay();
+        // A fresh press on a key and on the Search tool: nothing acts.
+        RectF key = view.mButtonCells.get(0);
+        touch(MotionEvent.ACTION_DOWN, key.centerX(), key.centerY());
+        touch(MotionEvent.ACTION_UP, key.centerX(), key.centerY());
+        RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
+        touch(MotionEvent.ACTION_DOWN, search.centerX(), search.centerY());
+        touch(MotionEvent.ACTION_UP, search.centerX(), search.centerY());
+        ShadowLooper.idleMainLooper();
+        assertEquals(Collections.<String>emptyList(), sent);
+        assertEquals(Collections.<String>emptyList(), heard);
+        assertFalse(view.deckTakes());
+
+        // Back: the key acts again.
+        stage.clear();
+        lay();
+        key = view.mButtonCells.get(0);
+        touch(MotionEvent.ACTION_DOWN, key.centerX(), key.centerY());
+        touch(MotionEvent.ACTION_UP, key.centerX(), key.centerY());
+        assertEquals(Collections.singletonList("key ESC"), sent);
+    }
+
+    @Test
+    public void theBarHasNoNodesOfItsOwnWhileShown() {
+        front(Place.home(0), homeWithKeys());
+        int before = view.getImportantForAccessibility();
+        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
+        assertTrue(provider.createAccessibilityNodeInfo(View.NO_ID).getChildCount() > 0);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, view.getImportantForAccessibility());
+        AccessibilityNodeInfo root = provider.createAccessibilityNodeInfo(View.NO_ID);
+        assertEquals(0, root.getChildCount());
+        stage.clear();
+        lay();
+        assertEquals(before, view.getImportantForAccessibility());
+        assertTrue(provider.createAccessibilityNodeInfo(View.NO_ID).getChildCount() > 0);
+    }
+
+    @Test
+    public void detachingClearsThePreview() {
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(view);
+        front(Place.home(0), shipped);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        assertTrue(view.staged());
+        root.removeView(view);
+        assertFalse(view.staged());
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+    }
+
+    private final class FakeDesktop implements ControlBar.Desktop {
+        @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
+        @NonNull @Override public Place front() { return place; }
+        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
+        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
+        @Override public long frontFocusedWindowId() { return -1; }
+        @Override public boolean focusWindow(long windowId) { return true; }
+        @Override public void split() { }
+        @Override public void newTerminal() { heard.add("new terminal"); }
+        @Override public boolean toggleFrontKeyboard() { return false; }
+        @Override public boolean toggleFrontMouseMode() { return false; }
+        @Override public boolean frontFullScreen() { return false; }
+        @Override public boolean setFrontFullScreen(boolean value) { return false; }
+    }
+
+    private final class FakeHost implements ControlBar.Host {
+        @Override public int homePageCount() { return 1; }
+        @Override public int homePageInFront() { return 0; }
+        @Override public void showHomePage(int page) { }
+        @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return Collections.emptyList(); }
+        @Override public void openPinnedApp(int index) { }
+        @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
+        @Override public void openSearch() { heard.add("search"); }
+        @Override public void openDrawer() { heard.add("drawer"); }
+        @Override public void openOverview() { heard.add("overview"); }
+        @Override public boolean drawerToolShown() { return false; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public int ink() { return 0xFFFFFFFF; }
+        @Override public int accent() { return 0xFF00FF00; }
+    }
+}

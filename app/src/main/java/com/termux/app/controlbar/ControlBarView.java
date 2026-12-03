@@ -1302,6 +1302,69 @@ public final class ControlBarView extends View {
         return mTyping;
     }
 
+    // ---- the Dock editor's stage (ADR 0051, DockEditorStage) -------------------------------------
+
+    /** The Dock stands in a layout for the Dock editor: no ordinary touch, no nodes of its own. */
+    private boolean mStaged;
+    /** The place whose blocks the staged layout draws when it is not the front's; null for the front's. */
+    @Nullable private ControlBarRows mStageRows;
+    /** The bar's accessibility importance before it was staged, given back after. */
+    private int mStageA11y = IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+
+    /**
+     * Stands the Dock in for the Dock editor, or back ({@code staged} false): every gesture in
+     * flight ends with nothing run, ordinary touch and the bar's own nodes go until it is back.
+     * {@code rows} is the place whose blocks the staged layout draws (Home's for Home's layout on
+     * a Workspace page, a Workspace's for a Terminal layout on Home); null draws the front's.
+     * The rows themselves come through {@link #setButtonRows}.
+     */
+    void setStaged(boolean staged, @Nullable ControlBarRows rows) {
+        ControlBarRows stageRows = staged ? rows : null;
+        if (staged == mStaged && java.util.Objects.equals(stageRows, mStageRows)) return;
+        boolean changed = staged != mStaged;
+        mStageRows = stageRows;
+        if (changed) {
+            cancelGestures();
+            stopTurn();
+            mStaged = staged;
+            if (staged) {
+                mStageA11y = getImportantForAccessibility();
+                setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            } else {
+                setImportantForAccessibility(mStageA11y);
+            }
+        }
+        place();
+        invalidate();
+    }
+
+    /** Whether the Dock stands in a layout for the Dock editor. */
+    boolean staged() {
+        return mStaged;
+    }
+
+    /** Who hears that {@link #stageGeometry} changed; null for none. */
+    @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
+
+    void setStageListener(@Nullable com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener) {
+        mStageListener = listener;
+    }
+
+    /** Where the staged layout stands, in the window root's coordinates. */
+    @NonNull
+    com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometry() {
+        return com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+    }
+
+    /**
+     * The rows whose blocks are placed and drawn: the staged place's while the editor stages a
+     * layout on the grid, else the front's. A rail keeps today's rail and the front's rows.
+     */
+    @Nullable
+    private ControlBarRows placedRows() {
+        return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
+    }
+
     /** What the button rows shown add to the room, dp ({@link #placedTyping}). */
     private float shownButtonRowsDp() {
         return buttonRowsDp(placedTyping());
@@ -1344,7 +1407,9 @@ public final class ControlBarView extends View {
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             // The A–Z row is the letters' own view at the card's bottom: its height stays there.
-            if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            // Staged for the editor it stands in its order, its band empty (the letters are the
+            // activity's view, not the bar's).
+            if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
             int placed = mButtonItems.size();
             placeRow(row, left, right, y, bottom, gap);
@@ -2795,7 +2860,7 @@ public final class ControlBarView extends View {
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
         mTopRowTopPx = 0f;
-        ControlBarRows rows = mRows;
+        ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
         // A layout the user changed stands on its grid; an empty one places nothing (no room).
         DockPlacement.Case placement = placement();
@@ -3560,7 +3625,7 @@ public final class ControlBarView extends View {
 
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
     private void drawContent(@NonNull Canvas canvas) {
-        ControlBarRows rows = mRows;
+        ControlBarRows rows = placedRows();
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
@@ -3688,6 +3753,8 @@ public final class ControlBarView extends View {
     /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one.
+        if (mStaged) return true;
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);
         event.offsetLocation(0f, -top);
@@ -4499,7 +4566,8 @@ public final class ControlBarView extends View {
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
     boolean deckTakes() {
-        return mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
+        return !mStaged && mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0
+            && isShown();
     }
 
     /**
@@ -5145,6 +5213,7 @@ public final class ControlBarView extends View {
 
     @Override
     protected boolean dispatchHoverEvent(@NonNull MotionEvent event) {
+        if (mStaged) return super.dispatchHoverEvent(event);
         return mAccess.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
     }
 
@@ -5553,11 +5622,14 @@ public final class ControlBarView extends View {
 
         @Override
         protected int getVirtualViewAt(float x, float y) {
+            if (mStaged) return INVALID_ID;
             return virtualViewAt(x, y - contentTopPx());
         }
 
         @Override
         protected void getVisibleVirtualViews(List<Integer> ids) {
+            // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
+            if (mStaged) return;
             // Home's top row folded away over the keyboard has no nodes.
             boolean topRow = topRowLive();
             if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);

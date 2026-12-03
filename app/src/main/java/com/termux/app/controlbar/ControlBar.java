@@ -19,9 +19,11 @@ import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -891,6 +893,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public boolean azRowAsked() {
         if (mAzRow == null || !homeInFront()) return false;
+        // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
+        if (mStageKind != null) return false;
         // The A–Z setting asks for the fixed rows' letters only; a layout on its grid carries them
         // exactly where it shows its A–Z row, whatever the setting says; an empty one none.
         if (!azFollowsGrid()) return mAzRowWanted;
@@ -903,6 +907,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * the bar and stands the setting's own bars aside ({@link #setAzOwnerListener}).
      */
     public boolean azFollowsGrid() {
+        // A preview for the Dock editor does not move the letters' owner: Home's arrangement stays.
+        if (mStageKind != null) return mAzFollowsGridSeen;
         return homeInFront() && mView.placement() != DockPlacement.Case.UNCHANGED;
     }
 
@@ -1253,6 +1259,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
+        if (mStageKind != null) {
+            syncStage();
+            return;
+        }
         DockLayouts layouts = mDockLayouts;
         DockLayouts shippedLayouts = mShippedLayouts;
         DockLayout layout = null;
@@ -1274,6 +1284,123 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             syncAzRow();
         }
         mView.setDockPage(page);
+    }
+
+    // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
+
+    /** The layout kind the Dock editor stages, or null while nothing is staged. */
+    @Nullable private DockLayoutKind mStageKind;
+    /** The keyboard state and the page the editor stages it in. */
+    private boolean mStageTyping;
+    private int mStagePage;
+    @Nullable private EditorStage mEditorStage;
+
+    /**
+     * The Dock as the Dock editor uses it ({@link DockEditorStage}): it stands in the layout being
+     * arranged, from the store, and answers where everything stands.
+     */
+    @NonNull
+    public DockEditorStage editorStage() {
+        if (mEditorStage == null) mEditorStage = new EditorStage();
+        return mEditorStage;
+    }
+
+    /** The layout kind of the window in front ({@link DockButtonRows#kindOf}). */
+    @NonNull
+    public DockLayoutKind frontLayoutKind() {
+        return mDockKind;
+    }
+
+    /**
+     * Stands {@code kind}'s layout on the grid in the keyboard state {@code typing} with
+     * {@code page} in front, clamped to its pages; the kept page of the kind is left as it is.
+     */
+    private void showStage(@NonNull DockLayoutKind kind, boolean typing, int page) {
+        mStageKind = kind;
+        mStageTyping = typing;
+        mStagePage = page;
+        syncStage();
+        // On the grid the letters are not the bar's: the joined row goes while staged.
+        syncAzRow();
+    }
+
+    /** Back to the layout of the window in front, its page, touch and nodes; nothing when not staged. */
+    private void clearStage() {
+        if (mStageKind == null) return;
+        mStageKind = null;
+        mView.setStaged(false, null);
+        syncButtonRows();
+        syncAzRow();
+    }
+
+    /** The staged layout to the view, read from the store again (each editor step saves through it). */
+    private void syncStage() {
+        DockLayoutKind kind = mStageKind;
+        if (kind == null) return;
+        DockButtonRows rows = DockButtonRows.staged(dockLayout(kind), mStageTyping);
+        mView.setStaged(true, stageRows(kind));
+        mView.setButtonRows(rows);
+        mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
+    }
+
+    /**
+     * The place whose blocks {@code kind}'s layout draws when that place is not in front: Home's
+     * own rows (its chip, its pages' marks) for Home's layout on a Workspace page; for a Terminal
+     * or Linux apps layout on Home, the first Workspace the desktop lists (else Workspace 1) with
+     * no windows, so its capsule lists the real Workspaces and no pips. Null: the front's own.
+     */
+    @Nullable
+    private ControlBarRows stageRows(@NonNull DockLayoutKind kind) {
+        boolean home = kind == DockLayoutKind.HOME;
+        if (mRows == null || mRows.home == home) return null;
+        ControlBarFront front;
+        if (home) {
+            front = homeFront();
+        } else {
+            List<ControlBarFront.Workspace> workspaces = mDesktop.workspaces();
+            int number = workspaces.isEmpty() ? 1 : workspaces.get(0).number;
+            front = ControlBarFront.workspace(number, null, Collections.<ControlBarFront.Window>emptyList(), -1L)
+                .withWorkspaces(workspaces);
+        }
+        return ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
+    }
+
+    /** The bar as {@link DockEditorStage}: every call on the main thread, as the editor makes them. */
+    private final class EditorStage implements DockEditorStage, View.OnAttachStateChangeListener {
+
+        EditorStage() {
+            // A way out that cannot hang: the preview ends with the bar's view.
+            mView.addOnAttachStateChangeListener(this);
+        }
+
+        @Override
+        public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
+            showStage(kind, typing, page);
+        }
+
+        @Override
+        public void clear() {
+            clearStage();
+        }
+
+        @NonNull
+        @Override
+        public Geometry geometry() {
+            return mView.stageGeometry();
+        }
+
+        @Override
+        public void setListener(@Nullable Listener listener) {
+            mView.setStageListener(listener);
+        }
+
+        @Override
+        public void onViewAttachedToWindow(@NonNull View view) { }
+
+        @Override
+        public void onViewDetachedFromWindow(@NonNull View view) {
+            clearStage();
+        }
     }
 
     // ---- the Dock's pages (ADR 0051) -------------------------------------------------------------
@@ -1795,12 +1922,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarFront front() {
         Place place = mDesktop.front();
-        if (place.isHome()) {
-            AiPage aiPage = mAiPage;
-            boolean ai = aiPage != null && aiPage.on();
-            return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai,
-                ai && aiPage.front());
-        }
+        if (place.isHome()) return homeFront();
         List<ControlBarFront.Window> windows = new ArrayList<>();
         for (TilingWindow window : mDesktop.frontWindows()) {
             windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised(),
@@ -1810,6 +1932,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
             windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays())
             .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs());
+    }
+
+    /** Home as it stands, in front or not: its pages and the page in front. */
+    @NonNull
+    private ControlBarFront homeFront() {
+        AiPage aiPage = mAiPage;
+        boolean ai = aiPage != null && aiPage.on();
+        return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai, ai && aiPage.front());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------
