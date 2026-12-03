@@ -1646,6 +1646,28 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         warmUp();
     }
 
+    /** The nearest view holding both {@code a} and {@code b} (or one of them), else null. */
+    @Nullable
+    private static View commonRoot(@Nullable View a, @Nullable View b) {
+        if (a == null || b == null) return a != null ? a : b;
+        for (View up = b; up != null; ) {
+            for (View other = a; other != null; ) {
+                if (other == up) return up;
+                other = other.getParent() instanceof View ? (View) other.getParent() : null;
+            }
+            up = up.getParent() instanceof View ? (View) up.getParent() : null;
+        }
+        return a;
+    }
+
+    /** Lays {@code view} out at its own bounds, only when a layout was requested and it has a size. */
+    private static void layOutIfRequested(@Nullable View view) {
+        if (view == null || !view.isLayoutRequested() || view.getWidth() <= 0 || view.getHeight() <= 0) return;
+        view.measure(View.MeasureSpec.makeMeasureSpec(view.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(view.getHeight(), View.MeasureSpec.EXACTLY));
+        view.layout(view.getLeft(), view.getTop(), view.getRight(), view.getBottom());
+    }
+
     /**
      * Everything the transition reads, sampled once per gesture.
      *
@@ -1657,14 +1679,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
-        // The landing asked for a layout it has not had: lay the host out as it stands, so the
-        // bounds read below are the landing's, not the moving stack's.
-        if (host != null && host.isLayoutRequested() && host.getWidth() > 0 && host.getHeight() > 0) {
-            host.measure(View.MeasureSpec.makeMeasureSpec(host.getWidth(), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(host.getHeight(), View.MeasureSpec.EXACTLY));
-            host.layout(host.getLeft(), host.getTop(), host.getRight(), host.getBottom());
-        }
         View dock = seedView(seed);
+        // The landing asked for a layout it has not had: lay out the root the host and the dock
+        // share (they sit in different layers), so the bounds read below are the landing's, not
+        // the moving stack's.
+        layOutIfRequested(commonRoot(host, dock));
         if (host == null || dock == null || host.getWidth() <= 0 || host.getHeight() <= 0
             || dock.getWidth() <= 0 || dock.getHeight() <= 0) return false;
 

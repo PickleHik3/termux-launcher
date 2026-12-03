@@ -81,4 +81,21 @@ public class KeyboardHandleTouchVelocityTest {
         touch.onTouchEvent(view, MotionEvent.obtain(0L, 4040L, MotionEvent.ACTION_UP, 100f, 500f, 0));
         assertEquals(KeyboardHandle.Swipe.UP, got[0]);
     }
+
+    /** A finger that goes sideways past the slop and comes back is neither a swipe nor a tap. */
+    @Test
+    public void aSidewaysExcursionThatReturnsToTheStartIsNoTap() {
+        Context context = ApplicationProvider.getApplicationContext();
+        final int[] calls = {0};
+        KeyboardHandleTouch touch = new KeyboardHandleTouch(context, new KeyboardHandle.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { calls[0]++; }
+        }, new KeyboardHandleDrawable(context), false);
+        View view = new View(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 20L, MotionEvent.ACTION_MOVE,
+            100f + 80f * density, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_UP, 100f, 500f, 0));
+        assertEquals(0, calls[0]);
+    }
 }

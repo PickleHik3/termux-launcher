@@ -70,4 +70,20 @@ public class StackDrawnGlassTopTest {
         assertEquals("hidden: the dressed gap", 7, StackDrawnTop.glassLeftPx(glass, stack, 7));
         assertEquals(7, StackDrawnTop.glassLeftPx(null, stack, 7));
     }
+
+    @Test
+    public void aGlassWhoseParentIsHiddenGivesTheCurrentDressedSide() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        LinearLayout stack = new LinearLayout(activity);
+        FrameLayout container = new FrameLayout(activity);
+        FrameLayout glass = new FrameLayout(activity);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(300, 100);
+        params.leftMargin = 20;
+        container.addView(glass, params);
+        stack.addView(container, new LinearLayout.LayoutParams(400, 100));
+        layout(stack, 400, 100);
+        assertEquals(20, StackDrawnTop.glassLeftPx(glass, stack, 7));
+        container.setVisibility(View.GONE);
+        assertEquals("the gap changed while hidden", 11, StackDrawnTop.glassLeftPx(glass, stack, 11));
+    }
 }

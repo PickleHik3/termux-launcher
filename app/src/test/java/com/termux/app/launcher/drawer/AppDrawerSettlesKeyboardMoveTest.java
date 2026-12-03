@@ -30,6 +30,7 @@ public class AppDrawerSettlesKeyboardMoveTest {
 
     private FrameLayout root;
     private View dock;
+    private FrameLayout drawerHost;
     private FakeAppDrawerHost host;
     private AppDrawerController controller;
 
@@ -37,14 +38,19 @@ public class AppDrawerSettlesKeyboardMoveTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         root = new FrameLayout(activity);
         activity.setContentView(root);
+        // As in production: the drawer host and the accessory stack are sibling subtrees.
+        drawerHost = new FrameLayout(activity);
+        root.addView(drawerHost, new FrameLayout.LayoutParams(400, 800));
+        FrameLayout stack = new FrameLayout(activity);
+        root.addView(stack, new FrameLayout.LayoutParams(400, 800));
         dock = new View(activity);
         dock.setId(R.id.accessory_surface_host);
-        root.addView(dock, new FrameLayout.LayoutParams(400, 120));
+        stack.addView(dock, new FrameLayout.LayoutParams(400, 120));
         layOut();
         host = new FakeAppDrawerHost(activity, null);
         host.viewRoot = root;
         controller = new AppDrawerController(host);
-        ReflectionHelpers.setField(controller, "mHostLayout", root);
+        ReflectionHelpers.setField(controller, "mHostLayout", drawerHost);
     }
 
     private void layOut() {
@@ -80,7 +86,7 @@ public class AppDrawerSettlesKeyboardMoveTest {
         host.onSettleKeyboard = () -> dock.setLayoutParams(new FrameLayout.LayoutParams(0, 0));
 
         assertFalse(capture());
-        assertEquals(0, dock.getWidth());
+        assertEquals("read before the next traversal", 0, dock.getWidth());
     }
 
     @Test public void everyCaptureLandsTheKeyboardFirstEvenOneRefused() {

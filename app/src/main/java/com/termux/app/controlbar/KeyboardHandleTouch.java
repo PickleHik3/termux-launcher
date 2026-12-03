@@ -29,6 +29,8 @@ public final class KeyboardHandleTouch {
     /** Whether this touch asked to drag the keyboard yet, and whether it is dragging it. */
     private boolean mDragAsked;
     private boolean mDragging;
+    /** Whether the finger went past the slop sideways at any point: no tap, no swipe. */
+    private boolean mAside;
     @Nullable private VelocityTracker mVelocity;
 
     public KeyboardHandleTouch(@NonNull Context context, @NonNull KeyboardHandle.Listener listener,
@@ -57,6 +59,7 @@ public final class KeyboardHandleTouch {
                 mTracking = true;
                 mDragAsked = false;
                 mDragging = false;
+                mAside = false;
                 if (mVelocity == null) mVelocity = VelocityTracker.obtain();
                 else mVelocity.clear();
                 addScreenMovement(mVelocity, ev);
@@ -67,6 +70,7 @@ public final class KeyboardHandleTouch {
                 if (!mTracking) return false;
                 if (mVelocity != null) addScreenMovement(mVelocity, ev);
                 float dy = ev.getRawY() - mDownY;
+                if (Math.abs(ev.getRawX() - mDownX) > mTouchSlop) mAside = true;
                 if (!mDragAsked && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
                     mDragging = mListener.onDragBegin(dy < 0f) > 0;
@@ -94,7 +98,7 @@ public final class KeyboardHandleTouch {
                 // whether or not a move came before it.
                 boolean moved = mDragAsked || Math.abs(dy) > mTouchSlop;
                 // A sideways drag past the slop is neither a tap nor a swipe.
-                boolean aside = !mDragAsked && Math.abs(ev.getRawX() - mDownX) > mTouchSlop;
+                boolean aside = !mDragAsked && (mAside || Math.abs(ev.getRawX() - mDownX) > mTouchSlop);
                 KeyboardHandle.Swipe swipe = aside ? KeyboardHandle.Swipe.NONE : moved ? KeyboardHandle.release(dy, vy, mDensity)
                     : KeyboardHandle.tap(mPeek);
                 if (swipe != KeyboardHandle.Swipe.NONE) {

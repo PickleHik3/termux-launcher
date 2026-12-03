@@ -90,11 +90,12 @@ public final class StackDrawnTop {
      * size yet, or is not inside the stack.
      */
     public static int glassLeftPx(@Nullable View glass, @Nullable View stack, int dressedPx) {
-        if (stack == null || glass == null || glass.getVisibility() != View.VISIBLE
-            || glass.getWidth() <= 0) return dressedPx;
+        if (stack == null || glass == null || glass.getWidth() <= 0) return dressedPx;
         int left = 0;
         View view = glass;
         while (view != null && view != stack) {
+            // A hidden ancestor leaves the glass VISIBLE with the bounds of its last layout.
+            if (view.getVisibility() != View.VISIBLE) return dressedPx;
             left += view.getLeft();
             android.view.ViewParent parent = view.getParent();
             view = parent instanceof View ? (View) parent : null;
