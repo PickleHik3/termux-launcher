@@ -3460,6 +3460,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         reopenAppearanceAfterRelaunch();
+        reopenFramedVideoAfterRelaunch();
         View nudgeContent = findViewById(android.R.id.content);
         if (nudgeContent != null && com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))
             nudgeContent.post(this::showGlassResetNudgeIfDue);
@@ -12859,6 +12860,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void saveAppearanceRelaunch(@NonNull Bundle out) {
         mAppearanceHandover.save(mAppearance.carry(), mAppearanceFromSettings, out);
+    }
+
+    /**
+     * A framed video's answer that came in with no picker, and the activity rebuilt before the
+     * picker it opened was built, is carried here: the picker opens again on Video once, and
+     * takes it as it is built.
+     */
+    private void reopenFramedVideoAfterRelaunch() {
+        if (!com.termux.app.chrome.wallpaper.VideoFramingTrip.reopenOnRestore(
+                mVideoFramingTrip.hasWaiting(), mAppearanceHandover.pending() != null,
+                mEditModePicker.isShown() || mAppearance.isOpen())) return;
+        View root = findViewById(R.id.activity_termux_root_view);
+        Runnable open = () -> {
+            if (isFinishing() || isDestroyed() || !mVideoFramingTrip.hasWaiting()) return;
+            reopenPickerForFramedVideo();
+        };
+        if (root != null) root.post(open);
+        else open.run();
     }
 
     /**
@@ -23128,7 +23147,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Logger.logStackTraceWithMessage(LOG_TAG, "Opening the video framing step failed", e);
             return false;
         }
-        mVideoFramingTrip.launched(video);
+        mVideoFramingTrip.launched(video, mEditMode.isOpen());
         return true;
     }
 
@@ -23154,12 +23173,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // which takes the answer.
                 if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) return;
                 // Posted by the opener: results arrive while the activity is still coming back.
-                resumeWallpaper(null);
+                reopenPickerForFramedVideo();
                 return;
             default:
                 discardPendingVideoFraming();
         }
     }
+
+    /** Opens the picker for a waiting framed video, through the door the step was entered by. */
+    private void reopenPickerForFramedVideo() {
+        mWallpaperDoorFromEditMode = mVideoFramingTrip.waitingFromEditMode();
+        resumeWallpaper(null);
+    }
+
+    /** The next Terl picker opens over edit mode's Wallpaper card though edit mode is closed now. */
+    private boolean mWallpaperDoorFromEditMode;
 
     /** Hands a framing answer still waiting to {@code host}, the picker up or just built. */
     private void takeWaitingFramedVideo(@Nullable com.termux.app.chrome.wallpaper.WallpaperLiveHost host) {
@@ -27700,7 +27728,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !isTerlDesktopOn()) return;
-            if (com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, mEditMode.isOpen())
+            boolean overCard = mEditMode.isOpen() || mWallpaperDoorFromEditMode;
+            mWallpaperDoorFromEditMode = false;
+            if (com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, overCard)
                     == com.termux.app.editmode.EditModeWallpaperPicker.Stand.OVER_EDIT_MODE) {
                 mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
             }
