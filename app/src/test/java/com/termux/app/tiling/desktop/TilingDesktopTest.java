@@ -1393,12 +1393,12 @@ public class TilingDesktopTest {
     }
 
     /**
-     * A pill's close leaves the keyboard as it was (2026-12-01): closing a window beside the
-     * focused one keeps focus where it is, closing the focused one hands focus to its neighbour,
-     * and neither lets focus go (the activity's cue to put the keyboard down). Only the last
-     * window, leaving nothing to type in, lets it go.
+     * A pill's close leaves the keyboard as it was (2026-12-01; the keyboard model, 2026-12-03):
+     * closing a window beside the focused one keeps focus where it is, closing the focused one
+     * hands focus to its neighbour, and none lets focus go (the activity's cue to put the keyboard
+     * down). The last window's close is a close too, never focus let go.
      */
-    @Test public void aPillsCloseKeepsTheKeyboardUntilTheLastWindowGoes() {
+    @Test public void aPillsCloseKeepsTheKeyboardEvenWhenTheLastWindowGoes() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
@@ -1409,6 +1409,7 @@ public class TilingDesktopTest {
         TerminalPaneController.Window two = host.panes.hostedFloatFor(TilingHostedIds.hostedId(2));
         assertSame(two, host.panes.focusedHomeFloat());
         int released = paneHost.focusReleased;
+        int closed = paneHost.focusClosed;
         android.graphics.Rect anchor = new android.graphics.Rect();
 
         desktop.onWindowButton(3, TilingTabStrip.Button.CLOSE, anchor);
@@ -1430,8 +1431,60 @@ public class TilingDesktopTest {
         desktop.onWindowButton(1, TilingTabStrip.Button.CLOSE, anchor);
         idle();
         assertNull(desktop.stack().window(1));
-        assertEquals("the last window lets focus go: nothing is left to type in",
-            released + 1, paneHost.focusReleased);
+        assertEquals("the last window's close never lets focus go", released, paneHost.focusReleased);
+        assertEquals("it is heard as a close", closed + 1, paneHost.focusClosed);
+    }
+
+    /**
+     * The developer's case (2026-12-03): the focused shell closes and the window next is a Linux
+     * (Wayland) app. The float's focus has no shell heir, yet its leaving is a close, never focus
+     * let go, so the keyboard stays up and types into the app.
+     */
+    @Test public void closingTheFocusedShellWithALinuxWindowNextKeepsTheKeyboard() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long firefox = desktop.windowOfLinux(70);
+        assertTrue(desktop.focusWindow(1));
+        idle();
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        int released = paneHost.focusReleased;
+
+        desktop.onWindowButton(1, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+        idle();
+
+        assertNull(desktop.stack().window(1));
+        assertEquals(firefox, desktop.stack().focusedWindowId());
+        assertEquals("a close with a Linux window next never lets focus go", released, paneHost.focusReleased);
+    }
+
+    /**
+     * {@code exit} in the focused shell with a shell beside it (I-3): the pane goes before the
+     * desktop picks the neighbour, and that is a close, never focus let go; the neighbour takes
+     * the float's focus and the keyboard types there.
+     */
+    @Test public void exitInTheFocusedShellKeepsTheKeyboardForItsNeighbour() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.focusWindow(2));
+        idle();
+        TerminalPaneController.Window two = host.panes.hostedFloatFor(TilingHostedIds.hostedId(2));
+        assertSame(two, host.panes.focusedHomeFloat());
+        int released = paneHost.focusReleased;
+        int closed = paneHost.focusClosed;
+
+        host.panes.onSessionFinished(host.panes.windowActiveSession(two));
+        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        idle();
+
+        assertNull(desktop.stack().window(2));
+        assertEquals(1, desktop.stack().focusedWindowId());
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertEquals("exit never lets focus go", released, paneHost.focusReleased);
+        assertEquals("it is heard as a close", closed + 1, paneHost.focusClosed);
     }
 
     /**
@@ -4178,6 +4231,9 @@ public class TilingDesktopTest {
         /** Times the focused float let focus go: the activity puts the keyboard down on each. */
         int focusReleased;
         @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        /** Times the focused float closed (its window or its shell went): the keyboard stays. */
+        int focusClosed;
+        @Override public void onHomeFloatFocusClosed() { focusClosed++; }
         /** Times the focused float handed focus to another window: the keyboard stays. */
         int handedOver;
         @Override public void onHomeFloatFocusHandedOver() { handedOver++; }
