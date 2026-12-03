@@ -36,6 +36,9 @@ import java.util.List;
 
 public class DockEditorControllerTest {
 
+    private static final String REFUSED = "refused";
+    private static final String NOT_KEY = "\"%s\" is not a key.";
+
     /** The store: what the sink saved last. */
     private DockLayouts stored;
     private boolean refuseSaves;
@@ -59,12 +62,16 @@ public class DockEditorControllerTest {
             @NonNull @Override public DockLayouts layouts() { return start; }
             @NonNull @Override public DockLayouts shipped() { return shipped; }
             @NonNull @Override public DockEditSession.Sink sink() {
-                return layouts -> {
-                    if (refuseSaves) return false;
-                    stored = layouts;
-                    return true;
+                return new DockEditSession.Sink() {
+                    @Override public boolean save(@NonNull DockLayouts layouts) {
+                        if (refuseSaves) return false;
+                        stored = layouts;
+                        return true;
+                    }
+                    @NonNull @Override public DockLayouts live() { return stored; }
                 };
             }
+            @NonNull @Override public List<String> launcherActions() { return Collections.emptyList(); }
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
             @Override public void copyText(@NonNull String text) { copied = text; }
@@ -254,7 +261,7 @@ public class DockEditorControllerTest {
         controller.openCombination();
         assertSame(Card.COMBINATION, controller.card());
         assertFalse(controller.sheetOpen());
-        assertTrue(controller.placeButton(DockEditorForms.combination("ctrl+c", null, stored).button));
+        assertTrue(controller.placeButton(DockEditorForms.combination("ctrl+c", null, stored, NOT_KEY).button));
         assertEquals(DockAct.key("ctrl+c"), stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().tap());
         assertSame(Card.BUTTON, controller.card());
         assertNull(controller.picking());
@@ -283,17 +290,83 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void aLabelGoesToTheButtonItWasTypedFor() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller.select(Selection.item(a));
+        controller.openCard(Card.BUTTON);
+        screen.onCloseCard = () -> controller.setLabel(a, "esc!");
+        controller.select(Selection.item(b));
+        assertEquals("esc!", controller.layout().itemsOf(0, 0).get(0).button().label());
+        assertNull(controller.layout().itemsOf(0, 0).get(1).button().label());
+        // A commit built for A does nothing once A is not the one thing selected.
+        controller.setLabel(a, "late");
+        assertEquals("esc!", controller.layout().itemsOf(0, 0).get(0).button().label());
+    }
+
+    @Test
+    public void backClosesTheSheetBeforeTheCardBehindIt() {
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(Card.BUTTON);
+        controller.pickFor(Slot.TAP);
+        assertTrue(controller.sheetOpen());
+        assertTrue(controller.onBack());
+        assertFalse(controller.sheetOpen());
+        assertEquals(Card.BUTTON, controller.card());
+        assertTrue(controller.onBack());
+        assertNull(controller.card());
+    }
+
+    /** Rows 0 (empty) and 1 (the Esc button), the Terminal layout. */
+    private void emptyRowAboveButtons() {
+        controller.open();
+        controller.stepRows(1);
+        assertTrue(controller.moveRow(1, 0));
+        assertEquals(1, controller.layout().rows().get(1).pages().get(0).size());
+    }
+
+    @Test
+    public void theSelectedRowFollowsItsRowWhenOneAboveIsRemoved() {
+        emptyRowAboveButtons();
+        controller.select(Selection.row(1));
+        controller.stepRows(-1);
+        assertEquals(1, controller.layout().rows().size());
+        assertEquals(0, controller.selection().row);
+    }
+
+    @Test
+    public void theSelectedButtonFollowsItsRowWhenOneAboveIsRemoved() {
+        emptyRowAboveButtons();
+        controller.select(Selection.item(DockEdit.Spot.of(1, 0, 0)));
+        controller.stepRows(-1);
+        assertEquals(DockEdit.Spot.of(0, 0, 0), controller.selection().single());
+        assertNotNull(controller.selectedButton());
+    }
+
+    @Test
+    public void movingARowKeepsTheSelectedButtonOnItsRow() {
+        controller.open();
+        controller.stepRows(1);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        assertTrue(controller.moveRow(1, 0));
+        assertEquals(DockEdit.Spot.of(1, 0, 0), controller.selection().single());
+    }
+
+    @Test
     public void formsAreJudgedByTheModel() {
-        DockEditorForms.Answer ok = DockEditorForms.combination("Ctrl+B  d", "tmux", stored);
+        DockEditorForms.Answer ok = DockEditorForms.combination("Ctrl+B  d", "tmux", stored, NOT_KEY);
         assertTrue(ok.ok());
         assertEquals(DockAct.Kind.KEYS, ok.button.tap().kind());
         assertEquals("tmux", ok.button.label());
-        assertEquals(DockAct.Kind.KEY, DockEditorForms.combination("ctrl+c", "", stored).button.tap().kind());
-        DockEditorForms.Answer bad = DockEditorForms.combination("ctrl+nothing", null, stored);
+        assertEquals(DockAct.Kind.KEY, DockEditorForms.combination("ctrl+c", "", stored, NOT_KEY).button.tap().kind());
+        DockEditorForms.Answer bad = DockEditorForms.combination("ctrl+nothing", null, stored, NOT_KEY);
         assertFalse(bad.ok());
         assertNotNull(bad.message);
-        assertTrue(DockEditorForms.text("git status", true, "gs").ok());
-        assertFalse(DockEditorForms.text("", false, null).ok());
+        assertTrue(DockEditorForms.text("git status", true, "gs", REFUSED).ok());
+        assertFalse(DockEditorForms.text("", false, null, REFUSED).ok());
     }
 
     @Test
@@ -333,7 +406,9 @@ public class DockEditorControllerTest {
         @Override public void notice(@NonNull String message) { notices.add(message); }
         @Override public void say(@NonNull Say what) { said.add(what); }
         @Override public void showCard(@NonNull Card card) { }
-        @Override public void closeCard() { }
+        /** What the card's field does when the card goes: a label committed on focus loss. */
+        Runnable onCloseCard;
+        @Override public void closeCard() { if (onCloseCard != null) onCloseCard.run(); }
         @Override public void showSheet() { }
         @Override public void closeSheet() { }
         @Override public void dispose() { disposed = true; }
