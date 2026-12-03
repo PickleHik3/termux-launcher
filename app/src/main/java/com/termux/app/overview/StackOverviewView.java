@@ -21,6 +21,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import com.termux.app.wall.PageCardMenuPolicy;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -66,6 +67,14 @@ final class StackOverviewView extends FrameLayout {
         void onSaved(@NonNull SavedCard saved);
         /** A saved Workspace's card was held: its menu opens over {@code card}. */
         void onSavedHeld(@NonNull SavedCard saved, @NonNull View card);
+        /** A Home page's card was held: its menu opens over {@code card}. */
+        default void onPageHeld(int page, @NonNull View card) {}
+        /** The menu rows Home page {@code page} has, in order (TalkBack offers the same). */
+        @NonNull default List<PageCardMenuPolicy.Action> pageActions(int page) {
+            return java.util.Collections.emptyList();
+        }
+        /** Home page {@code page}'s menu row {@code action} was chosen. */
+        default void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {}
         /**
          * Window {@code windowId}'s card let go over row {@code row} (-1 for none) and over window
          * {@code onCard}'s card ({@link TilingStack#NO_WINDOW} for none).
@@ -731,6 +740,18 @@ final class StackOverviewView extends FrameLayout {
         tile.setContentDescription(context.getString(R.string.overview_stack_card, name,
             context.getString(R.string.overview_stack_home)));
         tile.setOnClickListener(v -> mListener.onPlace(Place.home(page)));
+        tile.setOnLongClickListener(v -> {
+            mListener.onPageHeld(page, v);
+            return true;
+        });
+        // TalkBack takes the menu's rows as actions, as a window card takes its moves.
+        for (PageCardMenuPolicy.Action action : mListener.pageActions(page)) {
+            ViewCompat.addAccessibilityAction(tile, context.getString(pageActionLabel(action)),
+                (AccessibilityViewCommand) (v, arguments) -> {
+                    mListener.onPageAction(page, action);
+                    return true;
+                });
+        }
         int glyph = res(R.dimen.overview_stack_tile_icon);
         ImageView icon = new ImageView(context);
         icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -754,6 +775,15 @@ final class StackOverviewView extends FrameLayout {
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
         return item;
+    }
+
+    /** The label of a Home page's menu row; the strings the classic Overview's page menu uses. */
+    static int pageActionLabel(@NonNull PageCardMenuPolicy.Action action) {
+        switch (action) {
+            case SET_HOME: return R.string.page_overview_menu_set_home;
+            case RENAME: return R.string.page_overview_menu_rename;
+            default: return R.string.page_overview_menu_remove;
+        }
     }
 
     @NonNull

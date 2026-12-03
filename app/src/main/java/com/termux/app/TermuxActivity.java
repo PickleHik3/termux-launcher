@@ -36752,6 +36752,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public int cutoutClearPx(int cutoutPx) { return terlCutoutClearPx(cutoutPx); }
 
+        // Home page cards' menu: the classic Overview's own page actions, by the page's index.
+        @Override public boolean isHomePage(int page) {
+            int id = homePageId(page);
+            com.termux.app.wall.WallPages.Page home = wallPages().home();
+            return id >= 0 && home != null && home.id == id;
+        }
+        @Override public int pageContents(int page) { return homePageContents(homePageId(page)); }
+        @Override public void setHomePage(int page) {
+            int id = homePageId(page);
+            if (id >= 0) setHomeByPageId(id);
+        }
+        @Override public void renamePage(int page, @NonNull Runnable onChanged) {
+            int id = homePageId(page);
+            if (id >= 0) renameWallPage(id, onChanged);
+        }
+        @Override public void removePage(int page) {
+            int id = homePageId(page);
+            if (id >= 0 && mWidgetPaneController != null) mWidgetPaneController.removePage(id);
+        }
+
         @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {
             com.termux.app.x11.X11WindowIconResolver icons = displayWindowIcons();
             Bitmap icon = icons == null ? null : icons.iconFor(appId);
@@ -37320,21 +37340,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What an Overview card holds, which decides whether its removal asks for Undo. */
     private int overviewCardContents(@NonNull com.termux.app.overview.OverviewModel.Card card) {
-        if (card.kind == com.termux.app.page.PageKind.HOME) {
-            int index = wallPages().homePageIdsForRepository().indexOf(card.target.pageId);
-            if (index < 0) return 0;
-            return (mWidgetPaneController == null ? 0 : mWidgetPaneController.itemsOnPage(index))
-                + (mPaneController == null ? 0 : mPaneController.homeFloatCountOn(index));
-        }
+        if (card.kind == com.termux.app.page.PageKind.HOME) return homePageContents(card.target.pageId);
         // A window always holds its shells.
         return overviewWindow(card) != null ? 1 : 0;
     }
 
+    /** What Home page {@code pageId} holds (items and floats); 0 for none. */
+    private int homePageContents(int pageId) {
+        int index = wallPages().homePageIdsForRepository().indexOf(pageId);
+        if (index < 0) return 0;
+        return (mWidgetPaneController == null ? 0 : mWidgetPaneController.itemsOnPage(index))
+            + (mPaneController == null ? 0 : mPaneController.homeFloatCountOn(index));
+    }
+
+    /** The wall id of Home page {@code page} (from 0); -1 for none. */
+    private int homePageId(int page) {
+        java.util.List<Integer> ids = wallPages().homePageIdsForRepository();
+        return page >= 0 && page < ids.size() ? ids.get(page) : -1;
+    }
+
     private void overviewSetHome(@NonNull com.termux.app.overview.OverviewModel.Card card) {
         if (card.kind != com.termux.app.page.PageKind.HOME) return;
+        setHomeByPageId(card.target.pageId);
+    }
+
+    private void setHomeByPageId(int pageId) {
         int index = -1;
         java.util.List<com.termux.app.wall.WallPages.Page> homes = wallPages().homePages();
-        for (int i = 0; i < homes.size(); i++) if (homes.get(i).id == card.target.pageId) index = i;
+        for (int i = 0; i < homes.size(); i++) if (homes.get(i).id == pageId) index = i;
         if (index < 0) return;
         final int home = index;
         editWallPages(pages -> pages.chooseHomePage(home));
@@ -37352,10 +37385,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             });
             return;
         }
-        final int id = card.target.pageId;
+        if (card.kind != com.termux.app.page.PageKind.HOME
+                && card.kind != com.termux.app.page.PageKind.ASSISTANT) return;
+        renameWallPage(card.target.pageId, renamed);
+    }
+
+    private void renameWallPage(int pageId, @NonNull Runnable renamed) {
+        final int id = pageId;
         com.termux.app.wall.WallPages.Page page = wallPages().page(id);
-        if (page == null || (card.kind != com.termux.app.page.PageKind.HOME
-                && card.kind != com.termux.app.page.PageKind.ASSISTANT)) return;
+        if (page == null) return;
         promptPageRename(page.name, text -> {
             editWallPages(pages -> pages.rename(id, text));
             renamed.run();

@@ -62,6 +62,8 @@ public class StackOverviewTest {
     private final java.util.Map<Long, String> mTitles = new java.util.HashMap<>();
     private final List<SavedCard> mSaved = new ArrayList<>();
     private int mSavedReads;
+    private int mHomePage;
+    private int mFullPage = -1;
     private long mFirst;
     private long mSecond;
     private long mThird;
@@ -88,6 +90,17 @@ public class StackOverviewTest {
             @Nullable @Override public String titleOf(long windowId) { return mTitles.get(windowId); }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
+            @Override public boolean isHomePage(int page) { return page == mHomePage; }
+            @Override public int pageContents(int page) { return page == mFullPage ? 2 : 0; }
+            @Override public void setHomePage(int page) {
+                mAsked.add("set home " + page);
+                mHomePage = page;
+            }
+            @Override public void renamePage(int page, @NonNull Runnable onChanged) {
+                mAsked.add("rename page " + page);
+                onChanged.run();
+            }
+            @Override public void removePage(int page) { mAsked.add("remove page " + page); }
             @Override public boolean moveWindow(long windowId, @NonNull Place place) {
                 mAsked.add("move " + windowId + " " + place);
                 return mStack.moveWindow(windowId, place);
@@ -493,6 +506,86 @@ public class StackOverviewTest {
         View page = (View) text("Page 1").getParent();
         assertTrue(page.performClick());
         assertEquals(Collections.singletonList("go Home page 1"), mAsked);
+    }
+
+    @Test public void aHeldHomePageOffersTheRowsItsRuleGivesAndEachReachesTheHost() {
+        mStack = TilingStack.firstStart(3, "/home");
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        View page2 = (View) text("Page 2").getParent();
+        assertTrue(page2.performLongClick());
+        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        assertEquals(java.util.Arrays.asList("Set as home", "Rename", "Remove"), titles(menu));
+        click(menu, 0);
+        assertEquals(Collections.singletonList("set home 1"), mAsked);
+
+        // Home itself offers no Set as home.
+        assertTrue(((View) text("Page 2").getParent()).performLongClick());
+        menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        assertEquals(java.util.Arrays.asList("Rename", "Remove"), titles(menu));
+        click(menu, 0);
+        click(heldMenu("Page 2"), 1);
+        assertEquals(java.util.Arrays.asList("set home 1", "rename page 1", "remove page 1"), mAsked);
+        assertTrue("Overview stays open", mController.isOpen());
+    }
+
+    @Test public void aHeldOnlyHomePageCannotBeRemoved() {
+        mController.open();
+        idle();
+
+        assertTrue(((View) text("Page 1").getParent()).performLongClick());
+        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        assertEquals(Collections.singletonList("Rename"), titles(menu));
+    }
+
+    @Test public void aPageHoldingThingsAsksBeforeItIsRemoved() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mFullPage = 1;
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        click(heldMenu("Page 2"), 2);
+        assertTrue("nothing goes before the answer", mAsked.isEmpty());
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(dialog);
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        idle();
+        assertEquals(Collections.singletonList("remove page 1"), mAsked);
+    }
+
+    @Test public void talkBackGetsTheSamePageRowsAsActions() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mController.open();
+        idle();
+        mAsked.clear();
+
+        View page = (View) text("Page 2").getParent();
+        int rename = -1;
+        java.util.List<String> labels = new ArrayList<>();
+        for (AccessibilityNodeInfo.AccessibilityAction a : page.createAccessibilityNodeInfo().getActionList()) {
+            String label = String.valueOf(a.getLabel());
+            labels.add(label);
+            if (label.equals("Rename")) rename = a.getId();
+        }
+        assertTrue(labels.containsAll(java.util.Arrays.asList("Set as home", "Rename", "Remove")));
+        assertTrue(page.performAccessibilityAction(rename, null));
+        assertEquals(Collections.singletonList("rename page 1"), mAsked);
+    }
+
+    private android.widget.PopupMenu heldMenu(@NonNull String pageName) {
+        assertTrue(((View) text(pageName).getParent()).performLongClick());
+        return org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+    }
+
+    @NonNull
+    private static java.util.List<String> titles(@NonNull android.widget.PopupMenu menu) {
+        java.util.List<String> out = new ArrayList<>();
+        for (int i = 0; i < menu.getMenu().size(); i++) out.add(menu.getMenu().getItem(i).getTitle().toString());
+        return out;
     }
 
     /** Round 4: with the keyboard up Home's row was scrolled out of the short room; it stands pinned. */

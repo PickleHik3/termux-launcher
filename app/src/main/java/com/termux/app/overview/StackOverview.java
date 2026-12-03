@@ -11,6 +11,8 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
+import com.termux.app.wall.PageCardMenuPolicy;
+import com.termux.app.wall.PageOverviewPolicy;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
@@ -28,8 +30,22 @@ import java.util.function.Consumer;
  */
 public final class StackOverview {
 
+    /** What Home page cards' menu asks, by the page's index from 0. */
+    public interface PageMenu {
+        /** Whether Home page {@code page} is the page set as home. */
+        boolean isHomePage(int page);
+        /** How many items and floats Home page {@code page} holds; 0 for an empty page. */
+        int pageContents(int page);
+        /** Sets Home page {@code page} as home. */
+        void setHomePage(int page);
+        /** Asks for a new name for Home page {@code page}; {@code onChanged} runs once it changed. */
+        void renamePage(int page, @NonNull Runnable onChanged);
+        /** Removes Home page {@code page} from the wall. */
+        void removePage(int page);
+    }
+
     /** The tiling desktop and the launcher, as Overview reads and asks them. */
-    public interface Host {
+    public interface Host extends PageMenu {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
         /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
@@ -251,6 +267,68 @@ public final class StackOverview {
         popup.show();
     }
 
+    /** The rows Home page {@code page} has, by the same rule the classic Overview's page cards use. */
+    @NonNull
+    private List<PageCardMenuPolicy.Action> pageActions(int page) {
+        return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, mHost.isHomePage(page),
+            mHost.stack().homePageCount(), false);
+    }
+
+    /** A held Home page's menu: Set as home, Rename and Remove, as its rule offers them. */
+    private void showPageMenu(int page, @NonNull View anchor) {
+        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
+        android.view.Menu menu = popup.getMenu();
+        List<PageCardMenuPolicy.Action> actions = pageActions(page);
+        for (int i = 0; i < actions.size(); i++) {
+            menu.add(android.view.Menu.NONE, i, i, StackOverviewView.pageActionLabel(actions.get(i)));
+        }
+        if (actions.isEmpty()) return;
+        popup.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() < 0 || item.getItemId() >= actions.size()) return false;
+            carryOutPageAction(page, actions.get(item.getItemId()));
+            return true;
+        });
+        popup.show();
+    }
+
+    /** Carries out menu row {@code action} on Home page {@code page}, then reads the rows again. */
+    private void carryOutPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {
+        if (!pageActions(page).contains(action)) return;
+        switch (action) {
+            case SET_HOME:
+                mHost.setHomePage(page);
+                rebuild();
+                break;
+            case RENAME:
+                mHost.renamePage(page, this::rebuild);
+                break;
+            case REMOVE:
+                removePage(page);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** A page that holds something is only removed once the user confirms; an empty one goes at once. */
+    private void removePage(int page) {
+        if (mHost.pageContents(page) <= 0) {
+            mHost.removePage(page);
+            rebuild();
+            return;
+        }
+        if (mActivity.isFinishing()) return;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
+            .setTitle(R.string.page_overview_menu_remove)
+            .setMessage(mActivity.getString(R.string.overview_stack_home_page, page + 1))
+            .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
+                mHost.removePage(page);
+                rebuild();
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
     private static final int MENU_RENAME = 1;
     private static final int MENU_DELETE = 2;
     private static final int MENU_OPEN_AT_START = 3;
@@ -342,6 +420,18 @@ public final class StackOverview {
 
         @Override public void onSavedHeld(@NonNull SavedCard saved, @NonNull View card) {
             showSavedMenu(saved, card);
+        }
+
+        @Override public void onPageHeld(int page, @NonNull View card) {
+            showPageMenu(page, card);
+        }
+
+        @NonNull @Override public List<PageCardMenuPolicy.Action> pageActions(int page) {
+            return StackOverview.this.pageActions(page);
+        }
+
+        @Override public void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {
+            carryOutPageAction(page, action);
         }
 
         @Override public void onDrop(long windowId, int row, long onCard) {
