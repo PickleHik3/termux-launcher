@@ -13,6 +13,8 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -62,11 +64,25 @@ public class ControlBarAppIconsTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         artwork = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
-        bar.setAppIcons(this::icon, work -> {
-            asked++;
-            if (loaded) work.run();
-            else waiting.add(work);
-        });
+        // Loads run in turn and land through the main looper, as on the device but in order.
+        ((ControlBarView) bar.view()).buttonArt().setExecutors(Runnable::run,
+            work -> new Handler(Looper.getMainLooper()).post(work));
+        // The store holds what it can give: a held icon is taken at once.
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+
+            @Nullable @Override public Drawable held(@NonNull String packageName) {
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+        }, this::whenLoaded);
+    }
+
+    private void whenLoaded(@NonNull Runnable work) {
+        asked++;
+        if (loaded) work.run();
+        else waiting.add(work);
     }
 
     /** The icon store: nothing until the catalogue has loaded (a cold start with no pins). */
@@ -82,7 +98,7 @@ public class ControlBarAppIconsTest {
         rows.add(DockRow.of(show, true, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app(MAIL)), 0))));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
         lay();
     }
 
@@ -148,6 +164,56 @@ public class ControlBarAppIconsTest {
         assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
         bar.setTyping(false);
         lay();
+        assertNotNull(held());
+    }
+
+    @Test
+    public void uncachedArtworkLoadsOffMainThread() throws Exception {
+        loaded = true;
+        final List<Runnable> work = new ArrayList<>();
+        final Thread[] loadedOn = new Thread[1];
+        ((ControlBarView) bar.view()).buttonArt().setExecutors(work::add,
+            job -> new Handler(Looper.getMainLooper()).post(job));
+        // Nothing held: every icon is a miss the store must load.
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+                loadedOn[0] = Thread.currentThread();
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+        }, this::whenLoaded);
+        showAppRow(DockRow.Show.ALWAYS);
+        assertNull("the main thread did not load it", loadedOn[0]);
+        assertNull("drawn without its icon until it lands", held());
+        assertEquals(1, work.size());
+
+        Thread worker = new Thread(work.get(0));
+        worker.start();
+        worker.join();
+        assertNotNull(loadedOn[0]);
+        assertTrue("loaded on the worker", loadedOn[0] != Looper.getMainLooper().getThread());
+        assertNull("published only on the main thread", held());
+        ShadowLooper.idleMainLooper();
+        assertNotNull(held());
+    }
+
+    @Test
+    public void lateCatalogueCompletionDoesNotUndoTrim() {
+        showAppRow(DockRow.Show.ALWAYS);
+        assertEquals(1, waiting.size());
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+
+        // The catalogue lands and the artwork changes while the launcher is hidden: nothing returns.
+        loaded = true;
+        for (Runnable job : new ArrayList<>(waiting)) job.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
+        bar.refreshButtonIcons();
+        lay();
+        assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
+
+        // Back on screen, it is read again.
+        bar.view().dispatchWindowVisibilityChanged(View.VISIBLE);
+        ShadowLooper.idleMainLooper();
         assertNotNull(held());
     }
 

@@ -40424,18 +40424,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.controlbar.dock.DockLayoutStore dockLayouts =
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
         mDockLayoutsListener = layouts -> {
-            if (mControlBar != null) mControlBar.setDockLayouts(layouts);
+            if (mControlBar != null) {
+                mControlBar.setDockLayouts(layouts,
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this).shipped());
+            }
         };
         dockLayouts.addListener(mDockLayoutsListener);
-        mControlBar.setAppIcons(packageName -> {
-            com.termux.app.launcher.data.LauncherAppDataProvider provider =
-                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-            com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
-            return entry == null ? null : provider.icons().artwork(entry);
+        mControlBar.setAppIcons(new com.termux.app.controlbar.ControlBar.AppIcons() {
+            // A held icon is taken on the main thread; a miss loads on the Dock's art thread.
+            @Override
+            public android.graphics.drawable.Drawable icon(@androidx.annotation.NonNull String packageName) {
+                com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+                com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
+                return entry == null ? null : provider.icons().artwork(entry);
+            }
+
+            @Override
+            public android.graphics.drawable.Drawable held(@androidx.annotation.NonNull String packageName) {
+                com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+                com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
+                return entry == null ? null : provider.icons().peek(entry);
+            }
+
+            @Override
+            public CharSequence label(@androidx.annotation.NonNull String packageName) {
+                com.termux.app.launcher.model.LauncherAppEntry entry =
+                    com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
+                        .findDefaultByPackage(packageName);
+                return entry == null ? null : entry.label;
+            }
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setDockLayouts(dockLayouts.current());
+        mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
+        // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
+        mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
+            @Override
+            public void sendKey(@androidx.annotation.NonNull com.termux.shared.termux.extrakeys.ExtraKeyButton key) {
+                TermuxTerminalExtraKeys keys = getTermuxTerminalExtraKeys(0);
+                if (keys != null && mControlBar != null) keys.onExtraKeyClick(mControlBar.view(), key);
+            }
+
+            @Override
+            public void openApp(@androidx.annotation.NonNull String packageName,
+                                @androidx.annotation.Nullable String activity) {
+                openDockApp(packageName, activity);
+            }
+        });
         mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot builds on v1's sources and keeps the one sampler running only while it
         // needs it (#428).
@@ -40474,8 +40511,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX.equals(key)) {
-                mArrangementAutosaveHandler.post(() ->
-                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this).refresh());
+                mArrangementAutosaveHandler.post(() -> {
+                    com.termux.app.controlbar.dock.DockLayoutStore dockStore =
+                        com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this);
+                    dockStore.refresh();
+                    // The derived layouts may change under a user's own: which rows are buttons follows.
+                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current(), dockStore.shipped());
+                });
             }
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TERL_DRAWER_TOOL.equals(key)) {
@@ -41174,6 +41216,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void openOnDesktop(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         openOnDesktopLaunched(entry);
+    }
+
+    /** A Dock App button's tap (ADR 0051): the app opens as a pinned icon's tap opens it. */
+    private void openDockApp(@NonNull String packageName, @Nullable String activity) {
+        com.termux.app.launcher.data.LauncherAppDataProvider provider =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
+        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
+            : provider.findByRef(new com.termux.app.launcher.model.AppRef(packageName, activity));
+        if (entry == null) entry = provider.findDefaultByPackage(packageName);
+        if (entry == null) return;
+        if (mTilingDesktop != null) {
+            openOnDesktop(entry);
+            return;
+        }
+        if (com.termux.app.launcher.LauncherAppLauncher.launchEntry(this, entry)) recordControlBarLaunch(entry);
     }
 
     /** As {@link #openOnDesktop}; true when an app started (and was counted). */
@@ -42337,6 +42394,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onActivePaneChanged() {
             adoptActivePane();
+            // A floating terminal on Home took or gave back the focus: Dock keys light or dim.
+            if (mControlBar != null) mControlBar.onKeyTargetMaybeChanged();
             refreshExtraKeySet(true);
             if (mTermuxTerminalSessionActivityClient != null)
                 mTermuxTerminalSessionActivityClient.onFrontPaneMaybeChanged();

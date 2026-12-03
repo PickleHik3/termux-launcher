@@ -5,7 +5,6 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockGrid;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -22,9 +21,11 @@ import java.util.Objects;
  * The button rows of the Dock layout in front (ADR 0051), pure: which of the layout's rows the Dock
  * draws as rows of buttons for each keyboard state, how tall they stand and where their cells land.
  *
- * <p>A row that holds a block (the place chip, marks, readings, Pinned apps, A-Z) or one of today's
- * tool actions is a <em>shipped row</em>: the Dock keeps deciding it from {@link ControlBarRows}, as
- * before layouts. Every other row holds only buttons and is a <em>button row</em>. Button rows stand
+ * <p>A row that holds a block (the place chip, marks, readings, Pinned apps, A-Z), or that equals a
+ * row of the derived shipped layout of the same kind, is a <em>shipped row</em>: the Dock keeps
+ * deciding it from {@link ControlBarRows}, as before layouts. Every other row is a <em>button
+ * row</em>, its tool actions drawn with the tools' own glyphs. A user row that equals a derived
+ * row with no block is therefore drawn once, by the shipped band. Button rows stand
  * with the shipped rows in the layout's order: those before the first shipped row above them, the
  * rest under them (over Home's A-Z band). Made once per layout; every read after that is a field
  * read, so the height policy may read it on any frame.</p>
@@ -41,9 +42,8 @@ public final class DockButtonRows {
     public static final float CELL_GAP_DP = 0f;
 
     /** No layout, or a layout with no button rows: the shipped Dock, unchanged. */
-    @NonNull public static final DockButtonRows NONE = new DockButtonRows(null);
+    @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, null);
 
-    @Nullable private final DockLayout mLayout;
     @NonNull private final List<DockRow> mAboveDown;
     @NonNull private final List<DockRow> mBelowDown;
     @NonNull private final List<DockRow> mAboveTyping;
@@ -51,8 +51,7 @@ public final class DockButtonRows {
     private final float mRowDp;
     private final int mCells;
 
-    private DockButtonRows(@Nullable DockLayout layout) {
-        mLayout = layout;
+    private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
         mAboveTyping = new ArrayList<>();
@@ -63,25 +62,37 @@ public final class DockButtonRows {
         List<DockRow> rows = layout.rows();
         int firstShipped = -1;
         for (int i = 0; i < rows.size(); i++) {
-            if (!isButtonRow(rows.get(i))) {
+            if (!isButtonRow(rows.get(i), shipped)) {
                 firstShipped = i;
                 break;
             }
         }
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (!isButtonRow(row)) continue;
+            if (!isButtonRow(row, shipped)) continue;
             boolean above = firstShipped >= 0 && i < firstShipped;
             if (row.shows(false)) (above ? mAboveDown : mBelowDown).add(row);
             if (row.shows(true)) (above ? mAboveTyping : mBelowTyping).add(row);
         }
     }
 
-    /** The button rows of {@code layout}; {@link #NONE} for none or no layout. */
+    /**
+     * The button rows of {@code layout} with no derived layout to compare against: only a block
+     * makes a row a shipped one.
+     */
     @NonNull
     public static DockButtonRows of(@Nullable DockLayout layout) {
+        return of(layout, null);
+    }
+
+    /**
+     * The button rows of {@code layout}, where {@code shipped} is the layout of the same kind the
+     * settings derive today; {@link #NONE} for none or no layout.
+     */
+    @NonNull
+    public static DockButtonRows of(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
         if (layout == null) return NONE;
-        DockButtonRows rows = new DockButtonRows(layout);
+        DockButtonRows rows = new DockButtonRows(layout, shipped);
         if (rows.mAboveDown.isEmpty() && rows.mBelowDown.isEmpty() && rows.mAboveTyping.isEmpty()
             && rows.mBelowTyping.isEmpty()) {
             return NONE;
@@ -90,20 +101,20 @@ public final class DockButtonRows {
     }
 
     /**
-     * Whether {@code row} is drawn as a row of buttons: it holds no block and none of today's tool
-     * actions on any page. An empty row is not one: there is nothing to draw.
+     * Whether {@code row} is drawn as a row of buttons: it holds no block on any page and is not a
+     * row of {@code shipped} (content, show and every-page alike). An empty row is not one: there
+     * is nothing to draw.
      */
-    public static boolean isButtonRow(@NonNull DockRow row) {
+    public static boolean isButtonRow(@NonNull DockRow row, @Nullable DockLayout shipped) {
         boolean any = false;
         for (List<DockItem> page : row.pages()) {
             for (DockItem item : page) {
                 if (item.isBlock()) return false;
-                DockAct tap = item.button().tap();
-                if (tap.kind() == DockAct.Kind.ACTION && DockAct.isToolAction(tap.value())) return false;
                 any = true;
             }
         }
-        return any;
+        if (!any) return false;
+        return shipped == null || !shipped.rows().contains(row);
     }
 
     /**
@@ -205,11 +216,16 @@ public final class DockButtonRows {
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockButtonRows)) return false;
-        return Objects.equals(mLayout, ((DockButtonRows) other).mLayout);
+        // The rows each state draws, not the layout: the same layout over another derived one may
+        // draw other rows.
+        DockButtonRows that = (DockButtonRows) other;
+        return mRowDp == that.mRowDp && mCells == that.mCells && mAboveDown.equals(that.mAboveDown)
+            && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
+            && mBelowTyping.equals(that.mBelowTyping);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hashCode(mLayout);
+        return Objects.hash(mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells);
     }
 }

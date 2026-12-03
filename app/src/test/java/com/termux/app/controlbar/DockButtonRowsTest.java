@@ -56,18 +56,71 @@ public class DockButtonRowsTest {
 
     @Test
     public void shippedRowsAreNotButtonRows() {
-        for (DockRow row : DockLayoutDefaults.terminal().rows()) assertFalse(DockButtonRows.isButtonRow(row));
-        for (DockRow row : DockLayoutDefaults.home(true, true, true).rows()) {
-            assertFalse(DockButtonRows.isButtonRow(row));
-        }
-        // A row of tool actions alone is today's Home row without its pins: shipped too.
-        DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(DockItem.button(
-            DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0)));
-        assertFalse(DockButtonRows.isButtonRow(tools));
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        DockLayout home = DockLayoutDefaults.home(true, true, true);
+        for (DockRow row : terminal.rows()) assertFalse(DockButtonRows.isButtonRow(row, terminal));
+        for (DockRow row : home.rows()) assertFalse(DockButtonRows.isButtonRow(row, home));
         DockRow block = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
             DockItem.block(DockBlock.MARKS, 0, 4), key("esc", 5)));
-        assertFalse(DockButtonRows.isButtonRow(block));
-        assertTrue(DockButtonRows.isButtonRow(keyRow(DockRow.Show.ALWAYS)));
+        assertFalse(DockButtonRows.isButtonRow(block, null));
+        assertTrue(DockButtonRows.isButtonRow(keyRow(DockRow.Show.ALWAYS), terminal));
+        // A row of tool actions alone that the derived layout does not hold is the user's: drawn.
+        DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(DockItem.button(
+            DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0)));
+        assertTrue(DockButtonRows.isButtonRow(tools, home));
+        // The same row with another show is not the derived one either.
+        assertTrue(DockButtonRows.isButtonRow(keyRow(DockRow.Show.ALWAYS),
+            DockLayout.of(Collections.singletonList(keyRow(DockRow.Show.TYPING)))));
+    }
+
+    @Test
+    public void homeWithoutPinnedAppsKeepsOneCopyOfItsTools() {
+        com.termux.app.controlbar.dock.DockLayouts derived = com.termux.app.controlbar.dock.DockShippedLayouts
+            .derive(true, true, false, "drawer,navigation,search", null, null);
+        DockLayout home = derived.of(DockLayoutKind.HOME);
+        boolean blockless = false;
+        for (DockRow row : home.rows()) if (!row.holdsBlock() && !row.itemsOf(0).isEmpty()) blockless = true;
+        assertTrue("the derived Home holds a row of tools alone", blockless);
+        DockButtonRows rows = DockButtonRows.of(home, home);
+        assertSame(DockButtonRows.NONE, rows);
+        assertEquals(0f, rows.heightDp(false), 0f);
+        assertEquals(0f, rows.heightDp(true), 0f);
+        // The user's Home that keeps it and adds a key row draws the key row alone.
+        List<DockRow> list = new ArrayList<>(home.rows());
+        list.add(keyRow(DockRow.Show.TYPING));
+        DockButtonRows mine = DockButtonRows.of(DockLayout.of(list), home);
+        assertEquals(0, mine.count(false));
+        assertEquals(1, mine.count(true));
+        assertEquals(44f, mine.heightDp(true), 0f);
+    }
+
+    @Test
+    public void anEmptyDerivedRowAddsNothing() {
+        com.termux.app.controlbar.dock.DockLayouts derived =
+            com.termux.app.controlbar.dock.DockShippedLayouts.derive(true, false, false, "-", "-", "-");
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            DockButtonRows rows = DockButtonRows.of(derived.of(kind), derived.of(kind));
+            assertEquals(0f, rows.heightDp(false), 0f);
+            assertEquals(0f, rows.heightDp(true), 0f);
+        }
+        DockRow empty = DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList());
+        assertFalse(DockButtonRows.isButtonRow(empty, null));
+    }
+
+    @Test
+    public void aUserRowOfKeysAndToolsIsDrawn() {
+        // esc tab (new mouse): two keys and a pill of two tools, under Terminal's shipped row.
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(key("esc", 0), key("tab", 1),
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))), 2),
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE))), 3)));
+        List<DockRow> list = new ArrayList<>(terminal.rows());
+        list.add(row);
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(list), terminal);
+        assertEquals(1, rows.count(false));
+        assertEquals(row, rows.below(false).get(0));
+        assertEquals(DockButtonLook.Face.TOOL_GLYPH,
+            DockButtonLook.face(rows.below(false).get(0).itemsOf(0).get(2).button()));
     }
 
     @Test

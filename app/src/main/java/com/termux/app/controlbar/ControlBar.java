@@ -968,8 +968,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Where App buttons' icons come from: the launcher's icon store. */
     public interface AppIcons {
-        /** The package's launcher icon; null for none. */
+        /** The package's launcher icon, loading it on a miss; called off the main thread. Null for none. */
         @Nullable Drawable icon(@NonNull String packageName);
+
+        /** The package's icon if the store holds it now, never loading; called on the main thread. */
+        @Nullable
+        default Drawable held(@NonNull String packageName) {
+            return null;
+        }
+
+        /** The app's name, as a screen reader says an App button; null when not known. */
+        @Nullable
+        default CharSequence label(@NonNull String packageName) {
+            return null;
+        }
     }
 
     /**
@@ -978,7 +990,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * {@code catalogue} has loaded. The icons are read again now.
      */
     public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
-        mView.setButtonArtSource(icons == null ? null : icons::icon,
+        mView.setButtonArtSource(icons == null ? null : new DockButtonArt.Source() {
+                @Nullable @Override public Drawable icon(@NonNull String packageName) {
+                    return icons.icon(packageName);
+                }
+
+                @Nullable @Override public Drawable held(@NonNull String packageName) {
+                    return icons.held(packageName);
+                }
+
+                @Nullable @Override public CharSequence label(@NonNull String packageName) {
+                    return icons.label(packageName);
+                }
+            },
             catalogue == null ? null : catalogue::whenLoaded);
     }
 
@@ -1007,6 +1031,83 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private HomeKeyTarget mHomeKeyTarget;
     /** The place in front as last read, for the key target; null before the first read. */
     @Nullable private ControlBarFront mKeyFront;
+
+    /**
+     * Where Dock buttons' keys and apps go (ADR 0051): the old extra-keys strip's own sender and a
+     * pinned icon's way of opening an app, so a Dock key does what the strip's key of that name
+     * does and shares its modifiers with every keyboard.
+     */
+    public interface DockSender {
+        /**
+         * Sends one key as the strip's button of that name sends it: to the focused terminal, or
+         * to the Linux window in front when its keys go there. A sequence is several calls in turn.
+         */
+        void sendKey(@NonNull com.termux.shared.termux.extrakeys.ExtraKeyButton key);
+
+        /** Opens the app as a pinned icon's tap opens it; {@code activity} null for its launcher one. */
+        void openApp(@NonNull String packageName, @Nullable String activity);
+    }
+
+    @Nullable private DockSender mDockSender;
+
+    /** Where Dock buttons send their keys and open their apps; null: they do nothing. */
+    public void setDockSender(@Nullable DockSender sender) {
+        mDockSender = sender;
+    }
+
+    /**
+     * The focused terminal may have changed with nothing else the bar hears (a floating terminal
+     * on Home taking or giving back the focus): the keys' target is read again.
+     */
+    public void onKeyTargetMaybeChanged() {
+        syncKeyTarget();
+    }
+
+    @Override
+    public void onDockAct(@NonNull DockAct act, boolean hold) {
+        DockSender sender = mDockSender;
+        switch (act.kind()) {
+            case MODIFIER: {
+                // One state with the launcher keyboard and a hardware keyboard: the next key spends it.
+                ExtraKeyModifiers modifiers = mModifiers;
+                com.termux.shared.termux.extrakeys.SpecialButton button =
+                    com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(act.value()));
+                if (modifiers == null || button == null || !keysHaveTarget()) return;
+                if (hold) modifiers.hold(button);
+                else modifiers.tap(button);
+                return;
+            }
+            case ACTION: {
+                // One of the bar's tools does what its tap in the tools row does.
+                ControlBarTool tool = ControlBarToolOrder.tool(act.value());
+                if (tool != null) {
+                    onTool(tool);
+                    return;
+                }
+                // Any other launcher action runs as the strip's tool keys run it.
+                com.termux.shared.termux.extrakeys.ExtraKeyButton key =
+                    DockKeys.button(DockKeys.TOOL_KEY_PREFIX + act.value(), false);
+                if (sender != null && key != null) sender.sendKey(key);
+                used();
+                return;
+            }
+            case APP:
+                if (sender != null) sender.openApp(act.packageName(), act.activity());
+                used();
+                return;
+            case TEXT_FIELD:
+                // Drawn, not yet used: nothing is sent.
+                return;
+            default: {
+                // Keys and text: only to a window that takes them, each key in turn.
+                if (sender == null || !keysHaveTarget()) return;
+                java.util.List<com.termux.shared.termux.extrakeys.ExtraKeyButton> keys = DockKeys.of(act);
+                for (int i = 0; i < keys.size(); i++) sender.sendKey(keys.get(i));
+                used();
+                return;
+            }
+        }
+    }
 
     /** Where a Dock key goes on Home; null: nowhere (keys there are dimmed). */
     public void setHomeKeyTarget(@Nullable HomeKeyTarget target) {
@@ -1038,6 +1139,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
     @Nullable private DockLayouts mDockLayouts;
+    /** The layouts the settings derive today, beside them: a row equal to one of these is not a button row. */
+    @Nullable private DockLayouts mShippedLayouts;
     /** Which layout the window in front takes. */
     @NonNull private DockLayoutKind mDockKind = DockLayoutKind.HOME;
     /** The modifiers' shared state the button rows draw (read only). */
@@ -1046,10 +1149,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The Dock layouts changed (or were read): the button rows of the layout in front are drawn and
-     * counted in the bar's height. Null keeps the shipped Dock.
+     * counted in the bar's height. Null keeps the shipped Dock. {@code shipped} is what the settings
+     * derive today ({@code DockLayoutStore.shipped()}): a row equal to one of its rows stays with
+     * the shipped band.
      */
-    public void setDockLayouts(@Nullable DockLayouts layouts) {
+    public void setDockLayouts(@Nullable DockLayouts layouts, @Nullable DockLayouts shipped) {
         mDockLayouts = layouts;
+        mShippedLayouts = shipped;
         syncButtonRows();
     }
 
@@ -1093,14 +1199,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
         DockLayouts layouts = mDockLayouts;
+        DockLayouts shippedLayouts = mShippedLayouts;
         DockLayout layout = null;
+        DockLayout shipped = null;
         try {
             if (layouts != null) layout = layouts.of(mDockKind);
+            if (shippedLayouts != null) shipped = shippedLayouts.of(mDockKind);
         } catch (RuntimeException e) {
             // A layout that cannot be read leaves the shipped Dock.
             layout = null;
         }
-        DockButtonRows rows = DockButtonRows.of(layout);
+        DockButtonRows rows = DockButtonRows.of(layout, shipped);
         if (rows.equals(mView.buttonRows())) return;
         // The App buttons' icons follow what the view places (DockButtonArt).
         mView.setButtonRows(rows);

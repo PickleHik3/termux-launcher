@@ -76,6 +76,13 @@ public final class ControlBarView extends View {
 
         void onTool(@NonNull ControlBarTool tool);
 
+        /**
+         * A Dock button's act (ADR 0051): its tap, its second key, or with {@code hold} a modifier
+         * held to lock. The view has already left out a dimmed button.
+         */
+        default void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+        }
+
         /** A tap on pinned app {@code index}. */
         void onPinnedApp(int index);
 
@@ -784,9 +791,6 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
-        mButtonArt = new DockButtonArt(context.getResources(), () -> {
-            if (!mButtonItems.isEmpty()) invalidate();
-        });
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
@@ -814,6 +818,11 @@ public final class ControlBarView extends View {
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
             invalidate();
+        });
+        // App buttons' icons load their misses on the pinned apps' art thread.
+        final DeckArtFeed artFeed = mArtFeed;
+        mButtonArt = new DockButtonArt(context.getResources(), artFeed::execute, mMainHandler::post, () -> {
+            if (!mButtonItems.isEmpty()) invalidate();
         });
         mSystemWatch = new BuiltinWidgetGlass.SystemWatch(context, this::readSystemAsks);
         setContentDescription(context.getString(R.string.control_bar_description));
@@ -1153,6 +1162,18 @@ public final class ControlBarView extends View {
     private float mTopRowTopPx;
     /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
     private boolean mDownOnButtons;
+    /** The press on a Dock button under way, or null ({@link DockButtonPress}). */
+    @Nullable private DockButtonPress mButtonPress;
+    /** The index in {@link #mButtonItems} drawn pressed, or -1. */
+    private int mButtonPressed = -1;
+    private float mButtonDownX;
+    private float mButtonDownY;
+    /** The swipe up passed its firing distance and ticked once. */
+    private boolean mButtonTicked;
+    /** The swipe up began: the hold and repeat stopped and the parent was asked to keep out. */
+    private boolean mButtonSwipeArmed;
+    @NonNull private final Runnable mButtonHold = this::onButtonHold;
+    @NonNull private final Runnable mButtonRepeat = this::onButtonRepeat;
 
     /**
      * The Dock layout in front changed its button rows: the bar's room (the one height policy) and
@@ -1252,6 +1273,102 @@ public final class ControlBarView extends View {
     }
 
     /** Whether {@code y} (room coordinates) falls on a button row. */
+    /** The button under ({@code x}, {@code y}) takes the press: its plate shows and its hold starts. */
+    private void beginButton(float x, float y) {
+        cancelButton();
+        int index = hit(mButtonCells, x, y);
+        if (index < 0 || index >= mButtonItems.size()) return;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock()) return;
+        DockButtonPress press = new DockButtonPress(item.button(),
+            !DockButtonLook.dimmed(item.button(), mKeyTarget));
+        // A dimmed button (nothing to act on) does nothing at all: no plate, no haptic.
+        if (!press.usable()) return;
+        mButtonPress = press;
+        mButtonPressed = index;
+        mButtonDownX = x;
+        mButtonDownY = y;
+        mButtonTicked = false;
+        mButtonSwipeArmed = false;
+        invalidate();
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        mMainHandler.postDelayed(mButtonHold, ViewConfiguration.getLongPressTimeout());
+    }
+
+    private void moveButton(float x, float y) {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        if (!press.move(x - mButtonDownX, y - mButtonDownY, mTouchSlop,
+                dp(com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.SWIPE_FIRE_DP))) {
+            // Sideways past the slop: the press lets go and does nothing else.
+            cancelButton();
+            return;
+        }
+        if (!press.swiping()) return;
+        if (!mButtonSwipeArmed) {
+            mButtonSwipeArmed = true;
+            mMainHandler.removeCallbacks(mButtonHold);
+            mMainHandler.removeCallbacks(mButtonRepeat);
+            android.view.ViewParent parent = getParent();
+            if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+        }
+        if (!mButtonTicked && press.swipeProgress() >= 1f) {
+            mButtonTicked = true;
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    private void endButton() {
+        DockButtonPress press = mButtonPress;
+        clearButtonPress();
+        if (press != null) fireButton(press, press.up());
+    }
+
+    /** The press ends with nothing sent: a slide away, a cancelled stream, the view going. */
+    private void cancelButton() {
+        DockButtonPress press = mButtonPress;
+        clearButtonPress();
+        if (press != null) press.cancel();
+    }
+
+    private void clearButtonPress() {
+        mMainHandler.removeCallbacks(mButtonHold);
+        mMainHandler.removeCallbacks(mButtonRepeat);
+        boolean shown = mButtonPressed >= 0;
+        mButtonPress = null;
+        mButtonPressed = -1;
+        if (shown) invalidate();
+    }
+
+    private void onButtonHold() {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        DockButtonPress.Fire fire = press.hold();
+        fireButton(press, fire);
+        if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            mMainHandler.postDelayed(mButtonRepeat,
+                com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.REPEAT_INTERVAL_MS);
+        }
+    }
+
+    private void onButtonRepeat() {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        DockButtonPress.Fire fire = press.repeat();
+        if (fire == DockButtonPress.Fire.NONE) return;
+        fireButton(press, fire);
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        mMainHandler.postDelayed(mButtonRepeat,
+            com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.REPEAT_INTERVAL_MS);
+    }
+
+    /** Performs what {@code fire} names on the press's button: its tap, its second key, a lock. */
+    private void fireButton(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
+        com.termux.app.controlbar.dock.DockAct act = press.actOf(fire);
+        if (act != null) mListener.onDockAct(act, fire == DockButtonPress.Fire.LOCK);
+    }
+
     private boolean onButtonRows(float y) {
         return (!mButtonsAbove.isEmpty() && y >= mButtonsAbove.top && y < mButtonsAbove.bottom)
             || (!mButtonsBelow.isEmpty() && y >= mButtonsBelow.top && y < mButtonsBelow.bottom);
@@ -2152,6 +2269,8 @@ public final class ControlBarView extends View {
         mButtonItems.clear();
         mButtonCells.clear();
         mButtonPills.clear();
+        // The cells are placed again: no plate stays on whatever lands under an old index.
+        mButtonPressed = -1;
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
         mTopRowTopPx = 0f;
@@ -2932,7 +3051,7 @@ public final class ControlBarView extends View {
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
-            mKeyTarget, mButtonArt.icons());
+            mKeyTarget, mButtonArt.icons(), mButtonPressed);
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3060,12 +3179,28 @@ public final class ControlBarView extends View {
             }
             return true;
         }
-        // A press on a button row is the rows' alone: it does nothing yet (their touch is the
-        // next slice) and never falls through to the bar's other gestures.
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mDownOnButtons = onButtonRows(y);
+        // A press on a button row is the rows' alone (the button under it, or nothing between
+        // buttons) and never falls through to the bar's other gestures; one on the old band is not.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mDownOnButtons = onButtonRows(y);
+            if (mDownOnButtons) beginButton(x, y);
+        }
         if (mDownOnButtons) {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mDownOnButtons = false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    moveButton(x, y);
+                    break;
+                case MotionEvent.ACTION_UP:
+                    mDownOnButtons = false;
+                    endButton();
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    mDownOnButtons = false;
+                    cancelButton();
+                    break;
+                default:
+                    break;
+            }
             return true;
         }
         if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
@@ -3641,6 +3776,7 @@ public final class ControlBarView extends View {
     protected void onDetachedFromWindow() {
         landMorph();
         removeCallbacks(mHold);
+        cancelButton();
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
             mListener.onPinnedAppCarryEnd(0f, 0f, true);
         }
@@ -4425,6 +4561,8 @@ public final class ControlBarView extends View {
     static final int FOLD_TAB_BASE = 8000;
     /** How many ids each of those bases spans. */
     static final int NODE_SPAN = 1000;
+    /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
+    static final int BUTTON_BASE = 9000;
     /**
      * A pin's moves as a screen reader's custom actions: Move left, Move right, Move to Home and
      * Remove from dock, from here ({@link Listener#onPinAction}'s actions added to it).
@@ -4433,6 +4571,8 @@ public final class ControlBarView extends View {
     /** A mark's moves a drag makes ({@link Listener#markMoves}), one action id each from here. */
     static final int MOVE_ACTION_BASE = MARK_ACTION_BASE + 2 * MARK_ACTION_MAX;
     static final int MOVE_ACTION_MAX = 64;
+    /** A Dock button's second key (its swipe up) as a screen reader's custom action. */
+    static final int SECOND_KEY_ACTION = MOVE_ACTION_BASE + MOVE_ACTION_MAX;
 
     /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
     @NonNull
@@ -4497,6 +4637,8 @@ public final class ControlBarView extends View {
         // The capsule's own node: what is left of it once its pips and numbers have answered.
         if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
+        int button = hit(mButtonCells, x, y);
+        if (button >= 0 && button < NODE_SPAN) return BUTTON_BASE + button;
         int tool = hit(mToolCells, x, y);
         if (tool >= 0) return TOOL_BASE + tool;
         int app = hit(mPinnedCells, x, y);
@@ -4507,9 +4649,81 @@ public final class ControlBarView extends View {
         return ExploreByTouchHelper.INVALID_ID;
     }
 
+    private static boolean isButtonNode(int id) {
+        return id >= BUTTON_BASE && id < BUTTON_BASE + NODE_SPAN;
+    }
+
+    /** Dock button {@code index} as it is spoken: its legend, a tool by its name, an app by its name. */
+    @Nullable
+    private CharSequence buttonLabel(int index) {
+        if (index < 0 || index >= mButtonItems.size()) return null;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock()) return null;
+        com.termux.app.controlbar.dock.DockButton button = item.button();
+        if (button.label() != null && !button.label().isEmpty()) return button.label();
+        com.termux.app.controlbar.dock.DockAct tap = button.tap();
+        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
+            return getContext().getString(R.string.dock_button_text_field);
+        }
+        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
+            CharSequence name = mButtonArt.label(tap.packageName());
+            if (name != null && name.length() > 0) return name;
+        }
+        ControlBarTool tool = DockButtonLook.toolOf(tap);
+        if (tool != null) return getContext().getString(toolLabel(tool));
+        return DockButtonLook.legend(button);
+    }
+
+    /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
+    @SuppressWarnings("deprecation")
+    private void populateButton(int index, @NonNull AccessibilityNodeInfoCompat node) {
+        if (index < 0 || index >= mButtonItems.size()) return;
+        com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(index).button();
+        boolean dimmed = DockButtonLook.dimmed(button, mKeyTarget);
+        node.setEnabled(!dimmed);
+        if (dimmed || button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return;
+        node.setClickable(true);
+        node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+        if (mEditTap != null) return;
+        com.termux.app.controlbar.dock.DockAct up = button.up();
+        if (up != null) {
+            node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
+                getContext().getString(R.string.dock_button_second_key, DockButtonLook.legend(up))));
+        }
+        int mod = DockButtonLook.modifierIndex(button);
+        if (mod >= 0) {
+            node.setLongClickable(true);
+            node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, getContext().getString(R.string.dock_button_lock)));
+            DockButtonLook.State state = mod < mModifierLooks.length ? mModifierLooks[mod] : null;
+            node.setStateDescription(getContext().getString(state == DockButtonLook.State.LOCKED
+                ? com.termux.shared.R.string.a11y_special_key_latched_on
+                : state == DockButtonLook.State.ARMED ? com.termux.shared.R.string.a11y_special_key_on
+                : com.termux.shared.R.string.a11y_special_key_off));
+        }
+    }
+
+    /**
+     * A screen reader's act on Dock button {@code index}: its tap, its second key, or a modifier's
+     * lock (a hold). A dimmed button does nothing. False when there was nothing to do.
+     */
+    private boolean performButton(int index, boolean second, boolean hold) {
+        if (index < 0 || index >= mButtonItems.size()) return false;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock() || DockButtonLook.dimmed(item.button(), mKeyTarget)) return false;
+        com.termux.app.controlbar.dock.DockButton button = item.button();
+        if (button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return false;
+        if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
+        com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
+        if (act == null) return false;
+        mListener.onDockAct(act, hold);
+        return true;
+    }
+
     /** What a node is spoken as; null for an id with no node. */
     @Nullable
     CharSequence labelOf(int id) {
+        if (isButtonNode(id)) return buttonLabel(id - BUTTON_BASE);
         ControlBarRows rows = mRows;
         if (rows == null) return null;
         Context context = getContext();
@@ -4602,6 +4816,7 @@ public final class ControlBarView extends View {
             mListener.onWorkspace(mCapsule.numberOf(id - WORKSPACE_BASE));
             return true;
         }
+        if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
         if (id == RUN_MORE_NODE) nextRunPage();
         else if (id == READING_NODE) mListener.onReading(null);
         else if (id >= APP_BASE) {
@@ -4615,6 +4830,7 @@ public final class ControlBarView extends View {
 
     @Nullable
     private RectF boundsOf(int id) {
+        if (isButtonNode(id)) return id - BUTTON_BASE < mButtonCells.size() ? mButtonCells.get(id - BUTTON_BASE) : null;
         if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? mBadge : null;
         if (id == DECK_NODE) {
             return deckNodeShown() ? new RectF(mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight,
@@ -4737,6 +4953,7 @@ public final class ControlBarView extends View {
             if (topRow && mFoldTabs.hidden > 0) ids.add(FOLD_MORE_NODE);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
+            for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if (topRow && !mReading.isEmpty()) ids.add(READING_NODE);
@@ -4780,6 +4997,10 @@ public final class ControlBarView extends View {
                         AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
                         getContext().getString(R.string.control_bar_place_below)));
                 }
+                return;
+            }
+            if (isButtonNode(id)) {
+                populateButton(id - BUTTON_BASE, node);
                 return;
             }
             if (id == DECK_NODE) {
@@ -4849,6 +5070,13 @@ public final class ControlBarView extends View {
                 // A hold is no menu while the bar is edited: it opens the card like a tap.
                 mEditTap.run();
                 return true;
+            }
+            if (isButtonNode(id) && mEditTap == null
+                    && (action == SECOND_KEY_ACTION || action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)) {
+                boolean done = performButton(id - BUTTON_BASE, action == SECOND_KEY_ACTION,
+                    action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+                if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                return done;
             }
             if (id == BADGE_NODE && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && badgeHoldable()) {
                 mListener.onPlaceHeld();
