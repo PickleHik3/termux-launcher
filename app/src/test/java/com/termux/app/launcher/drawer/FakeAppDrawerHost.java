@@ -184,4 +184,13 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
     @Override public void openAppDrawerSettings() {
         appDrawerSettingsOpens++;
     }
+
+    /** Keyboard moves the drawer asked to land before it measured; what landing them does. */
+    int keyboardSettles;
+    @Nullable Runnable onSettleKeyboard;
+
+    @Override public void settleKeyboardMotion() {
+        keyboardSettles++;
+        if (onSettleKeyboard != null) onSettleKeyboard.run();
+    }
 }

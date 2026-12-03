@@ -1297,7 +1297,7 @@
     <string name="window_menu_scale">Scale</string>
     <string name="window_menu_rename">Rename</string>
     <string name="window_menu_rename_title">Window name</string>
-    <string name="control_bar_keyboard_pill">Keyboard. Swipe up to show it, down to put it away</string>
+    <string name="control_bar_keyboard_pill">Keyboard</string>
     <string name="control_bar_keyboard_pill_show">Show keyboard</string>
     <string name="control_bar_keyboard_pill_hide">Put keyboard away</string>
     <string name="window_menu_workspace">Workspace %1$d</string>

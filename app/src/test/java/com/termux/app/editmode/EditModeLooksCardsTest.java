@@ -90,6 +90,8 @@ public class EditModeLooksCardsTest {
         @Override public void setRows(int count) { }
         @NonNull @Override public String labels() { return LABEL_DEFAULT; }
         @Override public void setLabels(@NonNull String size) { }
+        @NonNull @Override public String numerals() { return NUMERALS_SANS; }
+        @Override public void setNumerals(@NonNull String face) { }
         @NonNull @Override public String azEdge() { return AZ_OFF; }
         @Override public void setAzEdge(@NonNull String edge) { }
         @Override public void onEmptyTap(@Nullable Runnable tap) { }
