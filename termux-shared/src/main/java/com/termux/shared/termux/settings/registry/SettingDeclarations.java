@@ -502,17 +502,6 @@ public final class SettingDeclarations {
         .saidAs("show the alphabet on Home", "put the letters on the right").notOffered();
 
     /**
-     * Under the Terl desktop, whether Home's page glyph row stands under the Home grid (the Home
-     * card's Page dots): off by default, the control bar showing a dot per Home page.
-     */
-    @NonNull
-    public static final SettingDeclaration HOME_PAGE_DOTS = SettingDeclaration.bool(
-        "home.page_dots", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_HOME_PAGE_DOTS,
-        TERMUX_APP.DEFAULT_VALUE_TERL_HOME_PAGE_DOTS, SettingRefresh.RESTYLE).described("Page dots",
-        "Shows a row of Home's pages under the Home grid, beside the control bar's dots.")
-        .saidAs("show the page dots on Home", "hide the page row").notOffered();
-
-    /**
      * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
      * off by default. Its row is Terl Settings › Home; not offered by the Assistant until the
      * switch-over, as {@link #TERL_DESKTOP} is not.
@@ -877,7 +866,7 @@ public final class SettingDeclarations {
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
             TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
-            HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
+            HOME_AZ_EDGE, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             LINUX_OPACITY,

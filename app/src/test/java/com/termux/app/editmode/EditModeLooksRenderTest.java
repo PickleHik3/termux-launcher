@@ -86,8 +86,6 @@ public class EditModeLooksRenderTest {
             @Override public void setRows(int count) { }
             @NonNull @Override public String labels() { return LABEL_DEFAULT; }
             @Override public void setLabels(@NonNull String size) { }
-            @Override public boolean pageDots() { return true; }
-            @Override public void setPageDots(boolean on) { }
             @NonNull @Override public String azEdge() { return AZ_OFF; }
             @Override public void setAzEdge(@NonNull String edge) { }
             @Override public void onEmptyTap(@Nullable Runnable tap) { }

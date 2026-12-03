@@ -224,7 +224,6 @@ public final class TerlSettingsTree {
         heading(R.string.terl_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
         card("HOME", R.string.terl_settings_home_grid_title, R.string.terl_settings_home_grid_summary);
-        row(SettingDeclarations.HOME_PAGE_DOTS.id);
         row(SettingDeclarations.HOME_AZ_EDGE.id, R.array.terl_settings_az_edge_labels);
         heading(R.string.terl_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
