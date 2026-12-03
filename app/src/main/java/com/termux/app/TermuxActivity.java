@@ -3451,7 +3451,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isInAppKeyboardShown() && inAppKeyboardSeesThroughToDisplay())
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         reopenAppearanceAfterRelaunch();
-        mNoticeSequence.onResume();
+        mNoticeSequence.onResume(mAppearance.isOpen() || mEditMode.isOpen());
         View nudgeContent = findViewById(android.R.id.content);
         if (nudgeContent != null && com.termux.app.setup.GlassResetNudgeCard.isDue(mPreferences))
             nudgeContent.post(this::showGlassResetNudgeIfDue);

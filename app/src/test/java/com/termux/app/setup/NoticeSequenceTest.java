@@ -35,7 +35,29 @@ public class NoticeSequenceTest {
     public void aHoldWhoseEditorNeverCameIsLetGoOnResume() {
         NoticeSequence sequence = new NoticeSequence();
         sequence.resetCardOpened();
-        sequence.onResume();
+        sequence.onResume(false);
+        assertFalse(sequence.extraKeysBlocked(false));
+    }
+
+    @Test
+    public void resumeWhileEditorIsOpenKeepsHold() {
+        NoticeSequence sequence = new NoticeSequence();
+        sequence.resetCardOpened();
+        assertTrue(sequence.extraKeysBlocked(true));
+        sequence.onResume(true);
+        assertTrue(sequence.extraKeysBlocked(true));
+        assertTrue(sequence.onEditorClosed());
+        assertFalse(sequence.extraKeysBlocked(false));
+    }
+
+    /** Terl's edit mode is an editor too: leaving it asks for the notice with no other resume. */
+    @Test
+    public void resetOpenThenLeaveEditMode() {
+        NoticeSequence sequence = new NoticeSequence();
+        sequence.resetCardOpened();
+        assertTrue(sequence.extraKeysBlocked(false));
+        assertTrue(sequence.extraKeysBlocked(true));
+        assertTrue(sequence.onEditorClosed());
         assertFalse(sequence.extraKeysBlocked(false));
     }
 }

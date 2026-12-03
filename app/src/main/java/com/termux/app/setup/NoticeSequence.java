@@ -53,8 +53,12 @@ public final class NoticeSequence {
         return was;
     }
 
-    /** The launcher resumed: a hold whose editor never came is let go. */
-    public void onResume() {
+    /**
+     * The launcher resumed: a hold lasts while its editor is up ({@code editorOpen}); one whose
+     * editor never came, or has gone, is let go.
+     */
+    public void onResume(boolean editorOpen) {
+        if (editorOpen) return;
         mHeldForEditor = false;
         mEditorSeen = false;
     }
