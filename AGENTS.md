@@ -98,8 +98,8 @@ Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes in `inapp-ke
 
 ## Building and verifying
 
-- Fast loop: `./gradlew :app:assembleDebug`; on a phone: `:app:assembleStaging` (it runs R8 like
-  release); tests: `./gradlew testDebugUnitTest`. Details and pong's install tiers are in
+- Fast loop: `gradle-slot :app:assembleDebug`; on a phone: `:app:assembleStaging` (it runs R8 like
+  release); tests: `gradle-slot testDebugUnitTest`. Details and pong's install tiers are in
   [building.md](docs/agents/building.md).
 - Prove the change with the smallest check that shows it works, then stop: the tests you touched,
   then `scripts/contract-tests.sh` (the source scans, generated docs and registry invariants any
@@ -112,7 +112,10 @@ Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes in `inapp-ke
   already missed. Fixes ship with a focused regression test.
 - Gradle: let it keep its daemon (a warm daemon builds an unchanged tree in about 3 s instead of
   19 s; it exits after 15 idle minutes). Never `./gradlew --stop`: it stops every session's daemon
-  mid-build. The full unit suite runs through `scripts/full-suite.sh [log]`, which waits for any
+  mid-build. Build with `gradle-slot <tasks>` in place of `./gradlew`: it queues behind the few
+  builds this machine runs at once across sessions and worktrees, and `gradle-slot --status`
+  shows who holds them. A build that seems slow is queued or sharing the machine: check
+  `--status` and let it finish. The full unit suite runs through `scripts/full-suite.sh [log]`, which waits for any
   other full suite on the machine to finish first and prints one result line per module.
 - Pong is the truth for layout and motion; the emulator is for throwaway shots.
 - Pong rounds (logging builds, diag commits, `scripts/pong-round.sh`) follow
