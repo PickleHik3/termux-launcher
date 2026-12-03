@@ -86,15 +86,13 @@ public class AssistantPageBackTest {
     private void assertTyping(AssistantPageView view, EditText field) {
         assertTrue(field.hasFocus());
         assertEquals(AssistantPageController.Screen.COMPOSING, view.controllerForTest().screenForTest());
-        assertTrue(view.chatForTest().isHeaderMarkShown());
-        assertFalse(view.chatForTest().isHeroShown());
+        assertFalse(view.chatForTest().isEmptyShown());
     }
 
     private void assertIdle(AssistantPageView view, EditText field) {
         assertFalse("the field lost focus", field.hasFocus());
         assertEquals(AssistantPageController.Screen.IDLE, view.controllerForTest().screenForTest());
-        assertFalse(view.chatForTest().isHeaderMarkShown());
-        assertTrue(view.chatForTest().isHeroShown());
+        assertTrue(view.chatForTest().isEmptyShown());
     }
 
     @Test public void theKeyboardGoingDownThroughBackOrAloneReturnsTheIdlePageAndFocusCanComeBack() {

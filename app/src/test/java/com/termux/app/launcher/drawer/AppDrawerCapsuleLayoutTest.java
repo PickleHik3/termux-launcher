@@ -157,19 +157,6 @@ public class AppDrawerCapsuleLayoutTest {
         assertEquals(r.capsuleTopPx - px(28f), r.noResultsBottomPx);
     }
 
-    /** A few results rest on the capsule; a long list starts at the top and scrolls. */
-    @Test public void resultsRestOnTheCapsuleUntilTheyFillTheGrid() {
-        int list = 1000;
-        assertEquals(1000 - 2 * 250,
-            AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 2, 250f));
-        assertEquals(1000 - 10 - 250,
-            AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 10, 1, 250f));
-        assertEquals(30, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 9, 250f));
-        assertEquals(30, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 4, 250f));
-        assertEquals("no rows: the empty grid keeps nothing to rest",
-            1000, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 0, 250f));
-    }
-
     /**
      * Browsing folds the capsule into a pill centred on it, as tall as it and as wide as its folded
      * content; never narrower than a circle, never wider than the capsule. With no switch the

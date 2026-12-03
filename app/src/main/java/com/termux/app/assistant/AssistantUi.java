@@ -120,11 +120,6 @@ final class AssistantUi {
         }
     }
 
-    /** The face's dot colours from the palette: off is onSurface at 8%, lit is primary, white is onSurface. */
-    static void dressFace(@NonNull com.termux.app.assistant.face.FaceView face, @NonNull Palette p) {
-        face.setColors(ColorUtils.setAlphaComponent(p.onSurface, 20), p.primary, p.onSurface);
-    }
-
     static void body(@NonNull TextView v, int color) {
         type(v, 16f, 24f, false, color);
     }

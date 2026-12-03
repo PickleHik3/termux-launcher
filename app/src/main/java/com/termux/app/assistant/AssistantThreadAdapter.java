@@ -18,9 +18,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
-import com.termux.app.assistant.face.FaceDirector;
-import com.termux.app.assistant.face.FaceParams;
-import com.termux.app.assistant.face.FaceView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -69,7 +66,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     private final Actions actions;
     private AssistantUi.Palette palette;
-    @Nullable private FaceDirector face;
     private List<AssistantRows.Row> rows = new ArrayList<>();
     /** Answers whose thinking is open; not saved, so a chat opens with every one closed. */
     private final Set<Long> expandedThinking = new HashSet<>();
@@ -78,13 +74,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         this.actions = actions;
         this.palette = palette;
         setHasStableIds(true);
-    }
-
-    /** The director the status row's mini follows; a row recycled or detached leaves it by itself. */
-    void bindFace(@NonNull FaceDirector director) {
-        if (face == director) return;
-        face = director;
-        notifyDataSetChanged();
     }
 
     void setPalette(@NonNull AssistantUi.Palette palette) {
@@ -149,7 +138,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         holder.setGrouped(isLaterInUserGroup(rows, position));
-        holder.bindFace(face);
         holder.bind(rows.get(position), palette);
     }
 
@@ -169,10 +157,6 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         /** Told before bind: the row is a later message of a run of user messages. */
         void setGrouped(boolean grouped) {
-        }
-
-        /** Told before bind: the page's face director, for a row that carries a mini. */
-        void bindFace(@Nullable FaceDirector director) {
         }
 
         abstract void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p);
@@ -494,13 +478,11 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
     // ------------------------------------------------------------------------------ status
 
     /**
-     * The status line: a request running shows the 35 x 27 mini (dot 3, gap 1) and "Thinking",
-     * 10 dp apart; a request queued behind another shows its text at the end, with no face.
+     * The status line, text only: a request running shows "Thinking"; a request queued behind
+     * another shows its text at the end.
      */
     private static final class StatusHolder extends Holder {
         private final TextView text;
-        private final FaceView mini;
-        private final boolean waiting;
 
         /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
         static StatusHolder unsure(@NonNull Context context) {
@@ -513,16 +495,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
         StatusHolder(@NonNull Context context, boolean waiting) {
             super(new LinearLayout(context));
-            this.waiting = waiting;
             LinearLayout row = (LinearLayout) itemView;
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(waiting ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
-            mini = new FaceView(context, FaceParams.MINI, 3f, 1f);
-            mini.setContentDescription(context.getString(R.string.assistant_face_thinking));
-            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(AssistantUi.dp(context, 35),
-                AssistantUi.dp(context, 27));
-            mp.setMarginEnd(AssistantUi.dp(context, 10));
-            if (!waiting) row.addView(mini, mp);
             text = AssistantUi.text(context);
             text.setSingleLine(true);
             text.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -533,14 +508,8 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         }
 
         @Override
-        void bindFace(@Nullable FaceDirector director) {
-            if (!waiting) mini.bind(director);
-        }
-
-        @Override
         void bind(@NonNull AssistantRows.Row row, @NonNull AssistantUi.Palette p) {
             AssistantUi.bodySmall(text, p.onSurfaceVariant);
-            AssistantUi.dressFace(mini, p);
         }
     }
 

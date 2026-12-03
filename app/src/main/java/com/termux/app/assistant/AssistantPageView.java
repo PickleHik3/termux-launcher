@@ -46,6 +46,9 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     private final AssistantChatView chat;
     private final AssistantChatsView chats;
     private final AssistantPageController controller;
+    private final PageHost host;
+    /** The bot's director, bound by the controller; the page is its active state. */
+    @Nullable private com.termux.app.assistant.face.BotDirector bot;
     private AssistantUi.Palette palette;
     @Nullable private PaneSurfaceStyle style;
 
@@ -61,6 +64,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     AssistantPageView(@NonNull Context context, @NonNull PageHost host,
                       @Nullable com.termux.app.assistant.face.FaceClock faceClock) {
         super(context);
+        this.host = host;
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -94,12 +98,13 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             ViewGroup.LayoutParams.MATCH_PARENT));
         controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
             new AssistantPageController.FaceViews() {
-                @Override public void bindFace(@NonNull com.termux.app.assistant.face.FaceDirector director) {
-                    chat.bindFace(director);
+                @Override public void bindBot(@NonNull com.termux.app.assistant.face.BotDirector director) {
+                    bot = director;
+                    chat.bindBot(director);
                 }
-                @Override public void showHeaderMark(boolean shown) { chat.showHeaderMark(shown); }
                 // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
                 @Override public void setScreen(@NonNull AssistantPageController.Screen screen) {
+                    chat.setComposing(screen == AssistantPageController.Screen.COMPOSING);
                     chat.composer().setScreen(composerScreen(screen));
                 }
             }, faceClock != null ? faceClock : host.frames() == null ? null
@@ -247,10 +252,24 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         int cut = Math.max(0, cutPx);
         setTravelBottomInsetPx(cut);
         chat.setFootLiftPx(cut);
+        chat.setRideCutPx(cut);
+        // A ride up lays nothing out at its start (the page stays where it was), so the chat is
+        // asked once, after this pass, to read the keyboard's change into its band.
+        boolean up = host.keyboardUp();
+        if (up != keyboardSeen) {
+            keyboardSeen = up;
+            post(chatRelayout);
+        }
         checkKeyboard();
     }
 
     private final Runnable keyboardCheck = this::keyboardCheckNow;
+    private final Runnable chatRelayout = this::chatRelayoutNow;
+    private boolean keyboardSeen;
+
+    private void chatRelayoutNow() {
+        chat.requestLayout();
+    }
 
     private void keyboardCheckNow() {
         controller.keyboardMayHaveChanged();
@@ -259,6 +278,17 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     /** Asks, after the pass, whether the keyboard went down under a focused field; nothing is posted without one. */
     private void checkKeyboard() {
         if (controller != null && controller.watchesKeyboard()) post(keyboardCheck);
+    }
+
+    /**
+     * The chat reads the host's keyboard in its measure, where the bot's band is written when
+     * {@code BotBand}'s answer changes: at a ride's start and landing, never on a frame of it.
+     */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        keyboardSeen = host.keyboardUp();
+        chat.setKeyboardUp(keyboardSeen);
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     @Override
@@ -346,6 +376,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (controller == null) return;
+        if (bot != null) bot.setActive(isVisible);
         if (isVisible) controller.onShown();
         else controller.onHidden();
     }
@@ -367,6 +398,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         rim.cancel();
+        if (bot != null) bot.setActive(false);
         controller.onHidden();
     }
 }

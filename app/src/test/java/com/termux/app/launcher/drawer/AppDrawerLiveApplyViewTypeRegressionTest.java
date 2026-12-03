@@ -32,4 +32,29 @@ public class AppDrawerLiveApplyViewTypeRegressionTest {
         assertEquals(View.VISIBLE, content.getCategoryView().getVisibility());
         assertEquals(View.GONE, content.getHorizontalPager().getVisibility());
     }
+
+    @Test public void bottomSearchReanchorsFromHorizontalToVertical() {
+        AppDrawerSearchController search = new AppDrawerSearchController();
+        search.setHost(new AppDrawerSearchController.Host() {
+            @Override public boolean isSearchActive() { return true; }
+            @Override public void onSearchCommitRequested() {}
+            @Override public void onSearchDismissRequested() {}
+        });
+        AppDrawerContentView content = new AppDrawerContentView(RuntimeEnvironment.getApplication());
+        content.setSearchAtBottom(true);
+        content.setViewType(AppDrawerViewType.HORIZONTAL);
+        content.bind(null, search);
+        search.setCatalogue(java.util.Collections.singletonList(
+            new LauncherAppEntry(new AppRef("app0", "Main"), "Alpha", null)));
+        assertTrue(search.handleCodePoint('a', false));
+        androidx.recyclerview.widget.GridLayoutManager manager =
+            (androidx.recyclerview.widget.GridLayoutManager) content.getGrid().getLayoutManager();
+        assertFalse("the pager keeps its order", manager.getReverseLayout());
+        content.setViewType(AppDrawerViewType.VERTICAL);
+        assertTrue(search.hasQuery());
+        assertTrue("the query survives and the best match sits by the row",
+            manager.getReverseLayout());
+        content.setViewType(AppDrawerViewType.HORIZONTAL);
+        assertFalse(manager.getReverseLayout());
+    }
 }

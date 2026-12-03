@@ -71,6 +71,56 @@ public class AssistantPageRideTest {
         assertEquals(0f, composer.getTranslationY(), 0f);
     }
 
+    @Test public void theBandChangesOncePerRideAndNeverOnAFrameOfIt() {
+        final boolean[] keyboard = new boolean[1];
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        AssistantPageView view = new AssistantPageView(activity, new PageHost() {
+            @Override public void fieldFocusChanged(@NonNull com.termux.app.page.Page page, boolean focused) { }
+            @Override public boolean keyboardUp() { return keyboard[0]; }
+        });
+        activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, 1800));
+        AssistantChatView chat = first(view, AssistantChatView.class);
+        assertNotNull(chat);
+        relayout(view);
+        int tall = chat.bandHeightPx();
+        float cellDown = chat.botCellDp();
+        assertEquals("rest, keyboard down: no step", 1f, chat.botScale(), 0f);
+
+        // The ride's start: the first frame's cut asks the chat once for a layout with the keyboard
+        // up (the page itself stays where it was), and the face is at its new pitch from it.
+        keyboard[0] = true;
+        view.setKeyboardRidePx(1);
+        shadowOf(Looper.getMainLooper()).idle();
+        relayout(view);
+        assertEquals(cellDown / 2f, chat.botCellDp(), 0.25f);
+        assertEquals(true, chat.bandHeightPx() < tall);
+        float small = chat.bandHeightPx();
+        float from = chat.botScale();
+        assertEquals("the face starts at the old size", cellDown / chat.botCellDp(), from, 0.001f);
+        // A first ride has no span: it lands at once. A longer one then runs by the scale alone.
+        view.setKeyboardRidePx(600);
+        view.setKeyboardRidePx(300);
+        float mid = chat.botScale();
+        assertEquals(true, mid > 1f && mid < from);
+        for (int cut = 0; cut <= 600; cut += 50) {
+            view.setKeyboardRidePx(cut == 0 ? 1 : cut);
+            assertEquals("no frame of the ride lays the bot out", false, chat.botView().isLayoutRequested());
+            assertEquals(small, chat.bandHeightPx(), 0f);
+        }
+        // The landing: the page is laid out at its rest and the cut is 0; the scale is 1.
+        view.setKeyboardRidePx(0);
+        assertEquals(1f, chat.botScale(), 0f);
+        assertEquals(small, chat.bandHeightPx(), 0f);
+    }
+
+    private static void relayout(@NonNull AssistantPageView view) {
+        view.requestLayout();
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, 1800);
+    }
+
     @Test public void aShortRoomKeepsTheComposerWholeAndTheStripsGiveWay() {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);

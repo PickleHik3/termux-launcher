@@ -50,7 +50,8 @@ import java.util.Objects;
  * a background, both of which size the drawable to the view, and neither host pads, so drawable
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
-public final class SharedFrameDrawable extends Drawable implements LiveSceneFrame.Surface {
+public final class SharedFrameDrawable extends Drawable
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -76,6 +77,9 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     @Nullable private BitmapShader mClearShader;
     /** A finger on this surface, in its own coordinates; see {@link #setTouch}. */
     private boolean mTouchOn;
+    /** The light beneath ({@link UnderLight#uniform}): linear rgb and strength, all 0 while out. */
+    private final float[] mUnder = new float[4];
+    private final float[] mUnderNext = new float[4];
     private float mTouchX, mTouchY, mTouchRadiusPx, mTouchIntensity;
 
     /** Fancier Glass, or null for the plain draw. */
@@ -168,12 +172,38 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
                               float cornerRadiusPx, int seams) {
         if (Objects.equals(look, mLook) && mLookDensity == density
             && mRimRadiusPx == cornerRadiusPx && mSeams == seams) return;
+        boolean hadLens = hasLensZone();
         mLook = look;
         mLookDensity = density;
         mRimRadiusPx = cornerRadiusPx;
         mSeams = seams;
         syncRefraction();
         invalidateSelf();
+        // A look that gains or loses its lens zone (Depth to or from 0) changes whether the lamp
+        // can be seen, with no new glass and no new bounds: the owner decides its cue again.
+        Runnable listener = mOnLightsChanged;
+        if (listener != null && hadLens != hasLensZone()) listener.run();
+    }
+
+    /** The outline's radius in px, the program's rim; a drag box clamps it to its size. */
+    @Override
+    public void setCornerRadiusPx(float radiusPx) {
+        GlassRefraction.Look look = mLook;
+        if (look == null) return;
+        setRefraction(look, mLookDensity, radiusPx, mSeams);
+    }
+
+    @Nullable private Runnable mOnLightsChanged;
+
+    @Override
+    public void setOnLightsChanged(@Nullable Runnable listener) {
+        mOnLightsChanged = listener;
+    }
+
+    /** The look has a lens zone: Depth above 0. At Depth 0 the shader skips the bend. */
+    private boolean hasLensZone() {
+        GlassRefraction.Look look = mLook;
+        return look != null && look.bendDp > 0;
     }
 
     /**
@@ -257,6 +287,44 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         invalidateSelf();
     }
 
+    /**
+     * The light beneath the slab ({@link UnderLight}) in {@code colour} at {@code strength}; 0 puts
+     * it out. Drawn by the program only, so a plain draw shows none (answers {@link #canShowUnderLight}).
+     * Written only on a change.
+     */
+    @Override
+    public boolean setUnderLight(int colour, float strength) {
+        UnderLight.uniform(colour, strength, mUnderNext);
+        if (!java.util.Arrays.equals(mUnderNext, mUnder)) {
+            System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
+            syncUnderLight();
+            if (mProgram != null) invalidateSelf();
+        }
+        return canShowUnderLight();
+    }
+
+    /**
+     * Whether this glass can show the lamp: its program runs, and the Depth is above 0, so the
+     * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
+     */
+    boolean canShowUnderLight() {
+        return mProgram != null && hasLensZone();
+    }
+
+    /** The light beneath's strength as last set, read back by tests. */
+    @VisibleForTesting
+    float underLightStrength() {
+        return mUnder[3];
+    }
+
+    /** The light beneath as the programs should carry it, after either was set or replaced. */
+    private void syncUnderLight() {
+        GlassRefraction.Program program = mProgram;
+        if (program != null) program.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+        GlassRefraction.Program previous = mPreviousProgram;
+        if (previous != null) previous.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+    }
+
     /** The touch state as the program should carry it, after the program was set or replaced. */
     private void syncTouch() {
         GlassRefraction.Program program = mProgram;
@@ -273,7 +341,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     }
 
     @VisibleForTesting
-    float refractionRadiusPx() {
+    public float refractionRadiusPx() {
         return mRimRadiusPx;
     }
 
@@ -319,6 +387,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         if (previousShader == null) {
             if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
             mPreviousProgram = null;
+            syncUnderLight();
             return;
         }
         GlassRefraction.Program previous = mPreviousProgram;
@@ -334,6 +403,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             previous.setInput(previousShader);
             previous.applyTo(mPreviousPaint);
         }
+        syncUnderLight();
     }
 
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */

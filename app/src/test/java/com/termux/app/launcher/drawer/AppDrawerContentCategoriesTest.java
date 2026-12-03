@@ -260,6 +260,26 @@ public class AppDrawerContentCategoriesTest {
         layout();
     }
 
+    /**
+     * A short block at the bottom keeps its positions across a keyboard resize, so no scroll is
+     * sent; the count band still follows the block.
+     */
+    @Test public void bottomResultsLabelFollowsKeyboardResize() {
+        content.setSearchAtBottom(true);
+        search.setCatalogue(Collections.singletonList(apps().get(0)));
+        assertTrue(search.handleCodePoint('a', false));
+        layout();
+        assertTrue(((androidx.recyclerview.widget.GridLayoutManager)
+            content.getGrid().getLayoutManager()).getReverseLayout());
+        float tall = content.getResultsLabel().getTranslationY();
+        assertTrue("a short block pulls the band down to it", tall > 0f);
+        content.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT / 2, View.MeasureSpec.EXACTLY));
+        content.layout(0, 0, WIDTH, HEIGHT / 2);
+        float short_ = content.getResultsLabel().getTranslationY();
+        assertTrue("the band follows the block up", short_ < tall);
+    }
+
     private void layout() {
         content.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));

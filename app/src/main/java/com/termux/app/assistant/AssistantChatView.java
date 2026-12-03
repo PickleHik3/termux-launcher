@@ -19,16 +19,18 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
-import com.termux.app.assistant.face.FaceDirector;
-import com.termux.app.assistant.face.FaceParams;
-import com.termux.app.assistant.face.FaceView;
+import com.termux.app.assistant.face.BotBand;
+import com.termux.app.assistant.face.BotDirector;
+import com.termux.app.assistant.face.BotView;
 
 import java.util.List;
 
 /**
- * The chat half of the page (sheet 01.0): the top bar, the thread with its empty state and Jump to
- * latest, the notice and the composer, top to bottom. The composer is pinned to the bottom; the
- * thread takes what is left and keeps its newest message at the bottom.
+ * The chat half of the page (sheet 01.0): the top bar, the bot's band, the thread with its empty
+ * state and Jump to latest, the notice and the composer, top to bottom. The composer is pinned to
+ * the bottom; the thread takes what is left and keeps its newest message at the bottom. The band
+ * never scrolls; its height and the bot's pitch are {@link BotBand}'s answer, written in this
+ * view's measure when it changes (10-bot.md, "The band").
  */
 final class AssistantChatView extends LinearLayout {
 
@@ -72,10 +74,10 @@ final class AssistantChatView extends LinearLayout {
     private final TextView railLabel;
     private final LinearLayout recentRows;
     private final ScrollView emptyScroll;
-    private final FaceView hero;
-    private final FaceView headerMini;
+    private final FrameLayout band;
+    private final BotView bot;
     private boolean emptyWanted;
-    private boolean headerMark;
+    private boolean composing;
     private boolean onDevice;
     private final ImageButton jump;
     private final AssistantOffersView offers;
@@ -107,12 +109,6 @@ final class AssistantChatView extends LinearLayout {
         int gap8 = AssistantUi.dp(context, 8);
         chatsButton = AssistantUi.iconButton(context, R.drawable.ic_assistant_chats, R.string.assistant_chats_button, 0, 22f, 44f);
         bar.addView(chatsButton, new LayoutParams(size, size));
-        headerMini = new FaceView(context, FaceParams.MINI, 2f, 1f);
-        headerMini.setVisibility(GONE);
-        headerMini.setContentDescription(context.getString(R.string.assistant_face_ready));
-        LayoutParams mp = new LayoutParams(AssistantUi.dp(context, 26), AssistantUi.dp(context, 20));
-        mp.setMarginStart(gap8);
-        bar.addView(headerMini, mp);
         title = AssistantUi.text(context);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -137,6 +133,22 @@ final class AssistantChatView extends LinearLayout {
         bar.addView(newChat, np);
         addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AssistantUi.dp(context, 56)));
 
+        density = context.getResources().getDisplayMetrics().density;
+        // The band is 0 high until the first measure; the face may overdraw it while it steps between sizes.
+        band = new FrameLayout(context);
+        band.setClipChildren(false);
+        bot = new BotView(context);
+        bot.setContentDescription(context.getString(R.string.assistant_face_ready));
+        bot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            // The step shrinks and grows the face from its top centre; a pivot never lays out.
+            float px = (r - l) / 2f;
+            if (v.getPivotX() != px) v.setPivotX(px);
+            if (v.getPivotY() != 0f) v.setPivotY(0f);
+        });
+        band.addView(bot, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        addView(band, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+
         threadFrame = new FrameLayout(context);
         adapter = new AssistantThreadAdapter(actions, palette);
         thread = new RecyclerView(context);
@@ -156,18 +168,12 @@ final class AssistantChatView extends LinearLayout {
         empty = new LinearLayout(context);
         empty.setOrientation(VERTICAL);
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero = new FaceView(context, FaceParams.HERO, 5f, 1.5f);
-        hero.setContentDescription(context.getString(R.string.assistant_face_ready));
-        LayoutParams fp = new LayoutParams(AssistantUi.dp(context, 109), AssistantUi.dp(context, 83));
-        fp.topMargin = AssistantUi.dp(context, 22);
-        fp.bottomMargin = AssistantUi.dp(context, 16);
-        empty.addView(hero, fp);
         heading = AssistantUi.text(context);
         heading.setText(R.string.assistant_empty_heading);
         heading.setGravity(Gravity.CENTER_HORIZONTAL);
         int m16 = AssistantUi.dp(context, 16);
         LayoutParams hp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hp.setMargins(m16, 0, m16, 0);
+        hp.setMargins(m16, AssistantUi.dp(context, 14), m16, 0);
         empty.addView(heading, hp);
         subline = AssistantUi.text(context);
         subline.setText(R.string.assistant_idle_subline);
@@ -282,8 +288,9 @@ final class AssistantChatView extends LinearLayout {
         }
         if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
             int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            applyBand(width, MeasureSpec.getSize(heightMeasureSpec));
             int fixed = getPaddingTop() + getPaddingBottom() + desiredPx(getChildAt(0), width, -1)
-                + desiredPx(composer, width, -1);
+                + desiredPx(band, width, -1) + desiredPx(composer, width, -1);
             for (int i = 0; i < strips.length; i++)
                 stripPx[i] = desiredPx(strips[i], width, stripBottomMarginsPx[i]);
             AssistantFootFit.fit(MeasureSpec.getSize(heightMeasureSpec), fixed, stripPx, stripShown);
@@ -297,6 +304,115 @@ final class AssistantChatView extends LinearLayout {
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
+
+    private final float density;
+    private final BotBand.Result bandWanted = new BotBand.Result();
+    private final BotBand.Result bandApplied = new BotBand.Result();
+    private boolean keyboardUp;
+    private boolean keyboardUpApplied;
+    /** The chat's height and width the last time it was measured with the keyboard down, px. */
+    private int downHeightPx;
+    private int downWidthPx;
+    /** The face's scale at the start of a size step (old pitch over new), 1 when none runs. */
+    private float stepFrom = 1f;
+    private boolean rideSeen;
+    private int rideSpanPx;
+    private final Runnable settleStep = () -> {
+        if (!rideSeen) setBotScale(1f);
+        stepFrom = 1f;
+    };
+
+    /** How long a size step waits for a keyboard ride before it lands on its size by itself. */
+    private static final long STEP_SETTLE_MS = 900L;
+
+    /**
+     * Whether the keyboard is up, as the page's host says; read by the next measure, which is the
+     * caller's to make (the page's own, just after this): nothing is laid out here.
+     */
+    void setKeyboardUp(boolean up) {
+        keyboardUp = up;
+    }
+
+    /**
+     * Writes the band's height and the bot's pitch when {@link BotBand}'s answer for this room
+     * differs from the last one written; params in place and the pitch before the children
+     * measure, so no second pass is asked for. The keyboard-down height is the one last measured
+     * with the keyboard down (a ride lays the page out at it), or this room's before there is one.
+     */
+    private void applyBand(int widthPx, int heightPx) {
+        if (!keyboardUp) {
+            downHeightPx = heightPx;
+            downWidthPx = widthPx;
+        } else if (downWidthPx != widthPx) {
+            downHeightPx = 0;
+            downWidthPx = widthPx;
+        }
+        int downPx = keyboardUp ? Math.max(downHeightPx, heightPx) : heightPx;
+        BotBand.compute(widthPx / density, downPx / density, keyboardUp, bandWanted);
+        if (bandWanted.sameAs(bandApplied)) return;
+        boolean flipped = keyboardUp != keyboardUpApplied;
+        float from = bandApplied.cellDp;
+        keyboardUpApplied = keyboardUp;
+        bandApplied.set(bandWanted);
+        LayoutParams lp = (LayoutParams) band.getLayoutParams();
+        lp.height = Math.round(bandWanted.bandDp * density);
+        bot.setCellDp(bandWanted.cellDp);
+        removeCallbacks(settleStep);
+        if (flipped && from > 0f && bandWanted.cellDp > 0f) {
+            // The face is at its new pitch from this layout; the ride's cut draws it there.
+            stepFrom = from / bandWanted.cellDp;
+            rideSeen = false;
+            setBotScale(stepFrom);
+            postDelayed(settleStep, STEP_SETTLE_MS);
+        } else {
+            stepFrom = 1f;
+            setBotScale(1f);
+        }
+    }
+
+    /**
+     * The keyboard ride's cut, px (0 at rest and on landing): runs the size step the last layout
+     * left from the old pitch to the new, by the face's scale on its RenderNode, so the face
+     * shrinks and grows with the keyboard and no frame lays out. The cut is read as a fraction of
+     * the longest ride seen; the first ride up has no span yet and lands at once.
+     */
+    void setRideCutPx(int cutPx) {
+        if (cutPx <= 0) {
+            if (rideSeen || stepFrom != 1f) {
+                rideSeen = false;
+                removeCallbacks(settleStep);
+                stepFrom = 1f;
+                setBotScale(1f);
+            }
+            return;
+        }
+        rideSeen = true;
+        if (stepFrom == 1f) return;
+        rideSpanPx = Math.max(rideSpanPx, cutPx);
+        float f = Math.min(1f, (float) cutPx / rideSpanPx);
+        float progress = keyboardUp ? f : 1f - f;
+        setBotScale(stepFrom + (1f - stepFrom) * progress);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(settleStep);
+    }
+
+    private void setBotScale(float scale) {
+        if (bot.getScaleX() == scale) return;
+        bot.setScaleX(scale);
+        bot.setScaleY(scale);
+    }
+
+    int bandHeightPx() { return ((LayoutParams) band.getLayoutParams()).height; }
+
+    float botCellDp() { return bandApplied.cellDp; }
+
+    float botScale() { return bot.getScaleX(); }
+
+    @NonNull BotView botView() { return bot; }
 
     /**
      * {@code child}'s height with its margins at {@code width}, as it asks for it: a strip
@@ -384,8 +500,7 @@ final class AssistantChatView extends LinearLayout {
         AssistantUi.bodySmall(subline, p.onSurfaceVariant);
         AssistantUi.typeWeight(railLabel, 13f, 18f, 600, p.onSurfaceVariant);
         railLabel.setLetterSpacing(0.04f);
-        AssistantUi.dressFace(hero, p);
-        AssistantUi.dressFace(headerMini, p);
+        bot.setColors(androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, 20), p.primary);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
         ring.setColor(p.surfaceHighest);
@@ -418,19 +533,17 @@ final class AssistantChatView extends LinearLayout {
         applyEmptyState();
     }
 
-    /** Binds the hero and the header mini (and the status row's mini) to the page's director. */
-    void bindFace(@NonNull FaceDirector director) {
-        hero.bind(director);
-        headerMini.bind(director);
-        adapter.bindFace(director);
+    /** Binds the band's bot to the page's director; null lets it go. */
+    void bindBot(@Nullable BotDirector director) {
+        bot.bind(director);
     }
 
     /**
-     * True while the keyboard is up (Composing): the header mini shows and the empty block
-     * (hero included) steps aside; false (Idle): the hero shows when the thread is empty.
+     * True on the Composing screen (empty thread, typing or dictating): the empty block steps
+     * aside and New chat goes; false (Idle): the block shows when the thread is empty.
      */
-    void showHeaderMark(boolean shown) {
-        headerMark = shown;
+    void setComposing(boolean composing) {
+        this.composing = composing;
         applyEmptyState();
     }
 
@@ -441,21 +554,18 @@ final class AssistantChatView extends LinearLayout {
     }
 
     private boolean idle() {
-        return emptyWanted && !headerMark;
+        return emptyWanted && !composing;
     }
 
     private void applyEmptyState() {
         AssistantUi.setVisible(emptyScroll, idle());
         AssistantUi.setVisible(subline, onDevice);
-        // Composing is the empty thread with the keyboard up; a conversation has no face in the header.
-        AssistantUi.setVisible(headerMini, emptyWanted && headerMark);
-        AssistantUi.setVisible(newChat, !(emptyWanted && headerMark));
+        // Composing is the empty thread with the keyboard up: no New chat there.
+        AssistantUi.setVisible(newChat, !(emptyWanted && composing));
         applyChip();
     }
 
-    boolean isHeroShown() { return emptyScroll.getVisibility() == VISIBLE && hero.getVisibility() == VISIBLE; }
-
-    boolean isHeaderMarkShown() { return headerMini.getVisibility() == VISIBLE; }
+    boolean isEmptyShown() { return emptyScroll.getVisibility() == VISIBLE; }
 
     boolean isSublineShown() { return emptyScroll.getVisibility() == VISIBLE && subline.getVisibility() == VISIBLE; }
 
