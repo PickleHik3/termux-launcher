@@ -517,6 +517,8 @@ public final class ControlBarView extends View {
     private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
+    /** What the grid's readings span has room for ({@link ReadingFit}); everything on the fixed rows. */
+    private final ReadingFit mReadingFit = new ReadingFit();
     @NonNull private String mWeatherMeasured = "";
     /**
      * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
@@ -1086,15 +1088,31 @@ public final class ControlBarView extends View {
         if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
-        if (!weather.equals(mWeatherMeasured)) {
+        boolean weatherMoved = !weather.equals(mWeatherMeasured);
+        if (weatherMoved) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
         }
+        // The fit has the weather out (it had no width when the grid was placed): a text arriving
+        // is room to decide again, which the pill's length measured through that fit cannot see.
+        if (weatherMoved && !mReadingFit.weather && !Float.isNaN(mReadingPlacedPx)) place();
         // Placed again once when the pill's length moved: the temperature's text, or a reading
         // switched off or back on (Calm's line holds only the readings that are on).
-        if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) place();
+        // The set of readings on changing is room to decide again whatever the width says: the old fit
+        // mask or the pill's minimum can hide the change (RAM off lets the battery in).
+        int shape = (glyphs.cpuOn() ? 1 : 0) | (glyphs.ramOn() ? 2 : 0) | (glyphs.batteryOn() ? 4 : 0);
+        boolean shapeMoved = shape != mReadingShape;
+        mReadingShape = shape;
+        if (shapeMoved && !Float.isNaN(mReadingPlacedPx)) {
+            place();
+        } else if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) {
+            place();
+        }
         invalidate();
     }
+
+    /** Which readings were on when the grid was last placed: bits of cpu, ram, battery; -1 before any. */
+    private int mReadingShape = -1;
 
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and
@@ -1579,7 +1597,20 @@ public final class ControlBarView extends View {
                 break;
             case READINGS: {
                 mReadingLineRoomPx = room;
-                mValuesShown = valuesFitIn(room);
+                // The span is the readings' whole room: what does not fit it whole gives way (ReadingFit).
+                boolean wantValues = valuesWantedIn();
+                if (wantValues) mValueTextPx = valueTextWidth();
+                float density = dp(1f);
+                mReadingFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
+                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f,
+                    dp(ReadingPill.END_PAD_DP), mGlyphs == null || mGlyphs.cpuOn(),
+                    mGlyphs == null || mGlyphs.ramOn(), mGlyphs == null || mGlyphs.batteryOn());
+                mReadingDrawer.setFit(mReadingFit.cpu, mReadingFit.ram, mReadingFit.battery);
+                // Calm draws its own line, so it is fitted by its own widths, not the glyphs'.
+                if (mGlyphs != null && mReadingDrawer.calm() && !mKit.form.isRail()) {
+                    mReadingDrawer.fitCalm(mGlyphs, mWeatherTextPx, room, dp(ReadingPill.END_PAD_DP));
+                }
+                mValuesShown = wantValues && mReadingFit.values;
                 mReadingDrawer.setValuePx(valuePx());
                 if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
                 mReadingPlacedPx = readingRowLength(mReadingValue);
@@ -2111,18 +2142,9 @@ public final class ControlBarView extends View {
         return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
     }
 
-    /** {@link #valuesFit} for a reading alone in {@code roomPx} along a row (a grid's span). */
-    private boolean valuesFitIn(float roomPx) {
-        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
-            || mReadingDrawer.calm()) return false;
-        mValueTextPx = valueTextWidth();
-        float density = dp(1f);
-        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
-        float pill = ReadingSpread.pillWidthPx(design, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
-            ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-        return ReadingDetail.showValues(true, false, pill,
-            ReadingDetail.roomPx(roomPx, 0f, 0f, 1, dp(INNER_GAP_DP)));
+    /** Whether values are wanted and could stand along a grid span's row (the span's room decides in {@link ReadingFit}). */
+    private boolean valuesWantedIn() {
+        return mValuesWanted && !mKit.form.isRail() && mReadingShown && glyphsShown() && !mReadingDrawer.calm();
     }
 
     /**
@@ -3051,6 +3073,8 @@ public final class ControlBarView extends View {
             }
         }
         updateCapsuleRadii();
+        mReadingFit.reset();
+        mReadingDrawer.setFit(true, true, true);
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, mReadingLineRoomPx > 0f ? mReadingLineRoomPx
             : width - 2f * side);
@@ -3412,8 +3436,15 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
-            valuePx(), mGlyphs);
+            ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), t, dp(ReadingPill.END_PAD_DP),
+            valuePx(), mGlyphs == null || (mGlyphs.cpuOn() && mReadingFit.cpu),
+            mGlyphs == null || (mGlyphs.ramOn() && mReadingFit.ram),
+            mGlyphs == null || (mGlyphs.batteryOn() && mReadingFit.battery));
+    }
+
+    /** The weather text's width as the placed span shows it: 0 when the span has no room for it. */
+    private float fitWeatherPx() {
+        return mReadingFit.weather ? mWeatherTextPx : 0f;
     }
 
     /**
@@ -3852,7 +3883,7 @@ public final class ControlBarView extends View {
             mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
                 mPillChrome, mPillLitInk);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
     }
 
@@ -5506,7 +5537,21 @@ public final class ControlBarView extends View {
         }
         ControlBarTool tool = DockButtonLook.toolOf(tap);
         if (tool != null) return getContext().getString(toolLabel(tool));
-        return DockButtonLook.legend(button);
+        return spokenAct(tap);
+    }
+
+    /** What {@code act} is called aloud: an action by its name, "Action" when it has none, else its legend. */
+    @NonNull
+    private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        if (tool != null && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            return getContext().getString(toolLabel(tool));
+        }
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            String name = DockActionFace.name(getContext(), act.value());
+            return name != null ? name : getContext().getString(R.string.dock_button_action);
+        }
+        return DockButtonLook.legend(act);
     }
 
     /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
@@ -5523,7 +5568,7 @@ public final class ControlBarView extends View {
         com.termux.app.controlbar.dock.DockAct up = button.up();
         if (up != null) {
             node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
-                getContext().getString(R.string.dock_button_second_key, DockButtonLook.legend(up))));
+                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
         }
         int mod = DockButtonLook.modifierIndex(button);
         if (mod >= 0) {
@@ -5731,7 +5776,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    private static int toolLabel(@NonNull ControlBarTool tool) {
+    static int toolLabel(@NonNull ControlBarTool tool) {
         switch (tool) {
             case DRAWER: return R.string.control_bar_tool_drawer;
             case KEYBOARD: return R.string.control_bar_tool_keyboard;

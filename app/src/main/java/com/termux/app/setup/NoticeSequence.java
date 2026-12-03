@@ -1,0 +1,65 @@
+package com.termux.app.setup;
+
+/**
+ * The order of the launcher's one-time notices on Home: the Appearance reset card first, then the
+ * extra-keys notice, and never the notice over the Appearance editor the reset card's Open chose.
+ * Pure: the activity feeds it what is due and open and does what it answers.
+ */
+public final class NoticeSequence {
+
+    /** What Home's arrival shows. */
+    public enum Next {
+        NONE,
+        RESET_CARD,
+        EXTRA_KEYS_NOTICE
+    }
+
+    private boolean mHeldForEditor;
+    private boolean mEditorSeen;
+
+    /** What to show when Home comes to the front: the reset card first, else the notice. */
+    public static Next onHomeArrival(boolean resetCardDue, boolean extraKeysNoticeDue) {
+        if (resetCardDue) return Next.RESET_CARD;
+        return extraKeysNoticeDue ? Next.EXTRA_KEYS_NOTICE : Next.NONE;
+    }
+
+    /** The reset card's Open was taken: the notice waits until the editor it opens has closed. */
+    public void resetCardOpened() {
+        mHeldForEditor = true;
+        mEditorSeen = false;
+    }
+
+    /**
+     * Whether the extra-keys notice must wait: the editor was chosen and has not come and gone
+     * ({@code editorOpen}: the Appearance editor or edit mode is up now).
+     */
+    public boolean extraKeysBlocked(boolean editorOpen) {
+        if (!mHeldForEditor) return false;
+        if (editorOpen) {
+            mEditorSeen = true;
+            return true;
+        }
+        if (!mEditorSeen) return true;
+        mHeldForEditor = false;
+        mEditorSeen = false;
+        return false;
+    }
+
+    /** The editor closed: whether the notice should be asked again now. */
+    public boolean onEditorClosed() {
+        boolean was = mHeldForEditor;
+        mHeldForEditor = false;
+        mEditorSeen = false;
+        return was;
+    }
+
+    /**
+     * The launcher resumed: a hold lasts while its editor is up ({@code editorOpen}); one whose
+     * editor never came, or has gone, is let go.
+     */
+    public void onResume(boolean editorOpen) {
+        if (editorOpen) return;
+        mHeldForEditor = false;
+        mEditorSeen = false;
+    }
+}

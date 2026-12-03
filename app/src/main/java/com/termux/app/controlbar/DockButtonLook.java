@@ -1,5 +1,8 @@
 package com.termux.app.controlbar;
 
+import android.content.Context;
+
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -30,6 +33,8 @@ final class DockButtonLook {
     static final float UP_INK = 0.74f;
     static final float UP_TOP_DP = 3f;
     static final float UP_END_DP = 5f;
+    /** An action's icon as the second key, dp. */
+    static final float UP_GLYPH_DP = 12f;
     /** A button with nothing to act on: its ink. */
     static final float DIM_INK = 0.45f;
     /** The plate's fill pressed (the ink) and armed (the accent). */
@@ -53,6 +58,8 @@ final class DockButtonLook {
         LEGEND,
         /** A tool action's glyph, as the Dock's tools draw it. */
         TOOL_GLYPH,
+        /** Any other launcher action's icon, drawn at the tool glyph's size. */
+        ACTION_ICON,
         /** An app's icon. */
         APP_ICON
     }
@@ -104,6 +111,7 @@ final class DockButtonLook {
         DockAct tap = button.tap();
         if (tap.kind() == DockAct.Kind.APP) return Face.APP_ICON;
         if (toolOf(tap) != null || tap.kind() == DockAct.Kind.TEXT_FIELD) return Face.TOOL_GLYPH;
+        if (tap.kind() == DockAct.Kind.ACTION && DockActionFace.icon(tap) != 0) return Face.ACTION_ICON;
         return Face.LEGEND;
     }
 
@@ -127,9 +135,23 @@ final class DockButtonLook {
     }
 
     /**
+     * The legend {@code button} draws: {@link #legend(DockButton)}, and for an action with no icon
+     * and no label its registry title (empty when the registry does not know it).
+     */
+    @NonNull
+    static String legend(@NonNull Context context, @NonNull DockButton button) {
+        String text = legend(button);
+        if (!text.isEmpty() || face(button) != Face.LEGEND || button.tap().kind() != DockAct.Kind.ACTION) return text;
+        String name = DockActionFace.name(context, button.tap().value());
+        return name == null ? "" : name;
+    }
+
+    /**
      * What {@code act} says on a key cap: a key or modifier by its extra-keys display name (arrows
      * as arrows), each part of a combination so, joined by {@code +}; a typed text as itself; an
-     * action by its id; an app by its package's last part; the Text field empty (its glyph).
+     * app by its package's last part; the Text field empty (its glyph). A launcher action has no
+     * short name here and its id never reaches the screen, so it says nothing: it draws its icon
+     * ({@link DockActionFace#icon}) or, with none, its title ({@link #legend(Context, DockButton)}).
      */
     @NonNull
     static String legend(@NonNull DockAct act) {
@@ -152,8 +174,6 @@ final class DockButtonLook {
                 int dot = pkg.lastIndexOf('.');
                 return dot >= 0 && dot < pkg.length() - 1 ? pkg.substring(dot + 1) : pkg;
             }
-            case ACTION:
-                return act.value();
             default:
                 return "";
         }
@@ -218,11 +238,37 @@ final class DockButtonLook {
         }
     }
 
-    /** The second key's legend, or null when the button has no swipe-up act. */
+    /**
+     * The icon (a drawable resource) the second key draws small in the corner instead of text: any
+     * action with one. 0 for none, and for an action without an icon, which draws nothing there.
+     */
+    @DrawableRes
+    static int upIcon(@NonNull DockButton button) {
+        DockAct up = button.up();
+        return up == null || up.kind() != DockAct.Kind.ACTION ? 0 : DockActionFace.icon(up);
+    }
+
+    /**
+     * The second key's legend as drawn: {@link #upLegend(DockButton)}, and for an action with a
+     * title and no icon its title (null when it has neither).
+     */
+    @Nullable
+    static String upLegend(@NonNull Context context, @NonNull DockButton button) {
+        DockAct up = button.up();
+        if (up != null && up.kind() == DockAct.Kind.ACTION && DockActionFace.icon(up) == 0) {
+            return DockActionFace.name(context, up.value());
+        }
+        return upLegend(button);
+    }
+
+    /**
+     * The second key's legend, or null when the button has no swipe-up act, or its act is an action
+     * (drawn as {@link #upIcon}, or nothing).
+     */
     @Nullable
     static String upLegend(@NonNull DockButton button) {
         DockAct up = button.up();
-        if (up == null) return null;
+        if (up == null || up.kind() == DockAct.Kind.ACTION) return null;
         String legend = legend(up);
         return legend.isEmpty() ? null : legend;
     }
