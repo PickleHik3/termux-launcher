@@ -116,4 +116,33 @@ public class ControlBarRideParityTest {
             }
         }
     }
+
+    @Test
+    public void thePagesRoomShrinksByExactlyWhatTheDockGrew() {
+        float density = 2.75f;
+        for (int[] c : CASES) {
+            int kb = c[0];
+            int nav = c[1];
+            for (ControlBarForm form : new ControlBarForm[] {ControlBarForm.ONE_ROW, ControlBarForm.TWO_ROWS}) {
+                for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+                    ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
+                    for (float rows : new float[] {0f, 44f, 88f}) {
+                        // The layout's room and the morph's outline are one number.
+                        int laidOut = Math.round(ControlBarPlacement.thicknessDp(form, place, false, true, rows)
+                            * density);
+                        int drawn = Math.round(ControlBarMorph.roomDp(state, place, false, true, rows) * density);
+                        assertEquals(laidOut, drawn);
+                        int bare = Math.round(ControlBarPlacement.thicknessDp(form, place, false, true) * density);
+                        int grew = laidOut - bare;
+                        // The pages end above the bar's top: they give up exactly what it grew.
+                        assertEquals(grew, ControlBarPlacement.topInsetPx(nav, kb, GAP, laidOut)
+                            - ControlBarPlacement.topInsetPx(nav, kb, GAP, bare));
+                        // The ride moves its bottom only: the rows ride with it.
+                        int settled = ControlBarPlacement.settledBottomPx(nav, kb, 0f, GAP);
+                        assertEquals(0f, ControlBarPlacement.rideTyPx(settled, nav, kb, 0f, GAP), 0f);
+                    }
+                }
+            }
+        }
+    }
 }

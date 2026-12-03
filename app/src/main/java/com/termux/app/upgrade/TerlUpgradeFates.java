@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.settings.DockLayoutSettingsAdapter;
 import com.termux.app.settings.LayoutSettingsAdapter;
 import com.termux.app.settings.LowMemoryPresetAdapter;
 import com.termux.app.settings.StartInAdapter;
@@ -70,6 +71,8 @@ public final class TerlUpgradeFates {
     public static Fate ofSetting(@NonNull String id) {
         Fate named = SETTINGS.get(id);
         if (named != null) return named;
+        // The Dock layouts (ADR 0051) are new under Terl: v1 holds none, so there is nothing to remove.
+        if (DockLayoutSettingsAdapter.claims(id)) return Fate.CARRY;
         if (id.equals("look") || id.startsWith("look.") || id.startsWith(LayoutSettingsAdapter.PREFIX)) return Fate.FRESH;
         return null;
     }

@@ -25,6 +25,8 @@ public final class DockAct {
     public enum Kind {
         /** Sends a key or a {@code +} combination ({@code esc}, {@code ctrl+c}, {@code f5}). */
         KEY,
+        /** Sends two or more keys or combinations in order ({@code ctrl+b} then {@code d}). */
+        KEYS,
         /** Arms ctrl, alt, shift or fn for the next key. */
         MODIFIER,
         /** Types text into the window in front, with or without Enter. */
@@ -52,11 +54,18 @@ public final class DockAct {
     private final Kind mKind;
     private final String mValue;
     private final boolean mEnter;
+    /** The parts of a {@link Kind#KEYS} act; empty for any other. */
+    private final List<String> mParts;
 
     private DockAct(@NonNull Kind kind, @NonNull String value, boolean enter) {
+        this(kind, value, enter, Collections.<String>emptyList());
+    }
+
+    private DockAct(@NonNull Kind kind, @NonNull String value, boolean enter, @NonNull List<String> parts) {
         mKind = kind;
         mValue = value;
         mEnter = enter;
+        mParts = parts;
     }
 
     @NonNull
@@ -71,6 +80,29 @@ public final class DockAct {
     @NonNull
     public static DockAct key(@NonNull String name) {
         return new DockAct(Kind.KEY, name.toLowerCase(Locale.ROOT), false);
+    }
+
+    /**
+     * Sends {@code keys} in order: each a key or a {@code +} combination, like a single key. Two or
+     * more make a valid act ({@link #isValid()}); the value is the parts joined by a space.
+     */
+    @NonNull
+    public static DockAct keys(@NonNull List<String> keys) {
+        List<String> parts = new ArrayList<>(keys.size());
+        StringBuilder joined = new StringBuilder();
+        for (String key : keys) {
+            String lower = key.toLowerCase(Locale.ROOT);
+            parts.add(lower);
+            if (joined.length() > 0) joined.append(' ');
+            joined.append(lower);
+        }
+        return new DockAct(Kind.KEYS, joined.toString(), false, Collections.unmodifiableList(parts));
+    }
+
+    /** A key sequence's keys in the order they are sent; empty for any other act. */
+    @NonNull
+    public List<String> parts() {
+        return mParts;
     }
 
     @NonNull
@@ -147,7 +179,7 @@ public final class DockAct {
     }
 
     /**
-     * Whether {@code value} can be written as one word of a line: not empty, no white space and
+     * Whether {@code value} can be written as one word of a line: not empty, no white space or control character and
      * none of the characters a row line reads (a comma, a quote, a backslash, parentheses, a star). A key such as {@code (}
      * is typed by a Text button instead.
      */
@@ -155,7 +187,7 @@ public final class DockAct {
         if (value == null || value.isEmpty()) return false;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')' || c == '*') return false;
+            if (c <= ' ' || c == '\u007f' || Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')' || c == '*') return false;
         }
         return true;
     }
@@ -166,6 +198,10 @@ public final class DockAct {
             case KEY:
             case ACTION:
                 return isWord(mValue);
+            case KEYS:
+                if (mParts.size() < 2) return false;
+                for (String part : mParts) if (!isWord(part)) return false;
+                return true;
             case MODIFIER:
                 return isModifier(mValue);
             case TEXT:
@@ -181,7 +217,7 @@ public final class DockAct {
     public boolean equals(Object other) {
         if (!(other instanceof DockAct)) return false;
         DockAct that = (DockAct) other;
-        return mKind == that.mKind && mEnter == that.mEnter && mValue.equals(that.mValue);
+        return mKind == that.mKind && mEnter == that.mEnter && mValue.equals(that.mValue) && mParts.equals(that.mParts);
     }
 
     @Override

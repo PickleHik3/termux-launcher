@@ -1,0 +1,132 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
+
+import org.junit.Test;
+
+/** The Bare look's legends and states (design review, 2026-12-03), without pixels. */
+public class DockButtonLookTest {
+
+    private static DockButton key(String name) {
+        return DockButton.of(DockAct.key(name));
+    }
+
+    /** The design boards' legends: title case words, arrows as arrows, no icon for a word. */
+    @Test
+    public void keysReadAsWords() {
+        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.ARROW_LEFT), DockButtonLook.legend(key("left")));
+        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.ARROW_UP), DockButtonLook.legend(key("up")));
+        assertEquals("Esc", DockButtonLook.legend(key("esc")));
+        // An alias resolves first.
+        assertEquals("Esc", DockButtonLook.legend(key("escape")));
+        assertEquals("Tab", DockButtonLook.legend(key("tab")));
+        assertEquals("Enter", DockButtonLook.legend(key("enter")));
+        assertEquals("Bksp", DockButtonLook.legend(key("bksp")));
+        assertEquals("Bksp", DockButtonLook.legend(key("backspace")));
+        assertEquals("Del", DockButtonLook.legend(key("del")));
+        assertEquals("Ins", DockButtonLook.legend(key("ins")));
+        assertEquals("Home", DockButtonLook.legend(key("home")));
+        assertEquals("End", DockButtonLook.legend(key("end")));
+        assertEquals("PgUp", DockButtonLook.legend(key("pgup")));
+        assertEquals("PgDn", DockButtonLook.legend(key("page_down")));
+        assertEquals("F1", DockButtonLook.legend(key("f1")));
+        assertEquals("F12", DockButtonLook.legend(key("F12")));
+        assertEquals(".", DockButtonLook.legend(key(".")));
+        assertEquals("Ctrl+C", DockButtonLook.legend(key("ctrl+c")));
+        assertEquals("Ctrl+Alt+Del", DockButtonLook.legend(key("ctrl+alt+del")));
+        assertEquals("Ctrl", DockButtonLook.legend(DockButton.of(DockAct.modifier("ctrl"))));
+        assertEquals("Alt", DockButtonLook.legend(DockButton.of(DockAct.modifier("alt"))));
+        assertEquals("Shift", DockButtonLook.legend(DockButton.of(DockAct.modifier("shift"))));
+        assertEquals("Fn", DockButtonLook.legend(DockButton.of(DockAct.modifier("fn"))));
+        // A button's own label still wins.
+        assertEquals("ESC", DockButtonLook.legend(new DockButton(DockAct.key("esc"), null, "ESC", "e")));
+    }
+
+    @Test
+    public void oneCharacterAndSymbolsAreLargeWordsSmallTextInMonospace() {
+        assertEquals(DockButtonLook.Size.SYMBOL, size(key("left")));
+        assertEquals(DockButtonLook.Size.SYMBOL, size(key("/")));
+        assertEquals(DockButtonLook.Size.WORD, size(key("esc")));
+        assertEquals(DockButtonLook.Size.WORD, size(key("ctrl+c")));
+        assertEquals(DockButtonLook.Size.TEXT, size(DockButton.of(DockAct.text("git status", true))));
+        assertEquals(15.5f, DockButtonLook.sp(DockButtonLook.Size.SYMBOL), 0f);
+        assertEquals(12f, DockButtonLook.sp(DockButtonLook.Size.WORD), 0f);
+        assertEquals(12.5f, DockButtonLook.sp(DockButtonLook.Size.TEXT), 0f);
+    }
+
+    @Test
+    public void aButtonsOwnLabelWins() {
+        DockButton gs = new DockButton(DockAct.text("git status", true), null, "gs", "gs");
+        assertEquals("gs", DockButtonLook.legend(gs));
+        assertEquals(DockButtonLook.Size.WORD, DockButtonLook.size(gs, "gs"));
+        DockButton labelledApp = new DockButton(DockAct.app("org.example.mail"), null, "M", "m");
+        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(labelledApp));
+        assertEquals("git status", DockButtonLook.legend(DockButton.of(DockAct.text("git status", true))));
+    }
+
+    @Test
+    public void theSecondKeyIsItsDisplayName() {
+        assertNull(DockButtonLook.upLegend(key("esc")));
+        assertEquals("Tab", DockButtonLook.upLegend(key("esc").withUp(DockAct.key("tab"))));
+        assertEquals("F5", DockButtonLook.upLegend(key("f1").withUp(DockAct.key("f5"))));
+    }
+
+    @Test
+    public void actionsDrawTheToolsGlyphAppsTheirIcon() {
+        assertEquals(DockButtonLook.Face.TOOL_GLYPH,
+            DockButtonLook.face(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT)))));
+        assertEquals(ControlBarTool.SPLIT,
+            DockButtonLook.toolOf(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT))));
+        assertEquals(DockButtonLook.Face.TOOL_GLYPH, DockButtonLook.face(DockButton.of(DockAct.textField())));
+        assertEquals(DockButtonLook.Face.APP_ICON, DockButtonLook.face(DockButton.of(DockAct.app("org.example.mail"))));
+        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(key("esc")));
+        // A palette action with no tool reads its id.
+        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(DockButton.of(DockAct.action("paste"))));
+    }
+
+    @Test
+    public void modifierStatesPaintTheirPlates() {
+        DockButton ctrl = DockButton.of(DockAct.modifier("ctrl"));
+        assertEquals(0, DockButtonLook.modifierIndex(ctrl));
+        assertEquals(-1, DockButtonLook.modifierIndex(key("esc")));
+
+        DockButtonLook.State armed = DockButtonLook.state(ctrl, DockButtonLook.State.ARMED);
+        assertEquals(DockButtonLook.State.ARMED, armed);
+        assertEquals(DockButtonLook.Plate.ACCENT_FAINT, DockButtonLook.plate(armed));
+        assertEquals(DockButtonLook.Ink.ACCENT, DockButtonLook.ink(armed, false));
+        assertFalse(DockButtonLook.underline(armed));
+
+        DockButtonLook.State locked = DockButtonLook.state(ctrl, DockButtonLook.State.LOCKED);
+        assertEquals(DockButtonLook.Plate.ACCENT, DockButtonLook.plate(locked));
+        assertEquals(DockButtonLook.Ink.ON_ACCENT, DockButtonLook.ink(locked, false));
+        assertTrue(DockButtonLook.underline(locked));
+
+        // At rest there is no plate; a key never wears a modifier's state.
+        assertEquals(DockButtonLook.State.REST, DockButtonLook.state(ctrl, null));
+        assertEquals(DockButtonLook.State.REST, DockButtonLook.state(key("esc"), DockButtonLook.State.LOCKED));
+        assertEquals(DockButtonLook.Plate.NONE, DockButtonLook.plate(DockButtonLook.State.REST));
+        assertEquals(DockButtonLook.Plate.INK_FAINT, DockButtonLook.plate(DockButtonLook.State.PRESSED));
+    }
+
+    @Test
+    public void keysWithNoWindowInFrontAreDimmedInPlace() {
+        assertTrue(DockButtonLook.dimmed(key("esc"), false));
+        assertFalse(DockButtonLook.dimmed(key("esc"), true));
+        assertFalse(DockButtonLook.dimmed(
+            DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT))), false));
+        assertEquals(DockButtonLook.Ink.DIM, DockButtonLook.ink(DockButtonLook.State.REST, true));
+        assertEquals(DockButtonLook.Ink.INK, DockButtonLook.ink(DockButtonLook.State.REST, false));
+        assertEquals(0.45f, DockButtonLook.DIM_INK, 0f);
+    }
+
+    private static DockButtonLook.Size size(DockButton button) {
+        return DockButtonLook.size(button, DockButtonLook.legend(button));
+    }
+}
