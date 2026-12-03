@@ -618,6 +618,23 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void undoAfterHistoryEvictionKeepsImportAnswered() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        // The import is the history's last step when it is full: a size-based mark reads it as step 50.
+        for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS - 1; i++) controller.stepRowHeight(i % 2 == 0 ? 1 : -1);
+        controller.addExtraKeys();
+        String fingerprint = answered;
+        assertEquals(DockEditSession.MAX_UNDO_STEPS, controller.changes());
+        // One more edit evicts the oldest step; Undo of just that edit leaves the keys on the Dock.
+        controller.stepRowHeight(1);
+        controller.undo();
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertFalse(controller.extraKeysCardShown());
+        assertEquals(fingerprint, answered);
+    }
+
+    @Test
     public void aRefusedImportChangesNothingAndSaysWhy() {
         controller.open();
         controller.chooseKind(DockLayoutKind.TERMINAL);

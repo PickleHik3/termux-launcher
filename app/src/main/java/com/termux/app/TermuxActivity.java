@@ -3261,6 +3261,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mNoticePillStream = false;
                 return super.dispatchTouchEvent(ev);
             }
+            // The Dock editor's overlay is above all the chrome below: its streams go straight to the
+            // views, past the chrome's claims and the terminal's tilt and hint feeds.
+            if (!com.termux.app.controlbar.dock.editor.DockEditorTouchPolicy.underlyingChromeMayClaim(
+                mDockEditor != null && mDockEditor.isOpen())) return super.dispatchTouchEvent(ev);
             // A hold on the Home pill picks it up: the surface long-press never sees that stream.
             int pillAction = ev.getActionMasked();
             if (pillAction == MotionEvent.ACTION_DOWN) mHomePillStream = homePillClaimsDown(ev);
@@ -3726,6 +3730,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
+        if (mNoticeSequence.extraKeysBlockedByDockEditor(mDockEditor != null && mDockEditor.isOpen())) return;
         if (mNoticeSequence.extraKeysBlocked(mAppearance.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
@@ -3841,6 +3846,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void maybeOfferExtraKeysDefaultRow() {
         if (mExtraKeysDefaultOfferShowing || mPreferences == null) return;
+        if (!ExtraKeysDefaultOffer.isInPlay(isTerlDesktopOn())) return;
         if (setupWizardComesFirst()) return;
         if (isFinishing() || isDestroyed()) return;
         // Cheapest check first: once answered, nothing else is read on any later resume.
@@ -16752,6 +16758,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink()));
+        mDockEditor.setOnClosed(() -> {
+            if (mNoticeSequence.onDockEditorClosed()) retryExtraKeysMovedNotice();
+        });
         mDockEditor.open();
     }
 
@@ -24351,6 +24360,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (view != null) out.add(view);
             }
         });
+        // terl-back: DOCK_EDITOR
         // The Dock editor stands over edit mode (it opens from there): Back closes its card or
         // sheet, then its selection, then the editor; every step is saved already. Stopping
         // closes it, which gives the Dock its own layout and touch back.

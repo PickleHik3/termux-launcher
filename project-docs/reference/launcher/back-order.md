@@ -20,17 +20,19 @@ policy or the registry disagrees with it. To change the order, change this list 
 3. **Carried window** (`CARRY`): a Linux window being carried drops back where it came from.
 4. **Hint card** (`HINT_CARD`): the Terl key's hint card goes away.
 5. **Search** (`SEARCH`): the bar's search (the command palette) closes.
-6. **Edit mode** (`EDIT_MODE`): one level per press: the picker closes, then the card, then edit
+6. **Dock editor** (`DOCK_EDITOR`): one level per press: the sheet or a card closes, then the
+   selection clears, then the editor. Every step is saved already.
+7. **Edit mode** (`EDIT_MODE`): one level per press: the picker closes, then the card, then edit
    mode itself. Nothing asks; the changes stay.
-7. **Switcher** (`LIST`): the control bar's Switcher closes.
-8. **Quick reply** (`QUICK_REPLY`): the bar's quick reply card closes with no change.
-9. **The bar's sheets** (`SHEET`): the open one closes: a reading's card, a held mark's window
+8. **Switcher** (`LIST`): the control bar's Switcher closes.
+9. **Quick reply** (`QUICK_REPLY`): the bar's quick reply card closes with no change.
+10. **The bar's sheets** (`SHEET`): the open one closes: a reading's card, a held mark's window
    menu, the Home hold menu, a dock folder.
-10. **Overview** (`OVERVIEW`): back to the page it was opened from.
-11. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
-12. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
-13. **Full screen** (`FULL_SCREEN`): the window gets its room back.
-14. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
+11. **Overview** (`OVERVIEW`): back to the page it was opened from.
+12. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
+13. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
+14. **Full screen** (`FULL_SCREEN`): the window gets its room back.
+15. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
     Home and in a terminal window Back does nothing.
 
 ## Around the list

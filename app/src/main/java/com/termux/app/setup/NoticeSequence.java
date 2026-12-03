@@ -16,6 +16,7 @@ public final class NoticeSequence {
 
     private boolean mHeldForEditor;
     private boolean mEditorSeen;
+    private boolean mHeldForDockEditor;
 
     /** What to show when Home comes to the front: the reset card first, else the notice. */
     public static Next onHomeArrival(boolean resetCardDue, boolean extraKeysNoticeDue) {
@@ -43,6 +44,23 @@ public final class NoticeSequence {
         mHeldForEditor = false;
         mEditorSeen = false;
         return false;
+    }
+
+    /**
+     * Whether the extra-keys notice must wait for the Dock editor: it is up now
+     * ({@code dockEditorOpen}), however it was opened. A wait is remembered so its close can ask
+     * again.
+     */
+    public boolean extraKeysBlockedByDockEditor(boolean dockEditorOpen) {
+        if (dockEditorOpen) mHeldForDockEditor = true;
+        return dockEditorOpen;
+    }
+
+    /** The Dock editor closed: whether a notice waited for it and should be asked again now. */
+    public boolean onDockEditorClosed() {
+        boolean was = mHeldForDockEditor;
+        mHeldForDockEditor = false;
+        return was;
     }
 
     /** The editor closed: whether the notice should be asked again now. */

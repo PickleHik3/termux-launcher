@@ -122,7 +122,7 @@ public final class DockEditorController {
     private boolean mExtraAnswered = true;
     /** Counts openings: an answer for an earlier opening is dropped. */
     private int mOpenings;
-    /** What the Dock held before the keys were added and how many steps Undo held after: Undo past it brings the card back. */
+    /** What the Dock held before the keys were added and where the session stood after (its position, which survives the history's bound): Undo past it brings the card back. */
     @Nullable private DockLayouts mBeforeImport;
     private int mImportStep = -1;
     /** The button or block held over the Dock from the sheet, and the last place worked out for it. */
@@ -186,6 +186,23 @@ public final class DockEditorController {
     /** Done, Back past everything, or the activity stopping: the Dock gets its own layout back. */
     public void close() {
         mStage.setListener(null);
+        boolean wasOpen = isOpen();
+        try {
+            closeEditor();
+        } finally {
+            Runnable closed = mOnClosed;
+            if (wasOpen && closed != null) closed.run();
+        }
+    }
+
+    /** What to do after the editor has closed (Done, Back or the activity stopping); null for nothing. */
+    public void setOnClosed(@Nullable Runnable onClosed) {
+        mOnClosed = onClosed;
+    }
+
+    @Nullable private Runnable mOnClosed;
+
+    private void closeEditor() {
         if (!isOpen()) {
             mStage.clear();
             return;
@@ -499,7 +516,7 @@ public final class DockEditorController {
         cancelPick();
         if (message != null) notice(message);
         if (mImportStep >= 0 && mSession != null
-            && (mSession.changes() < mImportStep || mSession.current().equals(mBeforeImport)
+            && (mSession.position() < mImportStep || mSession.current().equals(mBeforeImport)
                 || mSession.current().equals(mSession.start()))) {
             // The keys are off the Dock again: the card offers them again.
             mImportStep = -1;
@@ -556,7 +573,7 @@ public final class DockEditorController {
             return;
         }
         mBeforeImport = before;
-        mImportStep = mSession.changes();
+        mImportStep = mSession.position();
         answerExtraKeys();
         closeCardQuietly();
         mKind = DockLayoutKind.TERMINAL;

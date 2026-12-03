@@ -60,4 +60,17 @@ public class NoticeSequenceTest {
         assertTrue(sequence.onEditorClosed());
         assertFalse(sequence.extraKeysBlocked(false));
     }
+
+    @Test
+    public void dockEditorOpenedFromSettingsDefersMigrationNotice() {
+        NoticeSequence sequence = new NoticeSequence();
+        // Nothing waits when the editor is not up, and nothing is owed on a close.
+        assertFalse(sequence.extraKeysBlockedByDockEditor(false));
+        assertFalse(sequence.onDockEditorClosed());
+        // Opened from Settings while the notice is due: it waits, and Done offers it again once.
+        assertTrue(sequence.extraKeysBlockedByDockEditor(true));
+        assertTrue(sequence.onDockEditorClosed());
+        assertFalse(sequence.extraKeysBlockedByDockEditor(false));
+        assertFalse(sequence.onDockEditorClosed());
+    }
 }

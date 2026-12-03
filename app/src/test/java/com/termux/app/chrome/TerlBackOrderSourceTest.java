@@ -83,4 +83,14 @@ public class TerlBackOrderSourceTest {
         while (m.find()) found.add(m.group(1));
         assertEquals(policyNames(), found);
     }
+
+    @Test
+    public void theDockEditorIsRegisteredAheadOfEditMode() throws IOException {
+        String text = activity();
+        int start = text.indexOf("createOverlayRegistry() {");
+        int dock = text.indexOf("// terl-back: DOCK_EDITOR", start);
+        int edit = text.indexOf("// terl-back: EDIT_MODE", start);
+        assertTrue(dock > start && edit > dock);
+        assertTrue(TerlBackPolicy.Surface.DOCK_EDITOR.ordinal() < TerlBackPolicy.Surface.EDIT_MODE.ordinal());
+    }
 }

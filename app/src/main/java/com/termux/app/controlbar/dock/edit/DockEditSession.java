@@ -32,6 +32,7 @@ public final class DockEditSession {
     @NonNull private final DockLayouts mShipped;
     @NonNull private final Sink mSink;
     @NonNull private final ArrayDeque<DockLayouts> mUndo = new ArrayDeque<>();
+    private int mPosition;
     @NonNull private DockLayouts mCurrent;
     /** What this session last loaded or saved: the store holding anything else means it changed elsewhere. */
     @NonNull private DockLayouts mKnown;
@@ -89,6 +90,15 @@ public final class DockEditSession {
         return mUndo.size();
     }
 
+    /**
+     * Where the session stands in its steps: one more for each edit, one less for each Undo, and 0
+     * again when the session restarts. Unlike {@link #changes} it does not stop at the history's
+     * bound, so a place noted earlier still compares after old steps were dropped.
+     */
+    public int position() {
+        return mPosition;
+    }
+
     /** Takes back the last step: null when done, else why not (nothing to undo, or the store refused). */
     @Nullable
     public String undo() {
@@ -98,6 +108,7 @@ public final class DockEditSession {
         if (previous == null) return "There is nothing to undo.";
         if (!mSink.save(previous)) return REFUSED_BY_SINK;
         mUndo.removeLast();
+        mPosition--;
         mCurrent = previous;
         mKnown = previous;
         return null;
@@ -122,6 +133,7 @@ public final class DockEditSession {
         if (!mSink.save(next)) return REFUSED_BY_SINK;
         mUndo.addLast(mCurrent);
         while (mUndo.size() > MAX_UNDO_STEPS) mUndo.removeFirst();
+        mPosition++;
         mCurrent = next;
         mKnown = next;
         return null;
@@ -138,6 +150,7 @@ public final class DockEditSession {
         DockLayouts live = mSink.live();
         if (live.equals(mKnown)) return null;
         mUndo.clear();
+        mPosition = 0;
         mStart = live;
         mCurrent = live;
         mKnown = live;
