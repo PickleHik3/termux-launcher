@@ -367,6 +367,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Goes to the AI page. */
         void show();
+
+        /**
+         * The face director of the AI page while it exists, else null; it goes away with the page.
+         * The pill's AI pip mirrors it while a request runs.
+         */
+        @Nullable
+        default com.termux.app.assistant.face.FaceDirector face() {
+            return null;
+        }
     }
 
     /** What the bar needs from the activity; at most a handful of methods. */
@@ -471,6 +480,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
     public void setAiPage(@Nullable AiPage aiPage) {
         mAiPage = aiPage;
+        mView.setAiPage(aiPage);
+        if (mTopBar != null) mTopBar.setAiPage(aiPage);
     }
 
     @Nullable private AiPage mAiPage;
@@ -1722,6 +1733,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        bar.setAiPage(mAiPage);
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);

@@ -40117,6 +40117,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void show() {
                 if (on()) terlAiPageHost().goToPage();
             }
+
+            @Override public com.termux.app.assistant.face.FaceDirector face() {
+                android.view.View page = mPaneWallController == null ? null
+                    : mPaneWallController.assistantView();
+                return page instanceof com.termux.app.assistant.AssistantPageView
+                    ? ((com.termux.app.assistant.AssistantPageView) page).faceDirector() : null;
+            }
         });
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);

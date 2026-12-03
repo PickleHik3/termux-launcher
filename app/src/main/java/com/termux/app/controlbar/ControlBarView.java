@@ -505,6 +505,13 @@ public final class ControlBarView extends View {
      */
     private float mReadingPlacedPx = Float.NaN;
     @Nullable private ControlBarRows mRows;
+    /** The AI page's pip: the face's mini, following the face while a request runs. */
+    @NonNull private final AiBarMark mAiMark = new AiBarMark(this::invalidate, () -> post(mUpdateAiMark()));
+    private Runnable mUpdateAiMarkRun;
+    private Runnable mUpdateAiMark() {
+        if (mUpdateAiMarkRun == null) mUpdateAiMarkRun = mAiMark::update;
+        return mUpdateAiMarkRun;
+    }
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
     private int mPinCount;
@@ -767,7 +774,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
-        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldTabs = new FoldTabDrawer(this, mKit, mKindIcons, mTools);
@@ -853,6 +860,7 @@ public final class ControlBarView extends View {
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
+        mAiMark.rows(rows);
         mKit.form = placedForm(mForm);
         if (placeChanged) retargetMorph(true);
         place();
@@ -1161,7 +1169,8 @@ public final class ControlBarView extends View {
         if (zone == ControlBarRows.Zone.MARKS) {
             int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
             float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+            float extra = rows.home && shown > 0 ? mMarks.firstCellPx(rows, cell) - cell : 0f;
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP)) + extra;
         }
         int count = rows.tools.size();
         return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
@@ -2472,7 +2481,8 @@ public final class ControlBarView extends View {
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
                     float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom,
+                        rows.home ? mMarks.firstCellPx(rows, cell) : cell);
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
@@ -3389,6 +3399,7 @@ public final class ControlBarView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mAiMark.attached(true);
         mSystemWatch.start();
         readSystemAsks();
     }
@@ -3410,7 +3421,13 @@ public final class ControlBarView extends View {
         mPressIndex = -1;
         mPressScale = 1f;
         mPressTo = 1f;
+        mAiMark.attached(false);
         super.onDetachedFromWindow();
+    }
+
+    /** The AI page whose face the pill's AI pip follows; null for none. */
+    void setAiPage(@Nullable ControlBar.AiPage aiPage) {
+        mAiMark.source(aiPage);
     }
 
     /**
