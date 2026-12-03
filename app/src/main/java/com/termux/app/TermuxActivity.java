@@ -30217,6 +30217,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * stack, and reduced motion.
      */
     private int beginKeyboardSwipeTravel(boolean opening) {
+        if (com.termux.app.chrome.MotionLog.enabled) logKeyboardTravelGates(opening);
         if (mKeyboardSwipeTravel || mPaneWallController == null || mInAppKeyboard == null) return 0;
         com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
         if (wall.isMoving() || wall.offsetPx() != 0f || mCrossing.holdsContent()
@@ -30250,6 +30251,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mKeyboardSwipeRoomChangePx > 0) preRollTravelContent(mKeyboardSwipeRoomChangePx);
         }
         int travelPx = travelKeyboardLaidOutPx();
+        if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("kbd-travel-laid",
+            "travel=" + travelPx + " shown=" + isInAppKeyboardShown()
+                + " desired=" + mKeyboardGeometry.desiredHeightPx());
         if (travelPx <= 0 || !isInAppKeyboardShown()) {
             // Nothing laid out to slide: back as it was, and the release asks instead.
             finishKeyboardSwipeTravel(up);
@@ -30271,6 +30275,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         com.termux.view.TerminalView view = mPaneController.soleTiledPaneView();
         if (view != null && !view.canPlaceTravelRows()) view.holdTravelFrost();
+    }
+
+    /** Diagnostic (motion log): every gate the keyboard's travel reads, so a refused slide names its gate. */
+    private void logKeyboardTravelGates(boolean opening) {
+        com.termux.app.wall.PaneWallLayout wall = mPaneWallController == null ? null : mPaneWallController.wall();
+        com.termux.app.chrome.MotionLog.log("kbd-travel-gates", "opening=" + opening
+            + " swipeTravel=" + mKeyboardSwipeTravel
+            + " wall=" + (wall != null) + " kbd=" + (mInAppKeyboard != null)
+            + " wallMoving=" + (wall != null && wall.isMoving())
+            + " wallOffset=" + (wall == null ? 0f : wall.offsetPx())
+            + " holds=" + mCrossing.holdsContent() + " preRolled=" + mCrossing.keyboardPreRolled()
+            + " chromeMoved=" + mChromeTravelMoved
+            + " reduced=" + isReducedMotionEnabled() + " drawer=" + mSheets.isAppDrawerEngaged()
+            + " editor=" + mSurfaceEditor.isActive() + " reservation=" + appliedContentReservationPx()
+            + " preRollable=" + canPreRollTravelKeyboard()
+            + " floating=" + isKeyboardFloating() + " ime=" + isImeVisible()
+            + " turnedOff=" + (mInAppKeyboard != null && mInAppKeyboard.isTurnedOff())
+            + " displayIme=" + mDisplayKeys.displayTakesSystemKeyboard()
+            + " touchpad=" + mTouchpad.isDisplayTouchpadFrame()
+            + " up=" + committedKeyboardVisible()
+            + " home=" + mPages.isCommitted(com.termux.app.page.PageKind.HOME)
+            + " page=" + mLastWallPage);
     }
 
     /** The room a place's chrome leaves the content with the keyboard up or down, at rest. */
@@ -30425,6 +30451,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason) reason, reduced, floating)
             : com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.hide(
                 (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) reason, reduced, floating);
+        if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("kbd-move-ask",
+            "show=" + show + " reason=" + reason + " way=" + way + " moving=" + mKeyboardMoving
+                + " dragging=" + mKeyboardMoveDragging + " reduced=" + reduced + " floating=" + floating
+                + " home=" + mPages.isCommitted(com.termux.app.page.PageKind.HOME));
         if (way != com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way.MOVE) return false;
         if (mKeyboardMoving) {
             if (mKeyboardMoveDragging) return true;
