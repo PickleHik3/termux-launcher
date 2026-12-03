@@ -1604,9 +1604,10 @@ public final class ControlBarView extends View {
             mTurnDotsY = Math.max(mTurnDotsY, bottom);
         }
         if (turns) {
-            // Every page's App buttons are wanted up front, so turning never waits on an icon.
+            // Every page's App buttons are wanted up front, so turning never waits on an icon. The
+            // page in front is among them: while a swipe turns the rows it is placed in the turning
+            // lists, not the buttons', and its icons must stay held.
             for (int page = 0; page < mDockPages; page++) {
-                if (page == DockPages.rowPage(row, mDockPage)) continue;
                 java.util.List<com.termux.app.controlbar.dock.DockItem> items = row.itemsOf(page);
                 for (int i = 0; i < items.size(); i++) {
                     if (!items.get(i).isBlock()) mArtBesideItems.add(items.get(i));

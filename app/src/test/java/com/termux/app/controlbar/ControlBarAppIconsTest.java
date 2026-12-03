@@ -334,6 +334,34 @@ public class ControlBarAppIconsTest {
         assertTrue("page two's icon was asked for: " + asked, asked.contains("org.example.b"));
         assertNotNull(art.icon(DockAct.app("org.example.b")));
         assertNotNull(art.icon(DockAct.app("org.example.a")));
+
+        // Mid-swipe both pages stand in the turning lists: neither icon is let go.
+        ControlBarView view = (ControlBarView) bar.view();
+        android.graphics.RectF cell = null;
+        for (int i = 0; i < view.mButtonItems.size(); i++) {
+            DockItem item = view.mButtonItems.get(i);
+            if (!item.isBlock() && item.button().tap().kind() == DockAct.Kind.APP) cell = view.mButtonCells.get(i);
+        }
+        assertNotNull(cell);
+        float x = cell.centerX();
+        float y = cell.centerY() + view.contentTopPx();
+        long down = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent press = android.view.MotionEvent.obtain(down, down,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(down, down + 40,
+            android.view.MotionEvent.ACTION_MOVE, x - 60f, y, 0);
+        view.dispatchTouchEvent(press);
+        view.dispatchTouchEvent(move);
+        ShadowLooper.idleMainLooper();
+        assertTrue(view.dockTurning());
+        assertNotNull("the page in front keeps its icon mid-swipe", art.icon(DockAct.app("org.example.a")));
+        assertNotNull(art.icon(DockAct.app("org.example.b")));
+        android.view.MotionEvent cancel = android.view.MotionEvent.obtain(down, down + 60,
+            android.view.MotionEvent.ACTION_CANCEL, x - 60f, y, 0);
+        view.dispatchTouchEvent(cancel);
+        press.recycle();
+        move.recycle();
+        cancel.recycle();
     }
 
     @Test
