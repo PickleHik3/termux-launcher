@@ -731,7 +731,7 @@ public final class ControlBarView extends View {
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
-        mFoldTabs = new FoldTabDrawer(mKit, mKindIcons, mTools);
+        mFoldTabs = new FoldTabDrawer(this, mKit, mKindIcons, mTools);
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
