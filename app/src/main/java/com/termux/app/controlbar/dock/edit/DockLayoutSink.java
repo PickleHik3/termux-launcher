@@ -22,6 +22,12 @@ public final class DockLayoutSink implements DockEditSession.Sink {
         return mRefusal == null;
     }
 
+    @NonNull
+    @Override
+    public DockLayouts live() {
+        return mStore.current();
+    }
+
     /** Why the last save was refused, or null when it was saved. */
     @Nullable
     public String lastRefusal() {
