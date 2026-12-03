@@ -40415,6 +40415,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage(), terlStartIn());
         mTilingDesktop.setMarkSource(new TerlMarks());
+        // The wallpaper drifts down with the stack (WallCanvas#stackPanPx).
+        mTilingDesktop.setStackWatcher((position, firstLevel, lastLevel) -> {
+            mStackPosition = position;
+            mStackFirstLevel = firstLevel;
+            mStackLastLevel = lastLevel;
+            syncWallpaperStackPan();
+        });
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's
@@ -42496,12 +42503,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneController;
         }
 
-        @Override public void moveStack(float position, int firstLevel, int lastLevel) {
-            mStackPosition = position;
-            mStackFirstLevel = firstLevel;
-            mStackLastLevel = lastLevel;
-            syncWallpaperStackPan();
-        }
 
         @Override public void moveHome(float travel) {
             // Home is v1's content column: it goes up by its own height (its bottom reaches under
