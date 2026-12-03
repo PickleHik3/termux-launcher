@@ -1060,6 +1060,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * on Home taking or giving back the focus): the keys' target is read again.
      */
     public void onKeyTargetMaybeChanged() {
+        // Another terminal may hold the focus now: a press under way never types into it.
+        mView.cancelButtonPress();
         syncKeyTarget();
     }
 
@@ -1122,6 +1124,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public boolean keysHaveTarget() {
         ControlBarFront front = mKeyFront;
         return front != null && DockButtonRows.keysHaveTarget(front, homeFloatFocused());
+    }
+
+    /** Whether the keys' window differs between {@code before} and {@code now}: place or focus. */
+    static boolean keyTargetMoved(@Nullable ControlBarFront before, @NonNull ControlBarFront now) {
+        return before != null && (before.home != now.home || before.workspaceNumber != now.workspaceNumber
+            || before.focusedId != now.focusedId);
     }
 
     private boolean homeFloatFocused() {
@@ -1484,7 +1492,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
-        mDockKind = DockButtonRows.kindOf(front);
+        DockLayoutKind kind = DockButtonRows.kindOf(front);
+        // Another layout in front, or another window taking the keys: a press under way ends.
+        if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
+        mDockKind = kind;
         mKeyFront = front;
         syncKeyTarget();
         if (rows.equals(mRows)) {

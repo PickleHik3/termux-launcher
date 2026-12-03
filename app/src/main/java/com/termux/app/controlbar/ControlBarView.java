@@ -1181,6 +1181,8 @@ public final class ControlBarView extends View {
      */
     void setButtonRows(@NonNull DockButtonRows rows) {
         if (rows.equals(mButtonRows)) return;
+        // The button under a finger may be gone or another: its press ends with nothing sent.
+        cancelButton();
         mButtonRows = rows;
         retargetMorph(false);
         place();
@@ -1195,6 +1197,8 @@ public final class ControlBarView extends View {
     /** A keyboard came up or went down: the rows marked for that state show. */
     void setTyping(boolean typing) {
         if (typing == mTyping) return;
+        // The other state's rows swap in: a press on the old rows ends with nothing sent.
+        cancelButton();
         mTyping = typing;
         retargetMorph(false);
         place();
@@ -1213,8 +1217,23 @@ public final class ControlBarView extends View {
     /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
     void setKeyTarget(boolean target) {
         if (target == mKeyTarget) return;
+        // Keys pressed for the old target never reach the new one.
+        cancelButton();
         mKeyTarget = target;
         if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /**
+     * Where the keys go, or which layout is in front, changed under a press (the bar tells): the
+     * press ends with nothing sent and no further repeat.
+     */
+    void cancelButtonPress() {
+        cancelButton();
+    }
+
+    /** Whether a press on a Dock button is under way, for tests. */
+    boolean buttonPressActive() {
+        return mButtonPress != null;
     }
 
     boolean keyTarget() {
@@ -1316,6 +1335,21 @@ public final class ControlBarView extends View {
             mButtonTicked = true;
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
+    }
+
+    /**
+     * The cells were placed again under a press: it stays (with its plate) only while the same
+     * button stands at its index; otherwise it ends with nothing sent.
+     */
+    private void keepButtonPress(@NonNull DockButtonPress press, int index) {
+        if (index >= 0 && index < mButtonItems.size()) {
+            com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+            if (!item.isBlock() && item.button() == press.button()) {
+                mButtonPressed = index;
+                return;
+            }
+        }
+        cancelButton();
     }
 
     private void endButton() {
@@ -2234,7 +2268,10 @@ public final class ControlBarView extends View {
 
     /** Places every cell for the rows, the pinned apps and the size. */
     private void place() {
+        DockButtonPress press = mButtonPress;
+        int pressed = mButtonPressed;
         placeCells();
+        if (press != null) keepButtonPress(press, pressed);
         wantButtonArt();
         mAccess.invalidateRoot();
     }

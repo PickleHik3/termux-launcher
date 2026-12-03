@@ -219,6 +219,57 @@ public class ControlBarButtonTouchTest {
     }
 
     @Test
+    public void aPressEndsWhenItsLayoutIsSwapped() {
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0));
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        assertTrue(view.buttonPressActive());
+        // Another layout comes in front under the finger, with a key where Esc stood.
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("f1")), 0));
+        assertFalse(view.buttonPressActive());
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    public void aRepeatStopsWhenItsLayoutIsSwapped() {
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("left")), 0));
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout(), TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper(80L, TimeUnit.MILLISECONDS);
+        assertEquals(2, sent.size());
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("right")), 0));
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
+        assertEquals(Arrays.asList("key LEFT", "key LEFT"), sent);
+    }
+
+    @Test
+    public void aPressEndsWhenTheKeyboardOrTheTargetChanges() {
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("left")), 0));
+        RectF c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout(), TimeUnit.MILLISECONDS);
+        assertEquals(1, sent.size());
+        bar.setTyping(true);
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
+        assertEquals(1, sent.size());
+
+        bar.setTyping(false);
+        lay();
+        c = cell(0);
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        // Another terminal takes the focus while the finger is down.
+        bar.onKeyTargetMaybeChanged();
+        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
+        assertEquals(1, sent.size());
+    }
+
+    @Test
     public void actionsRunAsTheToolsRowAndAppsOpen() {
         showRow(DockRow.Show.ALWAYS,
             button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0),
