@@ -68,6 +68,7 @@ final class AssistantComposer extends FrameLayout {
     private Screen screen = Screen.IDLE;
     private boolean generating;
     private boolean listening;
+    private boolean applying;
     @Nullable private Listener listener;
 
     AssistantComposer(@NonNull Context context, @NonNull AssistantUi.Palette palette) {
@@ -170,10 +171,17 @@ final class AssistantComposer extends FrameLayout {
 
     /** The screen whose composer is drawn. A screen already shown changes nothing and lays nothing out. */
     public void setScreen(@NonNull Screen screen) {
-        if (this.screen == screen) return;
-        this.screen = screen;
-        layoutScreen();
-        applyPalette(palette);
+        if (this.screen == screen || applying) return;
+        // The target is recorded first and re-entrant calls are ignored: a focus change fired
+        // while the layout is applied may ask the page for a screen again.
+        applying = true;
+        try {
+            this.screen = screen;
+            layoutScreen();
+            applyPalette(palette);
+        } finally {
+            applying = false;
+        }
     }
 
     @NonNull
@@ -186,7 +194,13 @@ final class AssistantComposer extends FrameLayout {
         Context c = getContext();
         boolean idle = screen == Screen.IDLE;
         boolean composing = screen == Screen.COMPOSING;
-        idleRow.removeAllViews();
+        // The field is the row's first child for the composer's whole life, so it keeps its focus
+        // across screens; only the buttons around it move.
+        if (field.getParent() != idleRow) {
+            idleRow.addView(field, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        while (idleRow.getChildCount() > 1) idleRow.removeViewAt(1);
         actions.removeAllViews();
         idleRow.setOrientation(idle ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         idleRow.setGravity(composing ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
@@ -200,7 +214,7 @@ final class AssistantComposer extends FrameLayout {
         field.setLineSpacing(0f, composing ? 1.4f : 24f / 16f);
         int gap = AssistantUi.dp(c, composing ? 6 : 4);
         if (idle) {
-            idleRow.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            field.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -209,7 +223,7 @@ final class AssistantComposer extends FrameLayout {
             idleRow.addView(actions, ap);
             send.setVisibility(GONE);
         } else {
-            idleRow.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            field.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             int micSize = AssistantUi.dp(c, 44);
             LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(micSize, micSize);
             mp.setMarginStart(gap);

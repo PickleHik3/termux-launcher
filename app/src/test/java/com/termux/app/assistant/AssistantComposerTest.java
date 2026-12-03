@@ -138,4 +138,40 @@ public class AssistantComposerTest {
         assertSame(first, row.getChildAt(0));
         assertEquals(AssistantComposer.Screen.COMPOSING, c.screen());
     }
+
+    @Test
+    public void theFieldKeepsItsParentAndFocusThroughEverySwitch() {
+        AssistantComposer c = composer();
+        android.widget.FrameLayout host = new android.widget.FrameLayout(c.getContext());
+        host.addView(c);
+        android.widget.EditText field = c.field();
+        ViewGroup parent = (ViewGroup) field.getParent();
+        field.requestFocus();
+        assertTrue(field.hasFocus());
+        c.setScreen(AssistantComposer.Screen.COMPOSING);
+        c.setScreen(AssistantComposer.Screen.CONVERSATION);
+        c.setScreen(AssistantComposer.Screen.IDLE);
+        assertSame(parent, field.getParent());
+        assertTrue(field.hasFocus());
+    }
+
+    @Test
+    public void focusingTheFieldWhileIdleEndsComposingWithFocus() {
+        AssistantComposer c = composer();
+        android.widget.FrameLayout host = new android.widget.FrameLayout(c.getContext());
+        host.addView(c);
+        c.setListener(new AssistantComposer.Listener() {
+            @Override public void onSend(String text) { }
+            @Override public void onStop() { }
+            @Override public void onMic() { }
+            @Override public void onCancelDictation() { }
+            @Override public void onDoneDictation() { }
+            @Override public void onFieldFocused(boolean focused) {
+                c.setScreen(focused ? AssistantComposer.Screen.COMPOSING : AssistantComposer.Screen.IDLE);
+            }
+        });
+        c.field().requestFocus();
+        assertEquals(AssistantComposer.Screen.COMPOSING, c.screen());
+        assertTrue(c.field().hasFocus());
+    }
 }
