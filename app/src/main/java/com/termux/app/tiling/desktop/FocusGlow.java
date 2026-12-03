@@ -6,7 +6,8 @@ import androidx.annotation.ColorInt;
  * The focus cue's colours: the accent drawn as light on the window's glass, in the titlebar's
  * language (a translucent tint, a rim, a lit top edge), never an opaque stroke. Pure arithmetic;
  * {@link FocusGlowDrawable} draws it. The glow lies on the window's glass beneath its content, so where
- * the ground is opaque (Solid) only the lit rim shows.
+ * the ground is opaque (Solid) only the lit rim shows. A translucent titlebar is part of the window's glass
+ * and catches the same light, so the glow lies under it too.
  */
 public final class FocusGlow {
 

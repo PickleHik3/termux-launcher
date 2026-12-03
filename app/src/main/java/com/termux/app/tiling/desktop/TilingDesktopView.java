@@ -3234,8 +3234,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             View content = getChildCount() > 0 ? getChildAt(0) : null;
             if (content != null) content.setAlpha(WindowLook.linuxAlpha(percent));
             wearGround();
-            // An opaque client is an opaque ground: the glow re-reads it.
-            setGlowCue(mCueColour, mCueStrength);
         }
 
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
@@ -3336,18 +3334,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Over an opaque ground (Opacity 100) there is no glass to light: rim only, at rest and in a drag.
          */
         void setGlowCue(int colour, float cue) {
-            mCueColour = colour;
-            mCueStrength = cue;
             mGlow.setCue(colour, glowStrength(cue));
             invalidate();
         }
 
-        private int mCueColour;
-        private float mCueStrength;
-
         private float glowStrength(float cue) {
-            boolean opaqueLinux = mGround == GROUND_LINUX && mLinuxOpacity >= 100;
-            return mLook.glassOpacity() >= 100 || opaqueLinux ? 0f : cue;
+            return mLook.glassOpacity() >= 100 ? 0f : cue;
         }
 
         private void applyRim() {
