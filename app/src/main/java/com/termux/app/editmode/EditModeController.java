@@ -1086,13 +1086,13 @@ public final class EditModeController {
         return scroll;
     }
 
-    /** Edit mode opens only under the Terl desktop (ADR 0040), whose keyboard is Docked. */
+    /** Edit mode opens only under the Terl desktop (ADR 0040), whose keyboard is Docked or Floating. */
     private static final boolean UNDER_TERL = true;
 
     /**
      * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms(boolean)} offers under
-     * Terl (Docked alone). The form worn is the one lit, and a tap on it writes nothing, so a stored
-     * Floating or Split stays for Terl off.
+     * Terl (Docked and Floating). The form worn is the one lit, and a tap on another writes it; a
+     * stored Split, which Terl does not offer, stays for Terl off.
      */
     @NonNull
     private LinearLayout keyboardFormRow(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
