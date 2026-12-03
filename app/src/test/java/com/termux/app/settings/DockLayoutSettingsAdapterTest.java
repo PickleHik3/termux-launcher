@@ -242,4 +242,61 @@ public class DockLayoutSettingsAdapterTest {
         for (SettingDeclaration each : adapter.declarations()) ids.add(each.id);
         assertEquals("bar.button.gs", ids.get(0));
     }
+
+    @Test
+    public void failedFileRestoresRemovedRowWithPages() {
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.2 = esc tab ctrl+c\n"
+            + "bar.terminal.row.2.show = keyboard down\nbar.terminal.row.2.page.2 = f1 f2 f3\n").kind);
+        DockLayouts before = store.current();
+        Map<String, String> lines = store.storedLines();
+        TerlConf.Outcome out = sync("bar.terminal.row.2 = default\nbar.terminal.row.1 = nosuchbutton\n");
+        assertEquals(TerlConf.Kind.FAILED, out.kind);
+        assertEquals(before, store.current());
+        assertEquals(lines, store.storedLines());
+        assertEquals("keyboard down", registry.get("bar.terminal.row.2.show"));
+        assertEquals("f1 f2 f3", registry.get("bar.terminal.row.2.page.2"));
+    }
+
+    @Test
+    public void exportRoundTripsNarrowAndEmptyLayouts() {
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
+            + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\nbar.terminal.cells = 8\n").kind);
+        assertEquals(8, store.current().of(DockLayoutKind.TERMINAL).cells());
+        String narrow = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
+        DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
+        TerlConf.Outcome out = fresh.sync(narrow);
+        assertEquals(out.errors.toString() + "\n" + narrow, TerlConf.Kind.APPLIED, out.kind);
+        assertEquals(store.current().of(DockLayoutKind.TERMINAL), fresh.store.current().of(DockLayoutKind.TERMINAL));
+
+        DockLayoutSettingsAdapterTest empty = new DockLayoutSettingsAdapterTest();
+        TerlConf.Outcome cleared = empty.sync("bar.terminal.row.8 = default\nbar.terminal.row.7 = default\n"
+            + "bar.terminal.row.6 = default\nbar.terminal.row.5 = default\nbar.terminal.row.4 = default\n"
+            + "bar.terminal.row.3 = default\nbar.terminal.row.2 = default\nbar.terminal.row.1 = default\n");
+        assertEquals(cleared.errors.toString(), TerlConf.Kind.APPLIED, cleared.kind);
+        assertTrue(empty.store.current().of(DockLayoutKind.TERMINAL).rows().isEmpty());
+        String none = com.termux.app.controlbar.dock.DockLayoutExport.lines(empty.store.current(), DockLayoutKind.TERMINAL);
+        DockLayoutSettingsAdapterTest again = new DockLayoutSettingsAdapterTest();
+        TerlConf.Outcome out2 = again.sync(none);
+        assertEquals(out2.errors.toString() + "\n" + none, TerlConf.Kind.APPLIED, out2.kind);
+        assertEquals(empty.store.current().of(DockLayoutKind.TERMINAL), again.store.current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void editingTerminalAfterShippedHomeChangesKeepsHomeUnstored() {
+        final boolean[] statusInDock = {true};
+        Map<String, String> held = new LinkedHashMap<>();
+        DockLayoutStore own = new DockLayoutStore(new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return new LinkedHashMap<>(held); }
+            @Override public void write(Map<String, String> lines) { held.clear(); held.putAll(lines); }
+        }, () -> DockLayoutDefaults.shipped(statusInDock[0], false, false), Runnable::run);
+        DockLayoutSettingsAdapter mine = new DockLayoutSettingsAdapter(own);
+        SettingsRegistry reg = new SettingsRegistry(which -> new InMemorySettingStore(),
+            Collections.<SettingDeclaration>emptyList(),
+            Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(mine));
+        statusInDock[0] = false;
+        assertNull(reg.set("bar.terminal.row_height", "40").refusal());
+        assertFalse(own.isStored(DockLayoutKind.HOME));
+        assertEquals(DockLayoutDefaults.shipped(false, false, false).of(DockLayoutKind.HOME),
+            own.current().of(DockLayoutKind.HOME));
+    }
 }

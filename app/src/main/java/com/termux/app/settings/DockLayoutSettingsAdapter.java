@@ -53,8 +53,9 @@ import java.util.Map;
  * use the new cells (to shrink, write the rows first). Checking a file is more lenient than saving
  * it, so such a file passes the check, but the line that comes too early is refused when it is
  * saved ("... is not a block, a defined button, ...", or "Not used: ...") and the file is rolled
- * back whole. Export writes the buttons first, then each layout's lines, cells first: a file that
- * shrinks a layout needs its rows moved ahead of the cells line.
+ * back whole. Export ({@code DockLayoutExport}) writes the buttons first, then the layout's rows, the
+ * rows it lacks as {@code default}, and {@code cells} after them when the layout is narrower than
+ * the default (a shrink needs its rows ahead of the cells line) or before them when wider.
  *
  * <p>{@link #overrides} is true only for the lines of a layout the user has stored (and for buttons,
  * which only the user defines), so an export carries nothing for an untouched Dock.
@@ -98,6 +99,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     private static final class Plan {
         @Nullable final DockLayouts layouts;
         @Nullable final SettingsRegistry.Refusal refusal;
+        /** The dependent lines a reset removed with its row (its show line and extra pages). */
+        @NonNull Map<String, String> removed = new LinkedHashMap<>();
 
         Plan(@Nullable DockLayouts layouts, @Nullable SettingsRegistry.Refusal refusal) {
             this.layouts = layouts;
@@ -113,7 +116,29 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         }
     }
 
+    /**
+     * A row reset that took its show line and pages with it. A file that fails later puts only the
+     * row's own line back ({@code SettingsFile} replays the old value), so the next set of that row
+     * to its old text brings the dependants back, while the lines still stand as the reset left them.
+     */
+    private static final class Cascade {
+        @NonNull final String id;
+        @NonNull final String rowText;
+        @NonNull final Map<String, String> removed;
+        @NonNull final Map<String, String> after;
+
+        Cascade(@NonNull String id, @NonNull String rowText, @NonNull Map<String, String> removed,
+                @NonNull Map<String, String> after) {
+            this.id = id;
+            this.rowText = rowText;
+            this.removed = removed;
+            this.after = after;
+        }
+    }
+
     @NonNull private final DockLayoutStore mStore;
+    /** Row resets that can still be undone, the latest last; only while the stored lines are as they left them. */
+    @NonNull private final ArrayList<Cascade> mCascades = new ArrayList<>();
     /** Linux apps' own arrangement from before the last {@code follow}, so {@code own} can put it back. */
     @Nullable private DockLayout mWasOwn;
 
@@ -284,7 +309,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
         synchronized (mStore) {
-            return plan(target, declaration.id, value, false).refusal;
+            return plan(target, declaration.id, value, false, null).refusal;
         }
     }
 
@@ -294,9 +319,13 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
         synchronized (mStore) {
+            mStore.refresh();
             String old = get(declaration);
-            Plan plan = plan(target, declaration.id, value, true);
-            return save(declaration, old, plan);
+            Cascade undo = undoOf(target, declaration.id, value);
+            Plan plan = plan(target, declaration.id, value, true, undo != null ? undo.removed : null);
+            SettingsRegistry.Outcome outcome = save(declaration, old, plan);
+            if (undo != null && outcome instanceof SettingsRegistry.Change) mCascades.remove(undo);
+            return outcome;
         }
     }
 
@@ -304,6 +333,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     @Override
     public SettingsRegistry.Outcome follow(@NonNull SettingDeclaration declaration) {
         synchronized (mStore) {
+            mStore.refresh();
             String old = get(declaration);
             DockLayouts now = mStore.current();
             if (now.ownLinuxApps() != null) mWasOwn = now.ownLinuxApps();
@@ -327,13 +357,31 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
         synchronized (mStore) {
+            mStore.refresh();
             String old = get(declaration);
             if (target.type == Type.LINUX_APPS) {
                 mStore.reset(DockLayoutKind.LINUX_APPS);
                 return new SettingsRegistry.Change(declaration, old, get(declaration));
             }
-            return save(declaration, old, planReset(target, declaration.id));
+            Plan plan = planReset(target, declaration.id);
+            SettingsRegistry.Outcome outcome = save(declaration, old, plan);
+            if (outcome instanceof SettingsRegistry.Change && !plan.removed.isEmpty()) {
+                mCascades.add(new Cascade(declaration.id, old, plan.removed, mStore.storedLines()));
+            }
+            return outcome;
         }
+    }
+
+    /** The row reset that setting {@code id} to {@code value} undoes, or null; drops the ones gone stale. */
+    @Nullable
+    private Cascade undoOf(@NonNull Target target, @NonNull String id, @NonNull String value) {
+        if (mCascades.isEmpty()) return null;
+        Cascade top = mCascades.get(mCascades.size() - 1);
+        if (!top.after.equals(mStore.storedLines())) {
+            mCascades.clear();
+            return null;
+        }
+        return target.type == Type.ROW && top.id.equals(id) && top.rowText.equals(value.trim()) ? top : null;
     }
 
     @NonNull
@@ -358,7 +406,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
      * and a name no button defines yet is read as a key; saving is strict.
      */
     @NonNull
-    private Plan plan(@NonNull Target target, @NonNull String id, @NonNull String value, boolean strict) {
+    private Plan plan(@NonNull Target target, @NonNull String id, @NonNull String value, boolean strict,
+                      @Nullable Map<String, String> restore) {
         DockLayouts now = mStore.current();
         if (target.type == Type.LINUX_APPS) {
             String word = value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
@@ -372,6 +421,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         Map<String, String> lines = linesOf(target, now);
         if (!strict) fill(lines, target);
         lines.put(id, value.trim());
+        if (restore != null) lines.putAll(restore);
         return read(lines, id, strict);
     }
 
@@ -382,14 +432,20 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         // Nothing of its own to remove while Linux apps follows Terminal.
         if (target.kind == DockLayoutKind.LINUX_APPS && now.isLinked()) return Plan.of(now);
         Map<String, String> lines = linesOf(target, now);
+        Map<String, String> removed = new LinkedHashMap<>();
         switch (target.type) {
             case ROW:
                 if (lines.containsKey(target.rowId(target.row + 1, ""))) {
                     return Plan.refuse(id + " cannot go while row " + (target.row + 1) + " follows it: remove that first");
                 }
                 lines.remove(id);
-                lines.remove(id + ".show");
-                for (int page = 2; lines.remove(id + ".page." + page) != null; page++) { /* its pages go with it */ }
+                String shown = lines.remove(id + ".show");
+                if (shown != null) removed.put(id + ".show", shown);
+                for (int page = 2; ; page++) {
+                    String text = lines.remove(id + ".page." + page);
+                    if (text == null) break;
+                    removed.put(id + ".page." + page, text);
+                }
                 break;
             case PAGE:
                 if (lines.containsKey(target.rowId(target.row, ".page." + (target.page + 1)))) {
@@ -400,7 +456,9 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             default:
                 lines.remove(id);
         }
-        return read(lines, id, true);
+        Plan plan = read(lines, id, true);
+        plan.removed = removed;
+        return plan;
     }
 
     /** The lines of the layouts as they stand; Linux apps gets its own copy first when a line of it is set. */
