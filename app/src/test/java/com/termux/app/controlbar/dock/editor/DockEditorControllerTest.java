@@ -900,6 +900,75 @@ public class DockEditorControllerTest {
         assertEquals(1, stored.of(DockLayoutKind.TERMINAL).rows().get(1).pageCount());
     }
 
+    private void startReplacement() {
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(Card.BUTTON);
+        controller.pickFor(Slot.TAP);
+        controller.openCard(Card.TEXT);
+    }
+
+    @Test
+    public void externalChangeCancelsReplacement() {
+        storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0)), row(DockRow.Show.ALWAYS, false, key("up", 0)));
+        controller.open();
+        startReplacement();
+        storeTerminal(row(DockRow.Show.ALWAYS, false, key("left", 0)), row(DockRow.Show.ALWAYS, false, key("up", 0)));
+        assertFalse(controller.placeButton(DockButton.of(DockAct.key("tab"))));
+        assertNull(controller.picking());
+        assertNull(controller.card());
+        DockLayouts after = stored;
+        controller.placeButton(DockButton.of(DockAct.key("right")));
+        assertEquals(DockAct.key("left"), stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().tap());
+        assertEquals(after.of(DockLayoutKind.TERMINAL).rows().get(0).pageCount(),
+            stored.of(DockLayoutKind.TERMINAL).rows().get(0).pageCount());
+    }
+
+    @Test
+    public void undoAndRevertCancelReplacement() {
+        storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0)));
+        controller.open();
+        controller.picked(entry("key:tab"));
+        startReplacement();
+        controller.undo();
+        assertNull(controller.picking());
+        assertNull(controller.card());
+        controller.picked(entry("key:tab"));
+        startReplacement();
+        controller.revert();
+        assertNull(controller.picking());
+        assertNull(controller.card());
+    }
+
+    @Test
+    public void closeAfterExternalPageRemovalClearsStage() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.turnTo(1);
+        DockEdit.Spot spot = DockEdit.Spot.of(0, 1, 0);
+        controller.select(Selection.item(spot));
+        controller.openCard(Card.BUTTON);
+        screen.onCloseCard = () -> {
+            storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0)));
+            controller.setLabel(spot, "x");
+        };
+        controller.close();
+        assertEquals("clear", stage.last);
+    }
+
+    @Test
+    public void movingExistingBlockToLaterPageIsRefused() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)));
+        storeTerminal(wide, block);
+        controller.open();
+        DockLayouts before = stored;
+        assertFalse(controller.move(DockEdit.Spot.of(1, 0, 0), new DockEditorGestures.Drop(0, 1, 0)));
+        assertEquals(before, stored);
+        assertEquals(Collections.singletonList(Say.BLOCK_FIRST_PAGE), screen.said);
+    }
+
     @Test
     public void addNeverTargetsAHiddenRow() {
         // No row shows while typing: the add is refused with words.
