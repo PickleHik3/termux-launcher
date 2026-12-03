@@ -90,8 +90,8 @@ final class CommandPaletteTerlSet {
      * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
      * level decides first and use only orders rows within a level. No headers: an app row says
      * what it is in its own subtitle and how a tap opens it in its hint. At most {@code limit}
-     * ranked rows; Appearance, when {@code editLook} and the query offers it, leads outside the
-     * limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
+     * rows; Appearance, when {@code editLook} and the query offers it, leads and counts toward
+     * the limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> rankSearch(
@@ -121,9 +121,8 @@ final class CommandPaletteTerlSet {
             Row row = new Row(Section.EDIT_LOOK, null);
             out.add(entryFor(context, row, hintText(context, hintOf(row, windowOpen)), shortcuts));
         }
-        int lead = out.size();
         for (CommandPaletteFilter.Entry entry : ranked) {
-            if (out.size() - lead >= limit) break;
+            if (out.size() >= limit) break;
             out.add(entry);
         }
         Map<String, LauncherAppEntry> byId = new java.util.HashMap<>();

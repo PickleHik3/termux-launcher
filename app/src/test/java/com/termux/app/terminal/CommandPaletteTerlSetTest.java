@@ -154,14 +154,14 @@ public class CommandPaletteTerlSetTest {
     }
 
     @Test
-    public void theTotalCapHoldsAcrossKindsAndAppearanceLeadsOutsideIt() {
+    public void theTotalCapHoldsAcrossKindsAndAppearanceLeadsWithinIt() {
         List<LauncherAppEntry> catalogue = Arrays.asList(android("Edit1"), android("Edit2"),
             linux("Edit3"), android("Edit4"));
         assertEquals(3, search(catalogue, "edit", false,
             others("edit", action("a.edit", "Edit action")), NO_USAGE, NO_USAGE, 3).size());
         List<CommandPaletteFilter.Entry> withLook = found(catalogue, "edit", true,
             new ArrayList<>(), NO_USAGE, NO_USAGE, 3);
-        assertEquals(4, withLook.size());
+        assertEquals(3, withLook.size());
         assertEquals(CommandPaletteTerlSet.TOOL_EDIT_LOOK, withLook.get(0).toolName);
     }
 
