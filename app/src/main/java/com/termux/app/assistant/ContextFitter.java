@@ -120,19 +120,30 @@ public final class ContextFitter {
                 continue;
             }
             if (answer == null) continue;
-            int cost = estimateTokens(m.text) + estimateTokens(answer.text);
+            String answerText = withMoodTag(answer);
+            int cost = estimateTokens(m.text) + estimateTokens(answerText);
             if (used + cost > budget) {
                 skipped = true;
                 continue;
             }
             used += cost;
-            reversed.add(new Sent(answer.role, answer.text));
+            reversed.add(new Sent(answer.role, answerText));
             reversed.add(new Sent(m.role, m.text));
             answer = null;
             first = i;
         }
         Collections.reverse(reversed);
         return new Result(reversed, skipped ? first : -1, truncated);
+    }
+
+    /**
+     * An older answer as the model produced it: with its mood tag back on. The runtime fingerprints
+     * the reply it streamed, tag included; without the tag the next request would not continue its
+     * conversation and the whole chat would be prefilled again every turn.
+     */
+    @NonNull
+    private static String withMoodTag(@NonNull AssistantMessage answer) {
+        return answer.moodTag == null || answer.moodTag.isEmpty() ? answer.text : answer.text + answer.moodTag;
     }
 
     /** The longest end of the text that fits the budget, never starting inside a surrogate pair. */
