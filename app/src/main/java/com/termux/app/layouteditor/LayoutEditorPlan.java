@@ -238,7 +238,8 @@ public final class LayoutEditorPlan {
 
     @NonNull
     public PlaceLayout.KeyboardForm keyboardForm() {
-        return mPlaces.keyboardForm(mShownOrientation);
+        return com.termux.app.editmode.KeyboardCardRules.worn(
+            mRoot.placeKeyboardForm(mShownOrientation, mVariant), mRoot.isTerlDesktop());
     }
 
     /** The dock's handle dragged. */
@@ -308,7 +309,7 @@ public final class LayoutEditorPlan {
     public Drop setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
         if (form == keyboardForm())
             return Drop.NONE;
-        mPlaces.setKeyboardForm(mShownOrientation, form);
+        mRoot.setPlaceKeyboardForm(mShownOrientation, mVariant, form);
         return liveFollows() ? Drop.LIVE : Drop.MINIATURE;
     }
 
