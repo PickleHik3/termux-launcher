@@ -154,16 +154,16 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void backClosesACardThenTheSheetThenTheSelectionThenTheEditor() {
+    public void backClosesTheSheetThenACardThenTheSelectionThenTheEditor() {
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.openSheet();
         controller.openCard(Card.GRID);
         assertTrue(controller.onBack());
-        assertNull(controller.card());
-        assertTrue(controller.sheetOpen());
-        assertTrue(controller.onBack());
         assertFalse(controller.sheetOpen());
+        assertEquals(Card.GRID, controller.card());
+        assertTrue(controller.onBack());
+        assertNull(controller.card());
         assertFalse(controller.selection().isEmpty());
         assertTrue(controller.onBack());
         assertTrue(controller.selection().isEmpty());
