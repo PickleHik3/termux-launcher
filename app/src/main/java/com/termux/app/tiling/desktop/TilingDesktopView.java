@@ -559,6 +559,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         Page page = mPages.get(level);
         if (page == null) {
             page = new Page(getContext());
+            page.mLevel = level;
             mPages.put(level, page);
             addView(page, indexOfChild(mPinnedHost), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2066,6 +2067,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mLastLevel = Math.max(first, last);
     }
 
+    private boolean mWorkspaceOneEmpty;
+
+    /** Whether Workspace 1 holds no window of any kind (tiles, Floats, minimised): only then its page offers the add button. */
+    void setWorkspaceOneEmpty(boolean empty) {
+        mWorkspaceOneEmpty = empty;
+    }
+
+    /**
+     * The lowest level the view slides to: the last Workspace with windows, and for a carried
+     * window the empty one waiting below it, where a drop starts a new Workspace.
+     */
+    private int reachLevel() {
+        return mCarried != NavigationDrop.NO_WINDOW ? mLastLevel + 1 : mLastLevel;
+    }
+
     /** Where navigation mode has slid the strip of the page at {@code level}, or NaN when it has not. */
     float panScroll(int level) {
         Float scroll = mPanScroll.get(level);
@@ -2230,7 +2246,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         boolean moved = false;
         int height = getHeight();
         if (dy != 0f && height > 0) {
-            float position = Math.max(mFirstLevel, Math.min(mLastLevel, mPosition + dy / height));
+            float position = Math.max(mFirstLevel, Math.min(reachLevel(), mPosition + dy / height));
             if (position != mPosition) {
                 setPosition(position);
                 moved = true;
@@ -2274,6 +2290,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
             int level = entry.getKey();
+            if (level > reachLevel()) continue;
             Page page = entry.getValue();
             Rect room = roomOf(page);
             float scroll = scrollOf(level, page);
@@ -2571,7 +2588,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         // Home is never a drop target: the lowest place a carry reaches is the first Workspace.
         if (level - 1 >= Math.max(mFirstLevel, 1)) allowed |= NavigationEdgePan.ALLOW_TOP;
-        if (level + 1 <= mLastLevel) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
+        if (level + 1 <= reachLevel()) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
         return allowed;
     }
 
@@ -2800,6 +2817,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final FrameLayout mFloatHost;
         @NonNull final FloatLayer mFloats;
         @Nullable private TextView mNewTerminal;
+        /** The level this page stands at, set once when it is made. */
+        int mLevel;
 
         Page(@NonNull Context context) {
             super(context);
@@ -3060,7 +3079,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     post(TilingDesktopView.this::notifyRest);
                 }
             }
-            showNewTerminal(layout.placements.isEmpty());
+            showNewTerminal(TilingLivePolicy.showsNewTerminal(mLevel,
+                mWorkspaceOneEmpty && layout.placements.isEmpty()));
             return dropped;
         }
 
