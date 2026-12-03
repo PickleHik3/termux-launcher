@@ -56,6 +56,11 @@ public class DockEditorControllerTest {
     private DockExtraKeysSource.Pages extra;
     private String answered;
     private final List<String> remembered = new ArrayList<>();
+    /** Whether the old strip's switch is on, whether the Dock is a rail, and the answer held back until told. */
+    private boolean oldStrip;
+    private boolean rail;
+    private boolean holdAnswer;
+    private java.util.function.Consumer<DockExtraKeysSource.Pages> held;
 
     @Before
     public void setUp() {
@@ -83,7 +88,11 @@ public class DockEditorControllerTest {
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
             @Override public void copyText(@NonNull String text) { copied = text; }
-            @Nullable @Override public DockExtraKeysSource.Pages extraKeys() { return extra; }
+            @Override public void readExtraKeys(@NonNull java.util.function.Consumer<DockExtraKeysSource.Pages> answer) {
+                if (holdAnswer) held = answer; else answer.accept(extra);
+            }
+            @Override public boolean oldStripShown() { return oldStrip; }
+            @Override public boolean dockIsRail() { return rail; }
             @Nullable @Override public String extraKeysAnswered() { return answered; }
             @Override public void rememberExtraKeys(@Nullable String fingerprint) {
                 answered = fingerprint;
@@ -419,6 +428,75 @@ public class DockEditorControllerTest {
         extra = null;
         controller.open();
         assertFalse(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void withNothingWrittenTheCardOffersTheShippedKeysOnlyWhenTheOldStripWasOn() {
+        oldStrip = true;
+        controller.open();
+        assertTrue(controller.extraKeysCardShown());
+        controller.addExtraKeys();
+        assertEquals(1, controller.changes());
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().size() > 1);
+        controller.close();
+        oldStrip = false;
+        answered = null;
+        controller.open();
+        assertFalse(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void aLateAnswerAfterTheEditorClosedIsDropped() {
+        extra = keys("[[ESC,TAB]]", null);
+        holdAnswer = true;
+        controller.open();
+        assertFalse(controller.extraKeysCardShown());
+        controller.close();
+        held.accept(extra);
+        assertFalse(controller.extraKeysCardShown());
+        // Opened again, the first opening's answer is still dropped; the second one's is taken.
+        java.util.function.Consumer<DockExtraKeysSource.Pages> first = held;
+        controller.open();
+        first.accept(extra);
+        assertFalse(controller.extraKeysCardShown());
+        held.accept(extra);
+        assertTrue(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void resettingTheLayoutOffersTheExtraKeysAgain() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.dismissExtraKeys();
+        assertFalse(controller.extraKeysCardShown());
+        assertNotNull(answered);
+        controller.askReset();
+        controller.confirmReset();
+        assertNull(answered);
+        assertTrue(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void onARailTheEditorArrangesNothingAndTurningBackFindsItAsItWas() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.select(Selection.row(0));
+        assertFalse(controller.railed());
+        rail = true;
+        stage.listener.onGeometryChanged();
+        assertTrue(controller.railed());
+        assertTrue(controller.selection().isEmpty());
+        assertFalse(controller.extraKeysCardShown());
+        controller.openSheet();
+        assertFalse(controller.sheetOpen());
+        controller.openCard(Card.GRID);
+        assertNull(controller.card());
+        rail = false;
+        stage.listener.onGeometryChanged();
+        assertFalse(controller.railed());
+        assertTrue(controller.isOpen());
+        assertTrue(controller.extraKeysCardShown());
+        assertEquals(DockLayoutKind.TERMINAL, controller.kind());
     }
 
     @Test

@@ -52,8 +52,15 @@ public final class DockEditorController {
         boolean typing();
         /** Puts {@code text} on the clipboard. */
         void copyText(@NonNull String text);
-        /** The extra keys the user wrote in {@code termux.properties}, or null when there are none. */
-        @Nullable DockExtraKeysSource.Pages extraKeys();
+        /**
+         * Reads the extra keys the user wrote in {@code termux.properties} away from the main thread
+         * and hands them to {@code answer} on the main thread, once (null when there are none).
+         */
+        void readExtraKeys(@NonNull java.util.function.Consumer<DockExtraKeysSource.Pages> answer);
+        /** Whether the old extra-keys strip's switch is on (it is no longer shown; its keys are not yet in the Dock). */
+        boolean oldStripShown();
+        /** Whether the Dock is a rail now (a phone turned sideways): there is nothing to arrange on it. */
+        boolean dockIsRail();
         /** The fingerprint of the extra keys the card was last answered for (added or closed), or null. */
         @Nullable String extraKeysAnswered();
         /** Remembers {@code fingerprint} as answered (null forgets it); stored without waiting. */
@@ -109,6 +116,8 @@ public final class DockEditorController {
     @Nullable private DockExtraKeysSource.Pages mExtraKeys;
     @Nullable private String mExtraFingerprint;
     private boolean mExtraAnswered = true;
+    /** Counts openings: an answer for an earlier opening is dropped. */
+    private int mOpenings;
     /** What the Dock held before the keys were added and how many steps Undo held after: Undo past it brings the card back. */
     @Nullable private DockLayouts mBeforeImport;
     private int mImportStep = -1;
@@ -146,13 +155,28 @@ public final class DockEditorController {
         mHeldPlace = null;
         mBeforeImport = null;
         mImportStep = -1;
-        mExtraKeys = mHost.extraKeys();
-        mExtraFingerprint = DockExtraKeysFingerprint.of(mExtraKeys);
-        mExtraAnswered = mExtraFingerprint == null || mExtraFingerprint.equals(mHost.extraKeysAnswered());
+        mExtraKeys = null;
+        mExtraFingerprint = null;
+        mExtraAnswered = true;
         mStage.setListener(mGeometryListener);
         mStage.show(mKind, mTyping, mPage);
         mScreen = mHost.createScreen(this);
         mScreen.refresh();
+        // The properties file is read off the main thread: the card appears when the answer arrives.
+        final int opening = ++mOpenings;
+        mHost.readExtraKeys(written -> onExtraKeysRead(opening, written));
+    }
+
+    /** The keys read for opening {@code opening}; dropped when the editor closed or opened again since. */
+    private void onExtraKeysRead(int opening, @Nullable DockExtraKeysSource.Pages written) {
+        if (!isOpen() || opening != mOpenings) return;
+        // Nothing written: someone who had the old strip on saw the shipped keys, and is offered those.
+        DockExtraKeysSource.Pages pages = written;
+        if (pages == null && mHost.oldStripShown()) pages = DockExtraKeysSource.shipped();
+        mExtraKeys = pages;
+        mExtraFingerprint = DockExtraKeysFingerprint.of(pages);
+        mExtraAnswered = mExtraFingerprint == null || mExtraFingerprint.equals(mHost.extraKeysAnswered());
+        refresh();
     }
 
     /** Done, Back past everything, or the activity stopping: the Dock gets its own layout back. */
@@ -460,7 +484,7 @@ public final class DockEditorController {
 
     /** Whether the "Your extra keys" card shows: keys were written, not answered, and nothing else is open. */
     public boolean extraKeysCardShown() {
-        return isOpen() && !mExtraAnswered && mExtraKeys != null && !mSheet && mCard == null;
+        return isOpen() && !mExtraAnswered && mExtraKeys != null && !mSheet && mCard == null && !railed();
     }
 
     /** The card's close glyph: hidden until the lines change. */
@@ -614,7 +638,7 @@ public final class DockEditorController {
 
     /** "+ Button": the sheet, adding. */
     public void openSheet() {
-        if (!isOpen()) return;
+        if (!isOpen() || railed()) return;
         mPick = null;
         closeCardQuietly();
         mSheet = true;
@@ -729,7 +753,7 @@ public final class DockEditorController {
     // ------------------------------------------------------------------------------ the cards
 
     public void openCard(@NonNull Card card) {
-        if (!isOpen()) return;
+        if (!isOpen() || railed()) return;
         if (card == Card.BUTTON && selectedButton() == null) return;
         if (card == Card.ROW && selectedRow() == null) return;
         // A form opened from the sheet takes the sheet's place (the sheet would cover it); a pick
@@ -839,7 +863,15 @@ public final class DockEditorController {
 
     public void confirmReset() {
         closeCardQuietly();
-        if (mSession != null) step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null, row -> -1);
+        if (mSession != null && step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null, row -> -1)) {
+            // The layout went back to the shipped one: keys that came over are off the Dock again,
+            // so the card offers them again.
+            mImportStep = -1;
+            mBeforeImport = null;
+            mExtraAnswered = mExtraKeys == null;
+            mHost.rememberExtraKeys(null);
+            refresh();
+        }
     }
 
     /** "Copy as terl.conf": the layout in front's lines on the clipboard. */
@@ -933,7 +965,20 @@ public final class DockEditorController {
         }
     }
 
+    /**
+     * Whether the Dock is a rail (a phone turned sideways): the editor then shows one line and Done
+     * and arranges nothing; turning back finds the editor as it was, with nothing selected.
+     */
+    public boolean railed() {
+        return isOpen() && mHost.dockIsRail();
+    }
+
     private void onGeometryChanged() {
+        if (railed()) {
+            closeCardQuietly();
+            if (mSheet) closeSheet();
+            mSelection = Selection.NONE;
+        }
         refresh();
     }
 

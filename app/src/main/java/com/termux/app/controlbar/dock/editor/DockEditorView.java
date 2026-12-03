@@ -62,6 +62,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     @NonNull private final ImageButton mBin;
     @NonNull private final List<View> mNothingViews = new ArrayList<>();
     @NonNull private final List<View> mSelectedViews = new ArrayList<>();
+    /** The one plain line the context row holds while the Dock is a rail. */
+    @NonNull private final TextView mRailLine;
 
     /** Stands in {@link #mCardShows} while the "Your extra keys" card is up. */
     private static final Object EXTRA_KEYS_CARD = new Object();
@@ -175,6 +177,13 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             LinearLayout.LayoutParams.WRAP_CONTENT));
         mSelectedViews.add(mPill);
 
+        mRailLine = DockEditorLook.text(context, context.getString(R.string.dock_editor_rail), 13);
+        mRailLine.setGravity(Gravity.CENTER);
+        mRailLine.setSingleLine(true);
+        mRailLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mRailLine.setVisibility(GONE);
+        mContext.addView(mRailLine, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
         mSheet = new DockEditorSheet(context, controller, apps, mOverlay);
         addView(mSheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         mSheet.setVisibility(GONE);
@@ -229,9 +238,17 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mBar.setChanges(mController.changes());
         // The context row.
         Selection selection = mController.selection();
+        boolean railed = mController.railed();
         boolean nothing = selection.isEmpty();
-        for (View view : mNothingViews) show(view, nothing);
-        for (View view : mSelectedViews) show(view, !nothing);
+        // A rail has nothing to arrange: the strip offers only Done and the row holds one line.
+        show(mBar.addChip(), !railed);
+        show(mBar.gridChip(), !railed);
+        show(mBar.helpButton(), !railed);
+        show(mBar.undoButton(), !railed);
+        show(mBar.revertButton(), !railed);
+        show(mRailLine, railed);
+        for (View view : mNothingViews) show(view, nothing && !railed);
+        for (View view : mSelectedViews) show(view, !nothing && !railed);
         if (nothing) {
             DockLayoutKind kind = mController.kind();
             DockEditorLook.dressStripChip(mHome, kind == DockLayoutKind.HOME);

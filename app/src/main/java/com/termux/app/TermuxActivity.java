@@ -16705,7 +16705,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mControlBar != null ? mControlBar.frontLayoutKind()
                     : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
                 () -> mControlBar != null && mControlBar.typing(),
-                this::onSystemImeRequested));
+                this::onSystemImeRequested,
+                () -> mControlBar != null && mControlBar.form().isRail(),
+                () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
+                this::runPackageQuery));
         mDockEditor.open();
     }
 

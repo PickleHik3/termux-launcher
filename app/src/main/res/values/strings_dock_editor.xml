@@ -34,6 +34,9 @@
     <string name="dock_editor_settings">Settings</string>
     <string name="dock_editor_remove">Remove</string>
 
+    <!-- The context row while the phone is on its side and the Dock stands at a side. -->
+    <string name="dock_editor_rail">Turn the phone upright to arrange the Dock.</string>
+
     <!-- The page line under the rows. -->
     <string name="dock_editor_page">Page %1$d of %2$d</string>
     <string name="dock_editor_add_page">+ Add page</string>
