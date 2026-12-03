@@ -40227,6 +40227,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBar != null) mControlBar.setDockLayouts(layouts);
         };
         dockLayouts.addListener(mDockLayoutsListener);
+        mControlBar.setAppIcons(packageName -> {
+            com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+            com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
+            return entry == null ? null : provider.icons().artwork(entry);
+        });
         mControlBar.setDockLayouts(dockLayouts.current());
         mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot builds on v1's sources and keeps the one sampler running only while it
@@ -41525,13 +41531,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        @Nullable @Override public android.graphics.drawable.Drawable dockAppIcon(@NonNull String packageName) {
-            com.termux.app.launcher.data.LauncherAppDataProvider provider =
-                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-            com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
-            return entry == null ? null : provider.icons().artwork(entry);
-        }
-
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }

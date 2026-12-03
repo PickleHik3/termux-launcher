@@ -430,9 +430,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Terl's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
-        /** An App button's icon: the package's launcher icon from the icon store; null for none. */
-        @Nullable default Drawable dockAppIcon(@NonNull String packageName) { return null; }
-
         /** Terl's corner radius, in px. */
         float cornerRadiusPx();
 
@@ -969,6 +966,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     // ---- the Dock layouts (ADR 0051) --------------------------------------------------------------
 
+    /** Where App buttons' icons come from: the launcher's icon store. */
+    public interface AppIcons {
+        /** The package's launcher icon; null for none. */
+        @Nullable Drawable icon(@NonNull String packageName);
+    }
+
+    @Nullable private AppIcons mAppIcons;
+
+    /** Where App buttons' icons come from; the rows are drawn again with them. */
+    public void setAppIcons(@Nullable AppIcons icons) {
+        mAppIcons = icons;
+        DockButtonRows rows = mView.buttonRows();
+        if (rows != DockButtonRows.NONE) mView.setButtonIcons(buttonIcons(rows));
+    }
+
     /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
     @Nullable private DockLayouts mDockLayouts;
     /** Which layout the window in front takes. */
@@ -1049,7 +1061,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
                     String pkg = item.button().tap().packageName();
                     if (icons.containsKey(pkg)) continue;
-                    Drawable icon = mHost.dockAppIcon(pkg);
+                    Drawable icon = mAppIcons == null ? null : mAppIcons.icon(pkg);
                     Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
                     if (icon != null) icons.put(pkg, state != null ? state.newDrawable(mView.getResources()) : icon);
                 }
