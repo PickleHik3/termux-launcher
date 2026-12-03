@@ -307,6 +307,45 @@ public class ControlBarEditorStageTest {
     }
 
     @Test
+    public void thePageLineIsInTheCardAndInTheThickness() throws Exception {
+        front(Place.home(0), homeWithKeys());
+        DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
+        float rows = 0f;
+        for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals(2 * ControlBarPlacement.PAD_DP + rows + DockButtonRows.STAGE_LINE_DP, bar.layoutDp(false), 0f);
+        // Whichever keyboard state the room is asked for: the staged state stands.
+        assertEquals(bar.layoutDp(false), bar.layoutDp(true), 0f);
+        DockEditorStage.Geometry geometry = stage.geometry();
+        DockEditorStage.Row last = geometry.rows.get(geometry.rows.size() - 1);
+        assertEquals((DockButtonRows.STAGE_LINE_DP + ControlBarPlacement.PAD_DP) * density,
+            geometry.card.bottom - last.bounds.bottom, 1f);
+        // The editor draws its page line in exactly this room.
+        java.lang.reflect.Field line = Class.forName(
+            "com.termux.app.controlbar.dock.editor.DockEditorOverlay").getDeclaredField("PAGE_LINE_DP");
+        line.setAccessible(true);
+        assertEquals(line.getInt(null), DockButtonRows.STAGE_LINE_DP, 0f);
+    }
+
+    @Test
+    public void anEmptyLayoutShowsAnEmptyCardWithOnlyTheLine() {
+        DockLayout empty = DockLayoutDefaults.terminal().withRows(Collections.<DockRow>emptyList());
+        front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME), empty));
+        assertEquals(DockPlacement.Case.EMPTY, view.placement());
+        stage.show(DockLayoutKind.TERMINAL, false, 0);
+        lay();
+        assertEquals(2 * ControlBarPlacement.PAD_DP + DockButtonRows.STAGE_LINE_DP, bar.layoutDp(false), 0f);
+        DockEditorStage.Geometry geometry = stage.geometry();
+        assertFalse(geometry.isEmpty());
+        assertTrue(geometry.rows.isEmpty());
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals((2 * ControlBarPlacement.PAD_DP + DockButtonRows.STAGE_LINE_DP) * density,
+            geometry.card.height(), 1f);
+    }
+
+    @Test
     public void theRailAnswersEmpty() {
         front(Place.home(0), homeWithKeys());
         view.setForm(ControlBarForm.RAIL);

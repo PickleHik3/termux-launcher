@@ -41,6 +41,12 @@ public final class DockButtonRows {
     /** The space between two cells of a row, dp: none, so each button's target fills its cells. */
     public static final float CELL_GAP_DP = 0f;
 
+    /**
+     * The empty line a staged layout keeps under its last row inside the card, dp: where the Dock
+     * editor draws the page line ({@code DockEditorStage#show}, {@code DockEditorOverlay.PAGE_LINE_DP}).
+     */
+    public static final float STAGE_LINE_DP = 28f;
+
     /** No layout, or a layout with no button rows: the shipped Dock, unchanged. */
     @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, null);
 
@@ -173,7 +179,8 @@ public final class DockButtonRows {
                 List<Float> heights = typing ? mGridTypingDp : mGridDownDp;
                 float rows = 0f;
                 for (int i = 0; i < heights.size(); i++) rows += heights.get(i);
-                return 2 * ControlBarPlacement.PAD_DP + rows;
+                // Staged for the Dock editor, the card keeps its page line under the rows.
+                return 2 * ControlBarPlacement.PAD_DP + rows + (mStaged ? STAGE_LINE_DP : 0f);
             }
             default:
                 return Float.NaN;
