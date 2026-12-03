@@ -38,7 +38,11 @@ public final class AssistantModelStatus {
         DOWNLOADING,
         DOWNLOADED,
         LOADING,
-        READY
+        READY,
+        /** The Assistant's request goes to the remote model and its provider is set up. */
+        REMOTE_READY,
+        /** The Assistant is set to a remote model and its provider is not set up. */
+        REMOTE_NOT_SET_UP
     }
 
     public static final class State {
@@ -127,6 +131,19 @@ public final class AssistantModelStatus {
         }
     }
 
+    /** The Assistant's remote model, as the request sees it. */
+    public static final class RemotePick {
+        /** {@code remote/<id>}. */
+        @NonNull public final String modelId;
+        /** Whether the provider is set up. */
+        public final boolean ready;
+
+        public RemotePick(@NonNull String modelId, boolean ready) {
+            this.modelId = modelId;
+            this.ready = ready;
+        }
+    }
+
     /** Where the status reads from; the real one is {@link AssistantModelSource}, over Model availability. */
     public interface Source {
         @NonNull String defaultModelId();
@@ -135,6 +152,16 @@ public final class AssistantModelStatus {
 
         /** The model's newest download record, as far as the percent needs it, or null. */
         @Nullable Download download(@NonNull String modelId);
+
+        /**
+         * The Assistant's remote model when its request goes there (a remote pick, or Automatic with
+         * "Prefer remote"), or is set to it but not set up; null when it runs on the phone. Same rule
+         * as a Feature request.
+         */
+        @Nullable
+        default RemotePick remote() {
+            return null;
+        }
 
         /** Calls {@code onChange} when the state may have changed; returns the call that stops it. */
         @NonNull
@@ -225,11 +252,13 @@ public final class AssistantModelStatus {
 
     @NonNull
     public static Snapshot compute(@NonNull Source source) {
-        String defaultId = source.defaultModelId();
+        RemotePick remote = source.remote();
+        String defaultId = remote != null ? remote.modelId : source.defaultModelId();
         State e2b = stateOf(source, MODEL_E2B);
         State e4b = stateOf(source, MODEL_E4B);
-        State def = stateOf(source, defaultId);
-        if (def.kind == Kind.NOT_DOWNLOADED && e2b.kind == Kind.NOT_DOWNLOADED
+        State def = remote != null ? new State(remote.ready ? Kind.REMOTE_READY : Kind.REMOTE_NOT_SET_UP, -1)
+            : stateOf(source, defaultId);
+        if (remote == null && def.kind == Kind.NOT_DOWNLOADED && e2b.kind == Kind.NOT_DOWNLOADED
             && e4b.kind == Kind.NOT_DOWNLOADED) {
             def = new State(Kind.NONE, -1);
         }
