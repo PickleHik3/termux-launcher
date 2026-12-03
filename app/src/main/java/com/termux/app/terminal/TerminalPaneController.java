@@ -290,6 +290,12 @@ public class TerminalPaneController {
          */
         default void onHomeFloatFocusReleased() {}
         /**
+         * The focused Home float closed (removed, or its shell ended), which gave focus back. A
+         * close is nobody lowering the keyboard (the keyboard model, 2026-12-03): the host keeps
+         * it. Hosts that do not tell the two apart hear it as a release.
+         */
+        default void onHomeFloatFocusClosed() { onHomeFloatFocusReleased(); }
+        /**
          * Home's page turned away from the focused Home float, which gave focus back to Home. Its
          * keyboard is not closed here: it rides out with its page, and the pager's rest records it
          * for that page and gives the page in front its own.
@@ -2053,7 +2059,7 @@ public class TerminalPaneController {
             if (mFocusedHomeFloat == w) {
                 mFocusedHomeFloat = null;
                 activePaneChanged();
-                mHost.onHomeFloatFocusReleased();
+                mHost.onHomeFloatFocusClosed();
             }
             mHost.onHomeFloatsChanged();
         }
@@ -2064,7 +2070,7 @@ public class TerminalPaneController {
             if (mFocusedHomeFloat == w) {
                 mFocusedHomeFloat = null;
                 activePaneChanged();
-                mHost.onHomeFloatFocusReleased();
+                mHost.onHomeFloatFocusClosed();
             }
         }
         if (mActiveWindow == w) {
@@ -4891,7 +4897,7 @@ public class TerminalPaneController {
             mFocusedHomeFloat = null;
             updateActiveBorders();
             activePaneChanged();
-            mHost.onHomeFloatFocusReleased();
+            mHost.onHomeFloatFocusClosed();
         }
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();

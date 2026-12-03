@@ -159,12 +159,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Nullable TermuxInAppKeyboard inAppKeyboard();
         boolean isInAppKeyboardShown();
         /**
-         * Raises the in-app keyboard for the editor, so it can be tapped in the frame. False where
-         * it cannot be raised — switched off, or no keyboard — and nothing was changed.
+         * Raises the in-app keyboard for the editor, as the editor's own (the keyboard owner's
+         * {@code EDITOR}), so it can be tapped in the frame. False where it cannot be raised —
+         * switched off, or no keyboard — and nothing was changed.
          */
         boolean showInAppKeyboardForEditor();
-        /** Takes down a keyboard {@link #showInAppKeyboardForEditor()} raised. */
+        /** You put the keyboard away from the editor (its eye in the Elements list). */
         void hideInAppKeyboardForEditor();
+        /**
+         * The session ended: a keyboard {@link #showInAppKeyboardForEditor()} raised goes, unless
+         * you claimed it meanwhile; one you had up before stays. The owner decides.
+         */
+        void endInAppKeyboardForEditor();
         boolean isFloatingDock();
         /** The pinned-apps row shares its container with nothing; Height reads its icon off it. */
         boolean isAppsRowAlone();
@@ -645,8 +651,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     @NonNull private final java.util.ArrayDeque<EditorCard> mCardTrail = new java.util.ArrayDeque<>();
     /** Set while ← reopens a card, so the way back is not pushed again. */
     private boolean mGoingBack;
-    /** Whether the editor raised the in-app keyboard itself, and so owes taking it down. */
-    private boolean mRaisedKeyboard;
     /** The session a relaunch handed over, continued by the next presentation. */
     @Nullable private CarriedSession mCarriedNext;
 
@@ -951,7 +955,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             : page == null || scopePlaces == null ? -1 : scopePlaces.shownPageId(page);
         mChips = chipsFor(null);
         mCard = null;
-        mRaisedKeyboard = false;
 
         if (mFrame == null || mFrame.root() != rootContainer)
             mFrame = new AppearanceEditorFrame(rootContainer);
@@ -1022,7 +1025,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 LayoutEditorController shown = mHost.layoutEditor();
                 if (!mHost.isInAppKeyboardShown()
                     && (shown == null || shown.isKeyboardShown()))
-                    mRaisedKeyboard = mHost.showInAppKeyboardForEditor();
+                    mHost.showInAppKeyboardForEditor();
                 if (onSettled != null)
                     onSettled.run();
             }, wait);
@@ -2046,12 +2049,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (element == null) {
             layout.setKeyboardShown(shown);
             if (shown && !mHost.isInAppKeyboardShown()) {
-                mRaisedKeyboard = mHost.showInAppKeyboardForEditor() || mRaisedKeyboard;
+                mHost.showInAppKeyboardForEditor();
             } else if (!shown && mHost.isInAppKeyboardShown()) {
                 // The frame stops drawing it: off reads off, and its row in the Elements list
                 // greys out.
                 mHost.hideInAppKeyboardForEditor();
-                mRaisedKeyboard = false;
             }
         } else {
             layout.setShown(element, shown);
@@ -5885,30 +5887,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         if (mOpen) {
             dismiss(this::finishSession);
-            lowerRaisedKeyboardAtEnd();
+            // With the editor going down, not after: what it raised goes with it.
+            if (mSession) mHost.endInAppKeyboardForEditor();
             return;
         }
         finishSession();
-    }
-
-    /** Set while {@link #lowerRaisedKeyboardAtEnd} asks the host: the session's end is under way. */
-    private boolean mEndingSession;
-
-    /** Whether the session is ending: the host keeps a keyboard the place wants at the end. */
-    public boolean isEndingSession() {
-        return mEndingSession;
-    }
-
-    private void lowerRaisedKeyboardAtEnd() {
-        if (!mRaisedKeyboard || !mSession)
-            return;
-        mEndingSession = true;
-        try {
-            mHost.hideInAppKeyboardForEditor();
-        } finally {
-            mEndingSession = false;
-        }
-        mRaisedKeyboard = false;
     }
 
     private void finishSession() {
@@ -5937,9 +5920,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         } else {
             mHost.redressChrome();
         }
-        if (mRaisedKeyboard)
-            mHost.hideInAppKeyboardForEditor();
-        mRaisedKeyboard = false;
+        // The session's end: the keyboard owner lowers what the editor raised and nobody claimed.
+        mHost.endInAppKeyboardForEditor();
         mHost.holdPaneWall(false);
         mHost.setTopStatusBarExpandedForEditor(false, false);
         mHost.editorSessionEnded();

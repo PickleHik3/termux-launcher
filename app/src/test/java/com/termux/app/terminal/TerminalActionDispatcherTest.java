@@ -1428,6 +1428,105 @@ public class TerminalActionDispatcherTest {
         assertTrue(host.called("resetTerminalPerformanceMetrics"));
     }
 
+    // --- A pane field's keyboard and its session's end (round 9, Codex #5) ---
+
+    /** A host whose keyboard answers to an owner, as the activity's does: a field raises, its end lowers. */
+    private static final class OwnedKeyboardHost extends FakeTerminalHost {
+        final com.termux.app.terminal.inappkeyboard.KeyboardOwner owner =
+            new com.termux.app.terminal.inappkeyboard.KeyboardOwner();
+        boolean hardwareKeyboard;
+        TerminalSession paneById;
+
+        OwnedKeyboardHost() throws IOException {
+            super(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
+            inAppKeyboardEnabled = true;
+        }
+
+        @Override public boolean isKeyboardUp() { return owner.up(); }
+
+        @Override public TerminalSession findPaneById(String id) {
+            return paneById != null && paneById.mHandle.equals(id) ? paneById : null;
+        }
+
+        @Override public boolean showInAppKeyboard(boolean fromFocus) {
+            com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event event = fromFocus
+                ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_FOCUSED
+                : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PULL_UP;
+            if (owner.on(event) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.SHOW) {
+                owner.showDone(com.termux.app.terminal.inappkeyboard.KeyboardOwner.raiserOf(event), false,
+                    hardwareKeyboard && fromFocus
+                        ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE
+                        : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.APPLIED);
+            }
+            inAppKeyboardShown = owner.up();
+            return true;
+        }
+
+        @Override public boolean fieldLetKeyboardGo() {
+            if (owner.on(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT)
+                    != com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.HIDE) return false;
+            owner.hideDone(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT,
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.NONE,
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.APPLIED);
+            inAppKeyboardShown = false;
+            return true;
+        }
+    }
+
+    private OwnedKeyboardHost attachOwned(TerminalSession pane) throws IOException {
+        OwnedKeyboardHost host = new OwnedKeyboardHost();
+        host.currentSession = pane;
+        host.sessionViews.put(pane, new com.termux.view.TerminalView(
+            org.robolectric.RuntimeEnvironment.getApplication(), null));
+        attachedHost = host;
+        dispatcher.attach(host);
+        return host;
+    }
+
+    private void paneFieldFocused(TerminalSession pane) throws Exception {
+        // pane.text_field finds panes by id: the fake answers the one pane.
+        JSONObject result = dispatcher.execute("pane.text_field",
+            new JSONObject().put("id", pane.mHandle).put("focused", true));
+        assertTrue(result.toString(), result.getBoolean("ok"));
+    }
+
+    @Test
+    public void removingSessionEndsItsFieldKeyboard() throws Exception {
+        // A field's keyboard goes with its session.
+        TerminalSession pane = session();
+        OwnedKeyboardHost host = attachOwned(pane);
+        host.paneById = pane;
+        paneFieldFocused(pane);
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Raiser.FIELD, host.owner.owner());
+        dispatcher.onSessionFinished(pane);
+        assertFalse(host.owner.up());
+        assertNull(host.owner.owner());
+        dispatcher.detach(host);
+
+        // A hardware park for it is forgotten: unplugging brings nothing back.
+        pane = session();
+        host = attachOwned(pane);
+        host.paneById = pane;
+        host.hardwareKeyboard = true;
+        paneFieldFocused(pane);
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE, host.owner.away());
+        dispatcher.onSessionFinished(pane);
+        assertNull(host.owner.owner());
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.NOTHING,
+            host.owner.on(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HARDWARE_KEYBOARD_GONE));
+        dispatcher.detach(host);
+
+        // A keyboard you claimed stays.
+        pane = session();
+        host = attachOwned(pane);
+        host.paneById = pane;
+        paneFieldFocused(pane);
+        host.showInAppKeyboard(false);
+        dispatcher.onSessionFinished(pane);
+        assertTrue(host.owner.up());
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Raiser.USER, host.owner.owner());
+    }
+
     // --- Fixtures ---
 
     private FakeTerminalHost attach() throws IOException {

@@ -35,8 +35,10 @@ the keys already had.
    chevron for a short window menu; a drag picks the window up. A Tab group shows a tab bar on the
    same border. Gaps between windows show a thin handle.
 6. **The keyboard has its own pill**, and with the keyboard up windows keep their places: the
-   focused one takes the room and the others are covered, not resized. A keyboard the user drags
-   down is kept down until they swipe it up.
+   focused one takes the room and the others are covered, not resized. (Superseded 2026-12-03:
+   a keyboard the user drags down was kept down until they swiped it up; the keyboard model,
+   `project-docs/active/keyboard-model-2026-12-03.md`, replaces that with "whoever raised the
+   keyboard lowers it", and nothing keeps it down.)
 
 ADR 0045 §2 (where a dropped window goes) and Tab groups stand.
 

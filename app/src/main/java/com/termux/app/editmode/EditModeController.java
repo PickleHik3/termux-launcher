@@ -70,10 +70,16 @@ public final class EditModeController {
 
         boolean isKeyboardShown();
 
-        /** Brings the in-app keyboard up for its card; false when it cannot come up. */
+        /**
+         * Brings the in-app keyboard up for its card, as the card's own (the keyboard owner's
+         * {@code EDITOR}); false when it cannot come up.
+         */
         boolean showKeyboard();
 
-        /** Puts the keyboard a card brought up back down. */
+        /**
+         * The keyboard card closed: a keyboard it brought up goes back down, unless you claimed it
+         * meanwhile; one you had up stays. The keyboard owner decides.
+         */
         void hideKeyboard();
 
         /** The launcher's text size and icon pack, or null when they cannot be changed here. */
@@ -523,8 +529,6 @@ public final class EditModeController {
     private static final long METER_INTERVAL_MS = 250;
     @NonNull private final List<RowViews> mRows = new ArrayList<>();
     @Nullable private Card mOpenCard;
-    /** The keyboard was down and its card brought it up: closing the card puts it back. */
-    private boolean mRaisedKeyboard;
     /** The bar was out of sight and its card brought it up: closing the card puts it back. */
     private boolean mRaisedBar;
     /** The place edit mode was opened on ({@link EditPlaces}); STAY without a {@link PlaceHost}. */
@@ -624,7 +628,7 @@ public final class EditModeController {
         if (mOpenCard == card) {
             // Its chip again after the user moved away: back to its place, the keyboard up again.
             if (move && movePlaceFor(card) && card == Card.KEYBOARD && !mHost.isKeyboardShown()) {
-                mRaisedKeyboard = mHost.showKeyboard();
+                mHost.showKeyboard();
             }
             return;
         }
@@ -635,7 +639,7 @@ public final class EditModeController {
         if (card == Card.HOME) rebuildHomeCardIfSwitched();
         mOpenCard = card;
         if (card == Card.KEYBOARD) {
-            if (!mHost.isKeyboardShown()) mRaisedKeyboard = mHost.showKeyboard();
+            if (!mHost.isKeyboardShown()) mHost.showKeyboard();
         } else if (card == Card.BAR) {
             // A bar that is out of sight comes up while its card is open.
             if (mHost instanceof BarHost) mRaisedBar = ((BarHost) mHost).raiseBar();
@@ -686,6 +690,7 @@ public final class EditModeController {
     /** Closes the open card; false when none is open. */
     public boolean closeCard() {
         if (mOpenCard == null) return false;
+        Card closing = mOpenCard;
         mOpenCard = null;
         if (mCard != null) setVisible(mCard, false);
         if (mGlobalCard != null) setVisible(mGlobalCard, false);
@@ -696,10 +701,9 @@ public final class EditModeController {
         for (RowViews row : mRows) endDrag(row);
         hideMeter();
         dismissAsk(false);
-        if (mRaisedKeyboard) {
-            mRaisedKeyboard = false;
-            mHost.hideKeyboard();
-        }
+        // The keyboard card's end: the keyboard owner lowers what the card raised, and only if
+        // nobody claimed it since.
+        if (closing == Card.KEYBOARD) mHost.hideKeyboard();
         if (mRaisedBar) {
             mRaisedBar = false;
             if (mHost instanceof BarHost) ((BarHost) mHost).lowerBar();
