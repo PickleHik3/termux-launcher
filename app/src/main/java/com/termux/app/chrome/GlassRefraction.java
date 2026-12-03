@@ -687,6 +687,9 @@ public final class GlassRefraction {
         "uniform float3 uColourR;\n" +
         "uniform float3 uColourG;\n" +
         "uniform float3 uColourB;\n" +
+        // The light beneath the slab (UnderLight): the lamp's colour in linear light and its
+        // strength (w); w 0 is out and skips it.
+        "uniform float4 uUnder;\n" +
         // Its band as the most of the short side, its pull as a share of the band, and the
         // steepest the pull may rise across the lip. CONCAVE_BAND_MAX_SHARE, CONCAVE_PULL_SHARE
         // and CONCAVE_LIP_MAX_SLOPE in Java.
@@ -697,6 +700,10 @@ public final class GlassRefraction {
         "const float kDispFull = " + Look.MAX_DISPERSION_SHARE + ";\n" +
         // The pressed key's added glow at its centre; KEY_GLOW in Java.
         "const float kKeyGlow = 0.15;\n" +
+        // The power of the lean the light beneath is seen by; UnderLight.LEAN_POWER in Java.
+        "const float kUnderPow = " + UnderLight.LEAN_POWER + ";\n" +
+        // The lamp's radiance against the ground it replaces; UnderLight.LAMP_RADIANCE in Java.
+        "const float kUnderRadiance = " + UnderLight.LAMP_RADIANCE + ";\n" +
         // FRAME_MARGIN_PX and FRAME_FADE_PX in Java.
         "const float kFrameMarginPx = " + GlassRefraction.FRAME_MARGIN_PX + ";\n" +
         "const float kFrameFadePx = " + GlassRefraction.FRAME_FADE_PX + ";\n";
@@ -948,6 +955,7 @@ public final class GlassRefraction {
         "    float shiftB = 0.0;\n" +
         "    float slope = 0.0;\n" +
         "    float steepK = 0.0;\n" +
+        "    float3 lean = float3(0.0);\n" +
         "    float e = 1.0;\n" +
         "    if (inside < reach && uDepth > 0.0) {\n" +
         "        nb = rectNormal(p, b, min(max(cr, reach), hs));\n" +
@@ -979,6 +987,11 @@ public final class GlassRefraction {
         "                float dk = uDisp / kDispFull;\n" +
         "                shiftR = slabT * snellTan(slope, kIor - kDispRed * dk);\n" +
         "                shiftB = slabT * snellTan(slope, kIor + kDispBlue * dk);\n" +
+        "            }\n" +
+        // How far the ray leans after the bend, per channel, as a share of the steepest lean
+        // the index allows (sqrt(n² - 1), kSlabHold's inverse): what the light beneath sees.
+        "            if (uUnder.w > 0.0) {\n" +
+        "                lean = float3(shiftR, shiftG, shiftB) * (kSlabHold / max(slabT, 0.001));\n" +
         "            }\n" +
         "        }\n" +
         "    }\n" +
@@ -1160,6 +1173,14 @@ public final class GlassRefraction {
         "                if (envA > 0.0) {\n" +
         "                    sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);\n" +
         "                }\n" +
+        "            }\n" +
+        // The light beneath the slab (UnderLight, ADR 0033 amendment 2026-12-03): a lamp whose
+        // light runs flat under the slab. The bent ray meets it by its lean, in place of the
+        // ground it would have reached, each channel by its own; the face, unbent, never does.
+        // Let through by the same Fresnel as the picture. seenShare in Java.
+        "            if (uUnder.w > 0.0) {\n" +
+        "                float3 seen = pow(clamp(lean, 0.0, 1.0), float3(kUnderPow)) * uUnder.w;\n" +
+        "                lin = mix(lin, uUnder.rgb * kUnderRadiance, seen);\n" +
         "            }\n" +
         "            lin = lin * (1.0 - fres) + sky;\n" +
         "        } else if (turned) {\n" +
@@ -1792,6 +1813,8 @@ public final class GlassRefraction {
         private final float[] mAzWritten = new float[7];
         private final float[] mAzNext = new float[7];
         private boolean mAzWrittenValid;
+        /** {@code uUnder} as last written: the light beneath, out until set. */
+        private final float[] mUnderWritten = new float[4];
 
         private Program(float density) {
             mShader = new RuntimeShader(source());
@@ -1804,6 +1827,7 @@ public final class GlassRefraction {
             mShader.setFloatUniform("uLensFeather", density * LENS_FEATHER_DP);
             mShader.setFloatUniform("uTouchLens", TOUCH_LENS);
             mShader.setFloatUniform("uColourOn", 0f);
+            mShader.setFloatUniform("uUnder", 0f, 0f, 0f, 0f);
             setAim(1f, 1f, 0f, 0f);
             mShader.setFloatUniform("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
             setLocal(null);
@@ -1950,6 +1974,20 @@ public final class GlassRefraction {
                 mShelfWritten = lower;
                 mShader.setFloatUniform("uShelf", lower);
             }
+        }
+
+        /**
+         * The light beneath the slab ({@link UnderLight#uniform}): its colour in linear light and
+         * its strength; strength 0 puts it out. Written only on a change.
+         */
+        public void setUnderLight(float r, float g, float b, float strength) {
+            if (mUnderWritten[0] == r && mUnderWritten[1] == g && mUnderWritten[2] == b
+                && mUnderWritten[3] == strength) return;
+            mUnderWritten[0] = r;
+            mUnderWritten[1] = g;
+            mUnderWritten[2] = b;
+            mUnderWritten[3] = strength;
+            mShader.setFloatUniform("uUnder", r, g, b, strength);
         }
 
         /**

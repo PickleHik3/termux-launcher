@@ -75,3 +75,45 @@ with colours just come into the glass instead of an invisible white light."
   further out; there is no glint.
 - **Shine** scales how much of the wallpaper's light shows in the glass.
 - The fixed light's terms stay as debug tuning keys that ship at 0.
+
+## Amendment 2026-12-03: a light beneath the slab marks the focused window
+
+The focused window's cue was drawn over the window: an accent glow band and a lit rim line, with a
+darker hairline beside it (`FocusGlowDrawable`). On the Terl desktop the developer asked for it to
+be glass: "the glass pane edge light looks kind of artificial ... for the focussed terminal i
+meant ... check the adrs on glass and light, i want realistic glass, maybe bend the light more and
+place it under the glass instead of above it, so it has real physics".
+
+- **The glass gains one light of its own, beneath it: the under-light.** It is a lamp under the
+  slab whose light runs nearly flat along the slab's underside (grazing). It is used for one thing,
+  the focused window (ADR 0037's focus cue), and it is part of what the glass shows, not a stroke,
+  a gain or an overlay.
+- **The edge bends the eye's ray into it.** Through the flat face the ray from the eye goes
+  straight down and never meets a grazing light. Through the edge's lens zone the same Snell bend
+  that shifts the picture leans the ray over, and the further it leans, the more of the lamp it
+  meets in place of the wallpaper beneath: the seen share is the refracted ray's lean, as a share of
+  the steepest lean the index allows, squared. So the light is whole where the bevel stands up at
+  the outline, fades across the zone to nothing on the face, parts into colours with the
+  dispersion (each channel leans by its own index), and is let through by the same Fresnel as the
+  picture. The rim's even line stays over it unchanged (fixed material).
+- **Depth bends it more.** A thicker slab leans the ray further across more of the zone, so the
+  light reaches deeper and brighter; Depth stays the one control for it, no window-only knob.
+- **Why grazing and not a lamp lying beneath the outline.** A convex edge bends every ray inward:
+  a lamp under the outline is never seen through the lens, and a lamp further in shows on the flat
+  face as a ring of constant width. Only a light whose share follows the bend gives an edge light
+  with the slab's physics.
+- **Its colour is the accent** (the Look's rim colour when one is set), in linear light, so it
+  reads on light and dark grounds alike: where the ray meets the lamp it sees the lamp's colour
+  instead of the ground. Its strength is `FocusRim`'s: whole for the focused window among others,
+  `QUIET` for a lone window with Rim on, nothing otherwise. It changes in a step on a focus change
+  and nothing repaints at rest.
+- **Where the glass cannot show the light, the drawn rim is the cue.** At Opacity 100 (Solid) the
+  window is opaque; at Blur 0, at Depth 0 (no lens zone), without a wallpaper to sample, below
+  Android 13, or where the program cannot run, the glass cannot show the lamp. There the window
+  wears the thin drawn rim (`FocusGlowDrawable` RIM at `FocusRim.cueStrength`), and nowhere the
+  light is lit: the focus cue never vanishes. A Float's glass on the Live route does not run the
+  program yet, so a Float wears the drawn rim until its Live glass refracts
+  (branch `feat/glass-live-refraction`); then it takes the same light.
+- **The lamp is an emitter** (`UnderLight.LAMP_RADIANCE`): brighter than the ground it replaces,
+  and the share seen follows the lean linearly (`LEAN_POWER` 1). Both are physical terms; no gain
+  or overlay is added on top.

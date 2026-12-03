@@ -544,6 +544,44 @@ public class TilingDesktopTest {
      * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
      */
     @NonNull private static WindowLook.Source glassLook() {
+        return glassLook(false);
+    }
+
+    /** A glass whose program runs (it answers that it draws the light) and keeps the light it was handed. */
+    private static final class LitGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.UnderLight.Lit {
+        float strength;
+        LitGlass() { super(0x40000000); }
+        @Override public boolean setUnderLight(int colour, float s) {
+            strength = s;
+            return true;
+        }
+    }
+
+    /** Windows that wear a swapping glass, which the test then swaps itself; {@code worn} collects them. */
+    @NonNull private static WindowLook.Source swappingLook(@NonNull List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn) {
+        final WindowLook.Source base = glassLook(true);
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return base.gapDp(); }
+            @Override public int cornerDp() { return base.cornerDp(); }
+            @Override public int glassOpacity() { return base.glassOpacity(); }
+            @Override public int glassBlurDp() { return base.glassBlurDp(); }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                com.termux.app.chrome.TerlGlassWear.SwappingGlass glass = new com.termux.app.chrome.TerlGlassWear.SwappingGlass();
+                worn.add(glass);
+                return glass;
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
+    /** {@code lit}: each window wears a {@link LitGlass}; else the stored-frame glass, which runs no program here. */
+    @NonNull private static WindowLook.Source glassLook(boolean lit) {
         android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(1000, 2000,
             android.graphics.Bitmap.Config.ARGB_8888);
         frame.eraseColor(0xFF3060A0);
@@ -554,6 +592,7 @@ public class TilingDesktopTest {
             @Override public int glassBlurDp() { return 6; }
             @Override public android.graphics.drawable.Drawable glass(float radiusPx,
                     @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                if (lit) return new LitGlass();
                 return new com.termux.app.chrome.SharedFrameDrawable(frame, new android.graphics.Rect(0, 0, 1000, 2000),
                     null, com.termux.app.chrome.GlassAnchor.screen(anchor));
             }
@@ -565,30 +604,50 @@ public class TilingDesktopTest {
         };
     }
 
-    /** The focus cue: one tile wears it, focus moves it, and Opacity 100 leaves only the rim. */
-    @Test public void focusCueMovesWithFocusAndLeavesOnlyTheRimOnASolidWindow() {
+    /**
+     * The focus cue is light beneath the focused tile's glass: one tile is lit, focus moves it, no
+     * frame draws a rim or a glow of its own over the window, and Opacity 100 puts the light out.
+     */
+    @Test public void focusCueIsLightBeneathTheFocusedGlassAndGoesOutOnASolidWindow() {
         TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(glassLook(true));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         idle();
-        TilingDesktopView view = (TilingDesktopView) desktop.view();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
         for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
         assertEquals(2, frames.size());
         int lit = 0;
-        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.underLightNow() > 0f) lit++;
         assertEquals("one window wears the cue", 1, lit);
-        TilingDesktopView.WindowFrame was = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+        for (TilingDesktopView.WindowFrame f : frames) {
+            assertEquals("no rim is drawn where the glass is lit", 0f, f.rimCueNow(), 0f);
+        }
 
         desktop.run(TilingInput.Command.LEFT);
         desktop.run(TilingInput.Command.RIGHT);
         idle();
         lit = 0;
-        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.underLightNow() > 0f) lit++;
         assertEquals("focus moving never leaves two cues", 1, lit);
 
-        TilingDesktopView.WindowFrame focused = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
-        assertTrue(focused.glowCueNow() > 0f || WindowLook.DEFAULT.glassOpacity() >= 100);
+        TilingDesktopView.WindowFrame focused = frames.get(0).underLightNow() > 0f ? frames.get(0) : frames.get(1);
+        TilingDesktopView.WindowFrame other = focused == frames.get(0) ? frames.get(1) : frames.get(0);
+        assertEquals(1f, focused.underLightNow(), 0f);
+        assertEquals("the focused glass itself is lit", 1f, ((LitGlass) focused.getBackground()).strength, 0f);
+        assertEquals("the other glass is not", 0f, ((LitGlass) other.getBackground()).strength, 0f);
+
+        // A glass that runs no program (Blur 0, no wallpaper, below Android 13) cannot show the light:
+        // the drawn rim stands in, on the focused window only.
+        view.setLook(glassLook(false));
+        idle();
+        assertEquals("an unlit glass wears the rim", 1f, focused.rimCueNow(), 0f);
+        assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
+        view.setLook(glassLook(true));
+        idle();
+        assertEquals("a lit glass wears none", 0f, focused.rimCueNow(), 0f);
+
         view.setLook(new WindowLook.Source() {
             @Override public int gapDp() { return 8; }
             @Override public int cornerDp() { return 14; }
@@ -603,8 +662,174 @@ public class TilingDesktopTest {
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
         });
         idle();
-        assertEquals("a solid window keeps the rim", 1f, focused.rimCueNow(), 0f);
-        assertEquals("and has no glass to light", 0f, focused.glowCueNow(), 0f);
+        assertEquals("a solid window has no glass to light", 0f, focused.underLightNow(), 0f);
+        assertEquals("and the drawn rim stands in", 1f, focused.rimCueNow(), 0f);
+        assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
+    }
+
+    /** A glass that lands lit, or is swapped to a plain one, changes the frame's cue with no re-dress. */
+    @Test public void theRimFollowsTheGlassWhenItsPictureIsSwapped() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
+        assertEquals(2, frames.size());
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingDesktopView.WindowFrame f : frames) {
+            if (f.getBackground() instanceof com.termux.app.chrome.TerlGlassWear.SwappingGlass
+                && f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        assertEquals("nothing landed yet: the rim stands in", 1f, focused.rimCueNow(), 0f);
+        glass.show(new LitGlass());
+        assertEquals("a glass that lands lit takes the rim away", 0f, focused.rimCueNow(), 0f);
+        assertEquals(1f, ((LitGlass) glass.getDrawable()).strength, 0f);
+        glass.show(new android.graphics.drawable.ColorDrawable(0x40000000));
+        assertEquals("a swap to a plain frame brings the rim back", 1f, focused.rimCueNow(), 0f);
+    }
+
+    /** An opaque Linux app covers its glass: the rim stays; lowering its opacity gives way to the lamp. */
+    @Test public void opaqueLinuxTileKeepsFocusRim() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(glassLook(true));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        focused.setLinuxOpacity(100);
+        assertEquals("an opaque Linux app covers the glass: the rim stays", 1f, focused.rimCueNow(), 0f);
+        assertEquals("and no lamp is lit under it", 0f, focused.underLightNow(), 0f);
+        focused.setLinuxOpacity(60);
+        assertEquals("a see-through one lets the lamp show: no rim", 0f, focused.rimCueNow(), 0f);
+        assertEquals(1f, focused.underLightNow(), 0f);
+        focused.setLinuxOpacity(100);
+        assertEquals("and back", 1f, focused.rimCueNow(), 0f);
+    }
+
+    /** A glass whose ability to show the lamp is flipped by the test (a look change), telling its owner. */
+    private static final class DepthGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.UnderLight.Lit {
+        boolean lens = true;
+        Runnable listener;
+        DepthGlass() { super(0x40000000); }
+        @Override public boolean setUnderLight(int colour, float s) { return lens; }
+        @Override public void setOnLightsChanged(Runnable l) { listener = l; }
+        void setLens(boolean on) {
+            lens = on;
+            if (listener != null) listener.run();
+        }
+    }
+
+    /** Depth to or from 0 switches the cue with no re-dress, no new bounds and no new frame. */
+    @Test public void depthToggleSwitchesTheCue() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        DepthGlass depth = new DepthGlass();
+        glass.show(depth);
+        assertEquals("lens zone present: the lamp, no rim", 0f, focused.rimCueNow(), 0f);
+        depth.setLens(false);
+        assertEquals("Depth 0: the rim stands in", 1f, focused.rimCueNow(), 0f);
+        depth.setLens(true);
+        assertEquals("Depth back: the lamp again", 0f, focused.rimCueNow(), 0f);
+    }
+
+    /** The glass's program keeps the outline's corner through a gap drag, before, during and after a clamp change. */
+    @Test public void theShaderCornerFollowsTheOutlineThroughADrag() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.SharedFrameDrawable> shared = new ArrayList<>();
+        final WindowLook.Source base = glassLook(true);
+        view.setLook(new WindowLook.Source() {
+            @Override public int gapDp() { return base.gapDp(); }
+            @Override public int cornerDp() { return base.cornerDp(); }
+            @Override public int glassOpacity() { return base.glassOpacity(); }
+            @Override public int glassBlurDp() { return base.glassBlurDp(); }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(10, 10,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+                com.termux.app.chrome.SharedFrameDrawable d = new com.termux.app.chrome.SharedFrameDrawable(bmp,
+                    new android.graphics.Rect(0, 0, 10, 10), null, out -> { out[0] = 0; out[1] = 0; });
+                d.setRefraction(new com.termux.app.chrome.GlassRefraction.Look(9, 3, 40), 1f, radiusPx, 0);
+                shared.add(d);
+                return d;
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        });
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame tile = view.frameOf(desktop.stack().workspace(1).windows().get(0).id());
+        com.termux.app.chrome.SharedFrameDrawable glass = (com.termux.app.chrome.SharedFrameDrawable) tile.getBackground();
+        float laidOut = WindowLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, tile.getWidth(), tile.getHeight());
+        assertEquals("before the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
+        tile.prepareDragBox(0);
+        tile.setDragBox(0f, 0f, 12f, 12f);
+        float clamped = WindowLook.cornerPx(base.cornerDp(), tile.getResources().getDisplayMetrics().density, 12, 12);
+        assertTrue("the box is small enough to clamp the corner", clamped < laidOut);
+        assertEquals("during, in a clamp", clamped, glass.refractionRadiusPx(), 0.01f);
+        tile.setDragBox(0f, 0f, tile.getWidth(), tile.getHeight());
+        assertEquals("during, clamp released", laidOut, glass.refractionRadiusPx(), 0.01f);
+        tile.setDragBox(0f, 0f, 12f, 12f);
+        tile.clearDragBox();
+        assertEquals("after the drag", laidOut, glass.refractionRadiusPx(), 0.01f);
+    }
+
+    /** A drag's preview rim follows a glass swap while the drag is on, both ways. */
+    @Test public void dragRimFollowsGlassSwaps() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        view.setLook(swappingLook(worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        focused.prepareDragBox(0);
+        focused.setDragBox(0f, 0f, focused.getWidth(), focused.getHeight() - 20f);
+        assertEquals("unlit at the start of the drag: the preview wears the rim", 1f, focused.dragRimCueNow(), 0f);
+        glass.show(new LitGlass());
+        assertEquals("lit mid-drag: the preview's rim goes", 0f, focused.dragRimCueNow(), 0f);
+        glass.show(new android.graphics.drawable.ColorDrawable(0x40000000));
+        assertEquals("plain again mid-drag: it returns", 1f, focused.dragRimCueNow(), 0f);
+        focused.clearDragBox();
     }
 
     // ---- review fix-up: the drag through the real touch path ------------------------------------------

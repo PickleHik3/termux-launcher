@@ -51,7 +51,8 @@ of Hyprland and niri, on a phone held in one hand.
 - `TerminalPaneController`'s tree of panes inside a window, the session row, `PageKind` for Display
   and Assistant, and Overview's session rows are replaced, not extended.
 - Every window kind wears the same glass, corners and focus rim; Linux windows gain their own
-  Opacity (solid by default).
+  Opacity (solid by default). Since 2026-12-03 the focus cue is light beneath the window's glass,
+  bent out by its edge (ADR 0033, amendment 2026-12-03), not a rim drawn over the window.
 - Keeping a whole Workspace drawable while the user moves through the stack costs memory; only the
   Workspace in front and its neighbours hold surfaces, as `LiveNeighbourPolicy` does for windows
   today.
