@@ -96,8 +96,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private float mPageOffset;
     /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
     private float mWallPanScreens;
-    /** The stack's pan down in screen heights; see {@link #setWallPanDownPx}. */
+    /** The stack's pan down in screen heights; see {@link #setStackDrift}. */
     private float mWallPanDownScreens;
+    private boolean mStackDriftOn;
+    private float mStackPosition;
+    private int mStackFirstLevel;
+    private int mStackLastLevel;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -467,14 +471,46 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     /**
-     * Terl's stack pan down in px from Home's view ({@code WallCanvas#stackPanPx}, the same
-     * number a photo's glass samples at): a shader's {@code tlViewOffset.y} and a framed video's
-     * drop. Kept for a layer installed later.
+     * Terl's stack position, for the scene's own drift down ({@link #stackDriftPx}): a shader's
+     * {@code tlViewOffset.y} and a framed video's drop. The reach comes from the scene on screen,
+     * never from the managed still (an app-only scene installs none), so it is kept here and
+     * applied again when a layer arrives. {@code driftOn} false (Drift off, landscape, reduced
+     * motion, no stack) sends zero.
      */
-    public void setWallPanDownPx(float panPx) {
-        int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
-        mWallPanDownScreens = heightPx > 0 ? panPx / heightPx : 0f;
+    public void setStackDrift(boolean driftOn, float position, int firstLevel, int lastLevel) {
+        mStackDriftOn = driftOn;
+        mStackPosition = position;
+        mStackFirstLevel = firstLevel;
+        mStackLastLevel = lastLevel;
+        applyStackDrift();
+    }
+
+    /**
+     * The scene's pan down in px for the stack's position: a shader drifts through the standard
+     * reach below, a framed video through the room its framing keeps below its home view (none
+     * for a centre cover), whatever the managed still holds.
+     */
+    public static float stackDriftPx(boolean driftOn, boolean video, @Nullable float[] videoHome,
+                                     int heightPx, float position, int firstLevel, int lastLevel) {
+        if (!driftOn || heightPx <= 0) return 0f;
+        int reachPx;
+        if (video) {
+            if (videoHome == null) return 0f;
+            float homeHeight = videoHome[3] - videoHome[1];
+            if (homeHeight <= 0f) return 0f;
+            reachPx = Math.round(Math.max(0f, 1f - videoHome[3]) / homeHeight * heightPx);
+        } else {
+            reachPx = Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_VERTICAL * heightPx);
+        }
+        return com.termux.app.wall.WallCanvas.stackPanPx(position, firstLevel, lastLevel, reachPx);
+    }
+
+    private void applyStackDrift() {
         SceneLayerView layer = mLayer;
+        int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
+        float panPx = layer == null ? 0f : stackDriftPx(mStackDriftOn, layer.isVideo(),
+            layer.videoHome(), heightPx, mStackPosition, mStackFirstLevel, mStackLastLevel);
+        mWallPanDownScreens = heightPx > 0 ? panPx / heightPx : 0f;
         if (layer != null) layer.setWallPanDown(mWallPanDownScreens);
         ShaderFrontView front = mFront;
         if (front != null) front.setPanDownPx(panPx);
@@ -494,7 +530,6 @@ public final class SceneController implements LatencyProbe.CommitListener {
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
         layer.setWallPan(mWallPanScreens);
-        layer.setWallPanDown(mWallPanDownScreens);
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: its clock and subject go over the output, above the layer.
@@ -503,6 +538,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
             mFront = front;
             host.addView(front, index + 1, new FrameLayout.LayoutParams(0, 0));
         }
+        applyStackDrift();
         mContainer.addOnLayoutChangeListener(mPlace);
         place();
         installInvalTrace(layer);

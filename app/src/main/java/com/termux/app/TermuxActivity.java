@@ -5778,8 +5778,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperParallaxHeld) return;
         float panPx = mTilingDesktop == null ? 0f : com.termux.app.wall.WallCanvas.stackPanPx(
             mStackPosition, mStackFirstLevel, mStackLastLevel, mWallpaperPanDownPx);
+        // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
+        // video has no still to read it from.
+        if (mScene != null) {
+            mScene.setStackDrift(mTilingDesktop != null && mPreferences != null
+                && mPreferences.isWallpaperParallaxEnabled() && !isReducedMotionEnabled()
+                && getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_PORTRAIT,
+                mStackPosition, mStackFirstLevel, mStackLastLevel);
+        }
         if (!mWallpaperParallax.setOffsetYPx(panPx)) return;
-        if (mScene != null) mScene.setWallPanDownPx(panPx);
         redrawWallpaperReaders(false);
     }
 

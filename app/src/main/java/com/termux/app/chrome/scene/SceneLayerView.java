@@ -362,6 +362,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         return mHeldReason;
     }
 
+    boolean isVideo() {
+        return mSpec.video != null;
+    }
+
+    @Nullable
+    float[] videoHome() {
+        return mSpec.videoHome;
+    }
+
     /** Which shader this layer runs: its {@link Spec#key}. */
     @NonNull
     public String key() {
