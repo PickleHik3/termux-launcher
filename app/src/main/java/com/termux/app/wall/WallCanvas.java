@@ -77,7 +77,7 @@ public final class WallCanvas {
                                       float reachRightScreens, @Nullable float[] marginsFraction,
                                       @NonNull int[] outCanvas, @NonNull int[] outHome) {
         defaultFraming(pictureWidth, pictureHeight, screenWidth, screenHeight, reachLeftScreens,
-            reachRightScreens, STANDARD_REACH_VERTICAL, marginsFraction, outCanvas, outHome);
+            reachRightScreens, STANDARD_REACH_BELOW, marginsFraction, outCanvas, outHome);
     }
 
     /**

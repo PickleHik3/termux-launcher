@@ -148,7 +148,7 @@ public class WallFramingTest {
     public void zoomingInGivesTheFullReachToAPhotoTooNarrowForIt() {
         // A screen-shaped photo has only the room the vertical reach's zoom leaves beside it.
         WallFraming f = photo(SW, SH, 0f);
-        assertEquals(SW / 4, f.reachPx(WallCanvas.RIGHT));
+        assertEquals(SW / 8, f.reachPx(WallCanvas.RIGHT));
         f.zoomBy(2f, 0f, 0f);
         assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
         assertHomeCovered(f);

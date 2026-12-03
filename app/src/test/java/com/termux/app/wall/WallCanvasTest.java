@@ -99,7 +99,7 @@ public class WallCanvasTest {
         assertEquals("held to half a screen", 540, layout.reach[WallCanvas.RIGHT]);
         assertEquals(64, layout.margin[WallCanvas.RIGHT]);
         assertEquals(24, layout.margin[WallCanvas.TOP]);
-        assertEquals(26, layout.reach[WallCanvas.TOP]);
+        assertEquals("no reach above", 0, layout.reach[WallCanvas.TOP]);
         assertEquals(24, layout.margin[WallCanvas.BOTTOM]);
     }
 
@@ -335,7 +335,7 @@ public class WallCanvasTest {
         assertArrayEquals(fitted, again);
         WallCanvas.Layout layout = new WallCanvas.Layout();
         WallCanvas.layout(1620, 2400, fitted, SW, SH, null, new float[4], layout);
-        assertEquals(SH / 8, layout.reach[WallCanvas.TOP]);
+        assertEquals(0, layout.reach[WallCanvas.TOP]);
         assertEquals(SH / 8, layout.reach[WallCanvas.BOTTOM]);
     }
 
