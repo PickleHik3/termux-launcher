@@ -3632,10 +3632,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mDragWidth = -1f;
         private float mDragHeight = -1f;
         @NonNull private final Paint mDragGround = new Paint(Paint.ANTI_ALIAS_FLAG);
-        @NonNull private final Paint mDragRim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        {
-            mDragRim.setStyle(Paint.Style.STROKE);
-        }
+        /** The cue at the drag box: the same glow and rim as the laid-out frame, at the box's bounds. */
+        @NonNull private final FocusGlowDrawable mDragGlow = new FocusGlowDrawable(mDensity);
 
         /**
          * Dresses the frame for a drag that is beginning: its ground and rim colours are read here,
@@ -3645,8 +3643,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
-            mDragRim.setStrokeWidth(cue > 0f ? Math.max(1f, mDensity) : 0f);
-            mDragRim.setColor(FocusGlow.rim(focusRimColour(), true, cue));
+            mDragGlow.setCue(focusRimColour(), cue);
         }
 
         /**
@@ -3726,6 +3723,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (glass != null) glass.setBounds(0, 0, Math.round(width), Math.round(height));
             // The rim follows the drag box: the laid-out one would cross the window.
             mRim.setAlpha(0);
+            mDragGlow.setBounds(0, 0, Math.round(width), Math.round(height));
+            mDragGlow.setCornerRadius(WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(width), Math.round(height)));
             invalidateOutline();
             invalidate();
         }
@@ -3764,14 +3763,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A gap drag's box: the rim round the box. */
         private void drawDragBox(@NonNull Canvas canvas) {
             if (mDragWidth < 0f) return;
-            float w = mDragWidth;
-            float h = mDragHeight;
-            float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(w), Math.round(h));
-            float rim = mDragRim.getStrokeWidth();
-            if (rim > 0f) {
-                float inset = rim / 2f;
-                canvas.drawRoundRect(inset, inset, w - inset, h - inset, radius, radius, mDragRim);
-            }
+            mDragGlow.draw(canvas);
         }
 
         /** This window's card opened or closed: its pill wears the accent while open. */
@@ -4246,6 +4238,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             super.onSizeChanged(w, h, oldw, oldh);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
+            mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
         }
 

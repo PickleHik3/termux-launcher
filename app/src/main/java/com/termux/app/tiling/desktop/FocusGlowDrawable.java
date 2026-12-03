@@ -3,6 +3,7 @@ package com.termux.app.tiling.desktop;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -31,6 +32,7 @@ final class FocusGlowDrawable extends Drawable {
     private int mAccent;
     private float mStrength;
     private boolean mStale = true;
+    @NonNull private final Matrix mScale = new Matrix();
     private int mAlpha = 255;
 
     FocusGlowDrawable(float density) {
@@ -53,12 +55,9 @@ final class FocusGlowDrawable extends Drawable {
         invalidateSelf();
     }
 
-    @Override protected void onBoundsChange(Rect bounds) {
-        mStale = true;
-    }
-
-    private void build(float height) {
-        float h = Math.max(1f, height);
+    /** The gradients run over a unit height and are scaled to the bounds at draw, so a resize rebuilds nothing. */
+    private void build() {
+        float h = 1f;
         mRimShader = new LinearGradient(0, 0, 0, h, FocusGlow.rim(mAccent, true, mStrength),
             FocusGlow.rim(mAccent, false, mStrength), Shader.TileMode.CLAMP);
         for (int i = 0; i < mGlowShaders.length; i++) {
@@ -72,19 +71,23 @@ final class FocusGlowDrawable extends Drawable {
         if (mStrength <= 0f || mAlpha == 0) return;
         Rect b = getBounds();
         if (b.isEmpty()) return;
-        if (mStale) build(b.height());
+        if (mStale) build();
+        mScale.setScale(1f, Math.max(1f, b.height()));
+        mScale.postTranslate(0f, b.top);
         float band = Math.max(1f, BAND_DP * mDensity);
         mPaint.setAlpha(mAlpha);
         mPaint.setStrokeWidth(band);
         for (int i = 0; i < mGlowShaders.length; i++) {
             float inset = band * (i + 0.5f);
             float r = Math.max(0f, mRadius - inset);
+            mGlowShaders[i].setLocalMatrix(mScale);
             mPaint.setShader(mGlowShaders[i]);
             canvas.drawRoundRect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset, r, r, mPaint);
         }
         float stroke = Math.max(1f, RIM_STROKE_DP * mDensity);
         float inset = RIM_INSET_DP * mDensity + stroke / 2f;
         float r = Math.max(0f, mRadius - inset);
+        mRimShader.setLocalMatrix(mScale);
         mPaint.setShader(mRimShader);
         mPaint.setStrokeWidth(stroke);
         canvas.drawRoundRect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset, r, r, mPaint);
