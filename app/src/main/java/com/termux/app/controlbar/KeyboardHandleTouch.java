@@ -23,6 +23,7 @@ public final class KeyboardHandleTouch {
     private final boolean mPeek;
     private final float mDensity;
     private final float mTouchSlop;
+    private float mDownX;
     private float mDownY;
     private boolean mTracking;
     /** Whether this touch asked to drag the keyboard yet, and whether it is dragging it. */
@@ -51,6 +52,7 @@ public final class KeyboardHandleTouch {
     public boolean onTouchEvent(@NonNull View view, @NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                mDownX = ev.getRawX();
                 mDownY = ev.getRawY();
                 mTracking = true;
                 mDragAsked = false;
@@ -91,7 +93,9 @@ public final class KeyboardHandleTouch {
                 // A release beyond the slop is a swipe the way it went (or nothing), never a tap,
                 // whether or not a move came before it.
                 boolean moved = mDragAsked || Math.abs(dy) > mTouchSlop;
-                KeyboardHandle.Swipe swipe = moved ? KeyboardHandle.release(dy, vy, mDensity)
+                // A sideways drag past the slop is neither a tap nor a swipe.
+                boolean aside = !mDragAsked && Math.abs(ev.getRawX() - mDownX) > mTouchSlop;
+                KeyboardHandle.Swipe swipe = aside ? KeyboardHandle.Swipe.NONE : moved ? KeyboardHandle.release(dy, vy, mDensity)
                     : KeyboardHandle.tap(mPeek);
                 if (swipe != KeyboardHandle.Swipe.NONE) {
                     if (!moved) view.playSoundEffect(android.view.SoundEffectConstants.CLICK);

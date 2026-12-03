@@ -1657,6 +1657,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // Before anything is read: a keyboard still moving lands first (Host#settleKeyboardMotion).
         mHost.settleKeyboardMotion();
         FrameLayout host = mHostLayout;
+        // The landing asked for a layout it has not had: lay the host out as it stands, so the
+        // bounds read below are the landing's, not the moving stack's.
+        if (host != null && host.isLayoutRequested() && host.getWidth() > 0 && host.getHeight() > 0) {
+            host.measure(View.MeasureSpec.makeMeasureSpec(host.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(host.getHeight(), View.MeasureSpec.EXACTLY));
+            host.layout(host.getLeft(), host.getTop(), host.getRight(), host.getBottom());
+        }
         View dock = seedView(seed);
         if (host == null || dock == null || host.getWidth() <= 0 || host.getHeight() <= 0
             || dock.getWidth() <= 0 || dock.getHeight() <= 0) return false;

@@ -69,6 +69,13 @@ public class KeyboardHandleTouchVelocityTest {
             500f + 20f * density, 0));
         assertEquals(null, got[0]);
 
+        // A sideways drag that ends at the same height is not a tap.
+        got[0] = null;
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 5000L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 5040L, MotionEvent.ACTION_UP,
+            100f + 80f * density, 500f, 0));
+        assertEquals(null, got[0]);
+
         // A real tap still taps.
         touch.onTouchEvent(view, MotionEvent.obtain(0L, 4000L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
         touch.onTouchEvent(view, MotionEvent.obtain(0L, 4040L, MotionEvent.ACTION_UP, 100f, 500f, 0));

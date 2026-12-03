@@ -75,6 +75,14 @@ public class AppDrawerSettlesKeyboardMoveTest {
         assertEquals(1, host.keyboardSettles);
     }
 
+    /** The landing only requests a layout: the capture lays it out before it reads bounds. */
+    @Test public void aLandingThatOnlyRequestsLayoutIsLaidOutBeforeTheCapture() {
+        host.onSettleKeyboard = () -> dock.setLayoutParams(new FrameLayout.LayoutParams(0, 0));
+
+        assertFalse(capture());
+        assertEquals(0, dock.getWidth());
+    }
+
     @Test public void everyCaptureLandsTheKeyboardFirstEvenOneRefused() {
         ReflectionHelpers.setField(controller, "mHostLayout", null);
 
