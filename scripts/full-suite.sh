@@ -5,7 +5,9 @@
 #
 # Several worktrees build at once here, and two full suites side by side each take about twice as
 # long. A lock in ~/.cache makes a second suite wait for the first; builds and scoped test runs
-# don't take it and keep running beside a suite. Prints one line per module from the result XML
+# don't take it and keep running beside a suite. The suite also holds two of the machine's Gradle
+# slots (gradle-slot, from claude-setup) so it shares the cores with other builds; without
+# gradle-slot it runs ./gradlew directly. Prints one line per module from the result XML
 # (tests, skipped, failures + errors, and the first failing classes) and exits with Gradle's code.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,7 +24,11 @@ echo "$ROOT since $(date +%H:%M)" > "$LOCK.owner"
 
 cd "$ROOT"
 start=$(date +%s)
-./gradlew testDebugUnitTest --continue > "$LOG" 2>&1
+if command -v gradle-slot >/dev/null; then
+    gradle-slot --slots 2 --label "full-suite $(basename "$ROOT")" -- testDebugUnitTest --continue > "$LOG" 2>&1
+else
+    ./gradlew testDebugUnitTest --continue > "$LOG" 2>&1
+fi
 code=$?
 echo "gradle exit=$code in $(( $(date +%s) - start )) s; log $LOG"
 rm -f "$LOCK.owner"
