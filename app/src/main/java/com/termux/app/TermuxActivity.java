@@ -17185,6 +17185,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onLeft() {
             sEditModeCarry = null;
+            // The extra-keys notice the reset card's Open held back comes now (Terl's editor).
+            if (mNoticeSequence.onEditorClosed()) retryExtraKeysMovedNotice();
             // Icon packs were applied live in edit mode (the dock followed, nothing else
             // restyled): the one full restyle comes now, as the Appearance editor's does.
             if (mEditModeIconPackAppliedLive) {
