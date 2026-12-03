@@ -107,9 +107,14 @@ public final class DisplayTouchpad {
         if (!decision.taken) return;
         mHost.setTouchMouseMode(decision.mouseMode());
         syncDisplayTouchpad();
-        // The frame the pad raised for itself goes down with the pad, so the mouse key closes
-        // exactly what it opened and the user is not left with a keyboard to dismiss.
-        if (decision.releaseFrame) lowerDisplayFrameKeyboard();
+        // Mouse mode ending is its raiser's end, whatever the frame held (the keys in front for a
+        // text field included): what it raised goes down, a keyboard you had or claimed stays.
+        // The owner decides, so the mouse key closes exactly what it opened.
+        if (decision.content == DisplayFrameContentPolicy.Content.NONE) lowerDisplayFrameKeyboard();
+        // You asking for the keys while mouse mode holds the frame (the keyboard key, a manual
+        // keyboard.show) claims the keyboard up: yours from here on, so mouse mode's end leaves it.
+        if (decision.mouseMode() && decision.intent == DisplayFrameContentPolicy.Intent.PIN)
+            claimDisplayFrameKeyboard();
         mHost.syncMouseModeMark();
         if (mDisplayServer.controller() == null) return;
         if (decision.intent != DisplayFrameContentPolicy.Intent.NONE)
@@ -297,6 +302,14 @@ public final class DisplayTouchpad {
         } finally {
             mRaisingDisplayFrameKeyboard = false;
         }
+    }
+
+    /** You asked for the keys in front of the pad: an up keyboard is yours (a claim, as a pull-up is). */
+    private void claimDisplayFrameKeyboard() {
+        TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        if (keyboard == null || !keyboard.isVisible()) return;
+        keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PULL_UP,
+            TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
     }
 
     /** Ends the pad's layout wait, if one is on, and lets the next attach wait once again. */

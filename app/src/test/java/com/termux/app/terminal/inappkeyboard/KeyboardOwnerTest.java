@@ -2,6 +2,7 @@ package com.termux.app.terminal.inappkeyboard;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -145,6 +146,7 @@ public class KeyboardOwnerTest {
             {Event.ENTRY_OPENED, Event.ENTRY_CLOSED, Raiser.ENTRY},
             {Event.DRAWER_SEARCH_OPENED, Event.DRAWER_SEARCH_ENDED, Raiser.DRAWER_SEARCH},
             {Event.MOUSE_MODE_RAISED, Event.MOUSE_MODE_ENDED, Raiser.MOUSE_MODE},
+            {Event.EDITOR_OPENED, Event.EDITOR_CLOSED, Raiser.EDITOR},
         };
         for (Object[] row : table) {
             Board b = new Board();
@@ -154,6 +156,29 @@ public class KeyboardOwnerTest {
             assertFalse(b.up());
             assertNull(b.owner.owner());
         }
+    }
+
+    /** Round 9 (Codex) #4: a place coming back while disabled forgets its park; up when enabled again. */
+    @Test public void aPlaceComingBackWhileDisabledForgetsItsPark() {
+        Object[][] rows = {{Event.HOME_ARRIVED, Event.HOME_LEFT}, {Event.DRAWER_SCROLLED, Event.DRAWER_CLOSED}};
+        for (Object[] row : rows) {
+            Board b = raisedByYou();
+            assertEquals(Do.HIDE, b.on((Event) row[0]));
+            b.owner.hideDone(HideReason.PREFERENCE_DISABLED, Away.NONE, Outcome.APPLIED);
+            assertNotNull("disabling keeps a park", b.owner.owner());
+            b.owner.onWhileDisabled((Event) row[1]);
+            assertNull(row[1].toString(), b.owner.owner());
+            assertEquals(Away.NONE, b.owner.away());
+            assertFalse("nothing goes up while disabled", b.up());
+            assertTrue("up when switched on again", b.owner.enabledAgain(false, false));
+        }
+        // Still on Home: the park stays, and switching it on keeps it away.
+        Board home = raisedByYou();
+        home.on(Event.HOME_ARRIVED);
+        home.owner.onWhileDisabled(Event.FOCUS_MOVED);
+        home.owner.onWhileDisabled(Event.PULL_UP);
+        assertEquals(Away.HOME, home.owner.away());
+        assertFalse(home.owner.enabledAgain(false, false));
     }
 
     @Test public void theShowReasonNamesTheRaiser() {
@@ -700,6 +725,7 @@ public class KeyboardOwnerTest {
             case ENTRY_CLOSED:
             case DRAWER_SEARCH_ENDED:
             case MOUSE_MODE_ENDED:
+            case EDITOR_CLOSED:
                 if (owner != null && owner == raiserEnding(event)) {
                     assertNull("its raiser ended while parked, " + at, o.owner());
                     assertEquals(at, Away.NONE, o.away());
@@ -718,6 +744,7 @@ public class KeyboardOwnerTest {
             case FIELD_LEFT: return Raiser.FIELD;
             case ENTRY_CLOSED: return Raiser.ENTRY;
             case MOUSE_MODE_ENDED: return Raiser.MOUSE_MODE;
+            case EDITOR_CLOSED: return Raiser.EDITOR;
             default: return Raiser.DRAWER_SEARCH;
         }
     }

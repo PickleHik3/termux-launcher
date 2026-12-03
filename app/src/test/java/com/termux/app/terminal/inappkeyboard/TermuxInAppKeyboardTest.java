@@ -1868,6 +1868,7 @@ public class TermuxInAppKeyboardTest {
             case DRAWER_SEARCH_OPENED: return TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH;
             case PULL_UP:
             case MOUSE_MODE_RAISED: return TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION;
+            case EDITOR_OPENED: return TermuxInAppKeyboard.ShowReason.TOOL;
             default: return RETURN;
         }
     }

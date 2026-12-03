@@ -98,6 +98,68 @@ public class DisplayTouchpadKeyboardTest {
         assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
     }
 
+    /** A touchpad whose host answers the content policy and plain defaults, over no running display. */
+    private DisplayTouchpad touchpadDeciding(DisplayFrameContentPolicy policy) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        java.lang.reflect.InvocationHandler defaults = (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "inAppKeyboard": return mKeyboard;
+                case "frameContent": return policy;
+                default: break;
+            }
+            Class<?> type = method.getReturnType();
+            if (type == boolean.class) return false;
+            if (type == float.class) return 0f;
+            if (type == int.class) return 0;
+            return null;
+        };
+        DisplayTouchpad.Host host = (DisplayTouchpad.Host) Proxy.newProxyInstance(
+            DisplayTouchpad.Host.class.getClassLoader(), new Class<?>[] {DisplayTouchpad.Host.class}, defaults);
+        DisplayServer server = new DisplayServer(activity, (DisplayServer.Host) Proxy.newProxyInstance(
+            DisplayServer.Host.class.getClassLoader(), new Class<?>[] {DisplayServer.Host.class}, defaults));
+        DisplayTouchpadSeat seat = new DisplayTouchpadSeat(activity, (DisplayTouchpadSeat.Host) Proxy.newProxyInstance(
+            DisplayTouchpadSeat.Host.class.getClassLoader(), new Class<?>[] {DisplayTouchpadSeat.Host.class}, defaults));
+        return new DisplayTouchpad(activity, host, server, null, seat);
+    }
+
+    /** Round 9 (Codex) #1: mouse mode's end lowers its keyboard even with the keys in front for a field. */
+    @Test
+    public void mouseModeExitLowersItsKeyboardAfterTextFocus() {
+        DisplayFrameContentPolicy policy = new DisplayFrameContentPolicy();
+        DisplayTouchpad touchpad = touchpadDeciding(policy);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        policy.onMouseModeOn();
+        touchpad.raiseDisplayFrameKeyboard();
+        policy.onFrameRaisedForPad();
+        // A text field took focus: the keys come in front of the pad (the field's own show finds
+        // the keyboard up, and claims nothing).
+        policy.onTextFocus(true);
+        mKeyboard.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED, TermuxInAppKeyboard.ShowReason.FOCUS,
+            TermuxInAppKeyboard.HideReason.FOCUS);
+        assertEquals(KeyboardOwner.Raiser.MOUSE_MODE, mKeyboard.owner().owner());
+
+        touchpad.applyDisplayFrameDecision(policy.onMouseModeOff());
+        assertFalse("mouse mode's keyboard goes with it", mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+    }
+
+    /** Round 9 (Codex) #1: the keyboard key in mouse mode makes the keys yours; leaving keeps them. */
+    @Test
+    public void theKeyboardKeyInMouseModeKeepsTheKeysAfterIt() {
+        DisplayFrameContentPolicy policy = new DisplayFrameContentPolicy();
+        DisplayTouchpad touchpad = touchpadDeciding(policy);
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        policy.onMouseModeOn();
+        touchpad.raiseDisplayFrameKeyboard();
+        policy.onFrameRaisedForPad();
+        touchpad.applyDisplayFrameDecision(policy.onKeyboardKey());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+
+        touchpad.applyDisplayFrameDecision(policy.onMouseModeOff());
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
     /** A launcher keyboard on a bare host, shown and hidden at once (no mover). */
     private static final class KeyboardHost implements InAppKeyboardHost {
         final FrameLayout container;

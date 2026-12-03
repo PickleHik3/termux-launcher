@@ -84,7 +84,19 @@ final class PaneTextFieldPolicy {
         return wasRaised ? Action.LOWER : Action.NONE;
     }
 
-    /** Pane {@code owner} lost focus, went off screen or its session ended: forget its field. */
+    /**
+     * Pane {@code owner}'s session ended: its field is gone. {@link Action#LOWER} when that field
+     * raised the keyboard (the owner hears the field's end, down or not, as {@link #lowerDue}
+     * reports it), else {@link Action#NONE}.
+     */
+    Action ended(@NonNull String owner) {
+        if (!owner.equals(fieldOwner)) return Action.NONE;
+        boolean wasRaised = raised;
+        forget(owner);
+        return wasRaised ? Action.LOWER : Action.NONE;
+    }
+
+    /** Pane {@code owner} lost focus or went off screen: forget its field. */
     void forget(@NonNull String owner) {
         if (!owner.equals(fieldOwner)) return;
         fieldOwner = null;

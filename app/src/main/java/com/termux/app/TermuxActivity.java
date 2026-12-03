@@ -16995,17 +16995,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean showKeyboard() {
             // The in-app keyboard only: no path here reaches the system IME. One switched off
             // stays off, as for the Appearance editor.
-            if (mInAppKeyboard == null || !mInAppKeyboard.isEnabled() || mInAppKeyboard.isTurnedOff())
-                return false;
-            mInAppKeyboard.show(
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TOOL);
-            return mInAppKeyboard.isVisible();
+            return raiseKeyboardForEditor();
         }
 
         @Override public void hideKeyboard() {
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.hide(
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+            // The card's end: what it raised goes, a keyboard you had or claimed stays.
+            endEditorKeyboard();
         }
 
         @Nullable @Override public com.termux.app.editmode.EditSession.Launcher launcher() {
@@ -17939,25 +17934,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean showInAppKeyboardForEditor() {
             // The editor's frame offers the keyboard as a tap target, so it is raised for the
-            // session; one switched off stays off, as it does for every other door.
-            if (mInAppKeyboard == null || !mInAppKeyboard.isEnabled()
-                || mInAppKeyboard.isTurnedOff())
-                return false;
-            mInAppKeyboard.show(
-                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TOOL);
-            return mInAppKeyboard.isVisible();
+            // session as the editor's own (KeyboardOwner.Raiser.EDITOR); one switched off stays
+            // off, as it does for every other door.
+            return raiseKeyboardForEditor();
         }
 
         @Override public void hideInAppKeyboardForEditor() {
-            // At the session's end, Home with always on keeps it: it is the keyboard Home wants.
-            PlaceLayoutStore store = placeLayoutStore();
-            if ((!mSurfaceEditor.isActive() || mSurfaceEditor.isEndingSession()) && store != null
-                && com.termux.app.place.PlaceKeyboard.editorEndKeepsKeyboard(mLastWallPage,
-                    store.isHomeKeyboardAlwaysOn()))
-                return;
+            // Its eye in the Elements list: you put the keyboard away.
             if (mInAppKeyboard != null)
                 mInAppKeyboard.hide(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+        }
+
+        @Override public void endInAppKeyboardForEditor() {
+            // At the session's end, Home with always on keeps it: it is the keyboard Home wants.
+            PlaceLayoutStore store = placeLayoutStore();
+            if (store != null && com.termux.app.place.PlaceKeyboard.editorEndKeepsKeyboard(mLastWallPage,
+                    store.isHomeKeyboardAlwaysOn()))
+                return;
+            endEditorKeyboard();
         }
 
         @Override public boolean isFloatingDock() {
@@ -23524,6 +23519,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setSheetInterceptorActive(boolean active) {
             mSheets.setTerminalSheetInterceptorActive(active);
+            // Released, the last sheet closed: the keyboard its typing raised goes with it
+            // (whoever raised it lowers it; a keyboard you had or claimed meanwhile stays).
+            if (!active && mInAppKeyboard != null)
+                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TEXT_ENTRY,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
             // After the plane's visibility, which the emptied sheet changes right after this call.
             View root = mTermuxActivityRootView;
             if (root != null) root.post(mTrackpadSheetSync);
@@ -23799,11 +23800,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A keyboard you raised is only away for the drawer: its close brings it back.
             if (com.termux.app.controlbar.TerlKeyboardRest.downOnDrawerScroll(mControlBar != null,
                     mInAppKeyboard != null && mInAppKeyboard.isVisible())) {
-                if (mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SCROLLED,
-                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
-                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.NOTHING) {
-                    mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
-                }
+                // The owner parks what is up; a travel's preview it has down is dropped by the
+                // keyboard itself, so nothing here hides around the owner.
+                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SCROLLED,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
                 // The drawer froze the stack's geometry with the keyboard up: one pass lays it out
                 // for the keyboard down, so the bar's rest (and the sheet ending at its top) is the
                 // keyboard-down one, as the pass for a keyboard its search raised does the other way.
@@ -33981,8 +33982,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void hideKeyboardForTextFocus() {
                 if (mTouchpad.applyDisplayFrameTextFocus(false)) return;
-                if (mInAppKeyboard != null) mInAppKeyboard.hide(com.termux.app.terminal
-                    .inappkeyboard.TermuxInAppKeyboard.HideReason.FOCUS);
+                // The field's end: the owner lowers what the field raised and nobody claimed.
+                if (mInAppKeyboard != null) mInAppKeyboard.onOwnerEvent(
+                    com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.FOCUS);
             }
             @Override public boolean isKeyboardUp() {
                 // The phone's keyboard, where this place takes one, is up exactly while the IME is.
@@ -41951,6 +41955,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
     }
 
+    /**
+     * The Appearance editor or edit mode's keyboard card raises the keyboard it edits, as its own
+     * (KeyboardOwner.Raiser.EDITOR): its end lowers only that, and it never outlives a restart.
+     * One switched off stays off. True when the keyboard is up.
+     */
+    boolean raiseKeyboardForEditor() {
+        if (mInAppKeyboard == null || !mInAppKeyboard.isEnabled() || mInAppKeyboard.isTurnedOff())
+            return false;
+        mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.EDITOR_OPENED,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TOOL,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+        return mInAppKeyboard.isVisible();
+    }
+
+    /** That editor ended: what it raised goes; a keyboard you had or claimed meanwhile stays. */
+    void endEditorKeyboard() {
+        if (mInAppKeyboard == null) return;
+        mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.EDITOR_CLOSED,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TOOL,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+    }
+
     /** The keyboard's handle inside its own glass; built with the control bar. */
     @Nullable private com.termux.app.controlbar.KeyboardGrip mKeyboardGrip;
 
@@ -42732,9 +42758,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (fromFocus && mDisplayServer.controller() != null && mDisplayServer.controller().onTextFocusSignal(false)) return true;
             if (system) return mDisplayKeys.applyDisplaySystemKeyboard(false);
             if (!fromFocus && mTouchpad.applyDisplayFrameKeyboard(false)) return true;
-            mInAppKeyboard.hide(fromFocus
-                ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.FOCUS
-                : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+            if (fromFocus) {
+                // A focus signal's hide is its field's end: the owner lowers only what a field
+                // raised and nobody claimed (a park for it is forgotten).
+                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.FOCUS);
+                return true;
+            }
+            mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
             return true;
         }
 

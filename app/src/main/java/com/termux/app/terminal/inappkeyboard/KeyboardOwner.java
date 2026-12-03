@@ -15,7 +15,9 @@ import androidx.annotation.Nullable;
  *   back, and a restart. Only you lower it.</li>
  *   <li>Raised by something else (a Linux or page field, {@link Raiser#FIELD}; the palette or
  *   another field that opened for typing, {@link Raiser#ENTRY}; the drawer's search,
- *   {@link Raiser#DRAWER_SEARCH}; a Linux display's mouse mode, {@link Raiser#MOUSE_MODE}): it goes down when that thing {@link Event ends}, unless you
+ *   {@link Raiser#DRAWER_SEARCH}; a Linux display's mouse mode, {@link Raiser#MOUSE_MODE}; the
+ *   Appearance editor or edit mode's keyboard card, {@link Raiser#EDITOR}): it goes down when
+ *   that thing {@link Event ends}, unless you
  *   raised it yourself meanwhile.</li>
  *   <li>Down by you is "away for now": a terminal tap or a field taking focus brings it back.
  *   Nothing locks it down.</li>
@@ -64,7 +66,9 @@ public final class KeyboardOwner {
         /** The app drawer's search. */
         DRAWER_SEARCH,
         /** A Linux display's mouse mode: the keyboard its touchpad stands in. */
-        MOUSE_MODE
+        MOUSE_MODE,
+        /** The Appearance editor or edit mode's keyboard card: the keyboard shown to be edited. */
+        EDITOR
     }
 
     /** Where a parked keyboard is out of sight for now, to come back when the place gives it back. */
@@ -98,6 +102,10 @@ public final class KeyboardOwner {
         MOUSE_MODE_RAISED,
         /** Mouse mode let its touchpad's frame go: what it raised goes. */
         MOUSE_MODE_ENDED,
+        /** The Appearance editor or edit mode's keyboard card raised the keyboard it edits. */
+        EDITOR_OPENED,
+        /** That editor's session or card ended: what it raised goes. */
+        EDITOR_CLOSED,
         /** The drawer's list scrolled the keyboard away. */
         DRAWER_SCROLLED,
         /** The drawer closed: a keyboard its scroll put away comes back. */
@@ -211,6 +219,7 @@ public final class KeyboardOwner {
             case ENTRY_OPENED:
             case DRAWER_SEARCH_OPENED:
             case MOUSE_MODE_RAISED:
+            case EDITOR_OPENED:
                 // Something else asking for a keyboard already up owns nothing.
                 return mUp ? Do.NOTHING : Do.SHOW;
             case FIELD_LEFT:
@@ -221,6 +230,8 @@ public final class KeyboardOwner {
                 return end(Raiser.DRAWER_SEARCH);
             case MOUSE_MODE_ENDED:
                 return end(Raiser.MOUSE_MODE);
+            case EDITOR_CLOSED:
+                return end(Raiser.EDITOR);
             case HOME_ARRIVED:
                 if (mUp) return Do.HIDE;
                 // Parked for a hardware keyboard already: away for Home now, so the hardware
@@ -279,6 +290,8 @@ public final class KeyboardOwner {
                 return Raiser.DRAWER_SEARCH;
             case MOUSE_MODE_RAISED:
                 return Raiser.MOUSE_MODE;
+            case EDITOR_OPENED:
+                return Raiser.EDITOR;
             default:
                 return null;
         }
@@ -394,6 +407,22 @@ public final class KeyboardOwner {
             default:
                 return null;
         }
+    }
+
+    /**
+     * {@code event} happened while the keyboard is disabled in settings (it is down; a park that
+     * disabling kept is still recorded): nothing goes up or down, but the record follows. A place
+     * giving a parked keyboard back forgets the park, so switching the keyboard on again there
+     * brings it up ({@link #enabledAgain}) instead of keeping it away for a place no longer in
+     * front; an end forgets its raiser's park as {@link #on} does.
+     */
+    public void onWhileDisabled(@NonNull Event event) {
+        if (on(event) == Do.SHOW && !mUp && isUnpark(event)) forget();
+    }
+
+    private static boolean isUnpark(@NonNull Event event) {
+        return event == Event.HOME_LEFT || event == Event.DRAWER_CLOSED
+            || event == Event.HARDWARE_KEYBOARD_GONE;
     }
 
     /** Down, nobody's, parked nowhere. */

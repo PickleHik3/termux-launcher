@@ -295,8 +295,11 @@ public final class TerminalActionDispatcher {
      * it is gone, so this shows the keyboard itself rather than leaving it stuck down.
      */
     public void onSessionFinished(@NonNull TerminalSession session) {
-        textFields.forget(session.mHandle);
         TerminalHost host = currentHost();
+        // A field of the pane that raised the keyboard is gone with it: its end reaches the owner
+        // (a park for it is forgotten; a keyboard you claimed stays).
+        if (textFields.ended(session.mHandle) == PaneTextFieldPolicy.Action.LOWER && host != null)
+            host.fieldLetKeyboardGo();
         if (!KeyboardHoldTracker.getInstance().releaseOnSessionFinished(session.mHandle)) return;
         if (host != null) host.showInAppKeyboard(true);
     }

@@ -676,9 +676,22 @@ public final class TermuxInAppKeyboard {
     @NonNull
     public KeyboardOwner.Do onOwnerEvent(@NonNull KeyboardOwner.Event event,
                                          @NonNull ShowReason showReason, @NonNull HideReason hideReason) {
-        if (!mEnabled || mDestroyed) return KeyboardOwner.Do.NOTHING;
+        if (mDestroyed) return KeyboardOwner.Do.NOTHING;
+        if (!mEnabled) {
+            // Disabled, the keyboard is down and stays down, but the owner follows the places:
+            // a park whose place came back is forgotten, so switching it on there brings it up.
+            mOwner.onWhileDisabled(event);
+            rememberOwner();
+            return KeyboardOwner.Do.NOTHING;
+        }
         KeyboardOwner.Do answer = mOwner.on(event);
-        if (answer == KeyboardOwner.Do.SHOW) {
+        if (answer == KeyboardOwner.Do.NOTHING && event == KeyboardOwner.Event.DRAWER_SCROLLED
+                && isShownForTravel()) {
+            // Up only as a travel's preview (the owner has it down): the list scrolling drops the
+            // preview. Its hide confirms to an owner that has nothing to change.
+            mParkingTo = KeyboardOwner.Away.NONE;
+            hide(HideReason.PARKED);
+        } else if (answer == KeyboardOwner.Do.SHOW) {
             show(showReason, KeyboardOwner.raiserOf(event));
         } else if (answer == KeyboardOwner.Do.HIDE) {
             KeyboardOwner.Away place = KeyboardOwner.parksAt(event);
@@ -905,7 +918,9 @@ public final class TermuxInAppKeyboard {
             confirmHide(reason, KeyboardOwner.Outcome.SKIPPED);
             return;
         }
-        if (isHeldByHand(reason == HideReason.PREFERENCE_DISABLED)) {
+        // Disabling or switching it off goes through a hand on the handle: a drag that then
+        // settles up has nothing left to land on (its show is refused while switched off).
+        if (isHeldByHand(reason == HideReason.PREFERENCE_DISABLED || mPreferences.isKeyboardTurnedOff())) {
             confirmHide(reason, KeyboardOwner.Outcome.REFUSED);
             return;
         }
