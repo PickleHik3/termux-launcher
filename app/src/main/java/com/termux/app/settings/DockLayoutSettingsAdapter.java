@@ -9,6 +9,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.shared.termux.settings.registry.SettingAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclaration;
@@ -16,6 +17,7 @@ import com.termux.shared.termux.settings.registry.SettingRefresh;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,26 +41,27 @@ import java.util.Map;
  * <p>The ids are {@code bar.<home|terminal|linux_apps>.cells}, {@code .row_height}, {@code .row.N},
  * {@code .row.N.show}, {@code .row.N.page.M} (N from 1, M from 2), {@code bar.button.<name>} and
  * {@code bar.linux_apps}, whose value is {@code follow} (Terminal's arrangement) or {@code own}.
- * A save changes one line of the layouts as they stand, reads them back through the model and
- * stores the result through {@link DockLayoutStore#update}, so a refusal is the model's plain
- * sentence and nothing is saved. A line under {@code bar.linux_apps.} while it follows gives it its
- * own copy of Terminal's first. {@code default} removes a line (a row or page only while no later
- * one stands, a button only while no row uses it); a number goes back to its default, and on
- * {@code bar.linux_apps} the whole layout goes back to shipped. A value equal to the shipped
- * layout is not kept as the user's own.
  *
- * <p><b>Order in a file.</b> A file applies line by line, and a line sees what the lines before it
- * saved. So a {@code bar.button.<name>} line comes before the row that uses it, a row before its
- * {@code .show} and {@code .page.M} lines, row N before row N+1, and {@code cells} before rows that
- * use the new cells (to shrink, write the rows first). Checking a file is more lenient than saving
- * it, so such a file passes the check, but the line that comes too early is refused when it is
- * saved ("... is not a block, a defined button, ...", or "Not used: ...") and the file is rolled
- * back whole. Export ({@code DockLayoutExport}) writes the buttons first, then the layout's rows, the
- * rows it lacks as {@code default}, and {@code cells} after them when the layout is narrower than
- * the default (a shrink needs its rows ahead of the cells line) or before them when wider.
+ * <p><b>One draft per change.</b> Every change is made on a draft: the lines of all three layouts
+ * and the buttons as they stand. A line is written into the draft as text, the draft is read back
+ * through the model, and only a draft that reads is stored, in one {@link DockLayoutStore#update};
+ * otherwise nothing is. A single {@code set} is a draft of one line. A settings file
+ * ({@link #beginFile}) is one draft for all its Dock lines, in file order, judged and stored once
+ * when the file is finished, so the order of the lines does not matter (a row may use a button
+ * defined further down, and cells may shrink before or after its rows), and a file refused for any
+ * line leaves the Dock and its stored lines exactly as they were. A line under
+ * {@code bar.linux_apps.} while it follows gives it its own copy of Terminal's first.
+ *
+ * <p>{@code default} removes a line: a row with its show line and pages (a row only while no later
+ * one stands), a page, a button (only while no row uses it); a number goes back to its default, and
+ * on {@code bar.linux_apps} the whole layout goes back to shipped. Removing a row the layout does
+ * not have changes nothing. A value equal to the shipped layout is not kept as the user's own.
  *
  * <p>{@link #overrides} is true only for the lines of a layout the user has stored (and for buttons,
- * which only the user defines), so an export carries nothing for an untouched Dock.
+ * which only the user defines), so an export carries nothing for an untouched Dock. A stored layout
+ * also lists the rows it lacks, up to the most a layout can show, as {@link #removed}: an export
+ * writes them as {@code default}, so the file brings back an empty or shorter layout on a Dock
+ * that has more rows.
  */
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
@@ -67,10 +70,14 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
+    private static final String LINUX = PREFIX + DockLayoutKind.LINUX_APPS.id();
+    private static final String TERMINAL = PREFIX + DockLayoutKind.TERMINAL.id();
     private static final String FOLLOW = "follow";
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String OWN = "own";
     private static final int MAX_NUMBER_DIGITS = 3;
+    /** The most rows a layout can hold: every row counts with the keyboard down or while typing. */
+    private static final int MOST_ROWS = DockLimits.MAX_ROWS_KEYBOARD_DOWN + DockLimits.MAX_ROWS_TYPING;
 
     /** An id, read: the layout, what of it, and the row and page numbers. */
     private static final class Target {
@@ -87,60 +94,45 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             this.row = row;
             this.page = page;
         }
-
-        /** The id of the line of row {@code row} (the row's own line when {@code suffix} is empty). */
-        @NonNull
-        String rowId(int number, @NonNull String suffix) {
-            return PREFIX + kind.id() + ".row." + number + suffix;
-        }
-    }
-
-    /** What a change would make: the layouts, or why not. */
-    private static final class Plan {
-        @Nullable final DockLayouts layouts;
-        @Nullable final SettingsRegistry.Refusal refusal;
-        /** The dependent lines a reset removed with its row (its show line and extra pages). */
-        @NonNull Map<String, String> removed = new LinkedHashMap<>();
-
-        Plan(@Nullable DockLayouts layouts, @Nullable SettingsRegistry.Refusal refusal) {
-            this.layouts = layouts;
-            this.refusal = refusal;
-        }
-
-        static Plan of(@NonNull DockLayouts layouts) {
-            return new Plan(layouts, null);
-        }
-
-        static Plan refuse(@NonNull String reason) {
-            return new Plan(null, new SettingsRegistry.Refusal(reason, null));
-        }
     }
 
     /**
-     * A row reset that took its show line and pages with it. A file that fails later puts only the
-     * row's own line back ({@code SettingsFile} replays the old value), so the next set of that row
-     * to its old text brings the dependants back, while the lines still stand as the reset left them.
+     * The layouts as lines, being changed: every line of the three layouts and the buttons as
+     * {@link DockLayoutText#format} gives them when the draft began, with the lines written since.
      */
-    private static final class Cascade {
-        @NonNull final String id;
-        @NonNull final String rowText;
-        @NonNull final Map<String, String> removed;
-        @NonNull final Map<String, String> after;
+    private static final class Draft {
+        @NonNull final Map<String, String> start;
+        @NonNull final Map<String, String> lines;
+        /** Linux apps' own lines from before the last follow, so {@code own} can put them back. */
+        @Nullable Map<String, String> wasOwn;
 
-        Cascade(@NonNull String id, @NonNull String rowText, @NonNull Map<String, String> removed,
-                @NonNull Map<String, String> after) {
-            this.id = id;
-            this.rowText = rowText;
-            this.removed = removed;
-            this.after = after;
+        Draft(@NonNull Map<String, String> start, @Nullable Map<String, String> wasOwn) {
+            this.start = start;
+            this.lines = new LinkedHashMap<>(start);
+            this.wasOwn = wasOwn;
+        }
+
+        boolean linked() {
+            return lines.containsKey(LINUX);
+        }
+    }
+
+    /** What a draft reads as: the layouts, or why not. */
+    private static final class Read {
+        @Nullable final DockLayouts layouts;
+        @Nullable final SettingsRegistry.Refusal refusal;
+
+        Read(@Nullable DockLayouts layouts, @Nullable SettingsRegistry.Refusal refusal) {
+            this.layouts = layouts;
+            this.refusal = refusal;
         }
     }
 
     @NonNull private final DockLayoutStore mStore;
-    /** Row resets that can still be undone, the latest last; only while the stored lines are as they left them. */
-    @NonNull private final ArrayList<Cascade> mCascades = new ArrayList<>();
-    /** Linux apps' own arrangement from before the last {@code follow}, so {@code own} can put it back. */
-    @Nullable private DockLayout mWasOwn;
+    /** The draft of the settings file this thread is in, if any ({@link #beginFile}). */
+    @NonNull private final ThreadLocal<Draft> mFile = new ThreadLocal<>();
+    /** Linux apps' own lines from before the last follow that was stored. */
+    @Nullable private Map<String, String> mWasOwn;
 
     public DockLayoutSettingsAdapter(@NonNull DockLayoutStore store) {
         mStore = store;
@@ -244,7 +236,10 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         }
     }
 
-    /** The lines that exist now: the buttons first, then each layout's lines in an order that applies. */
+    /**
+     * The lines that exist now: the buttons, then each layout's lines, then for a stored layout
+     * the rows it lacks ({@link #removed}).
+     */
     @NonNull
     @Override
     public List<SettingDeclaration> declarations() {
@@ -254,12 +249,18 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         for (String name : layouts.buttons().keySet()) add(all, BUTTON_PREFIX + name);
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             String prefix = PREFIX + kind.id();
+            boolean stored = mStore.isStored(kind);
             if (kind == DockLayoutKind.LINUX_APPS) {
                 // Listed once the user has chosen: an untouched Dock exports nothing.
-                if (!mStore.isStored(kind)) continue;
+                if (!stored) continue;
                 add(all, prefix);
+                if (layouts.isLinked()) continue;
             }
             for (String id : lines.keySet()) if (id.startsWith(prefix + ".")) add(all, id);
+            if (!stored) continue;
+            for (int row = layouts.of(kind).rows().size() + 1; row <= MOST_ROWS; row++) {
+                add(all, prefix + ".row." + row);
+            }
         }
         return all;
     }
@@ -269,18 +270,36 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (target != null) into.add(describe(SettingDeclaration.text(id, "", SettingRefresh.LISTENER), target));
     }
 
+    /** A row a stored layout does not have, listed so an export can take it away from another Dock. */
+    @Override
+    public boolean removed(@NonNull SettingDeclaration declaration) {
+        Target target = parse(declaration.id);
+        if (target == null || target.type != Type.ROW || target.kind == null) return false;
+        if (target.row > MOST_ROWS || !mStore.isStored(target.kind)) return false;
+        DockLayouts layouts = mStore.current();
+        if (target.kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return false;
+        return target.row > layouts.of(target.kind).rows().size();
+    }
+
     // ----------------------------------------------------------------------------------------
     // Reading
     // ----------------------------------------------------------------------------------------
 
+    /** The value as it stands: in this thread's file draft while a file is being read or saved. */
     @NonNull
     @Override
     public String get(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null) return "";
-        DockLayouts layouts = mStore.current();
-        if (target.type == Type.LINUX_APPS) return layouts.isLinked() ? FOLLOW : OWN;
-        String line = DockLayoutText.format(layouts).get(declaration.id);
+        Draft file = mFile.get();
+        if (file != null) return valueIn(file.lines, target, declaration.id);
+        return valueIn(DockLayoutText.format(mStore.current()), target, declaration.id);
+    }
+
+    @NonNull
+    private static String valueIn(@NonNull Map<String, String> lines, @NonNull Target target, @NonNull String id) {
+        if (target.type == Type.LINUX_APPS) return lines.containsKey(LINUX) ? FOLLOW : OWN;
+        String line = lines.get(id);
         return line == null ? "" : line;
     }
 
@@ -300,17 +319,48 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     }
 
     // ----------------------------------------------------------------------------------------
+    // A settings file: one draft, stored once
+    // ----------------------------------------------------------------------------------------
+
+    @Override
+    public void beginFile() {
+        synchronized (mStore) {
+            mFile.set(draftNow());
+        }
+    }
+
+    @Nullable
+    @Override
+    public SettingsRegistry.Refusal finishFile(boolean save) {
+        Draft file = mFile.get();
+        if (file == null || file.lines.equals(file.start)) return null;
+        synchronized (mStore) {
+            if (!save) return judge(file.lines, file.start, null).refusal;
+            return commit(file, null);
+        }
+    }
+
+    @Override
+    public void endFile() {
+        mFile.remove();
+    }
+
+    // ----------------------------------------------------------------------------------------
     // Saving
     // ----------------------------------------------------------------------------------------
+
+    /** What one line of the draft does to it; a line the draft cannot take at all is refused. */
+    private interface Edit {
+        @Nullable
+        SettingsRegistry.Refusal apply(@NonNull Draft draft);
+    }
 
     @Nullable
     @Override
     public SettingsRegistry.Refusal check(@NonNull SettingDeclaration declaration, @NonNull String value) {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
-        synchronized (mStore) {
-            return plan(target, declaration.id, value, false, null).refusal;
-        }
+        return checkEdit(declaration.id, draft -> put(draft, target, declaration.id, value));
     }
 
     @NonNull
@@ -318,27 +368,23 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     public SettingsRegistry.Outcome set(@NonNull SettingDeclaration declaration, @NonNull String value) {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
-        synchronized (mStore) {
-            mStore.refresh();
-            String old = get(declaration);
-            Cascade undo = undoOf(target, declaration.id, value);
-            Plan plan = plan(target, declaration.id, value, true, undo != null ? undo.removed : null);
-            SettingsRegistry.Outcome outcome = save(declaration, old, plan);
-            if (undo != null && outcome instanceof SettingsRegistry.Change) mCascades.remove(undo);
-            return outcome;
-        }
+        return save(declaration, target, draft -> put(draft, target, declaration.id, value));
+    }
+
+    @Nullable
+    @Override
+    public SettingsRegistry.Refusal checkFollow(@NonNull SettingDeclaration declaration) {
+        Target target = parse(declaration.id);
+        if (target == null) return SettingsRegistry.unknown(declaration.id);
+        return checkEdit(declaration.id, draft -> put(draft, target, declaration.id, FOLLOW));
     }
 
     @NonNull
     @Override
     public SettingsRegistry.Outcome follow(@NonNull SettingDeclaration declaration) {
-        synchronized (mStore) {
-            mStore.refresh();
-            String old = get(declaration);
-            DockLayouts now = mStore.current();
-            if (now.ownLinuxApps() != null) mWasOwn = now.ownLinuxApps();
-            return save(declaration, old, Plan.of(now.link()));
-        }
+        Target target = parse(declaration.id);
+        if (target == null) return SettingsRegistry.unknown(declaration.id);
+        return save(declaration, target, draft -> put(draft, target, declaration.id, FOLLOW));
     }
 
     @Nullable
@@ -346,9 +392,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     public SettingsRegistry.Refusal checkReset(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
-        synchronized (mStore) {
-            return planReset(target, declaration.id).refusal;
-        }
+        return checkEdit(declaration.id, draft -> remove(draft, target, declaration.id));
     }
 
     @NonNull
@@ -356,151 +400,207 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     public SettingsRegistry.Outcome reset(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null) return SettingsRegistry.unknown(declaration.id);
-        synchronized (mStore) {
-            mStore.refresh();
-            String old = get(declaration);
-            if (target.type == Type.LINUX_APPS) {
-                mStore.reset(DockLayoutKind.LINUX_APPS);
-                return new SettingsRegistry.Change(declaration, old, get(declaration));
-            }
-            Plan plan = planReset(target, declaration.id);
-            SettingsRegistry.Outcome outcome = save(declaration, old, plan);
-            if (outcome instanceof SettingsRegistry.Change && !plan.removed.isEmpty()) {
-                mCascades.add(new Cascade(declaration.id, old, plan.removed, mStore.storedLines()));
-            }
-            return outcome;
-        }
+        return save(declaration, target, draft -> remove(draft, target, declaration.id));
     }
 
-    /** The row reset that setting {@code id} to {@code value} undoes, or null; drops the ones gone stale. */
+    /**
+     * {@code edit} on this thread's file draft (judged when the file is finished), or on a draft of
+     * its own, judged now and dropped.
+     */
     @Nullable
-    private Cascade undoOf(@NonNull Target target, @NonNull String id, @NonNull String value) {
-        if (mCascades.isEmpty()) return null;
-        Cascade top = mCascades.get(mCascades.size() - 1);
-        if (!top.after.equals(mStore.storedLines())) {
-            mCascades.clear();
-            return null;
+    private SettingsRegistry.Refusal checkEdit(@NonNull String id, @NonNull Edit edit) {
+        Draft file = mFile.get();
+        if (file != null) return edit.apply(file);
+        synchronized (mStore) {
+            Draft draft = draftNow();
+            SettingsRegistry.Refusal refusal = edit.apply(draft);
+            if (refusal != null || draft.lines.equals(draft.start)) return refusal;
+            return judge(draft.lines, draft.start, id).refusal;
         }
-        return target.type == Type.ROW && top.id.equals(id) && top.rowText.equals(value.trim()) ? top : null;
     }
 
+    /**
+     * {@code edit} on this thread's file draft (stored when the file is finished), or on a draft
+     * of its own, stored now: the old and new value as they read, or why nothing was stored.
+     */
     @NonNull
-    private SettingsRegistry.Outcome save(@NonNull SettingDeclaration declaration, @NonNull String old,
-                                          @NonNull Plan plan) {
-        if (plan.refusal != null || plan.layouts == null) {
-            return plan.refusal != null ? plan.refusal : new SettingsRegistry.Refusal(declaration.id
-                + " could not be saved", null);
+    private SettingsRegistry.Outcome save(@NonNull SettingDeclaration declaration, @NonNull Target target,
+                                          @NonNull Edit edit) {
+        Draft file = mFile.get();
+        if (file != null) {
+            String old = valueIn(file.lines, target, declaration.id);
+            SettingsRegistry.Refusal refusal = edit.apply(file);
+            if (refusal != null) return refusal;
+            return new SettingsRegistry.Change(declaration, old, valueIn(file.lines, target, declaration.id));
         }
-        String refused = mStore.update(plan.layouts);
-        if (refused != null) return new SettingsRegistry.Refusal(declaration.id + ": " + refused, null);
-        return new SettingsRegistry.Change(declaration, old, get(declaration));
+        synchronized (mStore) {
+            Draft draft = draftNow();
+            String old = valueIn(draft.lines, target, declaration.id);
+            SettingsRegistry.Refusal refusal = edit.apply(draft);
+            if (refusal == null) refusal = commit(draft, declaration.id);
+            if (refusal != null) return refusal;
+            return new SettingsRegistry.Change(declaration, old, get(declaration));
+        }
+    }
+
+    /** A draft of the layouts as they stand. */
+    @NonNull
+    private Draft draftNow() {
+        // Shipped layouts follow their settings; a store whose source does not watch them catches up here.
+        mStore.refresh();
+        return new Draft(new LinkedHashMap<>(DockLayoutText.format(mStore.current())),
+            mWasOwn == null ? null : new LinkedHashMap<>(mWasOwn));
+    }
+
+    /**
+     * Reads {@code draft} and stores it in one update; null when stored (or nothing changed), else
+     * why not, with nothing stored. {@code id} is the one line being set, whose problem is named
+     * first, or null for a file.
+     */
+    @Nullable
+    private SettingsRegistry.Refusal commit(@NonNull Draft draft, @Nullable String id) {
+        if (draft.lines.equals(draft.start)) return null;
+        Read read = judge(rebased(draft), draft.start, id);
+        if (read.refusal != null) return read.refusal;
+        String refused = mStore.update(read.layouts);
+        if (refused != null) return new SettingsRegistry.Refusal(id == null ? refused : id + ": " + refused, null);
+        mWasOwn = draft.wasOwn;
+        return null;
+    }
+
+    /**
+     * The draft's lines over the layouts as they stand now: a layout (or the buttons) the draft did
+     * not touch is taken as it is now, so a shipped layout that followed the settings meanwhile is
+     * not stored as the user's own.
+     */
+    @NonNull
+    private Map<String, String> rebased(@NonNull Draft draft) {
+        Map<String, String> now = DockLayoutText.format(mStore.current());
+        if (now.equals(draft.start)) return draft.lines;
+        Map<String, String> out = new LinkedHashMap<>(now);
+        String[] groups = {PREFIX + DockLayoutKind.HOME.id(), TERMINAL, LINUX, "bar.button"};
+        for (String group : groups) {
+            Map<String, String> mine = group(draft.lines, group);
+            if (mine.equals(group(draft.start, group))) continue;
+            out.keySet().removeAll(group(out, group).keySet());
+            out.putAll(mine);
+        }
+        return out;
+    }
+
+    /** The lines of {@code group}: the id itself and every id under it. */
+    @NonNull
+    private static Map<String, String> group(@NonNull Map<String, String> lines, @NonNull String group) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : lines.entrySet()) {
+            String id = entry.getKey();
+            if (id.equals(group) || id.startsWith(group + ".")) out.put(id, entry.getValue());
+        }
+        return out;
     }
 
     // ----------------------------------------------------------------------------------------
-    // Plans
+    // Lines on a draft
+    // ----------------------------------------------------------------------------------------
+
+    /** Writes one line into {@code draft}. */
+    @Nullable
+    private SettingsRegistry.Refusal put(@NonNull Draft draft, @NonNull Target target, @NonNull String id,
+                                         @NonNull String value) {
+        if (target.type == Type.LINUX_APPS) {
+            String word = value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            if (word.equals(FOLLOW) || word.equals(FOLLOW_TERMINAL)) {
+                follow(draft);
+                return null;
+            }
+            if (word.equals(OWN)) {
+                if (draft.linked()) unlink(draft, draft.wasOwn);
+                return null;
+            }
+            return new SettingsRegistry.Refusal(id + " is follow (Terminal's arrangement) or own (its own)", null);
+        }
+        // A line of Linux apps while it follows gives it its own copy of Terminal's first.
+        if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) unlink(draft, null);
+        draft.lines.put(id, value.trim());
+        return null;
+    }
+
+    /** Takes one line out of {@code draft}, or puts its number back to the default. */
+    @Nullable
+    private SettingsRegistry.Refusal remove(@NonNull Draft draft, @NonNull Target target, @NonNull String id) {
+        if (target.type == Type.LINUX_APPS) {
+            // Back to shipped: its lines as the shipped layouts have them.
+            Map<String, String> shipped = group(DockLayoutText.format(mStore.shipped()), LINUX);
+            draft.lines.keySet().removeAll(group(draft.lines, LINUX).keySet());
+            draft.lines.putAll(shipped);
+            return null;
+        }
+        // Nothing of its own to remove while Linux apps follows Terminal.
+        if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) return null;
+        switch (target.type) {
+            case CELLS:
+                draft.lines.put(id, String.valueOf(DockLayout.DEFAULT_CELLS));
+                break;
+            case ROW_HEIGHT:
+                draft.lines.put(id, String.valueOf(DockLayout.DEFAULT_ROW_HEIGHT_DP));
+                break;
+            case ROW:
+                draft.lines.remove(id);
+                draft.lines.remove(id + ".show");
+                for (Iterator<String> it = draft.lines.keySet().iterator(); it.hasNext(); ) {
+                    if (it.next().startsWith(id + ".page.")) it.remove();
+                }
+                break;
+            default:
+                draft.lines.remove(id);
+        }
+        return null;
+    }
+
+    /** Linux apps follows Terminal; its own lines are kept for a later {@code own}. */
+    private static void follow(@NonNull Draft draft) {
+        if (draft.linked()) return;
+        Map<String, String> own = group(draft.lines, LINUX);
+        draft.wasOwn = own;
+        draft.lines.keySet().removeAll(own.keySet());
+        draft.lines.put(LINUX, FOLLOW);
+    }
+
+    /** Linux apps gets lines of its own: {@code own}, else a copy of Terminal's. */
+    private static void unlink(@NonNull Draft draft, @Nullable Map<String, String> own) {
+        draft.lines.remove(LINUX);
+        if (own != null && !own.isEmpty()) {
+            draft.lines.putAll(own);
+            return;
+        }
+        for (Map.Entry<String, String> entry : group(draft.lines, TERMINAL).entrySet()) {
+            String id = entry.getKey();
+            if (id.equals(TERMINAL)) continue;
+            draft.lines.put(LINUX + id.substring(TERMINAL.length()), entry.getValue());
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------
+    // Judging a draft
     // ----------------------------------------------------------------------------------------
 
     /**
-     * The layouts after one line is set. A check ({@code strict} false) leaves out what the lines
-     * before it in a file would have made: rows and pages below the one set are taken as present,
-     * and a name no button defines yet is read as a key; saving is strict.
+     * What {@code lines} read as, strictly (every name must be a key, a button or an action).
+     * {@code start} tells a row taken away from one never there, for a plainer refusal; the
+     * problem of {@code id}, when given, is named first.
      */
     @NonNull
-    private Plan plan(@NonNull Target target, @NonNull String id, @NonNull String value, boolean strict,
-                      @Nullable Map<String, String> restore) {
-        DockLayouts now = mStore.current();
-        if (target.type == Type.LINUX_APPS) {
-            String word = value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-            if (word.equals(FOLLOW) || word.equals(FOLLOW_TERMINAL)) return Plan.of(now.link());
-            if (word.equals(OWN)) {
-                if (!now.isLinked()) return Plan.of(now);
-                return Plan.of(mWasOwn != null ? now.with(DockLayoutKind.LINUX_APPS, mWasOwn) : now.split());
-            }
-            return Plan.refuse(id + " is follow (Terminal's arrangement) or own (its own)");
-        }
-        Map<String, String> lines = linesOf(target, now);
-        if (!strict) fill(lines, target);
-        lines.put(id, value.trim());
-        if (restore != null) lines.putAll(restore);
-        return read(lines, id, strict);
-    }
-
-    @NonNull
-    private Plan planReset(@NonNull Target target, @NonNull String id) {
-        DockLayouts now = mStore.current();
-        if (target.type == Type.LINUX_APPS) return Plan.of(now);
-        // Nothing of its own to remove while Linux apps follows Terminal.
-        if (target.kind == DockLayoutKind.LINUX_APPS && now.isLinked()) return Plan.of(now);
-        Map<String, String> lines = linesOf(target, now);
-        Map<String, String> removed = new LinkedHashMap<>();
-        switch (target.type) {
-            case ROW:
-                if (lines.containsKey(target.rowId(target.row + 1, ""))) {
-                    return Plan.refuse(id + " cannot go while row " + (target.row + 1) + " follows it: remove that first");
-                }
-                lines.remove(id);
-                String shown = lines.remove(id + ".show");
-                if (shown != null) removed.put(id + ".show", shown);
-                for (int page = 2; ; page++) {
-                    String text = lines.remove(id + ".page." + page);
-                    if (text == null) break;
-                    removed.put(id + ".page." + page, text);
-                }
-                break;
-            case PAGE:
-                if (lines.containsKey(target.rowId(target.row, ".page." + (target.page + 1)))) {
-                    return Plan.refuse(id + " cannot go while page " + (target.page + 1) + " follows it: remove that first");
-                }
-                lines.remove(id);
-                break;
-            default:
-                lines.remove(id);
-        }
-        Plan plan = read(lines, id, true);
-        plan.removed = removed;
-        return plan;
-    }
-
-    /** The lines of the layouts as they stand; Linux apps gets its own copy first when a line of it is set. */
-    @NonNull
-    private static Map<String, String> linesOf(@NonNull Target target, @NonNull DockLayouts now) {
-        boolean own = target.kind == DockLayoutKind.LINUX_APPS;
-        return new LinkedHashMap<>(DockLayoutText.format(own ? now.split() : now));
-    }
-
-    /** Rows and pages below the one being set, as empty ones, so a line is judged on its own. */
-    private static void fill(@NonNull Map<String, String> lines, @NonNull Target target) {
-        if (target.type == Type.CELLS) {
-            // The rows a file brings fit the new cells; only the number is judged here.
-            for (int row = 1; lines.containsKey(target.rowId(row, "")); row++) {
-                lines.put(target.rowId(row, ""), "");
-                for (int page = 2; lines.remove(target.rowId(row, ".page." + page)) != null; page++) { /* gone */ }
-            }
-            return;
-        }
-        if (target.type != Type.ROW && target.type != Type.SHOW && target.type != Type.PAGE) return;
-        // A file may widen the layout before its rows; saving holds the row to the cells then.
-        lines.put(PREFIX + target.kind.id() + ".cells", String.valueOf(DockLayout.MAX_CELLS));
-        int rows = target.type == Type.ROW ? target.row - 1 : target.row;
-        for (int row = 1; row <= rows; row++) {
-            String id = target.rowId(row, "");
-            if (!lines.containsKey(id)) lines.put(id, "");
-        }
-        if (target.type == Type.PAGE) {
-            for (int page = 2; page < target.page; page++) {
-                String id = target.rowId(target.row, ".page." + page);
-                if (!lines.containsKey(id)) lines.put(id, "");
-            }
-        }
-    }
-
-    @NonNull
-    private static Plan read(@NonNull Map<String, String> lines, @NonNull String id, boolean strict) {
-        DockLayoutText.Result result = DockLayoutText.parse(lines, null, strict ? DockNames.INSTANCE : null);
+    private static Read judge(@NonNull Map<String, String> lines, @NonNull Map<String, String> start,
+                              @Nullable String id) {
+        SettingsRegistry.Refusal stranded = stranded(lines, start);
+        if (stranded != null) return new Read(null, stranded);
+        DockLayoutText.Result result = DockLayoutText.parse(lines, null, DockNames.INSTANCE);
         DockLayouts layouts = result.layouts();
-        if (result.ok() && layouts != null) return Plan.of(layouts);
+        if (result.ok() && layouts != null) return new Read(layouts, null);
         List<DockLayoutText.Problem> problems = result.problems();
-        if (problems.isEmpty()) return Plan.refuse(id + " does not read");
+        if (problems.isEmpty()) {
+            return new Read(null, new SettingsRegistry.Refusal("The Dock layouts do not read.", null));
+        }
         DockLayoutText.Problem first = problems.get(0);
         for (DockLayoutText.Problem problem : problems) {
             if (problem.id().equals(id)) {
@@ -508,6 +608,44 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 break;
             }
         }
-        return Plan.refuse(first.id() + ": " + first.message());
+        return new Read(null, new SettingsRegistry.Refusal(first.id() + ": " + first.message(), null));
+    }
+
+    /** A row or page taken away while a later one stays, as a refusal naming it; else null. */
+    @Nullable
+    private static SettingsRegistry.Refusal stranded(@NonNull Map<String, String> lines,
+                                                     @NonNull Map<String, String> start) {
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (kind == DockLayoutKind.LINUX_APPS && lines.containsKey(LINUX)) continue;
+            String rows = PREFIX + kind.id() + ".row.";
+            SettingsRegistry.Refusal refusal = stranded(lines, start, rows, 1, "row ");
+            if (refusal != null) return refusal;
+            for (int row = 1; lines.containsKey(rows + row); row++) {
+                refusal = stranded(lines, start, rows + row + ".page.", 2, "page ");
+                if (refusal != null) return refusal;
+            }
+        }
+        return null;
+    }
+
+    /** The first of {@code family}'s numbered lines that was taken away while a later one stands. */
+    @Nullable
+    private static SettingsRegistry.Refusal stranded(@NonNull Map<String, String> lines,
+                                                     @NonNull Map<String, String> start,
+                                                     @NonNull String family, int first, @NonNull String word) {
+        int last = 0;
+        for (String id : lines.keySet()) {
+            if (!id.startsWith(family)) continue;
+            int n = number(id.substring(family.length()), first);
+            if (n > last) last = n;
+        }
+        for (int n = first; n < last; n++) {
+            if (lines.containsKey(family + n) || !start.containsKey(family + n)) continue;
+            int next = n + 1;
+            while (!lines.containsKey(family + next)) next++;
+            return new SettingsRegistry.Refusal(family + n + " cannot go while " + word + next
+                + " stays: remove " + word + next + " too", null);
+        }
+        return null;
     }
 }
