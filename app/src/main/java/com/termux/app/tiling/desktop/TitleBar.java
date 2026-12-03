@@ -100,12 +100,13 @@ final class TitleBar {
     }
 
     /**
-     * The pill's room from the bar's right inner edge, px: the same as its room above and below,
-     * or further in where the window's corner of radius {@code cornerPx} would cut it.
+     * The pill's room from the bar's right inner edge, px: the name's room from the left
+     * ({@link #NAME_PAD_DP}), counted from where the window's corner of radius {@code cornerPx}
+     * curves in at the pill's top, so a round corner never crowds it.
      */
     static float pillPadPx(float barPx, float cornerPx, float density) {
-        float even = Math.max(0f, (barPx - PILL_HEIGHT_DP * density) / 2f);
-        return NameStripPolicy.leadPx(cornerPx, even, even);
+        float pillTop = Math.max(0f, (barPx - PILL_HEIGHT_DP * density) / 2f);
+        return NameStripPolicy.leadPx(cornerPx, pillTop, 0f) + NAME_PAD_DP * density;
     }
 
     /** The window pill of a frame {@code width} wide whose bar is {@code bar}. */

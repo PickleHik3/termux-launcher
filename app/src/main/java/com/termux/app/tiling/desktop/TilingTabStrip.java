@@ -154,8 +154,9 @@ final class TilingTabStrip {
     static final int BAR_TINT_STEP = 0x26;
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
-    /** The pill on a window without focus, an alpha of the ink over the pill's surface. */
-    static final int DIM_PILL_ALPHA = 0x66;
+    /** The resting pill's glass: an alpha of the accent on the focused window, of the ink on the others. */
+    static final int PILL_GLASS_ALPHA = 0x4D;
+    static final int DIM_PILL_GLASS_ALPHA = 0x33;
 
     /** The hairline's alpha over a ground of {@code groundAlpha}: 0x40 at 0xD9 and over, thinner below. */
     static int edgeAlpha(int groundAlpha) {
@@ -664,19 +665,28 @@ final class TilingTabStrip {
         }
     }
 
+    /** Whether the pill is in use: pressed or carried, its buttons out, or its window's card open. */
+    private boolean pillLit() {
+        return mDownOn == ON_PILL || mCardOpen || (mButtons != null && mButtons.isShowing());
+    }
+
     /**
-     * The window pill: a raised physical capsule (its contact shadow, its fill, its rim and lit top
-     * edge), in the focus colour on the focused window and dim on the others.
+     * The window pill: at rest a capsule of tinted glass (accent-tinted on the focused window, ink
+     * on the others) with its rim and lit top edge; while in use it rises (its contact shadow) in
+     * the solid accent.
      */
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
         float r = p.height() / 2f;
-        float shadow = mPillSpec.near.offsetYDp * mDensity;
-        mFill.setColor(mPillSpec.near.color);
-        canvas.drawRoundRect(p.left, p.top + shadow, p.right, p.bottom + shadow, r, r, mFill);
-        boolean lit = mFocused || mCardOpen || (mButtons != null && mButtons.isShowing());
+        boolean lit = pillLit();
+        if (lit) {
+            float shadow = mPillSpec.near.offsetYDp * mDensity;
+            mFill.setColor(mPillSpec.near.color);
+            canvas.drawRoundRect(p.left, p.top + shadow, p.right, p.bottom + shadow, r, r, mFill);
+        }
         mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : ColorUtils.compositeColors(ColorUtils.setAlphaComponent(mInk, DIM_PILL_ALPHA), mPillSpec.fill));
+            : mFocused ? ColorUtils.setAlphaComponent(mAccent, PILL_GLASS_ALPHA)
+            : ColorUtils.setAlphaComponent(mInk, DIM_PILL_GLASS_ALPHA));
         canvas.drawRoundRect(p.left, p.top, p.right, p.bottom, r, r, mFill);
         float stroke = Math.max(1f, PhysicalSurface.RIM_DP * mDensity * 0.5f);
         float s2 = stroke / 2f;
@@ -800,6 +810,8 @@ final class TilingTabStrip {
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
                 if (mDownOn == ON_TAB || mDownOn == ON_PILL || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
+                // A press lights the pill.
+                if (mDownOn == ON_PILL) mHost.invalidate();
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {

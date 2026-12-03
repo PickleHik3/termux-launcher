@@ -34,21 +34,22 @@ public class TitleBarTest {
         assertEquals(18f * TitleBar.TEXT_SCALE_CAP * D, TitleBar.barPx(D, 2f), 0.001f);
     }
 
-    @Test public void thePillIsCentredInTheBarWithEvenPaddingFromTheRight() {
+    @Test public void thePillIsCentredInTheBarAsFarFromTheRightAsTheNameFromTheLeft() {
         TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
         TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);
-        float even = (36f - TitleBar.PILL_HEIGHT_DP * D) / 2f;
         assertEquals(bar.centerY(), pill.centerY(), 0.001f);
-        assertEquals(400f - even, pill.right, 0.001f);
+        assertEquals(400f - TitleBar.NAME_PAD_DP * D, pill.right, 0.001f);
         assertEquals(TitleBar.PILL_WIDTH_DP * D, pill.width(), 0.001f);
-        assertEquals("as much room right as above", pill.top - bar.top, 400f - pill.right, 0.001f);
     }
 
-    @Test public void aRoundCornerPushesThePillIn() {
+    @Test public void aRoundCornerPushesThePillInByItsCurveAtThePillsTop() {
         TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
         float square = TitleBar.pill(400f, bar, 0f, D).right;
-        float round = TitleBar.pill(400f, bar, 80f, D).right;
-        assertTrue(round < square);
+        // A 26dp corner curves in about 9.4dp at the pill's top, 6dp down: the pill keeps its 8dp beyond that.
+        float round = TitleBar.pill(400f, bar, 52f, D).right;
+        float top = (36f - TitleBar.PILL_HEIGHT_DP * D) / 2f;
+        float curve = 52f - (float) Math.sqrt(52f * 52f - (52f - top) * (52f - top));
+        assertEquals(square - (float) Math.ceil(curve), round, 0.001f);
     }
 
     @Test public void thePillAtTheBottomSitsInTheBottomBar() {
