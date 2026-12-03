@@ -67,7 +67,7 @@ public final class PlaceArrangeSnapshot {
                 slots[element.ordinal()] = places.slot(orientation, element);
             keyboardMode = places.keyboardMode(orientation);
             keyboardModeStored = places.hasStoredKeyboardMode(orientation);
-            keyboardForm = places.keyboardForm(orientation);
+            keyboardForm = places.placeKeyboardForm(orientation, places.activeVariant());
             widgetColumns = places.widgetColumns(orientation);
             widgetRows = places.widgetRows(orientation);
             dockHeightScale = places.dockHeightScale(orientation);

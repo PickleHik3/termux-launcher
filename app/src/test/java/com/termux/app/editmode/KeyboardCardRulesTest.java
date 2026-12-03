@@ -90,10 +90,8 @@ public class KeyboardCardRulesTest {
     }
 
     @Test
-    public void theFormIsHomesUnderTerlAndThePagesOwnWithTerlOff() {
-        for (com.termux.app.page.PageKind page : com.termux.app.page.PageKind.values()) {
-            assertEquals(com.termux.app.page.PageKind.HOME, KeyboardCardRules.formPage(true, page));
-            assertEquals(page, KeyboardCardRules.formPage(false, page));
-        }
+    public void theFormIsHomesUnderTerlAndTheLayoutsOwnWithTerlOff() {
+        assertEquals("home", KeyboardCardRules.formLayout(true, "own", "home"));
+        assertEquals("own", KeyboardCardRules.formLayout(false, "own", "home"));
     }
 }

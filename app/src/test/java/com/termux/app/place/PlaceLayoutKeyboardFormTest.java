@@ -104,9 +104,12 @@ public class PlaceLayoutKeyboardFormTest {
             .TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
         PlaceLayoutStore store = store();
         for (PageKind opened : new PageKind[] {PageKind.HOME, PageKind.TERMINAL, PageKind.ASSISTANT}) {
-            com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
-                com.termux.app.editmode.KeyboardCardRules.formPage(true, opened),
-                PlaceOrientation.PORTRAIT).setKeyboardForm(KeyboardForm.FLOATING);
+            // The card's own path: a plan entered on the page edit mode opened over.
+            com.termux.app.layouteditor.LayoutEditorPlan plan =
+                com.termux.app.layouteditor.LayoutEditorPlan.enter(store, opened,
+                    PlaceOrientation.PORTRAIT);
+            plan.setKeyboardForm(KeyboardForm.FLOATING);
+            assertEquals(KeyboardForm.FLOATING, plan.keyboardForm());
             for (PageKind page : new PageKind[] {PageKind.HOME, PageKind.TERMINAL}) {
                 assertEquals(opened + " -> " + page, KeyboardForm.FLOATING,
                     store.resolve(PlaceOrientation.PORTRAIT, page).keyboardForm);
@@ -119,8 +122,7 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void withTerlOffEachPageKeepsItsOwnForm() {
         PlaceLayoutStore store = store();
-        com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
-            com.termux.app.editmode.KeyboardCardRules.formPage(false, PageKind.TERMINAL),
+        com.termux.app.layouteditor.LayoutEditorPlan.enter(store, PageKind.TERMINAL,
             PlaceOrientation.PORTRAIT).setKeyboardForm(KeyboardForm.FLOATING);
         assertEquals(KeyboardForm.FLOATING,
             store.resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL).keyboardForm);

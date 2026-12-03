@@ -869,7 +869,7 @@ public final class PlaceLayoutStore {
         PlaceLayoutStore first = forVariant(a);
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            if (first.keyboardForm(orientation) != second.keyboardForm(orientation))
+            if (placeKeyboardForm(orientation, a) != placeKeyboardForm(orientation, b))
                 return true;
         }
         return false;
@@ -1061,13 +1061,26 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * The form this layout wears: under Terl the one keyboard's, held by the page
-     * {@link com.termux.app.editmode.KeyboardCardRules#formPage} names; else this variant's own.
+     * The keyboard form {@code own} wears: under Terl the one keyboard's, held by Home's layout
+     * ({@link com.termux.app.editmode.KeyboardCardRules#formLayout}); else {@code own}'s. The one
+     * place-form reader: the layout, the editor's card and its dirty check all come here.
      */
-    private KeyboardForm terlKeyboardForm(@NonNull PlaceOrientation orientation) {
-        if (!mPreferences.isTerlDesktopEnabled()) return keyboardForm(orientation);
-        return forVariant(variantFor(com.termux.app.editmode.KeyboardCardRules.formPage(true,
-            PageKind.TERMINAL))).keyboardForm(orientation);
+    @NonNull
+    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation,
+                                          @NonNull LayoutVariant own) {
+        return forVariant(formVariant(own)).keyboardForm(orientation);
+    }
+
+    /** Writes the form where {@link #placeKeyboardForm} reads it. */
+    public void setPlaceKeyboardForm(@NonNull PlaceOrientation orientation,
+                                     @NonNull LayoutVariant own, @NonNull KeyboardForm form) {
+        forVariant(formVariant(own)).setKeyboardForm(orientation, form);
+    }
+
+    @NonNull
+    private LayoutVariant formVariant(@NonNull LayoutVariant own) {
+        return com.termux.app.editmode.KeyboardCardRules.formLayout(
+            mPreferences.isTerlDesktopEnabled(), own, variantFor(PageKind.HOME));
     }
 
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */
@@ -1094,7 +1107,7 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(slots,
             keyboardMode(orientation),
             // Terl wears the stored form too, except Split, which it shows as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(terlKeyboardForm(orientation),
+            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation, activeVariant()),
                 mPreferences.isTerlDesktopEnabled()),
             isKeyboardShown(),
             widgetColumns(orientation),
