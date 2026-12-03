@@ -39,7 +39,8 @@ head="$(git rev-parse --short=9 HEAD)"
 if [ -z "${NO_BUILD:-}" ]; then
   echo "building staging at $head ($GRADLE_FLAGS); log: $LOG"
   # shellcheck disable=SC2086  # the flags are several words on purpose
-  if ! ./gradlew -q :app:assembleStaging $GRADLE_FLAGS >"$LOG" 2>&1; then
+  gw=(./gradlew); command -v gradle-slot >/dev/null && gw=(gradle-slot --)  # one Gradle slot (claude-setup)
+  if ! "${gw[@]}" -q :app:assembleStaging $GRADLE_FLAGS >"$LOG" 2>&1; then
     grep -E " error: |FAILED|What went wrong" -A3 "$LOG" | head -30 >&2 || true
     die "the build failed; nothing was installed"
   fi

@@ -32,10 +32,10 @@ if [ "$BUILD_TYPE" != debug ] && [ -z "${NO_BUILD:-}" ]; then
     export TERMUX_APP_VERSION_NAME="$base+dev.$sha"
   fi
   echo "building $BUILD_TYPE $TERMUX_APP_VERSION_NAME"
-  (cd "$REPO" && ./gradlew -q ":app:assemble${BUILD_TYPE^}")
+  (cd "$REPO" && if command -v gradle-slot >/dev/null; then gradle-slot -- -q ":app:assemble${BUILD_TYPE^}"; else ./gradlew -q ":app:assemble${BUILD_TYPE^}"; fi)
 fi
 APK="$REPO/app/build/outputs/apk/$BUILD_TYPE/termux-app_apt-android-7-${BUILD_TYPE}_${ABI_SUFFIX}.apk"
-[ -f "$APK" ] || { echo "no $APK; build it first (./gradlew :app:assemble${BUILD_TYPE^})" >&2; exit 1; }
+[ -f "$APK" ] || { echo "no $APK; build it first (gradle-slot :app:assemble${BUILD_TYPE^})" >&2; exit 1; }
 BT="$(ls -d "${ANDROID_HOME:-$HOME/android-sdk}"/build-tools/* | sort -V | tail -1)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
