@@ -1224,6 +1224,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (isWindowMenuOpen() && !hasMark(rows, mMenuWindow)) closeWindowMenu();
         boolean homeChanged = mRows == null || mRows.home != rows.home;
         mRows = rows;
+        // The front changed under the typed search: it ends, the tools return with the new rows.
+        if (mView.searchShown()) {
+            mView.setSearchResults(null, -1);
+            if (mSearchEnded != null) mSearchEnded.run();
+        }
         mView.setRows(rows);
         if (mTopBar != null && rows.home) mTopBar.setRows(rows);
         if (homeChanged) {
@@ -1253,6 +1258,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Reads a tap on a match of the terminal's app search; set by the activity. */
     @Nullable private java.util.function.IntConsumer mSearchResultTap;
+
+    /** Told when the front changed and ended the terminal's app search; set by the activity. */
+    @Nullable private Runnable mSearchEnded;
+
+    public void setSearchEnded(@Nullable Runnable ended) {
+        mSearchEnded = ended;
+    }
 
     public void setSearchResultTap(@Nullable java.util.function.IntConsumer tap) {
         mSearchResultTap = tap;

@@ -187,4 +187,83 @@ public class ControlBarMostUsedPageTest {
         assertEquals(java.util.Arrays.asList(1), taps);
         assertTrue(heard.isEmpty());
     }
+
+    private ControlBarRows workspace(long focused, ControlBarFront.Window... windows) {
+        return ControlBarRows.of(ControlBarFront.workspace(1, com.termux.app.tiling.WindowKind.SHELL,
+            java.util.Arrays.asList(windows), focused));
+    }
+
+    private List<ControlBarView.PinnedApp> found(int count) {
+        List<ControlBarView.PinnedApp> found = new ArrayList<>();
+        for (int i = 0; i < count; i++) found.add(new ControlBarView.PinnedApp(null, "Found " + i, "found" + i));
+        return found;
+    }
+
+    private void laidOut() {
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+    }
+
+    @Test public void aWorkspaceTerminalFrontSwapsItsToolsForMatchesAndGetsThemBack() {
+        ControlBarRows rows = workspace(1, new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL));
+        view.setRows(rows);
+        laidOut();
+        assertTrue(view.canShowSearchResults());
+        view.setSearchResults(found(3), 0);
+        assertTrue(view.searchShown());
+        assertEquals(3, view.pinnedAppCount());
+        assertFalse("tools are replaced while matches show",
+            view.rows().tools.contains(ControlBarTool.NEW_TERMINAL));
+        view.setSearchResults(null, -1);
+        assertFalse(view.searchShown());
+        assertEquals(rows, view.rows());
+        assertEquals(0, view.pinnedAppCount());
+    }
+
+    @Test public void aFrontOrFocusChangeEndsAWorkspaceSearchAndTheNewRowsStand() {
+        com.termux.app.tiling.WindowKind shell = com.termux.app.tiling.WindowKind.SHELL;
+        ControlBarFront.Window a = new ControlBarFront.Window(1, shell);
+        ControlBarFront.Window b = new ControlBarFront.Window(2, shell);
+        view.setRows(workspace(1, a, b));
+        laidOut();
+        view.setSearchResults(found(2), 0);
+        ControlBarRows next = workspace(2, a, b);
+        view.setRows(next);
+        assertFalse(view.searchShown());
+        assertEquals(next, view.rows());
+        view.setSearchResults(found(2), 0);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        assertFalse(view.searchShown());
+    }
+
+    @Test public void aWorkspaceRowHoldsOnlyWhatFitsAndNoMoreCell() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(workspace(1, new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL)));
+        laidOut();
+        int capacity = view.searchCapacity();
+        view.setSearchResults(found(30), 0);
+        assertTrue(view.searchShown());
+        int shown = view.pinnedAppCount();
+        assertTrue("clipped to the row", shown < 30);
+        android.graphics.Rect out = new android.graphics.Rect();
+        int cells = 0;
+        for (int i = 0; i < 30; i++) if (view.pinnedCell(i, out)) cells++;
+        assertEquals(shown, cells);
+        assertEquals("capacity now reads what the row fits", cells, view.searchCapacity());
+        assertTrue(capacity > 0);
+    }
+
+    @Test public void aLinuxWindowFrontCannotShowMatches() {
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1,
+            com.termux.app.tiling.WindowKind.SHELL, java.util.Collections.emptyList(), 0)));
+        // A terminal front with no window still holds the New window tool: matches can stand in.
+        assertTrue(view.canShowSearchResults());
+        ControlBarRows linux = ControlBarRows.of(ControlBarFront.workspace(1,
+            com.termux.app.tiling.WindowKind.LINUX_APP, java.util.Arrays.asList(
+                new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.LINUX_APP)), 1));
+        view.setRows(linux);
+        assertTrue(linux.tools.contains(ControlBarTool.MOUSE_MODE));
+        assertFalse(view.canShowSearchResults());
+    }
 }

@@ -583,6 +583,10 @@ public final class ControlBarView extends View {
     private int mSavedRunPage;
     /** The match Enter opens, lit; -1 for none. */
     private int mSearchFocus = -1;
+    /** The rows a Workspace front really has while its tools row shows search matches instead. */
+    @Nullable private ControlBarRows mSearchBaseRows;
+    /** How many pins the apps run of the last placement fitted; 0 until one has been placed. */
+    private int mPinFit;
     /** The matches the rail's run holds at once (a rail has no page to turn). */
     private static final int SEARCH_RAIL_CAPACITY = 6;
     /** The page a carry's hidden Most-used page left, and the page it clamped to; -1 when none. */
@@ -843,6 +847,11 @@ public final class ControlBarView extends View {
 
     /** The rows to show; nothing happens when they are the ones shown. */
     public void setRows(@NonNull ControlBarRows rows) {
+        // A front that changes under the matches ends them: the tools come back with its rows.
+        if (mSearchBaseRows != null) {
+            if (rows.equals(mSearchBaseRows)) return;
+            setSearchResults(null, -1);
+        }
         if (rows.equals(mRows)) return;
         // Home and a Workspace are two states: the parts fade over the morph between them.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
@@ -1223,12 +1232,22 @@ public final class ControlBarView extends View {
 
     /** Whether the apps area can show the terminal's app search matches: the pins' place is on this bar. */
     boolean canShowSearchResults() {
-        return mRows != null && mRows.tools.contains(ControlBarTool.PINNED_APPS);
+        return mSearchBaseRows != null || (mRows != null
+            && (mRows.tools.contains(ControlBarTool.PINNED_APPS) || terminalFront(mRows)));
+    }
+
+    /**
+     * A Workspace whose focused window is a terminal: there the typed word is a shell's, and the
+     * tools row can give way to the matches. A Linux window takes the keys itself.
+     */
+    private static boolean terminalFront(@NonNull ControlBarRows rows) {
+        return !rows.home && !rows.folded() && !rows.tools.contains(ControlBarTool.MOUSE_MODE);
     }
 
     /** How many matches the apps area holds at once: the deck's page, or the rail's run. */
     int searchCapacity() {
-        return mDeckShown ? Math.max(1, mDeck.perPage) : SEARCH_RAIL_CAPACITY;
+        if (mDeckShown) return Math.max(1, mDeck.perPage);
+        return mPinFit > 0 ? mPinFit : SEARCH_RAIL_CAPACITY;
     }
 
     /**
@@ -1242,6 +1261,12 @@ public final class ControlBarView extends View {
             if (!mSearchShown) {
                 if (mDrop.active()) endDrop();
                 mBasePinned = mPinned;
+                // A Workspace's tools row is replaced by the apps row: the same row, other cells.
+                if (mRows != null && !mRows.tools.contains(ControlBarTool.PINNED_APPS)) {
+                    mSearchBaseRows = mRows;
+                    mRows = mRows.withToolsOnly(ControlBarTool.PINNED_APPS);
+                    mPinFit = 0;
+                }
                 mSavedAppPage = mAppPage;
                 mSavedRunPage = mRunPage;
                 mSearchShown = true;
@@ -1251,6 +1276,11 @@ public final class ControlBarView extends View {
             }
             mSearchFocus = focus;
             applyPinnedApps(results);
+            // More matches than the row fits: it shows what it holds, so no cell turns to "more".
+            if (!mDeckShown && mRunPages > 1 && !mPinnedCells.isEmpty()
+                    && mPinnedCells.size() < results.size()) {
+                applyPinnedApps(new ArrayList<>(results.subList(0, mPinnedCells.size())));
+            }
             return;
         }
         if (!mSearchShown) return;
@@ -1258,6 +1288,11 @@ public final class ControlBarView extends View {
         mSearchFocus = -1;
         List<PinnedApp> base = mBasePinned;
         mBasePinned = Collections.emptyList();
+        if (mSearchBaseRows != null) {
+            mRows = mSearchBaseRows;
+            mSearchBaseRows = null;
+            mPinFit = 0;
+        }
         mAppPage = mSavedAppPage;
         mRunPage = mSavedRunPage;
         stopPageAnimation();
@@ -2531,6 +2566,7 @@ public final class ControlBarView extends View {
                     fit++;
                 }
                 // More pins than fit: the last cell turns to the next apps, so none is out of reach.
+                mPinFit = fit;
                 int perRun = RunPages.perPage(fit, mPinCount);
                 mRunPages = RunPages.pageCount(fit, mPinCount);
                 if (mRunPage >= mRunPages) mRunPage = 0;

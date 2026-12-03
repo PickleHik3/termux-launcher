@@ -43208,6 +43208,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // A held leader's release may never arrive while another window has the keys.
         if (!hasFocus && mTerlHintCard != null) mTerlHintCard.reset();
+        // The typed app search is over when the keys go elsewhere: the bar shows its tools again.
+        if (!hasFocus && mTerlPrefixSearch != null) mTerlPrefixSearch.leave();
         if (!hasFocus || mIsInvalidState || !mIsVisible) {
             return;
         }
@@ -43298,6 +43300,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTerlPrefixSearch = new com.termux.app.controlbar.TerlPrefixSearch(
                 new TerlPrefixSearchHost());
             mControlBar.setSearchResultTap(mTerlPrefixSearch::onResultTapped);
+            mControlBar.setSearchEnded(mTerlPrefixSearch::leave);
         }
         return mTerlPrefixSearch;
     }
