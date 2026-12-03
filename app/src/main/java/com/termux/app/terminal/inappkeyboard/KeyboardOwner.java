@@ -196,7 +196,9 @@ public final class KeyboardOwner {
      */
     @NonNull
     private Do park(@NonNull Away place, boolean up) {
-        if (!up || mOwner == null) return Do.NOTHING;
+        if (!up) return Do.NOTHING;
+        // An up keyboard always has an owner (see the class's invariant); a stray one is yours.
+        if (mOwner == null) mOwner = Raiser.USER;
         mAway = place;
         return Do.HIDE;
     }
@@ -221,29 +223,22 @@ public final class KeyboardOwner {
             return;
         }
         Raiser raiser = raiserFor(reason);
-        // A show that names nobody (a first enable, a return, the height editor) keeps who
-        // raised it before it went away; with nobody, it is yours.
-        mOwner = raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
+        // A show that names nobody (a first enable, a return from a hide, the height editor) is
+        // yours; only a parked keyboard coming back (RETURN) keeps its raiser.
+        mOwner = raiser != null ? raiser
+            : reason == TermuxInAppKeyboard.ShowReason.RETURN && mOwner != null ? mOwner : Raiser.USER;
         mAway = Away.NONE;
     }
 
     /**
      * The keyboard ran a hide for {@code reason}, up ({@code wasUp}) or not. Anybody's hide of a
-     * keyboard up leaves it down by nobody, except a keyboard put {@link Away} for a place and the
-     * hides nobody asked for (torn down, the setting off, a hardware keyboard, the v1 wall's page),
-     * which leave the owner as it was.
+     * keyboard leaves it down by nobody, whatever the reason, except a keyboard put {@link Away} for
+     * a place: so an owner is set only while the keyboard is up or away.
      */
     public void hidden(@NonNull TermuxInAppKeyboard.HideReason reason, boolean wasUp) {
-        if (!wasUp || mAway != Away.NONE) return;
-        switch (reason) {
-            case DESTROYED:
-            case PREFERENCE_DISABLED:
-            case HARDWARE_KEYBOARD:
-            case WALL_PAGE:
-                return;
-            default:
-                mOwner = null;
-        }
+        // A keyboard put away for a place keeps its owner; every other hide clears it.
+        if (mAway != Away.NONE) return;
+        mOwner = null;
     }
 
     /** Whether a show for {@code reason} on a keyboard already up is you claiming it. */
@@ -305,11 +300,23 @@ public final class KeyboardOwner {
     }
 
     /**
-     * Takes back exactly what {@link #owner()} and {@link #away()} were before a recreate of the
-     * same process (the instance state), null for none.
+     * Takes back what {@link #owner()} and {@link #away()} were before the activity went, in a
+     * recreate or a restart: only a keyboard you raised outlives it (a field, an entry or the
+     * drawer's search died with the activity: its own focus event raises it again). Returns
+     * whether the keyboard starts up; yours away for Home starts down, away; the drawer is gone,
+     * so what it put away is up.
      */
-    public void restoreState(@Nullable Raiser owner, @NonNull Away away) {
-        mOwner = owner;
-        mAway = owner == null ? Away.NONE : away;
+    public boolean restoreState(@Nullable Raiser owner, @NonNull Away away) {
+        mAway = Away.NONE;
+        if (owner != Raiser.USER) {
+            mOwner = null;
+            return false;
+        }
+        mOwner = Raiser.USER;
+        if (away == Away.HOME) {
+            mAway = Away.HOME;
+            return false;
+        }
+        return true;
     }
 }

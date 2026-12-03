@@ -398,28 +398,18 @@ public final class TermuxInAppKeyboard {
                 ? saved
                 : InAppKeyboardLayoutSource.restoredTextLayoutId(mLayoutRing, saved,
                     mActiveTextLayoutId);
-            if (mEnabled && state.containsKey(STATE_VISIBLE))
-                mVisible = state.getBoolean(STATE_VISIBLE);
-            else if (mEnabled)
-                mVisible = true;
-            // Who raised it, and where it is away, ride the instance state as they were; the
-            // store is for a restart of the process only.
-            if (mEnabled && state.containsKey(STATE_OWNER)) {
-                int owner = state.getInt(STATE_OWNER, -1);
-                int away = state.getInt(STATE_AWAY, 0);
-                KeyboardOwner.Raiser[] raisers = KeyboardOwner.Raiser.values();
-                KeyboardOwner.Away[] aways = KeyboardOwner.Away.values();
-                KeyboardOwner.Away restoredAway = away >= 0 && away < aways.length
-                    ? aways[away] : KeyboardOwner.Away.NONE;
-                mOwner.restoreState(owner >= 0 && owner < raisers.length ? raisers[owner] : null,
-                    restoredAway);
-                // The drawer does not outlive a recreate: what its scroll put away is up again.
-                if (mOwner.away() == KeyboardOwner.Away.DRAWER) {
-                    mOwner.restoreState(mOwner.owner(), KeyboardOwner.Away.NONE);
-                    mVisible = true;
+            if (mEnabled) {
+                // Who raised it, and where it is away, ride the instance state by name; only a
+                // keyboard you raised comes back (the store is for a restart of the process).
+                if (state.containsKey(STATE_OWNER)) {
+                    mVisible = mOwner.restoreState(
+                        enumNamed(KeyboardOwner.Raiser.values(), state.getString(STATE_OWNER), null),
+                        enumNamed(KeyboardOwner.Away.values(), state.getString(STATE_AWAY),
+                            KeyboardOwner.Away.NONE));
+                } else {
+                    mVisible = !state.containsKey(STATE_VISIBLE) || state.getBoolean(STATE_VISIBLE);
+                    if (mVisible) mOwner.shown(ShowReason.FIRST_ENABLE, false);
                 }
-            } else if (mEnabled && mVisible) {
-                mOwner.shown(ShowReason.FIRST_ENABLE, false);
             }
         } else if (mEnabled) {
             // A cold start brings back what the last run left (the keyboard model: a restart
@@ -447,6 +437,18 @@ public final class TermuxInAppKeyboard {
         // Down, the keyboard is still laid out: put the container there now, not at the first hide.
         if (mEnabled && !mVisible)
             setContainerVisible(false);
+        // Down (a hardware keyboard, switched off) with nothing parked: nobody owns it.
+        if (mEnabled && !mVisible) mOwner.hidden(HideReason.WALL_PAGE, false);
+        rememberOwner();
+    }
+
+    /** The constant of {@code all} called {@code name}, or {@code fallback} for none. */
+    @Nullable
+    private static <E extends Enum<E>> E enumNamed(@NonNull E[] all, @Nullable String name, @Nullable E fallback) {
+        if (name != null) {
+            for (E e : all) if (e.name().equals(name)) return e;
+        }
+        return fallback;
     }
 
     public void onStart() {
@@ -519,8 +521,8 @@ public final class TermuxInAppKeyboard {
         if (out == null)
             return;
         out.putBoolean(STATE_VISIBLE, mVisible);
-        out.putInt(STATE_OWNER, mOwner.owner() == null ? -1 : mOwner.owner().ordinal());
-        out.putInt(STATE_AWAY, mOwner.away().ordinal());
+        if (mOwner.owner() != null) out.putString(STATE_OWNER, mOwner.owner().name());
+        out.putString(STATE_AWAY, mOwner.away().name());
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
     }
 

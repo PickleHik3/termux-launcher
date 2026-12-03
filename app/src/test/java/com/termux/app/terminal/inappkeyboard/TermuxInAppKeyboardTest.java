@@ -265,7 +265,7 @@ public class TermuxInAppKeyboardTest {
     }
 
     @Test
-    public void aRecreateKeepsWhoRaisedTheKeyboardSoItsEndStillLowersIt() throws Exception {
+    public void aRecreateBringsBackOnlyAKeyboardYouRaised() throws Exception {
         mPreferences.setInAppKeyboardEnabled(true);
         MemoryStore store = new MemoryStore();
         mController.setOwnerStore(store);
@@ -279,11 +279,9 @@ public class TermuxInAppKeyboardTest {
 
         TermuxInAppKeyboard again = recreated(store, state);
 
-        assertTrue(again.isVisible());
-        assertEquals(KeyboardOwner.Raiser.ENTRY, again.owner().owner());
-        assertEquals(KeyboardOwner.Do.HIDE, again.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED,
-            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.USER_EVENT));
-        assertFalse(again.isVisible());
+        assertFalse("its entry died with the activity", again.isVisible());
+        assertNull(again.owner().owner());
+        assertEquals("written back", KeyboardOwner.Memory.DOWN, store.held);
     }
 
     @Test

@@ -31,17 +31,26 @@ public class KeyboardOwnerTest {
             Do answer = owner.on(event, up);
             if (answer == Do.SHOW) show(ShowReason.RETURN);
             else if (answer == Do.HIDE) hide(HideReason.USER_EVENT);
+            invariant(event.name());
             return answer;
         }
 
         void show(ShowReason reason) {
             owner.shown(reason, up);
             up = true;
+            invariant(reason.name());
         }
 
         void hide(HideReason reason) {
             owner.hidden(reason, up);
             up = false;
+            invariant(reason.name());
+        }
+
+        /** An owner is set exactly while the keyboard is up or parked. */
+        void invariant(String after) {
+            assertEquals("owner set <=> up or parked, after " + after,
+                up || owner.away() != Away.NONE, owner.owner() != null);
         }
     }
 
@@ -209,15 +218,6 @@ public class KeyboardOwnerTest {
         assertEquals(Do.NOTHING, b.on(Event.HOME_LEFT));
     }
 
-    @Test public void hidesNobodyAskedForLeaveTheOwner() {
-        for (HideReason reason : new HideReason[] {HideReason.DESTROYED, HideReason.PREFERENCE_DISABLED,
-                HideReason.HARDWARE_KEYBOARD, HideReason.WALL_PAGE}) {
-            Board b = raisedByYou();
-            b.hide(reason);
-            assertEquals(reason.name(), Raiser.USER, b.owner.owner());
-        }
-    }
-
     // ---- Restart -----------------------------------------------------------------------------
 
     @Test public void aRestartRemembersUpOrDown() {
@@ -273,12 +273,42 @@ public class KeyboardOwnerTest {
         }
     }
 
-    @Test public void aVisibleKeyboardWithNobodyOwningItIsNotParked() {
-        Board b = new Board();
-        b.up = true;
-        assertEquals(Do.NOTHING, b.on(Event.HOME_ARRIVED));
-        assertEquals(Do.NOTHING, b.on(Event.DRAWER_SCROLLED));
-        assertTrue(b.up);
+    @Test public void aShowThatNamesNobodyIsYoursAndEveryHideButAParkClearsTheOwner() {
+        for (ShowReason reason : new ShowReason[] {ShowReason.FIRST_ENABLE, ShowReason.HEIGHT_ADJUSTMENT}) {
+            Board b = new Board();
+            b.show(reason);
+            assertEquals(reason.name(), Raiser.USER, b.owner.owner());
+        }
+        for (HideReason reason : HideReason.values()) {
+            Board b = raisedByYou();
+            b.hide(reason);
+            assertNull(reason.name(), b.owner.owner());
+            b.show(ShowReason.FIRST_ENABLE);
+            assertEquals(reason.name() + ": undone, it is yours", Raiser.USER, b.owner.owner());
+        }
+        Board field = new Board();
+        field.on(Event.FIELD_FOCUSED);
+        field.hide(HideReason.WALL_PAGE);
+        field.show(ShowReason.RETURN);
+        assertEquals("a return with nobody parked is yours", Raiser.USER, field.owner.owner());
+    }
+
+    @Test public void restoreKeepsOnlyAKeyboardYouRaised() {
+        KeyboardOwner o = new KeyboardOwner();
+        for (Raiser raiser : new Raiser[] {Raiser.FIELD, Raiser.ENTRY, Raiser.DRAWER_SEARCH}) {
+            for (Away away : Away.values()) {
+                assertFalse(raiser + "/" + away, o.restoreState(raiser, away));
+                assertNull(o.owner());
+                assertEquals(Away.NONE, o.away());
+            }
+        }
+        assertTrue(o.restoreState(Raiser.USER, Away.NONE));
+        assertTrue("the drawer is gone", o.restoreState(Raiser.USER, Away.DRAWER));
+        assertEquals(Away.NONE, o.away());
+        assertFalse(o.restoreState(Raiser.USER, Away.HOME));
+        assertEquals(Away.HOME, o.away());
+        assertFalse(o.restoreState(null, Away.NONE));
+        assertNull(o.owner());
     }
 
     @Test public void aKeyboardAnEntryRaisedIsDownAfterARestart() {
