@@ -87,8 +87,8 @@ public class DockButtonLookTest {
         assertEquals(DockButtonLook.Face.TOOL_GLYPH, DockButtonLook.face(DockButton.of(DockAct.textField())));
         assertEquals(DockButtonLook.Face.APP_ICON, DockButtonLook.face(DockButton.of(DockAct.app("org.example.mail"))));
         assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(key("esc")));
-        // A palette action with no tool reads its id.
-        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(DockButton.of(DockAct.action("paste"))));
+        // An action with no icon says its title; an unknown id says nothing.
+        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(DockButton.of(DockAct.action("no.such.action"))));
     }
 
     @Test
@@ -142,10 +142,9 @@ public class DockButtonLookTest {
     public void upActionNeverShowsItsId() {
         DockButton button = DockButton.of(DockAct.action("keyboard")).withUp(DockAct.action("window.new"));
         assertNull(DockButtonLook.upLegend(button));
-        assertNull(DockButtonLook.upGlyph(button));
         DockButton tool = DockButton.of(DockAct.key("esc")).withUp(DockAct.action("search"));
         assertNull(DockButtonLook.upLegend(tool));
-        assertEquals(ControlBarTool.SEARCH, DockButtonLook.upGlyph(tool));
+        assertTrue(DockButtonLook.upIcon(tool) != 0);
     }
 
     /** No launcher action the picker offers has its id as a legend, up legend or spoken fallback. */

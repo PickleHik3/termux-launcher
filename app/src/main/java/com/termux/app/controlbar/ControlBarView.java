@@ -5520,18 +5520,18 @@ public final class ControlBarView extends View {
         return spokenAct(tap);
     }
 
-    /** What {@code act} is called aloud: a tool by its name, an action with no name as "Action", else its legend. */
+    /** What {@code act} is called aloud: an action by its name, "Action" when it has none, else its legend. */
     @NonNull
     private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
         ControlBarTool tool = DockButtonLook.toolOf(act);
         if (tool != null && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
             return getContext().getString(toolLabel(tool));
         }
-        String legend = DockButtonLook.legend(act);
-        if (legend.isEmpty() && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
-            return getContext().getString(R.string.dock_button_action);
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            String name = DockActionFace.name(getContext(), act.value());
+            return name != null ? name : getContext().getString(R.string.dock_button_action);
         }
-        return legend;
+        return DockButtonLook.legend(act);
     }
 
     /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
@@ -5756,7 +5756,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    private static int toolLabel(@NonNull ControlBarTool tool) {
+    static int toolLabel(@NonNull ControlBarTool tool) {
         switch (tool) {
             case DRAWER: return R.string.control_bar_tool_drawer;
             case KEYBOARD: return R.string.control_bar_tool_keyboard;

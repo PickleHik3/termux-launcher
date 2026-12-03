@@ -14,8 +14,10 @@ import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.shared.termux.font.NerdFontSpans;
@@ -46,8 +48,11 @@ final class DockButtonDrawer {
     /** Each placed button's legend and second key, beside the view's cells; null for none. */
     @NonNull private final List<Layout> mLegends = new ArrayList<>();
     @NonNull private final List<Layout> mUpLegends = new ArrayList<>();
-    /** Each placed button's second key as a glyph, beside the cells; null when it has none. */
-    @NonNull private final List<ControlBarTool> mUpGlyphs = new ArrayList<>();
+    /** Each placed button's icon and its second key's icon, beside the cells; null when it has none. */
+    @NonNull private final List<Drawable> mFaceIcons = new ArrayList<>();
+    @NonNull private final List<Drawable> mUpIcons = new ArrayList<>();
+    /** The icons of actions that are not Dock tools: one mutated drawable per resource, cleared with the rows. */
+    @NonNull private final java.util.HashMap<Integer, Drawable> mActionIcons = new java.util.HashMap<>();
     @NonNull private final RectF mUpGlyphCell = new RectF();
 
     DockButtonDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull ToolDrawer tools,
@@ -71,7 +76,9 @@ final class DockButtonDrawer {
     void prepare(@NonNull List<DockItem> items, @NonNull List<RectF> cells) {
         mLegends.clear();
         mUpLegends.clear();
-        mUpGlyphs.clear();
+        mFaceIcons.clear();
+        mUpIcons.clear();
+        mActionIcons.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
         mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
         mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
@@ -84,16 +91,37 @@ final class DockButtonDrawer {
             DockButtonLook.Face face = DockButtonLook.face(button);
             // An App button's label is laid out too: it stands in for an icon over the budget.
             if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
-                String text = DockButtonLook.legend(button);
+                String text = DockButtonLook.legend(mContext, button);
                 TextPaint paint = paintFor(DockButtonLook.size(button, text));
                 if (!text.isEmpty()) legend = line(text, paint, width, Layout.Alignment.ALIGN_CENTER);
             }
             mLegends.add(legend);
-            mUpGlyphs.add(DockButtonLook.upGlyph(button));
+            boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
+            mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
+            DockAct upAct = button.up();
+            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
             String up = DockButtonLook.upLegend(button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
+    }
+
+    /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
+    @Nullable
+    private Drawable iconOf(@NonNull DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        Drawable own = tool == null ? null : mToolIcons.get(tool);
+        if (own != null) return own;
+        int res = DockActionFace.icon(act);
+        if (res == 0) return null;
+        Drawable shared = mActionIcons.get(res);
+        if (shared == null) {
+            Drawable loaded = ContextCompat.getDrawable(mContext, res);
+            if (loaded == null) return null;
+            shared = loaded.mutate();
+            mActionIcons.put(res, shared);
+        }
+        return shared;
     }
 
     /** The text button {@code index} draws as its legend, after {@link #prepare}; null when it draws none. */
@@ -166,12 +194,11 @@ final class DockButtonDrawer {
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
             switch (DockButtonLook.face(button)) {
-                case TOOL_GLYPH: {
-                    ControlBarTool tool = DockButtonLook.toolOf(button.tap());
-                    mTools.drawIcon(canvas, tool == null ? null : mToolIcons.get(tool), cell,
+                case TOOL_GLYPH:
+                case ACTION_ICON:
+                    mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
                         dp(ToolDrawer.TOOL_ICON_DP), legendInk);
                     break;
-                }
                 case APP_ICON: {
                     Drawable icon = appArt.icon(button.tap());
                     if (icon != null) {
@@ -196,8 +223,7 @@ final class DockButtonDrawer {
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
                 drawLine(canvas, up, cell.left, cell.top + dp(DockButtonLook.UP_TOP_DP), upInk, false);
             }
-            ControlBarTool upGlyph = i < mUpGlyphs.size() ? mUpGlyphs.get(i) : null;
-            Drawable upIcon = upGlyph == null ? null : mToolIcons.get(upGlyph);
+            Drawable upIcon = i < mUpIcons.size() ? mUpIcons.get(i) : null;
             if (upIcon != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
