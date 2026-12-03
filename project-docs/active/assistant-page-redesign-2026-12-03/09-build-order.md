@@ -105,7 +105,9 @@ candidate for `dev` if the stable has the remote picker; the coordinating sessio
 
 **K1 Mood engine.** New `assistant/mood/MoodChemicals`, `MoodEngine`, `MoodProjection`,
 `AppMoodEvents`. Tests `MoodEngineTest`, `MoodProjectionTest`, `AppMoodEventsTest` with `10`'s
-golden numbers. Pure; no existing file. Fixes the muscle and emotion index order of `10`.
+golden numbers. Pure; no existing file. Fixes the muscle and emotion index order of `10`. The
+engine takes a half-life scale (`MoodEngine.PAGE_HALF_LIFE_SCALE` 1/24 for the page, 1 in the
+goldens; `10`, "The mood tag", Fade), with a test of both.
 
 **K6 Licence and credit.** `THIRD_PARTY_NOTICES.md`: an entry under "Vendored and adapted code"
 (Kindalive, MIT, Copyright (c) 2026 Andrew Smith; which files port which, the commit the port was
@@ -113,22 +115,34 @@ read at) and an "MIT notice for Kindalive" section with the full text, as nlohma
 licence table gains `LICENSES/MIT-Kindalive.txt` (new, the full MIT text with Kindalive's
 copyright). The app's licence screen already shows `THIRD_PARTY_NOTICES.md`, so `app/build.gradle`
 needs no change. `docs/en/On_Device_AI.md`: one short paragraph under "Where it lives" that the
-Assistant's face and mood are adapted from Kindalive, with the link, and that with a remote model
-the mood reading goes to the same server as the chat. Docs only.
+Assistant's face and mood are adapted from Kindalive, with the link, and that the Assistant's reply
+ends with a short mood line the app hides, so nothing more is sent anywhere than the chat's own
+request. Docs only.
 
 ### Wave B: after K1, in parallel
 
 **K2 Bot drawing.** New `assistant/face/BotRaster`, `BotDirector`, `BotView`, `BotBand`;
 `assistant/face/PipelineFaceClock` gains its second slot. Tests `BotRasterTest`,
 `BotDirectorTest`, `BotBandTest`, `PipelineFaceClockTest`, `BotViewTest` (Robolectric: 1080 dots
-across one `drawPoints` and the lit circles; nothing allocated across 100 `onDraw`). Reads K1's
-`MoodProjection` index order only. Measures `render` on pong only if the caller asks.
+across one `drawPoints` and the lit circles; nothing allocated across 100 `onDraw`). Also the
+speaking flap (`10`, "Speaking"): `BotDirector.onSpeechText(nowMs)` and `endSpeech()`, the jaw added
+before the raster, 30 Hz at most; tests in `BotDirectorTest`. Reads K1's `MoodProjection` index
+order only. Measures `render` on pong only if the caller asks.
 
-**K3 Interpreter.** New `assistant/mood/MoodGate`, `MoodPrompt`, `MoodReply`, `MoodRules`,
-`MoodInterpreter`. Tests `MoodGateTest`, `MoodReplyTest`, `MoodRulesTest`, `MoodInterpreterTest`.
-Uses K1's `MoodChemicals.parse` and the engine's `impulse(...)` signature. `MoodRules` waits on
-the developer's answer (`10`, Open: rules); build the class with the recommended table, so an
-answer is a table edit.
+**K3 Mood tag.** The prompt addition, the stream filter, the parse and the mapping (`10`, "The mood
+tag"). New `assistant/mood/MoodTag`, `MoodTagFilter`, `MoodRecipes`, `MoodTagPrompt`,
+`MoodTagGate`; edits `assistant/AssistantEngine.java` only: the system line on plain turns and its
+window reserve in `run`, one filter per `Generation` fed from `appendDelta` and flushed after
+`call.await()` (dropped on stop and error), `Listener.onMoodTag(long chatId, long messageId,
+MoodTag tag)` as a `default` no-op delivered through the engine's `notifier` before `finish`, and the
+gate read in `run` (*check in code*: `TaiFunctionModels.resolve(ASSISTANT)` for the id). Tests
+`MoodTagTest`, `MoodTagFilterTest`, `MoodRecipesTest`, `MoodTagGateTest` and additions to
+`AssistantEngineTest` (`10`, "Tests"). Uses K1's chemical index order only (constants in
+`MoodRecipes`, no import of the engine). The engine's stream path is K3's alone: no other slice in
+any wave edits `AssistantEngine.java` (*check git*: the bottom-edge branch should not). K3 also
+reports the measured prompt and output token cost and, from the LiteRT runtime, whether the
+conversation is rebuilt every turn (`10`, Storage and history). Not built: the old interpreter
+call, the gate by model size and the word list.
 
 ### Wave C: after K0, K2, K3 and the bottom-edge branch; K4 and K5 in parallel
 
@@ -140,24 +154,28 @@ Agree in both briefs: the controller's view interface (`AssistantPageController.
 **K4 Page views.** `assistant/AssistantChatView` (the band and `BotView` above the thread; the
 hero, the header mini and `showHeaderMark` removed), `assistant/AssistantPageView` (`BotBand`
 applied in the layout the keyboard ride makes, compared before set; the interface above; the
-scale step if the developer picks it, `10` Open: motion), `assistant/AssistantThreadAdapter` (the
+scale step if the developer picks it, `10` Open 2), `assistant/AssistantThreadAdapter` (the
 status row text only; `bindFace` gone), `assistant/AssistantUi` (`dressFace` if unused),
 `assistant/face/FaceView` and its test deleted if nothing references them. Tests:
 `AssistantChatViewTest`, `AssistantPageStatusRowTest`, `AssistantPageRideTest` (the band changes
 once per ride, never per frame).
 
-**K5 Controller wiring.** `assistant/AssistantPageController`: owns `MoodEngine`, `BotDirector`
-and `MoodInterpreter`, created with the page and dropped in its release; feeds app events (`10`)
-and gaze; starts the mood call at Send when `MoodGate` allows, else applies `MoodRules`; cancels
-it with the turn; keeps the `FaceDirector` and `FaceStateMapper` for the bar mark, never active.
-Tests: `AssistantPageFaceTest` rewritten for the bot, a new `AssistantPageMoodTest` (gate, cancel,
-stale token, no text in logs). `FaceStateMapper` keeps only what the bar needs; its page-only
+**K5 Controller wiring.** `assistant/AssistantPageController`: owns `MoodEngine` and
+`BotDirector`, created with the page and dropped in its release; feeds app events (`10`) and gaze;
+implements `AssistantEngine.Listener.onMoodTag` (agree the name and signature with K3's brief):
+expands the tag by `MoodRecipes`, applies the impulses, then the Answer done event; tells the
+director when visible text arrives (`onSpeechText`) and when a request ends (`endSpeech`: done,
+stop, error, retry, chat change). No second request, no interpreter. Keeps the `FaceDirector` and
+`FaceStateMapper` for the bar mark, never active. Tests: `AssistantPageFaceTest` rewritten for the
+bot, a new `AssistantPageMoodTest` (a tag becomes impulses before Answer done; no tag gives the app
+event alone; a tag after stop or error never applies; the flap starts and ends with the text). `FaceStateMapper` keeps only what the bar needs; its page-only
 reactions (`PLEASED`, `UNSURE` on the status row) go if nothing else reads them.
 
 ### After Wave C
 
 Compile, the touched tests, `scripts/contract-tests.sh`; the caller runs the full suite. One pong
 batch (asked first, serial named): the at-rest reading of `10`; the band at keyboard up and down
-on Docked and Floating; a request on an on-device model and on the remote (no mood call on the
-phone model: check the remote's request count or the `mood:` log line); a setting applied (^ ^
-eyes, then still within a second). Owed items go on `project-docs/device-checks.md`.
+on Docked and Floating; one request per message on both the on-device model and the remote (the remote's request count;
+the `mood:` log line says tag ok or no tag); tag compliance for E2B, E4B and the remote model (20
+plain prompts each, `10`, "The gate"); the speaking flap's look and its end; a setting applied (^ ^
+eyes, then still within a second); how long a mood takes to fade. Owed items go on `project-docs/device-checks.md`.

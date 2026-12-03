@@ -24,10 +24,10 @@ before.
 | Chat state | Bot | Notes |
 |---|---|---|
 | Idle, finished chat | the mood's face, still | The bar mark parks on `READY` |
-| 01.3 Waiting for the first word | one blink at Send; glances aside, up to 30 s (`10`, "Rest and motion" 4) | The Send impulse, and the interpreter's when the gate allows |
-| 01.4 Streaming | gaze back to the thread; still unless an impulse lands | No flap (`10`, Open: look 2) |
-| Finished | one blink 0.3 s after; the Answer done impulse | |
-| 01.7 Stopped | the glances stop; no impulse | The user's own choice; the mood call is cancelled |
+| 01.3 Waiting for the first word | one blink at Send; glances aside, up to 30 s (`10`, "Rest and motion" 4) | The Send impulse |
+| 01.4 Streaming | gaze back to the thread; the mouth flaps gently while text arrives (`10`, "Speaking") | Ends on done, stop, error, off screen |
+| Finished | one blink 0.3 s after; the reply's mood tag applies (`10`, "The mood tag"), then the Answer done impulse | |
+| 01.7 Stopped | the glances stop; no impulse | The user's own choice; a cut-off tag is dropped and no mood applies |
 | 01.8 Error | the Error impulse | Wave-1 error row and buttons unchanged |
 | Card applied, no match | the card's impulses (`06`, `10`) | |
 | Model unloaded under a chat | eyes closed (the asleep pose); the chip says it (wave-1 04) | |

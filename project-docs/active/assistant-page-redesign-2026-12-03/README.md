@@ -128,8 +128,23 @@ emotions for on-device AI, Kindalive adopted and credited if its licence allows 
 17. **Emotions**: built as a full feature, Kindalive's route: a model reads each message into
     chemical impulses, the engine integrates them, emotions and muscles are projections of the
     chemistry. It runs through the app's remote backend (OpenAI-compatible; the developer's
-    NanoGPT key fits the Custom preset). On-device models are gated off the model reading and use
-    rules plus impulses from what the app is doing.
+    NanoGPT key fits the Custom preset). The mood now comes from the Assistant's own reply, with a
+    tag at the end (18); on-device models are no longer gated off.
+
+18. **12-03: Dot colour is the app accent.** Lit dots take the scheme's accent and unlit dots a
+    faint ink, as the bar mark does; no per-emotion tint.
+19. **12-03: Mood source is the same reply, with a tag at the end.** One request per message, as
+    Kindalive does; the answer's last line is a short hidden mood tag
+    (`[[mood: happiness 0.6, calm 0.3]]`, one or two of Kindalive's eight words with a strength)
+    that the app strips before showing or storing the text and expands to chemical impulses. It
+    works for external and on-device models alike (a model known to break with it is skipped by id).
+    A missing tag leaves only the impulses from app events; the word list is dropped. Replaces the
+    separate mood request and its gate (`10`, "The mood tag").
+20. **12-03: Talking, while text arrives.** The mouth flaps gently while the answer streams and
+    stops the moment it ends (`10`, "Speaking").
+21. **12-03: Mood memory only while it runs.** In memory, fades to calm over minutes, starts calm
+    after a restart, nothing persisted. The fixed top band of about 40% and keeping it with the
+    keyboard up stand; header plus band leaves about 55% of the pane for reading, a watch on pong.
 
 Supersedes for the page: 13 (the bot samples 4 x 4 per dot, `10`; 8 x 8 stays for the bar mark's
 model) and the page half of 11 and 12 (the bar keeps both; the bot's waiting glances also stop at
@@ -138,6 +153,5 @@ events, and the director has no page view to be active for.
 
 ## Open questions
 
-The bot's, with recommendations, are in `10`: Open: look (dot colour, speaking flap, size cap),
-rules (the on-device lexicon), motion (the step between band sizes), landscape, settings,
-persistence.
+The bot's, with recommendations, are in `10`, "Open": the size cap, the step between band sizes at
+keyboard up and down, landscape.

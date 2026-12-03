@@ -20,14 +20,14 @@ it adapts.
 | Class | Package | Ports | Job |
 |---|---|---|---|
 | `MoodChemicals` | mood | `engine/chemicals.py` | Int constants for the 8 chemicals in Kindalive's order (DOPAMINE 0, SEROTONIN 1, OXYTOCIN 2, TESTOSTERONE 3, CORTISOL 4, ADRENALINE 5, ENDORPHINS 6, GABA 7), their baselines and half-lives, `parse(String)` (case-insensitive, -1 for unknown). |
-| `MoodEngine` | mood | `engine/neurochemical_engine.py`, `engine/interactions.py`, `engine/impulse.py` | `float[8]` levels and baselines; `impulse(chem, delta, durationS, source)`; `advance(dtS)` in sub-steps; a fixed pool of sustained drips; saturation per app source. |
+| `MoodEngine` | mood | `engine/neurochemical_engine.py`, `engine/interactions.py`, `engine/impulse.py` | `float[8]` levels and baselines; `impulse(chem, delta, durationS, source)`; `advance(dtS)` in sub-steps; a fixed pool of sustained drips; saturation per app source; a half-life scale (constructor; 1 for the goldens, `PAGE_HALF_LIFE_SCALE` 1/24 on the page). |
 | `MoodProjection` | mood | `emotions/projection.py`, `expression/face.py` | Static weight tables; `emotions(engine, float[8] out)`, `muscles(engine, float[12] out)`, `dominant(float[8])`. |
 | `AppMoodEvents` | mood | ours | The app events' impulses (table below). |
-| `MoodGate` | mood | ours | Pure: whether a turn is read by the model or by rules. |
-| `MoodPrompt` | mood | `interpreter/prompt_builder.py` | The adapted system prompt and the user prompt builder. |
-| `MoodReply` | mood | `interpreter/llm_interpreter.py` (`_extract_json_payload`, 56-79), `interpreter/validator.py` | Pure parse and validate of the model's text into at most 8 impulses. |
-| `MoodRules` | mood | ours (see "Rules" and Open) | The on-device reading of the user's text. |
-| `MoodInterpreter` | mood | `interpreter/llm_interpreter.py` (196-256) | The one-shot `FeatureRequest` call, its timeout and cancel. The one class in `mood` that touches `com.termux.ai`. |
+| `MoodTag` | mood | ours | Pure value and parser: up to two (emotion, strength) pairs from the text of a tag; tolerant, never throws. |
+| `MoodTagFilter` | mood | ours | Pure stream filter: holds and strips the trailing tag, releases lookalikes, `flush`. |
+| `MoodRecipes` | mood | ours, from `emotions/projection.py` weights | The emotion-to-impulses table and the summing, clamping expansion of a `MoodTag`. |
+| `MoodTagPrompt` | mood | ours | The system-prompt line and its token reserve. |
+| `MoodTagGate` | mood | ours | Pure: whether this model id is asked for a tag (default yes). |
 | `BotRaster` | face | `expression/web_assets/face3d.js` `drawMask` (134-195) | Muscles, blink and gaze into a `float[1080]` coverage grid, 36 x 30. |
 | `BotDirector` | face | `face3d.js` `frame` (199-230), ours for the rest rules | Eases muscles, runs blinks and gaze, owns the cadence timer and active state; drives `BotView`. |
 | `BotView` | face | `face3d.js` dot drawing (233-261) | `View`: draws the coverage grid as dots. |
@@ -55,7 +55,8 @@ Chemistry (`engine/chemicals.py:39-48`, species defaults; no personality presets
 | endorphins | 0.2 | 1800 s |
 | gaba | 0.4 | 3600 s |
 
-- Decay: `level += (baseline - level) * (1 - 2^(-dt / halfLife))` (chemicals.py:95-101).
+- Decay: `level += (baseline - level) * (1 - 2^(-dt / halfLife))` (chemicals.py:95-101). The page
+  runs every half-life divided by 24 ("The mood tag", Fade); the goldens run at scale 1.
 - Sub-step at most 0.5 s (`MAX_SUB_STEP`, neurochemical_engine.py:19); each sub-step runs drips,
   then decay, then interactions, then clamps to [0, 1] (neurochemical_engine.py:127-151).
 - Instant impulse adds `delta` at once (neurochemical_engine.py:79-81); a sustained one drips
@@ -108,7 +109,7 @@ Changed on purpose, with why:
 - **Unlit colour**: Kindalive's white at 3.5% (257) reads only on black; ours is onSurface at 8%
   (`02`, reads on glass and on Solid).
 - **Gaze** adds a vertical offset (Kindalive moves eyes sideways only, 150): "Looking down".
-- **Speaking flap** (217-228) is not ported now (Open: look).
+- **Speaking flap** (217-228) is ported slower and smaller, for streaming text ("Speaking").
 
 ## The band
 
@@ -144,7 +145,7 @@ States: Idle, Composing and Conversation all use the table; only the keyboard ch
 The size change is a layout on keyboard up and down only, in the layout the keyboard ride already
 makes at its start (`PageKeyboardRide.laidOutInsetPx`); a frame of the ride lays nothing out.
 Compare before set: the band's height and the bot's pitch are written only when `BotBand`'s answer
-differs from the last one applied. The step between the two sizes (Open: motion) is drawn by the
+differs from the last one applied. The step between the two sizes (Open 2) is drawn by the
 view's scale on the RenderNode, not by layout.
 
 ## Looking down
@@ -177,6 +178,8 @@ is true, and each ends on its own:
    Thinking): the eyes glance to `(±1.1, -0.8)` and back to `(0, -0.8)`, a new target every
    0.9-1.6 s (seeded), each move a gaze ease. The first word, the end of the request, or 30 s end
    it; at the cap the gaze holds.
+5. **Speaking**: text is arriving in the answer ("Speaking"): 30 Hz at most, ending with the
+   answer.
 
 **Blinks**: never on a timer. One blink 0.5-1.0 s after the page becomes active; one at Send;
 one 0.3 s after an answer ends. That is all.
@@ -211,7 +214,8 @@ and runs both in its step. No new frame hook: `WindowSourceRulesTest.FRAME_HOOKS
 
 **At-rest test** (pong, asked first, rate named): the AI page in front, untouched, 60 s after the
 last event, `dumpsys gfxinfo` over 10 s counts no frames from the page (the same as the bar mark).
-A second reading after a setting is applied: frames for about 0.6 s, then none.
+A second reading after a setting is applied: frames for about 0.6 s, then none. A third after a
+streamed answer: frames at 30 Hz or less while text arrives, none within 0.5 s of the end.
 
 ## Memory
 
@@ -237,83 +241,214 @@ one `drawPoints` for the unlit dots; one `drawCircle` per lit dot (typically 150
 slice measures `BotRaster.render` and `onDraw` on pong (asked first) and names the display rate;
 over 2 ms for the render, it drops to 3 x 3 samples and reports.
 
-## The interpreter
+## The mood tag
 
-**When**: once per user message, at Send, in parallel with the answer, when `MoodGate` says the
-model reads it. Not on the answer: the bot reacts to what the person said; what the app did
-(answer done, error, card) comes through app events.
+One request per message, as Kindalive does. The Assistant's reply itself carries the mood: its
+last line is a short tag the app strips before the text is shown, stored or sent back. The page
+makes no second request and no model is gated off a mood reading by size; the tag works the same
+for the remote model and for the on-device ones. (Decided 12-03; replaces the separate
+interpreter call, its gate and the on-device word list.)
 
-**Input**: the message (first 2,000 characters) and, as one prior turn, the previous answer of
-the chat (first 600 characters) if there is one (Kindalive sends history, prompt_builder.py:138-142).
+### Format
 
-**System prompt**, adapted from `INTERPRETER_SYSTEM_PROMPT` (prompt_builder.py:12-128). Kept
-verbatim: "Available chemicals and what they represent" (40-48), the intensity scale (50-59), the
-rules (61-81) with "robot" read as "assistant", "JSON FORMAT REQUIREMENTS" (83-89), and the
-single-event and multi-fact calibration lines (93-113). Dropped: the reply and voice
-instructions (13-38) and the full grandmother JSON (117-125), replaced by its impulses-only form.
-The opening becomes:
+```
+[[mood: happiness 0.6, calm 0.3]]
+```
 
-> You read how a message to a phone's assistant moves the assistant's neurochemical mood model.
-> Return a JSON object with exactly one field: {"impulses": [ ... ]}.
-> `impulses` is a JSON array of chemical-impulse objects (0 to 8 of them), each like
-> {"chemical": "dopamine", "delta": 0.25}, with "duration_seconds" only for ambient conditions.
+- One or two pairs of an emotion word from Kindalive's eight (happiness, excitement, anger, calm,
+  bonding, anxiety, sadness, euphoria) and a strength, separated by commas, in `[[mood: ` ... `]]`.
+- Parsing is tolerant: case-insensitive, spaces optional around the colon and the comma, the
+  strength optional (0.5), a strength above 1 read as 1, a strength of 0 or below skips the pair, an
+  unknown word skips the pair, a third pair is ignored. No valid pair, or a missing `]]`, gives no
+  mood. A strength is a decimal (`0.6`, `.6`); a percentage or a word is not one.
 
-and the end: "Respond ONLY with the JSON object. No prose outside it, no markdown fences." Most
-messages to an assistant are requests, not news; one added calibration line says so: `"what's
-the weather tomorrow"` → `[]`; `"thanks, that worked!"` → `dopamine 0.15, oxytocin 0.10`.
+**Why emotion words and not chemical impulses.** The chemistry of `Numbers ported` is eight
+numbers with signs. A model that can write nested JSON with eight float deltas can also write
+this; the 2B-class on-device models (E2B) cannot be trusted to, and the JSON costs about 60 output
+tokens against about 14 here. Kindalive's own projection is the inverse of what we need: emotions
+are weighted sums of the chemicals (projection.py:47-97), so one emotion word carries a whole
+chemical pattern that the app expands, and two words recover most blends. What is lost: a mood the
+eight words cannot say (mixed chemistry such as high cortisol with high dopamine). Raw impulses stay
+a possible second format for big models; nothing here builds it.
 
-**User prompt**: Kindalive's freeform preamble (158-173) with "the robot's OWNER is speaking to
-the robot" read as "the person is talking to the assistant", then `Current dominant mood: <name>`
-and `Current chemical summary: <top 4 by |level - 0.5|, as name=0.00>` (197-203), then
-`Message: <text>`. No personality and no affinity lines (we have neither).
+### Emotion to impulses
 
-**Schema**: `{"impulses": [{"chemical": string, "delta": number, "duration_seconds": number?}]}`;
-a bare array is accepted too (llm_interpreter.py:89-96).
+Each word expands to one recipe, the chemical impulses at strength 1.0, derived from Kindalive's
+emotion weights: `delta = 0.5 * weight / (largest |weight| of that emotion)`, rounded to 0.05, a
+delta under 0.1 in size dropped; the inverted terms of sadness lower their chemical. Applied as
+`delta * strength`, instant impulses with no source id (as Kindalive's LLM impulses), summed per
+chemical across the two pairs and clamped to [-0.5, 0.5], which is Kindalive's validator limit
+(validator.py:69) applied after mapping; a word has at most 5 chemicals, and two words at most 8.
 
-**Request**: `FeatureRequest.Call.chat(TaiFunction.ASSISTANT, body).priority(INTERACTIVE)
-.timeoutMs(10_000)` started with `FeatureRequest.get(ctx).start(call, sink)` so it has a
-`Handle`. The body names the model explicitly: the resolution's remote name (`remote/<id>`), so
-the call can never fall to a local load if the pick changes under it. `stream: false`,
-`temperature: 0` (config/interpreter.toml), `max_tokens: 512` (Kindalive asks 1024 with a reply
-to write; impulses need far less, and reasoning models need room). No `response_format`: not
-every OpenAI-compatible server takes it.
+| Word | dopamine | serotonin | oxytocin | testosterone | cortisol | adrenaline | endorphins | gaba |
+|---|---|---|---|---|---|---|---|---|
+| happiness | +0.50 | +0.50 | +0.20 | | -0.30 | | +0.20 | |
+| excitement | +0.40 | | | +0.20 | | +0.50 | | |
+| anger | | | | +0.50 | +0.50 | +0.45 | | -0.45 |
+| calm | | +0.40 | +0.20 | | -0.15 | -0.30 | | +0.50 |
+| bonding | | +0.30 | +0.50 | | | | +0.20 | |
+| anxiety | | -0.20 | | +0.30 | +0.50 | +0.45 | | -0.45 |
+| sadness | -0.40 | -0.35 | -0.35 | | +0.50 | | | |
+| euphoria | +0.50 | | +0.35 | | | +0.35 | +0.50 | |
 
-**Validation** (`MoodReply`): strip code fences (llm_interpreter.py:26-28); start at the first
-`[` or `{` (71-77); drop a `+` before a number and trailing commas (36-39, 51-52); parse; more
-than 8 impulses rejects the reply (validator.py:38-41); an unknown chemical is skipped (53-57); a
-missing or non-numeric delta rejects it (60-66); delta clamped to [-0.5, 0.5] (69); duration to
-[0, 300] s, non-numeric as 0 (72-77). A rejected reply, a timeout or a transport error gives **no
-impulses**. Kindalive instead applies a cortisol +0.05 nudge on failure (fallback_rules.py:17-24);
-we do not, or a flaky network would make the bot drift into stress.
+Hand-derived check (rest levels, no decay, the projection of `Numbers ported`): after one word at
+strength 1.0 the top emotion is happiness 0.75, excitement 0.61 (happiness 0.44), anger 0.69
+(anxiety 0.60), calm 0.79, bonding 0.67 (calm 0.54), sadness 0.79, euphoria 0.65 (happiness 0.60).
+Anxiety is the exception: its weights share cortisol and adrenaline with anger and the recipe
+leaves anger 0.62 above anxiety 0.58, as Kindalive's own weights do. The face is drawn from the
+muscles, not from the dominant word, and the dominant emotion only sets the glow, so this is a
+Watch on pong item, not a fix. `happiness 0.6, calm 0.3` gives dopamine +0.30, serotonin +0.42,
+oxytocin +0.18, cortisol -0.225, adrenaline -0.09, endorphins +0.12, gaba +0.15.
 
-**Cancel with the turn**: at most one mood call in flight. A newer Send, Stop, New chat, opening
-another chat, deleting the chat and the page's release cancel it (`Handle.cancel()`); a result
-applies only if its turn token is still current. A result that lands after the answer ended
-still applies (the person's words still count).
+**Fade.** The mood fades to calm over minutes (decided 12-03). Kindalive's half-lives are a
+robot's hours (serotonin 4 h); a smile that long on a chat page is wrong. The page runs the engine
+with every half-life divided by 24 (`MoodEngine.PAGE_HALF_LIFE_SCALE`, a constructor argument; the
+table above stays Kindalive's, and the goldens run at scale 1): serotonin 600 s, testosterone
+300 s, cortisol and gaba 150 s, oxytocin and endorphins 75 s, dopamine 50 s, adrenaline 7.5 s.
+Interactions and drips keep their per-second rates. Pong confirms how long a typical (0.3 to 0.6)
+tag takes to leave the face; the scale is the one knob.
 
-**Threads and logs**: the call runs on the assistant's background executor; impulses apply on
-the main thread. Logs name the outcome only (`mood: model, 3 impulses` / `mood: failed
-<errorCode>`): never the message, the reply text, the prompt or the key, and nothing goes to the
-motion log.
+### The system prompt addition
 
-## The gate
+Added to the Assistant's system prompt. Today a plain chat turn has none: `AssistantEngine.run`
+builds `system` only for a settings turn (`AssistantSettingsTurn.instructions`, `system` null
+otherwise) and `buildBody` writes it as the `system` message. So the tag line **is** the system
+prompt of a plain turn, and a settings turn keeps its own instructions with no tag (the card's
+result is an app event, and a small model's tool call is not the place to ask for a second
+output). Text, kept short and constant (a constant text also keeps the on-device conversation key
+stable, `LiteRtTaiRuntime` line 804):
 
-`MoodGate.useModel(resolution, remoteReady)`: true only when the Assistant's chat request goes
-to the remote provider (the same resolution `FeatureRequest` uses for `TaiFunction.ASSISTANT`;
-*check in code* that `TaiFunctionModels.resolve(ASSISTANT)` is that rule) and the remote is set
-up. Every on-device model is gated off, E4B included: the runtime answers one request at a time,
-so a mood call would queue in front of or behind the answer, and the brief's rule is that
-nothing leaves the phone for moods when the chat runs on it. Gated turns use `MoodRules` and the
-app events.
+> End every answer with one last line that says how the conversation felt to you, exactly like
+> `[[mood: happiness 0.6]]` or `[[mood: calm 0.5, bonding 0.3]]`. Use one or two of these words:
+> happiness, excitement, anger, calm, bonding, anxiety, sadness, euphoria, each with a strength
+> from 0.1 to 1. For a plain answer write `[[mood: calm 0.2]]`. Never mention this line.
 
-## Rules (on-device and fallback)
+About 95 words, roughly 120 prompt tokens on every plain request, and about 14 more output tokens
+per answer (*estimated*; K3 measures the first from the remote's `usage` and the second from a
+sample). The window the context fitter sees shrinks by `MoodTagPrompt.TOKENS` (120) on plain turns,
+as `AssistantSettingsTurn.reserveTokens` does for a settings turn. A model that does not take the
+`system` role has it folded into the first user turn by the runtime
+(`TaiSystemPromptFolding`), which is no change here.
 
-Kindalive has no rule interpreter to port: its rules are the one cortisol nudge above; the 14
-source rules were removed upstream (fallback_rules.py:6-8). The bot on a phone model gets its
-moods from two places:
+### The stream filter
 
-1. **App events** (`AppMoodEvents`, always, model or not; each has its own source id, so repeats
-   saturate):
+`MoodTagFilter` (pure; in `assistant/mood`) sits in the engine between the transport's text and
+`g.text` (`AssistantEngine.appendDelta`, from `onEvent`). Everything downstream sees filtered text:
+the store, the listeners and the thread adapter, the settings-turn parser (`textOf`). The tag must
+never flash.
+
+- **Held, not shown.** The filter holds back the longest suffix of what it has seen that is
+  trailing whitespace followed, optionally, by a *candidate*: text starting at `[` that is still a
+  prefix of `[[mood:` or, once it is `[[mood:`, continues on the same line for at most 80
+  characters up to `]]`. Everything before the held suffix is released at once.
+- **Not a tag.** A candidate that stops matching (a character that breaks the prefix, a newline,
+  80 characters) is released in order, with the whitespace that preceded it, and filtering goes on
+  after it (the breaking character may start a new candidate, as in `[[[`). So `[1]`, `[[wiki]]` and
+  markdown links appear after at most the few characters they take to be recognised.
+- **A complete tag** `[[mood: ... ]]` is held with the whitespace before it, and further whitespace
+  is held. Any other character after it releases everything held, the tag as ordinary text: a tag
+  counts only as the last thing in the answer. A lookalike in the middle of a text therefore shows
+  as written.
+- **End of the stream** (`flush`): a complete tag is parsed and dropped; held whitespace is dropped
+  (a trailing newline is not stored); a candidate begun as `[[m` or longer is a cut tag and is
+  dropped; `[` or `[[` alone is released. Nothing is held past the end of a request.
+- No allocation per chunk: one filter per generation with one reused `StringBuilder` for the held
+  part and one for the release; `feed(CharSequence, StringBuilder out)` appends into the caller's
+  builder.
+
+**When the mood applies.** At the flush, on a request that ended as an answer (not stopped, not an
+error), when the tag is complete and gave at least one valid pair: the engine tells its listener
+`onMoodTag(chatId, messageId, MoodTag)` (a new `default` no-op method on
+`AssistantEngine.Listener`, delivered through the engine's `notifier` like the others, before the
+answer's `finish`). The controller expands it by the recipes and applies the impulses, then the
+Answer done event. The speaking flap runs meanwhile (`Speaking`).
+
+### Storage and history
+
+- `AssistantChatStore` keeps the reply without the tag. Nothing about moods is stored (`Memory of
+  the mood`).
+- Past replies sent back as history carry no tag: `ContextFitter` reads the store. The system
+  prompt alone asks for it each turn. *Check in
+  code* (`LiteRtTaiRuntime`, `conversationTranscript`): the runtime fingerprints the reply it
+  produced, tag included, and the next request carries it without; if that mismatch makes the
+  on-device conversation rebuild and prefill every turn, K3 reports it, and pong measures it (owed).
+  If it costs, an on-device model goes on the gate's list below.
+
+### Paths that do not apply
+
+| Path | The bot does |
+|---|---|
+| Settings turn (tool calls, `set_setting` lines, the card, sheet `06`) | No tag is asked. The card's result is an app event (`06`). A tag a model writes anyway is stripped and applied like any other. |
+| Stopped | The held partial is dropped, no mood applies, no Answer done impulse (as before). |
+| Cut off (no `]]`, the stream ends or the model stops) | A cut tag is dropped; the answer text is kept and is an answer. No mood applies; the Answer done impulse does. |
+| Error | The held part is dropped; the Error impulse applies; no tag. |
+| Answer that is only a tag | Empty after stripping: today's empty-answer error, with the Error impulse. |
+| Retry | A new filter; the same as a new answer. |
+| Tag missing or malformed | The impulses of the app events only (the Answer done impulse). The hand-written word list is dropped: see "Rules" below. |
+| Reasoning text | Not filtered; the tag is asked for in the answer, not the reasoning. |
+
+### Privacy
+
+Unchanged: the chat's one request goes to the backend the chat already uses (the on-device
+model, or the remote server the person set up). The page sends no other request, and the tag is
+text in the reply and the prompt that backend already sees. Logs name only the outcome (`mood: tag
+ok` / `mood: no tag`): never the reply text, the prompt or the key, and nothing goes to the motion
+log.
+
+### The gate
+
+`MoodTagGate.asks(modelId)`: true unless the model id is on a short constant list of models known
+to break with the tag; the list starts empty. A model goes on it if the pong measurement shows it
+does not take the tag (fewer than 16 of 20 plain prompts end in a well-formed tag), writes the tag
+before the answer or inside it, or the answer gets worse or slower for it (including the
+conversation rebuild above). The measurement is owed on pong for E2B, E4B and the remote model that
+is set up (asked first; the caller runs it). The id is the one the request is served with (*check
+in code*: `TaiFunctionModels.resolve(ASSISTANT)`, off the main thread, in `AssistantEngine.run`).
+A gated model gets no tag line and the bot uses app events alone.
+
+### Rules
+
+The old word list (the lexicon `MoodRules`, English words in the user's message) is dropped. It
+read the person's message, not the bot's own feeling; English only; and with the tag every model
+has a real source for the mood, so the list would fire on gated models alone, whose faces are
+carried by the app events. Nothing reads the user's text for moods.
+
+## Speaking
+
+The mouth flaps gently while the answer streams and stops the moment it ends (decided 12-03).
+Kindalive's flap (face3d.js:217-228) adds `jaw_open` as `0.10 + 0.55 * |0.6 sin(27 t) + 0.4
+sin(17.3 t + 1.7)| + 0.30 * pulse`, eased with tau 0.05 s, for a spoken reply. Ours is slower and
+smaller, for text:
+
+- `speechJaw` target = `0.06 + 0.16 * |0.6 sin(2 pi 2.2 t) + 0.4 sin(2 pi 3.4 t + 1.7)|`, so the
+  added jaw is between 0.06 and 0.22; eased with tau 0.05 s; added to `jaw_open` (clamped to 1)
+  before the raster; no pulse.
+- Frames at most 30 Hz (a frame after at least 33 ms), one `FrameStep.ASSISTANT_FACE` task.
+- It runs only while text is arriving: from the first visible text of the answer; paused 1.5 s
+  after the last visible text change (a stall, or the held tag); resumed by the next. It ends on
+  done, stop, error, retry, the chat changing, and the page going inactive. At the end the target
+  is 0; the jaw eases down (about 0.3 s, then no frame). It is a request-running animation,
+  allowed under rule 1, and it ends with the request.
+- Reduced motion: no flap.
+- Waiting glances end at the first word as before (`Rest and motion` 4); the flap and the glances
+  never run together.
+
+## Memory of the mood
+
+Only while the process runs (decided 12-03). The chemistry is a `float[8]` in `MoodEngine`; it
+fades to the baselines over minutes (`Fade` above) and starts calm after a restart. Nothing is
+persisted; no store, no seed jitter (Kindalive's `RESET_JITTER` 0.22, web_ui.py:92, is for a demo).
+
+## Dot colour
+
+Decided 12-03: the app accent. Lit dots take the scheme's accent from the palette
+(`AssistantUi.Palette`) with their alpha from coverage and glow; unlit dots are onSurface at 8%,
+the faint ink the bar mark uses. There is no per-emotion tint.
+
+## App events
+
+What the app does moves the chemistry too (`AppMoodEvents`; each event has its own source id, so repeats
+saturate). The reply's tag (above) comes with the answer; these events never wait for it:
 
 | Event | Impulses | Face it gives from rest (hand-derived) |
 |---|---|---|
@@ -328,15 +463,8 @@ moods from two places:
 | No model, or the model unloaded | pose: eyes closed (blink held at 1), gaze (0, +1) | asleep |
 | Model ready | the closed pose opens with one blink | |
 
-2. **`MoodRules`** on the message, gated turns only: a short lexicon (Open: rules has the
-   proposed table). Nothing else reads the text.
-
 These replace `06`'s PLEASED / UNSURE reactions on the page: the chemistry shows them, and they
 fade by decay instead of a fixed 1.67 s / 1.85 s.
-
-## Dot colour
-
-Open (below). Until the developer picks, builders use option A.
 
 ## Tests (pure first; golden numbers derived by hand from the formulas, never by running Kindalive)
 
@@ -361,7 +489,7 @@ Open (below). Until the developer picks, builders use option A.
   - Coverage 1.0 at the cell (10, 10) inside the left eye, 0 at (0, 0) and (35, 29).
   - Gaze (0, +1): coverage at (10, 8) falls from 1.0 and at (10, 13) rises to 1.0.
   - Applied-setting muscles give the arc branch; blink 1 gives the eye half-height 1.0.
-- `BotDirectorTest`, fake clock:
+- `BotDirectorTest`, fake clock (the flap too):
   - A full muscle step stops scheduling frames by 0.59 s; one frame of 16.67 ms moves 0.1406 of
     the gap; after 0.11 s, 0.632.
   - At rest, active: no frame task, no drift tick.
@@ -369,11 +497,38 @@ Open (below). Until the developer picks, builders use option A.
   - The drift tick backs off 30, 60, 120 s… to 600 s and stops when every muscle is within 0.03 of
     rest; a drift tick draws one frame or none.
   - Waiting glances stop at 30 s; blinks occur only at the three events.
-- `MoodReplyTest`: fences, prose before the JSON, `+0.35`, trailing commas, 9 impulses (rejected),
-  an unknown chemical (skipped), delta 0.9 (0.5), duration 900 (300), a bare array.
-- `MoodGateTest`: remote resolution and set up gives true; remote not set up, E2B, E4B give false.
-- `MoodInterpreterTest`: a fake `FeatureRequest`; a newer Send, Stop and release cancel; a stale
-  token drops the result; no log line carries the message or key (capture the logger).
+  - Flap: frames at most 30 Hz while text arrives; the added jaw stays within 0.06 to 0.22; it
+    pauses 1.5 s after the last text and resumes; after done, stop, error, retry and inactive
+    there is no pending callback within 0.5 s; reduced motion never flaps.
+- `MoodTagTest`: `[[mood: happiness 0.6, calm 0.3]]` parses to two pairs; upper case, no space
+  after the colon, `.6`, a missing strength (0.5), 1.7 (1.0), strength 0 (pair skipped), an unknown
+  word (skipped), a third pair (ignored), `[[mood: ]]`, `[[mood happiness]]`, a missing `]]` (all
+  no mood).
+- `MoodTagFilterTest`:
+  - Whole tag at the very end with and without a trailing newline; the answer text returned
+    without it and without the newline before it.
+  - The same input fed in one chunk, in single characters, and split at every position: the same
+    output, and at no point does the output contain `[`, `[[mood` or any of the tag's characters
+    while a candidate is held (the tag never flashes).
+  - Missing tag: the text is released in full. Malformed (`[[mood: ]]` is a tag with no pair:
+    stripped, no mood; `[[mood happiness]]` and a cut `[[mood: hap` at the end: not delivered, cut
+    one dropped).
+  - A lookalike in normal text (`use [[mood: calm 0.5]] in the config file`), `[1]`, `[[wiki]]`, a
+    markdown link, `[[[`: released as written, in order, nothing lost or reordered.
+  - A complete tag followed by more text: shown as text. Whitespace before the tag held and
+    dropped at the end.
+  - `flush` after a stop: a held candidate of `[[m` or longer is dropped, `[` and `[[` are
+    released.
+- `MoodRecipesTest`: each row of the table exactly; `happiness 0.6, calm 0.3` gives the seven
+  deltas listed; a sum over 0.5 clamps to 0.5; at rest, one word at strength 1.0 leaves the top
+  emotions listed in "The mood tag" (to 0.01); never more than 8 impulses; no delta over 0.5.
+- `MoodTagGateTest`: asks by default; false for a listed id; a null id asks.
+- `AssistantEngineTest` additions (fake transport, fake listener): neither the store, the listener
+  snapshots nor the transport-facing history ever hold tag text (checked after every chunk); the
+  request body carries the tag line as the `system` message on a plain turn and has none on a
+  settings turn or a gated model; `onMoodTag` fires once, at the end, before the done message
+  change, and not on stop, error or a cut tag; an answer that is only a tag ends as the empty-answer
+  error; the history of the next turn has no tag; retry starts a clean filter.
 - `BotBandTest`: the table above, including the landscape row; keyboard up is half of down's cell,
   rounded down to 0.25 dp.
 - `PipelineFaceClockTest` (or the existing clock tests): two clients pending run in one step;
@@ -390,75 +545,41 @@ Open (below). Until the developer picks, builders use option A.
 - **Inherited and detached**: the bot uses the palette (`AssistantUi.Palette`), no surface
   property.
 - **Reverse states**: every impulse decays; asleep opens on ready; Composing's smaller bot
-  returns on keyboard down.
+  returns on keyboard down; the flap ends on every way a request ends.
 - **Themes and scheme**: light, dark, black, Material You, scheme chrome: colours only from the
   palette (accent and onSurface), never system roles.
 - **Density and font scale**: the cell has a floor (2.5 dp) and a cap (8 dp); at large font the
   thread's room shrinks first; the band follows `H`, not font.
 - **Editions**: nothing names a package. The licence entry is in every edition through the merge.
 - **The system IME**: no new path.
-- **Remote and on-device chat**: the gate; the remote send fix (`09`, K0).
+- **Remote and on-device chat**: the same tag and filter for both; the gate by model id; the
+  remote send fix (`09`, K0).
 
-## Open: look
+## Watch on pong
 
-1. **Dot colour.** (A) Every lit dot in the palette's accent, its alpha from coverage and glow; the
-   off dots onSurface at 8%. The face's shape carries the mood. (B) Kindalive's tint: the lit dots
-   take the dominant emotion's colour (web_ui.py:75-84: happiness #E6A23C, excitement #D96B2C,
-   anger #C4513F, calm #4FB7A6, bonding #7FB3D9, anxiety #B892D1, sadness #6B87A8, euphoria
-   #C678DD), eased with the muscles' `k`. (C) The accent, mixed 30% toward (B)'s colour.
-   **Recommend A**: it follows the scheme on every theme, and B's eight hues ignore Material You
-   and light panes (rust red on a light glass pane reads as an error). B is a one-function swap
-   later if the developer wants Kindalive's look.
-2. **Speaking flap** (face3d.js:217-228, a jaw flap at syllable rate while the reply is spoken).
-   **Recommend not now**: the page shows text, not speech, and a flap while streaming is a
-   continuous animation for the whole answer. Port it with voice output.
-3. **Size cap.** `CELL_MAX` 8 dp gives a 279 dp wide face on the canvas frame (72% of the width).
+Not open questions; decided, to look at on the device.
+
+- **Header plus band** takes about 55% of the pane for reading in a conversation (header 56 dp plus
+  the band, 40% of the chat), and the band stays at about half size with the keyboard up.
+- Tag compliance for E2B, E4B and the remote model (20 plain prompts each; the gate), and the
+  on-device conversation rebuild (`The mood tag`, Storage and history).
+- How long a 0.3 to 0.6 mood takes to leave the face (`Fade`).
+- Anxiety reading close to anger; the flap's look.
+- The at-rest and streaming frame counts (`Rest and motion`).
+
+## Open
+
+1. **Size cap.** `CELL_MAX` 8 dp gives a 279 dp wide face on the canvas frame (72% of the width).
    **Recommend keeping 8** and judging on pong; 7 dp (252 x 210) is the fallback if it feels heavy.
+2. **Keyboard size change** (the step between the two band sizes at keyboard up and down).
+   **Recommend**: the layout happens once at the ride's start (the band and pitch jump to the
+   target); the `BotView`'s scale on its RenderNode (pivot at the face's top centre) runs from the
+   old size to the new over the ride's own fraction, so the face shrinks with the keyboard and no
+   frame lays out. The alternative, a jump with no scale, is simpler and visibly abrupt.
+3. **Landscape.** The table hides the bot on a landscape phone (cell 2.25 dp). **Recommend**
+   keeping that: the bar mark still shows a request, and a side column would be a second layout to
+   own. The alternative is a band on the left, 40% of the width, beside the thread.
 
-## Open: rules
-
-The lexicon `MoodRules` applies on gated (on-device) turns, matched on lowercased whole words,
-first match per row, at most three rows per message, English only. **Recommend this table**:
-
-| Words | Impulses |
-|---|---|
-| thanks, thank you, thx, cheers | oxytocin +0.15, dopamine +0.10 |
-| great, awesome, perfect, love, nice, works, worked | dopamine +0.15, endorphins +0.05 |
-| sorry, sad, tired, lonely | cortisol +0.10, oxytocin +0.05 |
-| broken, wrong, doesn't work, failed, stupid | cortisol +0.10, adrenaline +0.05 |
-| hello, hi, hey, good morning | oxytocin +0.10, dopamine +0.05 |
-| "!" two or more times | adrenaline +0.10 |
-
-Each row has its own source id, so repeats saturate. The alternative is app events only (no text
-reading at all on the phone). Recommend the lexicon: the developer asked for "some pre defined
-emotions" on device, and app events alone barely move the face in a plain question-and-answer
-chat.
-
-## Open: motion
-
-The step between the two band sizes at keyboard up and down. **Recommend**: the layout happens
-once at the ride's start (the band and pitch jump to the target); the `BotView`'s scale on its
-RenderNode (pivot at the face's top centre) runs from the old size to the new over the ride's own
-fraction, so the face shrinks with the keyboard and no frame lays out. The alternative, a jump
-with no scale, is simpler and visibly abrupt.
-
-## Open: landscape
-
-The table hides the bot on a landscape phone (cell 2.25 dp). **Recommend** keeping that: the bar
-mark still shows a request, and a side column would be a second layout to own. The alternative is
-a band on the left, 40% of the width, beside the thread.
-
-## Open: settings
-
-None declared. One candidate if the developer wants it: `assistant_mood_reads_messages`, boolean,
-default true, title "Moods from your messages", summary "The remote model also reads how each
-message feels, in one short extra request." **Recommend not now**: the text goes only to the
-server the chat already uses, and the extra request is small (roughly 700 prompt tokens with the
-trimmed prompt, under 100 out; *estimated*, K3 measures it). If added, the coordinating session
-sequences it after the open settings branch merges.
-
-## Open: persistence
-
-**Recommend** the mood lives in memory only and starts at the baselines with the process (no
-store, no seed jitter: Kindalive's `RESET_JITTER` 0.22, web_ui.py:92, is for a demo). The launcher
-process rarely dies, so the mood carries across days anyway.
+Closed 12-03 (the developer): dot colour (the accent), speaking flap (yes, while text arrives),
+the mood source (the tag), the on-device word list (dropped), settings (none: no extra request to
+opt out of), persistence (memory only).
