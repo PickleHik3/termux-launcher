@@ -83,6 +83,10 @@ public final class ControlBarView extends View {
         default void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
         }
 
+        /** The Dock's turning rows settled on page {@code page} (0-based): a swipe or a screen reader's action. */
+        default void onDockPage(int page) {
+        }
+
         /** A tap on pinned app {@code index}. */
         void onPinnedApp(int index);
 
@@ -791,6 +795,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
+        mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
@@ -1184,6 +1189,10 @@ public final class ControlBarView extends View {
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         mButtonRows = rows;
+        stopTurn();
+        mDockPages = rows.pages();
+        // A layout that lost the page in front shows its first.
+        mDockPage = DockPages.pageOf(mDockPage, mDockPages);
         retargetMorph(false);
         place();
         invalidate();
@@ -1199,6 +1208,7 @@ public final class ControlBarView extends View {
         if (typing == mTyping) return;
         // The other state's rows swap in: every gesture on the old ones ends with nothing run.
         cancelGestures();
+        stopTurn();
         mTyping = typing;
         retargetMorph(false);
         place();
@@ -1332,9 +1342,8 @@ public final class ControlBarView extends View {
             // The A–Z row is the letters' own view at the card's bottom: its height stays there.
             if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
-            // Page 1 only, as the button rows: a layout's other pages are not shown yet.
             int placed = mButtonItems.size();
-            mButtonRows.place(row, 0, left, right, y, bottom, gap, mButtonItems, mButtonCells, mButtonPills);
+            placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
@@ -1574,6 +1583,281 @@ public final class ControlBarView extends View {
         if (act != null) mListener.onDockAct(act, fire == DockButtonPress.Fire.LOCK);
     }
 
+    /**
+     * Places one button row from {@code top} to {@code bottom}: the page in front of a row that
+     * turns ({@link DockPages}), a row that stays its first. While a swipe turns the pages, a
+     * turning row's page in front and its neighbours go to the turning lists instead, each a
+     * row's span along from the next, so the swipe only translates them.
+     */
+    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row, float left, float right,
+                          float top, float bottom, float gap) {
+        boolean turns = mDockPages > 1 && DockPages.turns(row);
+        if (turns) {
+            mTurnBands.add(new RectF(left, top, right, bottom));
+            mTurnSpanPx = right - left;
+            mTurnLeft = left;
+            mTurnRight = right;
+            mTurnDotsY = Math.max(mTurnDotsY, bottom);
+        }
+        if (turns && mTurning) {
+            int last = DockPages.lastPlaced(mDockPage, mDockPages);
+            for (int page = DockPages.firstPlaced(mDockPage); page <= last; page++) {
+                float off = DockPages.offsetPx(page, mDockPage, right - left);
+                mButtonRows.place(row, page, left + off, right + off, top, bottom, gap, mTurnItems, mTurnCells,
+                    mTurnPills);
+            }
+            return;
+        }
+        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap, mButtonItems,
+            mButtonCells, mButtonPills);
+    }
+
+    // ---- the Dock's pages (ADR 0051): a sideways swipe on the turning rows ----------------------
+
+    /** The page of the turning rows in front (0-based), and how many pages the layout has. */
+    private int mDockPage;
+    private int mDockPages = 1;
+    /** Each turning row's rectangle as placed, room coordinates: where a swipe may start. */
+    @NonNull private final List<RectF> mTurnBands = new ArrayList<>();
+    /** The turning rows' span, its ends and the bottom of the lowest one, px. */
+    private float mTurnSpanPx;
+    private float mTurnLeft;
+    private float mTurnRight;
+    private float mTurnDotsY;
+    /** The press went down on a turning row: a sideways move past the slop turns the pages. */
+    private boolean mDownOnTurning;
+    /** A swipe turns the rows: their pages around the one in front stand in the lists below. */
+    private boolean mTurning;
+    /** Where the turning rows stand now, in pages. */
+    private float mTurnPos;
+    private float mTurnStartX;
+    private long mRowsDownTime;
+    @NonNull private final List<com.termux.app.controlbar.dock.DockItem> mTurnItems = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnCells = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnPills = new ArrayList<>();
+    /** The turning pages' legends, made once as a swipe starts. */
+    @NonNull private final DockButtonDrawer mTurnDrawer;
+    /** The page dots' strength: 1 while a swipe runs, fading to 0 after it settles. */
+    private float mTurnDotsAlpha;
+    @Nullable private ValueAnimator mTurnSettle;
+    @Nullable private ValueAnimator mTurnDotsFade;
+    private float mTurnFrom;
+    private float mTurnTo;
+    private int mTurnTarget;
+    private int mNextPageActionId = View.NO_ID;
+    private int mPrevPageActionId = View.NO_ID;
+
+    /** The page in front of the layout's turning rows (0-based). */
+    int dockPage() {
+        return mDockPage;
+    }
+
+    /** How many pages the layout in front turns through. */
+    int dockPages() {
+        return mDockPages;
+    }
+
+    /** Whether a swipe is turning the rows now, for tests. */
+    boolean dockTurning() {
+        return mTurning;
+    }
+
+    /** The turning rows' pages around the one in front while a swipe runs, for tests. */
+    @NonNull
+    List<com.termux.app.controlbar.dock.DockItem> turnItems() {
+        return mTurnItems;
+    }
+
+    /**
+     * Brings page {@code page} of the turning rows in front at once (the bar's own kept page, or
+     * the Dock editor's); a page past the last is the first. A swipe under way ends.
+     */
+    void setDockPage(int page) {
+        int target = DockPages.pageOf(page, mDockPages);
+        if (target == mDockPage) return;
+        stopTurn();
+        mDockPage = target;
+        place();
+        invalidate();
+    }
+
+    /** Whether ({@code x}, {@code y}) is on a turning row and the rows have pages to turn. */
+    private boolean onTurningRow(float x, float y) {
+        if (mDockPages <= 1) return false;
+        for (int i = 0; i < mTurnBands.size(); i++) if (mTurnBands.get(i).contains(x, y)) return true;
+        return false;
+    }
+
+    private void startTurn(float x, long downTime) {
+        cancelButton();
+        stopTurn();
+        mTurning = true;
+        mTurnStartX = x;
+        mRowsDownTime = downTime;
+        mTurnPos = mDockPage;
+        mTurnDotsAlpha = 1f;
+        android.view.ViewParent parent = getParent();
+        if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+        // Once, as the swipe starts: the pages either side are placed and only move from here.
+        place();
+        mTurnDrawer.prepare(mTurnItems, mTurnCells);
+        invalidate();
+    }
+
+    private void trackTurn(float x) {
+        mTurnPos = DockPages.dragPosition(mDockPage, x - mTurnStartX, mTurnSpanPx, mDockPages);
+        invalidate();
+    }
+
+    /** The finger let go at {@code x}: the rows settle on the nearer page, or one along on a fling. */
+    private void endTurn(float x, long eventTime) {
+        settleTurn(DockPages.settle(mDockPage, x - mTurnStartX, mTurnSpanPx, eventTime - mRowsDownTime,
+            mTouchSlop, mDockPages));
+    }
+
+    /** The rows go to {@code page}, over the deck's settle time, or at once with reduced motion. */
+    private void settleTurn(int page) {
+        mTurnTarget = page;
+        if (ReducedMotion.isEnabled(getContext()) || mTurnPos == page) {
+            finishTurn();
+            return;
+        }
+        ValueAnimator settle = mTurnSettle;
+        if (settle == null) {
+            settle = ValueAnimator.ofFloat(0f, 1f);
+            settle.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+            settle.setInterpolator(mPageEase);
+            // The fraction, not the boxed value: a frame allocates nothing.
+            settle.addUpdateListener(a -> {
+                mTurnPos = mTurnFrom + (mTurnTo - mTurnFrom) * a.getAnimatedFraction();
+                invalidate();
+            });
+            settle.addListener(new android.animation.AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(android.animation.Animator animation) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(android.animation.Animator animation) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    if (!mCancelled) finishTurn();
+                }
+            });
+            mTurnSettle = settle;
+        }
+        mTurnFrom = mTurnPos;
+        mTurnTo = page;
+        settle.start();
+    }
+
+    /** The swipe has settled: the page in front is placed as at rest, and the dots fade. */
+    private void finishTurn() {
+        int page = mTurnTarget;
+        boolean changed = page != mDockPage;
+        mTurning = false;
+        mDockPage = page;
+        mTurnPos = page;
+        place();
+        fadeDots();
+        mAccess.invalidateRoot();
+        if (changed) mListener.onDockPage(page);
+    }
+
+    /** A swipe under way stops where it is, nothing turned (a cancelled stream, a new layout). */
+    private void stopTurn() {
+        if (mTurnSettle != null) mTurnSettle.cancel();
+        if (mTurnDotsFade != null) mTurnDotsFade.cancel();
+        mTurnDotsAlpha = 0f;
+        if (!mTurning) return;
+        mTurning = false;
+        mTurnPos = mDockPage;
+        place();
+        invalidate();
+    }
+
+    /** A settle under way ends at its page now, so a new press meets the rows at rest. */
+    private void settleNow() {
+        ValueAnimator settle = mTurnSettle;
+        if (settle == null || !settle.isRunning()) return;
+        settle.cancel();
+        finishTurn();
+    }
+
+    private void fadeDots() {
+        ValueAnimator fade = mTurnDotsFade;
+        if (fade == null) {
+            fade = ValueAnimator.ofFloat(0f, 1f);
+            fade.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+            fade.setStartDelay(AppDeckLayout.PAGE_SETTLE_MS);
+            fade.addUpdateListener(a -> {
+                mTurnDotsAlpha = 1f - a.getAnimatedFraction();
+                invalidate();
+            });
+            mTurnDotsFade = fade;
+        }
+        if (ReducedMotion.isEnabled(getContext())) {
+            mTurnDotsAlpha = 0f;
+            invalidate();
+            return;
+        }
+        fade.start();
+    }
+
+    /** A screen reader's Next page and Previous page, offered while a turning row shows. */
+    private void syncPageActions() {
+        boolean shown = mDockPages > 1 && !mTurnBands.isEmpty();
+        boolean next = shown && mDockPage < mDockPages - 1;
+        boolean previous = shown && mDockPage > 0;
+        if (next != (mNextPageActionId != View.NO_ID)) {
+            if (next) {
+                mNextPageActionId = ViewCompat.addAccessibilityAction(this,
+                    getContext().getString(R.string.dock_next_page), (v, args) -> turnBy(1));
+            } else {
+                ViewCompat.removeAccessibilityAction(this, mNextPageActionId);
+                mNextPageActionId = View.NO_ID;
+            }
+        }
+        if (previous != (mPrevPageActionId != View.NO_ID)) {
+            if (previous) {
+                mPrevPageActionId = ViewCompat.addAccessibilityAction(this,
+                    getContext().getString(R.string.dock_previous_page), (v, args) -> turnBy(-1));
+            } else {
+                ViewCompat.removeAccessibilityAction(this, mPrevPageActionId);
+                mPrevPageActionId = View.NO_ID;
+            }
+        }
+    }
+
+    /** Turns the rows {@code step} pages at once (a screen reader's action). */
+    private boolean turnBy(int step) {
+        int page = mDockPage + step;
+        if (page < 0 || page >= mDockPages) return false;
+        setDockPage(page);
+        mListener.onDockPage(page);
+        mAccess.invalidateRoot();
+        return true;
+    }
+
+    /** The turning rows' pages and their dots while a swipe runs or its dots fade. */
+    private void drawTurning(@NonNull Canvas canvas) {
+        if (mTurning && !mTurnItems.isEmpty() || mTurning && !mTurnPills.isEmpty()) {
+            int save = canvas.save();
+            canvas.clipRect(mTurnLeft, 0f, mTurnRight, getHeight());
+            canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
+            mButtonDrawer.drawPills(canvas, mTurnPills);
+            mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mButtonArt, -1);
+            canvas.restoreToCount(save);
+        }
+        if (mTurnDotsAlpha > 0f && mDockPages > 1 && !mTurnBands.isEmpty()) {
+            mButtonDrawer.drawPageDots(canvas, (mTurnLeft + mTurnRight) / 2f, mTurnDotsY, mDockPages,
+                mTurning ? mTurnPos : mDockPage, mTurnDotsAlpha);
+        }
+    }
+
     private boolean onButtonRows(float y) {
         return (!mButtonsAbove.isEmpty() && y >= mButtonsAbove.top && y < mButtonsAbove.bottom)
             || (!mButtonsBelow.isEmpty() && y >= mButtonsBelow.top && y < mButtonsBelow.bottom);
@@ -1590,9 +1874,7 @@ public final class ControlBarView extends View {
         float gap = dp(DockButtonRows.ROW_GAP_DP);
         float y = top;
         for (com.termux.app.controlbar.dock.DockRow r : rows) {
-            // Page 1 only in this slice: a layout's other pages are not shown yet.
-            mButtonRows.place(r, 0, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP), mButtonItems,
-                mButtonCells, mButtonPills);
+            placeRow(r, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP));
             y += row + gap;
         }
         band.set(left, top, right, y);
@@ -2463,6 +2745,8 @@ public final class ControlBarView extends View {
         placeCells();
         if (press != null) keepButtonPress(press, pressed);
         wantButtonArt();
+        // The page actions follow what was placed: a turning row shown, a page either side.
+        syncPageActions();
         mAccess.invalidateRoot();
     }
 
@@ -2496,6 +2780,11 @@ public final class ControlBarView extends View {
         mButtonItems.clear();
         mButtonCells.clear();
         mButtonPills.clear();
+        mTurnItems.clear();
+        mTurnCells.clear();
+        mTurnPills.clear();
+        mTurnBands.clear();
+        mTurnDotsY = 0f;
         // The cells are placed again: no plate stays on whatever lands under an old index.
         mButtonPressed = -1;
         mButtonsAbove.setEmpty();
@@ -3305,6 +3594,7 @@ public final class ControlBarView extends View {
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mButtonArt, mButtonPressed);
+        drawTurning(canvas);
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3444,22 +3734,44 @@ public final class ControlBarView extends View {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             // On a changed layout's grid the band holds blocks too: only a button takes the press.
             // A tool's cell there is the tool's, with its gestures, in either placement.
-            mDownOnButtons = onButtonRows(y) && (hit(mButtonCells, x, y) >= 0
+            // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it
+            // but on a tool, which keeps its own gestures.
+            mDownOnTurning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
+            mDownOnButtons = mDownOnTurning || onButtonRows(y) && (hit(mButtonCells, x, y) >= 0
                 || (placement() != DockPlacement.Case.CHANGED && hit(mToolCells, x, y) < 0));
-            if (mDownOnButtons) beginButton(x, y);
+            if (mDownOnButtons) {
+                // A swipe still settling is caught where it is, as the deck's is.
+                if (mTurning) settleNow();
+                mDownX = x;
+                mDownY = y;
+                mDownTime = event.getEventTime();
+                beginButton(x, y);
+            }
         }
         if (mDownOnButtons) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
-                    moveButton(x, y);
+                    if (mTurning) {
+                        trackTurn(x);
+                    } else if (mDownOnTurning && Math.abs(x - mDownX) > mTouchSlop
+                            && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
+                        // Sideways past the slop on a turning row: the press ends, the rows turn.
+                        startTurn(mDownX, mDownTime);
+                        trackTurn(x);
+                    } else {
+                        moveButton(x, y);
+                    }
                     break;
                 case MotionEvent.ACTION_UP:
                     mDownOnButtons = false;
-                    endButton();
+                    if (mTurning) endTurn(x, event.getEventTime());
+                    else endButton();
                     break;
                 case MotionEvent.ACTION_CANCEL:
                     mDownOnButtons = false;
                     cancelButton();
+                    // A cancelled swipe goes back to the page it left.
+                    if (mTurning) settleTurn(mDockPage);
                     break;
                 default:
                     break;
@@ -3807,7 +4119,7 @@ public final class ControlBarView extends View {
      */
     private void cancelGestures() {
         cancelButton();
-        boolean live = mDownOnButtons || mTouch != TOUCH_NONE || mPaging || mAzUp || mJoyUp
+        boolean live = mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp || mJoyUp
             || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
         mDownOnButtons = false;
         endGestures();

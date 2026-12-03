@@ -1098,6 +1098,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public void onDockPage(int page) {
+        sDockPages[mDockKind.ordinal()] = page;
+    }
+
+    @Override
     public void onDockAct(@NonNull DockAct act, boolean hold) {
         DockSender sender = mDockSender;
         switch (act.kind()) {
@@ -1260,10 +1265,64 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             layout = null;
         }
         DockButtonRows rows = DockButtonRows.of(layout, shipped);
-        if (rows.equals(mView.buttonRows())) return;
-        // The App buttons' icons follow what the view places (DockButtonArt).
-        mView.setButtonRows(rows);
-        syncAzRow();
+        // The kind's kept page, unless the layout no longer has it (then its first, kept so).
+        int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
+        sDockPages[mDockKind.ordinal()] = page;
+        if (!rows.equals(mView.buttonRows())) {
+            // The App buttons' icons follow what the view places (DockButtonArt).
+            mView.setButtonRows(rows);
+            syncAzRow();
+        }
+        mView.setDockPage(page);
+    }
+
+    // ---- the Dock's pages (ADR 0051) -------------------------------------------------------------
+
+    /**
+     * The page in front of each layout kind's turning rows (0-based), kept while the process lives:
+     * the Dock comes back on the page it was left on, unless that page is gone.
+     */
+    private static final int[] sDockPages = new int[DockLayoutKind.values().length];
+
+    /** Forgets every kept page, for tests. */
+    static void resetDockPages() {
+        java.util.Arrays.fill(sDockPages, 0);
+    }
+
+    /** The page in front of {@code kind}'s turning rows (0-based). */
+    public int dockPage(@NonNull DockLayoutKind kind) {
+        return DockPages.pageOf(sDockPages[kind.ordinal()], dockPageCount(kind));
+    }
+
+    /** How many pages {@code kind}'s layout turns through; 1 with no layout. */
+    public int dockPageCount(@NonNull DockLayoutKind kind) {
+        return DockPages.pageCount(dockLayout(kind));
+    }
+
+    /** How many pages row {@code row} of {@code kind}'s layout has ({@link DockRow#pageCount}); 0 for no such row. */
+    public int dockRowPageCount(@NonNull DockLayoutKind kind, int row) {
+        DockLayout layout = dockLayout(kind);
+        if (layout == null || row < 0 || row >= layout.rows().size()) return 0;
+        return layout.rows().get(row).pageCount();
+    }
+
+    /**
+     * Brings page {@code page} (0-based) of {@code kind}'s turning rows in front: at once when that
+     * layout is in front, else when it next is. A page the layout does not have is its first.
+     */
+    public void setDockPage(@NonNull DockLayoutKind kind, int page) {
+        sDockPages[kind.ordinal()] = DockPages.pageOf(page, dockPageCount(kind));
+        if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
+    }
+
+    @Nullable
+    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
+        DockLayouts layouts = mDockLayouts;
+        try {
+            return layouts == null ? null : layouts.of(kind);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The tools each place holds changed (or were read): the rows are read again. */

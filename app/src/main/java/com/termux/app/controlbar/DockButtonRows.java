@@ -50,6 +50,8 @@ public final class DockButtonRows {
     @NonNull private final List<DockRow> mBelowTyping;
     private final float mRowDp;
     private final int mCells;
+    /** How many pages the layout's turning rows go through ({@link DockPages#pageCount}). */
+    private final int mPages;
     /** How the layout is placed with the keyboard down and while typing ({@link DockPlacement}). */
     @NonNull private final DockPlacement.Case mCaseDown;
     @NonNull private final DockPlacement.Case mCaseTyping;
@@ -66,6 +68,7 @@ public final class DockButtonRows {
         mBelowTyping = new ArrayList<>();
         mRowDp = layout == null ? DockLayout.DEFAULT_ROW_HEIGHT_DP : layout.rowHeightDp();
         mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
+        mPages = DockPages.pageCount(layout);
         mCaseDown = DockPlacement.caseOf(layout, shipped, false);
         mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
         if (layout == null) return;
@@ -257,6 +260,11 @@ public final class DockButtonRows {
         return mRowDp;
     }
 
+    /** How many pages the layout's turning rows go through; 1 for none. A row's height is the same on each. */
+    public int pages() {
+        return mPages;
+    }
+
     /** How many cells a row has across. */
     public int cells() {
         return mCells;
@@ -288,7 +296,7 @@ public final class DockButtonRows {
         // The rows each state draws, not the layout: the same layout over another derived one may
         // draw other rows.
         DockButtonRows that = (DockButtonRows) other;
-        return mRowDp == that.mRowDp && mCells == that.mCells && mAboveDown.equals(that.mAboveDown)
+        return mRowDp == that.mRowDp && mCells == that.mCells && mPages == that.mPages && mAboveDown.equals(that.mAboveDown)
             && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
             && mBelowTyping.equals(that.mBelowTyping) && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
