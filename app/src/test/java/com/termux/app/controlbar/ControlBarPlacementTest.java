@@ -40,19 +40,19 @@ public class ControlBarPlacementTest {
         // room 589 above the band. The bar stands on 589 + 63 and its top is 873 up; read on the
         // room alone the page ended at 810, under the bar's foot.
         int nav = 63;
-        ControlBarPlacement.BarTop bar = stack -> ControlBarPlacement.topInsetPx(nav, stack, 21, 200);
-        assertEquals(589 + 63 + 21 + 200, ControlBarPlacement.wallPageInsetPx(589, nav, bar));
+        ControlBarPlacement.BarTop bar = (stack, up) -> ControlBarPlacement.topInsetPx(nav, stack, 21, up ? 200 : 315);
+        assertEquals(589 + 63 + 21 + 200, ControlBarPlacement.wallPageInsetPx(589, nav, true, bar));
     }
 
     @Test
     public void aPageUnderTheBarWithTheKeyboardDownStillEndsOnTheBarsTop() {
         // The stack under the navigation band: the bar stands on the band, as before.
         int nav = 63;
-        ControlBarPlacement.BarTop bar = stack -> ControlBarPlacement.topInsetPx(nav, stack, 21, 315);
-        assertEquals(63 + 21 + 315, ControlBarPlacement.wallPageInsetPx(0, nav, bar));
+        ControlBarPlacement.BarTop bar = (stack, up) -> ControlBarPlacement.topInsetPx(nav, stack, 21, up ? 200 : 315);
+        assertEquals(63 + 21 + 315, ControlBarPlacement.wallPageInsetPx(0, nav, false, bar));
         // A page whose own room reaches past the bar keeps it.
-        ControlBarPlacement.BarTop low = stack -> 100;
-        assertEquals(900 + 63, ControlBarPlacement.wallPageInsetPx(900, nav, low));
+        ControlBarPlacement.BarTop low = (stack, up) -> 100;
+        assertEquals(900 + 63, ControlBarPlacement.wallPageInsetPx(900, nav, false, low));
     }
 
     @Test

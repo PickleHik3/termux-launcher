@@ -60,6 +60,8 @@ public class ControlBarRideViewTest {
     private ControlBar bar;
     private ControlBarLayout layout;
     private boolean keyboardUp;
+    /** Home in front: its bar is two rows with the keyboard down. */
+    private boolean homeFront;
     /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
     private int emptyTop;
     private int barMoves;
@@ -164,6 +166,37 @@ public class ControlBarRideViewTest {
         assertEquals("keyboard up: centred on the margin", keyboardDrawnTop() - MARGIN / 2f, middle, 0.5f);
     }
 
+    /**
+     * Emulator 12-03 (kb-fold logs): on a fall the keyboard reports down well after its slide, and
+     * the bar's form returns with that report. A page landing on the keyboard-down rest in between
+     * is laid out for the form the bar returns to, so the report lays it out no more: the page's
+     * rest before the form returns equals the bar's top once it has.
+     */
+    @Test public void aFallsLandingRestIsTheFormTheBarReturnsTo() {
+        homeFront = true;
+        bar.onFrontChanged();
+        keyboardUp = true;
+        layout.sync();
+        settle();
+        drawStack(1f);
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
+
+        // The slide ends; the keyboard has not reported down yet, so the bar is still one row.
+        drawStack(0f);
+        assertEquals("the form waits for the report", ControlBarForm.ONE_ROW, bar.form());
+        int landing = layout.pageTopInsetPx(0, false);
+
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        assertEquals("the page's landing rest is the bar's top in the form it returned to",
+            layout.topAbovePx(), landing);
+        assertEquals("and the same read once the form has returned", landing,
+            layout.pageTopInsetPx(0, false));
+    }
+
     @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
         keyboardUp = true;
         layout.sync();
@@ -224,7 +257,7 @@ public class ControlBarRideViewTest {
 
         float barTop = bar.view().getTop() + bar.view().getTranslationY();
         assertEquals("the pages end where the bar's top is drawn", H - barTop,
-            layout.pageTopInsetPx(KEYBOARD + room), 0.5f);
+            layout.pageTopInsetPx(KEYBOARD + room, true), 0.5f);
     }
 
     @Test public void theBarSaysWhenItMovesSoTheDrawerReadsItsTopAgain() {
@@ -313,7 +346,7 @@ public class ControlBarRideViewTest {
 
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.workspace(1); }
+        @NonNull @Override public Place front() { return homeFront ? Place.home(0) : Place.workspace(1); }
         @NonNull @Override public List<TilingWindow> frontWindows() { return windows; }
         @Nullable @Override public TilingWindow frontMainWindow() { return null; }
         @Override public long frontFocusedWindowId() { return focused; }

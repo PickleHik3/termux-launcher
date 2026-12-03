@@ -21459,12 +21459,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@code kind}'s wall inset at its own rest, under the bar where it stands under one. */
     private int pageRestWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
-        int room = mCrossingController.travelRestReservationPx(roomPlaceOf(kind));
+        com.termux.app.page.PageKind place = roomPlaceOf(kind);
+        // The room and the bar's form on it read the same keyboard: the rest's own.
+        boolean keyboardUp = mCrossingController.restKeyboardShown(place);
+        int room = mCrossingController.travelRestReservationPx(place, keyboardUp);
         // A rail stands beside the pages, not under them (the wall's side inset, #427).
         if (mControlBar == null || mControlBar.form().isRail())
             return com.termux.app.place.PageRoom.wallInsetPx(room, mBottomKeptPx);
         return com.termux.app.controlbar.ControlBarPlacement.wallPageInsetPx(room, mBottomKeptPx,
-            mControlBarTopOfStack);
+            keyboardUp, mControlBarTopOfStack);
     }
 
     /** {@link #controlBarTopInsetPx}, made once: the pages' rooms read it on every rest. */
@@ -40247,9 +40250,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * reserves {@code stackPx} ({@link com.termux.app.controlbar.ControlBarPlacement#topInsetPx}),
      * the same gap the bar's own margin reads, at its form's thickness.
      */
-    private int controlBarTopInsetPx(int stackPx) {
-        // The bar's own number (one owner with the bar's place: the stack's empty room is not kept).
-        if (mControlBarLayout != null) return mControlBarLayout.pageTopInsetPx(stackPx);
+    private int controlBarTopInsetPx(int stackPx, boolean keyboardUp) {
+        // The bar's own number (one owner with the bar's place: the stack's empty room is not kept),
+        // in the form it wears on that rest.
+        if (mControlBarLayout != null) return mControlBarLayout.pageTopInsetPx(stackPx, keyboardUp);
         float density = getResources().getDisplayMetrics().density;
         com.termux.app.controlbar.ControlBarForm form = mControlBar == null
             ? com.termux.app.controlbar.ControlBarForm.TWO_ROWS : mControlBar.form();

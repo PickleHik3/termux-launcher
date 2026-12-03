@@ -209,13 +209,24 @@ public final class ControlBarLayout {
     /** The bar's shape now: a rail in landscape, one row while typing or under the Terminal mode. */
     @NonNull
     ControlBarForm formNow() {
+        mTypingSeen = mLauncher.launcherKeyboardShown();
+        return formFor(mTypingSeen);
+    }
+
+    /**
+     * The bar's shape on a rest with the launcher's keyboard up or down ({@code launcherUp}): the
+     * one {@link #formNow} wears once that rest is reported, and what a page standing on that
+     * rest is laid out against, so a fall's landing lays the page out once, for the form the bar
+     * returns to (emulator 12-03: the form came back ~0.5 s after the keyboard had gone).
+     */
+    @NonNull
+    ControlBarForm formFor(boolean launcherUp) {
         boolean landscape = mHost.getResources().getConfiguration().orientation
             == Configuration.ORIENTATION_LANDSCAPE;
-        mTypingSeen = mLauncher.launcherKeyboardShown();
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
         float density = mHost.getResources().getDisplayMetrics().density;
         boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
-        return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown()
+        return ControlBarForm.of(landscape, launcherUp || mLauncher.phoneKeyboardShown()
             || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
@@ -540,10 +551,11 @@ public final class ControlBarLayout {
      * ({@link Stack#emptyTopPx}), at the form's thickness. One owner of the number the bar and
      * the pages read (review P2: Home kept the room the bar no longer stood on).
      */
-    public int pageTopInsetPx(int reservedStackPx) {
-        ControlBarForm form = mBar.form();
-        return ControlBarPlacement.topInsetPx(floorPx(),
-            drawnOf(reservedStackPx, true), marginPx(), roomPx(form));
+    public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
+        ControlBarForm form = formFor(keyboardUp);
+        int room = form == mBar.form() ? roomPx(form) : thicknessPx(form);
+        return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx,
+            mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(), room);
     }
 
     /**
