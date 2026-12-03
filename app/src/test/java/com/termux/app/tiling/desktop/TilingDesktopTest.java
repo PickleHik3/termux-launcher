@@ -686,6 +686,28 @@ public class TilingDesktopTest {
         assertEquals("hidden while an edge is dragged", 0, android.graphics.Color.alpha(bitmap.getPixel(x, y)));
     }
 
+    @Test public void aHeldRowSwipeMovesTheStripAtOnceAndASettleGoesToTheLatestRest() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        float rest = page.mStrip.getTranslationX();
+
+        page.swipeBegin();
+        page.swipeTo(-90f);
+        assertTrue("the claiming move moved the strip", page.mStrip.getTranslationX() != rest);
+
+        // A relayout under the finger (the keyboard moving) leaves the strip to the finger.
+        float held = page.mStrip.getTranslationX();
+        page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
+
+        // A cancel settles to the rest that relayout set.
+        page.swipeEnd();
+        page.swipeSettleBack();
+        idle();
+        assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
+    }
+
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------
 
     private static boolean tool(TilingDesktop desktop, String name) {

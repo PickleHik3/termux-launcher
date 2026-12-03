@@ -113,4 +113,50 @@ public final class RowSwipePolicy {
         float share = Math.min(1f, Math.abs(remainingPx) / fullPx);
         return Math.max(16L, Math.min(fullMs, Math.round(fullMs * share)));
     }
+
+    /** How far a folded row (keyboard up, tabs) follows the finger: the visible terminal only gives. */
+    public static final float FOLDED_RESISTANCE = 0.2f;
+
+    /** The most, in dp, a folded row leaves its place: it stays mostly on screen. */
+    public static final float FOLDED_MAX_DP = 48f;
+
+    /**
+     * The row's offset while a folded row (the other bays hidden behind the one in front) follows
+     * a finger that has travelled {@code dx} px: {@link #FOLDED_RESISTANCE} of it, at most
+     * {@code maxShiftPx} either way from {@code restScroll}. Never into hidden content.
+     */
+    public static float followFolded(float restScroll, float dx, float maxShiftPx) {
+        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, -dx * FOLDED_RESISTANCE));
+        return restScroll + shift;
+    }
+
+    /**
+     * The least scroll the drag shows: the scroll of the nearest bay left of {@code restScroll}
+     * ({@code bayLefts}, the bays' left edges in strip coordinates, ascending, from the bay boxes
+     * settling uses, never a tile's own edge), clamped to {@code 0..maxScroll}; the rest itself when none.
+     */
+    public static float lowBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+        float best = restScroll;
+        boolean found = false;
+        for (float left : bayLefts) {
+            if (left < restScroll - 1f && (!found || left > best)) {
+                best = left;
+                found = true;
+            }
+        }
+        return found ? Math.max(0f, Math.min(Math.max(0f, maxScroll), best)) : restScroll;
+    }
+
+    /** The most scroll the drag shows: the nearest bay right of {@code restScroll}, as {@link #lowBound}. */
+    public static float highBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+        float best = restScroll;
+        boolean found = false;
+        for (float left : bayLefts) {
+            if (left > restScroll + 1f && (!found || left < best)) {
+                best = left;
+                found = true;
+            }
+        }
+        return found ? Math.max(0f, Math.min(Math.max(0f, maxScroll), best)) : restScroll;
+    }
 }

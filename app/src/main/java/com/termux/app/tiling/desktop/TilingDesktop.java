@@ -3258,6 +3258,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             boolean bayed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
             Map<Long, Integer> bayOf = new HashMap<>();
             if (bayed) for (Bays.Placed p : arranged.placed) bayOf.put(p.id, p.bay);
+            page.setRowFolded(covered != null && covered.folded());
             page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
                 : Collections.<Bays.Edge>emptyList());
             // Every window wears its header (a group its tabs, a single window its one); full screen none.

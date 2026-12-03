@@ -121,4 +121,25 @@ public class RowSwipePolicyTest {
         assertEquals(950f, RowSwipePolicy.follow(950f, 0f, 200f, 900f), 0.001f);
         assertEquals(940f, RowSwipePolicy.follow(950f, 10f, 200f, 900f), 0.001f);
     }
+
+    @Test
+    public void theDragEndpointsComeFromTheBayEdgesAlone() {
+        float[] bays = {0f, 500f, 1000f};
+        assertEquals(0f, RowSwipePolicy.lowBound(500f, bays, 1000f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.highBound(500f, bays, 1000f), 0.001f);
+        // Between bays: the neighbours either side, nothing of a tile's own edge in it.
+        assertEquals(500f, RowSwipePolicy.lowBound(700f, bays, 1000f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.highBound(700f, bays, 1000f), 0.001f);
+        // The last bay: nothing to the right; the left clamps to the most the row scrolls.
+        assertEquals(1000f, RowSwipePolicy.highBound(1000f, bays, 1000f), 0.001f);
+        assertEquals(500f, RowSwipePolicy.lowBound(1000f, bays, 1000f), 0.001f);
+        assertEquals(800f, RowSwipePolicy.highBound(500f, bays, 800f), 0.001f);
+    }
+
+    @Test
+    public void aFoldedRowGivesOnlyAFifthOfTheTravelAndStaysMostlyOnScreen() {
+        assertEquals(480f, RowSwipePolicy.followFolded(500f, 100f, 60f), 0.001f);
+        assertEquals(520f, RowSwipePolicy.followFolded(500f, -100f, 60f), 0.001f);
+        assertEquals(440f, RowSwipePolicy.followFolded(500f, 5000f, 60f), 0.001f);
+    }
 }

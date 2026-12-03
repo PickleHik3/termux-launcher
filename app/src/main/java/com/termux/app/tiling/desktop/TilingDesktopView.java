@@ -2889,6 +2889,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Integer bay = bayOf.get(e.getKey());
                 e.getValue().setBayBox(bay == null || bay >= boxes.size() ? null : boxes.get(bay));
             }
+            if (mBayLefts.length != boxes.size()) mBayLefts = new float[boxes.size()];
+            for (int i = 0; i < mBayLefts.length; i++) mBayLefts[i] = boxes.get(i).left;
             mEdges = edges;
             mStrip.invalidate();
         }
@@ -3018,6 +3020,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mSwipeStartScroll;
         /** A claimed swipe holds the strip: a relayout leaves its translation to the finger. */
         private boolean mSwipeActive;
+        /** The bays' left edges as last laid out (the boxes settling uses): the drag's endpoints. */
+        @NonNull private float[] mBayLefts = new float[0];
+        /** The keyboard is up with the other bays folded away: a swipe has nothing to show beside the front one. */
+        private boolean mRowFolded;
+
+        void setRowFolded(boolean folded) {
+            mRowFolded = folded;
+        }
         /** Counts {@link #placeWindows}: a step that relaid out the page has set where the strip goes. */
         int mPlaced;
         /** Where the strip rests for the focused bay as last laid out: the number a focus scroll animates to. */
@@ -3039,8 +3049,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // The row may show the focused bay's neighbours, which are the bays that hold views.
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             float width = roomOf(this).width();
-            float low = mLayout == null ? rest : mLayout.adjacentBayScroll(rest, false, width);
-            float high = mLayout == null ? rest : mLayout.adjacentBayScroll(rest, true, width);
+            if (mRowFolded) {
+                // Keyboard up with Fold: the other bays are hidden, so the row only gives a little.
+                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity);
+                if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);
+                return;
+            }
+            float most = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - width);
+            float low = RowSwipePolicy.lowBound(rest, mBayLefts, most);
+            float high = RowSwipePolicy.highBound(rest, mBayLefts, most);
             float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, low, high);
             if (mStrip.getTranslationX() != x) mStrip.setTranslationX(x);
         }
