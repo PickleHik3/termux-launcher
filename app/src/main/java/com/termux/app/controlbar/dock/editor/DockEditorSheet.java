@@ -160,7 +160,10 @@ final class DockEditorSheet extends CoordinatorLayout {
                 context.getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.showSoftInput(mSearch, 0);
         });
-        mSearch.setOnFocusChangeListener((v, focused) -> updateFill());
+        mSearch.setOnFocusChangeListener((v, focused) -> {
+            if (focused) mApps.onSystemImeRequested();
+            updateFill();
+        });
         mSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }

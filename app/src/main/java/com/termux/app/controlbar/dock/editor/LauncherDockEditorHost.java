@@ -51,6 +51,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull private final Supplier<DockLayoutKind> mFrontKind;
     @NonNull private final BooleanSupplier mTyping;
     @NonNull private final Runnable mSystemIme;
+    @NonNull private final BooleanSupplier mSystemImeOwned;
     @NonNull private final BooleanSupplier mRail;
     @NonNull private final BooleanSupplier mOldStrip;
     @NonNull private final java.util.function.IntSupplier mDockInk;
@@ -62,7 +63,8 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
 
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
                                   @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
-                                  @NonNull Runnable systemIme, @NonNull BooleanSupplier rail,
+                                  @NonNull Runnable systemIme, @NonNull BooleanSupplier systemImeOwned,
+                                  @NonNull BooleanSupplier rail,
                                   @NonNull BooleanSupplier oldStrip, @NonNull Predicate<Runnable> background,
                                   @NonNull java.util.function.IntSupplier dockInk) {
         mDockInk = dockInk;
@@ -74,6 +76,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         mFrontKind = frontKind;
         mTyping = typing;
         mSystemIme = systemIme;
+        mSystemImeOwned = systemImeOwned;
         mStore = DockLayoutStore.shared(activity);
     }
 
@@ -205,5 +208,10 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @Override
     public void onSystemImeRequested() {
         mSystemIme.run();
+    }
+
+    @Override
+    public boolean systemImeOwned() {
+        return mSystemImeOwned.getAsBoolean();
     }
 }

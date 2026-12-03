@@ -209,8 +209,9 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     private void applyIme(@Nullable androidx.core.view.WindowInsetsCompat insets) {
         if (insets == null) return;
         getLocationInWindow(mAt);
+        // Only a keyboard the launcher asked for (its system-ime Hold) moves the editor; another app's does not.
         int overlap = DockEditorSheet.imeOverlapPx(
-            insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
+            insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) && mApps.systemImeOwned(),
             insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom,
             getRootView().getHeight(), mAt[1] + getHeight());
         // The sheet's area and the foot are the one mechanism: both stand above the keyboard.

@@ -65,6 +65,9 @@ public class DockEditorViewTest {
         stored = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys);
     }
 
+    /** Whether the launcher owns the system keyboard's insets (its Hold was taken and the keyboard showed). */
+    private boolean imeOwned = true;
+
     private void open() {
         controller = new DockEditorController(new DockEditorController.Host() {
             @NonNull @Override public DockEditorStage stage() {
@@ -108,6 +111,7 @@ public class DockEditorViewTest {
                     @NonNull @Override public List<App> pinnedApps() { return Collections.emptyList(); }
                     @NonNull @Override public List<App> allApps() { return Collections.emptyList(); }
                     @Override public void onSystemImeRequested() { }
+                    @Override public boolean systemImeOwned() { return imeOwned; }
                     @Override public int dockInk() { return 0xFFFFFFFF; }
                 });
                 return view;
@@ -518,5 +522,71 @@ public class DockEditorViewTest {
             .getSpans(0, help.length(), android.text.style.URLSpan.class);
         assertEquals(1, links.length);
         assertEquals("https://www.nerdfonts.com/cheat-sheet", links[0].getURL());
+    }
+
+    private android.widget.EditText labelField() {
+        List<View> fields = new ArrayList<>();
+        collect(view, android.widget.EditText.class, fields);
+        android.widget.EditText field = null;
+        for (View candidate : fields) {
+            boolean inSheet = false;
+            for (android.view.ViewParent up = candidate.getParent(); up != null; up = up.getParent()) {
+                if (up instanceof DockEditorSheet) inSheet = true;
+            }
+            if (!inSheet) field = (android.widget.EditText) candidate;
+        }
+        assertTrue("label field", field != null);
+        return field;
+    }
+
+    @Test
+    public void reopeningTheButtonCardDoesNotInterruptTypingTheLabel() {
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(DockEditorController.Card.BUTTON);
+        layout();
+        android.widget.EditText first = labelField();
+        first.setFocusableInTouchMode(true);
+        first.requestFocus();
+        first.setText("ab");
+        layout();
+        controller.closeCard();
+        layout();
+        controller.openCard(DockEditorController.Card.BUTTON);
+        layout();
+        android.widget.EditText field = labelField();
+        field.setFocusableInTouchMode(true);
+        assertTrue(field.requestFocus());
+        String typed = "ab";
+        for (char c : "cdef".toCharArray()) {
+            typed += c;
+            field.setText(typed);
+            layout();
+            assertTrue("the field stays attached after " + typed, field.isAttachedToWindow());
+            assertTrue("and focused after " + typed, field.hasFocus());
+            assertEquals(typed, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
+        }
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void theFootLiftsForTheKeyboardOnlyWhileTheLauncherOwnsIt() {
+        imeOwned = false;
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(DockEditorController.Card.BUTTON);
+        layout();
+        View foot = (View) view.pill().getParent().getParent();
+        while (foot.getParent() != view) foot = (View) foot.getParent();
+        int restBottom = foot.getBottom();
+        int imePx = 300;
+        dispatchIme(true, imePx);
+        assertEquals("a keyboard the launcher did not ask for leaves the foot put", restBottom, foot.getBottom());
+        assertEquals(0, view.sheet().imeOverlap());
+        imeOwned = true;
+        dispatchIme(true, imePx);
+        assertTrue("owned: the foot is above the keyboard", foot.getBottom() <= H - imePx);
     }
 }

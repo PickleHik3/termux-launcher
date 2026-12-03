@@ -42,6 +42,9 @@ public interface DockEditorApps {
      */
     void onSystemImeRequested();
 
+    /** Whether the launcher owns the system keyboard's insets now: only then do they move the editor. */
+    boolean systemImeOwned();
+
     /** The Dock's own ink: what the editor draws on the Dock's card takes it. */
     int dockInk();
 }
