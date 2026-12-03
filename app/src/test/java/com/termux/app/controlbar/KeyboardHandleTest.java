@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -62,11 +63,18 @@ public class KeyboardHandleTest {
     }
     @Test
     public void aTurnedOffKeyboardStillGetsItsPeekCard() {
-        assertTrue(KeyboardHandle.applies(true, true, false, false, false));
-        assertFalse(KeyboardHandle.applies(true, true, false, true, false));
-        assertFalse(KeyboardHandle.applies(true, true, true, false, false));
-        assertFalse(KeyboardHandle.applies(true, true, false, false, true));
-        assertFalse(KeyboardHandle.applies(false, true, false, false, false));
+        assertTrue(KeyboardHandle.applies(true, true, false, false));
+        assertFalse(KeyboardHandle.applies(true, true, true, false));
+        assertFalse(KeyboardHandle.applies(true, true, false, true));
+        assertFalse(KeyboardHandle.applies(false, true, false, false));
+    }
+
+    @Test
+    public void thePopupOffersCloseAndTheOtherStyleOnly() {
+        assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE, KeyboardHandle.Action.FLOATING},
+            KeyboardHandle.popupActions(false));
+        assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE, KeyboardHandle.Action.DOCKED},
+            KeyboardHandle.popupActions(true));
     }
 
     @Test

@@ -61,6 +61,12 @@ public final class FloatingKeyboardController {
          * the keyboard. The committed one is where both scales are stored.
          */
         void onFloatingFrameResized(float widthScale, float heightScale, boolean committed);
+
+        /** A tap on the card's handle: the keyboard goes away, as the docked handle's tap does. */
+        default void onFloatingHandleTap() { }
+
+        /** A long press on the card's handle ({@code owner}, its row): the popup over it. */
+        default void onFloatingHandleLongPress(@NonNull View owner) { }
     }
 
     @NonNull private final Host mHost;
@@ -191,6 +197,15 @@ public final class FloatingKeyboardController {
             frame.setHeightScaleSource(mHost::floatingKeyboardHeightScale);
             frame.setOnFrameMovedListener(this::onFrameMoved);
             frame.setOnFrameResizedListener(this::onFrameResized);
+            frame.setHandleListener(new FloatingKeyboardFrame.HandleListener() {
+                @Override public void onHandleTap() {
+                    mHost.onFloatingHandleTap();
+                }
+
+                @Override public void onHandleLongPress(@NonNull View owner) {
+                    mHost.onFloatingHandleLongPress(owner);
+                }
+            });
             mFrame = frame;
             // Content bounds moved: a rotation, a window inset, a font scale. The frame re-measures
             // itself out of that same pass, so all that is left here is where it sits in the new

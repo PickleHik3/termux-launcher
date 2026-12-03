@@ -18473,8 +18473,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setTerminalToolbarHeight();
             mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
                 | ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-            // A floating keyboard has its own grab: the peek card and the floor band go.
+            // The handle moved from the keyboard's glass to the card's top (or back).
+            syncKeyboardGrip();
             syncKeyboardHandleApplies();
+        }
+
+        @Override public void onFloatingHandleTap() {
+            keyboardHandleListener().onSwiped(com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+        }
+
+        @Override public void onFloatingHandleLongPress(@NonNull View owner) {
+            keyboardHandleListener().onLongPress(owner);
         }
 
         @Override public void onFloatingFrameMoved(boolean committed) {
@@ -41474,7 +41483,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int onDragBegin(boolean opening) {
+            // The peek card for a floating keyboard has no stack travel to follow: its pull-up is a swipe.
+            if (isKeyboardFloating()) return 0;
             return beginKeyboardHandleDrag(opening);
+        }
+
+        @Override public void onLongPress(@NonNull View owner) {
+            keyboardHandleMenu().show(owner);
         }
 
         @Override public void onDrag(float dyPx) {
@@ -41642,20 +41657,60 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.controlbar.KeyboardGrip keyboardGrip() {
         if (mKeyboardGrip == null) {
-            mKeyboardGrip = new com.termux.app.controlbar.KeyboardGrip(this,
-                new ControlBarHost().keyboardHandle());
+            mKeyboardGrip = new com.termux.app.controlbar.KeyboardGrip(this, keyboardHandleListener());
         }
         return mKeyboardGrip;
     }
 
+    @Nullable private com.termux.app.controlbar.KeyboardHandle.Listener mKeyboardHandleListener;
+
+    /** The handle's listener for the grip and the floating card's handle: one instance. */
+    @NonNull
+    private com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandleListener() {
+        if (mKeyboardHandleListener == null) mKeyboardHandleListener = new ControlBarHost().keyboardHandle();
+        return mKeyboardHandleListener;
+    }
+
+    @Nullable private com.termux.app.controlbar.KeyboardHandleMenu mKeyboardHandleMenu;
+
+    /** The long-press popup of the handle: Close, and the other style. */
+    @NonNull
+    private com.termux.app.controlbar.KeyboardHandleMenu keyboardHandleMenu() {
+        if (mKeyboardHandleMenu == null) {
+            mKeyboardHandleMenu = new com.termux.app.controlbar.KeyboardHandleMenu(
+                new com.termux.app.controlbar.KeyboardHandleMenu.Host() {
+                    @Override public boolean floating() {
+                        return isKeyboardFloating();
+                    }
+
+                    @Override public void onAction(@NonNull com.termux.app.controlbar.KeyboardHandle.Action action) {
+                        switch (action) {
+                            case CLOSE:
+                                // Away for now: the handle's own tap.
+                                keyboardHandleListener().onSwiped(
+                                    com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
+                                break;
+                            case FLOATING:
+                                setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.FLOATING);
+                                break;
+                            case DOCKED:
+                                setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.DOCKED);
+                                break;
+                        }
+                    }
+                });
+        }
+        return mKeyboardHandleMenu;
+    }
+
     /**
-     * Whether the launcher keyboard can stand for a handle: on and enabled, docked (a floating
-     * card has its own grab), and neither a hardware nor the phone's keyboard in its place.
+     * Whether the launcher keyboard can stand for a handle: on and enabled (docked or
+     * floating), and neither a hardware nor the phone's keyboard in its place.
      */
     private boolean keyboardHandleAppliesNow() {
         return com.termux.app.controlbar.KeyboardHandle.applies(mInAppKeyboard != null,
             isInAppKeyboardEnabled(), mInAppKeyboard != null && mInAppKeyboard.yieldsToHardwareKeyboard(),
-            isKeyboardFloating(), isImeVisible());
+            isImeVisible());
     }
 
     /**
@@ -41666,7 +41721,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncKeyboardGrip() {
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
-        boolean shown = mControlBar != null && mControlBar.keyboardGripShown();
+        // A floating keyboard wears its own handle in its card; the peek card still stands for it away.
+        boolean shown = mControlBar != null && mControlBar.keyboardGripShown() && !isKeyboardFloating();
         if (shown) grip.setInks(controlBarInk(), resolveAzGestureAccentColor());
         grip.setShown(shown);
     }

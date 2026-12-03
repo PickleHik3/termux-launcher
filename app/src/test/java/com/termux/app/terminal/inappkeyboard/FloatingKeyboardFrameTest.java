@@ -95,21 +95,75 @@ public class FloatingKeyboardFrameTest {
     // ------------------------------------------------------------------- the card
 
     @Test
-    public void theHandleRowIs12dpAndItsPillIs52By3Point2dp() {
+    public void theHandleRowIs12dpAndWearsTheSharedHandle() {
         // Robolectric's default qualifiers are mdpi, so a dp is a pixel here.
         FloatingKeyboardFrame frame = newHostedFrame();
         assertEquals(12, frame.grabHandle().getMeasuredHeight());
-        assertEquals(52, frame.grabPill().getMeasuredWidth());
-        assertEquals(3, frame.grabPill().getMeasuredHeight());
+        assertEquals("the handle fills the row", 12, frame.grabPill().getMeasuredHeight());
     }
 
     @Test
     @Config(qualifiers = "xxhdpi")
-    public void theHandleRowAndPillScaleWithTheDensity() {
+    public void theHandleRowScalesWithTheDensity() {
         FloatingKeyboardFrame frame = newHostedFrame();
         assertEquals(36, frame.grabHandle().getMeasuredHeight());
-        assertEquals(156, frame.grabPill().getMeasuredWidth());
-        assertEquals(10, frame.grabPill().getMeasuredHeight());
+    }
+
+    /** A tap on the handle puts the keyboard away; the card stays where it is. */
+    @Test
+    public void aTapOnTheHandleIsATapAndMovesNothing() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300f, 6f);
+        assertTrue("it glows while held", frame.handleDrawable().pressed());
+        dispatch(frame, MotionEvent.ACTION_UP, 300f, 6f);
+        assertFalse(frame.handleDrawable().pressed());
+        assertEquals(1, handleTaps);
+        assertEquals(0, handlePopups);
+        assertEquals(100, frame.positionXPx());
+        assertEquals(100, frame.positionYPx());
+    }
+
+    /** A drag moves the card and is no tap. */
+    @Test
+    public void aDragOnTheHandleMovesTheCardAndIsNoTap() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300f, 6f);
+        dispatch(frame, MotionEvent.ACTION_MOVE, 340f, 6f);
+        dispatch(frame, MotionEvent.ACTION_UP, 340f, 6f);
+        assertEquals(0, handleTaps);
+        assertEquals(140, frame.positionXPx());
+    }
+
+    /** Held still, it opens the popup once; the release is neither a tap nor a move. */
+    @Test
+    public void aLongPressOnTheHandleOpensThePopupNotATap() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300f, 6f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50L,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(1, handlePopups);
+        dispatch(frame, MotionEvent.ACTION_MOVE, 360f, 6f);
+        dispatch(frame, MotionEvent.ACTION_UP, 360f, 6f);
+        assertEquals(0, handleTaps);
+        assertEquals("the card did not move", 100, frame.positionXPx());
+    }
+
+    private int handleTaps;
+    private int handlePopups;
+
+    @NonNull
+    private FloatingKeyboardFrame hostedFrameWithHandleListener() {
+        FloatingKeyboardFrame frame = newHostedFrame();
+        frame.setTravelPx(400, 1000);
+        frame.setPositionPx(100, 100);
+        handleTaps = 0;
+        handlePopups = 0;
+        frame.setHandleListener(new FloatingKeyboardFrame.HandleListener() {
+            @Override public void onHandleTap() { handleTaps++; }
+            @Override public void onHandleLongPress(@NonNull View owner) { handlePopups++; }
+        });
+        return frame;
     }
 
     @Test
