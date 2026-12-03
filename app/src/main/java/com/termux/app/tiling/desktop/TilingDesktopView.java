@@ -3436,6 +3436,27 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawDragBox(canvas);
         }
 
+        /** The titlebar's band (top or bottom) stays out of the glow: it is glass of its own. */
+        private void keepBandClear(@NonNull FocusGlowDrawable glow) {
+            TilingTabStrip bar = mTabBar;
+            if (bar == null) {
+                glow.setBand(0, 0, 0, 0);
+                return;
+            }
+            int h = Math.round(bar.heightPx());
+            if (bar.atBottom()) glow.setBand(0, getHeight() - h, getWidth(), getHeight());
+            else glow.setBand(0, 0, getWidth(), h);
+        }
+
+        /** The glow is light on the glass around the content, never over it: the pane's rect is cut out. */
+        @Override
+        public void onDrawForeground(@NonNull Canvas canvas) {
+            View pane = getChildCount() > 0 ? getChildAt(0) : null;
+            if (pane != null) mRim.setContent(pane.getLeft(), pane.getTop(), pane.getRight(), pane.getBottom());
+            keepBandClear(mRim);
+            super.onDrawForeground(canvas);
+        }
+
         /** The border hold's sink veil, an alpha of black (PageSink.dim); 0 at rest. */
         private int mSinkVeil;
 
@@ -3643,6 +3664,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
+            mDragGlow.setLive(true);
             mDragGlow.setCue(focusRimColour(), cue);
         }
 
@@ -3733,6 +3755,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
             mLiveReach = 0;
+            mDragGlow.setLive(false);
             if (mDragWidth < 0f) {
                 applyClip();
                 return;
@@ -3763,6 +3786,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A gap drag's box: the rim round the box. */
         private void drawDragBox(@NonNull Canvas canvas) {
             if (mDragWidth < 0f) return;
+            View pane = getChildCount() > 0 ? getChildAt(0) : null;
+            if (pane != null) mDragGlow.setContent(pane.getLeft(), pane.getTop(), pane.getRight(), pane.getBottom());
+            keepBandClear(mDragGlow);
             mDragGlow.draw(canvas);
         }
 
@@ -4240,6 +4266,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
             mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
+        }
+
+        /** The glow is light on the glass around the content and the titlebar, never over them. */
+        @Override
+        public void onDrawForeground(@NonNull Canvas canvas) {
+            View pane = mContent.getChildCount() > 0 ? mContent.getChildAt(0) : null;
+            if (pane != null) {
+                int l = mContent.getLeft();
+                int t = mContent.getTop();
+                mRim.setContent(l + pane.getLeft(), t + pane.getTop(), l + pane.getRight(), t + pane.getBottom());
+            }
+            int h = Math.round(titleBarPx());
+            if (mBar.atBottom()) mRim.setBand(0, getHeight() - h, getWidth(), getHeight());
+            else mRim.setBand(0, 0, getWidth(), h);
+            super.onDrawForeground(canvas);
         }
 
         /** The titlebar's side changed: the bar and its content's margin swap sides, its controls open the other way. */
