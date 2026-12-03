@@ -13,6 +13,10 @@ import java.util.Set;
  */
 public final class DockLayoutExport {
 
+    /** Rows a fresh Dock can hold at most, as far as an export clears the ones the layout lacks. */
+    private static final int SURPLUS_ROWS = 8;
+    private static final String DEFAULT = "default";
+
     private DockLayoutExport() {}
 
     /**
@@ -37,9 +41,23 @@ public final class DockLayoutExport {
         }
         for (String name : used) append(text, "bar.button." + name, all.get("bar.button." + name));
         String prefix = "bar." + kind.id();
+        // A file is a patch applied line by line to the reader's own Dock: a wider layout widens its
+        // cells before its rows, a narrower one narrows them after (wider rows still stand until
+        // then), and the rows this layout lacks are removed, highest first.
+        boolean wider = layout.cells() >= DockLayout.DEFAULT_CELLS;
+        String cellsId = prefix + ".cells";
+        if (all.containsKey(prefix)) append(text, prefix, all.get(prefix));
+        if (!linked && wider) append(text, cellsId, all.get(cellsId));
         for (Map.Entry<String, String> entry : all.entrySet()) {
             String id = entry.getKey();
-            if (id.equals(prefix) || id.startsWith(prefix + ".")) append(text, id, entry.getValue());
+            if (id.equals(prefix) || id.equals(cellsId) || !id.startsWith(prefix + ".")) continue;
+            append(text, id, entry.getValue());
+        }
+        if (!linked) {
+            for (int row = SURPLUS_ROWS; row > layout.rows().size(); row--) {
+                append(text, prefix + ".row." + row, DEFAULT);
+            }
+            if (!wider) append(text, cellsId, all.get(cellsId));
         }
         return text.toString();
     }

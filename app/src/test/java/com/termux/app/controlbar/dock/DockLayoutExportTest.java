@@ -17,6 +17,8 @@ public class DockLayoutExportTest {
         Map<String, String> lines = new LinkedHashMap<>();
         for (String line : text.split("\n")) {
             int equals = line.indexOf(" = ");
+            // A "default" line removes a row the layout lacks; reading the text back, it is no row.
+            if (line.endsWith(" = default")) continue;
             lines.put(line.substring(0, equals), line.substring(equals + 3));
         }
         return lines;

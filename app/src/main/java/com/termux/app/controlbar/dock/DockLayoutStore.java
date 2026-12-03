@@ -182,6 +182,7 @@ public final class DockLayoutStore {
     public synchronized String update(@NonNull DockLayouts layouts) {
         DockLimits.Problem problem = DockLimits.check(layouts);
         if (problem.isProblem()) return problem.message();
+        refresh();
         DockLayouts shipped = shippedLayouts();
         Map<String, String> all = DockLayoutText.format(layouts);
         Map<String, String> next = new LinkedHashMap<>();
@@ -266,12 +267,13 @@ public final class DockLayoutStore {
             List<DockLayoutText.Problem> problems = read.problems();
             return problems.isEmpty() ? "The layouts cannot be stored." : problems.get(0).message();
         }
-        mLines = next;
         try {
             mStorage.write(next);
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
+            return "The layouts could not be saved.";
         }
+        mLines = next;
         DockLayouts before = mCurrent;
         rebuild();
         if (!before.equals(mCurrent)) notifyListeners();
