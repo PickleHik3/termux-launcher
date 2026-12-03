@@ -1339,7 +1339,7 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The rows for a query that is not actions-only ({@link CommandPaletteTerlSet}): Edit look or All apps, then the
+     * The rows for a query that is not actions-only ({@link CommandPaletteTerlSet}): Appearance or All apps, then the
      * Terminal, Linux apps and Android apps sections under their headers, each row ending in what
      * its tap does; then the actions, contacts and sessions, ranked against the query when there is
      * one and grouped under their own headers in that order. The sections are kept while typing

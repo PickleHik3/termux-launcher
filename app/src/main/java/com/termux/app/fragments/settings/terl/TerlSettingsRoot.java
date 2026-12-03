@@ -15,13 +15,13 @@ import com.termux.app.fragments.settings.SettingsSearchPreference;
 
 /**
  * The root of Terl's Settings, built into Settings' own root page while the Terl desktop switch is
- * on: the search field first (waiting for a tap, the full width), then the Edit Home &amp; looks door and the groups (Home,
+ * on: the search field first (waiting for a tap, the full width), then the Appearance door and the groups (Home,
  * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System. v1's root stays as it
  * was with the switch off.
  */
 public final class TerlSettingsRoot {
 
-    /** The Edit Home &amp; looks row's key on the root. */
+    /** The Appearance row's key on the root. */
     static final String KEY_EDIT = "terl_edit_home";
 
     @NonNull private final PreferenceFragmentCompat mFragment;
@@ -49,7 +49,7 @@ public final class TerlSettingsRoot {
         groups.setKey("terl_groups");
         groups.setPersistent(false);
         screen.addPreference(groups);
-        // The first row opens edit mode at rest, as the Home menu's Edit Home & looks does.
+        // The first row opens edit mode at rest, as the Home menu's Appearance does.
         Preference edit = new Preference(context);
         edit.setKey(KEY_EDIT);
         edit.setPersistent(false);

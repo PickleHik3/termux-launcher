@@ -45,9 +45,9 @@ public class TerlChangedTest {
         registry.set(SettingDeclarations.TERMINAL_SCROLLBACK.id, "2000");
         // Off its default, but not a row of Terl's Settings (it retires with the status bar).
         registry.set(SettingDeclarations.STATUS_BATTERY.id, "true");
-        assertEquals(Arrays.asList(UseAsAdapter.ID, SettingDeclarations.TERMINAL_BELL.id,
-            SettingDeclarations.KEYBOARD_HAPTICS.id), changedIds());
-        TerlChanged.Setting bell = TerlChanged.changed(registry, id -> true).get(1);
+        assertEquals(Arrays.asList(SettingDeclarations.TERMINAL_BELL.id,
+            SettingDeclarations.KEYBOARD_HAPTICS.id, UseAsAdapter.ID), changedIds());
+        TerlChanged.Setting bell = TerlChanged.changed(registry, id -> true).get(0);
         assertEquals("beep", bell.value);
     }
 

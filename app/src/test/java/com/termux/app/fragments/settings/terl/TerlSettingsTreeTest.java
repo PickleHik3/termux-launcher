@@ -45,6 +45,7 @@ public class TerlSettingsTreeTest {
             }),
             new com.termux.app.settings.LiveBlurSettingAdapter(
                 new com.termux.app.settings.LiveBlurSettingAdapter.Memory(false)),
+            new com.termux.app.settings.SearchPrefixSettingAdapter(store),
             new UseAsAdapter(new UseAsAdapter.Store() {
                 String held;
                 @Override public String read() { return held; }
@@ -82,9 +83,9 @@ public class TerlSettingsTreeTest {
 
     @Test
     public void everyRowStandsUnderThePlaceItAffects() {
-        // Home: Home pages, A-Z, the drawer, notifications, wallpaper, the AI page, icons and labels.
-        for (String id : Arrays.asList(UseAsAdapter.ID, SettingDeclarations.HOME_AI_PAGE.id,
-                SettingDeclarations.HOME_AZ_EDGE.id,
+        // Home: the drawer, notifications, wallpaper, the AI page, icons and labels.
+        for (String id : Arrays.asList(SettingDeclarations.HOME_AI_PAGE.id,
+                SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id,
                 SettingDeclarations.HOME_LABEL_SIZE.id, SettingDeclarations.HOME_LABEL_TWO_LINES.id,
                 SettingDeclarations.HOME_LABEL_SHADOW.id, SettingDeclarations.HOME_FOLDERS.id,
                 SettingDeclarations.HOME_MONOCHROME_ICONS.id,
@@ -97,7 +98,9 @@ public class TerlSettingsTreeTest {
         // Workspace: windows, terminals, Linux apps and the display.
         for (String id : Arrays.asList(SettingDeclarations.TERMINAL_SCROLLBACK.id,
                 SettingDeclarations.TERMINAL_BELL.id, SettingDeclarations.TERMINAL_CORE.id,
-                SettingDeclarations.LINUX_DISPLAY_SERVER.id, SettingDeclarations.LIVE_WINDOWS.id)) {
+                SettingDeclarations.LINUX_DISPLAY_SERVER.id, SettingDeclarations.WINDOWS_KEYBOARD.id,
+                com.termux.app.settings.SearchPrefixSettingAdapter.ID,
+                SettingDeclarations.OPEN_ONLY_MATCH.id)) {
             assertEquals(id, TerlSettingsTree.Group.WORKSPACE, groupOf(id));
         }
         for (String page : Arrays.asList("TerminalClipboardPreferencesFragment",
@@ -122,8 +125,53 @@ public class TerlSettingsTreeTest {
         assertEquals(TerlSettingsTree.Group.KEYBOARD, groupLinking(TerlSettingsTree.BINDINGS_PAGE));
         // System: the rest.
         assertEquals(TerlSettingsTree.Group.SYSTEM, groupOf(LowMemoryPresetAdapter.ID));
+        for (String id : Arrays.asList(UseAsAdapter.ID, SettingDeclarations.LIVE_WINDOWS.id,
+                com.termux.app.settings.LiveBlurSettingAdapter.ID,
+                SettingDeclarations.GLASS_REFRACTION.id, SettingDeclarations.ANIMATION_SPEED.id)) {
+            assertEquals(id, TerlSettingsTree.Group.SYSTEM, groupOf(id));
+        }
         assertEquals(TerlSettingsTree.Group.SYSTEM,
             groupLinking(PAGES + "BackupRestorePreferencesFragment"));
+    }
+
+    /** The rows that moved in the 2026-12-03 reorganisation stand where it put them, in order. */
+    @Test
+    public void theReorganisedPagesListTheirRowsInOrder() {
+        List<String> system = keys(TerlSettingsTree.Group.SYSTEM);
+        assertEquals(UseAsAdapter.ID, system.get(0));
+        int battery = system.indexOf("terl_heading_" + com.termux.R.string.terl_settings_heading_battery);
+        assertEquals(1, battery);
+        assertEquals(Arrays.asList(SettingDeclarations.REDUCE_IDLE.id, LowMemoryPresetAdapter.ID,
+            SettingDeclarations.LIVE_WINDOWS.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
+            SettingDeclarations.GLASS_REFRACTION.id, SettingDeclarations.ANIMATION_SPEED.id),
+            system.subList(battery + 1, battery + 7));
+
+        List<String> home = keys(TerlSettingsTree.Group.HOME);
+        assertFalse(home.contains(UseAsAdapter.ID));
+        assertFalse(home.contains(SettingDeclarations.HOME_AZ_EDGE.id));
+        assertFalse(home.contains(SettingDeclarations.MOST_USED_PAGE.id));
+        assertFalse(home.contains(TerlSettingsTree.CARD_KEY_PREFIX + "HOME"));
+        int drawer = home.indexOf(PAGES + "AppDrawerPreferencesFragment");
+        assertEquals(Arrays.asList(PAGES + "AppDrawerPreferencesFragment",
+            SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id,
+            TerlSettingsTree.ACTION_KEY_PREFIX + TerlSettingsTree.ACTION_RESET_USAGE_RANKING),
+            home.subList(drawer, drawer + 3));
+        assertNull(TerlSettingsTree.linkTo(PAGES + "LauncherSearchPreferencesFragment"));
+
+        List<String> workspace = keys(TerlSettingsTree.Group.WORKSPACE);
+        assertFalse(workspace.contains(TerlSettingsTree.CARD_KEY_PREFIX + "WINDOWS"));
+        int search = workspace.indexOf("terl_heading_" + com.termux.R.string.terl_settings_heading_search);
+        assertTrue(search > workspace.indexOf(PAGES + "X11DisplayTroubleshootingPreferencesFragment"));
+        assertEquals(Arrays.asList(com.termux.app.settings.SearchPrefixSettingAdapter.ID,
+            SettingDeclarations.OPEN_ONLY_MATCH.id,
+            "terl_heading_" + com.termux.R.string.terl_settings_heading_cutout),
+            workspace.subList(search + 1, search + 4));
+    }
+
+    private static List<String> keys(TerlSettingsTree.Group group) {
+        List<String> keys = new java.util.ArrayList<>();
+        for (TerlSettingsTree.Item item : TerlSettingsTree.items(group)) keys.add(item.key());
+        return keys;
     }
 
     @Test
@@ -189,7 +237,6 @@ public class TerlSettingsTreeTest {
         for (String id : ids) {
             SettingDeclaration declaration = registry.declaration(id);
             assertNotNull(id + " has no declaration", declaration);
-            assertFalse(id, declaration.kind == SettingDeclaration.Kind.TEXT);
             assertFalse(id + " has no title", declaration.title.isEmpty());
             assertFalse(id + " has no summary", declaration.summary.isEmpty());
             assertFalse(id + " has no phrases", declaration.phrases.isEmpty());

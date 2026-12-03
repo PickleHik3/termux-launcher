@@ -4,6 +4,7 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 
 import com.termux.R;
@@ -67,6 +68,9 @@ final class TerlSettingRows {
                 case CARD:
                     into.addPreference(card(context, item));
                     break;
+                case ACTION:
+                    into.addPreference(action(context, item));
+                    break;
                 default: {
                     Preference row = setting(context, item, registry);
                     if (row != null) into.addPreference(row);
@@ -125,6 +129,37 @@ final class TerlSettingRows {
         return row;
     }
 
+    /** A row that runs a one-off action, as Tips does: it is no setting and saves nothing. */
+    @NonNull
+    private static Preference action(@NonNull Context context, @NonNull TerlSettingsTree.Item item) {
+        Preference row = new Preference(context);
+        row.setKey(item.key());
+        row.setPersistent(false);
+        row.setTitle(item.titleRes);
+        if (item.summaryRes != 0) row.setSummary(item.summaryRes);
+        if (TerlSettingsTree.ACTION_RESET_USAGE_RANKING.equals(item.page)) {
+            row.setOnPreferenceClickListener(clicked -> {
+                confirmResetUsageRanking(context);
+                return true;
+            });
+        }
+        return row;
+    }
+
+    /** Clears the learned app-use ranking after asking, as v1's App search page did. */
+    private static void confirmResetUsageRanking(@NonNull Context context) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.termux_app_launcher_reset_usage_ranking_confirm_title)
+            .setMessage(R.string.termux_app_launcher_reset_usage_ranking_confirm_message)
+            .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                com.termux.app.launcher.data.LauncherUsageStatsStore.getInstance(context).clear();
+                com.termux.app.notice.AppNotice.show(context,
+                    R.string.termux_app_launcher_reset_usage_ranking_done, false);
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
     /** The row for one setting, or null for an id the registry does not know. */
     @Nullable
     static Preference setting(@NonNull Context context, @NonNull TerlSettingsTree.Item item,
@@ -172,6 +207,13 @@ final class TerlSettingRows {
                 slider.setShowValue(true);
                 slider.setSummary(declaration.summary);
                 row = slider;
+                break;
+            }
+            case TEXT: {
+                EditTextPreference text = new EditTextPreference(context);
+                text.setSummary(declaration.summary);
+                text.setDialogTitle(declaration.title);
+                row = text;
                 break;
             }
             default:

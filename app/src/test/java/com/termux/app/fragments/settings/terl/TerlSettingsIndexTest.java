@@ -55,6 +55,9 @@ public class TerlSettingsIndexTest {
                         found |= entry.kind == TerlSettingsSearch.Kind.EDIT_MODE
                             && item.page.equals(entry.card)
                             && entry.breadcrumb.startsWith(context.getString(group.titleRes));
+                    } else if (item.kind == TerlSettingsTree.Item.Kind.ACTION) {
+                        // An action row is found like Tips, by its row key.
+                        found |= item.key().equals(entry.id);
                     } else {
                         found |= item.id != null ? item.id.equals(entry.id)
                             : entry.kind == TerlSettingsSearch.Kind.LINK && item.page.equals(entry.page);

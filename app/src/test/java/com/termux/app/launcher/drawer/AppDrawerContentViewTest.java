@@ -106,7 +106,7 @@ public class AppDrawerContentViewTest {
     // ------------------------------------------------------------------ home press reset
 
     @Test
-    public void aHomePressCloseEmptiesTheFieldAndScrollsToTopWhileAnOrdinaryCloseKeepsTheOffset() {
+    public void everyCloseEmptiesTheFieldAndTheListOpensAtTheTop() {
         content.setTextFieldSearch(true);
         grid.scrollBy(0, 4000);
         layout();
@@ -116,7 +116,7 @@ public class AppDrawerContentViewTest {
 
         content.resetSearch();
         layout();
-        assertTrue("Back keeps the offset", lm.findFirstVisibleItemPosition() > 0);
+        assertEquals("the drawer always opens at the top", 0, lm.findFirstVisibleItemPosition());
 
         search.replaceQuery("app", 3);
         content.searchInput().mirror("app", 3);
