@@ -26,6 +26,17 @@ unfixed findings were listed for the developer to file as issues, not kept here.
   - Keyboard up from a terminal tap, force-stop, relaunch onto Home: no keyboard on Home; bring a Workspace in front: it is up without a tap (the emulator only landed on a Workspace).
   - Display mouse mode raises its own keyboard and lowering mouse mode lowers it; one you raised before stays.
 
+- 2026-12-03 · AI page bot (spec 10-bot.md, slices K0–K6) · A staging build on pong with a model installed, and a remote model set up for the remote rows. Any request carries the memory watchdog and ends with `tai unload`. Passes when:
+  - The bot stands in the top band in Idle and in a chat, looking down. With the keyboard up it shrinks with the keyboard (no jump) and grows back after Back.
+  - A plain answer streams with the mouth moving and stops moving when the answer ends. No `[[mood:` text ever shows in the thread, in copy, in the chat list or in search.
+  - The bot's look changes after an answer whose tone differs (for example "I lost my keys" against "I got the job"), and fades back to calm over minutes.
+  - A settings request still shows the card, with no tag line on that turn.
+  - With a remote model chosen, a message is sent (it is not held), the chip shows the server's id, and one request is made per message.
+  - Tag compliance, 20 plain prompts each on E2B, E4B and the remote model: the log shows `mood: tag ok` against `no tag`. Under 16 of 20 puts that model on MoodTagGate.
+  - On-device, a second turn does not rebuild the conversation (no full prefill: the time to first token is close to the first turn's).
+  - At rest the page draws under 10 frames in 10 s, and nothing draws with the page away.
+
+  Seen on the emulator (12-03, no model, f6a1a6a67): the band 638x532 px in Idle and 308x256 with the keyboard; a continuous shrink over about 1 s; 2, 1 and 0 frames in 10 s; Floating, landscape (hidden), font 1.3, dark, Terl off; the bar's 9x7 mark. Owed: everything that needs a model or a remote, and all of it on pong · pong with the developer's go-ahead.
 - 2026-12-03 · AI page redesign (spec project-docs/active/assistant-page-redesign-2026-12-03, merged through 45002ae65) · With `terl.desktop` on and off, a staging build, pong, a model installed (E2B or E4B). Passes when:
   - Idle shows the large dot face (asleep with no model loaded, awake when one is ready), "What can I help with?" and up to three Recent chats; the header shows Chats, "Assistant", the model chip ("· on phone" only for an on-device model) and New chat.
   - Tapping "Ask anything" swaps the large face for the header's small one, gives the field an accent border, Dictate and a round Send, and raises the keyboard. Back, or any way of lowering the keyboard, brings Idle back with the typed text kept.
