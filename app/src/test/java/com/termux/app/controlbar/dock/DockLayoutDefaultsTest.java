@@ -144,4 +144,14 @@ public class DockLayoutDefaultsTest {
             for (DockRow row : layout.rows()) assertTrue(row.toString(), row.holdsBlock() || row.isAzStrip());
         }
     }
+
+    @Test
+    public void everyShippedRowStaysOnEveryPage() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            for (DockRow row : shipped.of(kind).rows()) {
+                assertTrue(kind + " row turns with the page", row.everyPage());
+            }
+        }
+    }
 }

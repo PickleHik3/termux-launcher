@@ -57,7 +57,8 @@ public final class DockLayoutDefaults {
      * the marks, then the readings) is there when the status is in the Dock and shows with the
      * keyboard down. The apps row always shows: the Drawer action first when {@code drawerTool}, the
      * Pinned apps block filling the rest, then Navigation and Search as a pill, as today's Home
-     * bottom row has them. The A-Z strip follows when {@code azCarried}.
+     * bottom row has them. The A-Z strip follows when {@code azCarried}. Every shipped row stays on
+     * every page, so a button row the user adds can have pages without the apps turning away.
      */
     @NonNull
     public static DockLayout home(boolean statusInDock, boolean drawerTool, boolean azCarried) {
@@ -68,7 +69,7 @@ public final class DockLayoutDefaults {
             status.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
             status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - READINGS_CELLS));
             status.add(DockItem.block(DockBlock.READINGS, cells - READINGS_CELLS, READINGS_CELLS));
-            rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, status));
+            rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status));
         }
         List<DockItem> apps = new ArrayList<>();
         int first = 0;
@@ -78,9 +79,9 @@ public final class DockLayoutDefaults {
         }
         apps.add(DockItem.block(DockBlock.PINNED_APPS, first, cells - TRAILING_CELLS - first));
         addTrailing(apps, cells - TRAILING_CELLS, FIRST_PILL);
-        rows.add(DockRow.of(DockRow.Show.ALWAYS, false, apps));
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, apps));
         if (azCarried) {
-            rows.add(DockRow.of(DockRow.Show.ALWAYS, false,
+            rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
                 Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells))));
         }
         return DockLayout.of(rows);
