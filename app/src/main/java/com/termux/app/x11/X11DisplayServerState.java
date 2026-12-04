@@ -65,6 +65,8 @@ public final class X11DisplayServerState {
 
     /** The user's opt-in, as the activity reads it from its settings. */
     public static synchronized void setDisplayEnvWanted(boolean wanted) {
+        android.util.Log.i("TLWayland", "shellenv-dbg: t=" + android.os.SystemClock.uptimeMillis()
+            + " setDisplayEnvWanted " + displayEnvWanted + " -> " + wanted);
         displayEnvWanted = wanted;
         applyDisplayEnv();
     }
@@ -98,8 +100,26 @@ public final class X11DisplayServerState {
     private static void applyDisplayEnv() {
         Map<String, String> env = LinuxWindowsEnv.forSession(displayEnvWanted,
             running ? X11DisplayHostController.displayName() : null, waylandDisplay, xwaylandDisplay);
+        android.util.Log.i("TLWayland", "shellenv-dbg: t=" + android.os.SystemClock.uptimeMillis()
+            + " pid=" + android.os.Process.myPid() + " applyDisplayEnv wanted=" + displayEnvWanted + " x11Running=" + running
+            + " wayland=" + waylandDisplay + " xwayland=" + xwaylandDisplay
+            + " -> DISPLAY=" + env.get("DISPLAY") + " WAYLAND_DISPLAY=" + env.get("WAYLAND_DISPLAY")
+            + " at " + dbgFrames());
         TermuxShellEnvironment.setDisplayForNewSessions(env.get("DISPLAY"));
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(env.get("WAYLAND_DISPLAY"));
+    }
+
+    /** shellenv-dbg: six frames from the logging method's caller up. Temporary. */
+    @NonNull
+    public static String dbgFrames() {
+        StackTraceElement[] st = Thread.currentThread().getStackTrace();
+        StringBuilder b = new StringBuilder();
+        for (int i = 3; i < Math.min(st.length, 9); i++) {
+            if (b.length() > 0) b.append(" < ");
+            b.append(st[i].getClassName().substring(st[i].getClassName().lastIndexOf('.') + 1))
+                .append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber());
+        }
+        return b.toString();
     }
 
     @VisibleForTesting

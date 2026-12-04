@@ -768,6 +768,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // A session is a first need for sound: the launcher's server starts on its own worker,
         // and the shell gets the server's address now, which never changes.
         com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(this);
+        android.util.Log.i("TLWayland", "shellenv-dbg: t=" + android.os.SystemClock.uptimeMillis()
+            + " new session pid=" + android.os.Process.myPid() + " DISPLAY="
+            + TermuxShellEnvironment.getDisplayForNewSessions() + " WAYLAND_DISPLAY="
+            + TermuxShellEnvironment.getWaylandDisplayForNewSessions());
         TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), sound.environmentForNewShell(), executionCommand.isPluginExecutionCommand);
         sound.onNeed();
         if (newTermuxSession == null) {
