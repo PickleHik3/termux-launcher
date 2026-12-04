@@ -57,7 +57,6 @@ public class EditModeStripTest {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
             @Override public void openExtraKeys() { opened.add("keys"); }
             @Override public void openKeyboardStyle() { opened.add("style"); }
-            @Override public void openDockEditor() { opened.add("dock"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
@@ -446,17 +445,6 @@ public class EditModeStripTest {
             if (found != null) return found;
         }
         return null;
-    }
-
-    /** The Dock card ends with one pencil glyph, no caption line, that asks the host for the Dock editor. */
-    @Test public void theDockCardsPencilOpensTheDockEditorThroughTheHost() {
-        withBar = true;
-        controller.open(Card.BAR);
-        idle();
-        View pencil = described(layer, label(com.termux.R.string.dock_editor_door_label));
-        assertTrue("the door is a glyph", pencil instanceof android.widget.ImageButton);
-        pencil.performClick();
-        assertEquals(java.util.Arrays.asList("dock"), opened);
     }
 
     /** #454's remainder: a hold on a card's row offers Copy as config, the control's registry id. */

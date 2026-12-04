@@ -17310,10 +17310,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             showExtraKeysRowEditor();
         }
 
-        @Override public void openDockEditor() {
-            TermuxActivity.this.openDockEditor();
-        }
-
         @Override public void openKeyboardStyle() {
             try {
                 startActivity(SettingsActivity.createFragmentIntent(TermuxActivity.this,

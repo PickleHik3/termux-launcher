@@ -177,13 +177,6 @@ public final class EditModeController {
         default View azLetters() {
             return null;
         }
-
-        /**
-         * Leaves edit mode and opens the Dock editor over the live Dock (the Dock card's pencil);
-         * the two never stand open together.
-         */
-        default void openDockEditor() {
-        }
     }
 
     /**
@@ -3301,26 +3294,13 @@ public final class EditModeController {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        // The Dock's grid (its layout in front, cells, rows, row height, link and keyboard glyphs, copy)
-        // is the Dock things' own section; without one, a row whose pencil opens the Dock editor.
+        // The Dock's grid (its layout in front, cells, rows, row height, form, link and keyboard glyphs,
+        // copy) is the Dock things' own section.
         Thing dockThing = mThings.find(ThingIds.DOCK);
         if (mDockSection != null && dockThing != null) {
             card.addView(mDockSection.build(context, dockThing), 1, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            return scroll;
         }
-        LinearLayout dock = new LinearLayout(context);
-        dock.setOrientation(LinearLayout.HORIZONTAL);
-        dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setMinimumHeight(dp(TOUCH_DP + 8));
-        dock.addView(text(context, R.string.dock_editor_door_label, 15,
-            com.google.android.material.R.attr.colorOnSurface),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        dock.addView(endColumn(context, glyphButton(context, R.drawable.ic_ms_edit,
-            R.string.dock_editor_door_label, view -> {
-                if (mHost instanceof BarHost) ((BarHost) mHost).openDockEditor();
-            })));
-        card.addView(dock);
         return scroll;
     }
 
