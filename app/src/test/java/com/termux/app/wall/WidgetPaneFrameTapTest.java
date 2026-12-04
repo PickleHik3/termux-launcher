@@ -444,6 +444,33 @@ public class WidgetPaneFrameTapTest {
         pane.setWidgetEditChanges(0);
         assertFalse(bar.canUndo());
     }
+    /**
+     * The bar clears the system bars even when no dispatch reaches it: it fits itself the moment it
+     * is shown. Robolectric has no window root to read, so this pins the fit from the dispatched
+     * insets and the gap alone; the root-over-consumed choice is the one line in fitEditBar.
+     */
+    @Test
+    public void theEditBarClearsTheSystemBarsWhenShown() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = attachedPage(activity);
+        page.setHost(new Calls());
+        page.applyWidgetEditing(true);
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+        assertTrue("the gap is there before any dispatch", bar.getPaddingBottom() >= gap);
+
+        androidx.core.view.WindowInsetsCompat nav = new androidx.core.view.WindowInsetsCompat.Builder()
+            .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars(),
+                androidx.core.graphics.Insets.of(0, 0, 0, 96))
+            .build();
+        androidx.core.view.ViewCompat.dispatchApplyWindowInsets(bar, nav);
+        androidx.core.view.WindowInsetsCompat root = androidx.core.view.ViewCompat.getRootWindowInsets(bar);
+        int expected = root != null
+            ? root.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom + gap
+            : 96 + gap;
+        assertEquals("the bar stands above the navigation bar", expected, bar.getPaddingBottom());
+    }
+
     @Test
     public void helpIsOnTheRestingTab() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

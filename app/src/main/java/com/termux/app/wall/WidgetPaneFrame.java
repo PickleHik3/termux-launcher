@@ -371,10 +371,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
                     @Override public void onDone() { if (pane() != null) pane().commitWidgetEdit(); }
                 });
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mEditBar, (bar, insets) -> {
-                androidx.core.graphics.Insets bars = insets.getInsets(
-                    androidx.core.view.WindowInsetsCompat.Type.systemBars());
-                int gap = Math.round(EDIT_BAR_GAP_DP * getResources().getDisplayMetrics().density);
-                bar.setPadding(bars.left + gap, 0, bars.right + gap, bars.bottom + gap);
+                fitEditBar(insets);
                 return insets;
             });
             android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
@@ -395,7 +392,31 @@ public final class WidgetPaneFrame extends PaneContentFrame
         }
         refreshEditBar();
         mEditBar.setVisibility(VISIBLE);
+        // Not left to a dispatch: a sibling that consumed the insets would leave the bar under the
+        // navigation bar.
+        fitEditBar(null);
         androidx.core.view.ViewCompat.requestApplyInsets(mEditBar);
+    }
+
+    /**
+     * Pads the edit bar clear of the system bars plus {@link #EDIT_BAR_GAP_DP}. Reads the window's
+     * own insets, since an earlier sibling in the layer may have consumed the dispatched ones
+     * (a targetSdk 28 app gets the legacy dispatch); {@code dispatched} is the fallback while the
+     * bar has no window. Pads only when the numbers differ.
+     */
+    private void fitEditBar(@Nullable androidx.core.view.WindowInsetsCompat dispatched) {
+        com.termux.app.editmode.WidgetEditBar bar = mEditBar;
+        if (bar == null) return;
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(bar);
+        if (insets == null) insets = dispatched;
+        androidx.core.graphics.Insets bars = insets == null ? androidx.core.graphics.Insets.NONE
+            : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        int gap = Math.round(EDIT_BAR_GAP_DP * getResources().getDisplayMetrics().density);
+        int left = bars.left + gap, right = bars.right + gap, bottom = bars.bottom + gap;
+        if (bar.getPaddingLeft() == left && bar.getPaddingRight() == right
+            && bar.getPaddingBottom() == bottom && bar.getPaddingTop() == 0) return;
+        bar.setPadding(left, 0, right, bottom);
     }
 
     /** The room between the edit bar and the screen's edges, dp. */
