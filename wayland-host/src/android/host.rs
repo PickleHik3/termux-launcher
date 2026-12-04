@@ -2588,16 +2588,24 @@ impl State {
     }
 
     /// An idle stop asked for by the launcher, decided here among the clients' own requests: no
-    /// toplevel can appear between the answer and the stop. Allowed: the loop is told to end
-    /// (as `nativeStop` tells it) before the answer goes, so nothing more is dispatched after
-    /// this round.
+    /// toplevel can appear between the answer and the stop. `LoopSignal::stop` only ends the loop
+    /// after the current round, and every source ready in that round (client requests, Xwayland,
+    /// timers, later commands) still runs, so the decision waits for the round's end as an idle
+    /// callback: a window those sources create or announce counts, and once the answer is yes
+    /// nothing else is dispatched. A client whose request comes later sees its socket close, as
+    /// if it had connected just after the stop. Allowed: the loop is told to end (as `nativeStop`
+    /// tells it) before the answer goes.
     fn idle_stop(&mut self, announced_only: bool, signal: LoopSignal, stopping: Arc<AtomicBool>, reply: std::sync::mpsc::Sender<bool>) {
-        let allowed = idle_stop_allowed(self.toplevels.iter().map(|t| (t.announced, t.opening)), announced_only);
-        if allowed {
-            stopping.store(true, Ordering::SeqCst);
-            signal.stop();
-        }
-        let _ = reply.send(allowed);
+        // An idle that never runs (the loop ended with an error first) drops `reply`, which the
+        // launcher reads as a host that is gone.
+        self.loop_handle.insert_idle(move |state| {
+            let allowed = idle_stop_allowed(state.toplevels.iter().map(|t| (t.announced, t.opening)), announced_only);
+            if allowed {
+                stopping.store(true, Ordering::SeqCst);
+                signal.stop();
+            }
+            let _ = reply.send(allowed);
+        });
     }
 
     pub fn add_toplevel(&mut self, shell: Shell) {
