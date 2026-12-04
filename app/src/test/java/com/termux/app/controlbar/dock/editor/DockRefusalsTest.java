@@ -1,0 +1,73 @@
+package com.termux.app.controlbar.dock.editor;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import com.termux.R;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/** The model's refusals reach the user translated, and a full later page names the first-page rule. */
+public class DockRefusalsTest {
+
+    private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
+
+    private static DockItem key(String name, int first) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+    }
+
+    /** Terminal: one row of two pages, the second page full of keys. */
+    private static DockLayouts fullSecondPage() {
+        List<DockItem> full = new java.util.ArrayList<>();
+        for (int i = 0; i < DockLayout.DEFAULT_CELLS; i++) full.add(key("k" + i, i));
+        DockRow row = new DockRow(Arrays.asList(Collections.singletonList(key("esc", 0)), full),
+            DockRow.Show.ALWAYS, false);
+        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)))));
+        return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(row)));
+    }
+
+    @Test
+    public void aBlockOnAFullLaterPageNamesTheFirstPageRule() {
+        DockEdit.Result result = DockEdit.add(fullSecondPage(), T, 0, 1, DockBlock.MARKS);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, result.message());
+        assertEquals(R.string.dock_refusal_first_page, DockRefusals.of(result.message()).res);
+    }
+
+    @Test
+    public void aButtonOnAFullPageSaysNoRoom() {
+        DockEdit.Result result = DockEdit.add(fullSecondPage(), T, 0, 1, DockButton.of(DockAct.key("tab")));
+        assertEquals(R.string.dock_refusal_no_room, DockRefusals.of(result.message()).res);
+    }
+
+    @Test
+    public void numbersCarryOver() {
+        DockLayouts layouts = fullSecondPage();
+        DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, 40);
+        DockRefusals.Words words = DockRefusals.of(wide.message());
+        assertNotNull(wide.message(), words);
+        assertEquals(R.string.dock_refusal_row_width, words.res);
+        assertArrayEquals(new Object[] {layouts.of(T).cells()}, words.args);
+    }
+
+    @Test
+    public void anUnknownSentenceIsLeftAsItIs() {
+        assertNull(DockRefusals.of("Something else entirely."));
+        assertNull(DockRefusals.of(null));
+    }
+}
