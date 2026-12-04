@@ -478,6 +478,34 @@ public class WidgetPaneFrameTapTest {
         assertEquals(View.GONE, bar.settingsButton().getVisibility());
     }
 
+    /** On a narrow window the gear and bin wrap with the chips: every glyph stays inside the bar. */
+    @Test
+    public void selectedWidgetActionsFitInNarrowWindows() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        com.termux.app.editmode.WidgetEditBar bar = new com.termux.app.editmode.WidgetEditBar(
+            activity, new com.termux.app.editmode.WidgetEditBar.Actions() {
+                @Override public void onAddWidget() { }
+                @Override public void onGridSize(@androidx.annotation.NonNull View chip) { }
+                @Override public void onHelp() { }
+                @Override public void onUndo() { }
+                @Override public void onRevert() { }
+                @Override public void onDone() { }
+            });
+        bar.setGrid(4, 6);
+        bar.setWidgetActions(true, true);
+        int width = Math.round(280 * density(activity));
+        bar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        bar.layout(0, 0, width, bar.getMeasuredHeight());
+        View strip = (View) bar.binButton().getParent();
+        for (View glyph : Arrays.asList(bar.settingsButton(), bar.binButton(), bar.helpButton(),
+                bar.undoButton(), bar.revertButton(), bar.doneButton())) {
+            assertTrue("starts inside the bar", glyph.getLeft() >= 0);
+            assertTrue("ends inside the bar", glyph.getRight() <= strip.getWidth());
+        }
+    }
+
     /**
      * The bar clears the system bars even when no dispatch reaches it: it fits itself the moment it
      * is shown. Robolectric has no window root to read, so this pins the fit from the dispatched

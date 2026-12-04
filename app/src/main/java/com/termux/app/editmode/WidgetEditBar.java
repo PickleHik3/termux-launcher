@@ -77,7 +77,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setOnClickListener(view -> actions.onGridSize(view));
         mStrip.addView(mGridChip);
 
-        // The selected widget's own actions stand first among the glyphs, the bin in the warning tint.
+        // The selected widget's own actions, the bin in the warning tint. They flow with the chips,
+        // not with Undo/Revert/Done, so a narrow window wraps them onto a line rather than clipping.
         mSettings = new EditGlyphButton(context, R.drawable.ic_rl_settings, ink, accent, onAccent);
         mSettings.dim(true);
         mSettings.say(context.getString(R.string.widget_edit_settings_label));
@@ -106,7 +107,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
         mDone.setOnClickListener(view -> actions.onDone());
         mStrip.addView(mDone);
-        mStrip.bind(Arrays.asList(mSettings, mBin, mHelp, mUndo, mRevert, mDone), null);
+        mStrip.bind(Arrays.asList(mHelp, mUndo, mRevert, mDone), null);
         setChanges(0);
     }
 
