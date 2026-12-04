@@ -212,6 +212,32 @@ public class LinuxWindowsControllerFixedPaneTest {
     }
 
     /**
+     * A dialog wider than its parent's tile but not taller: scaled down whole about its centre,
+     * the same on both axes, its view kept at its drawn size; never squeezed on one axis.
+     */
+    @Test
+    public void oversizedParentedDialogScalesUniformly() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        int w = slot.getWidth() * 2;
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", w, 100);
+        idle();
+        View dialog = top(slot);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dialog.getLayoutParams();
+        assertEquals(w, lp.width);
+        assertEquals(100, lp.height);
+        assertEquals(Gravity.CENTER, lp.gravity);
+        assertEquals(0.5f, dialog.getScaleX(), 0.001f);
+        assertEquals(0.5f, dialog.getScaleY(), 0.001f);
+        // It is still told the width that fits, so a dialog that can resize needs no scaling.
+        Object[] told = lastConfigure(7L);
+        assertNotNull(told);
+        assertEquals(slot.getWidth(), ((Integer) told[1]).intValue());
+        assertEquals(100, ((Integer) told[2]).intValue());
+    }
+
+    /**
      * The launcher takes a new window into a tile a moment after it is announced: its dialog, and
      * a size it said before the tile was laid out, wait for the tile and appear in it.
      */

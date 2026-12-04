@@ -1541,7 +1541,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (v != null && v.getParent() instanceof FrameLayout) ((FrameLayout) v.getParent()).removeView(v);
     }
 
-    /** Sizes a dialog's view from {@link LinuxWindowRow#dialogFrame}; compares first. */
+    /**
+     * Lays a dialog out over its parent's slot: at its drawn size, centred, and scaled down whole
+     * about its centre when it is bigger on either axis ({@link LinuxWindowRow#fixedFrame}), never
+     * squeezed on one. It is still told the size that fits ({@link LinuxWindowRow#dialogFrame}),
+     * so a dialog that can resize draws at that size next and needs no scaling. Compares first.
+     */
     private void placeDialog(@NonNull Win d) {
         if (d.layer) {
             placeLayer(d);
@@ -1554,19 +1559,25 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (v == null || v.getParent() != slot) return;
         // Not laid out yet: the slot's layout change places it (replaceAll).
         if (slot.getWidth() <= 0 || slot.getHeight() <= 0) return;
-        LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
+        boolean drawn = d.width > 0 && d.height > 0;
+        float scale = LinuxWindowRow.fixedFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, fixedFrame);
+        int lw = drawn ? d.width : slot.getWidth();
+        int lh = drawn ? d.height : slot.getHeight();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-        if (lp.width != dialogFrame[2] || lp.height != dialogFrame[3] || lp.gravity != Gravity.CENTER) {
-            lp.width = dialogFrame[2];
-            lp.height = dialogFrame[3];
+        if (lp.width != lw || lp.height != lh || lp.gravity != Gravity.CENTER) {
+            lp.width = lw;
+            lp.height = lh;
             lp.gravity = Gravity.CENTER;
             v.setLayoutParams(lp);
         }
-        // Its view keeps its size when only the slot changes, so the slot's scale is told here, at
-        // the size being laid out. Compares first.
-        if (d.width > 0 && d.height > 0 && d.scales()) {
+        if (v.getScaleX() != scale) v.setScaleX(scale);
+        if (v.getScaleY() != scale) v.setScaleY(scale);
+        // Its view keeps its size when only the slot changes, so the slot's scale and the size
+        // that fits are told here. Compares first.
+        if (drawn && d.scales()) {
+            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
             try {
-                sendConfigure(d, lp.width, lp.height);
+                sendConfigure(d, dialogFrame[2], dialogFrame[3]);
             } catch (RemoteException ignored) {
             }
         }
