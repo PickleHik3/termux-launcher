@@ -1,6 +1,7 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
@@ -235,6 +236,33 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertNotNull(told);
         assertEquals(slot.getWidth(), ((Integer) told[1]).intValue());
         assertEquals(100, ((Integer) told[2]).intValue());
+    }
+
+    /**
+     * gtk3-demo's message box is a dialog of a demo window that is itself a dialog of the main
+     * window. It shows in the main window's tile, above the first dialog; seen on a phone, it
+     * waited for a place its parent never gets and stayed invisible while holding the input.
+     */
+    @Test
+    public void aDialogOfADialogShowsInTheSameTile() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Dialogs", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Dialogs", "gtk3-demo", 300, 200);
+        idle();
+        View first = top(slot);
+        callback.onWindowCreated(8L, "Information", "gtk3-demo", 1234, DIALOG_FLAGS, 7L);
+        callback.onWindowChanged(8L, "Information", "gtk3-demo", 200, 100);
+        idle();
+        View second = top(slot);
+        assertNotSame(first, second);
+        assertNotNull(second.getParent());
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) second.getLayoutParams();
+        assertEquals(200, lp.width);
+        assertEquals(100, lp.height);
+        // The first dialog closes: the second keeps its place over the main window.
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertSame(second, top(slot));
     }
 
     /**
