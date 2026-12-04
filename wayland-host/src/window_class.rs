@@ -2,6 +2,8 @@
 //! window is told (Main gets the pane, the others keep their own) and where the launcher puts it.
 //! `WindowClass::of` is pure; the xdg and X11 paths gather the hints and call it.
 
+use std::time::Duration;
+
 use crate::protocol::{
     WINDOW_CLASS_DIALOG, WINDOW_CLASS_FIXED, WINDOW_CLASS_MAIN, WINDOW_CLASS_MASK, WINDOW_CLASS_SHIFT,
     WINDOW_CLASS_TRANSIENT,
@@ -84,6 +86,20 @@ impl WindowClass {
 /// commit, which carries its whole request.
 pub fn announces(xdg: bool, buffer: bool) -> bool {
     buffer || !xdg
+}
+
+/// The longest a toplevel with its first buffer waits for its parent's announce
+/// (`waits_for_parent`). A parent that maps within it owns the child; one that never maps (an
+/// unmapped GTK parent) leaves the child announced without one after it.
+pub const PARENT_WAIT: Duration = Duration::from_millis(500);
+
+/// Whether a toplevel that has its first buffer waits before it is announced: only while it names
+/// a parent toplevel that is not announced yet (`parent_pending`), and for at most `PARENT_WAIT`
+/// since it first could have been (`waited`). The launcher learns a window's parent only at its
+/// announce, so a dialog whose buffer comes before its parent's would otherwise be announced
+/// parentless and placed over the page in front, apart from the parent it belongs to.
+pub fn waits_for_parent(parent_pending: bool, waited: Duration) -> bool {
+    parent_pending && waited < PARENT_WAIT
 }
 
 #[cfg(test)]
@@ -224,6 +240,18 @@ mod tests {
         x.min = (300, 200);
         assert!(announces(true, true));
         assert_eq!(WindowClass::of(&x), WindowClass::Main);
+    }
+
+    /// A dialog whose first buffer comes before its parent's waits for the parent's announce, so
+    /// it is announced with its owner; never longer than `PARENT_WAIT`.
+    #[test]
+    fn dialog_mapping_before_parent_keeps_owner() {
+        assert!(waits_for_parent(true, Duration::ZERO));
+        assert!(waits_for_parent(true, PARENT_WAIT - Duration::from_millis(1)));
+        // A parent that never maps does not hide its child: it is announced without one.
+        assert!(!waits_for_parent(true, PARENT_WAIT));
+        // No parent, or one already announced: announced at once.
+        assert!(!waits_for_parent(false, Duration::ZERO));
     }
 
     #[test]
