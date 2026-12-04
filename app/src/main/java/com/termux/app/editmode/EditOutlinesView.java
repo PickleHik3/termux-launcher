@@ -96,6 +96,29 @@ final class EditOutlinesView extends View {
         invalidate();
     }
 
+    /**
+     * The window's real top room, read from the root insets (status bar and cutout) when the
+     * overlay joins the window: the insets dispatched to the overlay can be consumed above it.
+     */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        androidx.core.view.WindowInsetsCompat root =
+            androidx.core.view.ViewCompat.getRootWindowInsets(this);
+        if (root != null) setTopInset(topRoom(root));
+    }
+
+    /** The status bar's and the cutout's height at the window's top. */
+    static int topRoom(@NonNull androidx.core.view.WindowInsetsCompat insets) {
+        return insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
+    }
+
+    /** The Wallpaper chip's top: never above its resting place, always {@code gap} below the bar. */
+    static float chipTop(float restingTop, float topInset, float gap) {
+        return Math.max(restingTop, topInset + gap);
+    }
+
     /** Takes {@code outlines}; redraws only when they differ from the ones drawn. */
     void setOutlines(@NonNull List<EditOutlines.Outline> outlines) {
         if (same(outlines, mOutlines)) return;
@@ -172,7 +195,7 @@ final class EditOutlinesView extends View {
         float top;
         if (chip) {
             left = getWidth() - CHIP_RIGHT_DP * d - width;
-            top = Math.max(CHIP_TOP_DP * d, mTopInset + CHIP_UNDER_BAR_DP * d);
+            top = chipTop(CHIP_TOP_DP * d, mTopInset, CHIP_UNDER_BAR_DP * d);
         } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
             left = outline.box.left + EDGE_LEFT_DP * d;
             top = outline.box.top - height / 2f;

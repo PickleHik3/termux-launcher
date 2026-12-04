@@ -246,6 +246,20 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             return isFixed() || fitting;
         }
 
+        /**
+         * Its view is laid out at its own size inside a bigger slot: {@link #placedAtDrawn}, or a
+         * dialog over its parent or over the page in front ({@link #placeDialog}). Its scale is
+         * chosen for that slot's width ({@link LinuxWindowRow#scaleWidth}).
+         */
+        boolean atOwnSizeInSlot() {
+            return placedAtDrawn() || !layer && !inRow && !inPane;
+        }
+
+        /** A dialog drawn in its parent's slot: not in a row, a pane or over the page in front. */
+        boolean overParent() {
+            return parentId != 0 && !inRow && !inPane && !floating && !layer;
+        }
+
         /** Its frame follows its slot: Fixed always, a Main window of the row for when it overflows. */
         boolean followsSlot() {
             return isFixed() || windowClass == ILinuxWindows.WINDOW_CLASS_MAIN && inRow && !inPane && !floating;
@@ -297,7 +311,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             try {
                 sendConfigure(this, w, h);
                 service.setSurface(id, surface);
-                service.setVisible(id, floating ? overShown : inPane ? paneDrawing(this) : front);
+                service.setVisible(id, drawsNow(this));
             } catch (RemoteException ignored) {
             }
         }
@@ -381,7 +395,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         replacePosted = false;
         for (int i = 0; i < windows.size(); i++) {
             Win w = windows.valueAt(i);
-            if (w.floating && w.overShown) placeDialog(w);
+            if (w.floating && w.overShown || w.overParent()) placeDialog(w);
             else if (w.followsSlot()) placeFixed(w);
         }
     };
@@ -969,9 +983,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         int placement = LinuxWindowRow.placement(w.windowClass, parentId, windows.get(parentId) != null);
         if (placement == LinuxWindowRow.PLACE_OVER_PARENT) {
-            // A dialog: drawn over its parent's window, which shows it when bound.
+            // A dialog: drawn over its parent's window, which shows it when bound or in a pane; until
+            // then it waits, and the parent's attachViews brings it.
             Win parent = windows.get(parentId);
             if (parent != null && (parent.inPane || parent.id == boundId && nearFront)) attachViews(parent);
+            boolean shown = w.view != null && w.view.getParent() != null;
+            Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens over its parent " + parentId
+                + (shown ? ", shown now" : ", waits for its parent's place"));
             return;
         }
         if (placement == LinuxWindowRow.PLACE_OVER_FRONT) {
@@ -1464,6 +1482,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- views ----------------------------------------------------------------------------------
 
+    /**
+     * Whether {@code w} draws now, as the host is told when its texture comes: over the page in
+     * front while shown there, a pane while its split or Float shows, a dialog over its parent
+     * while the parent does, a window of the row while the Linux page is in front.
+     */
+    private boolean drawsNow(@NonNull Win w) {
+        Win owner = w;
+        if (w.overParent()) {
+            Win parent = windows.get(w.parentId);
+            if (parent != null) owner = parent;
+        }
+        if (owner.floating) return owner.overShown;
+        if (owner.inPane) return paneDrawing(owner);
+        return front;
+    }
+
     /** Puts {@code w}'s view, then its dialogs' centred over it, in the page's slot. */
     private void attachViews(@NonNull Win w) {
         if (w.id == fullscreen.fullscreenId()) {
@@ -1507,7 +1541,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (v != null && v.getParent() instanceof FrameLayout) ((FrameLayout) v.getParent()).removeView(v);
     }
 
-    /** Sizes a dialog's view from {@link LinuxWindowRow#dialogFrame}; compares first. */
+    /**
+     * Lays a dialog out over its parent's slot: at its drawn size, centred, and scaled down whole
+     * about its centre when it is bigger on either axis ({@link LinuxWindowRow#fixedFrame}), never
+     * squeezed on one. It is still told the size that fits ({@link LinuxWindowRow#dialogFrame}),
+     * so a dialog that can resize draws at that size next and needs no scaling. Compares first.
+     */
     private void placeDialog(@NonNull Win d) {
         if (d.layer) {
             placeLayer(d);
@@ -1518,13 +1557,30 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         FrameLayout slot = d.floating && v != null && v.getParent() instanceof FrameLayout
             ? (FrameLayout) v.getParent() : parent == null ? page.slot() : slotOf(parent);
         if (v == null || v.getParent() != slot) return;
-        LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
+        // Not laid out yet: the slot's layout change places it (replaceAll).
+        if (slot.getWidth() <= 0 || slot.getHeight() <= 0) return;
+        boolean drawn = d.width > 0 && d.height > 0;
+        float scale = LinuxWindowRow.fixedFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, fixedFrame);
+        int lw = drawn ? d.width : slot.getWidth();
+        int lh = drawn ? d.height : slot.getHeight();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-        if (lp.width == dialogFrame[2] && lp.height == dialogFrame[3]) return;
-        lp.width = dialogFrame[2];
-        lp.height = dialogFrame[3];
-        lp.gravity = Gravity.CENTER;
-        v.setLayoutParams(lp);
+        if (lp.width != lw || lp.height != lh || lp.gravity != Gravity.CENTER) {
+            lp.width = lw;
+            lp.height = lh;
+            lp.gravity = Gravity.CENTER;
+            v.setLayoutParams(lp);
+        }
+        if (v.getScaleX() != scale) v.setScaleX(scale);
+        if (v.getScaleY() != scale) v.setScaleY(scale);
+        // Its view keeps its size when only the slot changes, so the slot's scale and the size
+        // that fits are told here. Compares first.
+        if (drawn && d.scales()) {
+            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
+            try {
+                sendConfigure(d, dialogFrame[2], dialogFrame[3]);
+            } catch (RemoteException ignored) {
+            }
+        }
     }
 
     /** Places a layer surface from its anchors, margins and size ({@link LinuxWindowRow#layerFrame}); compares first. */
@@ -1577,8 +1633,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         if (v.getScaleX() != scale) v.setScaleX(scale);
         if (v.getScaleY() != scale) v.setScaleY(scale);
-        // A whole-shown Main window's view does not follow its slot, so a slot change is told here.
-        if (w.fitting) reconfigure(w);
+        // A view at its drawn size does not follow its slot, so a slot change is told here: the size
+        // a whole-shown Main window is told, and the scale a drawn Fixed one is told (at the size
+        // its view is being laid out at, not the one it still has). Both compare first.
+        if (w.fitting) {
+            reconfigure(w);
+        } else if (drawn && w.scales()) {
+            try {
+                sendConfigure(w, lw, lh);
+            } catch (RemoteException ignored) {
+            }
+        }
     }
 
     // ---- windows over the page in front -------------------------------------------------------
@@ -2408,7 +2473,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
         }
         if (service == null || width <= 0 || height <= 0) return;
-        float scale = scale(w, width);
+        // A window laid out at its drawn size takes the scale its slot would give it, not one
+        // chosen for its own narrower width (which would shrink its text, and its width again).
+        int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
+            ? ((FrameLayout) w.view.getParent()).getWidth() : 0;
+        float scale = scale(w, LinuxWindowRow.scaleWidth(w.atOwnSizeInSlot(), width, slotWidth));
         // A desktop draws at a whole factor and its view shows it scaled down to the stop.
         if (WaylandDesktopServer.isRootfulTitle(w.title)) scale = WaylandDesktopServer.hostScale(scale);
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window
