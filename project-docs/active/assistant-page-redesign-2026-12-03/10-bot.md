@@ -96,8 +96,10 @@ Chemistry (`engine/chemicals.py:39-48`, species defaults; no personality presets
 
 Changed on purpose, with why:
 - **No breathing** (face3d.js:236 multiplies glow by `0.92 + 0.08 sin(1.6 t)`): breath is 1.
-- **No glow shadow** (`shadowBlur`, 249-252): a blurred shadow per dot is a layer per dot. The
-  lit dot's growing radius carries the light.
+- **Glow as a gradient, not a shadow** (`shadowBlur`, 249-252): a blurred shadow per dot is a
+  layer per dot, so each lit dot gets one radial-gradient circle under it with the blurred dot's
+  profile (sigma 0.42 cell times coverage, four coverage bands; `BotView.GLOW_PROFILES`). Added
+  12-04: without the glow a feature read as a perforated cluster of dots and the face as creepy.
 - **No endless frame loop** (`requestAnimationFrame` at 200 runs forever) and no 10 Hz push
   (`REFRESH_HZ`, web_ui.py:61): see "Rest and motion".
 - **No random blinks or saccades** (blinks every 2.4-6.0 s at 210, glances every 1.8-5.0 s at
@@ -237,7 +239,7 @@ About 14 KB. No `Bitmap` and no cached layer: the view's display list holds the 
 lattice is sampled on the fly into the coverage array, so supersampling has no scratch.
 
 Per frame: 1080 cells x 16 samples, each tested only against shapes whose bounds hold the cell;
-one `drawPoints` for the unlit dots; one `drawCircle` per lit dot (typically 150-300). The K2
+one `drawPoints` for the unlit dots; two `drawCircle`s per lit dot, its glow and the dot (typically 150-300 lit dots). The K2
 slice measures `BotRaster.render` and `onDraw` on pong (asked first) and names the display rate;
 over 2 ms for the render, it drops to 3 x 3 samples and reports.
 
