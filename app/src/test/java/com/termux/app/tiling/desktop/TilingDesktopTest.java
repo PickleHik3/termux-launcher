@@ -667,6 +667,48 @@ public class TilingDesktopTest {
         assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
     }
 
+    /**
+     * The halo outside the outline goes with the cue: the focused tile's only, kept at Opacity 100
+     * where the drawn rim stands in, and it follows a gap drag's box.
+     */
+    @Test public void theFocusedTileAloneWearsTheHaloOutsideItsOutline() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(glassLook(true));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
+        TilingDesktopView.WindowFrame focused = frames.get(0).underLightNow() > 0f ? frames.get(0) : frames.get(1);
+        TilingDesktopView.WindowFrame other = focused == frames.get(0) ? frames.get(1) : frames.get(0);
+        assertEquals(1f, focused.haloNow(), 0f);
+        assertTrue(focused.drawsHalo());
+        assertEquals("only the focused one", 0f, other.haloNow(), 0f);
+        assertFalse(other.drawsHalo());
+
+        android.graphics.RectF room = new android.graphics.RectF();
+        focused.haloRoom(10f, room);
+        assertEquals("room past every side of a whole frame", -10f, room.left, 0f);
+        assertEquals(focused.getWidth() + 10f, room.right, 0f);
+
+        focused.prepareDragBox(0);
+        focused.setDragBox(0f, 0f, focused.getWidth() + 40f, focused.getHeight());
+        assertEquals("it follows the drag box", focused.getWidth() + 40f, focused.haloWidth(), 0f);
+        focused.clearDragBox();
+        assertEquals(focused.getWidth(), focused.haloWidth(), 0f);
+
+        desktop.run(TilingInput.Command.LEFT);
+        desktop.run(TilingInput.Command.RIGHT);
+        idle();
+        int haloes = 0;
+        for (TilingDesktopView.WindowFrame f : frames) {
+            assertEquals("focus carries it with the light", f.underLightNow(), f.haloNow(), 0f);
+            if (f.haloNow() > 0f) haloes++;
+        }
+        assertEquals("one halo at a time", 1, haloes);
+    }
+
     /** A glass that lands lit, or is swapped to a plain one, changes the frame's cue with no re-dress. */
     @Test public void theRimFollowsTheGlassWhenItsPictureIsSwapped() {
         TilingDesktop desktop = start();
@@ -948,10 +990,14 @@ public class TilingDesktopTest {
         page.mStrip.draw(new android.graphics.Canvas(bitmap));
         assertTrue("the strip draws the handle", android.graphics.Color.alpha(bitmap.getPixel(x, y)) != 0);
 
+        int shown = android.graphics.Color.alpha(bitmap.getPixel(x, y));
         bitmap.eraseColor(android.graphics.Color.TRANSPARENT);
         page.setHandlesShown(false);
         page.mStrip.draw(new android.graphics.Canvas(bitmap));
-        assertEquals("hidden while an edge is dragged", 0, android.graphics.Color.alpha(bitmap.getPixel(x, y)));
+        // What is left is at most the focused window's faint halo (FocusHalo), never the handle.
+        int hidden = android.graphics.Color.alpha(bitmap.getPixel(x, y));
+        assertTrue("hidden while an edge is dragged: " + hidden + " of " + shown,
+            hidden < shown && hidden <= FocusHalo.PEAK_ALPHA);
     }
 
     @Test public void aHeldRowSwipeMovesTheStripAtOnceAndASettleGoesToTheLatestRest() {

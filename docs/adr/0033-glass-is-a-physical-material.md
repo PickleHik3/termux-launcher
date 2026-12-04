@@ -92,8 +92,8 @@ place it under the glass instead of above it, so it has real physics".
   straight down and never meets a grazing light. Through the edge's lens zone the same Snell bend
   that shifts the picture leans the ray over, and the further it leans, the more of the lamp it
   meets in place of the wallpaper beneath: the seen share is the refracted ray's lean, as a share of
-  the steepest lean the index allows, squared. So the light is whole where the bevel stands up at
-  the outline, fades across the zone to nothing on the face, parts into colours with the
+  the steepest lean the index allows, cubed (`LEAN_POWER`). So the light is whole where the bevel
+  stands up at the outline, fades within a dp or two to nothing well before the face, parts into colours with the
   dispersion (each channel leans by its own index), and is let through by the same Fresnel as the
   picture. The rim's even line stays over it unchanged (fixed material).
 - **Depth bends it more.** A thicker slab leans the ray further across more of the zone, so the
@@ -114,6 +114,16 @@ place it under the glass instead of above it, so it has real physics".
   light is lit: the focus cue never vanishes. A Float's glass on the Live route does not run the
   program yet, so a Float wears the drawn rim until its Live glass refracts
   (branch `feat/glass-live-refraction`); then it takes the same light.
-- **The lamp is an emitter** (`UnderLight.LAMP_RADIANCE`): brighter than the ground it replaces,
-  and the share seen follows the lean linearly (`LEAN_POWER` 1). Both are physical terms; no gain
-  or overlay is added on top.
+- **The lamp is an emitter** (`UnderLight.LAMP_RADIANCE`): where a ray meets the whole of it, it
+  sees the accent's own colour (radiance 1), brighter than a dark ground it replaces, and the share
+  seen follows the lean cubed (`LEAN_POWER` 3): a lamp this flat is met mostly by the steepest
+  leans, the bevel's outermost dp or two. Both are physical terms; no gain or overlay is added on
+  top. (Pong, 2026-12-04: at radiance 1.6 and the lean's first power the light filled the whole
+  zone, about 40 px in at 1080 wide, and read as too strong; now at Depth 6 to 24 dp a sixth to
+  three fifths shows at the outline, under a tenth by 2 dp, under 3% by 4 dp, `UnderLightTest`.)
+- **A faint halo outside the outline** (`FocusHalo`): the same light, spilling a few dp past the
+  edge it catches, four 1 dp rings of the accent from alpha 0x30 halving outward, at the cue's
+  strength. It is not glass and lies outside every slab, so the page's strip draws it beneath its
+  windows, where the outline cannot clip it and a neighbour's glass stays over it; it shows where
+  the cue does, Opacity 100 included, never on a Float. It is drawn when the strip records, which a
+  lit window asks for when it moves, so nothing repaints at rest.
