@@ -88,6 +88,8 @@ public final class X11DisplayServerState {
      */
     public static synchronized void setXwaylandTaken(@Nullable String display) {
         xwaylandTaken = display;
+        // The launcher's own display is chosen around it, and new shells are told that one.
+        applyDisplayEnv();
     }
 
     @Nullable
@@ -110,6 +112,7 @@ public final class X11DisplayServerState {
         waylandDisplay = null;
         xwaylandDisplay = null;
         xwaylandTaken = null;
+        X11DisplayHostController.liveDisplaysForTest = null;
         TermuxShellEnvironment.setDisplayForNewSessions(null);
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(null);
     }
