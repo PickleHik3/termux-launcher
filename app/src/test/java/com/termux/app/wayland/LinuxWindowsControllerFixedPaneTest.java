@@ -62,6 +62,8 @@ public class LinuxWindowsControllerFixedPaneTest {
     private final List<Long> touched = new ArrayList<>();
     /** Every window the host was told to focus, in order. */
     private final List<Long> focused = new ArrayList<>();
+    /** The windows that were sent a key. */
+    private final List<Long> keyed = new ArrayList<>();
 
     private static Object zero(Class<?> type) {
         return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
@@ -77,6 +79,7 @@ public class LinuxWindowsControllerFixedPaneTest {
                 if (method.getName().equals("configure")) configures.add(args.clone());
                 if (method.getName().equals("setVisible")) visible.put((Long) args[0], (Boolean) args[1]);
                 if (method.getName().equals("touch")) touched.add((Long) args[0]);
+                if (method.getName().equals("key")) keyed.add((Long) args[0]);
                 if (method.getName().equals("setFocus")) focused.add((Long) args[0]);
                 if (method.getName().equals("asBinder")) return binder;
                 return zero(method.getReturnType());
@@ -292,6 +295,76 @@ public class LinuxWindowsControllerFixedPaneTest {
         callback.onWindowDestroyed(7L);
         idle();
         assertEquals(6L, lastFocus());
+    }
+
+    /** Opens dialog 7 over 6 at 300x200. */
+    private void openDialog() throws Exception {
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+    }
+
+    /** The keys of a focused dialog in a pane go to the dialog, not the parent or nowhere. */
+    @Test
+    public void focusedDialogReceivesKeys() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        assertEquals(7L, lastFocus());
+        android.view.KeyEvent down = new android.view.KeyEvent(
+            android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_A);
+        assertTrue(controller.hardwareKey(down));
+        assertEquals(java.util.Collections.singletonList(7L), keyed);
+    }
+
+    /** Moving to a terminal takes the keys off the dialog, and its closing does not give them back. */
+    @Test
+    public void switchingToTerminalClearsDialogFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        assertTrue(controller.setPaneFocus(0L));
+        assertEquals(0L, lastFocus());
+        int calls = focused.size();
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(calls, focused.size());
+        assertEquals(0L, lastFocus());
+    }
+
+    /** The split activating a pane whose window has a dialog leaves the keys with the dialog. */
+    @Test
+    public void tappingInactivePaneWithDialogKeepsDialogFocused() throws Exception {
+        controller.setPaneHost(new LinuxPaneHost() {
+            @Override public void paneTouched(long id) {
+                controller.setPaneFocus(id);
+            }
+        });
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        callback.onWindowCreated(9L, "Other", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        LinuxWindowPageView other = controller.takeIntoPane(9L, false);
+        assertNotNull(other);
+        layOut(other);
+        tap(other.slot().getChildAt(0));
+        assertEquals(9L, lastFocus());
+        tap(slot.getChildAt(0));
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog opened while its row window is off screen takes the keys when the window comes forward. */
+    @Test
+    public void returningToRowFocusesItsDialog() throws Exception {
+        controller.frontChanged(true);
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        openDialog();
+        assertEquals(0L, lastFocus());
+        controller.bind(6L);
+        idle();
+        assertEquals(7L, lastFocus());
     }
 
     /** A dialog over a window the user is not in leaves the keys where they are. */

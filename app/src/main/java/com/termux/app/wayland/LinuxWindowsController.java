@@ -1174,7 +1174,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // A dialog the user was in closes: the window it was over gets the keys back.
         if (wasFocused && wasOverParent) {
             long back = windows.get(w.openedOver) != null ? w.openedOver : w.parentId;
-            if (windows.get(back) != null) focus(back);
+            if (windows.get(back) != null) focus(focusTarget(back));
         }
     }
 
@@ -1460,7 +1460,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (now != null && nearFront) attachViews(now);
         if (now != null && front) {
             setVisible(now, true);
-            focus(now.id);
+            focus(focusTarget(now.id));
         }
         syncFullscreen();
         rebuildChips();
@@ -1763,7 +1763,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     private boolean focusedIsFloating() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         return w != null && w.floating && w.overShown;
     }
 
@@ -1974,7 +1974,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         clipboard.setInFront(isFront);
         Win w = shownWindow();
         if (w != null) setVisible(w, isFront);
-        if (isFront && w != null) focus(w.id);
+        if (isFront && w != null) focus(focusTarget(w.id));
         if (!isFront) focus(0);
         syncFullscreen();
         rebuildChips();
@@ -2172,11 +2172,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     public boolean setPaneFocus(long id) {
         if (id != 0) {
             Win w = windows.get(id);
-            if (w == null || !w.inPane || focusedId == id) return false;
+            if (w == null || !w.inPane || focusedId == focusTarget(id)) return false;
         } else if (!focusedIsPane()) {
             return false;
         }
-        focus(id);
+        focus(focusTarget(id));
         return true;
     }
 
@@ -2186,21 +2186,37 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return w != null && !w.appId.isEmpty() && pasteShortcuts.withShift(w.appId);
     }
 
-    /** Whether the app that holds the keys is a pane of a split. */
+    /** Whether the app that holds the keys is a pane of a split, or a dialog over one. */
     private boolean focusedIsPane() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         return w != null && w.inPane;
+    }
+
+    /**
+     * The window whose place {@code w} is drawn in: its parent for a dialog over one, else
+     * {@code w}. The dialog stays the input target; its pane, row or front is its parent's.
+     */
+    @Nullable
+    private Win placedWindow(@Nullable Win w) {
+        if (w == null || !w.overParent()) return w;
+        Win parent = windows.get(w.parentId);
+        return parent != null ? parent : w;
+    }
+
+    /** The window that takes the keys when {@code id} is gone to: its topmost dialog, else itself. */
+    private long focusTarget(long id) {
+        long top = id;
+        for (int i = 0; i < windows.size(); i++) {
+            Win d = windows.valueAt(i);
+            if (d.parentId == id && d.overParent() && d.id > top) top = d.id;
+        }
+        return top;
     }
 
     /** A finger went down on {@code w}: its app takes the focus, and the split's moves to its pane. */
     private void tapped(@NonNull Win w) {
         // A touch beside a dialog lands on the window under it, but the dialog is what is in use.
-        long top = w.id;
-        for (int i = 0; i < windows.size(); i++) {
-            Win d = windows.valueAt(i);
-            if (d.parentId == w.id && d.overParent() && d.id > top) top = d.id;
-        }
-        focus(top);
+        focus(focusTarget(w.id));
         if (w.inPane) paneHost.paneTouched(w.id);
     }
 
@@ -2633,7 +2649,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private boolean holdsKeys(long id) {
         if (id == 0 || id != focusedId) return false;
         Win shown = shownWindow();
-        return front && shown != null && shown.id == id || focusedIsPane() || focusedIsFloating();
+        Win placed = placedWindow(windows.get(id));
+        return front && shown != null && placed != null && shown.id == placed.id || focusedIsPane() || focusedIsFloating();
     }
 
     private void lowerKeyboardIfDue() {
