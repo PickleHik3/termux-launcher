@@ -34,7 +34,7 @@ public class DepthDraftTest {
     }
 
     private static DepthDraft.Values saved() {
-        return new DepthDraft.Values(true, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
+        return new DepthDraft.Values(true, "l1", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
             new ArrayList<LayeredTaps.Tap>());
     }
 
@@ -115,5 +115,29 @@ public class DepthDraftTest {
         assertEquals(saved(), saved());
         assertEquals(saved().hashCode(), saved().hashCode());
         assertFalse(saved().equals(saved().withLevel(0.5f)));
+    }
+
+    @Test public void restoresSavedDepthLevel() {
+        LayeredStore.Choices choices = new LayeredStore.Choices(LayeredStore.Front.DEPTH, "", 0.35f, false, true,
+            1L, true, LayeredStore.Clock.NEW_MAKE, false, true, new ArrayList<LayeredTaps.Tap>());
+        DepthDraft.Values values = DepthDraft.Values.of(true, "l1", null, choices);
+        assertEquals(0.35f, values.level, 0f);
+        assertFalse(values.defaultLevel());
+    }
+
+    @Test public void theDefaultLevelIsItsOwnValue() {
+        DepthDraft.Values saved = saved().withLevel(0.35f);
+        DepthDraft.Values reset = saved.withLevel(DepthDraft.Values.DEFAULT_LEVEL);
+        assertTrue(reset.defaultLevel());
+        assertFalse(saved.equals(reset));
+        assertFalse(Float.isNaN(reset.level));
+    }
+
+    @Test public void valuesAreForOnePhoto() {
+        java.io.File a = new java.io.File("/tmp/a.jpg");
+        DepthDraft.Values forA = new DepthDraft.Values(true, "l1", a, Float.NaN, LayeredStore.Clock.NEW_MAKE,
+            false, true, new ArrayList<LayeredTaps.Tap>());
+        assertFalse(forA.equals(saved()));
+        assertEquals(a, forA.withTilt(true).photo);
     }
 }

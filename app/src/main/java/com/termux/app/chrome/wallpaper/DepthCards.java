@@ -144,7 +144,7 @@ final class DepthCards {
             boolean depthCut = mOwner.depthCut();
             setShown(mFrontRow, depthCut);
             if (mFront != null && depthCut && !mFront.isPressed()) {
-                int progress = Math.round(LayeredMaking.sliderOf(now.level) * SLIDER_MAX);
+                int progress = Math.round(LayeredMaking.sliderOf(mOwner.shownLevel()) * SLIDER_MAX);
                 if (mFront.getProgress() != progress) mFront.setProgress(progress);
             }
             check(mClock, now.clock.on);
@@ -153,6 +153,9 @@ final class DepthCards {
             mSetting = false;
         }
     }
+
+    /** The "from the photo" swatch's colours: a sky blue, a deep blue, a warm gold, round to the first. */
+    private static final int[] PHOTO_SWEEP = {0xFFE7F4FF, 0xFF1D63B8, 0xFFE9B25A, 0xFFE7F4FF};
 
     /** The wallpaper clock's card. */
     static final class Clock implements ThingCard {
@@ -176,7 +179,7 @@ final class DepthCards {
             root.addView(label(context, R.string.wallpaper_clock_face), matchWrap());
             mFaces = new LinearLayout(context);
             mFaces.setOrientation(LinearLayout.HORIZONTAL);
-            for (ClockFace face : WallpaperClockArt.FACES) {
+            for (ClockFace face : WallpaperClockArt.CARD_FACES) {
                 Button chip = new Button(context, null, android.R.attr.borderlessButtonStyle);
                 chip.setText(face.label);
                 chip.setAllCaps(false);
@@ -217,7 +220,7 @@ final class DepthCards {
             mColours = new LinearLayout(context);
             mColours.setOrientation(LinearLayout.HORIZONTAL);
             mColours.setGravity(Gravity.CENTER_VERTICAL);
-            int swatch = dp(context, 32);
+            int swatch = dp(context, 28);
             int gap = dp(context, 8);
             // From the photo (0), then the colours the making screen offers: seven swatches.
             int[] colours = new int[LayeredPhotoScreen.COLOURS.length + 1];
@@ -308,8 +311,9 @@ final class DepthCards {
             GradientDrawable d = new GradientDrawable();
             d.setShape(GradientDrawable.OVAL);
             if (colour == 0) {
-                // From the photo: a ring of the ink, nothing filled.
-                d.setColor(ColorUtils.setAlphaComponent(ink, 0x33));
+                // From the photo: the board's sweep of the colours a photo gives, a dot like the rest.
+                d.setGradientType(GradientDrawable.SWEEP_GRADIENT);
+                d.setColors(PHOTO_SWEEP);
             } else {
                 d.setColor(colour);
             }

@@ -573,8 +573,9 @@ public final class LayeredPhotoWallpaper {
         boolean animationsChanged = mAnimationsOn != animationsOn;
         mAnimationsOn = animationsOn;
         if (animationsChanged) syncTilt();
-        String id = activeId(prefs);
-        if (!id.isEmpty() && prefs != null
+        String preview = mPreview;
+        String id = preview != null ? preview : activeId(prefs);
+        if (preview == null && !id.isEmpty() && prefs != null
             && ShaderStore.readMotion(prefs).kind != WallpaperMotion.Kind.PHOTO) {
             // A video or a shader is the wallpaper: the id meant nothing from then on.
             forget(prefs);
@@ -587,16 +588,20 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         int revision = sRevision;
-        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision) return;
+        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision
+            && (preview != null) == mWantPreview) {
+            return;
+        }
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
         } catch (IllegalArgumentException e) {
-            forget(prefs);
+            if (preview == null) forget(prefs);
             release();
             return;
         }
         release();
+        mWantPreview = preview != null;
         mWantId = id;
         mWantPlacement = placement;
         mWantRevision = revision;
@@ -604,6 +609,8 @@ public final class LayeredPhotoWallpaper {
         final int generation = mGeneration;
         final String loadId = id;
         final long budget = mStore.budgetBytes();
+        final boolean wantPreview = mWantPreview;
+        final boolean previewTilt = mPreviewTilt;
         try {
             mWorker.execute(() -> {
                 LayeredPhotoPictures.Load load;
@@ -618,7 +625,7 @@ public final class LayeredPhotoWallpaper {
                 WallpaperClockScene clock = null;
                 if (load.status != LayeredPhotoPictures.Status.MISSING) {
                     try {
-                        clock = WallpaperClockScene.load(dir, placement);
+                        clock = WallpaperClockScene.load(dir, placement, wantPreview);
                     } catch (RuntimeException | OutOfMemoryError failed) {
                         clock = null;
                     }
@@ -626,7 +633,7 @@ public final class LayeredPhotoWallpaper {
                 final LayeredPhotoPictures.Load landed = load;
                 final WallpaperClockScene landedClock = clock;
                 LayeredStore.Choices saved = LayeredStore.readChoices(dir);
-                final boolean landedTilt = saved != null && saved.tilt;
+                final boolean landedTilt = wantPreview ? previewTilt : saved != null && saved.tilt;
                 mMainThread.execute(() -> {
                     onLoaded(generation, landed, landedClock);
                     if (generation == mGeneration) setTilt(landedTilt);
@@ -645,9 +652,16 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         mSettled = true;
+        if (mWantPreview) {
+            // Edit mode's preview wants the scene even for a clock saved off; only an on one is held.
+            mClockBase = clock;
+            if (clock != null && !clock.clock.on) clock = null;
+            Runnable loaded = mPreviewLoaded;
+            if (loaded != null) mMainThread.execute(loaded);
+        }
         if (load.status == LayeredPhotoPictures.Status.MISSING) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " is gone; the photo stays");
-            forget(mPrefs);
+            if (!mWantPreview) forget(mPrefs);
             return;
         }
         if (load.pictures == null) {
@@ -695,12 +709,14 @@ public final class LayeredPhotoWallpaper {
         endEntrance();
         mGeneration++;
         mWantId = "";
+        mWantPreview = false;
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
         mComposePictures = null;
         boolean hadClock = mClock != null;
         mClock = null;
+        mClockBase = null;
         mComposeClock = null;
         mClockStamp = 0;
         mTiltOn = false;
@@ -811,6 +827,58 @@ public final class LayeredPhotoWallpaper {
         return mWantPlacement;
     }
 
+    // ---- Edit mode's preview (Depth effects): main thread ---------------------------------------
+
+    /** The id edit mode shows in place of the stored one; null for none, empty for no Layered photo. */
+    @Nullable private String mPreview;
+    private boolean mPreviewTilt;
+    private boolean mWantPreview;
+    /** The clock edit mode draws in preview mode; null draws none. */
+    @Nullable private WallpaperClockScene mClockPreview;
+
+    /**
+     * Shows Layered photo {@code id} (empty: the plain photo) in place of the stored one until
+     * {@code null} puts the stored one back; nothing is written. The next {@link #sync} loads it,
+     * with its clock even when that is saved off (see {@link #clock}), and {@code tilt} is its
+     * tilt switch. While previewing, the clock drawn is the one {@link #setClockPreview} holds.
+     */
+    @MainThread
+    public void setPreview(@Nullable String id, boolean tilt) {
+        mPreview = id;
+        mPreviewTilt = tilt;
+        if (id == null) mClockPreview = null;
+        if (id != null && id.equals(mWantId)) setTilt(tilt);
+    }
+
+    /** The clock drawn while previewing: null draws none. Handed to the view on the next {@link #dress}. */
+    @MainThread
+    public void setClockPreview(@Nullable WallpaperClockScene scene) {
+        mClockPreview = scene;
+        if (mBackdrop != null && mPreview != null) dress(mBackdrop);
+    }
+
+    /** The scene the previewed photo's saved clock makes, even when saved off; null before it loads. */
+    @MainThread
+    @Nullable
+    public WallpaperClockScene clockBase() {
+        return mClockBase;
+    }
+
+    /** Runs {@code loaded} (main thread) each time a preview's pictures have landed or been refused. */
+    @MainThread
+    public void setPreviewLoaded(@Nullable Runnable loaded) {
+        mPreviewLoaded = loaded;
+    }
+
+    @Nullable private WallpaperClockScene mClockBase;
+    @Nullable private Runnable mPreviewLoaded;
+
+    /** Whether edit mode's preview stands in for the stored Layered photo. */
+    @MainThread
+    public boolean previewing() {
+        return mPreview != null;
+    }
+
     /** The active Layered photo's id as last synced, or empty. */
     @MainThread
     @NonNull
@@ -905,8 +973,9 @@ public final class LayeredPhotoWallpaper {
         mBackdrop = backdrop;
         if (backdrop == null) return;
         backdrop.setLayeredPictures(pictures());
-        backdrop.setWallpaperClock(mClock);
-        if (mClock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
+        WallpaperClockScene clock = mPreview != null ? mClockPreview : mClock;
+        backdrop.setWallpaperClock(clock);
+        if (clock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
     }
 
     /**

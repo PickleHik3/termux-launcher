@@ -341,6 +341,21 @@ public final class EditWallpaper implements ThingProvider {
         }
     }
 
+    /** Hears which photo the live screen shows and which one Done set. Main thread. */
+    public interface PhotoWatcher {
+        /** The live screen now shows {@code tried} (a tried copy), or the committed picture when null. */
+        void shown(@Nullable File tried);
+
+        /** Done set {@code photo} on Home; null when Done set no photo of ours. After the set landed. */
+        void committed(@Nullable File photo);
+    }
+
+    @Nullable private PhotoWatcher mPhotoWatcher;
+
+    @MainThread public void setPhotoWatcher(@Nullable PhotoWatcher watcher) {
+        mPhotoWatcher = watcher;
+    }
+
     /** The Wallpaper card's Depth effects row, made by Depth effects; null until it registers. */
     @Nullable private android.view.View mDepthRow;
 

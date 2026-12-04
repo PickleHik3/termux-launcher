@@ -17173,6 +17173,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void landed() {
             onHomeWallpaperApplied(getApplicationContext(), true);
         }
+
+        @Override public void syncLayered() {
+            if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
+        }
     }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
@@ -17246,7 +17250,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (intent == null || !intent.hasExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD)) return;
         String extra = intent.getStringExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD);
         intent.removeExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD);
+        // A Depth effects make that finished while edit mode was closed comes back on its card.
+        String depthMake = intent.getStringExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
+        intent.removeExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         if (!isTerlDesktopOn()) return;
+        com.termux.app.chrome.wallpaper.DepthEffects.offerResume(depthMake);
         com.termux.app.editmode.EditModeController.Card card =
             extra == null ? null : com.termux.app.editmode.EditModeDoor.cardOf(extra);
         // A cold start delivers the intent before the window's layers are built.

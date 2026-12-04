@@ -73,6 +73,11 @@ public final class WallpaperClockScene {
             originY + mHome[WallCanvas.BOTTOM] * scaleY, clock.size, clock.height, clock.date, out);
     }
 
+    /** The home view's height in the frame's pixels: what the clock's height share is taken of. */
+    public float homeHeight() {
+        return mHome[WallCanvas.BOTTOM] - mHome[WallCanvas.TOP];
+    }
+
     /** True when this draws the same clock in the same place as {@code other}. */
     public boolean sameAs(@Nullable WallpaperClockScene other) {
         return other != null && clock.equals(other.clock) && ink == other.ink
@@ -105,8 +110,20 @@ public final class WallpaperClockScene {
     @Nullable
     public static WallpaperClockScene load(@NonNull File dir,
                                            @NonNull LayeredPhotoPictures.Placement placement) {
+        return load(dir, placement, false);
+    }
+
+    /**
+     * As {@link #load(File, LayeredPhotoPictures.Placement)}; with {@code evenOff} a clock saved
+     * off still gets its scene (its place and ink), which edit mode's preview needs to turn it on.
+     */
+    @WorkerThread
+    @Nullable
+    public static WallpaperClockScene load(@NonNull File dir,
+                                           @NonNull LayeredPhotoPictures.Placement placement,
+                                           boolean evenOff) {
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
-        if (choices == null || !choices.clock.on) return null;
+        if (choices == null || (!choices.clock.on && !evenOff)) return null;
         LayeredStore.Clock clock = choices.clock;
         float[] home = homeOf(placement);
         int average = measure(dir, placement, clock, home);

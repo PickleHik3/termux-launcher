@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import com.termux.ai.LayeredStore;
 import com.termux.ai.LayeredTaps;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -24,9 +25,23 @@ public final class DepthDraft {
 
     /** One look of Depth effects; immutable. */
     public static final class Values {
+        /** {@link #level} for "the default the depth map gives"; no real level is negative. */
+        public static final float DEFAULT_LEVEL = -1f;
+
         /** Depth effects is on for the photo. */
         public final boolean on;
-        /** Where a depth cut is taken (0..1), NaN for the level the photo was made with. */
+        /** The Layered photo these values are for; empty while none is made. */
+        @NonNull public final String id;
+        /**
+         * The tried photo that Layered photo was made from, or null for the picture the phone has.
+         * Done sets these values only when the photo it sets is this one.
+         */
+        @Nullable public final File photo;
+        /**
+         * Where a depth cut is taken (0..1). NaN: none stored (a subject-model front, or an older
+         * make); {@link #DEFAULT_LEVEL}: the reset arrow asked for the level a make takes from the
+         * depth map, which is only known where the map is read.
+         */
         public final float level;
         @NonNull public final LayeredStore.Clock clock;
         public final boolean tilt;
@@ -34,9 +49,12 @@ public final class DepthDraft {
         /** The taps that put things in front or take them out, oldest first. */
         @NonNull public final List<LayeredTaps.Tap> taps;
 
-        public Values(boolean on, float level, @NonNull LayeredStore.Clock clock, boolean tilt, boolean lock,
+        public Values(boolean on, @NonNull String id, @Nullable File photo, float level,
+                      @NonNull LayeredStore.Clock clock, boolean tilt, boolean lock,
                       @NonNull List<LayeredTaps.Tap> taps) {
             this.on = on;
+            this.id = id;
+            this.photo = photo;
             this.level = level;
             this.clock = clock;
             this.tilt = tilt;
@@ -44,56 +62,68 @@ public final class DepthDraft {
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
         }
 
-        /** Off, with a made photo's defaults. */
+        /** True when {@link #level} asks for the default cut. */
+        public boolean defaultLevel() {
+            return level == DEFAULT_LEVEL;
+        }
+
+        /** Off, with no Layered photo and a made photo's defaults. */
         @NonNull
         public static Values off() {
-            return new Values(false, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
+            return new Values(false, "", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
                 Collections.<LayeredTaps.Tap>emptyList());
         }
 
-        /** As the made photo's {@code choices} hold it, switched {@code on}. */
+        /** As Layered photo {@code id}'s {@code choices} hold it, switched {@code on}, made from {@code photo}. */
         @NonNull
-        public static Values of(boolean on, @Nullable LayeredStore.Choices choices) {
-            if (choices == null) return new Values(on, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
-                Collections.<LayeredTaps.Tap>emptyList());
-            return new Values(on, Float.NaN, choices.clock, choices.tilt, choices.lock, choices.taps);
+        public static Values of(boolean on, @NonNull String id, @Nullable File photo,
+                                @Nullable LayeredStore.Choices choices) {
+            if (choices == null) {
+                return new Values(on, id, photo, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
+                    Collections.<LayeredTaps.Tap>emptyList());
+            }
+            return new Values(on, id, photo, choices.level, choices.clock, choices.tilt, choices.lock,
+                choices.taps);
         }
 
         @NonNull public Values withOn(boolean value) {
-            return new Values(value, level, clock, tilt, lock, taps);
+            return new Values(value, id, photo, level, clock, tilt, lock, taps);
         }
 
         @NonNull public Values withLevel(float value) {
-            return new Values(on, value, clock, tilt, lock, taps);
+            return new Values(on, id, photo, value, clock, tilt, lock, taps);
         }
 
         @NonNull public Values withClock(@NonNull LayeredStore.Clock value) {
-            return new Values(on, level, value, tilt, lock, taps);
+            return new Values(on, id, photo, level, value, tilt, lock, taps);
         }
 
         @NonNull public Values withTilt(boolean value) {
-            return new Values(on, level, clock, value, lock, taps);
+            return new Values(on, id, photo, level, clock, value, lock, taps);
         }
 
         @NonNull public Values withLock(boolean value) {
-            return new Values(on, level, clock, tilt, value, taps);
+            return new Values(on, id, photo, level, clock, tilt, value, taps);
         }
 
         @NonNull public Values withTaps(@NonNull List<LayeredTaps.Tap> value) {
-            return new Values(on, level, clock, tilt, lock, value);
+            return new Values(on, id, photo, level, clock, tilt, lock, value);
         }
 
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof Values)) return false;
             Values v = (Values) o;
-            return on == v.on && Float.compare(level, v.level) == 0 && clock.equals(v.clock) && tilt == v.tilt
+            return on == v.on && id.equals(v.id) && java.util.Objects.equals(photo, v.photo)
+                && Float.compare(level, v.level) == 0 && clock.equals(v.clock) && tilt == v.tilt
                 && lock == v.lock && taps.equals(v.taps);
         }
 
         @Override
         public int hashCode() {
-            int h = (on ? 1 : 0) * 31 + Float.floatToIntBits(level);
+            int h = (on ? 1 : 0) * 31 + id.hashCode();
+            h = h * 31 + java.util.Objects.hashCode(photo);
+            h = h * 31 + Float.floatToIntBits(level);
             h = h * 31 + clock.hashCode();
             h = h * 31 + (tilt ? 1 : 0);
             h = h * 31 + (lock ? 1 : 0);

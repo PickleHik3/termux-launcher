@@ -41,4 +41,39 @@ public final class DepthTapMap {
         out[1] = y;
         return true;
     }
+
+    /**
+     * The inverse of {@link #toPhoto} for a picture laid over the whole photo ({@code bitmapWidth} x
+     * {@code bitmapHeight} pixels, as a mask the size of the photo's preview is): the matrix that
+     * draws it in the wallpaper frame's pixels. False when the placement does not name its photo.
+     */
+    public static boolean outlineMatrix(@NonNull LayeredPhotoPictures.Placement p, int bitmapWidth,
+                                        int bitmapHeight, @NonNull android.graphics.Matrix out) {
+        int[] source = p.source;
+        float[] part = p.frameSource;
+        if (source == null || bitmapWidth <= 0 || bitmapHeight <= 0 || p.photoWidth <= 0
+            || p.photoHeight <= 0 || p.frameWidth <= 0 || p.frameHeight <= 0 || p.pictureWidth <= 0
+            || p.pictureHeight <= 0) {
+            return false;
+        }
+        float partWidth = part[WallCanvas.RIGHT] - part[WallCanvas.LEFT];
+        float partHeight = part[WallCanvas.BOTTOM] - part[WallCanvas.TOP];
+        float sourceWidth = source[WallCanvas.RIGHT] - source[WallCanvas.LEFT];
+        float sourceHeight = source[WallCanvas.BOTTOM] - source[WallCanvas.TOP];
+        if (partWidth <= 0f || partHeight <= 0f || sourceWidth <= 0f || sourceHeight <= 0f) return false;
+        // bitmap -> photo -> picture -> frame, each a scale and a shift.
+        float photoPerBitmapX = (float) p.photoWidth / bitmapWidth;
+        float photoPerBitmapY = (float) p.photoHeight / bitmapHeight;
+        float picturePerPhotoX = p.pictureWidth / sourceWidth;
+        float picturePerPhotoY = p.pictureHeight / sourceHeight;
+        float framePerPictureX = p.frameWidth / partWidth;
+        float framePerPictureY = p.frameHeight / partHeight;
+        float sx = photoPerBitmapX * picturePerPhotoX * framePerPictureX;
+        float sy = photoPerBitmapY * picturePerPhotoY * framePerPictureY;
+        float tx = (-source[WallCanvas.LEFT] * picturePerPhotoX - part[WallCanvas.LEFT]) * framePerPictureX;
+        float ty = (-source[WallCanvas.TOP] * picturePerPhotoY - part[WallCanvas.TOP]) * framePerPictureY;
+        out.setScale(sx, sy);
+        out.postTranslate(tx, ty);
+        return true;
+    }
 }

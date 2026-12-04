@@ -458,12 +458,51 @@ public final class WallpaperBackdropView extends View {
             mPreviousFrame = null;
             drawFrame(canvas, frame, 255);
         }
+        drawSubjectOutline(canvas);
         canvas.restoreToCount(save);
         if (Color.alpha(mDimColor) > 0) canvas.drawRect(mDest, mDimPaint);
         drawClockRing(canvas, offsetPx, offsetYPx);
     }
 
     // ---- Edit mode: the clock as a thing, taps on the picture -----------------------------------
+
+    /** The line round the subject edit mode draws while Depth effects is selected; null while not. */
+    @Nullable private Bitmap mOutline;
+    @NonNull private final android.graphics.Matrix mOutlineMatrix = new android.graphics.Matrix();
+    @NonNull private final Paint mOutlinePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    /**
+     * Draws {@code outline} (an {@code ALPHA_8} picture laid over the whole photo) in {@code color}
+     * where the photo's frame puts it, or takes the line off with null. The caller owns the bitmap.
+     */
+    public void setSubjectOutline(@Nullable Bitmap outline,
+                                  @Nullable LayeredPhotoPictures.Placement placement, int color) {
+        Bitmap shown = outline;
+        if (shown != null && (placement == null || shown.isRecycled()
+            || !com.termux.app.chrome.wallpaper.DepthTapMap.outlineMatrix(placement, shown.getWidth(),
+                shown.getHeight(), mOutlineMatrix))) {
+            shown = null;
+        }
+        mOutlinePaint.setColor(color);
+        if (shown == mOutline && shown == null) return;
+        mOutline = shown;
+        invalidate();
+    }
+
+    /** The line round the subject this view draws, or null. */
+    @Nullable
+    public Bitmap subjectOutline() {
+        return mOutline;
+    }
+
+    private void drawSubjectOutline(@NonNull Canvas canvas) {
+        Bitmap outline = mOutline;
+        if (outline == null || outline.isRecycled() || !canvas.isHardwareAccelerated()) return;
+        int save = canvas.save();
+        canvas.translate(mDest.left, mDest.top);
+        canvas.drawBitmap(outline, mOutlineMatrix, mOutlinePaint);
+        canvas.restoreToCount(save);
+    }
 
     /** Edit mode's ring around the wallpaper clock while it is selected; null while it is not. */
     @Nullable private android.graphics.drawable.Drawable mClockRing;

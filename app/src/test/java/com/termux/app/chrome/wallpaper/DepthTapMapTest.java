@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /** A tap on the live screen lands on the Layered photo where the making screen's preview would put it. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner.class)
 public class DepthTapMapTest {
 
     @Test public void frameThroughPictureToPhoto() {
@@ -29,5 +30,25 @@ public class DepthTapMapTest {
         LayeredPhotoPictures.Placement p = new LayeredPhotoPictures.Placement(100, 200, 500, 1000, 1000, 2000,
             null, new float[] {0f, 0f, 500f, 1000f});
         assertFalse(DepthTapMap.toPhoto(p, 10f, 10f, new float[2]));
+    }
+
+    @Test public void theOutlineMatrixIsTheInverseOfTheTap() {
+        LayeredPhotoPictures.Placement p = new LayeredPhotoPictures.Placement(100, 200, 500, 1000, 1000, 2000,
+            new int[] {200, 400, 700, 1400}, new float[] {100f, 200f, 300f, 600f});
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        // A mask 10 x 20 over the whole photo: its pixel (4, 8) is the photo place (0.4, 0.4).
+        assertTrue(DepthTapMap.outlineMatrix(p, 10, 20, m));
+        float[] point = {4f, 8f};
+        m.mapPoints(point);
+        float[] back = new float[2];
+        assertTrue(DepthTapMap.toPhoto(p, point[0], point[1], back));
+        assertEquals(0.4f, back[0], 1e-4f);
+        assertEquals(0.4f, back[1], 1e-4f);
+    }
+
+    @Test public void noOutlineMatrixWithoutThePhotoPlace() {
+        LayeredPhotoPictures.Placement p = new LayeredPhotoPictures.Placement(100, 200, 500, 1000, 1000, 2000,
+            null, new float[] {0f, 0f, 500f, 1000f});
+        assertFalse(DepthTapMap.outlineMatrix(p, 10, 20, new android.graphics.Matrix()));
     }
 }
