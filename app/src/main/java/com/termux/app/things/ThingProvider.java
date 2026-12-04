@@ -1,0 +1,112 @@
+package com.termux.app.things;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.journal.EditJournal;
+
+import java.util.List;
+
+/**
+ * One surface's things in edit mode (Home's widgets, the Dock, the wallpaper…). Registered with
+ * edit mode ({@code EditModeController.registerProvider}); edit mode asks it, never the other way
+ * round.
+ *
+ * <p>Touch ({@link TouchDispatch}): on a finger's first press edit mode's one touch owner asks
+ * every provider for a {@link #handleAt handle} of a selected thing, then for the thing under the
+ * finger ({@link #hitTest}); the smallest answer takes the gesture and its provider is sent the
+ * gesture's parts (move, size). A provider answers only for things whose gestures it handles;
+ * where no provider answers the touch falls through to the screen under edit mode (pages still
+ * turn, windows still scroll), whose taps reach edit mode through its host as taps on empty space.
+ *
+ * <p>Coordinates are screen pixels ({@code MotionEvent.getRawX/Y}).
+ */
+public interface ThingProvider {
+
+    /** A handle under a finger: whose, and the provider's own name for it. */
+    final class Handle {
+        @NonNull public final String thingId;
+        @NonNull public final String handle;
+
+        public Handle(@NonNull String thingId, @NonNull String handle) {
+            this.thingId = thingId;
+            this.handle = handle;
+        }
+    }
+
+    /**
+     * The smallest of this provider's things under ({@code x}, {@code y}) whose touch it handles, or
+     * null. Asked on every first press while edit mode is open: arithmetic only.
+     */
+    @Nullable
+    Thing hitTest(float x, float y);
+
+    /** A handle of a thing in {@code selection} under the finger, or null. Asked before {@link #hitTest}. */
+    @Nullable
+    default Handle handleAt(float x, float y, @NonNull Selection selection) {
+        return null;
+    }
+
+    /** Every thing this provider has now, on screen or not, for the list and the bar's path. */
+    void things(@NonNull List<Thing> out);
+
+    /** The thing {@code id}, or null when it is not this provider's (or is gone). */
+    @Nullable
+    default Thing find(@NonNull String id) {
+        java.util.ArrayList<Thing> all = new java.util.ArrayList<>();
+        things(all);
+        for (Thing thing : all) if (thing.id.equals(id)) return thing;
+        return null;
+    }
+
+    /**
+     * The selection changed ({@code selection}, the newest last): the provider shows its ring,
+     * handles and size chip on its own things in it, and takes them off the rest.
+     */
+    default void selectionChanged(@NonNull Selection selection) {
+    }
+
+    /** A move of {@code thing} begins with the finger at ({@code x}, {@code y}); false refuses it. */
+    default boolean beginMove(@NonNull Thing thing, float x, float y) {
+        return false;
+    }
+
+    default void move(float x, float y) {
+    }
+
+    /** The move ended: dropped where it stands, or put back when {@code canceled}. */
+    default void endMove(boolean canceled) {
+    }
+
+    /** A drag of {@code handle} begins; false refuses it. */
+    default boolean beginSize(@NonNull Handle handle, float x, float y) {
+        return false;
+    }
+
+    default void size(float x, float y) {
+    }
+
+    default void endSize(boolean canceled) {
+    }
+
+    /** The card for {@code thing}, or null for the one registered under its id or kind. */
+    @Nullable
+    default ThingCard card(@NonNull Thing thing) {
+        return null;
+    }
+
+    /**
+     * Edit mode opened ({@code journal}: report each change there as a step) or closed (null: end
+     * the visit's state, keep the changes).
+     */
+    default void attach(@Nullable EditJournal journal) {
+    }
+
+    /**
+     * While edit mode is open, {@code changed} is to be run when this provider's things changed on
+     * their own (one went away, one moved): edit mode reads the path, the selection and the bar
+     * again. Null when edit mode closes.
+     */
+    default void listen(@Nullable Runnable changed) {
+    }
+}
