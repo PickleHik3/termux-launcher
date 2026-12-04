@@ -121,7 +121,25 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
     public void setBare(boolean bare) {
         if (this.bare == bare) return;
         this.bare = bare;
+        super.setPaneShape(bare ? 0f : askedRadiusPx, !bare && askedClip);
         applyStyle(style);
+    }
+
+    /** The shape last asked for, worn again when the page stops being bare. */
+    private float askedRadiusPx;
+    private boolean askedClip;
+
+    /**
+     * A bare page is square and clips nothing: its window frame rounds the tile and carries the
+     * title bar, and the window meets that bar with a straight edge. Whoever dresses panes (the
+     * pane controller does, for every pane it holds) is remembered and not obeyed meanwhile.
+     */
+    @Override
+    public void setPaneShape(float requestedRadiusPx, boolean clipToShape) {
+        askedRadiusPx = requestedRadiusPx;
+        askedClip = clipToShape;
+        if (bare) super.setPaneShape(0f, false);
+        else super.setPaneShape(requestedRadiusPx, clipToShape);
     }
 
     public void setEmbedded(boolean embedded) {

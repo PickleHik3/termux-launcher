@@ -57,4 +57,24 @@ public class LinuxWindowPageViewTouchTest {
         assertEquals(40, ((android.widget.FrameLayout.LayoutParams) view.slot().getLayoutParams()).topMargin);
         assertEquals(760, view.slotHeightFor(800));
     }
+
+    /**
+     * Under the Terl desktop a tile's frame rounds the tile and carries the title bar: the bare
+     * page inside meets the bar with a straight edge, whatever shape a pane dresser hands it.
+     */
+    @Test
+    public void aBarePageIsSquareWhateverShapeItIsHanded() {
+        LinuxWindowPageView view = new LinuxWindowPageView(
+            ApplicationProvider.getApplicationContext(), quietHost());
+        view.setEmbedded(true);
+        view.setPaneShape(48f, true);
+        assertTrue(view.getOutlineProvider() != android.view.ViewOutlineProvider.BOUNDS);
+        view.setBare(true);
+        assertTrue(view.getOutlineProvider() == android.view.ViewOutlineProvider.BOUNDS);
+        view.setPaneShape(48f, true);
+        assertTrue(view.getOutlineProvider() == android.view.ViewOutlineProvider.BOUNDS);
+        // No longer bare: it wears the shape it was last handed.
+        view.setBare(false);
+        assertTrue(view.getOutlineProvider() != android.view.ViewOutlineProvider.BOUNDS);
+    }
 }
