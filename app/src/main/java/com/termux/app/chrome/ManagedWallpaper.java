@@ -405,9 +405,7 @@ public final class ManagedWallpaper {
             return;
         }
         File exactFile = WallpaperPictureReader.managedWallpaperExactFile(context);
-        if (exactFile.exists()) {
-            exactFile.delete();
-        }
+        // Renamed over the exact copy, never deleted first: a rename that fails leaves the copy.
         if (!tempFile.renameTo(exactFile)) {
             Logger.logError(LOG_TAG, "Failed to promote managed wallpaper temp file");
             return;

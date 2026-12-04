@@ -24,7 +24,8 @@ import java.nio.file.Files;
  * mark, {@link ManagedWallpaper#previewInApp}) and the one previous copy sits in
  * {@code managed-wallpaper/previous/} with a small state file (the app-only mark, the system id,
  * the colour seed and the copy's age), so putting it back leaves the screen as it was. The marker
- * is {@code managed-wallpaper/previous/pending}. All blocking; off the main thread. After a
+ * is {@code managed-wallpaper/previous/pending}: the transaction record ({@link PendingTxnRecord}), which
+ * is what recovery reads, never the app-only preference. All blocking; off the main thread. After a
  * show, undo or discard returns true the caller re-reads the picture the way a landed managed
  * file is ({@code refreshWallpaperSourceFacts}, {@code blurCache().clearForWallpaperChange()}).
  */
@@ -58,6 +59,7 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         return TermuxAppSharedPreferences.build(mApp, false);
     }
 
+    /** All or nothing: the state file, written last and atomically, is what makes a snapshot usable. */
     @Override
     public boolean keepPrevious() {
         TermuxAppSharedPreferences prefs = prefs();
@@ -65,6 +67,9 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         File exact = WallpaperPictureReader.managedWallpaperExactFile(mApp);
         File dir = previousDir();
         File copy = new File(dir, COPY);
+        File state = new File(dir, STATE);
+        File stateStaged = new File(dir, STATE + ".tmp");
+        dropPrevious();
         try {
             boolean hadExact = exact.isFile();
             long mtime = 0L;
@@ -72,16 +77,16 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
                 RecentWallpapers.copy(exact, copy);
                 mtime = exact.lastModified();
                 WallCanvasRecord.carry(exact, copy);
-            } else {
-                deleteCopy(copy);
             }
-            String state = (hadExact ? 1 : 0) + " " + mtime + " " + (prefs.isWallpaperAppOnly() ? 1 : 0)
+            String text = (hadExact ? 1 : 0) + " " + mtime + " " + (prefs.isWallpaperAppOnly() ? 1 : 0)
                 + " " + prefs.getManagedWallpaperSystemId() + " " + prefs.getWallpaperAppOnlySeed()
                 + " " + prefs.getWallpaperAppOnlySeedStamp();
-            Files.write(new File(dir, STATE).toPath(), state.getBytes(StandardCharsets.UTF_8));
+            Files.write(stateStaged.toPath(), text.getBytes(StandardCharsets.UTF_8));
+            if (!stateStaged.renameTo(state)) throw new IOException("state not promoted");
             return true;
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the previous picture failed", e);
+            dropPrevious();
             return false;
         }
     }
@@ -107,7 +112,15 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
             File copy = new File(previousDir(), COPY);
             if (hadExact) {
                 if (!copy.isFile()) return false;
-                RecentWallpapers.copy(copy, exact);
+                // Copied beside the exact copy and renamed over it: a failure midway leaves it whole.
+                File staged = new File(exact.getPath() + ".restore");
+                try {
+                    RecentWallpapers.copy(copy, staged);
+                    if (!staged.renameTo(exact)) throw new IOException("restore not promoted");
+                } finally {
+                    //noinspection ResultOfMethodCallIgnored
+                    staged.delete();
+                }
                 //noinspection ResultOfMethodCallIgnored
                 exact.setLastModified(mtime);
                 WallCanvasRecord.carry(copy, exact);
@@ -135,6 +148,8 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         deleteCopy(copy);
         //noinspection ResultOfMethodCallIgnored
         new File(dir, STATE).delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(dir, STATE + ".tmp").delete();
     }
 
     private static void deleteCopy(@NonNull File copy) {
@@ -151,34 +166,35 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     }
 
     @Override
-    public void keepOriginal(@NonNull File original) {
-        mOriginals.adopt(original);
+    public boolean keepOriginal(@NonNull File original) {
+        return mOriginals.adopt(original);
     }
 
     @Override
-    public void markPending(boolean pending) {
-        File marker = new File(previousDir(), MARKER);
-        if (!pending) {
-            //noinspection ResultOfMethodCallIgnored
-            marker.delete();
-            return;
-        }
-        try {
-            if (!marker.isFile()) Files.write(marker.toPath(), new byte[0]);
-        } catch (IOException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Writing the pending marker failed", e);
-        }
+    public void clearOriginal() {
+        mOriginals.clear();
     }
 
     @Override
-    public boolean markerPresent() {
-        return new File(previousDir(), MARKER).isFile();
+    public boolean writeTxn(@NonNull PendingWallpaper.Txn state) {
+        boolean ok = record().write(state);
+        if (!ok) Logger.logError(LOG_TAG, "Writing the transaction record failed: " + state);
+        return ok;
     }
 
-    /** A commit lands by ending the app-only mark; a preview always sets it. */
+    @Nullable
     @Override
-    public boolean commitLanded() {
-        TermuxAppSharedPreferences prefs = prefs();
-        return prefs != null && !prefs.isWallpaperAppOnly();
+    public PendingWallpaper.Txn txn() {
+        return record().read();
+    }
+
+    @Override
+    public void clearTxn() {
+        record().clear();
+    }
+
+    @NonNull
+    private PendingTxnRecord record() {
+        return new PendingTxnRecord(new File(previousDir(), MARKER));
     }
 }

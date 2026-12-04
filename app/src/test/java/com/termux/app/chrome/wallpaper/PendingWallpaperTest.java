@@ -19,57 +19,6 @@ public class PendingWallpaperTest {
 
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
 
-    /** A fake screen and phone: the shown name, the committed one, the kept previous. */
-    private static final class FakePort implements PendingWallpaper.Port {
-        String onScreen = "committed";
-        String phone = "committed";
-        String previous;
-        boolean marker;
-        boolean failShow;
-        boolean failKeep;
-        String commitError;
-        int phoneSets;
-        final List<File> originals = new ArrayList<>();
-
-        @Override public boolean keepPrevious() {
-            if (failKeep) return false;
-            previous = onScreen;
-            return true;
-        }
-        @Override public boolean showInApp(File picture) {
-            if (failShow) return false;
-            onScreen = picture.getName();
-            return true;
-        }
-        @Override public boolean restorePrevious() {
-            if (previous == null) return false;
-            onScreen = previous;
-            return true;
-        }
-        @Override public void dropPrevious() {
-            previous = null;
-        }
-        @Override public String commitOnPhone(File picture, int flags, String recordLock) {
-            if (commitError != null) return commitError;
-            phone = picture.getName();
-            onScreen = phone;
-            phoneSets++;
-            return null;
-        }
-        @Override public void keepOriginal(File original) {
-            originals.add(original);
-        }
-        @Override public void markPending(boolean pending) {
-            marker = pending;
-        }
-        @Override public boolean markerPresent() {
-            return marker;
-        }
-        @Override public boolean commitLanded() {
-            return phone.equals(onScreen) && !"committed".equals(phone);
-        }
-    }
-
     private File pic(String name) throws IOException {
         File f = new File(tmp.getRoot(), name);
         assertTrue(f.createNewFile() || f.isFile());
@@ -77,19 +26,19 @@ public class PendingWallpaperTest {
     }
 
     @Test public void showTriesOnScreenWithoutTouchingThePhone() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         assertNull(p.show(pic("a"), null));
         assertEquals("a", port.onScreen);
         assertEquals("committed", port.phone);
         assertEquals(0, port.phoneSets);
         assertTrue(p.isPending());
-        assertTrue(port.marker);
+        assertTrue(port.record != null);
         assertEquals("committed", port.previous);
     }
 
     @Test public void showAgainKeepsTheFirstPreviousAndSetsNothing() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         p.show(pic("b"), null);
@@ -99,7 +48,7 @@ public class PendingWallpaperTest {
     }
 
     @Test public void undoWalksBackInAppOnlyToTheCommittedPicture() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         p.show(pic("b"), null);
@@ -109,27 +58,27 @@ public class PendingWallpaperTest {
         assertTrue(p.undo());
         assertEquals("committed", port.onScreen);
         assertFalse(p.isPending());
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertNull(port.previous);
         assertFalse(p.undo());
         assertEquals(0, port.phoneSets);
     }
 
     @Test public void redoShowsTheUndoneCandidateAgainEvenFromCommitted() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         p.undo();
         assertTrue(p.canRedo());
         assertTrue(p.redo());
         assertEquals("a", port.onScreen);
-        assertTrue(port.marker);
+        assertTrue(port.record != null);
         assertEquals("committed", port.previous);
         assertFalse(p.canRedo());
     }
 
     @Test public void aNewShowAfterUndoForgetsTheRedoTail() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         p.show(pic("b"), null);
@@ -141,7 +90,7 @@ public class PendingWallpaperTest {
     }
 
     @Test public void commitSetsThePhoneOnceAndKeepsTheOriginal() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         File original = pic("orig");
         p.show(pic("a"), null);
@@ -149,30 +98,29 @@ public class PendingWallpaperTest {
         assertNull(p.commit(1, null));
         assertEquals(1, port.phoneSets);
         assertEquals("b", port.phone);
-        assertEquals(1, port.originals.size());
-        assertEquals(original, port.originals.get(0));
+        assertEquals("orig", port.original);
         assertFalse(p.isPending());
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertNull(port.previous);
         assertNull(p.commit(1, null));
         assertEquals(1, port.phoneSets);
     }
 
     @Test public void aFailedCommitKeepsTheCandidatePending() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         port.commitError = "wallpaper_failed";
         assertEquals("wallpaper_failed", p.commit(1, null));
         assertTrue(p.isPending());
-        assertTrue(port.marker);
+        assertTrue(port.record != null);
         port.commitError = null;
         assertNull(p.commit(1, null));
         assertEquals("a", port.phone);
     }
 
     @Test public void discardPutsTheCommittedPictureBackAndSetsNothing() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         p.show(pic("b"), null);
@@ -182,21 +130,21 @@ public class PendingWallpaperTest {
         assertEquals(0, port.phoneSets);
         assertFalse(p.isPending());
         assertFalse(p.canRedo());
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertTrue(p.discard());
     }
 
     @Test public void aShowThatCannotBeKeptOrShownChangesNothing() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         port.failKeep = true;
         assertEquals("preview_failed", p.show(pic("a"), null));
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertFalse(p.isPending());
         port.failKeep = false;
         port.failShow = true;
         assertEquals("preview_failed", p.show(pic("a"), null));
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertNull(port.previous);
         assertEquals("committed", port.onScreen);
         port.failShow = false;
@@ -204,11 +152,11 @@ public class PendingWallpaperTest {
         port.failShow = true;
         assertEquals("preview_failed", p.show(pic("b"), null));
         assertEquals("a", p.candidate().getName());
-        assertTrue(port.marker);
+        assertTrue(port.record != null);
     }
 
     @Test public void nullAndMissingPicturesAreNotFound() {
-        PendingWallpaper p = new PendingWallpaper(new FakePort());
+        PendingWallpaper p = new PendingWallpaper(new FakeWallpaperPort());
         assertEquals("not_found", p.show(null, null));
         assertEquals("not_found", p.show(new File(tmp.getRoot(), "nope"), null));
         assertFalse(p.isPending());
@@ -218,7 +166,7 @@ public class PendingWallpaperTest {
     }
 
     @Test public void eachShowAndUndoIsOneStepWithItsInverse() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         List<PendingWallpaper.Step> steps = new ArrayList<>();
         p.setListener(steps::add);
@@ -237,7 +185,7 @@ public class PendingWallpaperTest {
     }
 
     @Test public void pastTheLimitTheOldestStopsBeingAnUndoTarget() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         for (int i = 0; i < PendingWallpaper.MAX_CANDIDATES + 3; i++) p.show(pic("p" + i), null);
         int undone = 0;
@@ -247,7 +195,7 @@ public class PendingWallpaperTest {
     }
 
     @Test public void aProcessThatDiedPendingComesBackOnTheCommittedPicture() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         // The process dies here: the phone still holds the committed picture, the screen the candidate.
@@ -255,26 +203,147 @@ public class PendingWallpaperTest {
         assertEquals("a", port.onScreen);
         assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
         assertEquals("committed", port.onScreen);
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
         assertNull(port.previous);
         assertFalse(PendingWallpaper.recoverAfterProcessDeath(port));
     }
 
     @Test public void aDeathAfterTheCommitLandedKeepsTheCommittedCandidate() throws IOException {
-        FakePort port = new FakePort();
+        FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         port.commitOnPhone(pic("a"), 1, null);
+        port.record = PendingWallpaper.Txn.COMMITTED;
         assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
         assertEquals("a", port.onScreen);
-        assertFalse(port.marker);
+        assertFalse(port.record != null);
     }
 
     @Test public void aRecoveryThatCannotRestoreKeepsTheMarker() {
-        FakePort port = new FakePort();
-        port.marker = true;
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        port.record = PendingWallpaper.Txn.PREVIEWING;
         port.previous = null;
         assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
-        assertTrue(port.marker);
+        assertTrue(port.record != null);
+    }
+
+    @Test public void failedPromotionPreservesCurrentWallpaper() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        port.failShow = true;
+        assertEquals("preview_failed", p.show(pic("a"), null));
+        assertEquals("committed", port.onScreen);
+        assertNull(port.record);
+        assertFalse(p.isPending());
+        // And when the previous picture cannot be put back either, the snapshot and record stay.
+        port.failRestore = true;
+        assertEquals("preview_failed", p.show(pic("a"), null));
+        assertEquals("committed", port.previous);
+        assertEquals(PendingWallpaper.Txn.PREVIEWING, port.record);
+        port.failShow = false;
+        port.failRestore = false;
+        assertTrue(p.discard());
+        assertEquals("committed", port.onScreen);
+        assertNull(port.record);
+        assertNull(port.previous);
+    }
+
+    @Test public void markerWriteFailurePreventsPreview() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        port.failRecord = true;
+        assertEquals("preview_failed", p.show(pic("a"), null));
+        assertEquals("committed", port.onScreen);
+        assertNull(port.previous);
+        assertNull(port.record);
+        assertFalse(p.isPending());
+    }
+
+    @Test public void interruptedSnapshotLeavesNoActiveTransaction() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        port.failKeep = true;
+        assertEquals("preview_failed", p.show(pic("a"), null));
+        assertNull(port.record);
+        assertFalse(port.previousPartial);
+        assertEquals("committed", port.onScreen);
+        // A death mid-snapshot: no record yet, so recovery restores nothing.
+        FakeWallpaperPort dying = new FakeWallpaperPort();
+        dying.crashAt = 1;
+        try {
+            new PendingWallpaper(dying).show(pic("b"), null);
+        } catch (FakeWallpaperPort.Crash expected) {
+            // the snapshot was the first call; the record would have been the second
+        }
+        dying.crashAt = -1;
+        assertNull(dying.record);
+        assertFalse(PendingWallpaper.recoverAfterProcessDeath(dying));
+        assertEquals("committed", dying.onScreen);
+        assertNull(dying.previous);
+    }
+
+    @Test public void lockOnlyCommitRestoresHome() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), pic("orig-a"));
+        assertEquals("a", port.onScreen);
+        assertNull(p.commit(2, "photo"));
+        assertEquals("a", port.phone);
+        assertEquals("committed", port.onScreen);
+        assertEquals("orig-committed", port.original);
+        assertNull(port.record);
+        assertNull(port.previous);
+        assertFalse(p.isPending());
+    }
+
+    @Test public void commitWithoutUsableOriginalDoesNotExposeOldPhoto() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("b"), null);
+        assertNull(p.commit(1, null));
+        assertNull(port.original);
+
+        FakeWallpaperPort failing = new FakeWallpaperPort();
+        PendingWallpaper q = new PendingWallpaper(failing);
+        failing.failKeepOriginal = true;
+        q.show(pic("c"), pic("orig-c"));
+        assertNull(q.commit(1, null));
+        assertNull(failing.original);
+
+        FakeWallpaperPort good = new FakeWallpaperPort();
+        PendingWallpaper r = new PendingWallpaper(good);
+        r.show(pic("d"), pic("orig-d"));
+        assertNull(r.commit(1, null));
+        assertEquals("orig-d", good.original);
+    }
+
+    @Test public void undoRetainsEveryJournalledWallpaperStep() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        List<PendingWallpaper.Step> dropped = new ArrayList<>();
+        p.setListener(new PendingWallpaper.Listener() {
+            @Override public void onStep(PendingWallpaper.Step step) {
+            }
+
+            @Override public void onDropped(PendingWallpaper.Step step) {
+                dropped.add(step);
+            }
+        });
+        assertEquals(50, PendingWallpaper.MAX_CANDIDATES);
+        for (int i = 0; i < 50; i++) assertNull(p.show(pic("p" + i), null));
+        assertTrue(dropped.isEmpty());
+        int undone = 0;
+        while (p.undo()) {
+            undone++;
+            if (undone < 50) assertEquals("p" + (49 - undone), port.onScreen);
+        }
+        assertEquals(50, undone);
+        assertEquals("committed", port.onScreen);
+        // One past the bound: the oldest is dropped and the journal is told.
+        for (int i = 0; i < 50; i++) p.redo();
+        assertNull(p.show(pic("extra"), null));
+        assertEquals(1, dropped.size());
+        assertEquals("p0", dropped.get(0).to.getName());
+        assertNull(dropped.get(0).from);
     }
 }

@@ -15,38 +15,64 @@ import java.util.List;
  * system's. {@link #commit} does the one system set, once; {@link #discard} puts the picture that
  * was there back. {@link #undo} and {@link #redo} walk between candidates, in-app only.
  *
- * <p><b>Process death.</b> While a candidate is pending, Android's wallpaper is still the last
- * committed one: only {@link Port#commitOnPhone} ever touches it. The launcher's own screen,
- * though, wears the candidate (the app-only picture, kept in its files), so a process that dies
- * pending would come back wearing it. {@link Port#markPending} leaves a marker on disk first, and
- * {@link #recoverAfterProcessDeath} (the activity calls it on start) puts the previous picture
- * back, unless a commit had already landed.</p>
+ * <p><b>Transaction record.</b> While a candidate is pending, Android's wallpaper is still the
+ * last committed one, but the launcher's own screen wears the candidate. The record on disk
+ * ({@link Txn}, written durably before each step through {@link Port#writeTxn}) says what a dead
+ * process was doing, independent of any preference:</p>
+ * <pre>
+ * record      died at                                  recovery
+ * (none)      before/while the snapshot was taken      nothing to restore; a partial snapshot is dropped
+ * PREVIEWING  candidate on screen, or a lock-only set  previous picture put back
+ * COMMITTING  around the Home system set               previous picture put back (see below)
+ * COMMITTED   after the set returned                   candidate kept; snapshot dropped; original cleared
+ * </pre>
+ * <p>Order of a first preview: snapshot, then PREVIEWING, then the candidate on screen; any step
+ * failing aborts with the current picture untouched. A Home commit: COMMITTING, the set, COMMITTED,
+ * the original, then the record and snapshot are dropped. A death inside COMMITTING cannot tell
+ * whether Android took the set, so it rolls the launcher back to the picture it knew; the
+ * person's wallpaper is never lost, and at worst Android wears the new one until it is set
+ * again. A lock-only commit leaves Home alone: it keeps PREVIEWING and restores Home's
+ * previous picture afterwards.</p>
  *
  * <p><b>Undo.</b> Each {@code show} is one step with an inverse: its undo shows the picture
  * before it (the committed one for the first), its redo shows it again. The Undo journal drives a
  * domain by calling {@link #undo}/{@link #redo} and {@link #discard} for Revert; {@link
- * #setListener} tells it of each step so it can record one. A step the journal has dropped is
- * simply never undone. At most {@link #MAX_CANDIDATES} candidates are kept; past that the oldest
- * stops being an undo target (undo then lands on the committed picture, skipping it).</p>
+ * #setListener} tells it of each step so it can record one. At most {@link #MAX_CANDIDATES}
+ * candidates are kept; past that the oldest is dropped and the listener told, so the journal
+ * forgets that step too.</p>
  *
  * <p>Disk: one copy of the previous picture ({@link Port#keepPrevious}), and the candidates' own
  * files, which the caller owns and keeps until {@link #commit} or {@link #discard} (the picker's
  * framed photos). Memory: no bitmaps at all; the screen decodes what it draws.</p>
  *
  * <p>Every method blocks (file copies, the system set) and is synchronised: call them off the main
- * thread, and tell the screen to re-read its picture when one returns true.</p>
+ * thread, and tell the screen to re-read its picture when one returns true. Call {@link
+ * #recoverAfterProcessDeath} once per process start, never on an activity recreate, which would
+ * undo a live preview.</p>
  */
 public final class PendingWallpaper {
 
-    /** Most candidates kept for undo. */
-    public static final int MAX_CANDIDATES = 12;
+    /**
+     * Most candidates kept for undo. Candidates are caller-owned files, so this holds no pixels;
+     * it matches the edit journal's bound (wave 2 points both at one constant).
+     */
+    public static final int MAX_CANDIDATES = 50;
+
+    /** {@code WallpaperManager.FLAG_SYSTEM}: Home. A commit without it leaves Home's picture alone. */
+    private static final int FLAG_SYSTEM = 1;
+
+    /** The transaction record's states. */
+    public enum Txn { PREVIEWING, COMMITTING, COMMITTED }
 
     /** What the engine needs from the files and the system; fakes in tests. */
     public interface Port {
-        /** Copies the picture on screen now (and what describes it) aside, replacing any earlier copy. False when it could not. */
+        /**
+         * Copies the picture on screen now (and what describes it) aside, replacing any earlier
+         * copy, all or nothing: a failure leaves no usable snapshot. False when it could not.
+         */
         @WorkerThread boolean keepPrevious();
 
-        /** Puts {@code picture} on the launcher's own screen only; no system call. False when it could not. */
+        /** Puts {@code picture} on the launcher's own screen only; no system call. A failure leaves the screen as it was. */
         @WorkerThread boolean showInApp(@NonNull File picture);
 
         /** Puts the kept previous picture back on the launcher's own screen. False when it could not. */
@@ -61,17 +87,20 @@ public final class PendingWallpaper {
          */
         @WorkerThread @Nullable String commitOnPhone(@NonNull File picture, int flags, @Nullable String recordLock);
 
-        /** Keeps {@code original} (the picture before framing) as the current photo's original. */
-        @WorkerThread void keepOriginal(@NonNull File original);
+        /** Keeps {@code original} as the current photo's original, replacing the old one. False when it could not. */
+        @WorkerThread boolean keepOriginal(@NonNull File original);
 
-        /** Writes or removes the marker that says a candidate is on the launcher's screen. */
-        @WorkerThread void markPending(boolean pending);
+        /** Forgets the current photo's original. */
+        @WorkerThread void clearOriginal();
 
-        /** Whether the marker is on disk (a pending set a dead process left). */
-        @WorkerThread boolean markerPresent();
+        /** Writes the transaction record durably; false when it could not be written. */
+        @WorkerThread boolean writeTxn(@NonNull Txn state);
 
-        /** Whether a commit's system set landed (the launcher's own screen no longer wears a candidate). */
-        @WorkerThread boolean commitLanded();
+        /** The transaction record on disk, null when there is none. */
+        @WorkerThread @Nullable Txn txn();
+
+        /** Removes the transaction record. */
+        @WorkerThread void clearTxn();
     }
 
     /** One candidate: the picture to show and, when known, the one it was framed from. */
@@ -99,13 +128,20 @@ public final class PendingWallpaper {
     /** Told of every change of the candidate, after it is on screen; the step to record. */
     public interface Listener {
         void onStep(@NonNull Step step);
+
+        /**
+         * The oldest candidate was dropped for the limit: {@code step} is the one that showed it
+         * ({@code from} null, {@code to} its picture); the journal forgets it.
+         */
+        default void onDropped(@NonNull Step step) {
+        }
     }
 
     @NonNull private final Port mPort;
     private final List<Candidate> mCandidates = new ArrayList<>();
     /** 0 is the committed picture; i is the i-th candidate (1-based). */
     private int mAt;
-    /** The previous picture is kept aside and the marker is on disk. */
+    /** The previous picture is kept aside and the record is on disk. */
     private boolean mHolding;
     @Nullable private Listener mListener;
 
@@ -140,32 +176,22 @@ public final class PendingWallpaper {
      * Tries {@code picture} on the live screen; the candidates after the one on screen are
      * forgotten. {@code original} is the picture before framing, kept with the photo on commit.
      *
-     * @return null on success, else {@code not_found} or {@code preview_failed}; nothing has changed
+     * @return null on success, else {@code not_found} or {@code preview_failed}; the current
+     *         picture is untouched
      */
     @Nullable
     public synchronized String show(@Nullable File picture, @Nullable File original) {
         if (picture == null || !picture.isFile()) return "not_found";
-        boolean fresh = !mHolding;
-        if (fresh) {
-            // The marker first: whatever the previous copy's fate, a death after this recovers.
-            mPort.markPending(true);
-            if (!mPort.keepPrevious()) {
-                mPort.markPending(false);
-                return "preview_failed";
-            }
-            mHolding = true;
-        }
-        if (!mPort.showInApp(picture)) {
-            if (fresh) releaseHold(false);
-            return "preview_failed";
-        }
+        if (!display(picture)) return "preview_failed";
         File before = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
         while (mCandidates.size() > mAt) mCandidates.remove(mCandidates.size() - 1);
         mCandidates.add(new Candidate(picture, original));
         mAt++;
         if (mCandidates.size() > MAX_CANDIDATES) {
-            mCandidates.remove(0);
+            Candidate dropped = mCandidates.remove(0);
             mAt--;
+            Listener listener = mListener;
+            if (listener != null) listener.onDropped(new Step(null, dropped.picture));
         }
         notifyStep(before, picture);
         return null;
@@ -189,19 +215,7 @@ public final class PendingWallpaper {
     public synchronized boolean redo() {
         if (mAt >= mCandidates.size()) return false;
         File next = mCandidates.get(mAt).picture;
-        boolean fresh = !mHolding;
-        if (fresh) {
-            mPort.markPending(true);
-            if (!mPort.keepPrevious()) {
-                mPort.markPending(false);
-                return false;
-            }
-            mHolding = true;
-        }
-        if (!mPort.showInApp(next)) {
-            if (fresh) releaseHold(false);
-            return false;
-        }
+        if (!display(next)) return false;
         File from = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
         mAt++;
         notifyStep(from, next);
@@ -210,8 +224,11 @@ public final class PendingWallpaper {
 
     /**
      * Sets the candidate on screen on the phone, once ({@code flags} are {@code WallpaperManager}
-     * flags, {@code recordLock} the stored Lock choice or null), keeps its original, and ends the
-     * pending state. On failure nothing is lost: the candidate stays pending.
+     * flags, {@code recordLock} the stored Lock choice or null), and ends the pending state. A
+     * Home commit keeps the candidate's original, or clears the old one when it has none or it
+     * cannot be kept (Depth effects never cut a photo that is no longer on screen). A commit of
+     * the Lock slot alone leaves Home's picture and original as they were: Home's previous
+     * picture is put back. On failure nothing is lost: the candidate stays pending.
      *
      * @return null on success (also when nothing was pending), else the port's error name
      */
@@ -219,10 +236,24 @@ public final class PendingWallpaper {
     public synchronized String commit(int flags, @Nullable String recordLock) {
         if (mAt == 0) return null;
         Candidate shown = mCandidates.get(mAt - 1);
+        boolean home = (flags & FLAG_SYSTEM) != 0;
+        if (home && !mPort.writeTxn(Txn.COMMITTING)) return "wallpaper_failed";
         String error = mPort.commitOnPhone(shown.picture, flags, recordLock);
-        if (error != null) return error;
-        if (shown.original != null) mPort.keepOriginal(shown.original);
-        releaseHold(false);
+        if (error != null) {
+            // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
+            if (home) mPort.writeTxn(Txn.PREVIEWING);
+            return error;
+        }
+        if (home) {
+            // The set landed. If this write fails, a death before the next lines rolls the
+            // launcher back to the picture it knew, as documented for COMMITTING.
+            mPort.writeTxn(Txn.COMMITTED);
+            if (shown.original == null || !mPort.keepOriginal(shown.original)) mPort.clearOriginal();
+            releaseHold(false);
+        } else {
+            // Home's exact copy still wears the preview: put Home's own picture back.
+            if (!releaseHold(true)) return "restore_failed";
+        }
         mCandidates.clear();
         mAt = 0;
         return null;
@@ -248,25 +279,59 @@ public final class PendingWallpaper {
     }
 
     /**
-     * A process that died while a candidate was pending left the marker: its previous picture goes
-     * back unless a commit landed first. Call it once, early, from the activity's start; true when
-     * it had something to settle.
+     * A process that died mid-transaction left its record: see the table above for what each
+     * state does. Call it once, early, from the process's start; true when it had something to
+     * settle. A previous picture that cannot be put back stays, with its record, for the next
+     * start to try again.
      */
     @WorkerThread
     public static boolean recoverAfterProcessDeath(@NonNull Port port) {
-        if (!port.markerPresent()) return false;
-        // A copy that cannot be put back stays, with its marker, for the next start to try again.
-        if (!port.commitLanded() && !port.restorePrevious()) return true;
+        Txn txn = port.txn();
+        if (txn == null) {
+            // No record: a snapshot that was never completed into a preview.
+            port.dropPrevious();
+            return false;
+        }
+        if (txn == Txn.COMMITTED) {
+            // The set landed; which original belongs to it is not known any more.
+            port.clearOriginal();
+        } else if (!port.restorePrevious()) {
+            return true;
+        }
+        // The record goes first: a snapshot without a record is harmless, a record without one is not.
+        port.clearTxn();
         port.dropPrevious();
-        port.markPending(false);
         return true;
     }
 
-    /** Puts the previous picture back (when {@code restore}) and lets go of the copy and the marker. */
+    /**
+     * Puts {@code picture} on screen, taking the snapshot first when none is held: snapshot,
+     * record, then the picture; a failure at any step leaves the current picture as it was.
+     */
+    private boolean display(@NonNull File picture) {
+        boolean fresh = !mHolding;
+        if (fresh) {
+            if (!mPort.keepPrevious()) {
+                mPort.dropPrevious();
+                return false;
+            }
+            if (!mPort.writeTxn(Txn.PREVIEWING)) {
+                mPort.dropPrevious();
+                return false;
+            }
+            mHolding = true;
+        }
+        if (mPort.showInApp(picture)) return true;
+        // Nothing is on screen from us: undo the hold, unless that fails too (it is then kept).
+        if (fresh) releaseHold(true);
+        return false;
+    }
+
+    /** Puts the previous picture back (when {@code restore}) and lets go of the record and the copy. */
     private boolean releaseHold(boolean restore) {
         if (restore && !mPort.restorePrevious()) return false;
+        mPort.clearTxn();
         mPort.dropPrevious();
-        mPort.markPending(false);
         mHolding = false;
         return true;
     }
