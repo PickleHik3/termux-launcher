@@ -445,7 +445,10 @@ public class PendingWallpaperTest {
         PendingWallpaper p = new PendingWallpaper(port);
         p.show(pic("a"), null);
         port.failClearTxn = true;
-        assertFalse(p.discard());
+        // The picture is back, so the engine says so; the record and snapshot stay for a retry.
+        assertTrue(p.discard());
+        assertNull(p.candidate());
+        assertEquals("committed", port.onScreen);
         assertEquals("committed", port.previous);
         assertNotNull(port.record);
         port.failClearTxn = false;
@@ -463,5 +466,130 @@ public class PendingWallpaperTest {
         dead.failClearTxn = false;
         assertTrue(PendingWallpaper.recoverAfterProcessDeath(dead));
         assertNull(dead.previous);
+    }
+
+    @Test public void applyDuringPreviewPreservesLatestCommit() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        int[] abandoned = {0};
+        p.setListener(new PendingWallpaper.Listener() {
+            @Override public void onStep(PendingWallpaper.Step step) {
+            }
+
+            @Override public void onAbandoned() {
+                abandoned[0]++;
+            }
+        });
+        assertNull(p.show(pic("a"), null));
+        // The snapshot and the preview ran inside one transaction: no other set fits between.
+        assertEquals(0, port.stepsOutsideTxn);
+        assertEquals(0, port.depth);
+        port.foreignHomeSet("b");
+        // Undo must not put the stale snapshot back over the newer set.
+        assertFalse(p.undo());
+        assertEquals("b", port.onScreen);
+        assertNull(p.candidate());
+        assertNull(port.record);
+        assertNull(port.previous);
+        assertEquals(1, abandoned[0]);
+        assertFalse(PendingWallpaper.recoverAfterProcessDeath(port));
+        assertEquals("b", port.onScreen);
+
+        // A new preview snapshots the newer picture, and Revert puts that one back.
+        assertNull(p.show(pic("c"), null));
+        assertEquals("b", port.previous);
+        assertTrue(p.discard());
+        assertEquals("b", port.onScreen);
+        assertEquals(0, port.stepsOutsideTxn);
+    }
+
+    @Test public void aForeignSetDuringPreviewIsNotRolledBackByDiscardOrCommit() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        port.foreignHomeSet("b");
+        assertTrue(p.discard());
+        assertEquals("b", port.onScreen);
+
+        p.show(pic("c"), null);
+        port.foreignHomeSet("d");
+        // Nothing is pending any more: the commit sets nothing.
+        assertNull(p.commit(1, null));
+        assertEquals("d", port.phone);
+        assertEquals("d", port.onScreen);
+    }
+
+    @Test public void theEnginesOwnLockSetDoesNotLookForeign() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        port.failLockRestoreOnce = true;
+        assertEquals("restore_failed", p.commit(3 & ~1, "photo"));
+        // A Home+Lock commit by the engine bumps the count too; it must not drop its own hold.
+        p.show(pic("b"), null);
+        assertNull(p.commit(1, null));
+        assertEquals("b", port.phone);
+        assertNull(port.record);
+    }
+
+    @Test public void changedLockChoiceAfterRestoreFailure() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        port.failLockRestoreOnce = true;
+        assertEquals("restore_failed", p.commit(2, "photo"));
+        assertEquals(1, port.phoneSets);
+        // The same candidate with another Lock choice is a new request: it is set again.
+        port.failLockRestoreOnce = true;
+        assertEquals("restore_failed", p.commit(2, "same_as_home"));
+        assertEquals(2, port.phoneSets);
+        assertEquals("same_as_home", port.lastRecordLock);
+        assertNull(p.commit(2, "same_as_home"));
+        assertEquals(2, port.phoneSets);
+        assertEquals("committed", port.onScreen);
+        assertFalse(p.isPending());
+    }
+
+    @Test public void aLockCleanupBlocksOtherStepsUntilHomeIsBack() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        p.show(pic("b"), null);
+        port.failRestore = true;
+        assertEquals("restore_failed", p.commit(2, "photo"));
+        // Home cannot be put back: no undo, redo or new preview runs over the cleanup.
+        assertFalse(p.undo());
+        assertEquals("preview_failed", p.show(pic("c"), null));
+        assertEquals("b", port.onScreen);
+        port.failRestore = false;
+        // The next step finishes the cleanup first: Home is back and the lock commit is done.
+        assertFalse(p.undo());
+        assertEquals("committed", port.onScreen);
+        assertFalse(p.isPending());
+        assertEquals(1, port.phoneSets);
+        assertNull(port.record);
+    }
+
+    @Test public void undoWithAStuckRecordStillReportsTheRestoredPicture() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        port.failClearTxn = true;
+        assertTrue(p.undo());
+        assertNull(p.candidate());
+        assertEquals("committed", port.onScreen);
+        assertNotNull(port.record);
+        assertEquals("committed", port.previous);
+        // The hold is kept: the next preview reuses the snapshot of the committed picture.
+        port.failClearTxn = false;
+        assertNull(p.show(pic("b"), null));
+        assertEquals("committed", port.previous);
+        assertTrue(p.discard());
+        assertNull(port.record);
+        assertNull(port.previous);
+    }
+
+    @Test public void theCandidateBoundIsTheJournalBound() {
+        assertEquals(com.termux.app.journal.EditJournal.MAX_ENTRIES, PendingWallpaper.MAX_CANDIDATES);
     }
 }

@@ -34,10 +34,12 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
     boolean prefsDurableWhenRecordCleared;
     String commitError;
     int phoneSets;
+    String lastRecordLock;
     int calls;
     int crashAt = -1;
 
     private void step() {
+        if (depth == 0) stepsOutsideTxn++;
         if (calls++ == crashAt) throw new Crash();
     }
 
@@ -80,6 +82,8 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
         step();
         if (commitError != null) return commitError;
         phone = picture.getName();
+        if ((flags & 1) != 0) homeSets++;
+        lastRecordLock = recordLock;
         // A Home set replaces the exact copy; a lock-only set leaves the screen alone.
         if ((flags & 1) != 0) onScreen = phone;
         phoneSets++;
@@ -103,6 +107,36 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
         if (failRecord) return false;
         record = state;
         return true;
+    }
+
+    /** Home sets that landed (counted by every set but the engine's previews and restores). */
+    long homeSets;
+    long heldSets = -1L;
+    /** Open transactions; the steps that ran outside one. */
+    int depth;
+    int stepsOutsideTxn;
+
+    /** Another writer (launcherctl, a live scene) sets {@code name} on Home and Lock. */
+    void foreignHomeSet(String name) {
+        onScreen = name;
+        phone = name;
+        homeSets++;
+    }
+
+    @Override public void begin() {
+        depth++;
+    }
+
+    @Override public void end() {
+        depth--;
+    }
+
+    @Override public void holdTaken() {
+        heldSets = homeSets;
+    }
+
+    @Override public boolean holdCurrent() {
+        return heldSets < 0 || heldSets == homeSets;
     }
 
     @Override public PendingWallpaper.Txn txn() {

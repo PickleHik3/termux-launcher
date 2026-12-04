@@ -209,4 +209,65 @@ public class PendingWallpaperPortTest {
         assertFalse(record.write(PendingWallpaper.Txn.COMMITTING));
         assertEquals(PendingWallpaper.Txn.PREVIEWING, record.read());
     }
+
+    @Test public void failedPreviewDeletionRetainsRecord() throws IOException {
+        Context app = RuntimeEnvironment.getApplication();
+        File exact = com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(app);
+        //noinspection ResultOfMethodCallIgnored
+        exact.delete();
+        PendingWallpaperPort port = new PendingWallpaperPort(app);
+        // Home had no exact copy of its own when the snapshot was taken.
+        assertTrue(port.keepPrevious());
+        // The preview cannot be removed (a directory with something in it will not delete).
+        assertTrue(exact.mkdirs());
+        File inside = new File(exact, "x");
+        assertTrue(inside.createNewFile());
+        assertTrue(port.writeTxn(PendingWallpaper.Txn.PREVIEWING));
+        assertFalse(port.restorePrevious());
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
+        assertEquals(PendingWallpaper.Txn.PREVIEWING, port.txn());
+        // Once it can go, a retry removes it and settles.
+        assertTrue(inside.delete());
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
+        assertFalse(exact.exists());
+        assertNull(port.txn());
+    }
+
+    @Test public void anotherHomeSetMakesTheHoldStale() {
+        PendingWallpaperPort port = new PendingWallpaperPort(RuntimeEnvironment.getApplication());
+        assertTrue(port.holdCurrent());
+        port.holdTaken();
+        assertTrue(port.holdCurrent());
+        WallpaperMutationLock.homeSetLanded();
+        assertFalse(port.holdCurrent());
+        port.holdTaken();
+        assertTrue(port.holdCurrent());
+    }
+
+    @Test public void liveStillAndPhotoApplySerialize() throws Exception {
+        // The live still's stage and set run under the one lock: another writer waits for it.
+        WallpaperMutationLock.lock();
+        boolean[] entered = {false};
+        Thread other = new Thread(() -> {
+            WallpaperMutationLock.lock();
+            entered[0] = true;
+            WallpaperMutationLock.unlock();
+        });
+        try {
+            other.start();
+            other.join(200);
+            assertFalse(entered[0]);
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+        other.join(2000);
+        assertTrue(entered[0]);
+        String src = new String(Files.readAllBytes(new File(
+            "src/main/java/com/termux/app/chrome/wallpaper/LiveWallpaperApplier.java").toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        int lock = src.indexOf("WallpaperMutationLock.lock()");
+        assertTrue(lock > 0);
+        assertTrue(src.indexOf("ManagedWallpaper.stageSource(app, stillFile)") > lock);
+        assertTrue(src.indexOf("WallpaperMutationLock.unlock()") > src.indexOf("ManagedWallpaper.apply(app, wm, staged"));
+    }
 }

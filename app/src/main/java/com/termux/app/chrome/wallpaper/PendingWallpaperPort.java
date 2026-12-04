@@ -100,6 +100,29 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         }
     }
 
+    /** Home sets counted when the hold was taken; -1 before any. */
+    private long mHeldSets = -1L;
+
+    @Override
+    public void begin() {
+        WallpaperMutationLock.lock();
+    }
+
+    @Override
+    public void end() {
+        WallpaperMutationLock.unlock();
+    }
+
+    @Override
+    public void holdTaken() {
+        mHeldSets = WallpaperMutationLock.homeSets();
+    }
+
+    @Override
+    public boolean holdCurrent() {
+        return mHeldSets < 0 || mHeldSets == WallpaperMutationLock.homeSets();
+    }
+
     @Override
     public boolean showInApp(@NonNull File picture) {
         TermuxAppSharedPreferences prefs = prefs();
@@ -148,10 +171,16 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
                 exact.setLastModified(mtime);
                 WallCanvasRecord.carry(copy, exact);
             } else {
+                // Home had no copy of its own: the preview must go, or the restore has not happened
+                // and the record and snapshot stay for a retry.
                 //noinspection ResultOfMethodCallIgnored
                 exact.delete();
                 //noinspection ResultOfMethodCallIgnored
                 WallCanvasRecord.fileFor(exact).delete();
+                if (exact.exists()) {
+                    Logger.logError(LOG_TAG, "Removing the preview failed");
+                    return false;
+                }
             }
             // One synchronous edit, after the copy is back: the callers drop the record and the
             // snapshot next, so a write that did not reach the file keeps them.

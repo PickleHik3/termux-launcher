@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.journal.EditJournal;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,10 +57,10 @@ import java.util.List;
 public final class PendingWallpaper {
 
     /**
-     * Most candidates kept for undo. Candidates are caller-owned files, so this holds no pixels;
-     * it matches the edit journal's bound (wave 2 points both at one constant).
+     * Most candidates kept for undo: the edit journal's bound, so the oldest candidate leaves the
+     * engine when its step leaves the journal. Candidates are caller-owned files; no pixels.
      */
-    public static final int MAX_CANDIDATES = 50;
+    public static final int MAX_CANDIDATES = EditJournal.MAX_ENTRIES;
 
     /** {@code WallpaperManager.FLAG_SYSTEM}: Home. A commit without it leaves Home's picture alone. */
     private static final int FLAG_SYSTEM = 1;
@@ -109,6 +111,25 @@ public final class PendingWallpaper {
 
         /** Removes the transaction record; false when it is still there. */
         @WorkerThread boolean clearTxn();
+
+        /**
+         * Holds every other wallpaper write off until {@link #end}: a snapshot and the preview after
+         * it, or a commit, are one transaction. Reentrant.
+         */
+        @WorkerThread default void begin() {
+        }
+
+        @WorkerThread default void end() {
+        }
+
+        /** The hold was taken now (or adopted, or the engine's own set landed): remember Home's set count. */
+        @WorkerThread default void holdTaken() {
+        }
+
+        /** False when another set replaced Home's picture since {@link #holdTaken}: the snapshot is stale. */
+        @WorkerThread default boolean holdCurrent() {
+            return true;
+        }
     }
 
     /** One candidate: the picture to show and, when known, the one it was framed from. */
@@ -152,6 +173,41 @@ public final class PendingWallpaper {
          */
         default void onRebased(@NonNull Step step) {
         }
+
+        /**
+         * Another set replaced Home's picture while candidates were pending: they are all gone and
+         * the new picture is the committed one; the journal forgets every wallpaper step.
+         */
+        default void onAbandoned() {
+        }
+    }
+
+    /** A lock-only set that landed while Home's restore did not: what was asked, so a retry can tell. */
+    private static final class LockLanded {
+        @NonNull final Candidate candidate;
+        final int flags;
+        @Nullable final String recordLock;
+
+        LockLanded(@NonNull Candidate candidate, int flags, @Nullable String recordLock) {
+            this.candidate = candidate;
+            this.flags = flags;
+            this.recordLock = recordLock;
+        }
+
+        boolean sameRequest(@NonNull Candidate c, int f, @Nullable String lock) {
+            return candidate == c && flags == f
+                && (recordLock == null ? lock == null : recordLock.equals(lock));
+        }
+    }
+
+    /** How {@link #releaseHold} ended. */
+    private enum Release {
+        /** Nothing changed: the previous picture could not be put back. */
+        FAILED,
+        /** The previous picture is back on screen, but the record could not be removed (hold kept). */
+        RESTORED_HELD,
+        /** Restored (when asked) and the record and snapshot are gone. */
+        DONE
     }
 
     @NonNull private final Port mPort;
@@ -160,8 +216,11 @@ public final class PendingWallpaper {
     private int mAt;
     /** The previous picture is kept aside and the record is on disk. */
     private boolean mHolding;
-    /** The candidate whose lock-only set landed but whose Home restore did not. */
-    @Nullable private Candidate mLockLanded;
+    /**
+     * Cleanup state: a lock-only set landed but Home's restore did not. Until it is finished no
+     * other step runs; a commit asking the same again only restores Home, a changed one sets again.
+     */
+    @Nullable private LockLanded mLockLanded;
     @Nullable private Listener mListener;
 
     public PendingWallpaper(@NonNull Port port) {
@@ -201,48 +260,64 @@ public final class PendingWallpaper {
     @Nullable
     public synchronized String show(@Nullable File picture, @Nullable File original) {
         if (picture == null || !picture.isFile()) return "not_found";
-        if (!display(picture)) return "preview_failed";
-        File before = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
-        while (mCandidates.size() > mAt) mCandidates.remove(mCandidates.size() - 1);
-        mCandidates.add(new Candidate(picture, original));
-        mAt++;
-        if (mCandidates.size() > MAX_CANDIDATES) {
-            Candidate dropped = mCandidates.remove(0);
-            mAt--;
-            Listener listener = mListener;
-            if (listener != null) {
-                listener.onDropped(new Step(null, dropped.picture));
-                // The step that showed the next picture named the dropped one as its inverse.
-                listener.onRebased(new Step(null, mCandidates.get(0).picture));
+        mPort.begin();
+        try {
+            if (!settle()) return "preview_failed";
+            if (!display(picture)) return "preview_failed";
+            File before = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
+            while (mCandidates.size() > mAt) mCandidates.remove(mCandidates.size() - 1);
+            mCandidates.add(new Candidate(picture, original));
+            mAt++;
+            if (mCandidates.size() > MAX_CANDIDATES) {
+                Candidate dropped = mCandidates.remove(0);
+                mAt--;
+                Listener listener = mListener;
+                if (listener != null) {
+                    listener.onDropped(new Step(null, dropped.picture));
+                    // The step that showed the next picture named the dropped one as its inverse.
+                    listener.onRebased(new Step(null, mCandidates.get(0).picture));
+                }
             }
+            notifyStep(before, picture);
+            return null;
+        } finally {
+            mPort.end();
         }
-        notifyStep(before, picture);
-        return null;
     }
 
     /** One step back: the candidate before, or the committed picture. False when there is none or it could not be shown. */
     public synchronized boolean undo() {
-        if (mAt == 0) return false;
-        File from = mCandidates.get(mAt - 1).picture;
-        if (mAt == 1) {
-            if (!releaseHold(true)) return false;
-        } else if (!mPort.showInApp(mCandidates.get(mAt - 2).picture)) {
-            return false;
+        mPort.begin();
+        try {
+            if (!settle() || mAt == 0) return false;
+            File from = mCandidates.get(mAt - 1).picture;
+            if (mAt == 1) {
+                if (releaseHold(true) == Release.FAILED) return false;
+            } else if (!mPort.showInApp(mCandidates.get(mAt - 2).picture)) {
+                return false;
+            }
+            mAt--;
+            notifyStep(from, mAt > 0 ? mCandidates.get(mAt - 1).picture : null);
+            return true;
+        } finally {
+            mPort.end();
         }
-        mAt--;
-        notifyStep(from, mAt > 0 ? mCandidates.get(mAt - 1).picture : null);
-        return true;
     }
 
     /** One step forward again. False when there is none or it could not be shown. */
     public synchronized boolean redo() {
-        if (mAt >= mCandidates.size()) return false;
-        File next = mCandidates.get(mAt).picture;
-        if (!display(next)) return false;
-        File from = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
-        mAt++;
-        notifyStep(from, next);
-        return true;
+        mPort.begin();
+        try {
+            if (!settle() || mAt >= mCandidates.size()) return false;
+            File next = mCandidates.get(mAt).picture;
+            if (!display(next)) return false;
+            File from = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
+            mAt++;
+            notifyStep(from, next);
+            return true;
+        } finally {
+            mPort.end();
+        }
     }
 
     /**
@@ -257,17 +332,31 @@ public final class PendingWallpaper {
      */
     @Nullable
     public synchronized String commit(int flags, @Nullable String recordLock) {
+        mPort.begin();
+        try {
+            return commitLocked(flags, recordLock);
+        } finally {
+            mPort.end();
+        }
+    }
+
+    @Nullable
+    private String commitLocked(int flags, @Nullable String recordLock) {
+        dropStaleHold();
         if (mAt == 0) return null;
         Candidate shown = mCandidates.get(mAt - 1);
         boolean home = (flags & FLAG_SYSTEM) != 0;
         if (home && !mPort.writeTxn(Txn.COMMITTING)) return "wallpaper_failed";
-        if (home || mLockLanded != shown) {
+        boolean landedAlready = mLockLanded != null && mLockLanded.sameRequest(shown, flags, recordLock);
+        if (!landedAlready) {
             String error = mPort.commitOnPhone(shown.picture, flags, recordLock);
             if (error != null) {
                 // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
                 if (home) mPort.writeTxn(Txn.PREVIEWING);
                 return error;
             }
+            // The engine's own set: the hold stays the committed picture's.
+            mPort.holdTaken();
         }
         if (home) {
             // The set landed. If this write fails, a death before the next lines rolls the
@@ -282,12 +371,12 @@ public final class PendingWallpaper {
             mHolding = false;
         } else {
             // Home's exact copy still wears the preview: put Home's own picture back. The lock
-            // set has landed, so a retry only does this.
-            if (mLockLanded != shown) {
-                mLockLanded = shown;
+            // set has landed, so until Home is back the engine is in cleanup.
+            if (!landedAlready) {
+                mLockLanded = new LockLanded(shown, flags, recordLock);
                 mPort.writeTxn(Txn.LOCK_SET);
             }
-            if (!releaseHold(true)) return "restore_failed";
+            if (releaseHold(true) == Release.FAILED) return "restore_failed";
         }
         mLockLanded = null;
         mCandidates.clear();
@@ -298,20 +387,29 @@ public final class PendingWallpaper {
     /**
      * Puts the committed picture back on the live screen and forgets every candidate (Revert, or
      * Back out of the card). True when nothing is left pending; false when the previous picture
-     * could not be put back (the candidates are kept so it can be tried again).
+     * could not be put back (the candidates are kept so it can be tried again). A record that
+     * could not be removed stays held, with its snapshot, and the next step tries again.
      */
     public synchronized boolean discard() {
-        if (!mHolding) {
+        mPort.begin();
+        try {
+            dropStaleHold();
+            if (!mHolding) {
+                mCandidates.clear();
+                mAt = 0;
+                mLockLanded = null;
+                return true;
+            }
+            if (releaseHold(true) == Release.FAILED) return false;
+            File from = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
             mCandidates.clear();
             mAt = 0;
+            mLockLanded = null;
+            if (from != null) notifyStep(from, null);
             return true;
+        } finally {
+            mPort.end();
         }
-        if (!releaseHold(true)) return false;
-        File from = mAt > 0 ? mCandidates.get(mAt - 1).picture : null;
-        mCandidates.clear();
-        mAt = 0;
-        if (from != null) notifyStep(from, null);
-        return true;
     }
 
     /**
@@ -322,24 +420,61 @@ public final class PendingWallpaper {
      */
     @WorkerThread
     public static boolean recoverAfterProcessDeath(@NonNull Port port) {
-        Txn txn = port.txn();
-        if (txn == null) {
-            // No record: a snapshot that was never completed into a preview.
-            port.dropPrevious();
-            return false;
-        }
-        if (txn == Txn.COMMITTED) {
-            // The set landed; which original belongs to it is not known any more.
-            port.clearOriginal();
-        } else if (txn == Txn.ORIGINAL_KEPT) {
-            // The set landed and its original was settled: both stay.
-        } else if (!port.restorePrevious()) {
+        port.begin();
+        try {
+            Txn txn = port.txn();
+            if (txn == null) {
+                // No record: a snapshot that was never completed into a preview.
+                port.dropPrevious();
+                return false;
+            }
+            if (txn == Txn.COMMITTED) {
+                // The set landed; which original belongs to it is not known any more.
+                port.clearOriginal();
+            } else if (txn == Txn.ORIGINAL_KEPT) {
+                // The set landed and its original was settled: both stay.
+            } else if (!port.restorePrevious()) {
+                return true;
+            }
+            // The record goes first: a snapshot without a record is harmless, a record without one is not.
+            // A record that cannot be removed keeps its snapshot, for the next start.
+            if (port.clearTxn()) port.dropPrevious();
             return true;
+        } finally {
+            port.end();
         }
-        // The record goes first: a snapshot without a record is harmless, a record without one is not.
-        // A record that cannot be removed keeps its snapshot, for the next start.
-        if (port.clearTxn()) port.dropPrevious();
+    }
+
+    /**
+     * Before a step: drops a hold another set made stale, and finishes a lock-only commit's
+     * cleanup (Home's restore). False when that cleanup still cannot finish: nothing else runs.
+     */
+    private boolean settle() {
+        dropStaleHold();
+        if (mLockLanded == null) return true;
+        if (releaseHold(true) == Release.FAILED) return false;
+        // The lock set is done and Home is back: the commit it belonged to is complete.
+        mLockLanded = null;
+        mCandidates.clear();
+        mAt = 0;
         return true;
+    }
+
+    /**
+     * Another set replaced Home's picture while a candidate was pending (launcherctl, a live
+     * scene): the kept snapshot is no longer the committed picture, so putting it back would undo
+     * that set. The hold, its record and every candidate go; the new picture stays.
+     */
+    private void dropStaleHold() {
+        if (!mHolding || mPort.holdCurrent()) return;
+        if (mPort.clearTxn()) mPort.dropPrevious();
+        mHolding = false;
+        boolean had = !mCandidates.isEmpty();
+        mCandidates.clear();
+        mAt = 0;
+        mLockLanded = null;
+        Listener listener = mListener;
+        if (had && listener != null) listener.onAbandoned();
     }
 
     /**
@@ -361,6 +496,7 @@ public final class PendingWallpaper {
                 return false;
             }
             mHolding = true;
+            mPort.holdTaken();
         }
         if (mPort.showInApp(picture)) return true;
         // Nothing is on screen from us: undo the hold, unless that fails too (it is then kept).
@@ -380,17 +516,23 @@ public final class PendingWallpaper {
         if (txn == null || txn == Txn.COMMITTED || txn == Txn.ORIGINAL_KEPT) return false;
         // COMMITTING and LOCK_SET recover as PREVIEWING does, so the record stays as it is.
         mHolding = true;
+        mPort.holdTaken();
         return true;
     }
 
-    /** Puts the previous picture back (when {@code restore}) and lets go of the record and the copy. */
-    private boolean releaseHold(boolean restore) {
-        if (restore && !mPort.restorePrevious()) return false;
+    /**
+     * Puts the previous picture back (when {@code restore}) and lets go of the record and the
+     * copy. A record that cannot be removed keeps its snapshot and the hold, but the screen is
+     * already back: {@link Release#RESTORED_HELD}, so the caller moves to the committed picture.
+     */
+    @NonNull
+    private Release releaseHold(boolean restore) {
+        if (restore && !mPort.restorePrevious()) return Release.FAILED;
         // The record goes first, and a record that survives keeps its snapshot with it.
-        if (!mPort.clearTxn()) return false;
+        if (!mPort.clearTxn()) return restore ? Release.RESTORED_HELD : Release.FAILED;
         mPort.dropPrevious();
         mHolding = false;
-        return true;
+        return Release.DONE;
     }
 
     private void notifyStep(@Nullable File from, @Nullable File to) {

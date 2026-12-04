@@ -26,4 +26,31 @@ public final class WallpaperMutationLock {
     public static boolean isHeldByCurrentThread() {
         return LOCK.isHeldByCurrentThread();
     }
+
+    /** Counts the sets that replaced Home's picture; guarded by the lock. */
+    private static long sHomeSets;
+
+    /**
+     * Called, under the lock, by every path that replaced Home's picture for good (a photo or
+     * live-scene set, an app-only photo); a preview and its restore do not count. A pending
+     * preview whose count moved knows its kept snapshot is no longer the committed picture.
+     */
+    public static void homeSetLanded() {
+        LOCK.lock();
+        try {
+            sHomeSets++;
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    /** How many Home sets have landed in this process. */
+    public static long homeSets() {
+        LOCK.lock();
+        try {
+            return sHomeSets;
+        } finally {
+            LOCK.unlock();
+        }
+    }
 }

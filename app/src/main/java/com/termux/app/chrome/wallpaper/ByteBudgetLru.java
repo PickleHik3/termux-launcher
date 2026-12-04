@@ -68,7 +68,8 @@ final class ByteBudgetLru<V> {
         Iterator<Map.Entry<String, V>> oldest = mMap.entrySet().iterator();
         while (mBytes > mBudget && oldest.hasNext()) {
             Map.Entry<String, V> entry = oldest.next();
-            if (entry.getValue() == value) continue;
+            // By key, not value: the same value may sit under two keys, and each counts.
+            if (entry.getKey().equals(key)) continue;
             String key2 = entry.getKey();
             V dropped = entry.getValue();
             mBytes -= mSizer.bytesOf(dropped);
