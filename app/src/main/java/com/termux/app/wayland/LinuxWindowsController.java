@@ -1016,7 +1016,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             // then it waits, and the parent's attachViews brings it.
             Win parent = windows.get(parentId);
             if (parent != null && (parent.inPane || parent.id == boundId && nearFront)) attachViews(parent);
-            boolean shown = w.view != null && w.view.getParent() != null;
+            boolean shown = dialogShown(w);
             Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens over its parent " + parentId
                 + (shown ? ", shown now" : ", waits for its parent's place"));
             // The dialog is what the user is in now, when they were in its window.
@@ -1569,6 +1569,9 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
             placeDialog(d);
         }
+        // A dialog that waited for this window's place (a full-screen window leaves, a pane shows)
+        // takes the keys the window held.
+        if (focusedId == w.id) focus(focusTarget(w.id));
     }
 
     /** Takes {@code w}'s views (and its dialogs') out: their textures, and so their buffers, go. */
@@ -2204,6 +2207,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return parent != null ? parent : w;
     }
 
+    /**
+     * Whether dialog {@code d} is on screen: its view is in its parent's slot and the place that
+     * slot is in draws ({@link #drawsNow}). Only a shown dialog is a focus target.
+     */
+    private boolean dialogShown(@NonNull Win d) {
+        return d.view != null && d.view.getParent() != null && drawsNow(d);
+    }
+
     /** Whether the keys are with window {@code id} or a dialog drawn over it. */
     private boolean focusedIsOwnedBy(long id) {
         Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
@@ -2215,7 +2226,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         long top = id;
         for (int i = 0; i < windows.size(); i++) {
             Win d = windows.valueAt(i);
-            if (d.parentId == id && d.overParent() && d.id > top) top = d.id;
+            if (d.parentId == id && d.overParent() && d.id > top && dialogShown(d)) top = d.id;
         }
         return top;
     }

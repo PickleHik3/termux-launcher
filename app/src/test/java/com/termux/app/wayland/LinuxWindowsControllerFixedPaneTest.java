@@ -374,6 +374,7 @@ public class LinuxWindowsControllerFixedPaneTest {
         idle();
         openDialog();
         assertEquals(0L, lastFocus());
+        controller.setNearFront(true);
         controller.bind(6L);
         idle();
         assertEquals(7L, lastFocus());
@@ -391,6 +392,35 @@ public class LinuxWindowsControllerFixedPaneTest {
         idle();
         openDialog();
         assertTrue("the window in view keeps the keys", !focused.contains(7L));
+        // Coming to the front again does not send the keys to a dialog nobody can see.
+        controller.frontChanged(true);
+        assertTrue("an unattached dialog is no focus target", !focused.contains(7L));
+        assertEquals(6L, lastFocus());
+        // Leaving full screen shows the dialog, and it takes the keys the window held.
+        assertTrue(controller.leaveFullscreen());
+        idle();
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog opening in a split the Terminal page does not show, or in a hidden Float, takes no keys. */
+    @Test
+    public void dialogOpeningInHiddenPaneDoesNotTakeFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        assertEquals(6L, lastFocus());
+        controller.setTerminalShown(false);
+        openDialog();
+        assertTrue("a hidden split's dialog takes no keys", !focused.contains(7L));
+        callback.onWindowDestroyed(7L);
+        callback.onWindowDestroyed(6L);
+        idle();
+        FrameLayout floatSlot = tileOf(8L, 0);
+        tap(floatSlot.getChildAt(0));
+        assertEquals(8L, lastFocus());
+        callback.onWindowCreated(9L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 8L);
+        callback.onWindowChanged(9L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        assertTrue("a hidden Float's dialog takes no keys", !focused.contains(9L));
     }
 
     /** A text field in a pane's dialog shows the phone keyboard on the pane, not the Linux page. */
