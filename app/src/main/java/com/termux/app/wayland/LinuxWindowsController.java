@@ -967,8 +967,28 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- host events --------------------------------------------------------------------------
 
+    /** How many dialogs deep {@link #placedParent} looks; a chain is never this long. */
+    private static final int MAX_DIALOG_DEPTH = 8;
+
+    /**
+     * The window whose place a dialog of {@code parentId} is drawn in: {@code parentId} itself,
+     * or, while that is a dialog drawn over its own parent, the window up the chain that is not.
+     */
+    private long placedParent(long parentId) {
+        long id = parentId;
+        for (int depth = 0; depth < MAX_DIALOG_DEPTH; depth++) {
+            Win p = windows.get(id);
+            if (p == null || !p.overParent()) break;
+            id = p.parentId;
+        }
+        return id;
+    }
+
     private void windowCreated(long id, String title, String appId, int clientPid, int flags, long parentId) {
         if (windows.get(id) != null) return;
+        // A dialog of a dialog is drawn in the same place as the first, over the window that has
+        // one: a dialog has no place of its own for another to wait for.
+        parentId = placedParent(parentId);
         Win w = new Win(id);
         w.title = title == null ? "" : title;
         w.appId = appId == null ? "" : appId;
