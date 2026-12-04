@@ -173,12 +173,12 @@ public class DockPickerCatalogueTest {
     @Test
     public void statusBlocksAreOfferedOnlyWhileTheDockHoldsTheRow() {
         DockLayout empty = DockLayout.empty();
-        List<String> inDock = blockIds(DockPickerCatalogue.entries(empty, null, "dock"));
+        List<String> inDock = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, "dock"));
         assertTrue(inDock.contains("block:chip"));
         assertTrue(inDock.contains("block:marks"));
         assertTrue(inDock.contains("block:readings"));
         for (String place : new String[] {"top", "hidden"}) {
-            List<String> ids = blockIds(DockPickerCatalogue.entries(empty, null, place));
+            List<String> ids = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, place));
             assertFalse(place, ids.contains("block:chip"));
             assertFalse(place, ids.contains("block:marks"));
             assertFalse(place, ids.contains("block:readings"));
@@ -190,18 +190,36 @@ public class DockPickerCatalogueTest {
     @Test
     public void theOlderOverloadsStayInTheDock() {
         assertEquals(DockPickerCatalogue.entries(DockLayout.empty()).size(),
-            DockPickerCatalogue.entries(DockLayout.empty(), null, "dock").size());
+            DockPickerCatalogue.entries(DockLayout.empty(), null, DockLayoutKind.HOME, "dock").size());
+    }
+
+    /** A Workspace's place chip is its own, so it is offered under every place while it is unplaced. */
+    @Test
+    public void aWorkspacesPlaceChipIsOfferedUnderEveryPlace() {
+        DockLayout placed = DockLayoutDefaults.shipped(true, false, false).of(DockLayoutKind.TERMINAL);
+        DockLayout unplaced = DockLayout.empty();
+        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
+            for (String place : new String[] {"dock", "top", "hidden"}) {
+                assertTrue(kind + " " + place, blockIds(
+                    DockPickerCatalogue.entries(unplaced, null, kind, place)).contains("block:chip"));
+                assertFalse(kind + " " + place, blockIds(
+                    DockPickerCatalogue.entries(placed, null, kind, place)).contains("block:chip"));
+            }
+        }
+        // Home's chip is a status item: not offered once status stands elsewhere.
+        assertFalse(blockIds(DockPickerCatalogue.entries(unplaced, null, DockLayoutKind.HOME, "top"))
+            .contains("block:chip"));
     }
 
     @Test
     public void theStatusBarsOwnListHoldsTheStatusBlocksItDoesNotDraw() {
-        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null));
+        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null, false));
         assertEquals(java.util.Collections.<String>emptyList(), all);
         DockLayout partial = DockLayout.of(java.util.Collections.singletonList(
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
                 java.util.Collections.singletonList(
                     com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
         assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
-            blockIds(DockPickerCatalogue.statusBarEntries(partial)));
+            blockIds(DockPickerCatalogue.statusBarEntries(partial, true)));
     }
 }

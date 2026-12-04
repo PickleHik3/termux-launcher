@@ -318,7 +318,7 @@ public final class DockEditorController {
     /** The "Add button" sheet's entries for the layout being arranged. */
     @NonNull
     public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mStatusPlace.get());
+        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */

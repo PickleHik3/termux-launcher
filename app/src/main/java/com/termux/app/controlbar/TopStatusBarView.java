@@ -59,7 +59,21 @@ final class TopStatusBarView extends View {
         void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph);
     }
 
+    /**
+     * Where the bar's glass comes from: the dock's own (the glass service wears one entry for the
+     * bar as it does for the dock) and where it is let go. Null source: the capsule's own fill.
+     */
+    interface GlassSource {
+        /** The glass for a capsule {@code radiusPx} round on {@code anchor}; null for none. */
+        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
+
+        /** The bar is away: its glass lets its entry go. */
+        void letGo(@NonNull View anchor);
+    }
+
     @NonNull private final Listener mListener;
+    @Nullable private GlassSource mGlassSource;
+    private boolean mGlassWorn;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final PillThumb mThumb = new PillThumb();
     @NonNull private final MarkDrawer mMarks;
@@ -67,7 +81,7 @@ final class TopStatusBarView extends View {
     @NonNull private final RectF mBadge = new RectF();
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, ControlBarView.PLACE_TARGET);
     /** The status row's items and the cells they are laid across ({@link #setItems}). */
-    @NonNull private List<DockItem> mItems = StatusRow.topItems(null);
+    @NonNull private List<DockItem> mItems = StatusRow.topItems(null, false);
     private int mCells = DockLayout.DEFAULT_CELLS;
     @NonNull private final ReadingDrawer mReadingDrawer;
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
@@ -233,10 +247,51 @@ final class TopStatusBarView extends View {
         invalidate();
     }
 
+    /** The source of the bar's glass; null leaves the capsule's own fill. */
+    void setGlassSource(@Nullable GlassSource source) {
+        if (source == mGlassSource) return;
+        letGlassGo();
+        mGlassSource = source;
+        dressGlass();
+    }
+
+    /** The look moved: the glass is asked for again while the bar is on screen. */
+    void redressGlass() {
+        dressGlass();
+    }
+
+    /** Whether the bar wears the glass service's glass (else the capsule's own fill). */
+    boolean wearsGlass() {
+        return mGlassWorn;
+    }
+
+    /**
+     * Wears the dock's glass while the bar stands and is sized (a capsule, round at half its
+     * height); the capsule's own fill is the fallback when none is granted. Hidden, the glass goes.
+     */
+    private void dressGlass() {
+        GlassSource source = mGlassSource;
+        if (source == null || getVisibility() != VISIBLE || getWidth() <= 0 || getHeight() <= 0) return;
+        Drawable glass = source.glass(getHeight() / 2f, this);
+        mGlassWorn = glass != null;
+        setBackground(glass);
+    }
+
+    /** Lets the glass go: its entry, and the background back to none. */
+    private void letGlassGo() {
+        GlassSource source = mGlassSource;
+        if (source != null) source.letGo(this);
+        mGlassWorn = false;
+        if (getBackground() != null) setBackground(null);
+    }
+
     /** Shows or hides the bar; nothing happens when it already is. */
     void show(boolean shown) {
         int visibility = shown ? VISIBLE : GONE;
-        if (getVisibility() != visibility) setVisibility(visibility);
+        if (getVisibility() == visibility) return;
+        setVisibility(visibility);
+        if (shown) dressGlass();
+        else letGlassGo();
     }
 
     boolean valuesShown() {
@@ -315,6 +370,7 @@ final class TopStatusBarView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         place();
+        dressGlass();
     }
 
     /**
@@ -336,6 +392,9 @@ final class TopStatusBarView extends View {
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
+        // Where the items placed so far end: the indicators' pill takes the room they leave in
+        // front of its own span, as the one pill had the whole bar less the pages before.
+        float used = -1f;
         for (DockItem item : mItems) {
             if (!item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
             DockGrid.Span span = grid.span(item);
@@ -344,6 +403,7 @@ final class TopStatusBarView extends View {
                     if (home) {
                         float length = Math.min(span.length(), mPlace.badgeRowWidth(rows));
                         mBadge.set(span.from, top, span.from + length, top + pillHeight);
+                        used = Math.max(used, mBadge.right);
                     }
                     break;
                 case MARKS: {
@@ -351,10 +411,12 @@ final class TopStatusBarView extends View {
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
                     mStripLeft = span.from;
                     mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), span.length());
+                    if (shown > 0) used = Math.max(used, span.from + mStrip.packedLength());
                     break;
                 }
                 case READINGS:
-                    placeReading(span.from, span.to, top, pillHeight);
+                    placeReading(used < 0f ? span.from : Math.min(span.from, used + dp(TopStatusBar.GAP_DP)),
+                        span.to, top, pillHeight);
                     break;
                 default:
                     break;
@@ -442,9 +504,12 @@ final class TopStatusBarView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         if (mBar.isEmpty()) return;
-        // The same capsule as the dock's track, one unbroken bar.
-        mKit.capsule.draw(canvas, mBar, mBar.height() / 2f, mKit.capsuleBacking, mKit.ink,
-            CapsuleLook.Role.TOOLS);
+        // The dock's glass is the background while granted; else the same capsule as the dock's
+        // track, one unbroken bar.
+        if (!mGlassWorn) {
+            mKit.capsule.draw(canvas, mBar, mBar.height() / 2f, mKit.capsuleBacking, mKit.ink,
+                CapsuleLook.Role.TOOLS);
+        }
         ControlBarRows rows = mRows;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (rows != null && rows.home && !mBadge.isEmpty()) mPlace.drawBadge(canvas, rows, mPlaceBacking);

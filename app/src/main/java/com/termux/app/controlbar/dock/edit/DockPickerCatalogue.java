@@ -9,6 +9,7 @@ import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -86,17 +87,18 @@ public final class DockPickerCatalogue {
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions) {
-        return entries(editing, launcherActions, StatusPlacement.DOCK);
+        return entries(editing, launcherActions, DockLayoutKind.HOME, StatusPlacement.DOCK);
     }
 
     /**
-     * As {@link #entries(DockLayout, List)} while status stands in {@code statusPlace}: the status
-     * blocks (place chip, marks, readings) are offered only when the Dock holds the status row;
+     * As {@link #entries(DockLayout, List)} for the layout of {@code kind} while status stands in
+     * {@code statusPlace}: Home's status blocks (place chip, marks, readings) are offered only when
+     * the Dock holds the status row, a Workspace's own place chip always;
      * with it on top they belong to the top bar's own list ({@link StatusRow#topAddable}).
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
-                                      @Nullable String statusPlace) {
+                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
         List<Entry> out = new ArrayList<>();
         for (String key : KEYS) {
             out.add(new Entry(Group.KEYS, "key:" + key, DockButton.of(DockAct.key(key)), null));
@@ -122,7 +124,7 @@ public final class DockPickerCatalogue {
         }
         for (DockBlock block : DockBlock.values()) {
             if (editing != null && placed(editing, block)) continue;
-            if (!StatusRow.offered(block, statusPlace)) continue;
+            if (!StatusRow.offered(kind, block, statusPlace)) continue;
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
         }
         out.add(new Entry(Group.CUSTOM, FORM_TEXT, null, null));
@@ -133,12 +135,13 @@ public final class DockPickerCatalogue {
     /**
      * The status bar's own Add list while status stands on top: one entry per status block its bar
      * does not draw yet ({@link StatusRow#topAddable}), as {@link Group#BLOCKS} entries with the same
-     * ids. {@code home} is Home's layout; no UI shows it yet.
+     * ids. {@code home} is Home's layout and {@code stored} whether the user holds one of their own; no UI
+     * shows it yet.
      */
     @NonNull
-    public static List<Entry> statusBarEntries(@Nullable DockLayout home) {
+    public static List<Entry> statusBarEntries(@Nullable DockLayout home, boolean stored) {
         List<Entry> out = new ArrayList<>();
-        for (DockBlock block : StatusRow.topAddable(home)) {
+        for (DockBlock block : StatusRow.topAddable(home, stored)) {
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
         }
         return out;

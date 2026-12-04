@@ -3,14 +3,24 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Activity;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
 import android.app.Application;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.View;
 import android.os.Build;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockLayout;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -26,7 +36,7 @@ import org.robolectric.shadows.ShadowLooper;
  * whole padding too low under Android's status bar (pong, 12-02).
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w412dp-h800dp-mdpi")
 public class TopStatusBarViewPlacementTest {
 
     @Test public void theBarStandsByWhereTheLayerStartsOnceItIsLaidOut() {
@@ -57,5 +67,99 @@ public class TopStatusBarViewPlacementTest {
         int expected = TopStatusBar.topInLayerPx(0, 0, at[1], density);
         assertEquals("the bar is placed from where the layer stands, not from 0",
             expected, bar.getTranslationY(), 0f);
+    }
+
+    private static final int BAR_W = 388;
+
+    private TopStatusBarView laidOut(@NonNull Activity activity) {
+        TopStatusBarView bar = new TopStatusBarView(activity, new TopStatusBarView.Listener() {
+            @Override public void onTopPage(int index) {}
+
+            @Override public void onTopPlace() {}
+
+            @Override public void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph) {}
+        });
+        int height = Math.round(StatusPlacement.TOP_BAR_DP * activity.getResources().getDisplayMetrics().density);
+        bar.measure(View.MeasureSpec.makeMeasureSpec(BAR_W, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        bar.layout(0, 0, BAR_W, height);
+        return bar;
+    }
+
+    /**
+     * #493: at 412 dp with three Home marks and every reading on, the shipped row (the chip, the
+     * marks, the indicators) still has the indicators their values, as the one pill did.
+     */
+    @Test public void valuesFitInTheShippedRowAt412DpWithThreeMarks() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        bar.setItems(StatusRow.topItems(null, false), DockLayout.DEFAULT_CELLS);
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        bar.setReadingDetail(true);
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(100, 100, 100, false, "-12\u00b0");
+        bar.setReadingGlyphs(glyphs);
+        bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
+        assertTrue("the values stand beside the glyphs", bar.valuesShown());
+    }
+
+    /** The glass the dock's service grants is the bar's background; none grants the capsule's own fill. */
+    @Test public void theBarWearsTheDocksGlassOrTheCapsuleFill() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        final Drawable glass = new ColorDrawable(0x80FFFFFF);
+        final Drawable[] grant = {glass};
+        final float[] radius = {-1f};
+        final int[] letGo = {0};
+        bar.setGlassSource(new TopStatusBarView.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                radius[0] = radiusPx;
+                return grant[0];
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                letGo[0]++;
+            }
+        });
+        // Hidden, it asks for none (the controller adds the bar hidden).
+        bar.show(false);
+        assertFalse(bar.wearsGlass());
+        assertNull(bar.getBackground());
+        bar.show(true);
+        assertTrue(bar.wearsGlass());
+        assertSame(glass, bar.getBackground());
+        assertEquals("a capsule: round at half its height", bar.getHeight() / 2f, radius[0], 0f);
+        // The glass is not granted (no frame yet): the capsule's own fill stands.
+        grant[0] = null;
+        bar.redressGlass();
+        assertFalse(bar.wearsGlass());
+        assertNull(bar.getBackground());
+    }
+
+    /** Hiding the bar (status moved to the Dock, or the dock is away) lets its glass go. */
+    @Test public void hidingTheBarLetsItsGlassGo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        final int[] letGo = {0};
+        bar.setGlassSource(new TopStatusBarView.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return new ColorDrawable(0x80FFFFFF);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                letGo[0]++;
+            }
+        });
+        bar.show(false);
+        bar.show(true);
+        assertTrue(bar.wearsGlass());
+        int before = letGo[0];
+        bar.show(false);
+        assertEquals(before + 1, letGo[0]);
+        assertFalse(bar.wearsGlass());
+        assertNull(bar.getBackground());
+        // Hiding it again changes nothing.
+        bar.show(false);
+        assertEquals(before + 1, letGo[0]);
     }
 }

@@ -41160,6 +41160,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
         mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
+        mControlBar.setHomeStoredSource(() -> dockLayouts.isStored(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override

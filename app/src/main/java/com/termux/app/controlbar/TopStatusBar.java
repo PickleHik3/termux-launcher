@@ -22,7 +22,7 @@ public final class TopStatusBar {
         return ControlBarPlacement.edgeGapPx(0f, barHeightPx, PageSegments.heightPx(barHeightPx, density));
     }
 
-    /** The air between the pages pill and the indicators, dp. */
+    /** The air between the items of the row, dp: the indicators keep it from the pill before them. */
     public static final float GAP_DP = 8f;
 
     /** Whether the bar stands: status on top, Home in front, and the dock itself shown. */
@@ -42,22 +42,5 @@ public final class TopStatusBar {
      */
     public static int topInLayerPx(int statusBarPx, int cutoutBottomPx, int layerTopPx, float density) {
         return Math.max(0, StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density) - layerTopPx);
-    }
-
-    /** The room the indicators' pill has: the bar less its padding, the pages pill and the gap between. */
-    public static float readingRoomPx(float barPx, float barHeightPx, float pagesPx, float density) {
-        int zones = pagesPx > 0f ? 2 : 1;
-        return ReadingDetail.roomPx(barPx - 2f * endPadPx(barHeightPx, density), 0f,
-            Math.max(0f, pagesPx), zones, GAP_DP * density);
-    }
-
-    /**
-     * Whether the values stand beside the glyphs in the bar ({@link ReadingDetail#showValues}):
-     * wanted, and the pill holding them, {@code valuesPillPx} long, fits the room the pages leave.
-     */
-    public static boolean showValues(boolean wanted, float valuesPillPx, float barPx,
-                                     float barHeightPx, float pagesPx, float density) {
-        return ReadingDetail.showValues(wanted, false, valuesPillPx,
-            readingRoomPx(barPx, barHeightPx, pagesPx, density));
     }
 }

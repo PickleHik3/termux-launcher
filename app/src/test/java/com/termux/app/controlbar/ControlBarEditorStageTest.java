@@ -215,6 +215,43 @@ public class ControlBarEditorStageTest {
         assertEquals(Collections.singletonList("key ESC"), sent);
     }
 
+    /** The staged Home Dock follows the status row's owner as the live one does; stored positions stay. */
+    @Test
+    public void theStagedHomeDockDrawsStatusBlocksOnlyWhileTheDockHoldsTheRow() {
+        front(Place.home(0), shipped);
+        DockLayout stored = shipped.of(DockLayoutKind.HOME);
+        for (String place : new String[] {StatusPlacement.DOCK, StatusPlacement.TOP, StatusPlacement.HIDDEN}) {
+            bar.setStatusPlace(place);
+            stage.show(DockLayoutKind.HOME, false, 0);
+            lay();
+            boolean dock = StatusPlacement.DOCK.equals(place);
+            assertEquals(place, dock, view.gridShows(DockBlock.PLACE));
+            assertEquals(place, dock, view.gridShows(DockBlock.MARKS));
+            assertEquals(place, dock, view.gridShows(DockBlock.READINGS));
+            assertTrue(place, view.gridShows(DockBlock.PINNED_APPS));
+            stage.clear();
+        }
+        // The stored layout was not touched: the blocks come back with the Dock.
+        assertSame(stored, shipped.of(DockLayoutKind.HOME));
+        bar.setStatusPlace(StatusPlacement.DOCK);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertTrue(view.gridShows(DockBlock.PLACE));
+    }
+
+    /** A Workspace's own place chip stays on its staged Dock under Top and Hidden. */
+    @Test
+    public void aStagedWorkspaceDockKeepsItsChipWhereverStatusStands() {
+        front(Place.home(0), shipped);
+        for (String place : new String[] {StatusPlacement.TOP, StatusPlacement.HIDDEN}) {
+            bar.setStatusPlace(place);
+            stage.show(DockLayoutKind.TERMINAL, false, 0);
+            lay();
+            assertTrue(place, view.gridShows(DockBlock.PLACE));
+            stage.clear();
+        }
+    }
+
     @Test
     public void theBarHasNoNodesOfItsOwnWhileShown() {
         front(Place.home(0), homeWithKeys());

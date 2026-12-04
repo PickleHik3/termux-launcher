@@ -63,6 +63,16 @@ public final class StatusRow {
     }
 
     /**
+     * As {@link #offered(DockBlock, String)} for the layout of {@code kind} being edited: only
+     * Home's status blocks are the status row; a Workspace's place chip is its own and is offered
+     * under every place ({@link #forDock} keeps it in its Dock the same way).
+     */
+    public static boolean offered(@NonNull DockLayoutKind kind, @NonNull DockBlock block,
+                                  @Nullable String place) {
+        return kind != DockLayoutKind.HOME || offered(block, place);
+    }
+
+    /**
      * {@code layout}, the one {@code kind} takes, as the Dock draws it while status stands in
      * {@code place}: Home's status blocks are dropped unless the Dock holds the row, so an item
      * never shows in both bars. Other layouts, and a layout with none to drop, come back as they
@@ -98,17 +108,19 @@ public final class StatusRow {
     /**
      * The items the top bar draws, left to right: the status blocks of the status row of
      * {@code home} (the first row holding one) with the spans they have there, so each stands where
-     * it does in the Dock. A Home layout with no status row (the shipped one carries it only while
-     * the Dock holds status) or none at all gives the shipped row's items.
+     * it does in the Dock. {@code stored} says the user holds a Home layout of their own: then a
+     * layout with no status blocks is the user's own answer and the bar draws none; a stock layout
+     * (nothing stored, or no layout) that holds no status row draws the shipped row's items.
      */
     @NonNull
-    public static List<DockItem> topItems(@Nullable DockLayout home) {
+    public static List<DockItem> topItems(@Nullable DockLayout home, boolean stored) {
         if (home != null) {
             for (DockRow row : home.rows()) {
                 List<DockItem> items = statusItems(row);
                 if (!items.isEmpty()) return items;
             }
         }
+        if (stored && home != null) return Collections.emptyList();
         return statusItems(DockLayoutDefaults.statusRow(topCells(home)));
     }
 
@@ -118,8 +130,8 @@ public final class StatusRow {
      * status bar's items".
      */
     @NonNull
-    public static List<DockBlock> topAddable(@Nullable DockLayout home) {
-        List<DockItem> drawn = topItems(home);
+    public static List<DockBlock> topAddable(@Nullable DockLayout home, boolean stored) {
+        List<DockItem> drawn = topItems(home, stored);
         List<DockBlock> out = new ArrayList<>();
         for (DockBlock block : DockBlock.values()) {
             if (!block.isStatus()) continue;

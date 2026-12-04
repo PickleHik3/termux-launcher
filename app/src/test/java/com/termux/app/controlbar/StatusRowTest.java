@@ -108,7 +108,7 @@ public class StatusRowTest {
     @Test
     public void theTopBarDrawsTheStatusRowsItemsInOrderWithTheirSpans() {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
-        List<DockItem> items = StatusRow.topItems(home);
+        List<DockItem> items = StatusRow.topItems(home, true);
         assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS), blocks(items));
         assertEquals(home.rows().get(0).itemsOf(0), items);
     }
@@ -118,8 +118,8 @@ public class StatusRowTest {
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
             DockItem.block(DockBlock.READINGS, 0, 3), DockItem.block(DockBlock.PLACE, 4, 2)));
         DockLayout home = DockLayout.of(Collections.singletonList(row));
-        assertEquals(Arrays.asList(DockBlock.READINGS, DockBlock.PLACE), blocks(StatusRow.topItems(home)));
-        assertEquals(Collections.singletonList(DockBlock.MARKS), StatusRow.topAddable(home));
+        assertEquals(Arrays.asList(DockBlock.READINGS, DockBlock.PLACE), blocks(StatusRow.topItems(home, true)));
+        assertEquals(Collections.singletonList(DockBlock.MARKS), StatusRow.topAddable(home, true));
     }
 
     @Test
@@ -129,23 +129,47 @@ public class StatusRowTest {
         DockRow second = DockRow.of(DockRow.Show.ALWAYS, true,
             Collections.singletonList(DockItem.block(DockBlock.PLACE, 0, 2)));
         DockLayout home = DockLayout.of(Arrays.asList(first, second));
-        assertEquals(Collections.singletonList(DockBlock.MARKS), blocks(StatusRow.topItems(home)));
+        assertEquals(Collections.singletonList(DockBlock.MARKS), blocks(StatusRow.topItems(home, true)));
     }
 
     @Test
     public void withoutAStatusRowTheTopBarDrawsTheShippedOne() {
         DockLayout noStatus = DockLayoutDefaults.home(false, false, false);
         assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
-            blocks(StatusRow.topItems(noStatus)));
+            blocks(StatusRow.topItems(noStatus, false)));
         assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
-            blocks(StatusRow.topItems(null)));
-        assertEquals(Collections.<DockBlock>emptyList(), StatusRow.topAddable(null));
+            blocks(StatusRow.topItems(null, false)));
+        assertEquals(Collections.<DockBlock>emptyList(), StatusRow.topAddable(null, false));
+    }
+
+    /** A saved layout whose user removed the status blocks stays empty, and all three are offered to Add. */
+    @Test
+    public void aSavedLayoutWithoutStatusDrawsNoneAndOffersAllThree() {
+        DockLayout saved = DockLayoutDefaults.home(false, false, false);
+        assertEquals(Collections.<DockBlock>emptyList(), blocks(StatusRow.topItems(saved, true)));
+        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
+            StatusRow.topAddable(saved, true));
+        // A stock layout is not the user's answer: the shipped row stands and nothing is left to add.
+        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
+            blocks(StatusRow.topItems(saved, false)));
+        assertEquals(Collections.<DockBlock>emptyList(), StatusRow.topAddable(saved, false));
+    }
+
+    @Test
+    public void aWorkspaceKindOffersItsChipUnderEveryPlace() {
+        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
+            for (String place : new String[] {"dock", "top", "hidden"}) {
+                assertTrue(kind + " " + place, StatusRow.offered(kind, DockBlock.PLACE, place));
+            }
+        }
+        assertFalse(StatusRow.offered(DockLayoutKind.HOME, DockBlock.PLACE, "top"));
+        assertTrue(StatusRow.offered(DockLayoutKind.HOME, DockBlock.PLACE, "dock"));
     }
 
     @Test
     public void theShippedRowFollowsTheLayoutsCells() {
         DockLayout wide = DockLayout.empty().withCells(12);
-        List<DockItem> items = StatusRow.topItems(wide);
+        List<DockItem> items = StatusRow.topItems(wide, false);
         assertEquals(12, StatusRow.topCells(wide));
         assertEquals(12, items.get(items.size() - 1).end());
     }

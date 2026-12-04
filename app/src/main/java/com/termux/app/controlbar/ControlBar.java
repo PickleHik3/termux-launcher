@@ -1300,6 +1300,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setDockPage(page);
     }
 
+    /** Whether the user holds a Home layout of their own (the store's); null reads as stock. */
+    @Nullable private java.util.function.BooleanSupplier mHomeStored;
+
+    /** The source of {@link #mHomeStored}: a stock Home layout lets the top bar draw the shipped row. */
+    public void setHomeStoredSource(@Nullable java.util.function.BooleanSupplier stored) {
+        mHomeStored = stored;
+        syncTopItems();
+    }
+
     /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
     private void syncTopItems() {
         if (mTopBar == null) return;
@@ -1309,7 +1318,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } catch (RuntimeException e) {
             // A layout that cannot be read leaves the shipped row.
         }
-        mTopBar.setItems(StatusRow.topItems(home), StatusRow.topCells(home));
+        boolean stored = mHomeStored != null && mHomeStored.getAsBoolean();
+        mTopBar.setItems(StatusRow.topItems(home, stored), StatusRow.topCells(home));
     }
 
     // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
@@ -1397,7 +1407,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockButtonRows rows = DockButtonRows.staged(dockLayout(kind), mStageTyping);
+        DockLayout staged = dockLayout(kind);
+        // The staged Home Dock draws the status row only while the Dock holds it, as the live one does.
+        if (staged != null) staged = StatusRow.forDock(kind, staged, mStatusPlace);
+        DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
@@ -1948,7 +1961,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
         mView.setTint(mTintSource.getAsInt());
-        if (mTopBar != null) mTopBar.setInks(mHost.ink(), mHost.accent());
+        if (mTopBar != null) {
+            mTopBar.setInks(mHost.ink(), mHost.accent());
+            mTopBar.redressGlass();
+        }
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -2307,6 +2323,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        // The top bar wears the dock's glass through the same service, one entry while it stands.
+        bar.setGlassSource(new TopStatusBarView.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return mHost.glass(radiusPx, anchor);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                mHost.keyboardHandle().letGlassGo(anchor);
+            }
+        });
         syncTopItems();
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
