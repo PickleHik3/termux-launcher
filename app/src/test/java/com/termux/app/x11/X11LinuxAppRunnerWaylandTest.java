@@ -121,4 +121,21 @@ public class X11LinuxAppRunnerWaylandTest {
         assertTrue(login, login.contains("--ozone-platform=x11"));
         assertFalse(login, login.contains("--ozone-platform=wayland"));
     }
+
+    @Test public void explicitRouteWinsOverExecEnvironment() {
+        com.termux.app.wayland.LinuxAppX11Route.Route on = com.termux.app.wayland.LinuxAppX11Route.Route.X11;
+        com.termux.app.wayland.LinuxAppX11Route.Route off = com.termux.app.wayland.LinuxAppX11Route.Route.WAYLAND;
+        String exec = "env GDK_BACKEND=x11 FOO=1 -u QT_QPA_PLATFORM gedit %U";
+        assertEquals("env FOO=1 gedit %U",
+            com.termux.app.wayland.LinuxAppX11Route.forLaunch(exec, off));
+        assertEquals(exec, com.termux.app.wayland.LinuxAppX11Route.forLaunch(exec,
+            com.termux.app.wayland.LinuxAppX11Route.Route.NATIVE_OR_AUTO));
+        assertEquals("env FOO=1 gedit",
+            com.termux.app.wayland.LinuxAppX11Route.forLaunch("env GDK_BACKEND=wayland FOO=1 gedit", on));
+        assertEquals("/usr/bin/env -S \" FOO=1 chromium --ozone-platform=wayland\"",
+            com.termux.app.wayland.LinuxAppX11Route.forLaunch("/usr/bin/env -S \"GDK_BACKEND=x11 FOO=1 chromium\"", off));
+        // Words after the program are the program's own arguments.
+        assertEquals(" gedit GDK_BACKEND=x11",
+            com.termux.app.wayland.LinuxAppX11Route.forLaunch("GDK_BACKEND=x11 gedit GDK_BACKEND=x11", off));
+    }
 }

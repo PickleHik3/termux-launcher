@@ -139,6 +139,39 @@ public final class LinuxAppX11Route {
         return out.toString();
     }
 
+    /**
+     * {@code exec} for a launch on {@code route} in which the route's variables survive: for X11
+     * or Wayland, each assignment of a variable the route sets ({@link #clientLines}) written
+     * before the program (as a shell prefix, in an {@code env} wrapper or inside {@code env -S}),
+     * and each {@code env -u} of one, is removed; unrelated assignments stay. Automatic comes
+     * back unchanged: the entry's own word stands.
+     */
+    @NonNull
+    public static String withRouteEnv(@NonNull String exec, @NonNull Route route) {
+        if (route == Route.NATIVE_OR_AUTO) return exec;
+        List<String> names = new ArrayList<>();
+        for (String line : clientLines(route, "/s", 0, null)) {
+            names.add(line.substring(0, line.indexOf('=')));
+        }
+        List<int[]> cuts = new ArrayList<>();
+        scan(exec, 0, exec.length(), names, cuts);
+        if (cuts.isEmpty()) return exec;
+        StringBuilder out = new StringBuilder(exec.length());
+        int at = 0;
+        for (int[] cut : cuts) {
+            out.append(exec, at, cut[0]);
+            at = cut[1];
+        }
+        out.append(exec, at, exec.length());
+        return out.toString();
+    }
+
+    /** {@link #withRouteEnv} then {@link #withOzoneFlag}: the command a launch on {@code route} runs. */
+    @NonNull
+    public static String forLaunch(@NonNull String exec, @NonNull Route route) {
+        return withOzoneFlag(withRouteEnv(exec, route), route);
+    }
+
     /** Whether the word is an ozone platform switch, quoted or not (the shell drops the quotes). */
     private static boolean isOzoneSwitch(@NonNull String word) {
         String bare = word.replace("\"", "").replace("'", "");
@@ -173,15 +206,21 @@ public final class LinuxAppX11Route {
      */
     @Nullable
     private static int[] programSpan(@NonNull String exec) {
-        return scan(exec, 0, exec.length());
+        return scan(exec, 0, exec.length(), null, null);
     }
 
-    /** The span of the program word in {@code exec[from, to)}: see {@link #programSpan}. */
+    /**
+     * The span of the program word in {@code exec[from, to)}: see {@link #programSpan}. With
+     * {@code names}, each word before it that sets or unsets one of them goes to {@code cuts} as
+     * {start, end}, the whitespace before the word included.
+     */
     @Nullable
-    private static int[] scan(@NonNull String exec, int from, int to) {
+    private static int[] scan(@NonNull String exec, int from, int to, @Nullable List<String> names,
+                              @Nullable List<int[]> cuts) {
         int i = from;
         boolean afterEnv = false;
         while (i < to) {
+            int gap = i;
             while (i < to && Character.isWhitespace(exec.charAt(i))) i++;
             if (i >= to) return null;
             int end = wordEnd(exec, i, to);
@@ -218,18 +257,27 @@ public final class LinuxAppX11Route {
                         a++;
                         b--;
                     }
-                    int[] inner = scan(exec, a, b);
+                    int[] inner = scan(exec, a, b, names, cuts);
                     if (inner != null) return inner;
                     continue;
                 }
                 // env's options that take a value in the next word.
                 if (word.equals("-u") || word.equals("-C") || word.equals("--unset")
                     || word.equals("--chdir")) {
-                    i = wordEnd(exec, skipSpace(exec, i, to), to);
+                    int s = skipSpace(exec, i, to);
+                    i = wordEnd(exec, s, to);
+                    if (cuts != null && (word.equals("-u") || word.equals("--unset"))
+                        && names.contains(exec.substring(s, i))) {
+                        cuts.add(new int[] {gap, i});
+                    }
                 }
                 continue;
             }
-            if (word.indexOf('=') > 0 && !word.startsWith("\"") && !word.startsWith("'")) continue;
+            int eq = word.indexOf('=');
+            if (eq > 0 && !word.startsWith("\"") && !word.startsWith("'")) {
+                if (cuts != null && names.contains(word.substring(0, eq))) cuts.add(new int[] {gap, end});
+                continue;
+            }
             return span;
         }
         return null;
