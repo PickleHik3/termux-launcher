@@ -77,11 +77,6 @@ public final class DepthRow {
         return new DepthRow(on, enabled, Line.NONE, 0, LayeredMaking.Step.STARTING, null, 0L);
     }
 
-    /** Running, asking or failed: the switch may not be turned until it ends or is stopped. */
-    public boolean busy() {
-        return line == Line.STEP;
-    }
-
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof DepthRow)) return false;
