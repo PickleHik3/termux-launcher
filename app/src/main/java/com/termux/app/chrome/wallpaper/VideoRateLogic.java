@@ -28,6 +28,12 @@ public final class VideoRateLogic {
         return false;
     }
 
+    /** The clip state the Video tab may describe: null (no note, every rate open) when no video is in use. */
+    @Nullable
+    public static <T> T clipInUse(boolean videoInUse, @Nullable T state) {
+        return videoInUse ? state : null;
+    }
+
     /** The N of "Clip is N fps". */
     public static int clipFps(float fps) {
         return Math.round(fps);

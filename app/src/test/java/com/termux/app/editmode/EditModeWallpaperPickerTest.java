@@ -23,7 +23,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowSystemClock;
 
+import java.time.Duration;
 import java.util.function.Consumer;
 
 /** The Terl wallpaper picker over edit mode's Wallpaper card (#8): Done and Back land on the card. */
@@ -34,6 +36,9 @@ public class EditModeWallpaperPickerTest {
     private FrameLayout layer;
     private FakePage page;
     private int closed;
+    /** Builds asked for; with {@link #silent} the host never answers. */
+    private int builds;
+    private boolean silent;
     private EditModeWallpaperPicker picker;
 
     @Before
@@ -47,8 +52,9 @@ public class EditModeWallpaperPickerTest {
 
             @Override public void build(@NonNull AppearanceSurfaceController.Navigator navigator,
                                         @NonNull Consumer<AppearanceSurfaceController.OverviewPage> ready) {
+                builds++;
                 page.navigator = navigator;
-                ready.accept(page);
+                if (!silent) ready.accept(page);
             }
 
             @Override public void onClosed() {
@@ -64,6 +70,51 @@ public class EditModeWallpaperPickerTest {
         assertTrue(picker.isShown());
         assertSame(page.root(), layer.getChildAt(layer.getChildCount() - 1));
         assertEquals(1, page.shown);
+    }
+
+    @Test
+    public void aLoadThatNeverAnswersDoesNotWedgeTheNextShow() {
+        silent = true;
+        picker.show();
+        assertTrue(picker.isShown());
+        picker.show();
+        assertEquals("within the backstop the first load is still coming", 1, builds);
+
+        ShadowSystemClock.advanceBy(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        silent = false;
+        picker.show();
+
+        assertEquals(2, builds);
+        assertSame(page.root(), layer.getChildAt(layer.getChildCount() - 1));
+        assertEquals(0, closed);
+    }
+
+    @Test
+    public void aPageThatNeverFadedInIsReplacedByTheNextShow() {
+        page.neverReady = true;
+        picker.show();
+        assertEquals(1, page.shown);
+        ShadowSystemClock.advanceBy(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        picker.show();
+        assertEquals(2, page.shown);
+        assertEquals(1, page.released);
+        assertEquals(1, layer.getChildCount());
+    }
+
+    @Test
+    public void everyClosePathLeavesThePickerReopenable() {
+        for (int path = 0; path < 4; path++) {
+            picker.show();
+            assertTrue(picker.isShown());
+            if (path == 0) picker.onBack();
+            else if (path == 1) picker.close();
+            else if (path == 2) page.navigator.done();
+            else picker.release();
+            assertFalse("path " + path, picker.isShown());
+        }
+        picker.show();
+        assertTrue(picker.isShown());
+        assertEquals(5, page.shown);
     }
 
     @Test
@@ -169,6 +220,7 @@ public class EditModeWallpaperPickerTest {
         boolean consumesBack;
         boolean pending;
         boolean awaiting;
+        boolean neverReady;
         int shown;
         int released;
         int commits;
@@ -182,6 +234,7 @@ public class EditModeWallpaperPickerTest {
         @NonNull @Override public View root() { return root; }
         @NonNull @Override public CharSequence title() { return "Wallpaper"; }
         @Override public void onShown() { shown++; }
+        @Override public void whenReady(@NonNull Runnable ready) { if (!neverReady) ready.run(); }
         @Override public void onHidden() { }
         @Override public void release() { released++; }
         @Override public boolean consumeBack() { return consumesBack; }

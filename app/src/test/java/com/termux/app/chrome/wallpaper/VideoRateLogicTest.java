@@ -67,4 +67,11 @@ public class VideoRateLogicTest {
         assertEquals("850 KB", VideoRateLogic.formatSize(850_000));
         assertEquals("12 MB", VideoRateLogic.formatSize(12_400_000));
     }
+
+    @Test
+    public void aClipLeftOnDiskIsNotDescribedWhenNoVideoIsInUse() {
+        assertNull(VideoRateLogic.clipInUse(false, "state"));
+        assertEquals("state", VideoRateLogic.clipInUse(true, "state"));
+        assertNull(VideoRateLogic.clipInUse(true, null));
+    }
 }
