@@ -122,12 +122,13 @@ pub fn opening_after(step: Lifecycle) -> bool {
     matches!(step, Lifecycle::Created | Lifecycle::FirstConfigure)
 }
 
-/// How many toplevels are in use: announced to the launcher, or opening (`(announced, opening)`
-/// per toplevel). An idle stop reads it so the host is not stopped under a client that has a
-/// window open or has connected and not drawn its first frame. Both are in one number so that a
-/// window being announced is never counted as neither.
-pub fn live_count(toplevels: impl Iterator<Item = (bool, bool)>) -> usize {
-    toplevels.filter(|(announced, opening)| *announced || *opening).count()
+/// Whether the host may stop for being idle, from `(announced, opening)` per toplevel: not while
+/// one is announced to the launcher, and not while one is opening, so a client that has connected
+/// and not drawn its first frame keeps its host. `announced_only` drops the second part: the
+/// launcher asks so once it has waited long enough for a window that never drew, and a window
+/// that did draw in the meantime still holds the host.
+pub fn idle_stop_allowed(mut toplevels: impl Iterator<Item = (bool, bool)>, announced_only: bool) -> bool {
+    !toplevels.any(|(announced, opening)| announced || (opening && !announced_only))
 }
 
 #[cfg(test)]
@@ -297,28 +298,38 @@ mod tests {
     }
 
     #[test]
-    fn live_counts_announced_and_opening_toplevels() {
-        assert_eq!(live_count([].into_iter()), 0);
-        assert_eq!(live_count([(false, true), (true, false), (false, false)].into_iter()), 2);
-        assert_eq!(live_count([(false, false), (false, false)].into_iter()), 0);
+    fn idle_stop_waits_for_announced_and_opening_toplevels() {
+        assert!(idle_stop_allowed([].into_iter(), false));
+        assert!(idle_stop_allowed([(false, false), (false, false)].into_iter(), false));
+        assert!(!idle_stop_allowed([(false, true), (false, false)].into_iter(), false));
+        assert!(!idle_stop_allowed([(true, false)].into_iter(), false));
     }
 
-    /// The host flips both flags of a toplevel before it publishes, so the count holds across
-    /// the first frame: an idle check that runs as a window is announced never reads 0.
+    /// A toplevel is announced or opening at every step of its first frame, so a decision taken
+    /// between two steps never finds the host idle.
     #[test]
-    fn first_frame_keeps_the_toplevel_live() {
-        let opening = (false, opening_after(Lifecycle::Created));
-        let announced = (true, opening_after(Lifecycle::Announced));
-        assert_eq!(live_count([opening].into_iter()), 1);
-        assert_eq!(live_count([announced].into_iter()), 1);
+    fn toplevel_created_before_stop_decision_refuses_it() {
+        for step in [Lifecycle::Created, Lifecycle::FirstConfigure] {
+            assert!(!idle_stop_allowed([(false, opening_after(step))].into_iter(), false));
+        }
+        assert!(!idle_stop_allowed([(true, opening_after(Lifecycle::Announced))].into_iter(), false));
     }
 
     #[test]
     fn remapping_xdg_toplevel_counts_as_opening() {
-        let live = |announced: bool, step: Lifecycle| live_count([(announced, opening_after(step))].into_iter());
-        assert_eq!(live(false, Lifecycle::Withdrawn), 0);
-        assert_eq!(live(false, Lifecycle::FirstConfigure), 1);
-        assert_eq!(live(true, Lifecycle::Announced), 1);
-        assert_eq!(live(false, Lifecycle::Withdrawn), 0);
+        let allowed = |announced: bool, step: Lifecycle| idle_stop_allowed([(announced, opening_after(step))].into_iter(), false);
+        assert!(allowed(false, Lifecycle::Withdrawn));
+        assert!(!allowed(false, Lifecycle::FirstConfigure));
+        assert!(!allowed(true, Lifecycle::Announced));
+        assert!(allowed(false, Lifecycle::Withdrawn));
+    }
+
+    /// Past the launcher's wait only a window that never drew is given up: one that drew its
+    /// first frame just before still holds the host.
+    #[test]
+    fn first_frame_at_retry_limit_keeps_host_running() {
+        assert!(idle_stop_allowed([(false, true)].into_iter(), true));
+        assert!(!idle_stop_allowed([(true, false)].into_iter(), true));
+        assert!(!idle_stop_allowed([(false, true), (true, false)].into_iter(), true));
     }
 }

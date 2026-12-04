@@ -558,17 +558,23 @@ public final class WaylandAppRunner {
         main.removeCallbacks(idleStop);
         main.removeCallbacks(startTimeout);
         main.postDelayed(startTimeout, START_TIMEOUT_MS);
-        if (service != null && running) {
-            dispatchPending();
+        if (service == null) {
+            // The state replay after the bind brings the host up.
+            if (!bound) connect();
             return;
         }
-        if (service != null && stateKnown && !startAsked) {
-            // Connected to a stopped host: the state replay has come and gone.
-            startHost();
-            return;
+        switch (launchRoute(running, idleStopAsked, stateKnown, startAsked)) {
+            case DISPATCH:
+                dispatchPending();
+                break;
+            case START:
+                // Connected to a stopped host: the state replay has come and gone.
+                startHost();
+                break;
+            case HOLD:
+            case WAIT:
+                break;
         }
-        // Otherwise the replay, or the start already asked for, brings the host up.
-        if (!bound) connect();
     }
 
     private void connect() {
@@ -586,6 +592,7 @@ public final class WaylandAppRunner {
     }
 
     private void disconnect() {
+        idleStopAsked = false;
         if (binder != null) {
             try {
                 binder.unlinkToDeath(death, 0);
@@ -751,6 +758,7 @@ public final class WaylandAppRunner {
             case ILinuxWindows.STATE_STOPPED:
             case ILinuxWindows.STATE_DIED:
                 running = false;
+                idleStopAsked = false;
                 windows = 0;
                 matcher.clear();
                 waylandDesktops.clear();
@@ -912,60 +920,92 @@ public final class WaylandAppRunner {
     }
 
     /**
-     * How many times in a row the host may refuse an idle stop before it is stopped anyway: a
-     * program that created a window and never draws it holds the host for this many more
-     * periods of IDLE_STOP_MS, not for good, and the timer ends there.
+     * How many times in a row the host may refuse an idle stop before a window that is not drawn
+     * yet stops counting: a program that created a window and never draws it holds the host for
+     * this many more periods of IDLE_STOP_MS, not for good, and the timer ends there.
      */
     @VisibleForTesting static final int IDLE_REFUSALS_MAX = 4;
 
-    /** What the idle timer does when it fires. */
+    /** What the idle timer does when it fires. The host decides either stop it is asked for. */
     @VisibleForTesting
     enum IdleAction {
         /** A window is open or one of the launcher's own launches waits: nothing. */
         NONE,
         /** Ask the host to stop unless a client has a window open or opening. */
         ASK,
-        /** Stop the host: it refused IDLE_REFUSALS_MAX times with no window to show for it. */
-        STOP
+        /**
+         * Ask the host to stop unless a window is open: it refused IDLE_REFUSALS_MAX times for
+         * one that never drew. A window that drew in the meantime, which the launcher may not
+         * have heard of yet, still holds it.
+         */
+        ASK_OPEN_ONLY
     }
 
     /**
      * {@code windows} is the launcher's count of announced windows, {@code refusals} how often
-     * the host refused in a row since that count last reached 0. The host has the last word on
-     * ASK: it knows of a window before the launcher does.
+     * the host refused in a row since that count last reached 0.
      */
     @VisibleForTesting
     static IdleAction idleAction(boolean running, int windows, boolean pendingLaunches, int refusals) {
         if (!running || windows > 0 || pendingLaunches) return IdleAction.NONE;
-        return refusals >= IDLE_REFUSALS_MAX ? IdleAction.STOP : IdleAction.ASK;
+        return refusals >= IDLE_REFUSALS_MAX ? IdleAction.ASK_OPEN_ONLY : IdleAction.ASK;
+    }
+
+    /** Where a launch asked for on a bound host goes. */
+    @VisibleForTesting
+    enum LaunchRoute {
+        /** The host runs: start the app now. */
+        DISPATCH,
+        /**
+         * An idle stop is with the host and not answered: the launch waits. Refused, it starts;
+         * stopped, the host is started again for it ({@link #onHostStopped}).
+         */
+        HOLD,
+        /** The host is stopped: start it. */
+        START,
+        /** A start or the state replay is on its way and brings the launch along. */
+        WAIT
+    }
+
+    @VisibleForTesting
+    static LaunchRoute launchRoute(boolean running, boolean idleStopAsked, boolean stateKnown, boolean startAsked) {
+        if (running) return idleStopAsked ? LaunchRoute.HOLD : LaunchRoute.DISPATCH;
+        return stateKnown && !startAsked ? LaunchRoute.START : LaunchRoute.WAIT;
     }
 
     /** Refusals in a row; see {@link #idleAction}. */
     private int idleRefusals;
 
+    /** An idle stop was sent and neither a refusal nor the host's stop came back yet. */
+    private boolean idleStopAsked;
+
     private void stopIfIdle() {
-        if (service == null) return;
-        switch (idleAction(running, windows, !pending.isEmpty(), idleRefusals)) {
-            case NONE:
-                return;
-            case STOP:
-                Log.i(LOG_TAG, "a Linux window never opened; stopping the host");
-                stopService();
-                return;
-            case ASK:
-                Log.i(LOG_TAG, "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host if no window is opening");
-                try {
-                    service.stopIfIdle();
-                } catch (RemoteException ignored) {
-                }
+        if (service == null || idleStopAsked) return;
+        IdleAction action = idleAction(running, windows, !pending.isEmpty(), idleRefusals);
+        if (action == IdleAction.NONE) return;
+        boolean openOnly = action == IdleAction.ASK_OPEN_ONLY;
+        Log.i(LOG_TAG, openOnly
+            ? "a Linux window never opened; stopping the host unless one is open"
+            : "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host if no window is opening");
+        try {
+            service.stopIfIdle(openOnly);
+            idleStopAsked = true;
+        } catch (RemoteException ignored) {
         }
     }
 
     /** The host kept running: a window is opening, or one was announced on the way here. */
     private void idleStopRefused() {
+        if (!idleStopAsked) return;
+        idleStopAsked = false;
         idleRefusals++;
-        Log.i(LOG_TAG, "a Linux window is still opening; not stopping the host (" + idleRefusals + ")");
-        if (windows == 0 && pending.isEmpty()) armIdleTimer();
+        Log.i(LOG_TAG, "a Linux window is open or opening; not stopping the host (" + idleRefusals + ")");
+        if (!pending.isEmpty()) {
+            // A launch asked for while the stop was with the host.
+            dispatchPending();
+        } else if (windows == 0) {
+            armIdleTimer();
+        }
     }
 
     private void stopService() {
