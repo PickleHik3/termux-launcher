@@ -244,12 +244,13 @@ public class WidgetEditModeThingsTest {
 
     @NonNull
     private static TextView title(@NonNull View head) {
-        return (TextView) ((ViewGroup) head).getChildAt(0);
+        return (TextView) ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(0);
     }
 
     @NonNull
     private static View bin(@NonNull View head) {
-        return ((ViewGroup) head).getChildAt(2);
+        // The card is the head (name, replace, gear, bin) over its option rows.
+        return ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(3);
     }
 
     /** Another domain of the journal (the looks), carried over a rebuild under the same tokens. */
