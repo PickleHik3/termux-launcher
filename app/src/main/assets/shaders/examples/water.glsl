@@ -4,7 +4,7 @@
 // at 9da9b00f678d57ce9989838ac513ffa88a11b038 (Apache-2.0, Copyright 2026 Ranbir Singh).
 // Licensed under the Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0;
 // see THIRD_PARTY_NOTICES.md. Changes: Shadertoy uniforms, fixed settings, mesh gradient as the
-// image, derivatives from fwidth.
+// image, no grey frame where the bend leaves the picture.
 
 vec3 meshImage(vec2 uv, float t) {
     uv = 0.5 + (uv - 0.5) * vec2(iResolution.x / iResolution.y, 1.0) / max(iResolution.x / iResolution.y, 1.0);
@@ -70,15 +70,8 @@ float causticNoise(vec2 uv, float t, float scale) {
     return N.x + N.y + 1.0;
 }
 
-float uvFrame(vec2 uv, vec2 aa) {
-    vec2 a = 2.0 * aa;
-    return smoothstep(0.0, a.x, uv.x) * (1.0 - smoothstep(1.0 - a.x, 1.0, uv.x))
-        * smoothstep(0.0, a.y, uv.y) * (1.0 - smoothstep(1.0 - a.y, 1.0, uv.y));
-}
-
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 imageUV = vec2(fragCoord.x / iResolution.x, 1.0 - fragCoord.y / iResolution.y);
-    vec2 aa = fwidth(imageUV);
     float t = iTime * 0.5;
     vec2 patternUV = (imageUV - 0.5) * vec2(iResolution.x / iResolution.y, 1.0) / 0.1;
 
@@ -90,10 +83,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
     float bend = 0.1 * waves * wavesNoise;
     vec2 uv = imageUV + vec2(bend, -bend) + 0.1 * 0.02 * caustic;
-    float frame = uvFrame(uv, aa);
 
-    vec3 image = meshImage(uv, 0.25 * iTime + 20.75);
-    vec3 color = mix(vec3(0.565), image, frame);
+    // The picture is drawn, not sampled, so it reaches past its edges: no frame round the bend.
+    vec3 color = meshImage(uv, 0.25 * iTime + 20.75);
     caustic = max(-0.2, caustic);
     color = mix(color, vec3(1.0), 0.05 * 0.07 * caustic);
     color += 0.025 * 0.07 * caustic * (0.5 + 0.5 * wavesNoise);

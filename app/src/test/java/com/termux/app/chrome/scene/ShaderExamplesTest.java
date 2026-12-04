@@ -55,6 +55,14 @@ public class ShaderExamplesTest {
         }
     }
 
+    /** Water bends a drawn picture: a frame colour where the bend leaves it showed as grey patches at the screen's edges. */
+    @Test
+    public void waterDrawsItsPictureToTheEdgesWithNoFrame() throws Exception {
+        String src = read("water.glsl");
+        assertFalse(src.contains("uvFrame"));
+        assertFalse(src.contains("vec3(0.565)"));
+    }
+
     @Test
     public void parseIndexSkipsUnsafeEntriesAndBadJson() {
         assertEquals(0, ShaderExamples.parseIndex(null).size());
