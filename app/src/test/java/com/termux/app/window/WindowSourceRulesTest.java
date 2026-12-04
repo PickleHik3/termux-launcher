@@ -107,12 +107,10 @@ public class WindowSourceRulesTest {
 
     /** Longer cycles that no pair explains. */
     static final List<String> LONGER_CYCLES = Arrays.asList(
-        // the layout adapter reads the wall strip's height range from the dock; the terminal
-        // reads launcher.properties from settings. The check names the first cycle it finds: the
-        // Dock layouts' adapter (settings) reads the store in controlbar/dock, and the control bar
-        // reaches the assistant, so it is this one now and terminal -> settings -> dock -> terminal
-        // still stands behind it; cut either way and the entry goes
-        "assistant -> fragments -> editmode -> launcher -> privileged -> terminal -> settings -> controlbar -> assistant"
+        // the terminal reads launcher.properties from settings; the Dock layouts' adapter
+        // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
+        // and the entry goes
+        "terminal -> settings -> controlbar -> dock -> terminal"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
