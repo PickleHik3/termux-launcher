@@ -172,6 +172,8 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.LINUX_OPACITY.id, Fate.FRESH);
         // What the keyboard does to the windows (#487) is Terl's own behaviour, as the AI page is.
         m.put(SettingDeclarations.WINDOWS_KEYBOARD.id, Fate.CARRY);
+        // Where the Workspaces stand against Home is Terl's own behaviour.
+        m.put(SettingDeclarations.WORKSPACES_PLACE.id, Fate.FRESH);
         m.put(SettingDeclarations.KEYBOARD_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYS_LEADER.id, Fate.CARRY);
         m.put(LeaderChordSettingAdapter.ID, Fate.CARRY);
