@@ -95,6 +95,24 @@ public final class DockLayoutDefaults {
         return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status);
     }
 
+    /**
+     * {@code home} with the shipped status row put back as its first row, the shipped position;
+     * the same layout when it already holds a status block or the rows are at their limit. Used
+     * once for layouts saved before the status row lived in Home's layout under every place.
+     */
+    @NonNull
+    public static DockLayout withStatusRow(@NonNull DockLayout home) {
+        for (DockRow row : home.rows()) {
+            for (List<DockItem> page : row.pages()) {
+                for (DockItem item : page) if (item.isBlock() && item.block().isStatus()) return home;
+            }
+        }
+        List<DockRow> rows = new ArrayList<>(home.rows().size() + 1);
+        rows.add(statusRow(home.cells()));
+        rows.addAll(home.rows());
+        return home.withRows(rows);
+    }
+
     private static void addTrailing(@NonNull List<DockItem> items, int first, int pill) {
         items.add(tool(ControlBarTool.NAVIGATION, first, pill));
         items.add(tool(ControlBarTool.SEARCH, first + 1, pill));

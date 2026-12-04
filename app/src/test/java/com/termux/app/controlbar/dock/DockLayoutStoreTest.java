@@ -4,11 +4,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import com.termux.app.controlbar.StatusPlacement;
+import com.termux.app.controlbar.StatusRow;
+
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +49,72 @@ public class DockLayoutStoreTest {
         return layout.withRows(rows);
     }
 
+    /** The Home layout a Dock edit saved before the format line: status Top, so no status blocks. */
+    private DockLayoutStore storeOverLegacyHome(DockLayout home) {
+        DockLayouts layouts = DockLayoutDefaults.shipped(false, false, false)
+            .with(DockLayoutKind.HOME, home);
+        Map<String, String> lines = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : DockLayoutText.format(layouts, DockNames.INSTANCE).entrySet()) {
+            if (entry.getKey().startsWith("bar.home") || entry.getKey().startsWith("bar.button.")) {
+                lines.put(entry.getKey(), entry.getValue());
+            }
+        }
+        file.clear();
+        file.putAll(lines);
+        return store();
+    }
+
+    private static boolean holdsStatus(DockLayout home) {
+        for (DockRow row : home.rows()) {
+            for (DockItem item : row.itemsOf(0)) if (item.isBlock() && item.block().isStatus()) return true;
+        }
+        return false;
+    }
+
+    @Test
+    public void legacyHomeEditUnderTopKeepsStatusRow() {
+        DockLayout edited = withSecondRow(DockLayoutDefaults.home(false, false, false));
+        DockLayoutStore store = storeOverLegacyHome(edited);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        // The three status items come back as the first row, at their shipped cells.
+        assertEquals(DockLayoutDefaults.statusRow(home.cells()), home.rows().get(0));
+        assertEquals(StatusRow.topItems(home), home.rows().get(0).itemsOf(0));
+        assertEquals(3, StatusRow.topItems(home).size());
+        // Every row and button the user had stays, in order.
+        assertEquals(edited.rows(), home.rows().subList(1, home.rows().size()));
+        // Switching to the Dock shows them: the Dock holds the row, nothing is stripped.
+        assertSame(home, StatusRow.forDock(DockLayoutKind.HOME, home, StatusPlacement.DOCK));
+        assertEquals(DockLayoutDefaults.statusRow(home.cells()),
+            StatusRow.forDock(DockLayoutKind.HOME, home, StatusPlacement.DOCK).rows().get(0));
+        // The step is done once: the file carries the format and a new store changes nothing.
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        int before = writes;
+        assertEquals(home, new DockLayoutStore(storage,
+            () -> DockLayoutDefaults.shipped(false, false, false), Runnable::run)
+            .current().of(DockLayoutKind.HOME));
+        assertEquals(before, writes);
+    }
+
+    @Test
+    public void aNewFormatEmptyStatusRowStaysEmpty() {
+        DockLayoutStore store = store();
+        DockLayout apps = DockLayoutDefaults.home(false, false, false);
+        assertNull(store.update(store.current().with(DockLayoutKind.HOME, withSecondRow(apps))));
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        DockLayoutStore again = new DockLayoutStore(storage,
+            () -> DockLayoutDefaults.shipped(true, false, false), Runnable::run);
+        assertFalse(holdsStatus(again.current().of(DockLayoutKind.HOME)));
+        assertEquals(Collections.<DockItem>emptyList(), StatusRow.topItems(again.current().of(DockLayoutKind.HOME)));
+    }
+
+    @Test
+    public void nothingStoredWritesNoFormatLine() {
+        DockLayoutStore store = store();
+        assertNull(store.update(store.current()));
+        assertTrue(file.isEmpty());
+        assertFalse(store.stored());
+    }
+
     @Test
     public void nothingStoredReadsShippedAndIsNotStored() {
         DockLayoutStore store = store();
@@ -67,7 +138,7 @@ public class DockLayoutStoreTest {
         // Linux apps follows the stored Terminal.
         assertTrue(store.current().isLinked());
         assertEquals(2, store.current().of(DockLayoutKind.LINUX_APPS).rows().size());
-        for (String id : file.keySet()) assertTrue(id, id.startsWith("bar.terminal."));
+        for (String id : file.keySet()) if (!id.equals(DockLayoutStore.FORMAT_KEY)) assertTrue(id, id.startsWith("bar.terminal."));
 
         // Home keeps deriving from the settings until it is stored itself.
         statusInDock = false;

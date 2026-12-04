@@ -122,6 +122,14 @@ public final class DockLayoutStore {
         }
     };
 
+    /**
+     * The line written with every save from this format on. Layouts saved before it never held the
+     * status row when the status place was Top or Hidden; {@link #migrate} gives those the row back
+     * once, and what is saved after is trusted as it is (an empty row stays empty).
+     */
+    static final String FORMAT_KEY = "format";
+    static final String FORMAT = "2";
+
     private static final WeakHashMap<SharedPreferences, DockLayoutStore> SHARED = new WeakHashMap<>();
 
     @NonNull private final Storage mStorage;
@@ -144,13 +152,41 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             lines = new LinkedHashMap<>();
         }
+        boolean marked = lines.remove(FORMAT_KEY) != null;
         mLines = lines;
         mCurrent = DockLayoutDefaults.shipped(true, false, false);
         rebuild();
+        if (!marked && !lines.isEmpty()) migrate();
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
             warn("the settings the shipped layouts follow cannot be watched: " + e);
+        }
+    }
+
+    /**
+     * The one-time step for lines saved before {@link #FORMAT_KEY}: a stored Home layout with no
+     * status block gets the shipped status row back as a new first row (every custom button and
+     * row stays); unchanged when the rows are at their limit. The lines are then saved marked.
+     * A failure leaves the lines as they were, to be tried at the next start.
+     */
+    private void migrate() {
+        try {
+            DockLayouts layouts = mCurrent;
+            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)) {
+                DockLayout home = layouts.of(DockLayoutKind.HOME);
+                DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
+                DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
+                if (fixed != home && !DockLimits.check(next).isProblem()) {
+                    store(next);
+                    return;
+                }
+            }
+            Map<String, String> marked = new LinkedHashMap<>(mLines);
+            marked.put(FORMAT_KEY, FORMAT);
+            mStorage.write(marked);
+        } catch (RuntimeException e) {
+            warn("the saved layouts could not be brought forward: " + e);
         }
     }
 
@@ -328,7 +364,9 @@ public final class DockLayoutStore {
             return problems.isEmpty() ? "The layouts cannot be stored." : problems.get(0).message();
         }
         try {
-            mStorage.write(next);
+            Map<String, String> marked = new LinkedHashMap<>(next);
+            if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
+            mStorage.write(marked);
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";
