@@ -39,11 +39,18 @@ public class EditPlacesTest {
 
     @Test
     public void homeSideChipsBringHomeBack() {
-        for (Card card : new Card[] {Card.WALLPAPER, Card.HOME, Card.BAR}) {
+        for (Card card : new Card[] {Card.WALLPAPER, Card.HOME}) {
             assertEquals(card.name(), EditPlaces.HOME, EditPlaces.target(card, 2, 2, 3, only(2), only(2)));
             assertEquals(card.name(), EditPlaces.STAY,
                 EditPlaces.target(card, EditPlaces.HOME, 2, 3, only(2), only(2)));
         }
+    }
+
+    @Test
+    public void dockDoorKeepsFrontWorkspace() {
+        // The Dock of the page in front is the one edited: a Workspace's door stays on it.
+        assertEquals(EditPlaces.STAY, EditPlaces.target(Card.BAR, 2, 2, 3, only(2), only(2)));
+        assertEquals(EditPlaces.STAY, EditPlaces.target(Card.BAR, EditPlaces.HOME, 2, 3, only(2), only(2)));
     }
 
     @Test

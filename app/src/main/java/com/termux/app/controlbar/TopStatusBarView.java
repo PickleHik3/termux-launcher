@@ -90,6 +90,8 @@ final class TopStatusBarView extends View {
     @NonNull private final Rect mReadingCell = new Rect();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     private float mStripLeft;
+    /** Where the Marks span ends: its marks are drawn inside it. */
+    private float mStripRight;
     @Nullable private ControlBarRows mRows;
     @Nullable private ReadingValue mValue;
     @Nullable private ReadingGlyphs mGlyphs;
@@ -213,7 +215,12 @@ final class TopStatusBarView extends View {
         String weather = glyphs.weather();
         boolean calmMoved = mReadingDrawer.calm()
             && mReadingDrawer.calmWidthPx(glyphs, mWeatherTextPx) != mCalmPlacedPx;
-        if (first || calmMoved || !weather.equals(mWeatherMeasured)) {
+        // Expressive fits its pill to the indicators it holds: one turned on or off places it again.
+        int shape = (glyphs.cpuOn() ? 1 : 0) | (glyphs.ramOn() ? 2 : 0) | (glyphs.batteryOn() ? 4 : 0)
+            | (glyphs.media() ? 8 : 0);
+        boolean shapeMoved = shape != mShapePlaced;
+        mShapePlaced = shape;
+        if (first || calmMoved || shapeMoved || !weather.equals(mWeatherMeasured)) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
             place();
@@ -222,6 +229,9 @@ final class TopStatusBarView extends View {
         }
         invalidate();
     }
+
+    /** Which indicators the glyphs held when the pill was last placed (bits: cpu, ram, battery, media). */
+    private int mShapePlaced = -1;
 
     /** The Calm line's width the pill was last placed for, px. */
     private float mCalmPlacedPx = -1f;
@@ -409,6 +419,7 @@ final class TopStatusBarView extends View {
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
+        mStripRight = pad;
         // Where the items placed so far end: the indicators' pill takes the room they leave in
         // front of its own span, as the one pill had the whole bar less the pages before.
         float used = -1f;
@@ -427,6 +438,7 @@ final class TopStatusBarView extends View {
                     int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
                     mStripLeft = span.from;
+                    mStripRight = span.to;
                     mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), span.length());
                     if (shown > 0) used = Math.max(used, span.from + mStrip.packedLength());
                     break;
@@ -601,9 +613,19 @@ final class TopStatusBarView extends View {
         }
         ControlBarRows rows = mRows;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
-        if (rows != null && rows.home && !mBadge.isEmpty()) mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        // Each item stays inside its span: a narrow chip's label or a mark's digits never paint
+        // over the next item.
+        if (rows != null && rows.home && !mBadge.isEmpty()) {
+            int saved = canvas.save();
+            canvas.clipRect(mBadge.left, 0f, mBadge.right, getHeight());
+            mPlace.drawBadge(canvas, rows, mPlaceBacking);
+            canvas.restoreToCount(saved);
+        }
         if (rows != null && mStrip.count() > 0) {
+            int saved = canvas.save();
+            canvas.clipRect(mStripLeft, 0f, mStripRight, getHeight());
             mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, 0f, getHeight(), now, true, 0f);
+            canvas.restoreToCount(saved);
             if (mThumb.movingAt(now)) postInvalidateOnAnimation();
         }
         if (!mReading.isEmpty()) {

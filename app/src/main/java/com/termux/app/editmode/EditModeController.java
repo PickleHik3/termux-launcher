@@ -177,13 +177,6 @@ public final class EditModeController {
         default View azLetters() {
             return null;
         }
-
-        /**
-         * Leaves edit mode and opens the Dock editor over the live Dock (the Dock card's pencil);
-         * the two never stand open together.
-         */
-        default void openDockEditor() {
-        }
     }
 
     /**
@@ -682,6 +675,11 @@ public final class EditModeController {
         } else if (card == Card.BAR) {
             // A bar that is out of sight comes up while its card is open.
             if (mHost instanceof BarHost) mRaisedBar = ((BarHost) mHost).raiseBar();
+            Thing dock = mThings.find(ThingIds.DOCK);
+            if (mDockSection != null && dock != null) {
+                mDockSectionShown = true;
+                mDockSection.shown(dock);
+            }
         } else if (card == Card.GLOBAL) {
             loadIconPacks();
         }
@@ -754,6 +752,10 @@ public final class EditModeController {
         }
         Card closing = mOpenCard;
         mOpenCard = null;
+        if (closing == Card.BAR && mDockSectionShown && mDockSection != null) {
+            mDockSectionShown = false;
+            mDockSection.hidden();
+        }
         if (mCard != null) setVisible(mCard, false);
         if (mGlobalCard != null) setVisible(mGlobalCard, false);
         if (mWallpaperCard != null) setVisible(mWallpaperCard, false);
@@ -807,6 +809,8 @@ public final class EditModeController {
         if (mJournal != null) mJournal.clear();
         mJournal = null;
         for (ThingCard card : mThingCardsBuilt.values()) card.released();
+        if (mDockSection != null) mDockSection.released();
+        mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
         mThingCardOpen = null;
@@ -2293,6 +2297,64 @@ public final class EditModeController {
         else mThingCards.put(idOrKind, card);
     }
 
+    /**
+     * The Dock card's grid section, made by the Dock's things: built into edit mode's own Dock card
+     * on the next visit, shown with it. Null goes back to the card's Dock editor row.
+     */
+    public void setDockSection(@Nullable ThingCard section) {
+        mDockSection = section;
+    }
+
+    @Nullable private ThingCard mDockSection;
+    private boolean mDockSectionShown;
+
+    /**
+     * Selects exactly {@code ids} (the newest last; ids no provider knows are left out), as a
+     * provider does when a step of its own moved what is selected; empty clears the selection.
+     */
+    public void selectThings(@NonNull java.util.List<String> ids) {
+        if (!isOpen()) return;
+        java.util.List<String> known = new java.util.ArrayList<>();
+        for (String id : ids) if (mThings.find(id) != null) known.add(id);
+        if (known.equals(mSelection.ids())) return;
+        if (known.isEmpty()) {
+            selectThing(null, false, false);
+            return;
+        }
+        mSelection.clear();
+        for (int i = 0; i < known.size() - 1; i++) mSelection.add(known.get(i));
+        selectThing(known.get(known.size() - 1), true, false);
+    }
+
+    /** A {@link EditSession.Keyed} choice as it stands (the Dock card's Form), or null where no card knows it. */
+    @Nullable
+    public String keyedChoice(@NonNull String key) {
+        EditSession.Keyed keyed = windowSettings();
+        Object value = keyed == null ? null : keyed.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    /** Changes a {@link EditSession.Keyed} choice as one step of the visit (Undo takes it back). */
+    public void setKeyedChoice(@NonNull String key, @NonNull String value) {
+        if (!isOpen() || mSession == null) return;
+        mSession.setKeyedChoice(key, value);
+        refresh();
+    }
+
+    /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null with no bar. */
+    @Nullable
+    public String barReadings() {
+        EditSession.Bar bar = barSettings();
+        return bar == null ? null : bar.readings();
+    }
+
+    /** Changes the readings status shows as one step of the visit (a Readings block's card). */
+    public void setBarReadings(@NonNull String shown) {
+        if (!isOpen() || mSession == null) return;
+        mSession.setBarReadings(shown);
+        refresh();
+    }
+
     /** The one Add sheet; null goes back to the host's Add. */
     public void setAddSheet(@Nullable AddSheet sheet) {
         mAddSheet = sheet;
@@ -2807,6 +2869,9 @@ public final class EditModeController {
         EditSession session = mSession;
         if (!isOpen() || session == null) return;
         if (mMeterHeld && !mKeepMeter && mMeterDrags == 0) hideMeter();
+        // A thing's card and the Dock section show values a step or Undo may have changed.
+        if (mThingCardOpen != null) mThingCardOpen.refresh();
+        if (mDockSectionShown && mDockSection != null) mDockSection.refresh();
         Context context = mHost.context();
         TerlLookStore looks = mHost.looks();
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
@@ -3229,20 +3294,13 @@ public final class EditModeController {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        // The Dock's buttons and rows are arranged in the Dock editor: a row whose end column
-        // holds the pencil that opens it, as Keyboard style does.
-        LinearLayout dock = new LinearLayout(context);
-        dock.setOrientation(LinearLayout.HORIZONTAL);
-        dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setMinimumHeight(dp(TOUCH_DP + 8));
-        dock.addView(text(context, R.string.dock_editor_door_label, 15,
-            com.google.android.material.R.attr.colorOnSurface),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        dock.addView(endColumn(context, glyphButton(context, R.drawable.ic_ms_edit,
-            R.string.dock_editor_door_label, view -> {
-                if (mHost instanceof BarHost) ((BarHost) mHost).openDockEditor();
-            })));
-        card.addView(dock);
+        // The Dock's grid (its layout in front, cells, rows, row height, form, link and keyboard glyphs,
+        // copy) is the Dock things' own section.
+        Thing dockThing = mThings.find(ThingIds.DOCK);
+        if (mDockSection != null && dockThing != null) {
+            card.addView(mDockSection.build(context, dockThing), 1, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         return scroll;
     }
 

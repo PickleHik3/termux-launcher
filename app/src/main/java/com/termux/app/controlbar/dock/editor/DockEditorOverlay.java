@@ -120,6 +120,27 @@ final class DockEditorOverlay extends View {
     private boolean mLongPressed;
     private final Runnable mLongPress = this::onLongPress;
 
+    /**
+     * Edit mode's one touch owner takes the presses on the Dock's things and drives the gestures
+     * here ({@link #beginDriven}); this view then takes only the page line's taps itself.
+     */
+    private boolean mOwnedElsewhere;
+    /** A refusal said where the finger let go, and where. */
+    @Nullable private String mSaid;
+    private float mSaidX;
+    private float mSaidY;
+    private float mLastX;
+    private float mLastY;
+    private final RectF mSaidBox = new RectF();
+    private final Paint mSaidFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mSaidText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Runnable mUnsay = () -> {
+        mSaid = null;
+        invalidate();
+    };
+    /** How long a refusal stays at the drop point, ms. */
+    static final long SAID_MS = 2600L;
+
     private void onLongPress() {
         Target target = mLongPressTarget;
         mLongPressTarget = null;
@@ -168,8 +189,66 @@ final class DockEditorOverlay extends View {
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
         mAddPageText = context.getString(R.string.dock_editor_add_page);
+        mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
+        mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceInverse, 0xFFFFFFFF));
+        mSaidText.setTextSize(textSize);
+        mSaidText.setTextAlign(Paint.Align.CENTER);
         // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
         setClickable(true);
+    }
+
+    /** Edit mode owns the touches on the Dock (true): only the page line's taps are taken here. */
+    void setTouchOwnedElsewhere(boolean elsewhere) {
+        mOwnedElsewhere = elsewhere;
+        setClickable(!elsewhere);
+    }
+
+    /**
+     * A drag edit mode's touch owner began on the Dock: {@code down} is what the finger came down on
+     * and {@code drag} what the drag does, at ({@code x}, {@code y}) in this view's coordinates.
+     */
+    boolean beginDriven(@NonNull Target down, @NonNull Drag drag, float x, float y) {
+        resetTouch();
+        if (drag == Drag.NONE) return false;
+        mDown = down;
+        mDrag = drag;
+        mDownX = x;
+        mDownY = y;
+        mDragging = true;
+        track(x, y);
+        invalidate();
+        return true;
+    }
+
+    void dragDriven(float x, float y) {
+        if (mDown != null && mDragging) track(x, y);
+    }
+
+    /** The driven drag ends: dropped where it stands, or put back when {@code canceled}. */
+    void endDriven(boolean canceled) {
+        Target down = mDown;
+        boolean live = mDragging && mDrag != Drag.NONE;
+        // The drop is read before the touch state goes, as a lift does.
+        if (!canceled && down != null && live) finishDrag(down);
+        resetTouch();
+        invalidate();
+    }
+
+    /** Shows {@code words} where the finger last was (the drop point) for a moment. */
+    void sayAtDrop(@NonNull String words) {
+        mSaid = words;
+        mSaidX = mLastX;
+        mSaidY = mLastY;
+        removeCallbacks(mUnsay);
+        postDelayed(mUnsay, SAID_MS);
+        invalidate();
+    }
+
+    /** The refusal shown at the drop point now, or null. */
+    @VisibleForTesting @Nullable String said() {
+        return mSaid;
     }
 
     /**
@@ -351,6 +430,23 @@ final class DockEditorOverlay extends View {
             }
             canvas.drawText(mAddPageText, mAddPage.right - 8 * mDensity, baseline, mAccentText);
         }
+        if (mSaid != null) drawSaid(canvas);
+    }
+
+    /** The refusal in a pill above the drop point, kept inside the view. */
+    private void drawSaid(@NonNull Canvas canvas) {
+        float pad = 12 * mDensity;
+        float half = Math.min(mSaidText.measureText(mSaid) / 2f + pad, getWidth() / 2f - pad);
+        float height = 32 * mDensity;
+        float cx = Math.max(half + pad, Math.min(getWidth() - half - pad, mSaidX));
+        float bottom = Math.max(height + pad, mSaidY - 28 * mDensity);
+        mSaidBox.set(cx - half, bottom - height, cx + half, bottom);
+        canvas.drawRoundRect(mSaidBox, height / 2f, height / 2f, mSaidFill);
+        float baseline = mSaidBox.centerY() - (mSaidText.descent() + mSaidText.ascent()) / 2f;
+        canvas.save();
+        canvas.clipRect(mSaidBox);
+        canvas.drawText(mSaid, cx, baseline, mSaidText);
+        canvas.restore();
     }
 
     /** Drawn first, so the rows' outlines and the drop's cells stay over it. */
@@ -378,6 +474,8 @@ final class DockEditorOverlay extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 resetTouch();
+                mLastX = x;
+                mLastY = y;
                 if (mPageLine && Math.abs(y - mPageLineY) <= PAGE_LINE_DP * mDensity / 2f
                     && mGeometry.card.contains(x, y)) {
                     if (mAddPage.contains(x, y)) {
@@ -390,6 +488,8 @@ final class DockEditorOverlay extends View {
                         return true;
                     }
                 }
+                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen.
+                if (mOwnedElsewhere) return false;
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
@@ -412,6 +512,7 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (mOwnedElsewhere) return true;
                 if (mDown == null) return true;
                 if (mLongPressTarget != null && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
                     removeCallbacks(mLongPress);
@@ -481,6 +582,8 @@ final class DockEditorOverlay extends View {
 
     /** Moves the ghost to where the drag would land; the model judges a move only when the place changes. */
     private void track(float x, float y) {
+        mLastX = x;
+        mLastY = y;
         Target down = mDown;
         if (down == null) return;
         Item item = down.item;
@@ -493,9 +596,7 @@ final class DockEditorOverlay extends View {
                 Row row = mGeometry.row(drop.row);
                 if (row == null) return;
                 mGhost = span(row, drop.first, item.width);
-                DockEdit.Result trial = DockEdit.move(mController.layouts(), mController.kind(), item.spot,
-                    drop.row, drop.page, drop.first);
-                mGhostValid = trial.isOk();
+                mGhostValid = mController.trialMove(item.spot, drop).isOk();
                 break;
             }
             case RESIZE_LEFT:
@@ -571,6 +672,7 @@ final class DockEditorOverlay extends View {
     @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(mLongPress);
+        removeCallbacks(mUnsay);
         super.onDetachedFromWindow();
     }
 }

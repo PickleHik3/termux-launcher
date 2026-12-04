@@ -68,14 +68,15 @@ public final class StatusRow {
     }
 
     /**
-     * As {@link #offered(DockBlock, String)} for the layout of {@code kind} being edited: only
-     * Home's status blocks are the status row; a Workspace's place chip is its own and is offered
-     * under every place, while its marks and readings follow Home's rule (under top or hidden
-     * no Dock draws a reading). {@link #forDock} keeps the chip in its Dock the same way.
+     * As {@link #offered(DockBlock, String)} for the layout of {@code kind} being edited. The status
+     * row is Home's, and its items are offered only to the bar that holds it (spec "one edit mode"):
+     * a Workspace's Dock is offered its own place chip (the Workspace chip) under every place and
+     * never the row's marks or readings. {@link #forDock} keeps the chip in its Dock the same way.
      */
     public static boolean offered(@NonNull DockLayoutKind kind, @NonNull DockBlock block,
                                   @Nullable String place) {
-        return (kind != DockLayoutKind.HOME && block == DockBlock.PLACE) || offered(block, place);
+        if (kind != DockLayoutKind.HOME) return !block.isStatus() || block == DockBlock.PLACE;
+        return offered(block, place);
     }
 
     /**

@@ -1307,6 +1307,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
+    @NonNull private java.util.function.BooleanSupplier mStatusRowWaiting = () -> false;
+
+    /** Whether a legacy Home layout waits for room for its status row ({@code DockLayoutStore.statusRowWaiting}). */
+    public void setStatusRowWaiting(@NonNull java.util.function.BooleanSupplier waiting) {
+        mStatusRowWaiting = waiting;
+        syncTopItems();
+    }
+
     private void syncTopItems() {
         if (mTopBar == null) return;
         DockLayout home = null;
@@ -1315,7 +1323,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } catch (RuntimeException e) {
             // A layout that cannot be read leaves the shipped row.
         }
-        mTopBar.setItems(StatusRow.topItems(home), StatusRow.topCells(home));
+        List<DockItem> items = StatusRow.topItems(home);
+        int cells = StatusRow.topCells(home);
+        // A legacy Home Dock that could not take its status row back: the shipped row meanwhile.
+        if (items.isEmpty() && mStatusRowWaiting.getAsBoolean()) {
+            items = StatusRow.topItems(null);
+            cells = StatusRow.topCells(null);
+        }
+        mTopBar.setItems(items, cells);
         // A row that lost or regained its readings stops or starts their sampling.
         syncStatusOnScreen();
     }
@@ -1334,6 +1349,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mStageKind != null;
     }
     @Nullable private EditorStage mEditorStage;
+    /** Edit mode's ear for the layout in front changing while staged ({@link DockEditorStage#setFrontListener}). */
+    @Nullable private Runnable mStageFrontListener;
 
     /**
      * The Dock as the Dock editor uses it ({@link DockEditorStage}): it stands in the layout being
@@ -1466,6 +1483,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         @Override
         public void setListener(@Nullable Listener listener) {
             mView.setStageListener(listener);
+        }
+
+        @Override
+        public void setFrontListener(@Nullable Runnable listener) {
+            mStageFrontListener = listener;
         }
 
         @Override
@@ -1798,7 +1820,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayoutKind kind = DockButtonRows.kindOf(front);
         // Another layout in front, or another window taking the keys: a press under way ends.
         if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
+        boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
+        if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
         mKeyFront = front;
         syncKeyTarget();
         if (rows.equals(mRows)) {

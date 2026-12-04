@@ -213,15 +213,15 @@ public class DockPickerCatalogueTest {
 
     @Test
     public void workspaceDoesNotOfferInactiveReadings() {
+        // The status row is Home's: its marks and readings are offered only to the bar holding it,
+        // never to a Workspace's Dock; the Workspace chip is offered under every place.
         for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
-            for (String place : new String[] {"top", "hidden"}) {
+            for (String place : new String[] {"top", "hidden", "dock"}) {
                 List<String> ids = blockIds(DockPickerCatalogue.entries(DockLayout.empty(), null, kind, place));
                 assertFalse(kind + " " + place, ids.contains("block:readings"));
                 assertFalse(kind + " " + place, ids.contains("block:marks"));
                 assertTrue(kind + " " + place, ids.contains("block:chip"));
             }
-            assertTrue(blockIds(DockPickerCatalogue.entries(DockLayout.empty(), null, kind, "dock"))
-                .contains("block:readings"));
         }
     }
 

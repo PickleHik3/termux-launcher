@@ -185,7 +185,11 @@ public final class DockLayoutStore {
                 DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
                 if (fixed != home) {
                     DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
-                    if (DockLimits.check(next).isProblem()) return;
+                    if (DockLimits.check(next).isProblem()) {
+                        // Too many rows to give it back: the top bar draws the shipped row meanwhile.
+                        mStatusRowWaiting = true;
+                        return;
+                    }
                     store(next);
                     return;
                 }
@@ -196,6 +200,18 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             warn("the saved layouts could not be brought forward: " + e);
         }
+    }
+
+    /** True while a Home layout from before the status row's model lost its row and has no room to take it back. */
+    private boolean mStatusRowWaiting;
+
+    /**
+     * Whether the saved Home layout lost its status row to the old model (status on top or hidden)
+     * and has too many rows to take it back: until Home holds a status block again, the top bar
+     * draws the shipped row instead of none.
+     */
+    public boolean statusRowWaiting() {
+        return mStatusRowWaiting;
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -372,9 +388,13 @@ public final class DockLayoutStore {
             return problems.isEmpty() ? "The layouts cannot be stored." : problems.get(0).message();
         }
         try {
+            // A Home still waiting for room for its status row keeps waiting: the lines stay unmarked,
+            // so the next start tries to give the row back again, and the top bar keeps its fallback.
+            boolean waiting = mStatusRowWaiting && lacksStatusRow(read.layouts().of(DockLayoutKind.HOME));
             Map<String, String> marked = new LinkedHashMap<>(next);
-            if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
+            if (!marked.isEmpty() && !waiting) marked.put(FORMAT_KEY, FORMAT);
             mStorage.write(marked);
+            mStatusRowWaiting = waiting;
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";
@@ -384,6 +404,11 @@ public final class DockLayoutStore {
         rebuild();
         if (!before.equals(mCurrent)) notifyListeners();
         return null;
+    }
+
+    /** Whether {@code home} holds none of the status blocks (the old model dropped them). */
+    private static boolean lacksStatusRow(@NonNull DockLayout home) {
+        return DockLayoutDefaults.withStatusRow(home) != home;
     }
 
     /** Reads the lines over the shipped layouts; a failure leaves the shipped ones standing. */

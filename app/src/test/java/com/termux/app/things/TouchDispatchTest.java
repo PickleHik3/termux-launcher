@@ -100,6 +100,39 @@ public class TouchDispatchTest {
         assertEquals("[beginMove widget:1, move 80,50, move 90,60, endMove false]", widgets.calls.toString());
     }
 
+    @Test public void sidewaysTravelAProviderSwipesSelectsAndMovesNothing() {
+        widgets.swipesSideways = true;
+        touch.down(50, 50);
+        touch.move(80, 52);
+        touch.move(95, 52);
+        touch.up();
+        assertTrue("a swipe selects nothing", said.isEmpty());
+        assertEquals("[beginSwipe widget:1, swipe 95,52, endSwipe false]", widgets.calls.toString());
+    }
+
+    @Test public void aSwipingProviderStillMovesASelectedOrHeldThing() {
+        widgets.swipesSideways = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,50, endMove false]", widgets.calls.toString());
+        widgets.calls.clear();
+        selection.clear();
+        touch.down(50, 50);
+        touch.hold();
+        touch.move(80, 50);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,50, endMove false]", widgets.calls.toString());
+        // Upward travel is not the provider's swipe: the thing moves.
+        widgets.calls.clear();
+        selection.clear();
+        touch.down(50, 50);
+        touch.move(52, 20);
+        touch.cancel();
+        assertEquals("[beginMove widget:1, move 52,20, endMove true]", widgets.calls.toString());
+    }
+
     @Test public void aSelectedThingMovesFromThePress() {
         selection.select("widget:1");
         touch.down(50, 50);

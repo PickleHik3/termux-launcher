@@ -6,8 +6,6 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
 
 import android.graphics.drawable.Drawable;
 
@@ -27,8 +25,6 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedItem;
-import com.termux.app.window.WindowLayer;
-import com.termux.app.window.WindowLayers;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.util.ArrayList;
@@ -167,20 +163,51 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         return mSheetGlass;
     }
 
+    /** Who makes the editor's views (edit mode's Dock things), or null before they are told. */
+    @Nullable private java.util.function.Function<DockEditorController, DockEditorController.Screen> mScreens;
+
+    @NonNull private Supplier<String> mStatusPlace = () -> com.termux.app.controlbar.StatusPlacement.DOCK;
+
+    /** Where the status row stands ({@code StatusPlacement}); the Dock until told. */
+    public void setStatusPlaceSource(@NonNull Supplier<String> source) {
+        mStatusPlace = source;
+    }
+
+    /** Where the status row stands now. */
+    @NonNull
+    public String statusPlace() {
+        String place = mStatusPlace.get();
+        return place == null ? com.termux.app.controlbar.StatusPlacement.DOCK : place;
+    }
+
+    /** Edit mode hosts the editor: {@code screens} makes its views; null leaves it without any. */
+    public void setScreens(@Nullable java.util.function.Function<DockEditorController, DockEditorController.Screen> screens) {
+        mScreens = screens;
+    }
+
+    /** The activity the editor's views are made in. */
+    @NonNull
+    public Activity activity() {
+        return mActivity;
+    }
+
     @NonNull
     @Override
     public DockEditorController.Screen createScreen(@NonNull DockEditorController controller) {
-        DockEditorView view = new DockEditorView(mActivity, controller, this);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT);
-        if (!WindowLayers.add(mActivity, WindowLayer.EDITOR, view, params)) {
-            // No editor host: the window root, never the decor (WindowLayers' own fallback order).
-            ViewGroup root = WindowLayers.windowRoot(mActivity);
-            if (root != null) root.addView(view, params);
-        }
-        androidx.core.view.ViewCompat.requestApplyInsets(view);
-        return view;
+        return mScreens != null ? mScreens.apply(controller) : NO_SCREEN;
     }
+
+    /** No views: the editor's model runs, nothing is shown (edit mode's Dock things always set theirs). */
+    private static final DockEditorController.Screen NO_SCREEN = new DockEditorController.Screen() {
+        @Override public void refresh() { }
+        @Override public void notice(@NonNull String message) { }
+        @Override public void say(@NonNull DockEditorController.Say what) { }
+        @Override public void showCard(@NonNull DockEditorController.Card card) { }
+        @Override public void closeCard() { }
+        @Override public void showSheet() { }
+        @Override public void closeSheet() { }
+        @Override public void dispose() { }
+    };
 
     @NonNull
     @Override

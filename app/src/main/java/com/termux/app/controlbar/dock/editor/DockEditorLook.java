@@ -133,7 +133,7 @@ final class DockEditorLook {
     @NonNull
     static LinearLayout card(@NonNull Context context, @NonNull ViewGroup holder, @NonNull CharSequence title) {
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
-        // The card's sheet look is put on by the view that holds it (DockEditorView.dressCard), which has the glass.
+        // The card's sheet look is put on by what holds it (edit mode's card sheet), which has the glass.
         scroll.setClipToOutline(true);
         scroll.setClickable(true);
         scroll.setVerticalScrollBarEnabled(false);

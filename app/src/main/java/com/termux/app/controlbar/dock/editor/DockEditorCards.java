@@ -206,7 +206,7 @@ final class DockEditorCards {
             v -> controller.copyAsConf());
     }
 
-    private static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
                                 @NonNull String value, @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());

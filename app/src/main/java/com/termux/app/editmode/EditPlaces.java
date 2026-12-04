@@ -7,8 +7,9 @@ import java.util.function.IntPredicate;
 /**
  * Which place edit mode stands on for a card (#503): the Workspace and Keyboard cards edit what is
  * on a Workspace, so their chips move edit mode to one with real windows (the Keyboard's to one
- * with a terminal where there is one); the Wallpaper, Home and Dock chips bring Home back. The
- * Global card stays where it was opened, so a Look is judged against the Workspace in front.
+ * with a terminal where there is one); the Wallpaper and Home chips bring Home back. The Global
+ * card stays where it was opened, so a Look is judged against the Workspace in front, and the Dock
+ * card stays too: the Dock edited is the one of the page in front (Home, Terminal, Linux apps).
  * Leaving goes back to the place edit mode was opened on, when it is still where edit mode put it.
  *
  * <p>A place is a number: {@link #HOME} for Home, a Workspace's number (from 1) for a Workspace.
@@ -42,6 +43,8 @@ public final class EditPlaces {
                              @NonNull IntPredicate holdsWindow, @NonNull IntPredicate holdsTerminal) {
         // Global's Look is worn everywhere: it is judged on the place in front.
         if (card == EditModeController.Card.GLOBAL) return STAY;
+        // The Dock edited is the one of the page in front: its door keeps that page.
+        if (card == EditModeController.Card.BAR) return STAY;
         if (!onWorkspace(card)) return front == HOME ? STAY : HOME;
         if (card == EditModeController.Card.KEYBOARD) {
             int terminal = pick(front, last, count, holdsTerminal);

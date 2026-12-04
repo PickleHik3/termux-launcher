@@ -182,6 +182,8 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         List<DockItem> items = pageOf(layout, row, page);
         if (items == null) return Result.refused(row(layout, row) == null ? NO_ROW : NO_PAGE);
+        // The first-page rule is named before "no room": a full later page would hide the real reason.
+        if (template.isBlock() && page > 0) return Result.refused(BLOCK_FIRST_PAGE);
         int first = firstFreeRun(items, layout.cells(), width, -1);
         if (first < 0) return Result.refused(NO_ROOM);
         List<DockItem> next = new ArrayList<>(items);
@@ -229,6 +231,8 @@ public final class DockEdit {
             if (there == null) return Result.refused(row(layout, toRow) == null ? NO_ROW : NO_PAGE);
             target = new ArrayList<>(there);
         }
+        // A block carried from the first page to a later one is refused for that, before any room is weighed.
+        if (item.isBlock() && spot.page == 0 && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
         int width = item.width();
         if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(NO_ROOM_THERE);
         int hit = -1;
