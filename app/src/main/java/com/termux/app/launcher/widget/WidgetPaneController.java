@@ -36,6 +36,8 @@ import com.termux.app.launcher.items.ItemCommand;
 import com.termux.app.launcher.items.ItemRules;
 import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.ItemTargets;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.journal.StepStack;
 import com.termux.app.launcher.items.ItemUndo;
 import com.termux.app.launcher.items.ItemUndoNotices;
 import com.termux.app.launcher.items.ItemWriter;
@@ -2746,7 +2748,54 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     @Nullable private EditSnapshot editSnapshot;
     /** The layout before each change the session made, oldest first: Undo takes the last. */
-    private final List<EditSnapshot> editHistory = new ArrayList<>();
+    private final StepStack<EditSnapshot> editHistory = new StepStack<>();
+    @Nullable private EditJournal editJournal;
+
+    /**
+     * Reports each layout change of an edit session to {@code journal} (the "widgets" domain) and
+     * takes Undo and Revert from it. The edit bar's own buttons work as before; the journal skips
+     * what they took. The steps are in memory only, so a rebuilt window starts without them. Null detaches.
+     */
+    void attachEditJournal(@Nullable EditJournal journal) {
+        if (editJournal != null && editJournal != journal) editJournal.unregister(editDomain);
+        editJournal = journal;
+        if (journal != null) journal.register(editDomain);
+    }
+
+    private final EditJournal.Domain editDomain = new EditJournal.Domain() {
+        @NonNull @Override public String id() {
+            return EditJournal.DOMAIN_WIDGETS;
+        }
+
+        @Override public boolean hasStep(long token) {
+            return edit != null && editHistory.has(token);
+        }
+
+        @Override public boolean undoLast() {
+            if (edit == null || editHistory.isEmpty()) return false;
+            undoEditSession();
+            return true;
+        }
+
+        @Override public boolean revertAll() {
+            // The opening layout is put back whatever the step window still holds.
+            if (edit != null && editSnapshot != null) {
+                editHistory.clear();
+                publishEditChanges();
+                restoreLayout(editSnapshot);
+            }
+            return true;
+        }
+
+        @Override public void forget(long token) {
+            editHistory.forget(token);
+            publishEditChanges();
+        }
+
+        @Override public boolean survivesRebuild() {
+            return false;
+        }
+    };
     /** The layout when the gesture under way began; a change once it ends is one step of history. */
     @Nullable private EditSnapshot gestureMark;
 
@@ -2766,7 +2815,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         EditSnapshot mark = gestureMark;
         gestureMark = null;
         if (mark == null || edit == null) return;
-        if (!mark.sameLayout(layoutNow())) editHistory.add(mark);
+        if (!mark.sameLayout(layoutNow())) {
+            long token = editHistory.push(mark);
+            if (editJournal != null) editJournal.recorded(editDomain, token);
+        }
         publishEditChanges();
     }
 
@@ -3003,7 +3055,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** The edit bar's Undo: the layout as it stood before the session's last change. */
     void undoEditSession() {
         if (edit == null || editHistory.isEmpty()) return;
-        EditSnapshot last = editHistory.remove(editHistory.size() - 1);
+        EditSnapshot last = editHistory.removeLast();
         publishEditChanges();
         restoreLayout(last);
     }

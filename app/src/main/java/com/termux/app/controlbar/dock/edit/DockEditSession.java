@@ -5,7 +5,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockLayouts;
 
-import java.util.ArrayDeque;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.journal.StepStack;
 
 /**
  * One opening of the Dock editor: what was there ({@link #start}), what is there now
@@ -34,7 +35,8 @@ public final class DockEditSession {
     /** The editing session the last step belonged to, and where the session stood after it. */
     @Nullable private Object mJoinKey;
     private int mJoinPosition;
-    @NonNull private final ArrayDeque<DockLayouts> mUndo = new ArrayDeque<>();
+    @NonNull private final StepStack<DockLayouts> mUndo = new StepStack<>();
+    @Nullable private EditJournal mJournal;
     private int mPosition;
     @NonNull private DockLayouts mCurrent;
     /** What this session last loaded or saved: the store holding anything else means it changed elsewhere. */
@@ -51,6 +53,43 @@ public final class DockEditSession {
         mShipped = shipped;
         mSink = sink;
     }
+
+    /**
+     * Reports every step to {@code journal} from now on, and takes Undo and Revert from it (the
+     * "dock" domain). Steps keep working through this session's own {@link #undo} and
+     * {@link #revert} too; the journal skips what they took. Null detaches.
+     */
+    public void attachJournal(@Nullable EditJournal journal) {
+        if (mJournal != null && mJournal != journal) mJournal.unregister(mDomain);
+        mJournal = journal;
+        if (journal != null) journal.register(mDomain);
+    }
+
+    private final EditJournal.Domain mDomain = new EditJournal.Domain() {
+        @NonNull @Override public String id() {
+            return EditJournal.DOMAIN_DOCK;
+        }
+
+        @Override public boolean hasStep(long token) {
+            return mUndo.has(token);
+        }
+
+        @Override public boolean undoLast() {
+            return undo() == null;
+        }
+
+        @Override public boolean revertAll() {
+            return revert() == null;
+        }
+
+        @Override public void forget(long token) {
+            mUndo.forget(token);
+        }
+
+        @Override public boolean survivesRebuild() {
+            return false;
+        }
+    };
 
     @NonNull
     public DockLayouts start() {
@@ -94,7 +133,8 @@ public final class DockEditSession {
         DockLayouts next = result.layouts();
         if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
         if (next.equals(mCurrent)) return null;
-        if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()) {
+        if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()
+            && (mJournal == null || mJournal.isNewest(mDomain, mUndo.lastToken()))) {
             if (!mSink.save(next)) return REFUSED_BY_SINK;
             mCurrent = next;
             mKnown = next;
@@ -178,8 +218,9 @@ public final class DockEditSession {
     @Nullable
     private String commit(@NonNull DockLayouts next) {
         if (!mSink.save(next)) return REFUSED_BY_SINK;
-        mUndo.addLast(mCurrent);
+        long token = mUndo.push(mCurrent);
         while (mUndo.size() > MAX_UNDO_STEPS) mUndo.removeFirst();
+        if (mJournal != null) mJournal.recorded(mDomain, token);
         mPosition++;
         mCurrent = next;
         mKnown = next;
