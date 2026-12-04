@@ -403,7 +403,11 @@ public class ShaderStoreTest {
     @Test
     public void keyTextCannotCarryANewlineOrTheSeparator() {
         assertEquals("", ShaderStore.keyText(null));
-        assertEquals("a_b_c_d", ShaderStore.keyText("a\nb|c,d"));
+        assertEquals("a%0ab%7cc%2cd", ShaderStore.keyText("a\nb|c,d"));
+        // Distinct names stay distinct, so a second photo never inherits the first one's proof.
+        org.junit.Assert.assertNotEquals(ShaderStore.keyText("wall,day.png"),
+            ShaderStore.keyText("wall_day.png"));
+        org.junit.Assert.assertNotEquals(ShaderStore.keyText("a%2cb"), ShaderStore.keyText("a,b"));
     }
 
     private static int countId(java.util.List<ShaderStore.Entry> entries, String id) {

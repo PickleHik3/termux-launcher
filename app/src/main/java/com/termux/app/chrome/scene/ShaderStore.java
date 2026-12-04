@@ -533,14 +533,22 @@ public final class ShaderStore {
         return sb.toString();
     }
 
-    /** A file name as key text: empty when absent; control characters, '|' and ',' become '_'. */
+    /**
+     * A file name as key text: empty when absent; control characters, '|', ',' and '%' are written
+     * as %XX, so two different names never share a key.
+     */
     @NonNull
     static String keyText(@Nullable String name) {
         if (name == null) return "";
         StringBuilder sb = new StringBuilder(name.length());
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
-            sb.append(c < 0x20 || c == 0x7f || c == '|' || c == ',' ? '_' : c);
+            if (c < 0x20 || c == 0x7f || c == '|' || c == ',' || c == '%') {
+                sb.append('%').append(Character.forDigit((c >> 4) & 0xf, 16))
+                    .append(Character.forDigit(c & 0xf, 16));
+            } else {
+                sb.append(c);
+            }
         }
         return sb.toString();
     }
