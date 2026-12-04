@@ -3285,10 +3285,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mNoticePillStream = false;
                 return super.dispatchTouchEvent(ev);
             }
-            // The Dock editor's overlay is above all the chrome below: its streams go straight to the
-            // views, past the chrome's claims and the terminal's tilt and hint feeds.
-            if (!com.termux.app.controlbar.dock.editor.DockEditorTouchPolicy.underlyingChromeMayClaim(
-                mDockEditor != null && mDockEditor.isOpen())) return super.dispatchTouchEvent(ev);
             // A hold on the Home pill picks it up: the surface long-press never sees that stream.
             int pillAction = ev.getActionMasked();
             if (pillAction == MotionEvent.ACTION_DOWN) mHomePillStream = homePillClaimsDown(ev);
@@ -3755,7 +3751,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
-        if (mNoticeSequence.extraKeysBlockedByDockEditor(mDockEditor != null && mDockEditor.isOpen())) return;
+        if (mNoticeSequence.extraKeysBlockedByDockEditor(mDockThings.isOpen())) return;
         if (mNoticeSequence.extraKeysBlocked(mAppearance.isOpen() || mEditMode.isOpen())) return;
         if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
                 com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
@@ -14597,7 +14593,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean azHomeAtRest() {
         return mControlBar != null && mControlBar.homeInFront()
             && !mSheets.isAppDrawerEngaged() && !mSurfaceEditor.isActive()
-            && !(mDockEditor != null && mDockEditor.isOpen());
+            && !mDockThings.isOpen();
     }
 
     /** {@code view}'s top on the screen where it is laid out: every translation up its parents taken off. */
@@ -17012,20 +17008,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mInAppKeyboard.beginHeightAdjustment();
     }
 
-    /** The Dock editor (ADR 0051); null until first opened. */
-    @Nullable private com.termux.app.controlbar.dock.editor.DockEditorController mDockEditor;
-
     /**
-     * Opens the Dock editor over the live Dock, on the layout of the window in front in its
-     * keyboard state. The Dock itself is the stage ({@code ControlBar.editorStage()}): it stands
-     * in the layout being arranged and the editor draws over it.
+     * The Dock editor's host for one edit-mode visit over the live Dock: the Dock itself is the stage
+     * ({@code ControlBar.editorStage()}), standing in the layout of the page in front. Null with no bar.
      */
-    void openDockEditor() {
-        if (mDockEditor != null && mDockEditor.isOpen()) return;
-        // The editor arranges the live Dock: with no bar there is nothing to arrange.
+    @Nullable
+    private com.termux.app.controlbar.dock.editor.LauncherDockEditorHost dockEditorHost() {
         com.termux.app.controlbar.ControlBar bar = mControlBar;
-        if (bar == null) return;
-        mDockEditor = new com.termux.app.controlbar.dock.editor.DockEditorController(
+        if (bar == null) return null;
+        com.termux.app.controlbar.dock.editor.LauncherDockEditorHost host =
             new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(this,
                 bar.editorStage(),
                 () -> mControlBar != null ? mControlBar.frontLayoutKind()
@@ -17037,14 +17028,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink(),
-                editSheetGlass()));
-        mDockEditor.setStatusPlaceSource(this::barStatusPlace);
-        mDockEditor.setOnClosed(() -> {
-            // The Dock as saved stands in Home's bar again: the A–Z column reads it.
-            placeAzColumnOverBar();
-            if (mNoticeSequence.onDockEditorClosed()) retryExtraKeysMovedNotice();
-        });
-        mDockEditor.open();
+                editSheetGlass());
+        host.setStatusPlaceSource(this::barStatusPlace);
+        return host;
+    }
+
+    /**
+     * Arranging the Dock (Settings, the extra-keys doors): edit mode opens with the Dock selected,
+     * its keys and rows edited as widgets are on the Dock of the page in front.
+     */
+    void openDockEditor() {
+        if (mControlBar == null) return;
+        mEditMode.openOn(com.termux.app.things.ThingIds.DOCK);
     }
 
     /**
@@ -17139,6 +17134,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.editmode.EditModeController mEditMode =
         new com.termux.app.editmode.EditModeController(new EditModeHost());
+
+    /**
+     * The Dock's keys, buttons, blocks and rows as edit mode's things, edited as widgets are; the
+     * Dock card's grid section and the item and row cards are theirs. Registered once.
+     */
+    private final com.termux.app.controlbar.dock.editor.DockThings mDockThings = dockThings();
+
+    @NonNull
+    private com.termux.app.controlbar.dock.editor.DockThings dockThings() {
+        com.termux.app.controlbar.dock.editor.DockThings things =
+            new com.termux.app.controlbar.dock.editor.DockThings(this::dockEditorHost,
+                new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
+                    @Override public void selectThings(@NonNull java.util.List<String> ids) {
+                        mEditMode.selectThings(ids);
+                    }
+                    @Override public void openAddReplacing(@NonNull String id) {
+                        mEditMode.openAddReplacing(id);
+                    }
+                });
+        mEditMode.registerProvider(things);
+        mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
+        mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ROW, things.rowCard());
+        mEditMode.setDockSection(things.dockSection());
+        return things;
+    }
 
     /**
      * Opens edit mode on the card {@code extra} names ({@link com.termux.app.editmode.EditModeDoor}):
@@ -17279,7 +17299,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openDockEditor() {
-            mEditMode.leave();
             TermuxActivity.this.openDockEditor();
         }
 
@@ -24746,18 +24765,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         // terl-back: DOCK_EDITOR
-        // The Dock editor stands over edit mode (it opens from there): Back closes its card or
-        // sheet, then its selection, then the editor; every step is saved already. Stopping
-        // closes it, which gives the Dock its own layout and touch back.
+        // The Dock's things inside edit mode: Back takes their picking sheet, then a form or question
+        // on their card, before edit mode's own Back; every step is saved already.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return mDockEditor != null && mDockEditor.onBack();
+                return mDockThings.onBack();
             }
             @Override public boolean isOpen() {
-                return mDockEditor != null && mDockEditor.isOpen();
+                return mDockThings.holdsBack();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mDockEditor != null) mDockEditor.close();
+                mDockThings.putAway();
             }
             // The editor leaves at once: nothing of it moves with an exit.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -41264,6 +41282,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
         mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
+        mControlBar.setStatusRowWaiting(dockLayouts::statusRowWaiting);
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override

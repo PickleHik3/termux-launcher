@@ -2483,6 +2483,29 @@ public final class ControlBarView extends View {
      * Edit mode's tap: while {@code tap} is set, a tap on the bar calls it and no mark, tool,
      * pinned app or reading answers (they would act while the bar is being edited); null stops.
      */
+    /** A tap on the staged Dock while edit mode listens ({@link #setEditTap}): it runs the edit tap. */
+    private void stagedEditTap(@NonNull MotionEvent event) {
+        Runnable tap = mEditTap;
+        if (tap == null) return;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = event.getX();
+                mDownY = event.getY();
+                mEditTapLive = true;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(event.getX() - mDownX, event.getY() - mDownY) > mTouchSlop) mEditTapLive = false;
+                break;
+            case MotionEvent.ACTION_UP:
+                if (mEditTapLive) tap.run();
+                mEditTapLive = false;
+                break;
+            default:
+                mEditTapLive = false;
+                break;
+        }
+    }
+
     public void setEditTap(@Nullable Runnable tap) {
         mEditTap = tap;
         mTouch = TOUCH_NONE;
@@ -3979,8 +4002,12 @@ public final class ControlBarView extends View {
     /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
-        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one.
-        if (mStaged) return true;
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one, except
+        // that under edit mode a tap on the Dock's bare places selects the Dock.
+        if (mStaged) {
+            stagedEditTap(event);
+            return true;
+        }
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);
         event.offsetLocation(0f, -top);

@@ -167,9 +167,38 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         return mSheetGlass;
     }
 
+    /** Who makes the editor's views instead of the full-screen editor (edit mode's Dock things), or null. */
+    @Nullable private java.util.function.Function<DockEditorController, DockEditorController.Screen> mScreens;
+
+    @NonNull private Supplier<String> mStatusPlace = () -> com.termux.app.controlbar.StatusPlacement.DOCK;
+
+    /** Where the status row stands ({@code StatusPlacement}); the Dock until told. */
+    public void setStatusPlaceSource(@NonNull Supplier<String> source) {
+        mStatusPlace = source;
+    }
+
+    /** Where the status row stands now. */
+    @NonNull
+    public String statusPlace() {
+        String place = mStatusPlace.get();
+        return place == null ? com.termux.app.controlbar.StatusPlacement.DOCK : place;
+    }
+
+    /** Edit mode hosts the editor: {@code screens} makes its views; null goes back to the full-screen editor. */
+    public void setScreens(@Nullable java.util.function.Function<DockEditorController, DockEditorController.Screen> screens) {
+        mScreens = screens;
+    }
+
+    /** The activity the editor's views are made in. */
+    @NonNull
+    public Activity activity() {
+        return mActivity;
+    }
+
     @NonNull
     @Override
     public DockEditorController.Screen createScreen(@NonNull DockEditorController controller) {
+        if (mScreens != null) return mScreens.apply(controller);
         DockEditorView view = new DockEditorView(mActivity, controller, this);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT);

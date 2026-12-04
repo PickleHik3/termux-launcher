@@ -185,7 +185,11 @@ public final class DockLayoutStore {
                 DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
                 if (fixed != home) {
                     DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
-                    if (DockLimits.check(next).isProblem()) return;
+                    if (DockLimits.check(next).isProblem()) {
+                        // Too many rows to give it back: the top bar draws the shipped row meanwhile.
+                        mStatusRowWaiting = true;
+                        return;
+                    }
                     store(next);
                     return;
                 }
@@ -196,6 +200,18 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             warn("the saved layouts could not be brought forward: " + e);
         }
+    }
+
+    /** True while a Home layout from before the status row's model lost its row and has no room to take it back. */
+    private boolean mStatusRowWaiting;
+
+    /**
+     * Whether the saved Home layout lost its status row to the old model (status on top or hidden)
+     * and has too many rows to take it back: until the user saves a layout, the top bar draws the
+     * shipped row instead of none.
+     */
+    public boolean statusRowWaiting() {
+        return mStatusRowWaiting;
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -375,6 +391,7 @@ public final class DockLayoutStore {
             Map<String, String> marked = new LinkedHashMap<>(next);
             if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
             mStorage.write(marked);
+            mStatusRowWaiting = false;
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";

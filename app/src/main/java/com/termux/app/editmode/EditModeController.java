@@ -682,6 +682,11 @@ public final class EditModeController {
         } else if (card == Card.BAR) {
             // A bar that is out of sight comes up while its card is open.
             if (mHost instanceof BarHost) mRaisedBar = ((BarHost) mHost).raiseBar();
+            Thing dock = mThings.find(ThingIds.DOCK);
+            if (mDockSection != null && dock != null) {
+                mDockSectionShown = true;
+                mDockSection.shown(dock);
+            }
         } else if (card == Card.GLOBAL) {
             loadIconPacks();
         }
@@ -754,6 +759,10 @@ public final class EditModeController {
         }
         Card closing = mOpenCard;
         mOpenCard = null;
+        if (closing == Card.BAR && mDockSectionShown && mDockSection != null) {
+            mDockSectionShown = false;
+            mDockSection.hidden();
+        }
         if (mCard != null) setVisible(mCard, false);
         if (mGlobalCard != null) setVisible(mGlobalCard, false);
         if (mWallpaperCard != null) setVisible(mWallpaperCard, false);
@@ -807,6 +816,8 @@ public final class EditModeController {
         if (mJournal != null) mJournal.clear();
         mJournal = null;
         for (ThingCard card : mThingCardsBuilt.values()) card.released();
+        if (mDockSection != null) mDockSection.released();
+        mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
         mThingCardOpen = null;
@@ -2293,6 +2304,35 @@ public final class EditModeController {
         else mThingCards.put(idOrKind, card);
     }
 
+    /**
+     * The Dock card's grid section, made by the Dock's things: built into edit mode's own Dock card
+     * on the next visit, shown with it. Null goes back to the card's Dock editor row.
+     */
+    public void setDockSection(@Nullable ThingCard section) {
+        mDockSection = section;
+    }
+
+    @Nullable private ThingCard mDockSection;
+    private boolean mDockSectionShown;
+
+    /**
+     * Selects exactly {@code ids} (the newest last; ids no provider knows are left out), as a
+     * provider does when a step of its own moved what is selected; empty clears the selection.
+     */
+    public void selectThings(@NonNull java.util.List<String> ids) {
+        if (!isOpen()) return;
+        java.util.List<String> known = new java.util.ArrayList<>();
+        for (String id : ids) if (mThings.find(id) != null) known.add(id);
+        if (known.equals(mSelection.ids())) return;
+        if (known.isEmpty()) {
+            selectThing(null, false, false);
+            return;
+        }
+        mSelection.clear();
+        for (int i = 0; i < known.size() - 1; i++) mSelection.add(known.get(i));
+        selectThing(known.get(known.size() - 1), true, false);
+    }
+
     /** The one Add sheet; null goes back to the host's Add. */
     public void setAddSheet(@Nullable AddSheet sheet) {
         mAddSheet = sheet;
@@ -3229,8 +3269,14 @@ public final class EditModeController {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        // The Dock's buttons and rows are arranged in the Dock editor: a row whose end column
-        // holds the pencil that opens it, as Keyboard style does.
+        // The Dock's grid (its layout in front, cells, rows, row height, link and keyboard glyphs, copy)
+        // is the Dock things' own section; without one, a row whose pencil opens the Dock editor.
+        Thing dockThing = mThings.find(ThingIds.DOCK);
+        if (mDockSection != null && dockThing != null) {
+            card.addView(mDockSection.build(context, dockThing), 1, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return scroll;
+        }
         LinearLayout dock = new LinearLayout(context);
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setGravity(Gravity.CENTER_VERTICAL);
