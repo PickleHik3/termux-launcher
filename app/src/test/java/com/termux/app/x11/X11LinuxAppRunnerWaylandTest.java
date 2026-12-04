@@ -36,6 +36,24 @@ public class X11LinuxAppRunnerWaylandTest {
         assertEquals(2, appEnv.size());
     }
 
+    @Test public void theAutomaticRouteIsByteForByteTheEnvironmentWithoutARoute() {
+        List<String> appEnv = Arrays.asList("GALLIUM_DRIVER=zink");
+        assertEquals(X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", "turnip-zink", appEnv),
+            X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", "turnip-zink", appEnv,
+                com.termux.app.wayland.LinuxAppX11Route.Route.NATIVE_OR_AUTO));
+    }
+
+    @Test public void theX11RouteLeadsAndTheGpuLinesStayLast() {
+        List<String> env = X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", null,
+            Collections.singletonList("GALLIUM_DRIVER=zink"),
+            com.termux.app.wayland.LinuxAppX11Route.Route.X11);
+        assertEquals("DISPLAY=:1", env.get(0));
+        assertTrue(env.contains("GDK_BACKEND=x11"));
+        assertEquals("GALLIUM_DRIVER=zink", env.get(env.size() - 1));
+        String script = X11LinuxAppRunner.script(app("code"), ":1", env);
+        assertTrue(script, script.contains("\nexport WAYLAND_DISPLAY=\n"));
+    }
+
     @Test public void noXwaylandDisplayLeavesDisplayOut() {
         for (String line : X11LinuxAppRunner.waylandEnv("/s/wayland-0", null, null, Collections.emptyList())) {
             assertFalse(line, line.startsWith("DISPLAY="));
@@ -82,5 +100,25 @@ public class X11LinuxAppRunnerWaylandTest {
         assertEquals("export A='a b'\n", X11LinuxAppRunner.exportLine("A=a b"));
         assertEquals("export A=\"$B x\"\n", X11LinuxAppRunner.exportLine("A=$B x"));
         assertEquals("export A=\"$B \\\"q\\\"\"\n", X11LinuxAppRunner.exportLine("A=$B \"q\""));
+    }
+
+    @Test public void explicitRouteOverridesElectronOzoneFlag() {
+        com.termux.app.wayland.LinuxAppX11Route.Route on = com.termux.app.wayland.LinuxAppX11Route.Route.X11;
+        com.termux.app.wayland.LinuxAppX11Route.Route off = com.termux.app.wayland.LinuxAppX11Route.Route.WAYLAND;
+        String pinned = "code --ozone-platform=wayland --unity-launch %U";
+        String x11 = app(pinned).withExec(
+            com.termux.app.wayland.LinuxAppX11Route.withOzoneFlag(pinned, on)).command();
+        assertEquals("code --ozone-platform=x11 --unity-launch %U", x11);
+        String native1 = app("chromium --ozone-platform=x11 --incognito").withExec(
+            com.termux.app.wayland.LinuxAppX11Route.withOzoneFlag("chromium --ozone-platform=x11 --incognito", off)).command();
+        assertEquals("chromium --ozone-platform=wayland --incognito", native1);
+        // A container's login carries the changed command inside it.
+        String line = com.termux.app.wayland.LinuxAppX11Route.withOzoneFlag("/usr/bin/code --ozone-platform=wayland", on);
+        assertEquals("/usr/bin/code --ozone-platform=x11", line);
+        String login = ProotDistro.loginCommand(new ProotDistro.Container("debian",
+            new java.io.File("/r"), "root", "/root"), line,
+            new ProotDistro.LoginExtras(Collections.emptyList(), Collections.emptyList()));
+        assertTrue(login, login.contains("--ozone-platform=x11"));
+        assertFalse(login, login.contains("--ozone-platform=wayland"));
     }
 }
