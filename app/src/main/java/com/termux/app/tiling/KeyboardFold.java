@@ -3,8 +3,6 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,8 +11,8 @@ import java.util.Map;
 
 /**
  * What the windows of a tiled Workspace do while the keyboard is up (#487, Settings › Workspace ›
- * When the keyboard opens). Stay in place covers them as {@link KeyboardRoom} does. Fold into
- * tabs, the default, gives the focused window the whole room above the keyboard; every other window
+ * Fold windows into tabs). Off ({@link Mode#SHORTEN}) minimises nothing: every window keeps its
+ * place and width and the whole tiling shortens to end at the keyboard's top. On, the default, gives the focused window the whole room above the keyboard; every other window
  * becomes one tab, in the Workspace's order, which the control bar shows in its own row in place of
  * its parts (spec terl-tiling-rework, decision 7), and its frame is hidden at the size it was laid
  * out at, so its content neither resizes nor restarts. A tap on a tab focuses its window, and the
@@ -32,14 +30,14 @@ public final class KeyboardFold {
 
     private static final float EPS = 0.5f;
 
-    /** The stored choice: Stay in place or Fold into tabs. */
+    /** The switch: fold the other windows into tabs, or shorten every window to end above the keyboard. */
     public enum Mode {
-        STAY, FOLD;
+        SHORTEN, FOLD;
 
-        /** The mode a stored value names; Fold into tabs, the default, for anything else. */
+        /** The mode the switch names. */
         @NonNull
-        public static Mode of(@Nullable String stored) {
-            return TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(stored) ? STAY : FOLD;
+        public static Mode of(boolean folded) {
+            return folded ? FOLD : SHORTEN;
         }
     }
 
@@ -110,7 +108,8 @@ public final class KeyboardFold {
                                    float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
                                    float density, boolean barAtBottom) {
         if (visibleBottom >= laidHeight - EPS) return null;
-        if (mode == Mode.FOLD && layout.placements.size() > 1) {
+        if (mode == Mode.SHORTEN) return shorten(layout, laidHeight, visibleBottom);
+        if (layout.placements.size() > 1) {
             Arranged folded = fold(layout, focused, scroll, viewWidth, visibleBottom);
             if (folded != null) return folded;
         }
@@ -118,6 +117,20 @@ public final class KeyboardFold {
             density, barAtBottom);
         return covered == null ? null
             : new Arranged(covered.layout, covered.covers, Collections.<Tab>emptyList());
+    }
+
+    /** Every placement's top and bottom scaled to the room the keyboard leaves; nothing covered, nothing folded. */
+    @NonNull
+    private static Arranged shorten(@NonNull ScrollingLayoutPolicy.Layout layout, float laidHeight,
+                                    float visibleBottom) {
+        float k = Math.max(0f, visibleBottom) / laidHeight;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            placements.add(new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row, p.left, p.top * k,
+                p.right, p.bottom * k));
+        }
+        return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
+            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList());
     }
 
     @Nullable

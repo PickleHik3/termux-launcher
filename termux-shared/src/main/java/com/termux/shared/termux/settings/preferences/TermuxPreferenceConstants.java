@@ -1710,14 +1710,14 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_VALUE_TERL_LINUX_OPACITY = 100;
 
         /**
-         * Under the Terl desktop, what the other windows of a tiled Workspace do when the keyboard
-         * opens (#487, {@code windows.keyboard}): {@code fold} (the default) folds them into tabs
-         * above the dock while it is up; {@code stay} keeps them in place, covered.
+         * Under the Terl desktop, whether the other windows of a tiled Workspace fold into tabs while
+         * the keyboard is up (#487, {@code windows.keyboard}); off shortens every window instead.
          */
-        public static final String KEY_TERL_WINDOWS_KEYBOARD = "terl_windows_keyboard";
-        public static final String TERL_WINDOWS_KEYBOARD_STAY = "stay";
-        public static final String TERL_WINDOWS_KEYBOARD_FOLD = "fold";
-        public static final String DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD = TERL_WINDOWS_KEYBOARD_FOLD;
+        public static final String KEY_TERL_WINDOWS_FOLD_TABS = "terl_windows_fold_tabs";
+        public static final boolean DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS = true;
+        /** The key before the switch held {@code stay} or {@code fold}; read once, for {@code stay}. */
+        public static final String KEY_TERL_WINDOWS_KEYBOARD_LEGACY = "terl_windows_keyboard";
+        public static final String TERL_WINDOWS_KEYBOARD_LEGACY_STAY = "stay";
 
         /**
          * Under the Terl desktop, the tools the control bar's bottom row holds for Home, a

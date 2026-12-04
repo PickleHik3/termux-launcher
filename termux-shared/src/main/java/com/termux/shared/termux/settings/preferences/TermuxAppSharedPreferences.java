@@ -65,6 +65,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                                        @Nullable SharedPreferences multiProcessSharedPreferences, @NonNull String displayIdSuffix) {
         super(context, sharedPreferences, multiProcessSharedPreferences);
         mDisplayIdSuffix = displayIdSuffix;
+        migrateLegacyFoldTabs(sharedPreferences);
         sTerminalPageId = sharedPreferences.getInt(PageLookKeys.KEY_TERMINAL_PAGE_ID, -1);
         setFontVariables(context);
     }
@@ -1036,14 +1037,33 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_KEYBOARD}: {@code stay} or {@code fold}. */
-    @NonNull
-    public String getTerlWindowsKeyboard() {
-        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(v)
-            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY
-            : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD;
+    /**
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_FOLD_TABS}. An install whose
+     * old {@code terl_windows_keyboard} held {@code stay} reads as off, and the answer is written
+     * once; anything else reads as on.
+     */
+    public boolean isTerlWindowsFoldTabs() {
+        migrateLegacyFoldTabs(mSharedPreferences);
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
+            TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS);
+    }
+
+    /**
+     * Writes off for a legacy {@code stay} when the switch was never saved. Run at preference load
+     * and by the settings registry's store before it reads the key, so every reader agrees.
+     */
+    // TODO(2.1): remove once users have migrated from pre.6
+    public static void migrateLegacyFoldTabs(@Nullable SharedPreferences prefs) {
+        if (prefs == null || prefs.contains(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS)) return;
+        String legacy;
+        try {
+            legacy = prefs.getString(TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD_LEGACY, null);
+        } catch (ClassCastException e) {
+            return;
+        }
+        if (TERMUX_APP.TERL_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
+            prefs.edit().putBoolean(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS, false).apply();
+        }
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */

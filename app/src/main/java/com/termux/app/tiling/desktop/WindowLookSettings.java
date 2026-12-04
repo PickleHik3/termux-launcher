@@ -121,7 +121,7 @@ public final class WindowLookSettings implements WindowLook.Source {
 
     @NonNull @Override
     public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
-        return com.termux.app.tiling.KeyboardFold.Mode.of(mPreferences.getTerlWindowsKeyboard());
+        return com.termux.app.tiling.KeyboardFold.Mode.of(mPreferences.isTerlWindowsFoldTabs());
     }
 
     @Override
