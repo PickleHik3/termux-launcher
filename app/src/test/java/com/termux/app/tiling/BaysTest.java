@@ -733,4 +733,60 @@ public class BaysTest {
         assertEquals(204f / W, t.panes[8], EPS);
         assertEquals(1, shapes.get(1).ids.length);
     }
+
+    // ---- a Float tiled again returns to its place ------------------------------------------------
+
+    /** The state as a window floats away and the rest tile on, then comes back as a new tile at the end. */
+    private static Bays.State floatedAndBack(Bays.State state, long id, long focusAfter, long... rest) {
+        Bays.State away = Bays.sync(tiles(rest), state, focusAfter, PHONE);
+        long[] all = Arrays.copyOf(rest, rest.length + 1);
+        all[rest.length] = id;
+        return Bays.sync(tiles(all), away, id, PHONE);
+    }
+
+    @Test
+    public void aFirstBayThatFloatsAndTilesAgainIsFirstAgain() {
+        Bays.State state = Bays.newBay(open(1), 2);
+        assertEquals(2, state.bays.size());
+        Bays.Slot slot = Bays.slotOf(state, 1, PHONE);
+        Bays.State back = floatedAndBack(state, 1, 2, 2);
+        // Without the slot it comes back after the window that stayed.
+        assertEquals(2L, back.bays.get(0).windows()[0]);
+        Bays.State restored = Bays.restore(back, 1, slot, PHONE);
+        assertEquals(1L, restored.bays.get(0).windows()[0]);
+        assertEquals(2L, restored.bays.get(1).windows()[0]);
+    }
+
+    @Test
+    public void aPaneThatFloatsAndTilesAgainTakesItsSideOfItsNeighbour() {
+        Bays.State state = Bays.split(open(1), 1, 2, false, PHONE);
+        Bays.Slot slot = Bays.slotOf(state, 1, PHONE);
+        Bays.State back = floatedAndBack(state, 1, 2, 2);
+        Bays.Arranged laid = Bays.arrange(Bays.restore(back, 1, slot, PHONE), PHONE);
+        assertTrue(at(laid, 1).top < at(laid, 2).top);
+    }
+
+    @Test
+    public void aChangedLayoutLeavesTheReturningTileWhereItLanded() {
+        Bays.State state = Bays.newBay(open(1), 2);
+        Bays.Slot slot = Bays.slotOf(state, 1, PHONE);
+        // A third window opened a bay while 1 was a Float: the row has another bay now.
+        Bays.State away = Bays.newBay(Bays.sync(tiles(2), state, 2, PHONE), 3);
+        Bays.State back = Bays.sync(tiles(2, 3, 1), away, 1, PHONE);
+        assertEquals(Arrays.toString(back.windows()), Arrays.toString(Bays.restore(back, 1, slot, PHONE).windows()));
+    }
+
+    @Test
+    public void aTileBesideAPaneOfTwoReturnsBesideTheWholePane() {
+        // One bay: 1 beside a pane of 2 and 3 stacked; 1 floats and tiles again.
+        Bays.State bay = Bays.split(Bays.split(open(1), 1, 2, true, PHONE), 2, 3, false, PHONE);
+        Bays.Slot slot = Bays.slotOf(bay, 1, PHONE);
+        Bays.Arranged before = Bays.arrange(bay, PHONE);
+        Bays.State back = floatedAndBack(bay, 1, 2, 2, 3);
+        Bays.Arranged after = Bays.arrange(Bays.restore(back, 1, slot, PHONE), PHONE);
+        for (long id : new long[] {1, 2, 3}) {
+            assertRect(at(after, id), at(before, id).left, at(before, id).top, at(before, id).right,
+                at(before, id).bottom);
+        }
+    }
 }
