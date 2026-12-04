@@ -1269,6 +1269,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
+        syncTopItems();
         if (mStageKind != null) {
             syncStage();
             return;
@@ -1284,6 +1285,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // A layout that cannot be read leaves the shipped Dock.
             layout = null;
         }
+        // The status row stands in one bar only: the Dock draws it while it holds it (StatusRow).
+        if (layout != null) layout = StatusRow.forDock(mDockKind, layout, mStatusPlace);
+        if (shipped != null) shipped = StatusRow.forDock(mDockKind, shipped, mStatusPlace);
         DockButtonRows rows = DockButtonRows.of(layout, shipped);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
@@ -1294,6 +1298,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             syncAzRow();
         }
         mView.setDockPage(page);
+    }
+
+    /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
+    private void syncTopItems() {
+        if (mTopBar == null) return;
+        DockLayout home = null;
+        try {
+            if (mDockLayouts != null) home = mDockLayouts.of(DockLayoutKind.HOME);
+        } catch (RuntimeException e) {
+            // A layout that cannot be read leaves the shipped row.
+        }
+        mTopBar.setItems(StatusRow.topItems(home), StatusRow.topCells(home));
     }
 
     // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
@@ -2271,6 +2287,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 onMark(index);
             }
 
+            @Override public void onTopPlace() {
+                onListHeldOpen();
+            }
+
             @Override public void onTopStatus(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
                 if (mReadings == null || mTopBar == null) return;
                 if (mReadings.shownKind().isGlyph()) openStatusCard(mTopBar, cell, glyph);
@@ -2287,6 +2307,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        syncTopItems();
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);
@@ -2305,6 +2326,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mStatusPlace = next;
         setStatusInDock(StatusPlacement.inDock(next));
         if (!moved) return;
+        // The Dock draws the status row only while it holds it.
+        syncButtonRows();
         pushReading();
         syncStatusOnScreen();
         if (!StatusPlacement.shown(next)) closeReadingCard();

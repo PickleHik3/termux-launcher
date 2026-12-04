@@ -3383,19 +3383,9 @@ public final class ControlBarView extends View {
         }
     }
 
-    /**
-     * The badge's width in a row: its icon, on a Workspace its number, and in two rows the place's
-     * label ("Home", or the Workspace's own name) after them, as the prototype's pill reads.
-     */
+    /** The badge's width in a row ({@link PlaceDrawer#badgeRowWidth}). */
     private float badgeRowWidth(@NonNull ControlBarRows rows) {
-        float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
-        if (!rows.home) {
-            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
-            if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
-        }
-        String label = badgeLabel(rows);
-        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
-        return badgeWidth;
+        return mPlace.badgeRowWidth(rows);
     }
 
     static final float BADGE_LABEL_GAP_DP = 8f;

@@ -41,6 +41,8 @@ public class TopStatusBarViewPlacementTest {
         TopStatusBarView bar = new TopStatusBarView(activity, new TopStatusBarView.Listener() {
             @Override public void onTopPage(int index) {}
 
+            @Override public void onTopPlace() {}
+
             @Override public void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph) {}
         });
         layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
