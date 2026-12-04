@@ -1092,12 +1092,21 @@ public final class TerminalCommandPaletteController
         float keysTop = Float.NaN;
         // With no bar shown the dock stands over the page's foot: the glass stays above it too.
         boolean noBar = Float.isNaN(barTop);
+        // Off the bar's glass the keys are read where the stack settles (the Home gesture raises
+        // the keyboard and the palette is placed while it still slides in); the bar's glass keeps
+        // reading what is drawn, as the bar does, and is placed again as it moves.
+        View stack = mBarGlass ? null : mPaletteHost.findView(R.id.accessory_stack_container);
+        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard keyboardNow =
+            mBarGlass ? null : mPaletteHost.inAppKeyboard();
+        float stackTranslation = stack == null ? 0f : stack.getTranslationY();
+        boolean keyboardUp = keyboardNow != null && keyboardNow.isVisible();
         for (int id : BAR_ROOM_KEYS) {
             if (id == R.id.accessory_stack_container && !noBar) continue;
             View keys = mPaletteHost.findView(id);
             if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
             keys.getLocationOnScreen(mLocation);
-            float keyTop = mLocation[1] - hostY;
+            float keyTop = CommandPaletteBarRoom.settledTopPx(mLocation[1] - hostY,
+                stackTranslation, keyboardUp);
             keysTop = Float.isNaN(keysTop) ? keyTop : Math.min(keysTop, keyTop);
         }
         out[0] = top;
