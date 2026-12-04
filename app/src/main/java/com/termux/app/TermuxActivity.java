@@ -17186,6 +17186,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
                 openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
                 break;
+            case EDIT_PAGES:
+                // Today's page editor, until the pages view's pinch takes its place.
+                openOverviewDoor(false);
+                break;
             case SETTINGS:
             default:
                 openSettingsHome();

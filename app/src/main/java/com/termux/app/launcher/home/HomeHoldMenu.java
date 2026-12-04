@@ -11,11 +11,9 @@ import java.util.List;
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *
- * <p>The rows are the developer's three (Appearance, Settings, New terminal) and two
- * more of the highest value: Add widget, what a hold on a home screen is most often for, and
- * Wallpaper, the picture being the one look edit mode cannot undo. They stand in two groups, what
- * changes Home first and the rest after a divider (#484): Appearance, Edit pages,
- * Add widget, Wallpaper | New terminal, Settings.
+ * <p>The rows (one edit mode, 2026-12-04): Edit, Wallpaper | New terminal, Settings, in two
+ * groups, what changes Home first and the rest after a divider. Edit pages stands among the first
+ * until the pages view's pinch is wired; that view removes it.
  */
 public final class HomeHoldMenu {
 
@@ -25,6 +23,11 @@ public final class HomeHoldMenu {
     public enum Row {
         /** Opens edit mode with nothing selected: the bar names the page, every thing a tap away. */
         EDIT,
+        /**
+         * Opens today's page editor. Temporary: the pages view (a pinch in under edit mode) takes
+         * its place, and this row goes when that view is wired.
+         */
+        EDIT_PAGES,
         /** Opens edit mode with the wallpaper selected and its card up. */
         WALLPAPER,
         /** Opens a new terminal, as the bar's + tool does. */
@@ -34,7 +37,7 @@ public final class HomeHoldMenu {
     }
 
     private static final List<Row> ROWS = Collections.unmodifiableList(
-        Arrays.asList(Row.EDIT, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
+        Arrays.asList(Row.EDIT, Row.EDIT_PAGES, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
 
     /** The rows, top to bottom. */
     @NonNull
