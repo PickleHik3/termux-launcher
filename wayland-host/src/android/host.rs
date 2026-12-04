@@ -327,6 +327,19 @@ impl Shell {
         }
     }
 
+    /// limit-dbg (temporary): the size of the latest configure and the acked size, xdg only.
+    fn limit_dbg_sizes(&self) -> (Option<(i32, i32)>, Option<(i32, i32)>) {
+        match self {
+            Shell::Xdg(t) => with_states(t.wl_surface(), |states| {
+                let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() else { return (None, None) };
+                let Ok(a) = data.lock() else { return (None, None) };
+                let asked = a.server_pending.as_ref().unwrap_or_else(|| a.current_server_state()).size;
+                (asked.map(|s| (s.w, s.h)), a.current.size.map(|s| (s.w, s.h)))
+            }),
+            Shell::X11(_) | Shell::Layer(..) => (None, None),
+        }
+    }
+
     fn names(&self) -> (String, String) {
         let (title, app_id) = match self {
             Shell::Xdg(t) => toplevel_names(t),
@@ -521,6 +534,8 @@ pub struct Toplevel {
     reported_size: (i32, i32),
     /// The size limit was hit; logged once per toplevel.
     clamp_logged: bool,
+    /// limit-dbg (temporary): the state last logged, so only a change is logged.
+    limit_dbg: Option<LimitDbg>,
     /// The kind of the last buffer copied, so a change is logged once.
     last_kind: Option<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
@@ -627,6 +642,8 @@ struct Popup {
     grab: bool,
     /// popup_done was sent; it is not shown again, and goes when the client destroys it.
     dismissed: bool,
+    /// limit-dbg (temporary): the committed geometry and buffer size last logged.
+    limit_dbg: Option<(Option<Rect>, (i32, i32))>,
 }
 
 /// An override-redirect X window (menu, tooltip) shown in the view of the X toplevel it belongs to.
@@ -1265,6 +1282,9 @@ impl State {
         if scale_changed {
             self.apply_scale(i);
         }
+        let output = self.output_size;
+        linfo!("limit-dbg: toplevel {id}: Configure {width}x{height} scale {scale}");
+        limit_dbg_toplevel(&mut self.toplevels[i], output, "configure");
         // Until the client answers with a buffer of the new size, the view shows the old
         // contents stretched rather than whatever the resized texture holds.
         self.toplevels[i].paced.repaint();
@@ -1808,6 +1828,9 @@ impl State {
             lwarn!("toplevel {}: post failed ({rc}); the Surface is dropped until a new one comes", t.id);
             t.window = None;
         }
+        let output = self.output_size;
+        limit_dbg_toplevel(&mut self.toplevels[i], output, "post");
+        let t = &mut self.toplevels[i];
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
         if !t.shell.caught_up() {
@@ -2046,7 +2069,37 @@ impl State {
             (bound(area.0 - parent_origin.0 - gx as f64), bound(area.1 - parent_origin.1 - gy as f64)).into(),
             (bound(area.2).max(1), bound(area.3).max(1)).into(),
         );
-        positioner.get_unconstrained_geometry(target)
+        let result = positioner.get_unconstrained_geometry(target);
+        let src = if self.toplevels[i].content.2 > 0.0 && self.toplevels[i].content.3 > 0.0 {
+            "content"
+        } else if self.toplevels[i].geometry.is_some_and(|g| g.2 > 0 && g.3 > 0) {
+            "geometry"
+        } else {
+            "view"
+        };
+        let t = &self.toplevels[i];
+        linfo!(
+            "limit-dbg: toplevel {}: popup constrained: area({src})={:?} parent_origin={:?} parent_geo=({gx},{gy}) target={:?} asked size={:?} anchor={:?} edges={:?} gravity={:?} adjust={:?} offset={:?} reactive={} parent_size={:?} -> {:?}; view={:?} scale={} caught_up={} limit={:?} shown={:?}",
+            t.id,
+            area,
+            parent_origin,
+            target,
+            positioner.rect_size,
+            positioner.anchor_rect,
+            positioner.anchor_edges,
+            positioner.gravity,
+            positioner.constraint_adjustment,
+            positioner.offset,
+            positioner.reactive,
+            positioner.parent_size,
+            result,
+            t.view_size,
+            t.scale,
+            t.shell.caught_up(),
+            frame_limit_of(t, self.output_size),
+            t.shown
+        );
+        result
     }
 
     /// Sends popup_done to every popup of toplevel `i`, topmost first, and gives the keyboard back.
@@ -2632,6 +2685,7 @@ impl State {
             shown: (0, 0, 0, 0),
             reported_size: (0, 0),
             clamp_logged: false,
+            limit_dbg: None,
             last_kind: None,
             paced: Paced::new(),
             root_draw: DrawState::default(),
@@ -2874,6 +2928,50 @@ fn compose_into(
     }
 }
 
+/// limit-dbg (temporary): what decides a toplevel's post limit and shown rectangle.
+type LimitDbg = (Option<(i32, i32)>, i64, i32, bool, Option<(i32, i32)>, Option<(i32, i32)>, (i32, i32), Rect, (i64, i64, i64, i64), Option<Rect>, (i32, i32));
+
+/// limit-dbg (temporary): logs toplevel `t`'s limit state when any of it changed since the last
+/// line.
+fn limit_dbg_toplevel(t: &mut Toplevel, output: (i32, i32), why: &str) {
+    let (asked, acked) = t.shell.limit_dbg_sizes();
+    let limit = frame_limit_of(t, output);
+    let c = t.content;
+    let key: LimitDbg = (
+        t.view_size,
+        (t.scale * 1000.0).round() as i64,
+        t.output_integer,
+        t.shell.caught_up(),
+        asked,
+        acked,
+        limit,
+        t.shown,
+        ((c.0 * 10.0) as i64, (c.1 * 10.0) as i64, (c.2 * 10.0) as i64, (c.3 * 10.0) as i64),
+        t.geometry,
+        t.buffer_size,
+    );
+    if t.limit_dbg == Some(key) {
+        return;
+    }
+    t.limit_dbg = Some(key);
+    linfo!(
+        "limit-dbg: toplevel {} ({why}): view_size={:?} scale={} output_integer={} caught_up={} configured={:?} committed={:?} limit={:?} shown={:?} content={:?} geometry={:?} buffer={:?} post_view={:?}",
+        t.id,
+        t.view_size,
+        t.scale,
+        t.output_integer,
+        key.3,
+        asked,
+        acked,
+        limit,
+        t.shown,
+        c,
+        t.geometry,
+        t.buffer_size,
+        post_view(t)
+    );
+}
+
 /// The view a toplevel's post limit is taken from: an X window is drawn in the view's pixels;
 /// a Wayland client may draw it at its integer scale or the output's (`integer_scale_view`).
 fn post_view(t: &Toplevel) -> Option<(i32, i32)> {
@@ -3080,6 +3178,29 @@ impl CompositorHandler for State {
             }
         }
         self.popups.retain(|p| p.surface.alive());
+        if let Some(p) = self.popups.iter_mut().find(|p| p.surface.wl_surface() == surface) {
+            let geometry = with_states(surface, |states| {
+                states.cached_state.get::<SurfaceCachedState>().current().geometry.map(|g| (g.loc.x, g.loc.y, g.size.w, g.size.h))
+            });
+            let buffer = with_states(surface, |states| {
+                states
+                    .cached_state
+                    .get::<SurfaceAttributes>()
+                    .current()
+                    .buffer
+                    .as_ref()
+                    .and_then(|b| match b {
+                        smithay::wayland::compositor::BufferAssignment::NewBuffer(b) => source::buffer_size(b),
+                        _ => None,
+                    })
+            });
+            let buffer = buffer.or(p.limit_dbg.map(|d| d.1)).unwrap_or((0, 0));
+            let position = popup_position(&p.surface);
+            if p.limit_dbg != Some((geometry, buffer)) {
+                p.limit_dbg = Some((geometry, buffer));
+                linfo!("limit-dbg: popup commit: position={position:?} geometry={geometry:?} buffer={buffer:?}");
+            }
+        }
 
         let Some(root) = root_of(surface) else { return };
         let root_index = self.toplevel_index_for(&root);
@@ -3204,7 +3325,7 @@ impl XdgShellHandler for State {
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
         let geometry = self.constrained(&surface, positioner);
         surface.with_pending_state(|s| s.geometry = geometry);
-        self.popups.push(Popup { surface, grab: false, dismissed: false });
+        self.popups.push(Popup { surface, grab: false, dismissed: false, limit_dbg: None });
     }
 
     /// The popup takes the keyboard while its toplevel has it; a tap outside the popups
