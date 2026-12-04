@@ -29,9 +29,19 @@ public final class ThingTouchView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    /** Whether a gesture this view claimed is running (its pinch and moves are its own). */
+    public boolean claims() {
+        return !mSpent && mActiveId >= 0;
+    }
+
     private void onHold() {
         mDispatch.hold();
     }
+
+    /** The pointer that started the gesture; -1 before one, and after it lifted or was taken. */
+    private int mActiveId = -1;
+    /** The gesture ended (its finger lifted); the fingers left on the glass are not its own. */
+    private boolean mSpent;
 
     @SuppressLint("ClickableViewAccessibility")
     @Override
@@ -39,28 +49,46 @@ public final class ThingTouchView extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 removeCallbacks(mHold);
-                if (!mDispatch.down(event.getRawX(), event.getRawY())) return false;
+                mSpent = false;
+                mActiveId = event.getPointerId(0);
+                if (!mDispatch.down(event.getRawX(), event.getRawY())) {
+                    mActiveId = -1;
+                    return false;
+                }
                 if (mDispatch.waitsForHold()) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
                 removeCallbacks(mHold);
-                mDispatch.secondDown(span(event));
+                if (!mSpent) mDispatch.secondDown(span(event));
                 return true;
-            case MotionEvent.ACTION_MOVE:
-                if (event.getPointerCount() > 1) {
-                    mDispatch.span(span(event));
-                } else {
-                    mDispatch.move(event.getRawX(), event.getRawY());
-                    if (!mDispatch.waitsForHold()) removeCallbacks(mHold);
+            case MotionEvent.ACTION_POINTER_UP:
+                // The finger that started the gesture lifting ends it where it stood; another
+                // finger lifting or staying never takes it over.
+                if (!mSpent && event.getPointerId(event.getActionIndex()) == mActiveId) {
+                    removeCallbacks(mHold);
+                    mSpent = true;
+                    mDispatch.up();
                 }
                 return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (mSpent) return true;
+                int index = event.findPointerIndex(mActiveId);
+                if (index < 0) return true;
+                if (event.getPointerCount() > 1) mDispatch.span(span(event));
+                mDispatch.move(event.getX(index) + event.getRawX() - event.getX(),
+                    event.getY(index) + event.getRawY() - event.getY());
+                if (!mDispatch.waitsForHold()) removeCallbacks(mHold);
+                return true;
+            }
             case MotionEvent.ACTION_UP:
                 removeCallbacks(mHold);
-                mDispatch.up();
+                if (!mSpent) mDispatch.up();
+                mSpent = true;
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(mHold);
-                mDispatch.cancel();
+                if (!mSpent) mDispatch.cancel();
+                mSpent = true;
                 return true;
             default:
                 return true;

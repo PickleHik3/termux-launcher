@@ -41,6 +41,7 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.SidewaysPan;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
@@ -321,7 +322,28 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The axis the stack moves along: every placement, pan and throw reads it and nothing else. */
     @NonNull private StackAxis mAxis = StackAxis.BELOW;
     /** How near a whole level the position stands for the stack to count as at rest on it. */
-    private static final float REST_EPSILON = 0.001f;
+    private final SidewaysPan mSidewaysPan = new SidewaysPan();
+    /** The pages' strips as a Beside drag reads and scrolls them. */
+    private final SidewaysPan.Strips mStripsPan = new SidewaysPan.Strips() {
+        @Override public float max(int level) {
+            Page page = mPages.get(level);
+            ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+            if (page == null || layout == null || page.mFullScreen) return -1f;
+            return Math.max(0f, layout.stripWidth - roomOf(page).width());
+        }
+
+        @Override public float scroll(int level) {
+            Page page = mPages.get(level);
+            return page == null ? 0f : scrollOf(level, page);
+        }
+
+        @Override public void scrollTo(int level, float scroll) {
+            Page page = mPages.get(level);
+            if (page == null) return;
+            mPanScroll.put(level, scroll);
+            if (page.mStrip.getTranslationX() != -scroll) page.mStrip.setTranslationX(-scroll);
+        }
+    };
     @Nullable private ValueAnimator mMotion;
     /** The frame whose claimed row swipe is held: a second finger anywhere cancels it. */
     @Nullable private WindowFrame mHeldSwipe;
@@ -901,6 +923,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mMotion = null;
         }
         mPanScroll.clear();
+        // A cursor scroll still panning the columns was measured on the old axis too: its release
+        // settles nothing.
+        mPointerPanning = false;
+        mPointerPanVelocity = 0f;
         // A finger still down in a pan measured on the old axis lets go of it: its release is no settle.
         if (mNav.phase() == NavigationGesture.Phase.PANNING) {
             mHandler.removeCallbacks(mLongPress);
@@ -2147,6 +2173,28 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return mCarried != NavigationDrop.NO_WINDOW ? mLastLevel + 1 : mLastLevel;
     }
 
+    /**
+     * Workspace {@code from} was moved to number {@code to}: a slide navigation mode has put on a
+     * Workspace's strip travels with that Workspace, not with the number it left, so no Workspace
+     * wears the offset of the one that stood at its number before.
+     */
+    void workspaceMoved(int from, int to) {
+        if (mPanScroll.isEmpty() || from == to) return;
+        Map<Integer, Float> slid = new HashMap<>(mPanScroll);
+        mPanScroll.clear();
+        for (Map.Entry<Integer, Float> entry : slid.entrySet()) {
+            int level = entry.getKey();
+            int now = level == from ? to
+                : from < to && level > from && level <= to ? level - 1
+                : from > to && level >= to && level < from ? level + 1 : level;
+            mPanScroll.put(now, entry.getValue());
+            Page page = mPages.get(now);
+            if (page != null && page.mStrip.getTranslationX() != -entry.getValue()) {
+                page.mStrip.setTranslationX(-entry.getValue());
+            }
+        }
+    }
+
     /** Where navigation mode has slid the strip of the page at {@code level}, or NaN when it has not. */
     float panScroll(int level) {
         Float scroll = mPanScroll.get(level);
@@ -2312,20 +2360,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         int extent = mAxis.extentPx(getWidth(), getHeight());
         // Beside the stack shares the sideways axis with a Workspace's strip: the strip takes the
         // drag while it can scroll, and what it cannot take runs on into the next or previous
-        // place. Midway between two places the drag is the stack's alone.
+        // place, which takes its own share as the drag reaches it.
         float along = mAxis.stackPanPx(dx, dy);
-        if (mAxis.sideways() && dx != 0f) {
-            int at = Math.round(mPosition);
-            Page page = Math.abs(mPosition - at) < REST_EPSILON ? mPages.get(at) : null;
-            ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
-            if (page != null && layout != null && !page.mFullScreen) {
-                float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
-                float from = scrollOf(at, page);
-                float scroll = Math.max(0f, Math.min(max, from + dx));
-                if (scroll != from) moved = true;
-                mPanScroll.put(at, scroll);
-                if (page.mStrip.getTranslationX() != -scroll) page.mStrip.setTranslationX(-scroll);
-                along = StackAxis.overflowPx(from, max, dx);
+        if (mAxis.sideways()) {
+            along = 0f;
+            if (dx != 0f && extent > 0) {
+                mSidewaysPan.run(mPosition, mFirstLevel, reachLevel(), extent, dx, mStripsPan);
+                if (mSidewaysPan.position != mPosition) setPosition(mSidewaysPan.position);
+                moved = mSidewaysPan.moved;
             }
         }
         if (along != 0f && extent > 0) {

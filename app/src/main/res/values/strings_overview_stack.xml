@@ -17,4 +17,11 @@
     <string name="overview_stack_go_to">Go to %1$s</string>
     <string name="overview_stack_card">%1$s in %2$s</string>
     <string name="overview_stack_move_to">Move to %1$s</string>
+    <string name="pages_view_workspaces">Workspaces</string>
+    <string name="pages_view_add_home_page">Add a page</string>
+    <string name="pages_view_add_workspace">Add a Workspace</string>
+    <string name="pages_view_kind_home_page">Home page</string>
+    <string name="pages_view_kind_workspace">Workspace</string>
+    <string name="pages_view_close_workspace">Close %1$s?</string>
+    <string name="pages_view_close_workspace_message">Its windows close too.</string>
 </resources>

@@ -114,8 +114,14 @@ public final class EditJournal {
             if (!e.id.equals(domain.id())) continue;
             // Only restored entries wait for a domain; another live instance's tokens are its own
             // and mean nothing to this one.
-            if (e.domain == null) e.domain = domain;
-            else if (e.domain != domain) mEntries.remove(i);
+            if (e.domain == null) {
+                e.domain = domain;
+                // A domain that takes back carried steps has changed something this visit, even
+                // when Undo then walks all of them off the list.
+                if (!mTouched.contains(domain)) mTouched.add(domain);
+            } else if (e.domain != domain) {
+                mEntries.remove(i);
+            }
         }
         if (mPendingTouched.remove(domain.id()) && !mTouched.contains(domain)) mTouched.add(domain);
     }
@@ -157,8 +163,23 @@ public final class EditJournal {
 
     /** Lets the oldest entries go past {@link #MAX_ENTRIES}, telling their domains. */
     private void bound() {
+        bound(null);
+    }
+
+    /**
+     * As {@link #bound()}, but the steps of the domains in {@code keep} (those a revert could not
+     * put back) are not let go: the oldest other entry goes, and with none the list stays long
+     * until a later step or revert settles it.
+     */
+    private void bound(@Nullable List<Domain> keep) {
         while (mEntries.size() > MAX_ENTRIES) {
-            Entry oldest = mEntries.remove(0);
+            int at = -1;
+            for (int i = 0; i < mEntries.size() && at < 0; i++) {
+                Domain d = mEntries.get(i).domain;
+                if (keep == null || d == null || !keep.contains(d)) at = i;
+            }
+            if (at < 0) return;
+            Entry oldest = mEntries.remove(at);
             if (oldest.domain != null) oldest.domain.forget(oldest.token);
         }
     }
@@ -229,6 +250,7 @@ public final class EditJournal {
         for (Domain d : mTouched) if (!asked.contains(d)) asked.add(d);
         if (asked.isEmpty()) return RevertResult.NOTHING;
         boolean refused = false;
+        List<Domain> refusing = new ArrayList<>();
         mReverting = true;
         try {
             for (Domain d : asked) {
@@ -241,12 +263,13 @@ public final class EditJournal {
                     for (Entry e : before) if (d.hasStep(e.token)) d.forget(e.token);
                 } else {
                     refused = true;
+                    refusing.add(d);
                 }
             }
         } finally {
             mReverting = false;
         }
-        bound();
+        bound(refusing);
         return refused ? RevertResult.REFUSED : RevertResult.DONE;
     }
 

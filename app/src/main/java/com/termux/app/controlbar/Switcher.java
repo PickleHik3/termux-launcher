@@ -487,7 +487,7 @@ public final class Switcher {
         String label;
         if (target.placeChanged) {
             StackOverviewModel.Row placed = rows.get(target.place);
-            mHost.goTo(placed.place);
+            mHost.goTo(landingPlace(placed, row.isHome(), mHost.stackAxis(), stack.homePageCount()));
             label = SwitcherView.label(mActivity, placed);
         } else {
             StackOverviewModel.Row landed = rows.get(frontRow);
@@ -496,6 +496,20 @@ public final class Switcher {
             label = SwitcherView.windowLabel(mActivity, card);
         }
         showHint(bar, rail, label, centerRawX, centerRawY);
+    }
+
+    /**
+     * Where a flick onto {@code placed} goes: that row's place, except that Beside, coming back
+     * onto Home from a Workspace lands on Home's last page, the one bordering the Workspaces on the
+     * strip, whichever page Home remembers.
+     */
+    @NonNull
+    static Place landingPlace(@NonNull StackOverviewModel.Row placed, boolean fromHome,
+                              @NonNull com.termux.app.tiling.StackAxis axis, int homePages) {
+        if (placed.isHome() && !fromHome && axis.sideways() && homePages > 0) {
+            return Place.home(homePages - 1);
+        }
+        return placed.place;
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */

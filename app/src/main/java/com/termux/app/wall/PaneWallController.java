@@ -946,7 +946,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             @Override public boolean canLeaveForward() {
                 return mWall.currentPage() == PageKind.HOME && !mWall.isMoving()
                     && mWall.areGesturesEnabled()
-                    && mWall.neighbourId(1) != PaneWallLayout.NO_PAGE;
+                    && (mWall.neighbourId(1) != PaneWallLayout.NO_PAGE
+                        || mFacts.canPassPastEnd(PageKind.HOME, 1));
             }
             // A Home run after the Terminal page leaves backward from its first page, and the
             // wall's first page leaves backward into Overview, which stands before it (#356).
