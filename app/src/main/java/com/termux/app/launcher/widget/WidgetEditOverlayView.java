@@ -67,6 +67,7 @@ public final class WidgetEditOverlayView extends View {
     private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sizeChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sizeChipRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sizeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -131,6 +132,9 @@ public final class WidgetEditOverlayView extends View {
         dotPaint.setStrokeWidth(2.8f * density);
         dotPaint.setStrokeCap(Paint.Cap.ROUND);
         sizeChipPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context));
+        sizeChipRimPaint.setStyle(Paint.Style.STROKE);
+        sizeChipRimPaint.setStrokeWidth(com.termux.app.surfaces.EditSurfaceLook.raisedRimPx(context));
+        sizeChipRimPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedRim(context));
         sizeTextPaint.setColor(onSurface);
         sizeTextPaint.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
         sizeTextPaint.setTextAlign(Paint.Align.CENTER);
@@ -419,6 +423,7 @@ public final class WidgetEditOverlayView extends View {
         if (!sizeLabel.isEmpty()) {
             float chipRadius = chipRect.height() / 2f;
             canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipPaint);
+            canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipRimPaint);
             float baseline = chipRect.centerY()
                 - (sizeTextPaint.descent() + sizeTextPaint.ascent()) / 2f;
             canvas.drawText(sizeLabel, chipRect.centerX(), baseline, sizeTextPaint);

@@ -1,0 +1,563 @@
+package com.termux.app.editmode.add;
+
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.google.android.material.button.MaterialButton;
+import com.termux.R;
+import com.termux.app.editmode.EditModeController;
+import com.termux.app.launcher.widget.WidgetAddSource;
+import com.termux.app.launcher.widget.WidgetAppGroup;
+import com.termux.app.launcher.widget.WidgetPickerAdapter;
+import com.termux.app.launcher.widget.WidgetPickerSheetView;
+import com.termux.app.launcher.widget.WidgetProviderItem;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.AddItem;
+import com.termux.app.things.AddTarget;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingProvider;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The one Add sheet: widgets, Dock buttons, apps and pages in one list of sections with a search.
+ * It opens on the section that fits the selection (or the replaced thing), a tap adds, and a
+ * hold carries a widget onto the page; in replace mode it keeps the replaced thing's place, size
+ * and row by handing the pick to the target with {@code replacing}. The sheet is the widget
+ * picker's own shell (slide, scrim, glass, search) living in edit mode's layer, so it shows from
+ * any page, Home or a Workspace.
+ */
+public final class AddSheetController implements EditModeController.AddSheet {
+
+    /** What the sheet needs from the activity. */
+    public interface Host {
+        @NonNull Context context();
+
+        /** Edit mode's layer; null while there is none (the sheet does nothing). */
+        @Nullable ViewGroup layer();
+
+        @Nullable EditSurfaceLook.Glass glass();
+
+        /** Home's widget pane, or null where there is none (then Widgets shows an unavailable note). */
+        @Nullable WidgetAddSource widgets();
+
+        /** The Dock's catalogue for the bar in front, one entry each. */
+        @NonNull List<AddItem> dockItems();
+
+        /** Every app, by name. */
+        @NonNull List<AddItem> apps();
+
+        @Nullable Drawable iconOf(@NonNull AddItem item);
+
+        @NonNull List<ThingProvider> providers();
+
+        @Nullable ThingProvider providerOf(@Nullable String thingId);
+
+        /** Selects the thing a pick made. */
+        void select(@NonNull String thingId);
+
+        /** The system keyboard for the search field (its owner), or let go with null. */
+        void searchFocus(@Nullable View editor);
+
+        /** Told when the Look changes while the sheet is open, so the glass is asked for again; null stops. */
+        void listenLook(@Nullable Runnable changed);
+
+        /** A line in the sheet's own words (a pick that could not be placed). */
+        default void notice(@NonNull String message) { }
+    }
+
+    private final Host mHost;
+    /** Extra targets beyond the providers that implement {@link AddTarget} (the pages view, for one). */
+    private final List<AddTarget> mExtraTargets = new ArrayList<>();
+    /** The pages view's own add, asked before any other target while it is registered. */
+    @Nullable private AddTarget mPagesTarget;
+    /** The entry a hold carried out of the sheet, and the target that has it under the finger. */
+    @Nullable private AddItem mCarried;
+    @Nullable private AddTarget mCarryTarget;
+    @Nullable private android.widget.TextView mGhost;
+    private final int[] mViewLocation = new int[2];
+    /** Whether the widget catalogue has arrived since the Widgets section was last opened. */
+    private boolean mWidgetsLoaded;
+    /** A refusal from Home said in the sheet while it is open, else as edit mode's notice. */
+    private final java.util.function.Consumer<String> mNotices = this::say;
+
+    private void say(@NonNull String message) {
+        WidgetPickerSheetView view = mView;
+        if (view != null && view.isOpen()) view.showNotice(message);
+        else mHost.notice(message);
+    }
+
+    @Nullable private WidgetPickerSheetView mView;
+    @Nullable private AddEntryAdapter mEntries;
+    @Nullable private String mReplacing;
+    @Nullable private String mContextThing;
+    @NonNull private AddSheetPolicy.Section mSection = AddSheetPolicy.Section.WIDGETS;
+    @NonNull private String mQuery = "";
+    @NonNull private List<AddSheetPolicy.Section> mSections = Collections.emptyList();
+    private final List<MaterialButton> mChips = new ArrayList<>();
+    private boolean mWidgetCatalogue;
+    private final Runnable mLookChanged = () -> {
+        if (mView != null) mView.redress();
+    };
+
+    public AddSheetController(@NonNull Host host) {
+        mHost = host;
+    }
+
+    /** A target that is not a registered provider; the sheet asks it as it asks the others. */
+    public void addTarget(@NonNull AddTarget target) {
+        if (!mExtraTargets.contains(target)) mExtraTargets.add(target);
+    }
+
+    /**
+     * The pages view's add (a Home page or a Workspace, journalled as the pages view journals its
+     * own +); null goes back to the targets registered with {@link #addTarget}.
+     */
+    public void setPagesTarget(@Nullable AddTarget target) {
+        mPagesTarget = target;
+    }
+
+    public boolean isOpen() {
+        return mView != null && mView.isOpen();
+    }
+
+    @Override
+    public void open(@Nullable Thing selected, @Nullable String replacing) {
+        ViewGroup layer = mHost.layer();
+        if (layer == null) return;
+        WidgetPickerSheetView view = ensureView(layer);
+        mReplacing = replacing;
+        mContextThing = replacing != null ? replacing : selected == null ? null : selected.id;
+        mQuery = "";
+        if (view.isOpen()) view.close();
+        mSections = AddSheetPolicy.sections(replacing);
+        mSection = replacing != null ? mSections.get(0)
+            : AddSheetPolicy.opening(selected == null ? null : selected.id, selected == null ? null : selected.kind);
+        view.setAddMode(true);
+        buildChips(view);
+        view.setSheetGlass(mHost.glass());
+        view.setTitleText(view.getContext().getString(replacing == null ? R.string.add_sheet_title
+            : R.string.add_sheet_replace_title));
+        view.setReducedMotion(false);
+        WidgetAddSource widgets = mHost.widgets();
+        if (widgets != null) widgets.noticesTo(mNotices);
+        view.open();
+        mHost.listenLook(mLookChanged);
+        showSection(mSection);
+    }
+
+    @Override
+    public boolean back() {
+        if (!isOpen()) return false;
+        mView.close();
+        return true;
+    }
+
+    @Override
+    public void close() {
+        if (mView == null) return;
+        WidgetAddSource widgets = mHost.widgets();
+        if (widgets != null) widgets.cancelCatalog();
+        mView.closeImmediate();
+        mHost.listenLook(null);
+    }
+
+    // ---------------------------------------------------------------- the view
+
+    @NonNull
+    private WidgetPickerSheetView ensureView(@NonNull ViewGroup layer) {
+        if (mView != null && mView.getParent() == layer) return mView;
+        if (mView != null && mView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) mView.getParent()).removeView(mView);
+        }
+        WidgetPickerSheetView view = new WidgetPickerSheetView(mHost.context(),
+            new WidgetPickerAdapter.Listener() {
+                @Override public void onProviderSelected(@NonNull WidgetProviderItem item) {
+                    pick(widgetItem(item));
+                }
+
+                @Override public void onProviderHeld(@NonNull WidgetProviderItem item, @NonNull View card,
+                                                     float rawX, float rawY) {
+                    carry(item, card, rawX, rawY);
+                }
+            });
+        view.setSearchFocusListener(mHost::searchFocus);
+        view.setQueryListener(query -> {
+            mQuery = query;
+            if (mSection != AddSheetPolicy.Section.WIDGETS) showEntries();
+            else widgetNotice();
+        });
+        view.setOnCloseListener(this::released);
+        layer.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        mEntries = new AddEntryAdapter(new AddEntryAdapter.Listener() {
+            @Override public void onPick(@NonNull AddItem item) {
+                pick(item);
+            }
+
+            @Override public void onHold(@NonNull AddItem item, float rawX, float rawY) {
+                hold(item, rawX, rawY);
+            }
+        }, mHost::iconOf);
+        mView = view;
+        return view;
+    }
+
+    /** The sheet has closed, however: nothing is loading and the Look is no longer followed. */
+    private void released() {
+        endCarry();
+        WidgetAddSource widgets = mHost.widgets();
+        if (widgets != null) widgets.cancelCatalog();
+        mHost.listenLook(null);
+    }
+
+    private void buildChips(@NonNull WidgetPickerSheetView view) {
+        ViewGroup bar = view.sectionBar();
+        bar.removeAllViews();
+        mChips.clear();
+        Context context = view.getContext();
+        // A single section needs no chip row.
+        bar.setVisibility(mSections.size() > 1 ? View.VISIBLE : View.GONE);
+        for (AddSheetPolicy.Section section : mSections) {
+            MaterialButton chip = new MaterialButton(context, null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            chip.setText(sectionName(context, section));
+            chip.setSingleLine(true);
+            chip.setMinWidth(0);
+            chip.setMinimumWidth(0);
+            chip.setOnClickListener(v -> showSection(section));
+            chip.setTag(section);
+            mChips.add(chip);
+            bar.addView(chip, new android.widget.LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+    }
+
+    private static int sectionName(@NonNull AddSheetPolicy.Section section) {
+        switch (section) {
+            case DOCK: return R.string.add_section_dock;
+            case APPS: return R.string.add_section_apps;
+            case PAGES: return R.string.add_section_pages;
+            default: return R.string.add_section_widgets;
+        }
+    }
+
+    @NonNull
+    private static String sectionName(@NonNull Context context, @NonNull AddSheetPolicy.Section section) {
+        return context.getString(sectionName(section));
+    }
+
+    private void showSection(@NonNull AddSheetPolicy.Section section) {
+        WidgetPickerSheetView view = mView;
+        if (view == null) return;
+        mSection = section;
+        for (MaterialButton chip : mChips) {
+            chip.setChecked(chip.getTag() == section);
+            chip.setAlpha(chip.getTag() == section ? 1f : 0.7f);
+        }
+        WidgetAddSource widgets = mHost.widgets();
+        if (widgets != null && mWidgetCatalogue) widgets.cancelCatalog();
+        if (section == AddSheetPolicy.Section.WIDGETS && widgets != null) {
+            mWidgetCatalogue = true;
+            mWidgetsLoaded = false;
+            view.hideNotice();
+            view.list().setAdapter(view.adapter());
+            view.adapter().setPreviewLoader(widgets.previews());
+            view.adapter().setFitPredicate(item -> widgets.fits(item, mReplacing));
+            view.adapter().setQuery(mQuery);
+            view.showLoading();
+            widgets.loadCatalog(mReplacing, new WidgetAddSource.Catalog() {
+                @Override public void onSections(@NonNull List<WidgetAppGroup> sections) {
+                    if (mSection == AddSheetPolicy.Section.WIDGETS) view.showSections(sections);
+                }
+
+                @Override public void onGroups(@NonNull List<WidgetAppGroup> groups) {
+                    if (mSection != AddSheetPolicy.Section.WIDGETS) return;
+                    view.showCatalog(groups);
+                    mWidgetsLoaded = true;
+                    mWidgetsEmpty = groups.isEmpty();
+                    widgetNotice();
+                }
+            });
+            return;
+        }
+        mWidgetCatalogue = false;
+        view.list().setAdapter(mEntries);
+        showEntries();
+    }
+
+    /** Whether the catalogue that arrived holds no widget at all. */
+    private boolean mWidgetsEmpty;
+
+    /**
+     * The Widgets section's line once the catalogue is in: why the list is empty (no widgets, a
+     * search that found nothing, nothing that fits the place or the grid), or none.
+     */
+    private void widgetNotice() {
+        WidgetPickerSheetView view = mView;
+        if (view == null || mSection != AddSheetPolicy.Section.WIDGETS || !mWidgetsLoaded) return;
+        Context context = view.getContext();
+        WidgetPickerAdapter adapter = view.adapter();
+        if (mWidgetsEmpty) {
+            view.showNotice(context.getString(R.string.widget_picker_empty));
+        } else if (adapter.searchFoundNothing()) {
+            view.showNotice(context.getString(R.string.widget_picker_no_matches));
+        } else if (!adapter.anyProviderFits()) {
+            view.showNotice(context.getString(mReplacing != null ? R.string.add_nothing_fits
+                : R.string.widget_picker_grid_full));
+        } else {
+            view.hideNotice();
+        }
+    }
+
+    private void showEntries() {
+        WidgetPickerSheetView view = mView;
+        AddEntryAdapter entries = mEntries;
+        if (view == null || entries == null) return;
+        Context context = view.getContext();
+        List<AddItem> items = AddSheetPolicy.filter(itemsOf(mSection, context), mQuery);
+        List<AddItem> placeable = new ArrayList<>(items.size());
+        for (AddItem item : items) if (targetFor(item) != null) placeable.add(item);
+        entries.submit(placeable);
+        if (mSection == AddSheetPolicy.Section.WIDGETS) {
+            view.showNotice(context.getString(R.string.add_widgets_unavailable));
+        } else if (placeable.isEmpty()) {
+            view.showNotice(context.getString(mQuery.isEmpty() ? R.string.add_nothing_fits
+                : R.string.widget_picker_no_matches));
+        } else {
+            view.hideNotice();
+        }
+    }
+
+    @NonNull
+    private List<AddItem> itemsOf(@NonNull AddSheetPolicy.Section section, @NonNull Context context) {
+        switch (section) {
+            case DOCK: return mHost.dockItems();
+            case APPS: return mHost.apps();
+            case PAGES:
+                List<AddItem> pages = new ArrayList<>(2);
+                pages.add(new AddItem(AddItem.KIND_PAGE, AddSheetPolicy.PAGE_HOME,
+                    context.getString(R.string.add_page_home), null));
+                pages.add(new AddItem(AddItem.KIND_PAGE, AddSheetPolicy.PAGE_WORKSPACE,
+                    context.getString(R.string.add_page_workspace), null));
+                return pages;
+            default: return Collections.emptyList();
+        }
+    }
+
+    // ---------------------------------------------------------------- placing
+
+    @NonNull
+    private static AddItem widgetItem(@NonNull WidgetProviderItem item) {
+        String key = item.builtinKind != null ? "builtin:" + item.builtinKind
+            : item.info != null ? item.info.provider.flattenToString() + "#" + item.profileSerial
+            : item.label;
+        return new AddItem(AddItem.KIND_WIDGET, key, item.label, item);
+    }
+
+    /**
+     * The target that takes {@code item}: the one that owns the thing the sheet was opened on
+     * first (a Dock selected offers its entries to the Dock), then the others in turn; null when
+     * none can.
+     */
+    @Nullable
+    AddTarget targetFor(@NonNull AddItem item) {
+        List<AddTarget> ordered = orderedTargets();
+        for (AddTarget target : ordered) {
+            if (target.canPlace(item, mReplacing)) return target;
+        }
+        return null;
+    }
+
+    @NonNull
+    private List<AddTarget> orderedTargets() {
+        List<AddTarget> out = new ArrayList<>();
+        if (mPagesTarget != null) out.add(mPagesTarget);
+        ThingProvider owner = mHost.providerOf(mContextThing);
+        if (owner instanceof AddTarget) out.add((AddTarget) owner);
+        for (ThingProvider provider : mHost.providers()) {
+            if (provider instanceof AddTarget && !out.contains(provider)) out.add((AddTarget) provider);
+        }
+        for (AddTarget target : mExtraTargets) if (!out.contains(target)) out.add(target);
+        return out;
+    }
+
+    private void pick(@NonNull AddItem item) {
+        AddTarget target = targetFor(item);
+        if (target == null) {
+            Context context = mHost.context();
+            mNotices.accept(context.getString(R.string.add_nothing_fits));
+            return;
+        }
+        String placed = target.place(item, mReplacing);
+        if (placed == null) return;
+        if (mView != null) mView.close();
+        mHost.select(placed);
+    }
+
+    /** A hold on a widget row: carried onto the page when Home is in front, else it is a tap. */
+    private void carry(@NonNull WidgetProviderItem item, @NonNull View card, float rawX, float rawY) {
+        WidgetAddSource widgets = mHost.widgets();
+        WidgetPickerSheetView view = mView;
+        if (widgets == null || view == null || mReplacing != null || !widgets.canCarry()) {
+            pick(widgetItem(item));
+            return;
+        }
+        if (!widgets.beginCarry(item, card, rawX, rawY)) return;
+        view.forwardCarryTo(widgets.carryTarget());
+    }
+
+    // ---------------------------------------------------------------- carrying an entry
+
+    /**
+     * A hold on a Dock entry or an app: the sheet steps aside and the entry follows the finger to
+     * the place under it (the Dock, Home), the way a widget is carried. A page has no place to be
+     * carried to, and replace mode keeps the replaced thing's place: there a hold is a tap.
+     */
+    private void hold(@NonNull AddItem item, float rawX, float rawY) {
+        WidgetPickerSheetView view = mView;
+        if (view == null || mReplacing != null || AddItem.KIND_PAGE.equals(item.kind)
+            || targetFor(item) == null) {
+            pick(item);
+            return;
+        }
+        endCarry();
+        mCarried = item;
+        android.widget.TextView ghost = ghost(view, item);
+        mGhost = ghost;
+        view.addView(ghost);
+        view.forwardCarryTo(this::carryEvent);
+        carryMove(rawX, rawY);
+    }
+
+    private void carryEvent(@NonNull MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                carryMove(event.getRawX(), event.getRawY());
+                break;
+            case MotionEvent.ACTION_UP:
+                carryDrop(event.getRawX(), event.getRawY());
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                endCarry();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The targets a carry is offered to: those in front first, the one behind them (Home) last. */
+    @NonNull
+    private List<AddTarget> carryOrder() {
+        List<AddTarget> ordered = orderedTargets();
+        List<AddTarget> out = new ArrayList<>(ordered.size());
+        for (AddTarget target : ordered) if (!target.behind()) out.add(target);
+        for (AddTarget target : ordered) if (target.behind()) out.add(target);
+        return out;
+    }
+
+    private void carryMove(float rawX, float rawY) {
+        AddItem item = mCarried;
+        if (item == null) return;
+        AddTarget over = null;
+        for (AddTarget target : carryOrder()) {
+            if (target.canPlace(item, null) && target.carryOver(item, rawX, rawY)) {
+                over = target;
+                break;
+            }
+        }
+        if (mCarryTarget != null && mCarryTarget != over) mCarryTarget.carryLeft(item);
+        mCarryTarget = over;
+        android.widget.TextView ghost = mGhost;
+        WidgetPickerSheetView view = mView;
+        if (ghost == null || view == null) return;
+        // The target shows the entry where it would land; over nothing the sheet's own picture does.
+        ghost.setVisibility(over == null ? View.VISIBLE : View.INVISIBLE);
+        view.getLocationOnScreen(mViewLocation);
+        ghost.setTranslationX(rawX - mViewLocation[0] - ghost.getWidth() / 2f);
+        ghost.setTranslationY(rawY - mViewLocation[1] - ghost.getHeight() / 2f);
+    }
+
+    private void carryDrop(float rawX, float rawY) {
+        AddItem item = mCarried;
+        AddTarget target = mCarryTarget;
+        mCarryTarget = null;
+        String placed = item == null || target == null ? null : target.dropAt(item, rawX, rawY);
+        endCarry();
+        if (placed != null) mHost.select(placed);
+    }
+
+    /** The carry is over, however: the target lets go of what it showed and the picture goes. */
+    private void endCarry() {
+        AddItem item = mCarried;
+        AddTarget target = mCarryTarget;
+        mCarried = null;
+        mCarryTarget = null;
+        if (item != null && target != null) target.carryLeft(item);
+        android.widget.TextView ghost = mGhost;
+        mGhost = null;
+        if (ghost != null && ghost.getParent() instanceof ViewGroup) {
+            ((ViewGroup) ghost.getParent()).removeView(ghost);
+        }
+    }
+
+    /** The carried entry's picture: its icon and name on a raised pill. */
+    @NonNull
+    private android.widget.TextView ghost(@NonNull WidgetPickerSheetView view, @NonNull AddItem item) {
+        Context context = view.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        android.widget.TextView ghost = new android.widget.TextView(context);
+        ghost.setText(item.label);
+        ghost.setSingleLine(true);
+        ghost.setTextColor(EditSurfaceLook.ink(context));
+        int padH = Math.round(16 * density);
+        int padV = Math.round(8 * density);
+        ghost.setPadding(padH, padV, padH, padV);
+        ghost.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        ghost.setCompoundDrawablePadding(Math.round(8 * density));
+        Drawable icon = mHost.iconOf(item);
+        if (icon != null) {
+            Drawable.ConstantState state = icon.getConstantState();
+            Drawable shown = state != null ? state.newDrawable().mutate() : icon;
+            int size = Math.round(24 * density);
+            shown.setBounds(0, 0, size, size);
+            ghost.setCompoundDrawablesRelative(shown, null, null, null);
+        }
+        ghost.setBackground(EditSurfaceLook.raisedPill(context, false, 24 * density));
+        ghost.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        ghost.setVisibility(View.INVISIBLE);
+        return ghost;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    AddItem carriedForTest() {
+        return mCarried;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    WidgetPickerSheetView viewForTest() {
+        return mView;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    void holdForTest(@NonNull AddItem item, float rawX, float rawY) {
+        hold(item, rawX, rawY);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    void pickForTest(@NonNull AddItem item) {
+        pick(item);
+    }
+}

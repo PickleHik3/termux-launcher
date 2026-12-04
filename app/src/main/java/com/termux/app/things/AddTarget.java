@@ -24,4 +24,32 @@ public interface AddTarget {
      */
     @Nullable
     String place(@NonNull AddItem item, @Nullable String replacing);
+
+    /**
+     * A held entry carried out of the Add sheet is over ({@code rawX}, {@code rawY}) on screen:
+     * whether it would land here, showing where while it would. The sheet asks the targets in
+     * front first and those {@link #behind()} last; the first that says yes has the carry, and
+     * the one that had it before is told {@link #carryLeft}.
+     */
+    default boolean carryOver(@NonNull AddItem item, float rawX, float rawY) {
+        return false;
+    }
+
+    /**
+     * Let go at ({@code rawX}, {@code rawY}), where {@link #carryOver} last said yes: the new
+     * thing's id (one Undo step, as a {@link #place}), or null when nothing went in.
+     */
+    @Nullable
+    default String dropAt(@NonNull AddItem item, float rawX, float rawY) {
+        return null;
+    }
+
+    /** The carry moved off this target, or ended without a drop here: let go of what it showed. */
+    default void carryLeft(@NonNull AddItem item) {
+    }
+
+    /** Whether this target fills the page behind the others (Home): asked last for a carry. */
+    default boolean behind() {
+        return false;
+    }
 }

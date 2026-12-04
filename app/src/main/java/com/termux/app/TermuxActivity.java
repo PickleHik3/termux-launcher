@@ -35455,6 +35455,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** Whether the pane's own widget picker follows the Look (registered once, below). */
+    private boolean mPanePickerFollowsLook;
+
     private void createWidgetPaneController() {
         View view = findViewById(R.id.widget_pane);
         // Terminal-only installs keep the status pane (clock, status) but not the widget grid.
@@ -35465,6 +35468,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(view instanceof com.termux.app.launcher.widget.WidgetPaneView)
             || mWidgetHostController == null) return;
         ((com.termux.app.launcher.widget.WidgetPaneView) view).picker().setSheetGlass(editSheetGlass());
+        if (!mPanePickerFollowsLook) {
+            // The pane's own picker wears the sheets' glass too: a Look change while it is open
+            // dresses it again (a closed picker ignores it). Once per activity; the pane is found anew.
+            mPanePickerFollowsLook = true;
+            terlLooks().addListener(() -> {
+                View pane = findViewById(R.id.widget_pane);
+                if (pane instanceof com.termux.app.launcher.widget.WidgetPaneView) {
+                    ((com.termux.app.launcher.widget.WidgetPaneView) pane).picker().redress();
+                }
+            });
+        }
         mWidgetPaneController = new com.termux.app.launcher.widget.WidgetPaneController(
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
@@ -35502,6 +35516,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (!isTerlDesktopOn()) return false;
                     mEditMode.openOn(thingId);
                     return mEditMode.isOpen();
+                }
+                @Override public void showHome() {
+                    if (mTilingDesktop != null) mTilingDesktop.home();
+                }
+                @Override public void openAddReplacing(@NonNull String thingId) {
+                    mEditMode.openAddReplacing(thingId);
                 }
                 @Override public void onWidgetEditSessionChanged(boolean editing) {
                     // The page's edit bar belongs to the mode: up while a widget is being
@@ -38799,6 +38819,122 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 pages.page(afterId) != null ? afterId : com.termux.app.wall.WallPages.END, null));
         if (added.ok() && added.page != null) noteTerminalPageId(added.page.id);
         if (mPaneWallController != null) mPaneWallController.refreshPages();
+    }
+
+    /**
+     * The one Add sheet (edit mode's Add and a card's replace glyph): widgets, Dock buttons, apps
+     * and pages from any page. Registered once with edit mode; reads the pane and the Dock when
+     * it opens, so a rebuilt pane is found.
+     */
+    private final com.termux.app.editmode.add.AddSheetController mAddSheet =
+        new com.termux.app.editmode.add.AddSheetController(new AddSheetHost());
+
+    {
+        mEditMode.setAddSheet(mAddSheet);
+        mAddSheet.addTarget(new PageAddTarget());
+    }
+
+    private final class AddSheetHost implements com.termux.app.editmode.add.AddSheetController.Host {
+        @Nullable private Runnable mLookChanged;
+        private final com.termux.app.look.TerlLookStore.Listener mLook = () -> {
+            if (mLookChanged != null) mLookChanged.run();
+        };
+
+        @NonNull @Override public android.content.Context context() {
+            return TermuxActivity.this;
+        }
+
+        @Nullable @Override public ViewGroup layer() {
+            return com.termux.app.window.WindowLayers.host(TermuxActivity.this,
+                com.termux.app.window.WindowLayer.EDITOR);
+        }
+
+        @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass glass() {
+            return editSheetGlass();
+        }
+
+        @Nullable @Override public com.termux.app.launcher.widget.WidgetAddSource widgets() {
+            return mWidgetPaneController == null ? null : mWidgetPaneController.addSource();
+        }
+
+        @NonNull @Override public java.util.List<com.termux.app.things.AddItem> dockItems() {
+            com.termux.app.controlbar.ControlBar bar = mControlBar;
+            return com.termux.app.controlbar.dock.editor.DockAddEntries.items(TermuxActivity.this,
+                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
+                barStatusPlace());
+        }
+
+        @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {
+            java.util.List<com.termux.app.things.AddItem> out = new java.util.ArrayList<>();
+            for (com.termux.app.launcher.model.LauncherAppEntry entry
+                : com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this).getAllApps()) {
+                out.add(new com.termux.app.things.AddItem(com.termux.app.things.AddItem.KIND_APP,
+                    entry.appRef.packageName + "/" + entry.appRef.activityName, entry.label, entry));
+            }
+            return out;
+        }
+
+        @Nullable @Override public android.graphics.drawable.Drawable iconOf(
+                @NonNull com.termux.app.things.AddItem item) {
+            if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
+            return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
+                .icons().artwork((com.termux.app.launcher.model.LauncherAppEntry) item.payload);
+        }
+
+        @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
+            return mEditMode.providers();
+        }
+
+        @Nullable @Override public com.termux.app.things.ThingProvider providerOf(@Nullable String thingId) {
+            return mEditMode.providerOf(thingId);
+        }
+
+        @Override public void select(@NonNull String thingId) {
+            mEditMode.select(thingId);
+        }
+
+        @Override public void searchFocus(@Nullable View editor) {
+            if (editor == null) {
+                if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+                return;
+            }
+            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
+            onSystemImeRequested();
+            editor.post(() -> {
+                if (!editor.hasFocus()) editor.requestFocus();
+                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
+            });
+        }
+
+        @Override public void listenLook(@Nullable Runnable changed) {
+            if (changed == null) terlLooks().removeListener(mLook);
+            else if (mLookChanged == null) terlLooks().addListener(mLook);
+            mLookChanged = changed;
+        }
+
+        @Override public void notice(@NonNull String message) {
+            android.widget.Toast.makeText(TermuxActivity.this, message, android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** The Add sheet's pages: a Home page or a Workspace, by the path Overview's + takes today. */
+    private final class PageAddTarget implements com.termux.app.things.AddTarget {
+        @Override public boolean canPlace(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
+            if (replacing != null || !com.termux.app.things.AddItem.KIND_PAGE.equals(item.kind)) return false;
+            if (com.termux.app.editmode.add.AddSheetPolicy.PAGE_HOME.equals(item.key)) {
+                return new OverviewPageAdder().homePagesShown();
+            }
+            return com.termux.app.editmode.add.AddSheetPolicy.PAGE_WORKSPACE.equals(item.key);
+        }
+
+        @Nullable @Override public String place(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
+            if (!canPlace(item, replacing)) return null;
+            boolean home = com.termux.app.editmode.add.AddSheetPolicy.PAGE_HOME.equals(item.key);
+            OverviewPageAdder adder = new OverviewPageAdder();
+            boolean added = home ? adder.addHomePage(-1) : adder.addWorkspace(-1);
+            if (!added) return null;
+            return home ? com.termux.app.things.ThingIds.HOME : com.termux.app.things.ThingIds.WORKSPACE;
+        }
     }
 
     /**

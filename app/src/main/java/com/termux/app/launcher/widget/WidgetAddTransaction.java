@@ -28,13 +28,18 @@ public final class WidgetAddTransaction {
     @Nullable public final String originToken;
     @NonNull private final Bundle requestedOptions;
     public final long startedAtMillis;
+    /**
+     * The widget this add stands in for, or 0 for none (built-ins are negative): it keeps its cell until the add commits, and the
+     * commit that makes the new one active takes it off in the same save.
+     */
+    public final int replacesId;
 
     public WidgetAddTransaction(@NonNull String token, int appWidgetId,
                                 @NonNull ComponentName provider, long profileSerial,
                                 @NonNull Stage stage, @Nullable Bundle requestedOptions,
                                 long startedAtMillis) {
         this(token, appWidgetId, provider, profileSerial, stage, new WidgetCellRect(0, 0, 1, 1),
-            0, null, requestedOptions, startedAtMillis);
+            0, 0, null, requestedOptions, startedAtMillis, 0);
     }
 
     public WidgetAddTransaction(@NonNull String token, int appWidgetId,
@@ -43,7 +48,7 @@ public final class WidgetAddTransaction {
                                 long gridRevision, @Nullable String originToken,
                                 @Nullable Bundle requestedOptions, long startedAtMillis) {
         this(token, appWidgetId, provider, profileSerial, stage, cell, 0, gridRevision,
-            originToken, requestedOptions, startedAtMillis);
+            originToken, requestedOptions, startedAtMillis, 0);
     }
 
     public WidgetAddTransaction(@NonNull String token, int appWidgetId,
@@ -51,6 +56,16 @@ public final class WidgetAddTransaction {
                                 @NonNull Stage stage, @NonNull WidgetCellRect cell, int page,
                                 long gridRevision, @Nullable String originToken,
                                 @Nullable Bundle requestedOptions, long startedAtMillis) {
+        this(token, appWidgetId, provider, profileSerial, stage, cell, page, gridRevision,
+            originToken, requestedOptions, startedAtMillis, 0);
+    }
+
+    public WidgetAddTransaction(@NonNull String token, int appWidgetId,
+                                @NonNull ComponentName provider, long profileSerial,
+                                @NonNull Stage stage, @NonNull WidgetCellRect cell, int page,
+                                long gridRevision, @Nullable String originToken,
+                                @Nullable Bundle requestedOptions, long startedAtMillis,
+                                int replacesId) {
         if (token.isEmpty()) throw new IllegalArgumentException("token must not be empty");
         if (appWidgetId <= 0) throw new IllegalArgumentException("appWidgetId must be positive");
         if (page < 0) throw new IllegalArgumentException("page must not be negative");
@@ -65,6 +80,7 @@ public final class WidgetAddTransaction {
         this.originToken = originToken;
         this.requestedOptions = requestedOptions == null ? new Bundle() : new Bundle(requestedOptions);
         this.startedAtMillis = startedAtMillis;
+        this.replacesId = replacesId == appWidgetId ? 0 : replacesId;
     }
 
     /** Returns a defensive copy so an external activity cannot mutate durable transaction state. */
@@ -73,16 +89,21 @@ public final class WidgetAddTransaction {
     @NonNull
     public WidgetAddTransaction withStage(@NonNull Stage value) {
         return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, value,
-            cell, page, gridRevision, originToken, requestedOptions, startedAtMillis);
+            cell, page, gridRevision, originToken, requestedOptions, startedAtMillis, replacesId);
     }
 
     @NonNull public WidgetAddTransaction withCell(@NonNull WidgetCellRect value) {
         return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, stage,
-            value, page, gridRevision, originToken, requestedOptions, startedAtMillis);
+            value, page, gridRevision, originToken, requestedOptions, startedAtMillis, replacesId);
     }
 
     @NonNull public WidgetAddTransaction withPage(int value) {
         return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, stage,
-            cell, value, gridRevision, originToken, requestedOptions, startedAtMillis);
+            cell, value, gridRevision, originToken, requestedOptions, startedAtMillis, replacesId);
+    }
+
+    @NonNull public WidgetAddTransaction withReplaces(int value) {
+        return new WidgetAddTransaction(token, appWidgetId, provider, profileSerial, stage,
+            cell, page, gridRevision, originToken, requestedOptions, startedAtMillis, value);
     }
 }

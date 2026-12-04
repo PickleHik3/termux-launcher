@@ -729,10 +729,15 @@ public final class LauncherWidgetRepository {
 
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
                                            int page) {
+        return canReserve(expectedRevision, cell, page, WidgetGridPlacementPolicy.IGNORE_NONE);
+    }
+
+    /** As {@link #canReserve(long, WidgetCellRect, int)}, with {@code replacesId}'s cell free. */
+    public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
+                                           int page, int replacesId) {
         return pending == null && expectedRevision == revision
             && page >= 0 && page < pageCount
-            && WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(page), cell,
-                WidgetGridPlacementPolicy.IGNORE_NONE);
+            && WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(page), cell, replacesId);
     }
 
     /**
@@ -1351,6 +1356,42 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, Math.max(1, nextPageCount), revision + 1);
     }
 
+    /**
+     * One save that puts {@code record} in and takes {@code replacedId} off, so a replacement
+     * never leaves a moment (or a page) without one of the two. A platform widget taken off this
+     * way still holds its host ID; the caller gives it back once this returns true.
+     */
+    public synchronized boolean replaceRecord(int replacedId, @NonNull LauncherWidgetRecord record) {
+        if (records.containsKey(record.appWidgetId)) return false;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.remove(replacedId);
+        next.put(record.appWidgetId, record);
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * Puts an earlier layout back in one save: {@code remove} go (never a platform widget, whose
+     * host ID only its own removal gives back), {@code put} are stored under their keys, and Home
+     * has {@code nextPageCount} pages with {@code fresh} the user's own empty ones. All or nothing.
+     */
+    public synchronized boolean restoreLayout(@NonNull Collection<Integer> remove,
+                                              @NonNull Collection<LauncherWidgetRecord> put,
+                                              int nextPageCount, @NonNull Collection<Integer> fresh) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        for (Integer id : remove) {
+            LauncherWidgetRecord gone = next.get(id);
+            if (gone != null && gone.hasPlatformId()) return false;
+            next.remove(id);
+        }
+        for (LauncherWidgetRecord record : put) {
+            LauncherWidgetRecord existing = records.get(record.appWidgetId);
+            if (existing != null && (!existing.provider.equals(record.provider)
+                || existing.profileSerial != record.profileSerial)) return false;
+            next.put(record.appWidgetId, record);
+        }
+        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
+    }
+
     public synchronized boolean removeRecord(int appWidgetId) {
         if (!records.containsKey(appWidgetId)) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
@@ -1412,8 +1453,7 @@ public final class LauncherWidgetRepository {
             throw new IllegalArgumentException("pending ID is already active");
         }
         if (pending == null && !WidgetGridPlacementPolicy.canPlace(grid,
-            recordsOnPage(transaction.page), transaction.cell,
-            WidgetGridPlacementPolicy.IGNORE_NONE)) {
+            recordsOnPage(transaction.page), transaction.cell, transaction.replacesId)) {
             WidgetGridPlacementPolicy.Result fallback = WidgetGridPlacementPolicy.findPlacement(
                 grid, recordsOnPage(transaction.page), transaction.cell.columnSpan(),
                 transaction.cell.rowSpan());
@@ -1430,7 +1470,7 @@ public final class LauncherWidgetRepository {
             || transaction.gridRevision != expectedRevision) return false;
         if (transaction.page >= pageCount) return false;
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
-            transaction.cell, WidgetGridPlacementPolicy.IGNORE_NONE)) return false;
+            transaction.cell, transaction.replacesId)) return false;
         return commitValidated(records, transaction, grid, pageCount, revision + 1);
     }
 
@@ -1447,6 +1487,8 @@ public final class LauncherWidgetRepository {
             || pending.appWidgetId != record.appWidgetId || !pending.cell.equals(record.cell)) return false;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(record.appWidgetId); // DELETING self-record, if present, is the same reservation.
+        // A replacement takes the widget it stands in for off in this same save.
+        if (pending.replacesId != 0) next.remove(pending.replacesId);
         next.put(record.appWidgetId, record);
         return commitValidated(next, null, grid, pageCount, revision + 1);
     }
@@ -1679,9 +1721,16 @@ public final class LauncherWidgetRepository {
         int ignored = same != null && same.state == LauncherWidgetRecord.State.DELETING
             ? same.appWidgetId : -1;
         List<LauncherWidgetRecord> group = byPage.get(transaction.page);
-        return WidgetGridPlacementPolicy.canPlace(definition,
-            group == null ? Collections.<LauncherWidgetRecord>emptyList() : group,
-            transaction.cell, ignored);
+        if (group == null) group = Collections.<LauncherWidgetRecord>emptyList();
+        if (transaction.replacesId != 0) {
+            // The widget a replacement stands in for keeps the cell until the add commits.
+            List<LauncherWidgetRecord> others = new ArrayList<>(group.size());
+            for (LauncherWidgetRecord record : group) {
+                if (record.appWidgetId != transaction.replacesId) others.add(record);
+            }
+            group = others;
+        }
+        return WidgetGridPlacementPolicy.canPlace(definition, group, transaction.cell, ignored);
     }
 
     /**
@@ -2272,6 +2321,7 @@ public final class LauncherWidgetRepository {
         if (value.originToken != null) out.put("origin", value.originToken);
         out.put("options", encodeBundle(value.requestedOptions()));
         out.put("started", value.startedAtMillis);
+        if (value.replacesId != 0) out.put("replaces", value.replacesId);
         return out;
     }
 
@@ -2287,7 +2337,7 @@ public final class LauncherWidgetRepository {
             cell, Math.max(0, value.optInt("page", 0)),
             hasCell ? value.optLong("gridRevision", 0) : 0,
             value.optString("origin", null), decodeBundle(value.optJSONObject("options")),
-            value.getLong("started"));
+            value.getLong("started"), value.optInt("replaces", 0));
     }
 
     private static JSONObject encodeBundle(Bundle bundle) throws JSONException {
