@@ -808,6 +808,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
+     * Moves Workspace {@code from} to number {@code to} ({@link TilingStack#moveWorkspace}) and
+     * re-places the Workspaces. False when nothing moved.
+     */
+    public boolean moveWorkspace(int from, int to) {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        if (!mStack.moveWorkspace(from, to)) return false;
+        // The Workspace the user was last in before Home keeps its identity, not its number.
+        if (mLastWorkspace == from) mLastWorkspace = to;
+        else if (from < to && mLastWorkspace > from && mLastWorkspace <= to) mLastWorkspace--;
+        else if (from > to && mLastWorkspace >= to && mLastWorkspace < from) mLastWorkspace++;
+        afterRearrange(before);
+        return true;
+    }
+
+    /**
      * Window {@code windowId} joins {@code targetId}'s tile as a tab, wherever either stands
      * ({@link TilingStack#joinTab}). False when nothing changed.
      */
@@ -3351,6 +3367,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mHeldLevels = heldLevels;
         Set<Integer> liveLevels = new HashSet<>();
         Map<Long, TilingDesktopView.WindowFrame> liveFrames = new HashMap<>();
+        // Each page's live tiles; their frames are looked up once every page has rendered.
+        Map<Integer, Set<Long>> liveOn = new HashMap<>();
         Map<TilingWorkspace, Bays.State> states = new IdentityHashMap<>();
         Bays.Metrics metrics = metrics();
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
@@ -3436,10 +3454,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             mHeaderMaximised.put(number, maximisedIds);
             mHeaderFilling.put(number, filling);
             page.setTabStrips(headers, tabsOf(headers), maximisedIds);
-            for (long id : live) {
-                TilingDesktopView.WindowFrame frame = mView.frameOf(id);
-                if (frame != null) liveFrames.put(id, frame);
-            }
+            liveOn.put(number, live);
             // A full-screen window keeps the area it had: the Workspace's mark does not change with it.
             if (fullScreen == null) {
                 for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
@@ -3454,6 +3469,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.window(slotId) == null);
         mBays.putAll(states);
         mView.keepPages(liveLevels);
+        // A frame is the one on the window's own page: a Workspace moved to another number leaves
+        // its old frame on the page it came from until that page has rendered too.
+        for (Map.Entry<Integer, Set<Long>> entry : liveOn.entrySet()) {
+            TilingDesktopView.Page page = mView.pageAt(entry.getKey());
+            for (long id : entry.getValue()) {
+                TilingDesktopView.WindowFrame frame = page.mFrames.get(id);
+                if (frame != null) liveFrames.put(id, frame);
+            }
+        }
         mNavRenderedCentre = liveCentre;
         mNavRenderedScroll = mView.panScroll(liveCentre);
         renderFloats(liveLevels, liveFrames);

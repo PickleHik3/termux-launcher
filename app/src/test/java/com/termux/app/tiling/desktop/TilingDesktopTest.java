@@ -2555,6 +2555,29 @@ public class TilingDesktopTest {
         assertEquals("the place in front stays", Place.workspace(1), second.stack().current());
     }
 
+    @Test public void moveWorkspaceRebindsLiveTilesToDestinationFrames() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        long one = desktop.windowOfLinux(70);
+        startWorkspace(desktop);
+        desktop.linuxWindowOpened(71, "gimp", null, false);
+        long two = desktop.windowOfLinux(71);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+
+        assertTrue(desktop.moveWorkspace(1, 2));
+        idle();
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        assertSame("the window now on 1 sits on page 1", view.pageAt(1).mFrames.get(two), frame(desktop, two));
+        assertSame("the window now on 2 sits on page 2", view.pageAt(2).mFrames.get(one), frame(desktop, one));
+        assertSame(frame(desktop, one), host.linux.views.get(70L).getParent());
+        assertSame(frame(desktop, two), host.linux.views.get(71L).getParent());
+        assertNotNull(frame(desktop, one).getParent());
+        assertNotNull(frame(desktop, two).getParent());
+    }
+
     // ---- saved Workspaces (#431) ------------------------------------------------------------------
 
     @Test public void aSavedWorkspaceLoadsAsANewOneWithItsShellsInTheirDirectories() {
