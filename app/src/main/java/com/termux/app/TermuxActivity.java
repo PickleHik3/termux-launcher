@@ -2642,6 +2642,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditWallpaper = new com.termux.app.chrome.wallpaper.EditWallpaper(this, this::onEditWallpaperChanged);
         mEditWallpaper.recoverOnce();
         mEditMode.registerProvider(mEditWallpaper);
+        // Depth effects and the wallpaper clock: after the wallpaper, so Done sets it after the photo.
+        mEditMode.registerProvider(new com.termux.app.chrome.wallpaper.DepthEffects(this,
+            new DepthEffectsHost(), mEditWallpaper));
         // A draft an Appearance editor session left open is dropped before anything reads the
         // look, unless a relaunch carries that session on.
         com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
@@ -17146,6 +17149,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Edit mode's wallpaper: a picked photo previews on the live screen and is set on Done. */
     private com.termux.app.chrome.wallpaper.EditWallpaper mEditWallpaper;
+
+    /** What Depth effects reads and asks of the launcher in edit mode. */
+    private final class DepthEffectsHost implements com.termux.app.chrome.wallpaper.DepthEffects.Host {
+        @Nullable @Override public com.termux.app.chrome.WallpaperBackdropView backdrop() {
+            return mWallpaperBackdropView;
+        }
+
+        @Nullable @Override public com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layered() {
+            return mLayeredPhoto;
+        }
+
+        @Nullable @Override public android.content.SharedPreferences prefs() {
+            return mPreferences == null ? null : mPreferences.getSharedPreferences();
+        }
+
+        @Override public void select(@NonNull String thingId) {
+            if (mEditMode.isOpen()) mEditMode.select(thingId);
+        }
+
+        @Override public void landed() {
+            onHomeWallpaperApplied(getApplicationContext(), true);
+        }
+    }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
     private void onEditWallpaperChanged() {
