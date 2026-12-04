@@ -2226,9 +2226,13 @@ public final class EditModeController {
         void openAdd(@Nullable Thing selected);
     }
 
-    /** The one Add sheet (its own slice): opens on what fits the selection. */
+    /**
+     * The one Add sheet: opens on what fits {@code selected} (null for nothing), or, when
+     * {@code replacing} names a thing, in replace mode for it (entries that fit its place, size and
+     * row; the pick goes to its provider's {@link com.termux.app.things.AddTarget}).
+     */
     public interface AddSheet {
-        void open(@Nullable Thing selected);
+        void open(@Nullable Thing selected, @Nullable String replacing);
     }
 
     /** Every surface's things; edit mode's own (the Global look, the Keyboard…) are always in it. */
@@ -2365,8 +2369,17 @@ public final class EditModeController {
     /** The Add sheet, or the host's Add until it registers. */
     private void openAdd() {
         Thing selected = mThings.find(mSelection.primary());
-        if (mAddSheet != null) mAddSheet.open(selected);
+        if (mAddSheet != null) mAddSheet.open(selected, null);
         else if (mHost instanceof ThingHost) ((ThingHost) mHost).openAdd(selected);
+    }
+
+    /**
+     * A card's replace glyph: opens the Add sheet in replace mode for {@code thingId}. Does nothing
+     * until the one Add sheet registers.
+     */
+    public void openAddReplacing(@NonNull String thingId) {
+        if (mAddSheet == null) return;
+        mAddSheet.open(mThings.find(thingId), thingId);
     }
 
     /** The place in front as a thing: Home or the Workspace. */
