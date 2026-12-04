@@ -444,6 +444,125 @@ public class WidgetPaneFrameTapTest {
         pane.setWidgetEditChanges(0);
         assertFalse(bar.canUndo());
     }
+    /** The bin and the gear stand on the bar only for a selected widget, the gear only with settings. */
+    @Test
+    public void theEditBarOffersTheSelectedWidgetsBinAndGear() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = page(activity);
+        page.setHost(new Calls());
+        List<String> asked = new ArrayList<>();
+        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        pane.setListener(new WidgetPaneView.Listener() {
+            @Override public void onPageChangeRequested(int page) { }
+            @Override public void onWidgetEditRemove() { asked.add("remove"); }
+            @Override public void onWidgetEditSettings() { asked.add("settings"); }
+        }, item -> { });
+        page.applyWidgetEditing(true);
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        assertEquals("no selection, no bin", View.GONE, bar.binButton().getVisibility());
+        assertEquals(View.GONE, bar.settingsButton().getVisibility());
+
+        pane.setWidgetEditSelection(7, false);
+        assertEquals(View.VISIBLE, bar.binButton().getVisibility());
+        assertEquals("no settings, no gear", View.GONE, bar.settingsButton().getVisibility());
+        bar.binButton().performClick();
+        assertEquals(Collections.singletonList("remove"), asked);
+
+        pane.setWidgetEditSelection(7, true);
+        assertEquals(View.VISIBLE, bar.settingsButton().getVisibility());
+        bar.settingsButton().performClick();
+        assertEquals(Arrays.asList("remove", "settings"), asked);
+
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
+        assertEquals(View.GONE, bar.binButton().getVisibility());
+        assertEquals(View.GONE, bar.settingsButton().getVisibility());
+    }
+
+    /** A bin press held while another widget is selected does nothing when the finger lifts. */
+    @Test
+    public void binPressDoesNotFollowSelectionChange() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = attachedPage(activity);
+        page.setHost(new Calls());
+        List<String> asked = new ArrayList<>();
+        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        pane.setListener(new WidgetPaneView.Listener() {
+            @Override public void onPageChangeRequested(int page) { }
+            @Override public void onWidgetEditRemove() { asked.add("remove"); }
+        }, item -> { });
+        page.applyWidgetEditing(true);
+        pane.setWidgetEditSelection(7, false);
+        View bin = page.editBar().binButton();
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1f, 1f, 0);
+        bin.onTouchEvent(down);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+
+        pane.setWidgetEditSelection(8, false);
+        MotionEvent up = MotionEvent.obtain(now, now + 300, MotionEvent.ACTION_UP, 1f, 1f, 0);
+        bin.onTouchEvent(up);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("the press began on another widget: nothing removed", asked.isEmpty());
+        down.recycle();
+        up.recycle();
+    }
+
+    /** On a narrow window the gear and bin wrap with the chips: every glyph stays inside the bar. */
+    @Test
+    public void selectedWidgetActionsFitInNarrowWindows() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        com.termux.app.editmode.WidgetEditBar bar = new com.termux.app.editmode.WidgetEditBar(
+            activity, new com.termux.app.editmode.WidgetEditBar.Actions() {
+                @Override public void onAddWidget() { }
+                @Override public void onGridSize(@androidx.annotation.NonNull View chip) { }
+                @Override public void onHelp() { }
+                @Override public void onUndo() { }
+                @Override public void onRevert() { }
+                @Override public void onDone() { }
+            });
+        bar.setGrid(4, 6);
+        bar.setWidgetActions(true, true);
+        int width = Math.round(280 * density(activity));
+        bar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        bar.layout(0, 0, width, bar.getMeasuredHeight());
+        View strip = (View) bar.binButton().getParent();
+        for (View glyph : Arrays.asList(bar.settingsButton(), bar.binButton(), bar.helpButton(),
+                bar.undoButton(), bar.revertButton(), bar.doneButton())) {
+            assertTrue("starts inside the bar", glyph.getLeft() >= 0);
+            assertTrue("ends inside the bar", glyph.getRight() <= strip.getWidth());
+        }
+    }
+
+    /**
+     * The bar clears the system bars even when no dispatch reaches it: it fits itself the moment it
+     * is shown. Robolectric has no window root to read, so this pins the fit from the dispatched
+     * insets and the gap alone; the root-over-consumed choice is the one line in fitEditBar.
+     */
+    @Test
+    public void theEditBarClearsTheSystemBarsWhenShown() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = attachedPage(activity);
+        page.setHost(new Calls());
+        page.applyWidgetEditing(true);
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        int gap = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+        assertTrue("the gap is there before any dispatch", bar.getPaddingBottom() >= gap);
+
+        androidx.core.view.WindowInsetsCompat nav = new androidx.core.view.WindowInsetsCompat.Builder()
+            .setInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars(),
+                androidx.core.graphics.Insets.of(0, 0, 0, 96))
+            .build();
+        androidx.core.view.ViewCompat.dispatchApplyWindowInsets(bar, nav);
+        androidx.core.view.WindowInsetsCompat root = androidx.core.view.ViewCompat.getRootWindowInsets(bar);
+        int expected = root != null
+            ? root.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom + gap
+            : 96 + gap;
+        assertEquals("the bar stands above the navigation bar", expected, bar.getPaddingBottom());
+    }
+
     @Test
     public void helpIsOnTheRestingTab() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

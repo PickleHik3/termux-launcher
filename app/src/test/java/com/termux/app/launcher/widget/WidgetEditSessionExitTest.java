@@ -220,7 +220,7 @@ public class WidgetEditSessionExitTest {
         assertEquals(0, fixture.pane.widgetEditChanges());
     }
 
-    /** The pill's bin takes only the selected widget; its neighbour stays where it was. */
+    /** The edit bar's bin takes only the selected widget; its neighbour stays where it was. */
     @Test public void theBinRemovesOnlyThisWidget() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
@@ -228,11 +228,10 @@ public class WidgetEditSessionExitTest {
         fixture.renderAndLayout();
         fixture.controller.menuEditWidgets();
         fixture.layout();
-        WidgetEditOverlayView overlay = fixture.pane.widgetEditOverlay();
-        android.graphics.RectF bin = overlay.binBounds();
+        assertTrue("a widget is selected, so the bar offers its bin",
+            fixture.pane.widgetEditSelected());
 
-        fixture.dispatch(MotionEvent.ACTION_DOWN, bin.centerX(), bin.centerY(), 0L);
-        fixture.dispatch(MotionEvent.ACTION_UP, bin.centerX(), bin.centerY(), 40L);
+        fixture.pane.removeWidgetFromEdit();
 
         assertEquals(1, fixture.repository.records().size());
         assertEquals(new WidgetCellRect(3, 4, 4, 5), fixture.repository.get(2).cell);

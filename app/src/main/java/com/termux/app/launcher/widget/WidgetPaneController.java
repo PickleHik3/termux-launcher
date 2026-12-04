@@ -306,6 +306,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onWidgetEditCommit() { commitEditSession(); }
             @Override public void onWidgetEditDiscard() { discardEditSession(); }
             @Override public void onWidgetEditUndo() { undoEditSession(); }
+            @Override public void onWidgetEditRemove() { removeSelectedWidget(); }
+            @Override public void onWidgetEditSettings() {
+                if (edit != null) openWidgetSettings(edit.appWidgetId);
+            }
             @Override public void onWidgetEditRevert() { revertEditSession(); }
             @Override public void onWidgetEditAddWidget() {
                 // The new widget lands where the picker puts it; the session keeps what it did.
@@ -1383,7 +1387,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         // The chrome a crossing widget has: nothing selected on the page, the drag under way.
-        overlay.show(new Rect(), false, false, editableOutlines(record.appWidgetId), false);
+        overlay.show(new Rect(), false, false, editableOutlines(record.appWidgetId));
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         overlay.setSpan(1, 1);
         WidgetGridDefinition definition = pane.grid().metrics().definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -2770,6 +2775,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setWidgetEditChanges(editHistory.size());
     }
 
+    /**
+     * The edit bar's bin. Only this widget goes: its ID is handed back to Android, and the
+     * provider's app and its data are left alone.
+     */
+    private void removeSelectedWidget() {
+        if (edit == null) return;
+        int appWidgetId = edit.appWidgetId;
+        exitEditMode();
+        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+    }
+
     private final WidgetEditOverlayView.Listener overlayListener =
         new WidgetEditOverlayView.Listener() {
             @Override public void onMoveDragStart(float rawX, float rawY) {
@@ -2791,18 +2807,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onResizeDragEnd() {
                 if (edit != null) endResizeDrag();
                 settleGesture();
-            }
-            @Override public void onRemove() {
-                if (edit == null) return;
-                // Only this widget goes: its ID is handed back to Android, and the provider's
-                // app and its data are left alone.
-                int appWidgetId = edit.appWidgetId;
-                exitEditMode();
-                host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
-            }
-            @Override public void onConfigure() {
-                if (edit == null) return;
-                openWidgetSettings(edit.appWidgetId);
             }
             @Override public void onSelectWidget(int appWidgetId, float rawX, float rawY) {
                 if (edit != null && edit.appWidgetId == appWidgetId) return;
@@ -2887,7 +2891,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             horizontal, vertical);
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
-        overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId),
+        overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
+        pane.setWidgetEditSelection(appWidgetId,
             record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
         WidgetGridDefinition definition = metrics.definition();
@@ -2974,6 +2979,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         folderCarrySource = null;
         folderReturn = null;
         pane.hideWidgetEditOverlay();
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         syncEditSession();
     }
 
@@ -4977,7 +4983,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void restoreCrossingChrome() {
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
-        overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId), false);
+        overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId));
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         overlay.resumeMoveDrag();
     }
 

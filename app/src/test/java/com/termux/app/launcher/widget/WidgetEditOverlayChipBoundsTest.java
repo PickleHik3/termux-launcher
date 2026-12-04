@@ -21,10 +21,10 @@ import static org.junit.Assert.assertTrue;
 public class WidgetEditOverlayChipBoundsTest {
     private static final int PANE = 400;
 
-    // The selected widget's chrome (#506): its pill never leaves the pane, the bin and the gear are
-    // its two buttons, the handles take a 48 dp square, and the size chip reads the span.
+    // The selected widget's chrome (#506): its size chip never leaves the pane, the handles take a
+    // 48 dp square, and the chip reads the span. Its bin and gear live on the edit bar.
 
-    @Test public void thePillStaysInsideThePaneForEdgeCells() {
+    @Test public void theChipStaysInsideThePaneForEdgeCells() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
         int pad = px(activity, 6f);
@@ -35,46 +35,10 @@ public class WidgetEditOverlayChipBoundsTest {
             new Rect(pad, pad, PANE - pad, PANE - pad),
         };
         for (Rect frame : frames) {
-            overlay.show(frame, true, true, java.util.Collections.emptyList(), true);
+            overlay.show(frame, true, true);
             overlay.setSpan(2, 2);
-            assertInsidePane(overlay.pillBounds());
             assertInsidePane(overlay.sizeChipBounds());
         }
-    }
-
-    @Test public void anInteriorWidgetWearsItsPillAboveItsEnd() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        Rect interior = new Rect(PANE / 4, PANE / 2, PANE / 2 + PANE / 4, PANE - px(activity, 8f));
-        overlay.show(interior, true, true);
-        android.graphics.RectF pill = overlay.pillBounds();
-        assertTrue("above the frame", pill.bottom <= interior.top);
-        assertEquals(interior.right + px(activity, WidgetEditChrome.RING_OFFSET_DP), pill.right, 1f);
-    }
-
-    @Test public void theBinAndTheGearAreThePillsTwoButtons() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        RecordingListener listener = new RecordingListener();
-        overlay.setListener(listener);
-        Rect interior = new Rect(PANE / 4, PANE / 2, PANE / 2 + PANE / 4, PANE - px(activity, 8f));
-
-        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
-        android.graphics.RectF bin = overlay.binBounds();
-        android.graphics.RectF gear = overlay.settingsBounds();
-        assertTrue("the gear comes first, the bin last", gear.right <= bin.left);
-        tap(overlay, bin.centerX(), bin.centerY());
-        assertEquals(1, listener.removes);
-        assertEquals(0, listener.configures);
-        tap(overlay, gear.centerX(), gear.centerY());
-        assertEquals(1, listener.configures);
-        assertEquals("a tap on the gear removes nothing", 1, listener.removes);
-
-        overlay.show(interior, true, true);
-        assertFalse("a provider with no settings gets no gear", overlay.hasSettingsChip());
-        bin = overlay.binBounds();
-        tap(overlay, bin.centerX(), bin.centerY());
-        assertEquals(2, listener.removes);
     }
 
     @Test public void aHandleIsGrabbedFromItsFortyEightDpSquare() {
@@ -186,7 +150,6 @@ public class WidgetEditOverlayChipBoundsTest {
     }
 
     private static final class RecordingListener implements WidgetEditOverlayView.Listener {
-        int removes, configures;
         WidgetEditPolicy.Handle resized;
         @Override public void onMoveDragStart(float rawX, float rawY) {}
         @Override public void onMoveDragMove(float rawX, float rawY) {}
@@ -195,8 +158,6 @@ public class WidgetEditOverlayChipBoundsTest {
             resized = handle;
         }
         @Override public void onResizeDragEnd() {}
-        @Override public void onRemove() { removes++; }
-        @Override public void onConfigure() { configures++; }
         @Override public void onSelectWidget(int appWidgetId, float rawX, float rawY) {}
         @Override public void onDismiss() {}
     }

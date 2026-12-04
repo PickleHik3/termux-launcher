@@ -19,10 +19,6 @@ public class WidgetEditChromeTest {
     private static final float HIT = WidgetEditChrome.HANDLE_HIT_DP;
     private static final float RING = WidgetEditChrome.RING_OFFSET_DP;
     private static final float GAP = WidgetEditChrome.CLEARANCE_DP;
-    private static final float PILL_W = WidgetEditChrome.pillWidth(2,
-        WidgetEditChrome.PILL_BUTTON_DP, WidgetEditChrome.PILL_PAD_DP, WidgetEditChrome.PILL_GAP_DP);
-    private static final float PILL_H = WidgetEditChrome.PILL_BUTTON_DP
-        + 2f * WidgetEditChrome.PILL_PAD_DP;
     private static final RectF SCREEN = new RectF(0f, 0f, 412f, 800f);
 
     @Test public void theDimmedDockIsTheOneShown() {
@@ -73,65 +69,40 @@ public class WidgetEditChromeTest {
         assertEquals(new RectF(185f, 396.5f, 215f, 403.5f), bar);
     }
 
-    @Test public void thePillStandsAboveTheFrameEndAligned() {
+    @Test public void theChipStandsAboveTheFrameAtItsStart() {
         RectF frame = new RectF(100f, 200f, 300f, 400f);
-        RectF pill = new RectF(), chip = new RectF();
-        WidgetEditChrome.place(frame, SCREEN, RING, GAP, PILL_W, PILL_H, 40f, 22f, pill, chip);
-        assertEquals(frame.right + RING, pill.right, 0.01f);
-        assertEquals(frame.top - RING - GAP, pill.bottom, 0.01f);
-        assertEquals("the chip on the same row, at the frame's start",
-            frame.left - RING, chip.left, 0.01f);
-        assertEquals(pill.centerY(), chip.centerY(), 0.01f);
+        RectF chip = new RectF();
+        WidgetEditChrome.place(frame, SCREEN, RING, GAP, 40f, 22f, chip);
+        assertEquals(frame.left - RING, chip.left, 0.01f);
+        assertEquals(frame.top - RING - GAP, chip.bottom, 0.01f);
     }
 
-    @Test public void aTopRowWidgetWearsThePillBelow() {
+    @Test public void aTopRowWidgetWearsTheChipBelow() {
         RectF frame = new RectF(8f, 6f, 200f, 200f);
-        RectF pill = new RectF(), chip = new RectF();
-        WidgetEditChrome.place(frame, SCREEN, RING, GAP, PILL_W, PILL_H, 40f, 22f, pill, chip);
-        assertEquals(frame.bottom + RING + GAP, pill.top, 0.01f);
-        assertInside(pill);
+        RectF chip = new RectF();
+        WidgetEditChrome.place(frame, SCREEN, RING, GAP, 40f, 22f, chip);
+        assertEquals(frame.bottom + RING + GAP, chip.top, 0.01f);
         assertInside(chip);
     }
 
-    @Test public void aWidgetFillingTheScreenTucksThePillInside() {
+    @Test public void aWidgetFillingTheScreenTucksTheChipInside() {
         RectF frame = new RectF(8f, 6f, 404f, 794f);
-        RectF pill = new RectF(), chip = new RectF();
-        WidgetEditChrome.place(frame, SCREEN, RING, GAP, PILL_W, PILL_H, 40f, 22f, pill, chip);
-        assertEquals(frame.top + GAP, pill.top, 0.01f);
-        assertInside(pill);
+        RectF chip = new RectF();
+        WidgetEditChrome.place(frame, SCREEN, RING, GAP, 40f, 22f, chip);
+        assertEquals(frame.top + GAP, chip.top, 0.01f);
         assertInside(chip);
     }
 
-    @Test public void thePillNeverLeavesTheScreenAtTheEdges() {
-        RectF pill = new RectF(), chip = new RectF();
+    @Test public void theChipNeverLeavesTheScreenAtTheEdges() {
+        RectF chip = new RectF();
         // Every widget position across the screen, including ones hanging off it mid-drag.
         for (float left = -60f; left < SCREEN.right; left += 37f) {
             for (float top = -40f; top < SCREEN.bottom; top += 53f) {
                 RectF frame = new RectF(left, top, left + 66f, top + 76f);
-                WidgetEditChrome.place(frame, SCREEN, RING, GAP, PILL_W, PILL_H, 40f, 22f,
-                    pill, chip);
-                assertInside(pill);
+                WidgetEditChrome.place(frame, SCREEN, RING, GAP, 40f, 22f, chip);
                 assertInside(chip);
             }
         }
-    }
-
-    @Test public void onANarrowWidgetTheChipTakesTheOtherSide() {
-        RectF frame = new RectF(150f, 300f, 216f, 376f);
-        RectF pill = new RectF(), chip = new RectF();
-        WidgetEditChrome.place(frame, SCREEN, RING, GAP, PILL_W, PILL_H, 40f, 22f, pill, chip);
-        assertTrue("pill above", pill.bottom <= frame.top);
-        assertTrue("chip below, clear of the pill", chip.top >= frame.bottom);
-    }
-
-    @Test public void pillButtonsSitInsideThePillInOrder() {
-        RectF pill = new RectF(0f, 0f, PILL_W, PILL_H);
-        RectF first = new RectF(), second = new RectF();
-        WidgetEditChrome.pillButton(pill, 0, 36f, 4f, 2f, first);
-        WidgetEditChrome.pillButton(pill, 1, 36f, 4f, 2f, second);
-        assertEquals(new RectF(4f, 4f, 40f, 40f), first);
-        assertEquals(new RectF(42f, 4f, 78f, 40f), second);
-        assertEquals(PILL_W - 4f, second.right, 0.01f);
     }
 
     private static void assertInside(RectF rect) {

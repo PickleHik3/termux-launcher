@@ -369,12 +369,15 @@ public final class WidgetPaneFrame extends PaneContentFrame
                         if (pane() != null) pane().revertWidgetEdit();
                     }
                     @Override public void onDone() { if (pane() != null) pane().commitWidgetEdit(); }
+                    @Override public void onRemoveWidget() {
+                        if (pane() != null) pane().removeWidgetFromEdit();
+                    }
+                    @Override public void onWidgetSettings() {
+                        if (pane() != null) pane().openWidgetSettingsFromEdit();
+                    }
                 });
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mEditBar, (bar, insets) -> {
-                androidx.core.graphics.Insets bars = insets.getInsets(
-                    androidx.core.view.WindowInsetsCompat.Type.systemBars());
-                int gap = Math.round(EDIT_BAR_GAP_DP * getResources().getDisplayMetrics().density);
-                bar.setPadding(bars.left + gap, 0, bars.right + gap, bars.bottom + gap);
+                fitEditBar(insets);
                 return insets;
             });
             android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
@@ -389,13 +392,39 @@ public final class WidgetPaneFrame extends PaneContentFrame
             com.termux.app.launcher.widget.WidgetPaneView pane = pane();
             if (pane != null) {
                 pane.setWidgetEditWatcher(() -> {
-                    if (mEditBar != null) mEditBar.setChanges(pane.widgetEditChanges());
+                    if (mEditBar == null) return;
+                    mEditBar.setChanges(pane.widgetEditChanges());
+                    syncEditBarSelection(pane);
                 });
             }
         }
         refreshEditBar();
         mEditBar.setVisibility(VISIBLE);
+        // Not left to a dispatch: a sibling that consumed the insets would leave the bar under the
+        // navigation bar.
+        fitEditBar(null);
         androidx.core.view.ViewCompat.requestApplyInsets(mEditBar);
+    }
+
+    /**
+     * Pads the edit bar clear of the system bars plus {@link #EDIT_BAR_GAP_DP}. Reads the window's
+     * own insets, since an earlier sibling in the layer may have consumed the dispatched ones
+     * (a targetSdk 28 app gets the legacy dispatch); {@code dispatched} is the fallback while the
+     * bar has no window. Pads only when the numbers differ.
+     */
+    private void fitEditBar(@Nullable androidx.core.view.WindowInsetsCompat dispatched) {
+        com.termux.app.editmode.WidgetEditBar bar = mEditBar;
+        if (bar == null) return;
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(bar);
+        if (insets == null) insets = dispatched;
+        androidx.core.graphics.Insets bars = insets == null ? androidx.core.graphics.Insets.NONE
+            : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        int gap = Math.round(EDIT_BAR_GAP_DP * getResources().getDisplayMetrics().density);
+        int left = bars.left + gap, right = bars.right + gap, bottom = bars.bottom + gap;
+        if (bar.getPaddingLeft() == left && bar.getPaddingRight() == right
+            && bar.getPaddingBottom() == bottom && bar.getPaddingTop() == 0) return;
+        bar.setPadding(left, 0, right, bottom);
     }
 
     /** The room between the edit bar and the screen's edges, dp. */
@@ -407,6 +436,24 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mHost != null) mEditBar.setGrid(mHost.widgetGridColumns(), mHost.widgetGridRows());
         com.termux.app.launcher.widget.WidgetPaneView pane = pane();
         mEditBar.setChanges(pane == null ? 0 : pane.widgetEditChanges());
+        syncEditBarSelection(pane);
+    }
+
+    /** The selection the bar's bin and gear were last shown for; a change cancels a held press. */
+    private int mEditBarSelection = com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION;
+
+    /** The bar's bin and gear follow the pane's selection, a press held across a change cancelled. */
+    private void syncEditBarSelection(
+            @Nullable com.termux.app.launcher.widget.WidgetPaneView pane) {
+        if (mEditBar == null) return;
+        int selection = pane == null ? com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION
+            : pane.widgetEditSelection();
+        if (selection != mEditBarSelection) {
+            mEditBarSelection = selection;
+            mEditBar.cancelWidgetPresses();
+        }
+        mEditBar.setWidgetActions(pane != null && pane.widgetEditSelected(),
+            pane != null && pane.widgetEditSelectionHasSettings());
     }
 
     @Nullable
