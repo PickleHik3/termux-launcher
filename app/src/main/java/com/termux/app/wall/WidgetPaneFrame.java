@@ -236,6 +236,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
          */
         boolean editWidgets();
         default void showHelpOverlay() {}
+        /** The sheets' glass the edit bar wears; null wears the solid sheet fill. */
+        @Nullable default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return null; }
         /** The sliders: open the Appearance editor on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
         /** Whether the launcher is in minimal mode, which the tab's glyph shows. */
@@ -354,6 +356,12 @@ public final class WidgetPaneFrame extends PaneContentFrame
      * Puts the edit bar up in the window's editor layer, across the foot of the screen and clear of
      * the system bars; made once and kept, so a session's start costs only a visibility change.
      */
+    @Nullable
+    @androidx.annotation.VisibleForTesting
+    com.termux.app.surfaces.EditSurfaceLook.Glass editBarGlass() {
+        return mHost == null ? null : mHost.sheetGlass();
+    }
+
     private void showEditBar() {
         if (mEditBar == null) {
             mEditBar = new com.termux.app.editmode.WidgetEditBar(getContext(),
@@ -375,7 +383,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
                     @Override public void onWidgetSettings() {
                         if (pane() != null) pane().openWidgetSettingsFromEdit();
                     }
-                });
+                }, editBarGlass());
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mEditBar, (bar, insets) -> {
                 fitEditBar(insets);
                 return insets;

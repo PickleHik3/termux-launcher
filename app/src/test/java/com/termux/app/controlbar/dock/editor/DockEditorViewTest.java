@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -68,6 +69,17 @@ public class DockEditorViewTest {
     /** Whether the launcher owns the system keyboard's insets (its Hold was taken and the keyboard showed). */
     private boolean imeOwned = true;
 
+    /** The anchors that wear (and have not let go) the sheets' glass; the glass itself is solid. */
+    private final java.util.Set<View> worn = new java.util.HashSet<>();
+    private final com.termux.app.surfaces.EditSurfaceLook.Glass glass =
+        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
+            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
+                worn.add(anchor);
+                return null;
+            }
+            @Override public void release(@NonNull View anchor) { worn.remove(anchor); }
+        };
+
     private void open() {
         controller = new DockEditorController(new DockEditorController.Host() {
             @NonNull @Override public DockEditorStage stage() {
@@ -113,12 +125,41 @@ public class DockEditorViewTest {
                     @Override public void onSystemImeRequested() { }
                     @Override public boolean systemImeOwned() { return imeOwned; }
                     @Override public int dockInk() { return 0xFFFFFFFF; }
+                    @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+                        return glass;
+                    }
                 });
                 return view;
             }
         });
         controller.open();
         layout();
+    }
+
+    @Test
+    public void closedSheetReleasesGlass() {
+        open();
+        View card = view.sheet().card();
+        assertFalse("before open", worn.contains(card));
+        controller.openSheet();
+        layout();
+        assertTrue("open", worn.contains(card));
+        view.sheet().closeImmediate();
+        assertFalse("after close", worn.contains(card));
+        controller.openSheet();
+        layout();
+        int wearing = 0;
+        for (View v : worn) if (v == card) wearing++;
+        assertEquals("reopened", 1, wearing);
+    }
+
+    @Test
+    public void groupPillUsesStroke() {
+        open();
+        android.graphics.drawable.Drawable pill = view.pill().getBackground();
+        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
+        // A stroke has no fill; a raised pill is filled with the Physical surface.
+        assertNull(((android.graphics.drawable.GradientDrawable) pill).getColor());
     }
 
     private void layout() {

@@ -84,7 +84,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
      */
     public void setSheetGlass(@Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
         sheetGlass = glass;
-        dressSheet();
+        // Worn only while open (a closed sheet holds no Live slot): the next open() dresses it.
+        if (open) dressSheet();
     }
 
     private void dressSheet() {
@@ -309,8 +310,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     /** Opening takes no focus; it only remembers who had it so closing can hand it back. */
     public void open() {
-        if (sheetGlass != null) dressSheet();
         if (open) return;
+        dressSheet();
         View current = getRootView().findFocus();
         previousFocus = current != null && !isInside(current)
             ? new java.lang.ref.WeakReference<>(current) : null;
@@ -348,6 +349,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         slide.reset();
         behavior.setState(BottomSheetBehavior.STATE_HIDDEN);
         scrim.setAlpha(0f); setVisibility(GONE);
+        undressSheet();
     }
 
     /** The sheet has settled hidden, whether by {@link #close()} or by being dragged down. */
@@ -361,6 +363,11 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         }
         scrim.setAlpha(0f); setVisibility(GONE);
         slide.reset();
+        undressSheet();
+    }
+
+    private void undressSheet() {
+        com.termux.app.surfaces.EditSurfaceLook.closeSheet(sheet, sheetGlass, sheetRadiusPx, true);
     }
 
     private void onSlideFrame() { scrim.setAlpha(slide.scrimAlpha()); }
@@ -380,6 +387,9 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     @androidx.annotation.VisibleForTesting
     float cardTranslationYForTest() { return sheet.getTranslationY(); }
+
+    @androidx.annotation.VisibleForTesting
+    View cardForTest() { return sheet; }
 
     private boolean isInside(@NonNull View view) {
         for (android.view.ViewParent p = view.getParent(); p != null; p = p.getParent()) {

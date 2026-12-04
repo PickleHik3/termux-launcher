@@ -32404,6 +32404,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setTerminalStops(mTerminalPages);
         page.setHost(new com.termux.app.wall.WidgetPaneFrame.Host() {
             @Override public void showHelpOverlay() { TermuxActivity.this.showHelpOverlay(); }
+            @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+                return editSheetGlass();
+            }
             // Widgets take what the dock and the floats leave of Live blur's budget.
             @Override public boolean liveBlur() { return mLiveBlur; }
             @Override public void openSurfaceEditor() {
@@ -42283,13 +42286,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The sheets' glass every edit surface wears (edit mode's bar and cards, the Dock editor, the
-     * widget picker), asked per view as it is dressed (EditSurfaceLook): Terl's SHEETS glass, or
-     * null (the solid sheet fill) while there is no control bar.
+     * widget picker), asked per view as it is dressed (EditSurfaceLook): the SHEETS glass, with or
+     * without the Terl desktop (the glass service needs only the preferences and the chrome), or
+     * null (the solid sheet fill) while those are not up.
      */
     @NonNull
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
-        return (radiusPx, anchor) -> mControlBar == null ? null
-            : terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+        return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+            }
+
+            @Override public void release(@NonNull View anchor) {
+                terlGlassWear().letGo(anchor);
+            }
+        };
     }
 
     /**

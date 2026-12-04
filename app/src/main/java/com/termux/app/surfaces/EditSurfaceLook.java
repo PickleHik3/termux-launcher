@@ -47,6 +47,12 @@ public final class EditSurfaceLook {
     /** The host's sheets' glass at {@code radiusPx}, cut for {@code anchor}; null when there is none. */
     public interface Glass {
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
+
+        /**
+         * Lets the glass worn by {@code anchor} go (its Live slot with it): a sheet that is closed
+         * wears none, and asks again as it opens.
+         */
+        default void release(@NonNull View anchor) { }
     }
 
     /** A ring's own numbers. */
@@ -104,6 +110,15 @@ public final class EditSurfaceLook {
     public static void sheet(@NonNull View view, @Nullable Glass glass, float radiusPx, boolean topOnly) {
         Drawable worn = glass == null ? null : glass.glass(radiusPx, view);
         view.setBackground(worn != null ? worn : solidSheet(view.getContext(), radiusPx, topOnly));
+    }
+
+    /**
+     * A closed sheet's look: the glass {@code view} wore is let go (no Live slot while it is out of
+     * sight) and the solid fill stands until {@link #sheet} dresses it again as it opens.
+     */
+    public static void closeSheet(@NonNull View view, @Nullable Glass glass, float radiusPx, boolean topOnly) {
+        if (glass != null) glass.release(view);
+        view.setBackground(solidSheet(view.getContext(), radiusPx, topOnly));
     }
 
     /** The solid sheet fill: the Appearance editor's, from the theme's roles. */

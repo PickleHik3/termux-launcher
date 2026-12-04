@@ -65,6 +65,8 @@ final class DockEditorSheet extends CoordinatorLayout {
     @NonNull private BottomSheetBehavior<LinearLayout> mBehavior;
     @NonNull private final TextView mNothing;
     private boolean mOpen;
+    @Nullable private final com.termux.app.surfaces.EditSurfaceLook.Glass mGlass;
+    private final float mCorner;
     /** The keyboard is up with the search field focused: the card fills the room above the keyboard. */
     private boolean mFillRoom;
     /** The finger the card follows ({@link DockEditorHoldTouch#followed}): a hold follows that finger alone. */
@@ -113,8 +115,10 @@ final class DockEditorSheet extends CoordinatorLayout {
         };
         mSheet.setOrientation(LinearLayout.VERTICAL);
         mSheet.setClickable(true);
-        float corner = DockEditorLook.dp(context, ModalSheetMotion.TOP_CORNER_DP);
-        com.termux.app.surfaces.EditSurfaceLook.sheet(mSheet, glass, corner, true);
+        mGlass = glass;
+        mCorner = DockEditorLook.dp(context, ModalSheetMotion.TOP_CORNER_DP);
+        // Closed, the sheet wears no glass (a Live slot); it takes it as it opens.
+        com.termux.app.surfaces.EditSurfaceLook.closeSheet(mSheet, null, mCorner, true);
         mSheet.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout header = new LinearLayout(context);
@@ -282,6 +286,7 @@ final class DockEditorSheet extends CoordinatorLayout {
         if (mOpen) return;
         mOpen = true;
         mHolding = false;
+        com.termux.app.surfaces.EditSurfaceLook.sheet(mSheet, mGlass, mCorner, true);
         mBehavior = ModalSheetSlide.armExpanded(mSheet, mBehavior, mBehaviorCallback);
         setVisibility(VISIBLE);
         mSheet.setVisibility(VISIBLE);
@@ -330,6 +335,7 @@ final class DockEditorSheet extends CoordinatorLayout {
         mScrim.setAlpha(0f);
         setVisibility(GONE);
         mSlide.reset();
+        com.termux.app.surfaces.EditSurfaceLook.closeSheet(mSheet, mGlass, mCorner, true);
     }
 
     /** The keyboard goes with the sheet, and the field is inert again with nothing typed. */

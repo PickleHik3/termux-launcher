@@ -37,9 +37,15 @@ public class EditSurfaceLookRulesTest {
         ALLOWED.put("app/editmode/EditGlyphButton.java", 4);
         // A colour swatch's dot and a row marker: their fill is the data (the colour they show).
         ALLOWED.put("app/editmode/EditModeController.java", 4);
+        // The Dock editor's glyph button takes the theme's borderless ripple (interaction only),
+        // resolved inline from the attribute.
+        ALLOWED.put("app/controlbar/dock/editor/DockEditorLook.java", 1);
     }
 
-    private static final Pattern BACKGROUND = Pattern.compile("\\.setBackground(Color)?\\s*\\(");
+    private static final Pattern BACKGROUND = Pattern.compile(
+        "\\.setBackground(Color|Resource|Drawable)?\\s*\\(");
+    /** A resource background that is only a touch ripple (EditModeController.selectableBorderless). */
+    private static final String RIPPLE_ONLY = "selectableBorderless(";
     private static final Pattern OWN_FILL = Pattern.compile(
         "\\bnew\\s+(android\\.graphics\\.drawable\\.)?(GradientDrawable|ColorDrawable)\\s*\\("
             + "|\\bEditorSheetFill\\b");
@@ -54,6 +60,21 @@ public class EditSurfaceLookRulesTest {
         assertTrue(sources.keySet().toString(), sources.size() >= 15);
         List<String> problems = offenders(sources);
         assertEquals(problems.toString(), new ArrayList<String>(), problems);
+    }
+
+    @Test
+    public void rejectsResourceBackedPanel() {
+        Map<String, String> bad = new TreeMap<>();
+        bad.put("app/editmode/X.java",
+            "class X { void f(View v) { v.setBackgroundResource(R.drawable.panel); } }");
+        assertEquals(1, offenders(bad).size());
+        bad.put("app/editmode/X.java",
+            "class X { void f(View v) { v.setBackgroundDrawable(d); } }");
+        assertEquals(1, offenders(bad).size());
+        Map<String, String> ripple = new TreeMap<>();
+        ripple.put("app/editmode/X.java",
+            "class X { void f(View v) { v.setBackgroundResource(selectableBorderless(c)); } }");
+        assertEquals(new ArrayList<String>(), offenders(ripple));
     }
 
     @Test
@@ -79,7 +100,9 @@ public class EditSurfaceLookRulesTest {
             while (m.find()) {
                 int end = code.indexOf(';', m.end());
                 String statement = code.substring(m.end(), end < 0 ? code.length() : end);
-                if (!statement.contains("EditSurfaceLook.") && !statement.trim().startsWith("null)")) count++;
+                boolean ripple = m.group().contains("Resource") && statement.contains(RIPPLE_ONLY);
+                if (!ripple && !statement.contains("EditSurfaceLook.")
+                    && !statement.trim().startsWith("null)")) count++;
             }
             Matcher own = OWN_FILL.matcher(code);
             while (own.find()) count++;

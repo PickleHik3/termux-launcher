@@ -161,9 +161,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mPill = new LinearLayout(context);
         mPill.setOrientation(LinearLayout.HORIZONTAL);
         mPill.setGravity(Gravity.CENTER_VERTICAL);
-        // A raised pill, flat: a Physical surface's shadow pads the view by its reach, which left
-        // the 44 dp row no room for the pill's own height.
-        mPill.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+        // The group pill is a stroke (accent or ink), not a raised fill: it names a group, not a button.
+        mPill.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(context, false,
             DockEditorLook.dp(context, 36) / 2f));
         mGroup = DockEditorLook.text(context, "", 13);
         mGroup.setGravity(Gravity.CENTER);
