@@ -1228,7 +1228,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private void stepPlace(int step) {
         int target = currentLevel() + step;
         if (target < (mHasHome ? 0 : 1) || target > mStack.reachableCount()) return;
-        goTo(target == 0 ? Place.home(mStack.homePage()) : Place.workspace(target));
+        // Beside, back from Workspace 1 lands on Home's last page: the strip's order.
+        int homePage = mAxis.sideways() && step < 0 ? Math.max(0, mStack.homePageCount() - 1) : mStack.homePage();
+        goTo(target == 0 ? Place.home(homePage) : Place.workspace(target));
     }
 
     /**
@@ -2129,7 +2131,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 ? TilingInput.windowNumbered(mStack.workspace(currentLevel()), window) : TilingStack.NO_WINDOW;
             return id != TilingStack.NO_WINDOW && focusWindow(id);
         }
-        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
+        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront(), mAxis);
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
         if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
@@ -2184,6 +2186,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 return true;
             case DOWN:
                 moveFocus(Bays.DOWN);
+                return true;
+            case PLACE_NEXT:
+                // Below, the step down is a focus move (a bay's own rows first); Beside it is the place.
+                if (mAxis.sideways()) stepPlace(1);
+                else moveFocus(Bays.DOWN);
+                return true;
+            case PLACE_PREVIOUS:
+                if (mAxis.sideways()) stepPlace(-1);
+                else moveFocus(Bays.UP);
                 return true;
             case WORKSPACE_UP:
                 stepPlace(-1);
@@ -2994,10 +3005,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
         if (state == null || window == null || window.isFloat() || state.bayOf(id) < 0) {
             if (mAxis.sideways()) {
-                // Beside, up and down have nothing to do; sideways from Home goes on to Workspace 1.
-                if (direction == Bays.RIGHT && !isWorkspaceInFront()) stepPlaceAsked(1);
-                else if (isWorkspaceInFront() && direction == Bays.LEFT && mStack.focusLeft()) focusChanged();
-                else if (isWorkspaceInFront() && direction == Bays.RIGHT && mStack.focusRight()) focusChanged();
+                // Beside, up and down have nothing to do. Sideways walks the stack's own focus
+                // order and, past its end (or from Home, or an empty Workspace), goes on to the
+                // next or previous place: exactly what canStep promises.
+                int step = mAxis.stepOf(direction);
+                if (step == 0) return;
+                if (isWorkspaceInFront() && (step < 0 ? mStack.focusLeft() : mStack.focusRight())) {
+                    focusChanged();
+                } else {
+                    stepPlaceAsked(step);
+                }
             } else if (direction == Bays.UP) {
                 if (mStack.focusUp()) placeChanged();
             } else if (direction == Bays.DOWN) {
@@ -3025,7 +3042,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Bays.State state = workspace == null ? null : mBays.get(workspace);
         if (state == null || id == TilingStack.NO_WINDOW) return;
         if (mView.isResizingGap()) endDragOnChange();
-        long other = Bays.neighbour(state, id, step < 0 ? Bays.LEFT : Bays.RIGHT, metrics());
+        long other = Bays.neighbour(state, id, step < 0 ? Bays.LEFT : Bays.RIGHT, metrics(), mAxis);
+        // Beside, the move past the strip's end is the move to the next or previous Workspace.
+        if (other == Bays.EDGE) {
+            moveFrontToAdjacentWorkspace(step);
+            return;
+        }
         if (other < 0) return;
         mBays.put(workspace, Bays.swap(state, id, other));
         focusChanged();
@@ -3038,6 +3060,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The focused window goes to the Workspace above ({@code -1}) or below and the view follows it. */
     private void moveFrontVertically(int step) {
+        // Beside, up and down stay within the Workspace: the move between Workspaces is sideways.
+        if (mAxis.sideways()) return;
+        moveFrontToAdjacentWorkspace(step);
+    }
+
+    /** The focused window goes to the Workspace before ({@code -1}) or after it and the view follows it. */
+    private void moveFrontToAdjacentWorkspace(int step) {
         long id = mStack.focusedWindowId();
         Place here = mStack.current();
         if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW) return;

@@ -2382,8 +2382,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 continue;
             }
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                candidates.add(new NavigationSettle.Candidate(level, p.windowId, left + p.left - scroll,
-                    top + p.top, left + p.right - scroll, top + p.bottom));
+                NavigationSettle.Candidate bay = new NavigationSettle.Candidate(level, p.windowId,
+                    left + p.left - scroll, top + p.top, left + p.right - scroll, top + p.bottom);
+                // Beside, a bay of a Workspace scrolled on its own can stand outside its viewport.
+                if (mAxis.sideways()) bay = bay.clippedTo(left, left + room.width());
+                if (bay != null) candidates.add(bay);
             }
         }
         mPanScroll.clear();
@@ -2637,8 +2640,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         long now = SystemClock.uptimeMillis();
         NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
             getHeight() - mInsetBottom, edgesAllowed(), now);
-        if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
-            // Nothing to the right: the dwell makes the destination, a new bay past the end.
+        if (fired == NavigationEdgePan.Edge.RIGHT
+            && mAxis.rightDwellArmsNewBay(atRowEnd(), Math.round(mPosition) + 1 <= reachLevel())) {
+            // Nothing to the right: the dwell makes the destination, a new bay past the end. Beside,
+            // the row's end leads on to the next Workspace first, so only the last one arms a bay.
             mEndBay = true;
             updateDrop();
         } else if (fired != NavigationEdgePan.Edge.NONE) {

@@ -86,4 +86,13 @@ public class StackAxisTest {
         assertTrue(StackAxis.BELOW.wallpaperDriftsDown());
         assertFalse(StackAxis.BESIDE.wallpaperDriftsDown());
     }
+
+    @Test
+    public void besideRightDwellCrossesWorkspace() {
+        // At a row's end with a next Workspace, Beside crosses; the last Workspace arms a new bay.
+        assertTrue("below always arms at the end", StackAxis.BELOW.rightDwellArmsNewBay(true, true));
+        assertFalse(StackAxis.BESIDE.rightDwellArmsNewBay(true, true));
+        assertTrue(StackAxis.BESIDE.rightDwellArmsNewBay(true, false));
+        assertFalse("not at the end nothing arms", StackAxis.BESIDE.rightDwellArmsNewBay(false, false));
+    }
 }

@@ -5805,8 +5805,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Held by Edit pages: every surface keeps sampling the one offset until it lets go.
         if (mWallpaperParallaxHeld) return;
         if (mScene != null && mPaneWallController != null) {
-            mScene.setPageOffset(com.termux.app.wall.WallParallax.pageFraction(
-                mPaneWallController.rowPosition(), rowCount));
+            // Beside, the scene spans the whole strip: Home's pages and then the Workspaces.
+            mScene.setPageOffset(mTilingDesktop != null && mStackAxis.sideways()
+                ? com.termux.app.wall.WallCanvas.besidePageFraction(mPaneWallController.rowPosition(),
+                    rowCount, mStackPosition, mStackFirstLevel, mStackLastLevel)
+                : com.termux.app.wall.WallParallax.pageFraction(mPaneWallController.rowPosition(), rowCount));
+            syncSceneBesidePan(mWallpaperParallaxSparePx);
         }
         if (recounted) {
             settleWallpaperParallax();
@@ -5928,6 +5932,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
             mPaneWallController == null ? null : mPaneWallController.currentPage(),
             screen.widthPixels, screen.heightPixels, mWallCanvasExtents);
+    }
+
+    /** The scene pan last given, to write it only when it moves. */
+    private float mSceneBesidePanPx = Float.NaN;
+
+    /**
+     * Beside, a scene with no managed still pans along the strip by its own reach (a shader reads
+     * it as {@code tlViewOffset.x}); with a still the scene follows the picture's pan as ever.
+     */
+    private void syncSceneBesidePan(int sparePx) {
+        if (mScene == null || mPaneWallController == null || mTilingDesktop == null
+            || !mStackAxis.sideways() || sparePx > 0 || mWallpaperPanLeftPx > 0) {
+            // Leaving it: the scene's own pan goes back to nothing (a still's pan writes its own).
+            if (!Float.isNaN(mSceneBesidePanPx) && mScene != null) mScene.setWallPanPx(0f);
+            mSceneBesidePanPx = Float.NaN;
+            return;
+        }
+        float panPx = com.termux.app.chrome.scene.SceneController.besideScenePanPx(
+            getResources().getDisplayMetrics().widthPixels, mPaneWallController.rowPosition(),
+            mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), mStackPosition,
+            mStackFirstLevel, mStackLastLevel);
+        if (panPx == mSceneBesidePanPx) return;
+        mSceneBesidePanPx = panPx;
+        mScene.setWallPanPx(panPx);
     }
 
     /** The offset the wall's live position asks for; 0 while nothing pans. */
@@ -31129,7 +31157,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     gesture == com.termux.app.launcher.home.HomeGestures.Gesture.TWO_FINGER_UP,
                     action == com.termux.app.launcher.home.HomeGestures.Action.NONE,
                     action == com.termux.app.launcher.home.HomeGestures.Action.TERMINAL)) {
-                mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.DOWN);
+                mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.PLACE_NEXT);
                 return;
             }
         }
@@ -31807,6 +31835,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Under Terl the wall is Home's pages alone; the rest are windows of the stack.
             @Override public boolean homePagesOnly() { return mTilingDesktop != null; }
+            // Beside, the swipe past Home's last page goes on to Workspace 1 along the strip.
+            @Override public boolean passPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) {
+                return mTilingDesktop != null && mStackAxis.sideways() && steps > 0
+                    && page == com.termux.app.page.PageKind.HOME && !mTilingDesktop.isWorkspaceInFront()
+                    && mTilingDesktop.stepPlaceAsked(1);
+            }
             // ...and the AI page left of Home 1 while it is on (ADR 0043).
             @Override public boolean aiPage() {
                 return mTilingDesktop != null && mPreferences != null && mPreferences.isTerlAiPageEnabled();
@@ -37723,6 +37757,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return mDesktop.goTo(place);
         }
+        @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @Override public boolean aiPageOn() {
             return mPreferences != null && mPreferences.isTerlAiPageEnabled();
         }

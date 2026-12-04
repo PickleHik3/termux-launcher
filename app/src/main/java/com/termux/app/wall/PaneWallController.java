@@ -1646,6 +1646,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         }
     }
 
+    @Override
+    public boolean onWallPastEnd(@NonNull PageKind page, int steps) {
+        return mFacts.passPastEnd(page, steps);
+    }
+
     // The windows page inside the Terminal's view by the border drag; Home's pages page inside
     // the widget grid by its own swipe, so the wall never steps inside Home.
     @Override

@@ -448,4 +448,13 @@ public class WallCanvasTest {
         assertEquals(WallCanvas.panPx(true, 1f, 2, 0, 0, 300),
             WallCanvas.besidePanPx(true, 1f, 2, 0, 0f, 0, 0, 0, 300), 0f);
     }
+
+    @Test
+    public void besidePageFractionSpansHomeAndTheWorkspaces() {
+        // Two Home pages then Workspaces 1..2: four stops.
+        assertEquals(0f, WallCanvas.besidePageFraction(0f, 2, 0f, 0, 2), 0f);
+        assertEquals(1f / 3f, WallCanvas.besidePageFraction(1f, 2, 0f, 0, 2), 1e-4f);
+        assertEquals(1f, WallCanvas.besidePageFraction(1f, 2, 2f, 0, 2), 1e-4f);
+        assertEquals(1, WallCanvas.besideStops(1, 0, 0) - 0);
+    }
 }

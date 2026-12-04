@@ -112,4 +112,14 @@ public enum StackAxis {
     public boolean wallpaperDriftsDown() {
         return !sideways();
     }
+
+    /**
+     * Whether a dwell at the right edge of a row's end arms a new bay past it rather than moving
+     * on. Below, the right edge has nothing else to lead to. Beside it leads on to the next
+     * Workspace when there is one ({@code nextPlaceExists}), so a new bay is armed only on the last
+     * Workspace.
+     */
+    public boolean rightDwellArmsNewBay(boolean atRowEnd, boolean nextPlaceExists) {
+        return atRowEnd && !(sideways() && nextPlaceExists);
+    }
 }

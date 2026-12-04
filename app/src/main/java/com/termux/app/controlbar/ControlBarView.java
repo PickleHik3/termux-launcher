@@ -301,6 +301,11 @@ public final class ControlBarView extends View {
             return false;
         }
 
+        /** Whether the places stand side by side (Workspaces beside Home), not above and below. */
+        default boolean placesSideways() {
+            return false;
+        }
+
         /** Steps the place in front {@code step} through the places; the place it landed on as spoken, or null when it did not move. */
         @Nullable
         default String onStepPlace(int step) {
@@ -5865,12 +5870,15 @@ public final class ControlBarView extends View {
                     boolean up = mListener.canStepPlace(-1);
                     boolean down = mListener.canStepPlace(1);
                     if (up || down) node.setScrollable(true);
+                    boolean sideways = mListener.placesSideways();
                     if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
-                        getContext().getString(R.string.control_bar_place_above)));
+                        getContext().getString(sideways ? R.string.control_bar_place_previous
+                            : R.string.control_bar_place_above)));
                     if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
-                        getContext().getString(R.string.control_bar_place_below)));
+                        getContext().getString(sideways ? R.string.control_bar_place_next
+                            : R.string.control_bar_place_below)));
                 }
                 return;
             }

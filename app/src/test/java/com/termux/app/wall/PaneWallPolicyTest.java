@@ -401,4 +401,12 @@ public class PaneWallPolicyTest {
         assertFalse("a window", PaneWallPolicy.restsOnHomePageOne(PageKind.ASSISTANT, false, 0));
         assertFalse("no index", PaneWallPolicy.restsOnHomePageOne(PageKind.HOME, false, -1));
     }
+
+    @Test
+    public void aFlickPastTheLastPageWouldHavePagedOn() {
+        // At the right end (no next page) a fast leftward flick is a swipe past the end.
+        assertEquals(1, PaneWallPolicy.pastEnd(-20f, -4000f, 1000, 2f, true, false, 0f));
+        assertEquals("a slow short drag springs back", 0, PaneWallPolicy.pastEnd(-5f, -10f, 1000, 2f, true, false, 0f));
+        assertEquals("a page that exists is the wall's", 0, PaneWallPolicy.pastEnd(-20f, -4000f, 1000, 2f, true, true, 0f));
+    }
 }

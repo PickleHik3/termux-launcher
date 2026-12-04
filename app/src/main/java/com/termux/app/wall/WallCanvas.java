@@ -425,16 +425,38 @@ public final class WallCanvas {
     public static float besidePanPx(boolean anchored, float rowPosition, int rowCount, int anchorIndex,
                                     float stackPosition, int firstLevel, int lastLevel, int leftPx,
                                     int rightPx) {
-        int workspaces = Math.max(0, lastLevel - Math.max(firstLevel, 1) + 1);
+        int stops = besideStops(rowCount, firstLevel, lastLevel);
         if (firstLevel >= 1) {
-            return panPx(anchored, stackPosition - firstLevel, workspaces, 0, leftPx, rightPx);
+            return panPx(anchored, stackPosition - firstLevel, stops, 0, leftPx, rightPx);
         }
+        return panPx(anchored, besideRowPosition(rowPosition, rowCount, stackPosition), stops,
+            anchorIndex, leftPx, rightPx);
+    }
+
+    /** The stops on the Beside strip: Home's pages (none without Home) and one per Workspace up to {@code lastLevel}. */
+    public static int besideStops(int rowCount, int firstLevel, int lastLevel) {
+        int workspaces = Math.max(0, lastLevel - Math.max(firstLevel, 1) + 1);
+        return (firstLevel >= 1 ? 0 : Math.max(1, rowCount)) + workspaces;
+    }
+
+    /** The strip position with Home ahead: the live row position, running on to the first Workspace's stop as the stack leaves Home. */
+    public static float besideRowPosition(float rowPosition, int rowCount, float stackPosition) {
         int homes = Math.max(1, rowCount);
-        float position;
-        if (stackPosition <= 0f) position = rowPosition;
-        else if (stackPosition <= 1f) position = rowPosition + stackPosition * (homes - rowPosition);
-        else position = homes - 1 + stackPosition;
-        return panPx(anchored, position, homes + workspaces, anchorIndex, leftPx, rightPx);
+        if (stackPosition <= 0f) return rowPosition;
+        if (stackPosition <= 1f) return rowPosition + stackPosition * (homes - rowPosition);
+        return homes - 1 + stackPosition;
+    }
+
+    /**
+     * How far along the Beside strip the view stands, 0 at its first stop and 1 at the last: what a
+     * scene reads as its page offset, so it spans Home's pages and the Workspaces together.
+     */
+    public static float besidePageFraction(float rowPosition, int rowCount, float stackPosition,
+                                           int firstLevel, int lastLevel) {
+        int stops = besideStops(rowCount, firstLevel, lastLevel);
+        float position = firstLevel >= 1 ? stackPosition - firstLevel
+            : besideRowPosition(rowPosition, rowCount, stackPosition);
+        return WallParallax.pageFraction(position, stops);
     }
 
     /**
