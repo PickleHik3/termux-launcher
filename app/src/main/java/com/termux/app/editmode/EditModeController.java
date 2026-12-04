@@ -897,7 +897,9 @@ public final class EditModeController {
                 || view.getPaddingRight() != bars.right) {
                 view.setPadding(bars.left, 0, bars.right, bars.bottom);
             }
-            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(insets));
+            // The root insets, not the dispatched ones: a host above the overlay may have used the top.
+            WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
+            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(root != null ? root : insets));
             return insets;
         });
 
