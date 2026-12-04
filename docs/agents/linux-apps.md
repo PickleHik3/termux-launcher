@@ -13,7 +13,7 @@ found by reading one file. The design is in
 | Wayland Display: the screen, the runner, the socket, scale, clients' environment | `app/src/main/java/com/termux/app/wayland/` |
 | The compositor | `wayland-host/` (Rust; local patches in `wayland-host/UPSTREAM.md`) |
 | Sound for Linux programs | `app/src/main/java/com/termux/app/sound/` |
-| Per-app settings (graphics, scale, hide) | `X11AppSettingsStore`, `X11AppPreferencesFragment` |
+| Per-app settings (opens in, run through X11, graphics, scale, hide) | `X11AppSettingsStore`, `X11AppPreferencesFragment`; Run through X11 is `wayland/LinuxAppX11Route` |
 
 ## Sound is already findable without variables
 
