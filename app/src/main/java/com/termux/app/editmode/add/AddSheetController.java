@@ -83,6 +83,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
     /** The entry a hold carried out of the sheet, and the target that has it under the finger. */
     @Nullable private AddItem mCarried;
     @Nullable private AddTarget mCarryTarget;
+    /** The targets a carry is offered to, in order, worked out once when the hold begins. */
+    private final List<AddTarget> mCarryOrder = new ArrayList<>();
     @Nullable private android.widget.TextView mGhost;
     private final int[] mViewLocation = new int[2];
     /** Whether the widget catalogue has arrived since the Widgets section was last opened. */
@@ -432,6 +434,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         }
         endCarry();
         mCarried = item;
+        carryOrder(mCarryOrder);
         android.widget.TextView ghost = ghost(view, item);
         mGhost = ghost;
         view.addView(ghost);
@@ -456,20 +459,20 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     /** The targets a carry is offered to: those in front first, the one behind them (Home) last. */
-    @NonNull
-    private List<AddTarget> carryOrder() {
+    private void carryOrder(@NonNull List<AddTarget> out) {
         List<AddTarget> ordered = orderedTargets();
-        List<AddTarget> out = new ArrayList<>(ordered.size());
+        out.clear();
         for (AddTarget target : ordered) if (!target.behind()) out.add(target);
         for (AddTarget target : ordered) if (target.behind()) out.add(target);
-        return out;
     }
 
     private void carryMove(float rawX, float rawY) {
         AddItem item = mCarried;
         if (item == null) return;
         AddTarget over = null;
-        for (AddTarget target : carryOrder()) {
+        // The order is the hold's; whether each still takes the entry is asked live.
+        for (int i = 0; i < mCarryOrder.size(); i++) {
+            AddTarget target = mCarryOrder.get(i);
             if (target.canPlace(item, null) && target.carryOver(item, rawX, rawY)) {
                 over = target;
                 break;
@@ -502,6 +505,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = mCarryTarget;
         mCarried = null;
         mCarryTarget = null;
+        mCarryOrder.clear();
         if (item != null && target != null) target.carryLeft(item);
         android.widget.TextView ghost = mGhost;
         mGhost = null;

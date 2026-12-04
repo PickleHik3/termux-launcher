@@ -80,6 +80,24 @@ public class AddSheetControllerTest {
         assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(1));
     }
 
+    @Test public void carryReusesTargetOrderAcrossMoves() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.reach = 100f;
+        f.providers.add(dock);
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(ESC, 50f, 50f);
+        int asked = f.providerCalls;
+        f.touch(MotionEvent.ACTION_MOVE, 60f, 60f);
+        f.touch(MotionEvent.ACTION_MOVE, 500f, 500f);
+        assertFalse("off the Dock it let go", dock.over);
+        f.touch(MotionEvent.ACTION_MOVE, 70f, 70f);
+        assertTrue("back over the Dock", dock.over);
+        assertEquals("moves reuse the hold's order", asked, f.providerCalls);
+        f.touch(MotionEvent.ACTION_UP, 70f, 70f);
+        assertEquals(1, dock.dropped);
+    }
+
     @Test public void dockSectionIsEmptyWithoutATargetThatTakesIt() {
         Fixture f = new Fixture();
         f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
@@ -297,6 +315,8 @@ public class AddSheetControllerTest {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final FrameLayout layer;
         final List<ThingProvider> providers = new ArrayList<>();
+        /** How many times the sheet asked for the providers. */
+        int providerCalls;
         final List<String> selected = new ArrayList<>();
         @Nullable WidgetAddSource widgets;
         final AddSheetController sheet;
@@ -318,7 +338,10 @@ public class AddSheetControllerTest {
                 }
                 @NonNull @Override public List<AddItem> apps() { return Collections.singletonList(APP); }
                 @Nullable @Override public Drawable iconOf(@NonNull AddItem item) { return null; }
-                @NonNull @Override public List<ThingProvider> providers() { return providers; }
+                @NonNull @Override public List<ThingProvider> providers() {
+                    providerCalls++;
+                    return providers;
+                }
                 @Nullable @Override public ThingProvider providerOf(@Nullable String thingId) {
                     if (thingId == null) return null;
                     for (ThingProvider provider : providers) {
