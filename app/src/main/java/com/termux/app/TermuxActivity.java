@@ -37273,11 +37273,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTilingDesktop == null || !mIsVisible ? null : mTilingDesktop.seenShell();
     }
 
-    /**
-     * Feeds Terl's shells to the phase tracker, as {@link #observeWindowPhases} feeds v1's windows:
-     * a command that went quiet after a stretch of work while unseen finishes its pane, one that
-     * stopped on a question asks for the user, and working again takes either back.
-     */
     /** The pids of Terl's shells, for the foreground resolver; empty when Terl is not running. */
     @NonNull
     private java.util.List<Integer> terlShellPids() {
@@ -37292,6 +37287,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return pids;
     }
 
+    /**
+     * Feeds Terl's shells to the phase tracker, as {@link #observeWindowPhases} feeds v1's windows:
+     * a command that went quiet after a stretch of work while unseen finishes its pane, one that
+     * stopped on a question asks for the user, and working again takes either back.
+     */
     private void observeTerlPhases(long nowMs) {
         if (mTilingDesktop == null || mPaneController == null) return;
         TerminalSession seen = seenTerlShell();
