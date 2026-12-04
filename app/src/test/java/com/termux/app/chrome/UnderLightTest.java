@@ -55,10 +55,35 @@ public class UnderLightTest {
         assertEquals(0f, UnderLight.seenShare(0f, 1f), 0f);
         assertEquals(1f, UnderLight.seenShare(1f, 1f), 1e-6f);
         assertEquals(0.5f, UnderLight.seenShare(1f, 0.5f), 1e-6f);
-        // It rises with the lean, linearly: the lamp's light fills the lean.
+        // It rises with the lean's cube: only the steepest leans meet much of the flat lamp.
         float half = UnderLight.seenShare(0.5f, 1f);
-        assertEquals(0.5f, half, 1e-6f);
+        assertEquals(0.125f, half, 1e-6f);
         assertTrue(UnderLight.seenShare(0.8f, 1f) > half);
+    }
+
+    @Test public void theLightStaysInTheOutermostDpOrTwoAtEveryDepth() {
+        // A large window's zone (32 dp) at a density of 2.625, slabs from thin to thick.
+        float density = 2.625f;
+        float zone = GlassSlab.LENS_DP * density;
+        for (float depthDp : new float[] {6f, 12f, 18f, 24f}) {
+            float t = depthDp * density;
+            float atEdge = UnderLight.seenShare(UnderLight.leanAt(GlassSlab.DEFAULT, 0.5f, zone, t), 1f);
+            float at2dp = UnderLight.seenShare(UnderLight.leanAt(GlassSlab.DEFAULT, 2f * density, zone, t), 1f);
+            float at4dp = UnderLight.seenShare(UnderLight.leanAt(GlassSlab.DEFAULT, 4f * density, zone, t), 1f);
+            float at8dp = UnderLight.seenShare(UnderLight.leanAt(GlassSlab.DEFAULT, 8f * density, zone, t), 1f);
+            String at = "depth " + depthDp + " dp: " + atEdge + " " + at2dp + " " + at4dp + " " + at8dp;
+            assertTrue(at + ": lit at the outline", atEdge > 0.15f);
+            assertTrue(at + ": a trace by 2 dp", at2dp < 0.1f);
+            assertTrue(at + ": barely anything by 4 dp", at4dp < 0.03f);
+            assertTrue(at + ": nothing to see by 8 dp", at8dp < 0.005f);
+            assertTrue(at + ": falls inward", atEdge > at2dp && at2dp > at4dp && at4dp >= at8dp);
+        }
+    }
+
+    @Test public void theLampIsTheAccentsOwnColourWhereTheRayMeetsItWhole() {
+        assertEquals(1f, UnderLight.LAMP_RADIANCE, 0f);
+        assertEquals(0.5f, UnderLight.seenLevel(0.1f, 0.5f, 1f, 1f), 1e-6f);
+        assertEquals("the face keeps its ground", 0.1f, UnderLight.seenLevel(0.1f, 0.5f, 0f, 1f), 1e-6f);
     }
 
     @Test public void theProgramSeesTheLampByTheLeanBeforeTheFresnelLetsItThrough() {
@@ -137,13 +162,6 @@ public class UnderLightTest {
         UnderLight.watch(worn, null);
         worn.show(new LitStub());
         assertEquals("a cleared listener hears nothing", 2, calls[0]);
-    }
-
-    @Test public void theLampIsBrighterThanTheGroundItReplaces() {
-        assertTrue(UnderLight.LAMP_RADIANCE > 1f);
-        assertEquals("the face sees the ground", 0.05f, UnderLight.seenLevel(0.05f, 0.5f, 0f, 1f), 1e-6f);
-        assertEquals("the steepest lean sees the lamp's radiance", 0.5f * UnderLight.LAMP_RADIANCE,
-            UnderLight.seenLevel(0.05f, 0.5f, 1f, 1f), 1e-6f);
     }
 
     @Test public void zeroDepthCannotShowUnderLight() {
