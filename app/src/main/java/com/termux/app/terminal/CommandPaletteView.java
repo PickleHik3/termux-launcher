@@ -846,7 +846,7 @@ public final class CommandPaletteView extends View {
         }
         drawCaret(canvas, showPlaceholder ? queryStart
             : queryStart + Math.min(measureToCursor(t, mQuery), queryEnd - queryStart),
-            promptBaseline, alpha);
+            promptBaseline, t, alpha);
 
         float listBottom = listBottom();
         drawList(canvas, filterBottom, listBottom, alpha);
@@ -1122,7 +1122,8 @@ public final class CommandPaletteView extends View {
             valueWidth), valueStart, argBaseline, mMono);
         if (!empty) {
             drawCaret(canvas, valueStart
-                + Math.min(measureToCursor(mMono, mArgumentValue), valueWidth), argBaseline, alpha);
+                + Math.min(measureToCursor(mMono, mArgumentValue), valueWidth), argBaseline, mMono,
+                alpha);
         }
         mMono.setColor(withBodyAlpha(mPrimary, alpha));
         canvas.drawText("⏎", mFrame.right - dp(ROW_PAD_RIGHT) - mMono.measureText("⏎"),
@@ -1360,13 +1361,16 @@ public final class CommandPaletteView extends View {
 
     /**
      * The caret at {@code caretX} on a text row: a 2dp bar the height of the line, in the accent
-     * the palette states focus with, drawn only in the on half of a blink.
+     * the palette states focus with, drawn only in the on half of a blink. {@code line} is the
+     * paint that row's text is drawn with, so the bar takes that text's height rather than
+     * whatever size a shared paint last held (a section header's, a quarter of the query's).
      */
-    private void drawCaret(@NonNull Canvas canvas, float caretX, float baseline, int alpha) {
+    private void drawCaret(@NonNull Canvas canvas, float caretX, float baseline,
+                           @NonNull Paint line, int alpha) {
         if (!mCaretOn) return;
         mFill.setShader(null);
         mFill.setColor(withBodyAlpha(mPrimary, alpha));
-        canvas.drawRect(caretX + dp(1f), baseline - lineHeightOf(mMono) * 0.78f,
+        canvas.drawRect(caretX + dp(1f), baseline - lineHeightOf(line) * 0.78f,
             caretX + dp(1f) + dp(CARET_W), baseline + dp(2f), mFill);
     }
 
