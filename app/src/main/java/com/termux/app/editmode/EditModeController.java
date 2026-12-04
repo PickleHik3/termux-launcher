@@ -257,6 +257,16 @@ public final class EditModeController {
     }
 
     /**
+     * Where edit mode's bar and cards take their glass (a sub-interface: Host stands at its method
+     * cap). A host that is not a GlassHost leaves them on the solid sheet fill.
+     */
+    public interface GlassHost extends Host {
+        /** The sheets' glass for a sheet's view, or null for the solid fill (Terl off). */
+        @Nullable
+        com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass();
+    }
+
+    /**
      * What edit mode needs besides {@link Host} for the Global card's Look tiles and its link
      * to Settings (a sub-interface: Host stands at its method cap). A host that is not a LooksHost
      * draws the tiles over a plain fill and offers no link.
@@ -1509,7 +1519,7 @@ public final class EditModeController {
                     Math.max(0, Math.min(maxHeight, room)), MeasureSpec.AT_MOST));
             }
         };
-        scroll.setBackground(panel(context, dp(CARD_RADIUS_DP)));
+        com.termux.app.surfaces.EditSurfaceLook.sheet(scroll, sheetGlass(), dp(CARD_RADIUS_DP));
         scroll.setClipToOutline(true);
         scroll.setClickable(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -2118,7 +2128,7 @@ public final class EditModeController {
     private View buildStrip(@NonNull Context context) {
         EditStripLayout strip = new EditStripLayout(context);
         strip.setPadding(dp(16), dp(4), dp(4), dp(4));
-        strip.setBackground(panel(context, dp(TOUCH_DP)));
+        com.termux.app.surfaces.EditSurfaceLook.sheet(strip, sheetGlass(), dp(TOUCH_DP));
         strip.setClickable(true);
 
         // Every card has its chip, whole, in two rows (Global, Wallpaper, Home, Dock / Workspace,
@@ -2194,7 +2204,7 @@ public final class EditModeController {
         meter.setOrientation(LinearLayout.HORIZONTAL);
         meter.setGravity(Gravity.CENTER_VERTICAL);
         meter.setPadding(dp(16), dp(4), dp(4), dp(4));
-        meter.setBackground(panel(context, dp(TOUCH_DP)));
+        com.termux.app.surfaces.EditSurfaceLook.sheet(meter, sheetGlass(), dp(TOUCH_DP));
         // A tap on the meter stays on the meter.
         meter.setClickable(true);
         mMeterText = new TextView(context);
@@ -3364,16 +3374,8 @@ public final class EditModeController {
     private void showChip(@NonNull TextView chip, boolean chosen, int accent) {
         if (chip.getBackground() != null && chip.isSelected() == chosen) return;
         chip.setSelected(chosen);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(dp(TOUCH_DP) / 2f);
-        if (chosen) {
-            ring.setColor(withAlpha(accent, 0x33));
-            ring.setStroke(dp(2), accent);
-        } else {
-            ring.setStroke(dp(1), withAlpha(MaterialColors.getColor(chip.getContext(),
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
-        }
-        chip.setBackground(ring);
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(chip.getContext(), chosen,
+            dp(TOUCH_DP) / 2f));
     }
 
     @NonNull
@@ -3419,45 +3421,27 @@ public final class EditModeController {
     private void dressStripChip(@NonNull TextView chip, boolean lit) {
         Context context = chip.getContext();
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
         int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(STRIP_PILL_DP) / 2f);
-        pill.setColor(lit ? accent : withAlpha(ink, STRIP_PILL_FILL_ALPHA));
+        android.graphics.drawable.Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(
+            context, lit, dp(STRIP_PILL_DP) / 2f);
         int vertical = Math.max(0, (dp(TOUCH_DP + 8) - dp(STRIP_PILL_DP)) / 2);
         int gap = dp(STRIP_CHIP_GAP_DP);
-        android.graphics.drawable.InsetDrawable inset =
-            new android.graphics.drawable.InsetDrawable(pill, gap, vertical, gap, vertical);
-        chip.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(withAlpha(lit ? onAccent : ink, 0x33)), inset, null));
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            withAlpha(lit ? onAccent : ink, 0x33), gap, vertical));
         // A background with insets puts its own padding on the view: the text keeps the pill's
         // room inside the gap (round 4: chips ran together and Done was a tight circle).
         chip.setPadding(gap + dp(STRIP_CHIP_PAD_DP), 0, gap + dp(STRIP_CHIP_PAD_DP), 0);
         chip.setTextColor(lit ? onAccent : ink);
     }
 
-    /** A plain strip chip's fill: the ink at 14 % (the prototype's 9 % did not read on the dark panel). */
-    static final int STRIP_PILL_FILL_ALPHA = 0x24;
     /** The room between two strip chips' pills (each side), and inside a pill around its text, in dp. */
     static final int STRIP_CHIP_GAP_DP = 3;
     static final int STRIP_CHIP_PAD_DP = 10;
 
-    /**
-     * The Appearance editor's sheet fill, from the theme's roles (which the launcher's scheme
-     * drives when its chrome follows the scheme), outlined in dark themes as its sections are.
-     */
-    @NonNull
-    private GradientDrawable panel(@NonNull Context context, float radius) {
-        boolean dark = com.termux.app.surfaces.EditorSheetFill.dark(context);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(MaterialColors.getColor(context,
-            com.termux.app.surfaces.EditorSheetFill.fill(dark), 0));
-        if (dark) {
-            fill.setStroke(dp(1), MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOutlineVariant, 0));
-        }
-        return fill;
+    /** The sheets' glass the host gives edit mode's bar and cards; null wears the solid sheet fill. */
+    @Nullable
+    private com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+        return mHost instanceof GlassHost ? ((GlassHost) mHost).sheetGlass() : null;
     }
 
     private static int selectableBorderless(@NonNull Context context) {

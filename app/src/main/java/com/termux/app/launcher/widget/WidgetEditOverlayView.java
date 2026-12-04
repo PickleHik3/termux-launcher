@@ -130,7 +130,7 @@ public final class WidgetEditOverlayView extends View {
         dotPaint.setColor((onSurface & 0x00FFFFFF) | (DOT_ALPHA << 24));
         dotPaint.setStrokeWidth(2.8f * density);
         dotPaint.setStrokeCap(Paint.Cap.ROUND);
-        sizeChipPaint.setColor(M3.surfaceContainerHigh(context));
+        sizeChipPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context));
         sizeTextPaint.setColor(onSurface);
         sizeTextPaint.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
         sizeTextPaint.setTextAlign(Paint.Align.CENTER);

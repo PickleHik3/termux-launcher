@@ -41,6 +41,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
 
     @NonNull private final DockEditorController mController;
     @NonNull private final DockEditorApps mApps;
+    /** The sheets' glass (the host's), or null for the solid sheet fill. */
+    @Nullable private final com.termux.app.surfaces.EditSurfaceLook.Glass mGlass;
     @NonNull private final DockEditorOverlay mOverlay;
     @NonNull private final LinearLayout mFoot;
     @NonNull private final FrameLayout mCardHolder;
@@ -104,6 +106,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mFoot.addView(mCardHolder, cardParams);
         mCardHolder.setVisibility(GONE);
 
+        mGlass = apps.sheetGlass();
         mBar = new WidgetEditBar(context, new WidgetEditBar.Actions() {
             @Override public void onAddWidget() { mController.openSheet(); }
             @Override public void onGridSize(@NonNull View chip) {
@@ -114,7 +117,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             @Override public void onUndo() { mController.undo(); }
             @Override public void onRevert() { mController.revert(); }
             @Override public void onDone() { mController.close(); }
-        });
+        }, mGlass);
         mBar.setWords(context.getString(R.string.dock_editor_add_chip), context.getString(R.string.dock_editor_add_label),
             context.getString(R.string.dock_editor_help_label));
         mFoot.addView(mBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -123,7 +126,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mContext = new LinearLayout(context);
         mContext.setOrientation(LinearLayout.HORIZONTAL);
         mContext.setGravity(Gravity.CENTER_VERTICAL);
-        mContext.setBackground(DockEditorLook.panel(context, DockEditorLook.dp(context, DockEditorLook.CONTEXT_ROW_DP) / 2f));
+        com.termux.app.surfaces.EditSurfaceLook.sheet(mContext, mGlass,
+            DockEditorLook.dp(context, DockEditorLook.CONTEXT_ROW_DP) / 2f);
         mContext.setClickable(true);
         mContext.setPadding(DockEditorLook.dp(context, 4), 0, DockEditorLook.dp(context, 4), 0);
         LinearLayout.LayoutParams contextParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
@@ -157,12 +161,10 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mPill = new LinearLayout(context);
         mPill.setOrientation(LinearLayout.HORIZONTAL);
         mPill.setGravity(Gravity.CENTER_VERTICAL);
-        // The ink's faint fill, as the strip's chips wear: a raised surface pads the view by its shadow's
-        // reach, which left the 44 dp row no room for the pill's own height.
-        android.graphics.drawable.GradientDrawable pillFill = new android.graphics.drawable.GradientDrawable();
-        pillFill.setCornerRadius(DockEditorLook.dp(context, 36) / 2f);
-        pillFill.setColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), DockEditorLook.STRIP_PILL_FILL_ALPHA));
-        mPill.setBackground(pillFill);
+        // A raised pill, flat: a Physical surface's shadow pads the view by its reach, which left
+        // the 44 dp row no room for the pill's own height.
+        mPill.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+            DockEditorLook.dp(context, 36) / 2f));
         mGroup = DockEditorLook.text(context, "", 13);
         mGroup.setGravity(Gravity.CENTER);
         mGroup.setPadding(DockEditorLook.dp(context, 10), 0, DockEditorLook.dp(context, 6), 0);
@@ -189,7 +191,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mRailLine.setVisibility(GONE);
         mContext.addView(mRailLine, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        mSheet = new DockEditorSheet(context, controller, apps, mOverlay);
+        mSheet = new DockEditorSheet(context, controller, apps, mOverlay, mGlass);
         addView(mSheet, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         mSheet.setVisibility(GONE);
 
@@ -333,6 +335,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             if (mCardShows != EXTRA_KEYS_CARD) {
                 mCardHolder.removeAllViews();
                 DockEditorCards.extraKeys(mCardHolder, mController);
+                dressCard();
                 mCardShows = EXTRA_KEYS_CARD;
                 show(mCardHolder, true);
             }
@@ -401,9 +404,18 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         buildCard(card);
     }
 
+    /** The card just built wears the sheet look: the glass of the sheets, else the solid fill. */
+    private void dressCard() {
+        View card = mCardHolder.getChildAt(0);
+        if (card == null) return;
+        com.termux.app.surfaces.EditSurfaceLook.sheet(card, mGlass,
+            DockEditorLook.dp(getContext(), DockEditorLook.CARD_RADIUS_DP));
+    }
+
     private void buildCard(@NonNull Card card) {
         mCardHolder.removeAllViews();
         DockEditorCards.build(card, mCardHolder, mController, mApps);
+        dressCard();
         mCardShows = DockEditorCards.shows(card, mController);
         show(mCardHolder, true);
     }

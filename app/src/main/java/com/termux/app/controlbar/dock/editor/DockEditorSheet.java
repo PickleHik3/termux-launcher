@@ -84,13 +84,14 @@ final class DockEditorSheet extends CoordinatorLayout {
     @Nullable private Object mShown;
 
     DockEditorSheet(@NonNull Context context, @NonNull DockEditorController controller, @NonNull DockEditorApps apps,
-                    @NonNull DockEditorOverlay overlay) {
+                    @NonNull DockEditorOverlay overlay,
+                    @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
         super(context);
         mController = controller;
         mApps = apps;
         mOverlay = overlay;
         mScrim = new View(context);
-        mScrim.setBackgroundColor(M3.scrim(context));
+        mScrim.setBackgroundColor(com.termux.app.surfaces.EditSurfaceLook.scrim(context));
         mScrim.setAlpha(0f);
         mScrim.setContentDescription(context.getString(R.string.dock_editor_close));
         mScrim.setOnClickListener(v -> mController.closeSheet());
@@ -113,12 +114,7 @@ final class DockEditorSheet extends CoordinatorLayout {
         mSheet.setOrientation(LinearLayout.VERTICAL);
         mSheet.setClickable(true);
         float corner = DockEditorLook.dp(context, ModalSheetMotion.TOP_CORNER_DP);
-        MaterialShapeDrawable background = new MaterialShapeDrawable(ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(corner).setTopRightCornerSize(corner)
-            .setBottomLeftCornerSize(0f).setBottomRightCornerSize(0f).build());
-        background.initializeElevationOverlay(context);
-        background.setFillColor(ColorStateList.valueOf(M3.surfaceContainerLow(context)));
-        mSheet.setBackground(background);
+        com.termux.app.surfaces.EditSurfaceLook.sheet(mSheet, glass, corner, true);
         mSheet.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout header = new LinearLayout(context);
