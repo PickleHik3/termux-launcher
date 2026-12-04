@@ -293,6 +293,17 @@ public final class WallpaperSlots {
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
                                        boolean recordHome, @Nullable String recordLock) {
+        WallpaperMutationLock.lock();
+        try {
+            return applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyPhotoLocked(@NonNull Context ctx, @NonNull File picture, int flags,
+                                           boolean recordHome, @Nullable String recordLock) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
@@ -377,6 +388,16 @@ public final class WallpaperSlots {
     @WorkerThread
     @Nullable
     public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture) {
+        WallpaperMutationLock.lock();
+        try {
+            return applyAppOnlyLocked(ctx, picture);
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);

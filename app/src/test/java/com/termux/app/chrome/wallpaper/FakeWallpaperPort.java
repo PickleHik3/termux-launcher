@@ -1,0 +1,119 @@
+package com.termux.app.chrome.wallpaper;
+
+import java.io.File;
+
+/**
+ * A fake screen, phone and disk for {@link PendingWallpaper}: what is shown, what Android holds,
+ * the kept previous, the record and the photo original. {@link #crashAt} makes the n-th port call
+ * throw, standing for a process death between two steps (state stays as it was left).
+ */
+final class FakeWallpaperPort implements PendingWallpaper.Port {
+
+    /** Thrown at the crash point. */
+    static final class Crash extends RuntimeException {
+    }
+
+    String onScreen = "committed";
+    String phone = "committed";
+    /** The kept previous picture's name; null when none. */
+    String previous;
+    boolean previousPartial;
+    PendingWallpaper.Txn record;
+    String original = "orig-committed";
+    boolean failShow;
+    boolean failKeep;
+    boolean failRecord;
+    boolean failKeepOriginal;
+    boolean failRestore;
+    /** The restore puts the picture back but its preferences do not reach the file. */
+    boolean failRestorePrefs;
+    boolean failClearTxn;
+    boolean failLockRestoreOnce;
+    /** The preferences are in the file: set by a restore, which a record's removal must follow. */
+    boolean prefsDurable;
+    boolean prefsDurableWhenRecordCleared;
+    String commitError;
+    int phoneSets;
+    int calls;
+    int crashAt = -1;
+
+    private void step() {
+        if (calls++ == crashAt) throw new Crash();
+    }
+
+    @Override public boolean keepPrevious() {
+        step();
+        if (failKeep) {
+            previousPartial = true;
+            return false;
+        }
+        previous = onScreen;
+        return true;
+    }
+
+    @Override public boolean showInApp(File picture) {
+        step();
+        if (failShow) return false;
+        onScreen = picture.getName();
+        return true;
+    }
+
+    @Override public boolean restorePrevious() {
+        step();
+        if (previous == null || failRestore) return false;
+        if (failLockRestoreOnce) {
+            failLockRestoreOnce = false;
+            return false;
+        }
+        onScreen = previous;
+        prefsDurable = !failRestorePrefs;
+        return prefsDurable;
+    }
+
+    @Override public void dropPrevious() {
+        step();
+        previous = null;
+        previousPartial = false;
+    }
+
+    @Override public String commitOnPhone(File picture, int flags, String recordLock) {
+        step();
+        if (commitError != null) return commitError;
+        phone = picture.getName();
+        // A Home set replaces the exact copy; a lock-only set leaves the screen alone.
+        if ((flags & 1) != 0) onScreen = phone;
+        phoneSets++;
+        return null;
+    }
+
+    @Override public boolean keepOriginal(File originalFile) {
+        step();
+        if (failKeepOriginal) return false;
+        original = originalFile.getName();
+        return true;
+    }
+
+    @Override public void clearOriginal() {
+        step();
+        original = null;
+    }
+
+    @Override public boolean writeTxn(PendingWallpaper.Txn state) {
+        step();
+        if (failRecord) return false;
+        record = state;
+        return true;
+    }
+
+    @Override public PendingWallpaper.Txn txn() {
+        return record;
+    }
+
+    @Override public boolean clearTxn() {
+        step();
+        if (failClearTxn) return false;
+        prefsDurableWhenRecordCleared = prefsDurable;
+        record = null;
+        return true;
+    }
+}
