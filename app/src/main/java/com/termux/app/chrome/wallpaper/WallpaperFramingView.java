@@ -54,6 +54,8 @@ public final class WallpaperFramingView extends View {
     private final Paint mLineEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int mInsetPx;
     private boolean mPreview;
+    /** Edit mode's framing: the picture moves with two fingers only, one finger does nothing. */
+    private boolean mTwoFingerOnly;
 
     private final ScaleGestureDetector mScale;
     private final GestureDetector mDrag;
@@ -92,6 +94,7 @@ public final class WallpaperFramingView extends View {
                                               float distanceX, float distanceY) {
                 WallFraming framing = mFraming;
                 if (framing == null || mPreview || mOverlay.scale <= 0f) return false;
+                if (mTwoFingerOnly && e2.getPointerCount() < 2) return false;
                 framing.dragBy(-distanceX / mOverlay.scale, -distanceY / mOverlay.scale);
                 refresh();
                 return true;
@@ -117,6 +120,11 @@ public final class WallpaperFramingView extends View {
         if (mPreview == preview) return;
         mPreview = preview;
         refresh();
+    }
+
+    /** The picture moves and zooms only under two fingers (framing over the live screen). */
+    public void setTwoFingerOnly(boolean twoFingerOnly) {
+        mTwoFingerOnly = twoFingerOnly;
     }
 
     public boolean isPreview() {

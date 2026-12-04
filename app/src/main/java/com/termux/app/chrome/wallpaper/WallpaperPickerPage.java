@@ -657,6 +657,29 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshSameAsHomeThumb();
         centre(target);
         refreshSelection();
+        applyNow();
+    }
+
+    /**
+     * The page as edit mode's Wallpaper card holds it: the live screen is the preview, so the Lock
+     * and Home cards go, the page draws on the card's glass, and a pick (a thumbnail, or a photo
+     * from Android's picker) is tried at once instead of waiting for a Done.
+     */
+    @MainThread
+    public void forCard() {
+        mApplyAtOnce = true;
+        mPager.setVisibility(View.GONE);
+        mProgress.setVisibility(View.GONE);
+        mRoot.setBackground(null);
+        View layered = mRoot.findViewById(R.id.wallpaper_picker_layered);
+        if (layered != null) layered.setVisibility(View.GONE);
+    }
+
+    /** A pick is tried at once (the page sits in edit mode's card). */
+    private boolean mApplyAtOnce;
+
+    private void applyNow() {
+        if (mApplyAtOnce && !mReleased) commitPending(() -> { }, () -> { });
     }
 
     /** Where the page is now, for {@link Listener#onOpenLook}. */
@@ -697,6 +720,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshCards();
         refreshSameAsHomeThumb();
         refreshSelection();
+        applyNow();
     }
 
     // --- state ---
