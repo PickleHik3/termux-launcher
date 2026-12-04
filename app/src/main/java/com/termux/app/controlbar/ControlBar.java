@@ -902,8 +902,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The bar's row (its room, without the palette's part) in the view, px from its top. */
     public float rowTopPx() {
-        // The palette stands above the folded tabs' pills, which stand on the row.
-        return mView.contentTopPx() - mView.paletteClearPx();
+        // The palette stands above the folded tabs' pills, which stand on the row; the row is the
+        // morph's room, the one the palette's drawn part is measured from.
+        return mView.paletteRowTopPx();
     }
 
     /**

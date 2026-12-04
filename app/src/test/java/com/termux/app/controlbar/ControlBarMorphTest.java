@@ -225,4 +225,27 @@ public class ControlBarMorphTest {
         assertEquals(96f, run.boundsPx(0L), 0f);
         assertEquals(52f, run.heightAt(ControlBarMorph.DURATION_MS), 0f);
     }
+
+    /**
+     * Parity: the palette's top (its row's top less its drawn part) is the outline's top in every
+     * state and place, while it is drawn. On Home the palette's room is the one row, not the cells'
+     * two-row box: the box's top stood the query line a row above the glass (pong, 2026-12-04).
+     */
+    @Test
+    public void thePalettesTopIsTheOutlinesTop() {
+        float[] out = new float[4];
+        for (Place place : Place.values()) {
+            for (float clear : new float[] {0f, 30f}) {
+                float room = ControlBarMorph.roomDp(State.PALETTE_OPEN, place, false) * DENSITY;
+                for (float palette : new float[] {1f, 120f, PALETTE_DP * DENSITY}) {
+                    float height = room + clear + palette;
+                    float bounds = height + 40f;
+                    ControlBarMorph.outline(out, 400f, bounds, height);
+                    float top = ControlBarMorph.paletteRowTopPx(bounds, room, clear)
+                        - ControlBarMorph.paletteDrawnPx(height, room, clear);
+                    assertEquals(place + " clear " + clear + " palette " + palette, out[1], top, EPS);
+                }
+            }
+        }
+    }
 }
