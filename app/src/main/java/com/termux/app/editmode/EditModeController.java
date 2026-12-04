@@ -897,7 +897,7 @@ public final class EditModeController {
                 || view.getPaddingRight() != bars.right) {
                 view.setPadding(bars.left, 0, bars.right, bars.bottom);
             }
-            if (mOutlines != null) mOutlines.setTopInset(bars.top);
+            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(insets));
             return insets;
         });
 
