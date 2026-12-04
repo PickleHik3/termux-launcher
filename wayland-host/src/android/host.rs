@@ -15,7 +15,7 @@
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -103,7 +103,7 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{announces, waits_for_parent, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
+use crate::window_class::{announces, opening_count,waits_for_parent, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -125,6 +125,9 @@ const MAX_NAME_CHARS: usize = 256;
 
 /// Window ids are unique for the life of the process, across stop and start, so a late call
 /// for a gone window can never reach a new one.
+/// Toplevels that exist and are not announced yet, for `WaylandHost.nativePendingWindows`. Written
+/// only by `State::publish_opening` on the compositor thread.
+pub static OPENING: AtomicUsize = AtomicUsize::new(0);
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
 /// One line for the first refused dmabuf import; a client can retry in a loop.
 static DMABUF_REJECT_LOGGED: AtomicBool = AtomicBool::new(false);
@@ -461,6 +464,9 @@ pub struct Toplevel {
     pub id: i64,
     pub shell: Shell,
     announced: bool,
+    /// Added and not yet announced or withdrawn: a client about to draw its first frame. Counted
+    /// in `OPENING`; an unmapped toplevel is not opening.
+    opening: bool,
     /// The launcher was told this window holds an idle inhibitor (`State::refresh_inhibit`).
     pub inhibiting: bool,
     /// The launcher was told this X11 window's urgency hint is set (`activation::urgency_change`).
@@ -1032,6 +1038,7 @@ impl State {
             t.paced.take_all(&mut releases, &mut frames);
             releases.extend(t.parts.drain(..).map(|p| p.buffer));
         }
+        self.publish_opening();
         releases.append(&mut self.loose_releases);
         for b in releases {
             if b.is_alive() {
@@ -2387,11 +2394,13 @@ impl State {
         let t = &mut self.toplevels[i];
         t.id = id;
         t.announced = true;
+        t.opening = false;
         t.reported_size = (0, 0);
         if let Some(surface) = t.shell.wl_surface() {
             self.output.enter(&surface);
         }
         self.apply_scale(i);
+        self.publish_opening();
         self.events.window_created(id, &title, &app_id, pid, flags, parent);
         if layer {
             self.report_layer(i);
@@ -2560,11 +2569,18 @@ impl State {
         found.map(|t| t.id).unwrap_or(0)
     }
 
+    /// Publishes how many toplevels are opening. Called wherever the set or an `opening` flag
+    /// changes (never per frame), so the launcher's idle stop can wait for a first frame.
+    fn publish_opening(&self) {
+        OPENING.store(opening_count(self.toplevels.iter().map(|t| t.opening)), Ordering::Relaxed);
+    }
+
     pub fn add_toplevel(&mut self, shell: Shell) {
         self.toplevels.push(Toplevel {
             id: 0,
             shell,
             announced: false,
+            opening: true,
             parent_wait: None,
             inhibiting: false,
             urgent: false,
@@ -2605,6 +2621,7 @@ impl State {
             posts: 0,
             last_log: Instant::now(),
         });
+        self.publish_opening();
     }
 
     /// Takes the toplevel off the launcher's screen: its id ends, its window and view go. The
@@ -2616,6 +2633,7 @@ impl State {
         let id = t.id;
         let was_announced = t.announced;
         t.announced = false;
+        t.opening = false;
         t.parent_wait = None;
         t.inhibiting = false;
         t.urgent = false;
@@ -2629,6 +2647,7 @@ impl State {
             self.release_all_keys();
             self.focused = None;
         }
+        self.publish_opening();
         if was_announced {
             self.events.window_destroyed(id);
         }
@@ -2639,6 +2658,7 @@ impl State {
         let mut t = self.toplevels.remove(i);
         t.paced.take_all(&mut self.loose_releases, &mut self.loose_frames);
         self.loose_releases.extend(t.parts.drain(..).map(|p| p.buffer));
+        self.publish_opening();
         self.schedule();
     }
 

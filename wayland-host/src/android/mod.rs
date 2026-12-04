@@ -186,6 +186,21 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStart<'l>(
     })
 }
 
+/// How many toplevels exist that the launcher has not been told about yet (a client that
+/// connected and has not drawn its first frame). 0 when no host runs. The launcher's idle stop
+/// waits while it is above 0.
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativePendingWindows<'l>(_env: JNIEnv<'l>, _class: JClass<'l>) -> jint {
+    guarded("nativePendingWindows", 0, || {
+        let running = host_lock().as_ref().is_some_and(|h| !h.thread.is_finished());
+        if running {
+            host::OPENING.load(Ordering::Relaxed).min(jint::MAX as usize) as jint
+        } else {
+            0
+        }
+    })
+}
+
 /// Stops the compositor and waits for its thread. Clients are disconnected and the socket is
 /// removed. Also clears a host that ended on its own.
 #[no_mangle]

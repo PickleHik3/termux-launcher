@@ -102,6 +102,13 @@ pub fn waits_for_parent(parent_pending: bool, waited: Duration) -> bool {
     parent_pending && waited < PARENT_WAIT
 }
 
+/// How many toplevels exist and are not yet announced to the launcher (`opening` per toplevel).
+/// The launcher reads it so it does not stop the host under a client that has connected but not
+/// drawn its first frame.
+pub fn opening_count(opening: impl Iterator<Item = bool>) -> usize {
+    opening.filter(|o| *o).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,5 +273,12 @@ mod tests {
         assert_eq!(WindowClass::Dialog.flags(), 0x10);
         assert_eq!(WindowClass::Fixed.flags(), 0x20);
         assert_eq!(WindowClass::Transient.flags(), 0x30);
+    }
+
+    #[test]
+    fn opening_counts_only_unannounced_toplevels() {
+        assert_eq!(opening_count([].into_iter()), 0);
+        assert_eq!(opening_count([true, false, true].into_iter()), 2);
+        assert_eq!(opening_count([false, false].into_iter()), 0);
     }
 }
