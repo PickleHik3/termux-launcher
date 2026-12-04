@@ -293,4 +293,14 @@ public class WallpaperPickerLogicTest {
         assertEquals(0.3f, LayeredMaking.levelOf(LayeredMaking.sliderOf(0.3f)), 1e-6f);
         assertTrue("more in front is a lower level", LayeredMaking.levelOf(0.8f) < LayeredMaking.levelOf(0.2f));
     }
+
+    /** A finished make is told again on every start; by then the waiting photo may be the next pick's. */
+    @Test
+    public void aFinishedMakeDeletesOnlyTheWaitingPhotoItWasHandedOnce() {
+        org.junit.Assert.assertTrue(LayeredMaking.pendingPhotoMayGo("a", "a"));
+        // Told again after the file went, or after the next photo was chosen: nothing is waiting for it.
+        org.junit.Assert.assertFalse(LayeredMaking.pendingPhotoMayGo("a", null));
+        // The waiting photo already feeds a newer make.
+        org.junit.Assert.assertFalse(LayeredMaking.pendingPhotoMayGo("a", "b"));
+    }
 }

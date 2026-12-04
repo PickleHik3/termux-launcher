@@ -190,6 +190,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @Nullable private LayeredMaking.Made mMade;
     /** A start the maker refused, as its code. */
     @Nullable private String mStartFailure;
+    /** The make the waiting framed photo was handed to: its end, and only its end, deletes that file. */
+    @Nullable private String mPendingFedId;
     private float mMadeLevel = Float.NaN;
     /** The wallpaper clock as the controls set it; null until the made photo's choices are read. */
     @Nullable private LayeredStore.Clock mClockDraft;
@@ -404,7 +406,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         }
         if (state.phase == LayeredMaker.Phase.CANCELLED) {
             mMade = null;
-        } else if (state.phase == LayeredMaker.Phase.DONE) {
+        } else if (state.phase == LayeredMaker.Phase.DONE
+            && LayeredMaking.pendingPhotoMayGo(state.id, mPendingFedId)) {
+            // Once: this state is told again on every start, and by then the file may be a new pick's.
+            mPendingFedId = null;
             WORKER.execute(() -> {
                 File pending = pendingPhoto(getApplicationContext());
                 //noinspection ResultOfMethodCallIgnored
@@ -427,6 +432,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             return;
         }
         mId = started.id;
+        mPendingFedId = started.id;
         mMake = null;
         mMade = null;
         LayeredPhotoNotice.watch(this);

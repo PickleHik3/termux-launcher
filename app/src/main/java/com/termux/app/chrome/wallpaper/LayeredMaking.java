@@ -300,6 +300,16 @@ public final class LayeredMaking {
         }
     }
 
+    /**
+     * True when the make {@code doneId} that just ended is the one the waiting framed photo was
+     * handed to ({@code fedId}; null when none is waiting for a make's end). A finished make is
+     * told again whenever the screen starts, also on the way back from choosing the next photo,
+     * and the waiting file is then the next photo's: it must not be deleted for the old make.
+     */
+    public static boolean pendingPhotoMayGo(@NonNull String doneId, @Nullable String fedId) {
+        return doneId.equals(fedId);
+    }
+
     /** The slider's place (0: least in front, 1: most) for a depth-cut level, and back. */
     public static float sliderOf(float level) {
         return Float.isNaN(level) ? 0.5f : 1f - Math.max(0f, Math.min(1f, level));
