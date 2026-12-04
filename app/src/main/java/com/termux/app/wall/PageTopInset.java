@@ -31,4 +31,13 @@ public final class PageTopInset {
             return Math.max(Math.max(0, terminalTopInsetPx), Math.max(0, assistantBarClearPx));
         return Math.max(0, terminalTopInsetPx);
     }
+
+    /**
+     * The top status bar's clearance the AI page keeps: {@code barClearPx} only while Terl's
+     * control bar is installed ({@code barInstalled}); a saved Top place with Terl off leaves the
+     * legacy Assistant page at the Terminal's inset.
+     */
+    public static int assistantBarClearPx(boolean barInstalled, int barClearPx) {
+        return barInstalled ? Math.max(0, barClearPx) : 0;
+    }
 }

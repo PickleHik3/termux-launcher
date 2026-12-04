@@ -41616,8 +41616,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
             .homeTopInsetPx(mHomeOwnTopInsetPx, band, pageTop));
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
+        // Only while Terl's control bar (and so its top bar) is installed.
         mPaneWallController.wall().setAssistantBarClearPx(
-            com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop));
+            com.termux.app.wall.PageTopInset.assistantBarClearPx(mControlBar != null,
+                com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop)));
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */

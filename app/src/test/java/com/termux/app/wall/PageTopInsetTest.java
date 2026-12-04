@@ -35,4 +35,12 @@ public class PageTopInsetTest {
             PageTopInset.pageTopInsetPx(WINDOW, 0, 0, BAR));
         assertEquals(0, PageTopInset.pageTopInsetPx(ai, 0, 0, -5));
     }
+
+    @Test
+    public void aSavedTopPlaceWithTerlOffLeavesTheAiPageAtTheTerminalsInset() {
+        int clear = PageTopInset.assistantBarClearPx(false, BAR);
+        assertEquals(0, clear);
+        assertEquals(0, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, 0, 0, clear));
+        assertEquals(BAR, PageTopInset.assistantBarClearPx(true, BAR));
+    }
 }
