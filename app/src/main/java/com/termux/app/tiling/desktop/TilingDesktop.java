@@ -852,6 +852,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mLastWorkspace == from) mLastWorkspace = to;
         else if (from < to && mLastWorkspace > from && mLastWorkspace <= to) mLastWorkspace--;
         else if (from > to && mLastWorkspace >= to && mLastWorkspace < from) mLastWorkspace++;
+        mView.workspaceMoved(from, to);
         afterRearrange(before);
         return true;
     }

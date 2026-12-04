@@ -782,6 +782,7 @@ public final class EditModeController {
      */
     public boolean onBack() {
         if (!isOpen()) return false;
+        if (mPagesBack != null && mPagesBack.getAsBoolean()) return true;
         if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
         if (closeCard()) return true;
         leave();
@@ -791,6 +792,7 @@ public final class EditModeController {
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        if (mPagesLeave != null) mPagesLeave.run();
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         dismissCopyMenu();
         hideList();
@@ -2193,6 +2195,7 @@ public final class EditModeController {
             @Override public void onUndo() {
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
+                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
@@ -2201,6 +2204,7 @@ public final class EditModeController {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
+                if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onDone() {
@@ -2363,6 +2367,49 @@ public final class EditModeController {
     /** The pages view's door (a pinch in on a thing); null takes it away. */
     public void setPagesView(@Nullable Runnable pinchIn) {
         mPagesView = pinchIn;
+    }
+
+    @Nullable private java.util.function.BooleanSupplier mPagesBack;
+    @Nullable private Runnable mPagesLeave;
+    @Nullable private Runnable mPagesChanged;
+
+    /**
+     * The pages view's hooks: {@code back} runs first on Back and says whether the view took it;
+     * {@code leave} runs as edit mode closes, so the view goes with it; {@code changed} runs after Undo or Revert. Null takes them away.
+     */
+    public void setPagesHooks(@Nullable java.util.function.BooleanSupplier back, @Nullable Runnable leave,
+                              @Nullable Runnable changed) {
+        mPagesBack = back;
+        mPagesLeave = leave;
+        mPagesChanged = changed;
+    }
+
+    /** Whether edit mode's touch owner has a gesture claimed now. */
+    public boolean touchClaimed() {
+        return mTouch != null && mTouch.claims();
+    }
+
+    /** The one Dresser every edit surface wears its glass through. */
+    @NonNull
+    public com.termux.app.surfaces.EditSurfaceLook.Dresser dresser() {
+        return look();
+    }
+
+    /**
+     * Puts {@code view} in edit mode's overlay above its things and cards and under the bar, so the
+     * bar's Undo, Revert and Done stay in reach. False when edit mode is not open.
+     */
+    public boolean addPagesLayer(@NonNull View view) {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null) return false;
+        int at = mStrip == null ? -1 : overlay.indexOfChild(mStrip);
+        overlay.addView(view, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        return true;
+    }
+
+    public void removePagesLayer(@NonNull View view) {
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
     }
 
     /** What is selected now; read only. */

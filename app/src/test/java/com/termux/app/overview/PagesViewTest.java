@@ -1,0 +1,158 @@
+package com.termux.app.overview;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import androidx.annotation.NonNull;
+
+import com.termux.R;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.tiling.StackAxis;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The pinch pages view on a narrow phone: every card and + in reach; cards answer accessibility. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h640dp-mdpi")
+public class PagesViewTest {
+
+    private static final int WIDTH = 360;
+    private static final int HEIGHT = 640;
+
+    private Activity mActivity;
+    private final List<String> mAsked = new ArrayList<>();
+
+    private final PagesView.Listener mListener = new PagesView.Listener() {
+        @Override public void onGo(@NonNull PagesModel.Item item) { mAsked.add("go " + item.index); }
+        @Override public void onHold(@NonNull PagesModel.Item item, @NonNull View card) { mAsked.add("hold " + item.index); }
+        @Override public void onMove(@NonNull PagesModel.Item item, int to) { mAsked.add("move " + item.index); }
+        @Override public void onAdd(boolean home) { mAsked.add("add " + home); }
+        @Override public void onDismiss() { mAsked.add("dismiss"); }
+    };
+
+    @Before public void setUp() {
+        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
+    }
+
+    private static PagesModel model(int homePages, int workspaces) {
+        List<PagesModel.Item> home = new ArrayList<>();
+        for (int i = 0; i < homePages; i++) home.add(new PagesModel.Item(true, i, null, i == 0, 0, null));
+        List<PagesModel.Item> spaces = new ArrayList<>();
+        for (int i = 1; i <= workspaces; i++) spaces.add(new PagesModel.Item(false, i, null, false, 1, null));
+        return new PagesModel(home, spaces);
+    }
+
+    private PagesView shown(@NonNull PagesModel model, @NonNull StackAxis axis) {
+        PagesView view = new PagesView(mActivity, new EditSurfaceLook.Dresser(null), mListener);
+        view.apply(model, true, axis);
+        // The first pass sizes the view (which builds the cards), the second lays the cards out.
+        for (int pass = 0; pass < 2; pass++) {
+            // The cards built inside the first layout are measured by the next pass, as a window's next traversal does.
+            forceLayout(view);
+            view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+            view.layout(0, 0, WIDTH, HEIGHT);
+        }
+        return view;
+    }
+
+    private static void forceLayout(@NonNull View v) {
+        v.forceLayout();
+        if (v instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) forceLayout(((ViewGroup) v).getChildAt(i));
+        }
+    }
+
+    /** {@code v}'s left and top inside {@code root}, the scroll of everything between counted out. */
+    private static int[] at(@NonNull View v, @NonNull View root) {
+        int x = 0;
+        int y = 0;
+        View at = v;
+        while (at != root) {
+            x += at.getLeft();
+            y += at.getTop();
+            View parent = (View) at.getParent();
+            if (parent != root) {
+                x -= parent.getScrollX();
+                y -= parent.getScrollY();
+            }
+            at = parent;
+        }
+        return new int[] {x, y};
+    }
+
+    private static void collect(@NonNull View v, @NonNull List<View> cards, @NonNull List<View> adds,
+                                @NonNull String homeAdd, @NonNull String workspaceAdd) {
+        if (v.getTag() instanceof PagesModel.Item) cards.add(v);
+        CharSequence said = v.getContentDescription();
+        if (said != null && (homeAdd.contentEquals(said) || workspaceAdd.contentEquals(said))) adds.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collect(group.getChildAt(i), cards, adds, homeAdd, workspaceAdd);
+            }
+        }
+    }
+
+    private void assertAllInReach(@NonNull StackAxis axis) {
+        PagesView view = shown(model(9, 7), axis);
+        List<View> cards = new ArrayList<>();
+        List<View> adds = new ArrayList<>();
+        collect(view, cards, adds, mActivity.getString(R.string.pages_view_add_home_page),
+            mActivity.getString(R.string.pages_view_add_workspace));
+        assertEquals(16, cards.size());
+        assertEquals(2, adds.size());
+        ViewGroup scroller = (ViewGroup) view.getChildAt(0);
+        int content = scroller.getChildAt(0).getHeight();
+        List<View> all = new ArrayList<>(cards);
+        all.addAll(adds);
+        for (View v : all) {
+            int[] xy = at(v, view);
+            assertTrue(axis + ": a card is laid out", v.getWidth() > 0 && v.getHeight() > 0);
+            assertTrue(axis + ": left edge in the window at " + xy[0], xy[0] >= 0);
+            assertTrue(axis + ": right edge in the window at " + (xy[0] + v.getWidth()),
+                xy[0] + v.getWidth() <= WIDTH);
+            // Up and down, the sheet scrolls: a card is reachable when it lies within the scroller's content.
+            assertTrue(axis + ": inside the scrolling content, top " + xy[1] + " bottom "
+                + (xy[1] + v.getHeight()) + " of " + content, xy[1] >= 0 && xy[1] + v.getHeight() <= content);
+        }
+    }
+
+    @Test public void overflowKeepsLastCardAndAddReachable() {
+        assertAllInReach(StackAxis.BELOW);
+        assertAllInReach(StackAxis.BESIDE);
+    }
+
+    @Test public void pageCardExposesClickAndLongClickActions() {
+        PagesView view = shown(model(2, 1), StackAxis.BELOW);
+        List<View> cards = new ArrayList<>();
+        collect(view, cards, new ArrayList<>(), "-", "-");
+        View card = cards.get(1);
+
+        // A clickable and long-clickable view is what puts the two actions on its node.
+        assertTrue("a click is offered", card.isClickable());
+        assertTrue("a long click is offered", card.isLongClickable());
+        assertFalse(mAsked.contains("go 1"));
+
+        assertTrue(card.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
+        assertTrue(card.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
+        assertTrue(mAsked.contains("go 1"));
+        assertTrue(mAsked.contains("hold 1"));
+    }
+}

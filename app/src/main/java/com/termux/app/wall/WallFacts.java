@@ -43,6 +43,13 @@ public interface WallFacts {
     default boolean passPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) { return false; }
 
     /**
+     * Whether a swipe past the wall's last page ({@code steps} +1: to the right) has somewhere to
+     * go on to ({@link #passPastEnd}), so Home's swipe is handed to the wall instead of stopping
+     * at its own last page. Asked on every touch; it changes nothing.
+     */
+    default boolean canPassPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) { return false; }
+
+    /**
      * Under Terl ({@link #homePagesOnly}), whether the AI page is on: the wall then lays out its
      * Assistant page left of Home 1 too (ADR 0043).
      */

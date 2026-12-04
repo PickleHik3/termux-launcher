@@ -444,4 +444,37 @@ public class EditJournalTest {
         assertFalse(log.contains("forget dock1"));
         assertEquals(2, journal.size());
     }
+
+    @Test
+    public void aDomainRegisteredAfterTheRestoreIsStillAskedOnceItsCarriedStepsAreUndone() {
+        Fake pages = new Fake("pages", true, journal, log);
+        pages.step();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        Fake again = new Fake("pages", true, rebuilt, log);
+        again.steps.add(1L);
+        assertTrue(rebuilt.undo());
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertTrue(log.contains("revert pages"));
+    }
+
+    @Test
+    public void aRevertWithARefusedDomainOwningEveryEntryKeepsAllOfThem() {
+        Fake dock = new Fake("dock", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES; i++) dock.step();
+        log.clear();
+        dock.refuseRevert = true;
+        looks.revertKeepsStep = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertEquals("the refused domain keeps every step; the bound lets the kept revert step go",
+            EditJournal.MAX_ENTRIES, journal.size());
+        for (String line : log) assertFalse(line, line.startsWith("forget dock"));
+    }
 }
