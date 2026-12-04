@@ -23,6 +23,8 @@ import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.page.Page;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -64,6 +66,15 @@ public class LinuxWindowsControllerFixedPaneTest {
     private final List<Long> focused = new ArrayList<>();
     /** The windows that were sent a key. */
     private final List<Long> keyed = new ArrayList<>();
+    /** The views the phone keyboard was shown for. */
+    private final List<View> phoneShown = new ArrayList<>();
+    private final com.termux.app.page.PageHost pageHost = new com.termux.app.page.PageHost() {
+        @Override public void fieldFocusChanged(Page pg, boolean focused) {}
+
+        @Override public void showPhoneKeyboard(View view) {
+            phoneShown.add(view);
+        }
+    };
 
     private static Object zero(Class<?> type) {
         return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
@@ -91,6 +102,7 @@ public class LinuxWindowsControllerFixedPaneTest {
             LinuxWindowsController.Host.class.getClassLoader(),
             new Class<?>[] {LinuxWindowsController.Host.class}, (proxy, method, args) -> {
                 if (method.getName().equals("iconLookup")) return LinuxWindowIcons.Lookup.NONE;
+                if (method.getName().equals("pageHost")) return pageHost;
                 return zero(method.getReturnType());
             });
         controller = new LinuxWindowsController(app, host);
@@ -365,6 +377,74 @@ public class LinuxWindowsControllerFixedPaneTest {
         controller.bind(6L);
         idle();
         assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog of a full-screen window cannot be seen, so it takes no keys from the window that is. */
+    @Test
+    public void fullscreenParentDoesNotFocusAnUnattachedDialog() throws Exception {
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        controller.bind(6L);
+        controller.setNearFront(true);
+        controller.setInFront(true);
+        controller.fullScreenWindow(6L);
+        idle();
+        openDialog();
+        assertTrue("the window in view keeps the keys", !focused.contains(7L));
+    }
+
+    /** A text field in a pane's dialog shows the phone keyboard on the pane, not the Linux page. */
+    @Test
+    public void paneDialogUsesPaneForPhoneIme() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+            .setup().get();
+        activity.setContentView(frame);
+        layOut(frame);
+        tap(slot.getChildAt(0));
+        openDialog();
+        callback.onTextInput(7L, true, 0, 0);
+        idle();
+        assertEquals(java.util.Collections.singletonList(frame), phoneShown);
+    }
+
+    /** Tapping the dialog itself tells the split its parent's pane became active. */
+    @Test
+    public void tappingDialogActivatesItsOwningPane() throws Exception {
+        List<Long> touchedPanes = new ArrayList<>();
+        controller.setPaneHost(new LinuxPaneHost() {
+            @Override public void paneTouched(long id) {
+                touchedPanes.add(id);
+            }
+        });
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        touchedPanes.clear();
+        tap(top(slot));
+        assertEquals(java.util.Collections.singletonList(6L), touchedPanes);
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A pane that is released or minimised takes the keys off its dialog, and the dialog's closing keeps them off. */
+    @Test
+    public void removingPaneClearsDialogFocus() throws Exception {
+        for (boolean release : new boolean[] {true, false}) {
+            focused.clear();
+            FrameLayout slot = splitTileOf(6L);
+            tap(slot.getChildAt(0));
+            openDialog();
+            assertEquals(7L, lastFocus());
+            if (release) controller.releasePane(6L, false);
+            else controller.minimisePaneWindow(6L);
+            idle();
+            assertEquals(0L, lastFocus());
+            int calls = focused.size();
+            callback.onWindowDestroyed(7L);
+            callback.onWindowDestroyed(6L);
+            idle();
+            assertEquals(calls, focused.size());
+        }
     }
 
     /** A dialog over a window the user is not in leaves the keys where they are. */

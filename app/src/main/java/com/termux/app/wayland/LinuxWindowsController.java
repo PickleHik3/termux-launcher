@@ -1021,7 +1021,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 + (shown ? ", shown now" : ", waits for its parent's place"));
             // The dialog is what the user is in now, when they were in its window.
             Win focused = focusedId == 0 ? null : windows.get(focusedId);
-            if (parent != null && LinuxWindowRow.dialogTakesFocus(focusedId, parentId,
+            // A dialog nobody can see (its parent is full screen, or off screen) takes no keys.
+            if (parent != null && shown && LinuxWindowRow.dialogTakesFocus(focusedId, parentId,
                 focused != null && focused.overParent() && focused.parentId == parentId, inFrontNow(parentId))) {
                 focus(id);
             }
@@ -2145,7 +2146,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         w.inFloat = false;
         w.floatShown = false;
         w.paneFrame = null;
-        if (focusedId == id) focus(0);
+        if (focusedIsOwnedBy(id)) focus(0);
         if (toRow) {
             w.inRow = true;
             host.addWindow(id, false);
@@ -2203,6 +2204,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return parent != null ? parent : w;
     }
 
+    /** Whether the keys are with window {@code id} or a dialog drawn over it. */
+    private boolean focusedIsOwnedBy(long id) {
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
+        return w != null && w.id == id;
+    }
+
     /** The window that takes the keys when {@code id} is gone to: its topmost dialog, else itself. */
     private long focusTarget(long id) {
         long top = id;
@@ -2217,7 +2224,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private void tapped(@NonNull Win w) {
         // A touch beside a dialog lands on the window under it, but the dialog is what is in use.
         focus(focusTarget(w.id));
-        if (w.inPane) paneHost.paneTouched(w.id);
+        Win owner = placedWindow(w);
+        if (owner != null && owner.inPane) paneHost.paneTouched(owner.id);
     }
 
     /** Minimise on a pane: it leaves the split and waits as a chip. */
@@ -2229,7 +2237,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         w.paneFrame = null;
         w.minimised = true;
         w.placeWhenMinimised = null;
-        if (focusedId == w.id) focus(0);
+        if (focusedIsOwnedBy(w.id)) focus(0);
         paneHost.removePane(w.id);
         rebuildChips();
     }
@@ -2700,7 +2708,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
      */
     @Nullable
     private View takePhoneFocus() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         if (w == null) return null;
         View v = w.inPane && w.paneFrame != null ? w.paneFrame : page;
         if (!v.isAttachedToWindow()) return null;
