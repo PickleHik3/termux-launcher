@@ -19231,6 +19231,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean offerCodePointToOverlays(int codePoint, boolean ctrl) {
+            return mOverlays != null && mOverlays.consumeCodePoint(codePoint, ctrl);
+        }
+
+        @Override
         public boolean offerTrackpadKey(@NonNull KeyEvent event) {
             return mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event);
         }

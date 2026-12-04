@@ -386,6 +386,11 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     private void inputCodePoint(int codePoint, TerminalModifiers modifiers) {
+        // A view with no session drops the character before its client sees it, so the overlays
+        // (typing on Home opens the palette) would never get it from this keyboard.
+        if (!mTerminalSink.reachesClient()
+            && mHostActions.offerCodePointToOverlays(codePoint, modifiers.isCtrl()))
+            return;
         mTerminalSink.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD,
             codePoint, modifiers.isCtrl(), modifiers.isAlt());
     }
@@ -587,6 +592,11 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
         void inputCodePoint(int eventSource, int codePoint, boolean ctrl, boolean alt);
 
+        /** Whether {@link #inputCodePoint} reaches the terminal's client (a view with a session). */
+        default boolean reachesClient() {
+            return true;
+        }
+
         void dispatchKeyEvent(int keyCode, KeyEvent down, KeyEvent up);
 
         void write(String text);
@@ -614,6 +624,12 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             TerminalView view = mTerminalView.get();
             if (view != null)
                 view.inputCodePoint(eventSource, codePoint, ctrl, alt);
+        }
+
+        @Override
+        public boolean reachesClient() {
+            TerminalView view = mTerminalView.get();
+            return view != null && view.getCurrentSession() != null;
         }
 
         @Override
