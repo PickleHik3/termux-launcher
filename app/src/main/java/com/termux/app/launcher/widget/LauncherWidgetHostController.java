@@ -242,12 +242,27 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     /** Gives back the host ID of a widget a replacement's save already took off the page. */
     private void releaseReplaced(@Nullable LauncherWidgetRecord replaced) {
         if (replaced == null || !replaced.hasPlatformId()) return;
+        release(replaced.appWidgetId);
+    }
+
+    /**
+     * Gives back every host ID a save took off Home and left on the repository's releasing set
+     * (an Undo that took a platform widget off, for one). Each leaves the set once Android has it;
+     * one Android refuses stays for the next reconciliation.
+     */
+    public void releasePending() {
+        for (int id : repository.releasing()) release(id);
+    }
+
+    private void release(int appWidgetId) {
+        hostViews.remove(appWidgetId);
         try {
-            platform.deleteAppWidgetId(replaced.appWidgetId);
+            platform.deleteAppWidgetId(appWidgetId);
         } catch (RuntimeException ignored) {
-            // The record is gone either way; an ID the framework kept is only an allocation.
+            // Still on the releasing set: reconciliation gives it back, and never puts it on a page.
+            return;
         }
-        hostViews.remove(replaced.appWidgetId);
+        repository.completeRelease(appWidgetId);
     }
 
     public void onStart() {
@@ -510,10 +525,19 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         AddObserver observer = addObserver;
         if (observer != null) observer.onAddAbandoned(transaction.appWidgetId);
         // A replacement's tombstone would sit on the widget it stands in for, which is still there:
-        // the pending reservation, cleared only below, already names the ID durably.
+        // its reservation is cancelled and its ID put on the releasing set in one save instead, so
+        // nothing resumes it as a commit over the widget the user kept.
         boolean replacing = transaction.replacesId != 0
             && repository.get(transaction.replacesId) != null;
-        if (!replacing && !repository.beginPendingDeletion(transaction)) {
+        if (replacing) {
+            if (!repository.cancelPendingReleasing(transaction)) {
+                deleteUnpersistedAllocation(transaction.appWidgetId);
+                return AddResult.STORAGE_FAILURE;
+            }
+            release(transaction.appWidgetId);
+            return result;
+        }
+        if (!repository.beginPendingDeletion(transaction)) {
             // Storage is already failing, so retaining the system allocation would create an
             // untrackable leak. Delete the one known ID immediately; the older durable pending
             // record, if any, is harmless and can be cleared by a later reconciliation.
@@ -802,6 +826,11 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             repository.pending() != null) && clearLostWall()) {
             return;
         }
+        // IDs a save already took off Home: given back again, one the host no longer holds is done.
+        for (int id : repository.releasing()) {
+            if (owned.contains(id)) release(id);
+            else repository.completeRelease(id);
+        }
         for (LauncherWidgetRecord record : repository.records()) {
             // Built-ins and app icons have no provider to lose and no host ID to reconcile.
             if (!record.hasPlatformId()) continue;
@@ -862,6 +891,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         for (LauncherWidgetRecord record : repository.records()) represented.add(record.appWidgetId);
         WidgetAddTransaction representedPending = repository.pending();
         if (representedPending != null) represented.add(representedPending.appWidgetId);
+        // An ID still being given back is not lost: recovering it would put a removed widget back.
+        represented.addAll(repository.releasing());
         ArrayList<Integer> recoverableOwned = new ArrayList<>(owned);
         Collections.sort(recoverableOwned);
         for (int id : recoverableOwned) {

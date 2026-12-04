@@ -148,6 +148,15 @@ public final class LauncherWidgetRepository {
      * Null when no capped shrink is outstanding.
      */
     @Nullable private RowSnapshot capSnapshot;
+    /**
+     * Host IDs whose widgets a save already took off Home (a replacement, an Undo, a cancelled
+     * replacement) and that still have to be given back to Android. Written in that same save, so
+     * a process death or a refused deletion leaves the obligation on disk for reconciliation,
+     * never a bound ID it would read as lost and put back on a page.
+     */
+    @NonNull private LinkedHashSet<Integer> releasing = new LinkedHashSet<>();
+    /** The releasing set the next commit writes, when it changes it; null keeps {@link #releasing}. */
+    @Nullable private LinkedHashSet<Integer> stagedReleasing;
     private long revision;
     private boolean migrationWritePending;
     private boolean readOnlyUnknownVersion;
@@ -1364,24 +1373,26 @@ public final class LauncherWidgetRepository {
     public synchronized boolean replaceRecord(int replacedId, @NonNull LauncherWidgetRecord record) {
         if (records.containsKey(record.appWidgetId)) return false;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
-        next.remove(replacedId);
+        LauncherWidgetRecord replaced = next.remove(replacedId);
         next.put(record.appWidgetId, record);
+        if (replaced != null) stageRelease(Collections.singletonList(replaced));
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
     /**
-     * Puts an earlier layout back in one save: {@code remove} go (never a platform widget, whose
-     * host ID only its own removal gives back), {@code put} are stored under their keys, and Home
-     * has {@code nextPageCount} pages with {@code fresh} the user's own empty ones. All or nothing.
+     * Puts an earlier layout back in one save: {@code remove} go (a platform widget's host ID joins
+     * {@link #releasing} in the same save, for the caller to give back once this returns true),
+     * {@code put} are stored under their keys, and Home has {@code nextPageCount} pages with
+     * {@code fresh} the user's own empty ones. All or nothing.
      */
     public synchronized boolean restoreLayout(@NonNull Collection<Integer> remove,
                                               @NonNull Collection<LauncherWidgetRecord> put,
                                               int nextPageCount, @NonNull Collection<Integer> fresh) {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        List<LauncherWidgetRecord> released = new ArrayList<>();
         for (Integer id : remove) {
-            LauncherWidgetRecord gone = next.get(id);
-            if (gone != null && gone.hasPlatformId()) return false;
-            next.remove(id);
+            LauncherWidgetRecord gone = next.remove(id);
+            if (gone != null && gone.hasPlatformId()) released.add(gone);
         }
         for (LauncherWidgetRecord record : put) {
             LauncherWidgetRecord existing = records.get(record.appWidgetId);
@@ -1389,6 +1400,7 @@ public final class LauncherWidgetRepository {
                 || existing.profileSerial != record.profileSerial)) return false;
             next.put(record.appWidgetId, record);
         }
+        if (!released.isEmpty()) stageRelease(released);
         return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
     }
 
@@ -1488,8 +1500,9 @@ public final class LauncherWidgetRepository {
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(record.appWidgetId); // DELETING self-record, if present, is the same reservation.
         // A replacement takes the widget it stands in for off in this same save.
-        if (pending.replacesId != 0) next.remove(pending.replacesId);
+        LauncherWidgetRecord replaced = pending.replacesId == 0 ? null : next.remove(pending.replacesId);
         next.put(record.appWidgetId, record);
+        if (replaced != null) stageRelease(Collections.singletonList(replaced));
         return commitValidated(next, null, grid, pageCount, revision + 1);
     }
 
@@ -1557,8 +1570,59 @@ public final class LauncherWidgetRepository {
     }
 
     @NonNull public synchronized String serialize() {
-        return encode(records, orphans, ids, pending, grid, freshPages, orientation, layouts,
-            rowSnapshot, capSnapshot, revision);
+        return withReleasing(encode(records, orphans, ids, pending, grid, freshPages, orientation,
+            layouts, rowSnapshot, capSnapshot, revision), releasing);
+    }
+
+    /** {@code encoded} with the releasing set beside it; left out when empty, so the payload is as before. */
+    @NonNull
+    private static String withReleasing(@NonNull String encoded, @NonNull Collection<Integer> ids) {
+        if (ids.isEmpty()) return encoded;
+        try {
+            JSONObject root = new JSONObject(encoded);
+            JSONArray array = new JSONArray();
+            for (Integer id : ids) array.put((int) id);
+            root.put("releasing", array);
+            return root.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException("Unable to serialize launcher widgets", e);
+        }
+    }
+
+    /** Host IDs a save took off Home that are still to be given back to Android. */
+    @NonNull public synchronized java.util.Set<Integer> releasing() {
+        return new LinkedHashSet<>(releasing);
+    }
+
+    /** An ID given back (or no longer the host's): off the releasing set, in one save. */
+    public synchronized boolean completeRelease(int appWidgetId) {
+        if (!releasing.contains(appWidgetId)) return true;
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        next.remove(appWidgetId);
+        stagedReleasing = next;
+        return commitValidated(records, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * A replacement that will not land: its reservation goes and its allocation joins the
+     * releasing set in one save, so nothing can resume it as a commit while the widget it stood
+     * in for is still on Home.
+     */
+    public synchronized boolean cancelPendingReleasing(@NonNull WidgetAddTransaction transaction) {
+        if (pending != null && !pending.token.equals(transaction.token)) return false;
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        next.add(transaction.appWidgetId);
+        stagedReleasing = next;
+        return commitValidated(records, null, grid, pageCount, revision + 1);
+    }
+
+    /** {@link #releasing} with the host IDs of {@code gone} added, staged for the next commit. */
+    private void stageRelease(@NonNull Collection<LauncherWidgetRecord> gone) {
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        for (LauncherWidgetRecord record : gone) {
+            if (record != null && record.hasPlatformId()) next.add(record.appWidgetId);
+        }
+        stagedReleasing = next;
     }
 
     private boolean commitValidated(Map<Integer, LauncherWidgetRecord> next,
@@ -1611,6 +1675,8 @@ public final class LauncherWidgetRepository {
         plannedIds = null;
         List<Integer> already = preGrown;
         preGrown = new ArrayList<>();
+        LinkedHashSet<Integer> nextReleasing = stagedReleasing != null ? stagedReleasing : releasing;
+        stagedReleasing = null;
         if (migrationWritePending || readOnlyUnknownVersion
             || !validatePaged(nextGrid, next, nextPending, nextPageCount)) {
             if (!already.isEmpty()) ownerRemove(already);
@@ -1646,8 +1712,8 @@ public final class LauncherWidgetRepository {
                 entry.setValue(withoutPage(entry.getValue(), gone));
             }
         }
-        String encoded = encode(next, orphans, nextIds, nextPending, nextGrid, fresh,
-            nextOrientation, shelf, nextSnapshot, nextCapSnapshot, nextRevision);
+        String encoded = withReleasing(encode(next, orphans, nextIds, nextPending, nextGrid, fresh,
+            nextOrientation, shelf, nextSnapshot, nextCapSnapshot, nextRevision), nextReleasing);
         if (!storage.write(encoded)) {
             List<Integer> back = new ArrayList<>(grown);
             back.addAll(already);
@@ -1664,6 +1730,7 @@ public final class LauncherWidgetRepository {
         layouts = shelf;
         rowSnapshot = nextSnapshot;
         capSnapshot = nextCapSnapshot;
+        releasing = nextReleasing;
         revision = nextRevision;
         if (!removed.isEmpty()) {
             ownerRemove(removed);
@@ -1830,6 +1897,7 @@ public final class LauncherWidgetRepository {
                 byPosition), orientation);
             rowSnapshot = decodeRowSnapshot(root.optJSONObject("rowSnapshot"), byPosition, 1);
             capSnapshot = decodeRowSnapshot(root.optJSONObject("capSnapshot"), byPosition, 0);
+            releasing = new LinkedHashSet<>(decodeIdList(root.optJSONArray("releasing")));
             revision = Math.max(0, root.optLong("revision", 0));
         } catch (JSONException | IllegalArgumentException exception) {
             android.util.Log.e("LauncherWidgets", "stored wall unreadable", exception);

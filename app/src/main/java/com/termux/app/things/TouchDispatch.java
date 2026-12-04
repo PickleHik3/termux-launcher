@@ -170,6 +170,16 @@ public final class TouchDispatch {
         finish(false);
     }
 
+    /**
+     * The finger lifted at ({@code x}, {@code y}) on screen: a swipe settles where it was let go,
+     * not where the last move left it.
+     */
+    public void up(float x, float y) {
+        ThingRegistry.Hit hit = mHit;
+        if (mState == State.SWIPING && hit != null) mTarget.swipe(hit, x, y);
+        finish(false);
+    }
+
     /** The gesture was taken away (another view claimed it, the window lost focus). */
     public void cancel() {
         finish(true);
