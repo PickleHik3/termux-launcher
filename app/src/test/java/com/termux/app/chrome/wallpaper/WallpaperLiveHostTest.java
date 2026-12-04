@@ -343,4 +343,108 @@ public class WallpaperLiveHostTest {
         ShaderEditorRequest.send(ShaderEditorRequest.encode(second, false));
         assertEquals(second, host.editor().id());
     }
+
+    /** A video source that stores the picked file as {@code name}, replacing what is stored, as the import does. */
+    private static final class StoringSource implements WallpaperLiveHost.VideoSource {
+        final String name;
+
+        StoringSource(String name) {
+            this.name = name;
+        }
+
+        @NonNull @Override
+        public Result importFile(@NonNull android.content.Context context, @NonNull android.net.Uri u) {
+            java.io.File dir = com.termux.app.chrome.scene.VideoImport.dir(context);
+            dir.mkdirs();
+            java.io.File[] old = dir.listFiles();
+            if (old != null) for (java.io.File f : old) f.delete();
+            try {
+                java.nio.file.Files.write(new java.io.File(dir, name).toPath(), name.getBytes());
+            } catch (java.io.IOException e) {
+                return new Result(false, null, null, "io");
+            }
+            return new Result(true, name, null, null);
+        }
+    }
+
+    /** Runs the main looper until {@code done} holds (the import runs on the host's own thread). */
+    private static void await(java.util.function.BooleanSupplier done) throws InterruptedException {
+        long end = System.currentTimeMillis() + 5000;
+        while (!done.getAsBoolean() && System.currentTimeMillis() < end) {
+            ShadowLooper.idleMainLooper();
+            Thread.sleep(10);
+        }
+        ShadowLooper.idleMainLooper();
+        assertTrue(done.getAsBoolean());
+    }
+
+    @NonNull
+    private WallpaperMotion stored() {
+        return ShaderStore.readMotion(mStore);
+    }
+
+    @Test
+    public void replacingVideoKeepsPriorMediaUntilDone() throws Exception {
+        java.io.File dir = com.termux.app.chrome.scene.VideoImport.dir(mActivity);
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        java.io.File a = new java.io.File(dir, "a.mp4");
+        java.nio.file.Files.write(a.toPath(), "a".getBytes());
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.video("a.mp4"));
+        // The card opens over the running video; each preview is one step of edit mode's journal.
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        host.setVideoSource(new StoringSource("b.mp4"));
+        assertTrue(host.takeFramedVideo(android.net.Uri.parse("content://x/b"), Activity.RESULT_OK));
+        await(() -> steps.size() == 1);
+        assertEquals("the new video is previewed", WallpaperMotion.video("b.mp4"), stored());
+        assertTrue("Done still has it to set: nothing was set yet", host.hasPendingChanges());
+        assertFalse(a.exists());
+
+        // Undo plays the previous video again, its files back in place.
+        assertTrue(steps.get(0).undo());
+        assertEquals(WallpaperMotion.video("a.mp4"), stored());
+        assertTrue(a.isFile());
+        assertFalse(new java.io.File(dir, "b.mp4").exists());
+        assertFalse(host.hasPendingChanges());
+
+        // Two imports, then closing without Done: the video the card opened with is back.
+        host.setVideoSource(new StoringSource("c.mp4"));
+        assertTrue(host.takeFramedVideo(android.net.Uri.parse("content://x/c"), Activity.RESULT_OK));
+        await(() -> steps.size() == 2);
+        host.setVideoSource(new StoringSource("d.mp4"));
+        assertTrue(host.takeFramedVideo(android.net.Uri.parse("content://x/d"), Activity.RESULT_OK));
+        await(() -> steps.size() == 3);
+        assertEquals(WallpaperMotion.video("d.mp4"), stored());
+        host.release();
+        assertEquals(WallpaperMotion.video("a.mp4"), stored());
+        assertTrue(a.isFile());
+        assertFalse(new java.io.File(dir, "c.mp4").exists());
+        assertFalse(new java.io.File(dir, "d.mp4").exists());
+    }
+
+    @Test
+    public void cardBackToPhotoPreviewsAndUndoes() {
+        ShaderStore.apply(mActivity, mStore, WallpaperMotion.shader("abc"));
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        assertFalse(host.hasPendingChanges());
+        tap(host.list().backToPhotoButton());
+        ShadowLooper.idleMainLooper();
+        assertEquals("the photo is previewed", WallpaperMotion.photo(), stored());
+        assertEquals("one step", 1, steps.size());
+        assertTrue("Done puts the photos back on the phone; nothing was set yet", host.hasPendingChanges());
+
+        assertTrue(steps.get(0).undo());
+        assertEquals(WallpaperMotion.shader("abc"), stored());
+        assertFalse(host.hasPendingChanges());
+
+        // Back to Photo again, then closing without Done: the shader is back.
+        tap(host.list().backToPhotoButton());
+        ShadowLooper.idleMainLooper();
+        assertEquals(WallpaperMotion.photo(), stored());
+        host.release();
+        assertEquals(WallpaperMotion.shader("abc"), stored());
+    }
 }
