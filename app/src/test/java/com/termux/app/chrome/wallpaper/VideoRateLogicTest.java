@@ -74,4 +74,12 @@ public class VideoRateLogicTest {
         assertEquals("state", VideoRateLogic.clipInUse(true, "state"));
         assertNull(VideoRateLogic.clipInUse(true, null));
     }
+
+    @Test
+    public void aRateTapWithAPhotoInUseNeverStartsAnEncode() {
+        boolean[] none = new boolean[] {false, false, false};
+        assertTrue(VideoRateLogic.startsPrepare(60f, false, none, 30));
+        assertFalse(VideoRateLogic.rateTapStartsPrepare(false, 60f, false, none, 30));
+        assertTrue(VideoRateLogic.rateTapStartsPrepare(true, 60f, false, none, 30));
+    }
 }

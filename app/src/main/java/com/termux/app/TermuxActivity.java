@@ -28152,6 +28152,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return com.termux.app.chrome.wallpaper.WallpaperPickerPage.load(slots);
             }, loaded -> {
+                // A build the picker has since replaced or closed touches nothing shared.
+                if (!navigator.isLive()) {
+                    io.shutdown();
+                    return;
+                }
                 if (loaded == null || isFinishing() || isDestroyed()) {
                     io.shutdown();
                     navigator.close();

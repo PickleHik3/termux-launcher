@@ -732,7 +732,10 @@ public final class WallpaperLiveHost {
             final VideoVariants.State state = st;
             mRoot.post(() -> {
                 if (mReleased || mVideo == null) return;
-                boolean wants = state != null && VideoRateLogic.startsPrepare(state.fps, state.gif, state.ready, hz);
+                // With a photo in use a rate tap only stores the choice: the leftover clip is not playing.
+                boolean inUse = readStored().kind == WallpaperMotion.Kind.VIDEO;
+                boolean wants = state != null
+                    && VideoRateLogic.rateTapStartsPrepare(inUse, state.fps, state.gif, state.ready, hz);
                 if (wants) {
                     if (mPrepRate != hz) startPrepare(hz);
                 } else if (mPrepRate > 0) {

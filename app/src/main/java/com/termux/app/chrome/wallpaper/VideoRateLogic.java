@@ -46,6 +46,12 @@ public final class VideoRateLogic {
         return VideoVariantRules.needsEncode(fps, gif, rateHz);
     }
 
+    /** A rate tap makes a version only for a clip in use; otherwise it just stores the choice. */
+    public static boolean rateTapStartsPrepare(boolean videoInUse, float fps, boolean gif,
+                                               @NonNull boolean[] ready, int rateHz) {
+        return videoInUse && startsPrepare(fps, gif, ready, rateHz);
+    }
+
     /**
      * "N fps version · size" for the playing rate when its file is a made version (not the
      * original tier's file); null otherwise. {@code format} takes the rate (%1$d) and the size (%2$s).

@@ -5,9 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.os.Build;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -99,6 +101,54 @@ public class EditModeWallpaperPickerTest {
         assertEquals(2, page.shown);
         assertEquals(1, page.released);
         assertEquals(1, layer.getChildCount());
+    }
+
+    @Test
+    public void aStaleBuildCannotCloseItsReplacement() {
+        silent = true;
+        picker.show();
+        AppearanceSurfaceController.Navigator stale = page.navigator;
+        assertTrue(stale.isLive());
+        ShadowSystemClock.advanceBy(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        silent = false;
+        picker.show();
+        assertFalse("the old request is over", stale.isLive());
+
+        stale.close();
+        stale.done();
+        stale.back();
+
+        assertTrue(picker.isShown());
+        assertSame(page.root(), layer.getChildAt(layer.getChildCount() - 1));
+        assertEquals(0, closed);
+        assertTrue(page.navigator.isLive());
+    }
+
+    @Test
+    public void aPastDeadlineLoadClosesWithoutAnotherTap() {
+        silent = true;
+        picker.show();
+        assertTrue(picker.isShown());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        assertFalse(picker.isShown());
+        assertEquals(1, closed);
+    }
+
+    @Test
+    public void aPageThatNeverFadedInClosesWithoutAnotherTap() {
+        page.neverReady = true;
+        picker.show();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        assertFalse(picker.isShown());
+        assertNull(page.root().getParent());
+        assertEquals(1, page.released);
+    }
+
+    @Test
+    public void aReadyPageIsNotClosedByTheBackstop() {
+        picker.show();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(EditModeWallpaperPicker.LOAD_BACKSTOP_MS + 1));
+        assertTrue(picker.isShown());
     }
 
     @Test
