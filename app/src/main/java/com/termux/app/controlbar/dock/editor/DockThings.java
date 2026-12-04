@@ -65,6 +65,26 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
         /** Opens the one Add sheet to replace thing {@code id}. */
         void openAddReplacing(@NonNull String id);
+
+        /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
+        @Nullable
+        default String readings() {
+            return null;
+        }
+
+        /** Shows the readings {@code shown} names, as one step of the visit (a Readings block's card). */
+        default void setReadings(@NonNull String shown) {
+        }
+
+        /** The Dock's form, {@code EditSession.Keyed.DOCK_DOCKED} or {@code DOCK_FLOATING}, or null. */
+        @Nullable
+        default String form() {
+            return null;
+        }
+
+        /** Gives the Dock {@code form}, as one step of the visit (the Dock card's Form row). */
+        default void setForm(@NonNull String form) {
+        }
     }
 
     /** Makes the editor's host for one visit, or null when there is no Dock to arrange. */
@@ -84,6 +104,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The card holder up now (an item's, a row's or the Dock's) and what it was built from. */
     @Nullable private FrameLayout mHolder;
     @Nullable private Object mHolderShows;
+    /** The readings and the form the card up was built with, read again when edit mode refreshes. */
+    @Nullable private String mShownReadings;
+    @Nullable private String mShownForm;
     @Nullable private FrameLayout mDockHolder;
     /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
     @NonNull private List<String> mPushed = Collections.emptyList();
@@ -622,6 +645,15 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             render();
         }
 
+        @Override public void refresh() {
+            if (mView == null || mHolder != mView) return;
+            // Only the values edit mode keeps (Undo of a Readings or Form step); the model's own
+            // changes come through the screen's refresh.
+            boolean stale = mView == mDockHolder ? !Objects.equals(formShown(), mShownForm)
+                : !Objects.equals(readingsShown(), mShownReadings);
+            if (stale) render();
+        }
+
         @Override public void hidden() {
             if (mHolder == mView) {
                 mHolder = null;
@@ -648,21 +680,37 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             shows = DockEditorCards.shows(card, controller);
         } else if (dock) {
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
-                controller.extraKeysCardShown());
+                controller.extraKeysCardShown(), formShown());
         } else {
             shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
-                controller.typing());
+                controller.typing(), readingsShown());
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;
+        mShownForm = dock ? formShown() : null;
+        mShownReadings = dock ? null : readingsShown();
         holder.removeAllViews();
         if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
             DockEditorCards.build(card, holder, controller, host);
         } else if (dock) {
-            DockThingCards.dock(holder, controller);
+            DockThingCards.dock(holder, controller, mEditMode);
         } else {
-            DockThingCards.selection(holder, controller, host, this::replaceSelected);
+            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode);
         }
+    }
+
+    /** The Dock's form as edit mode keeps it, for the Dock card's Form row. */
+    @Nullable
+    private String formShown() {
+        return mEditMode.form();
+    }
+
+    /** The readings shown, when the one thing selected is a Readings block (its card chooses them); else null. */
+    @Nullable
+    private String readingsShown() {
+        DockEditorController controller = mController;
+        DockItem item = controller == null ? null : controller.itemAt(controller.selection().single());
+        return item != null && item.isBlock() && item.block() == DockBlock.READINGS ? mEditMode.readings() : null;
     }
 
     /** The replace glyph: the one Add sheet, replacing the selected item in its place, size and row. */

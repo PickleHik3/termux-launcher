@@ -9,12 +9,18 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
+import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.DockPages;
+import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
@@ -25,10 +31,15 @@ import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.editmode.EditSession;
 import com.termux.app.journal.EditJournal;
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
+import com.termux.app.things.ThingCard;
+import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
 import com.termux.app.window.WindowLayer;
 
@@ -40,6 +51,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -262,6 +274,77 @@ public class DockThingsIntegrationTest {
         assertEquals(before, DockLayoutStore.shared(activity).current());
     }
 
+    // ------------------------------------------------------------------------------ cards
+
+    /** The view in {@code root} whose text is {@code words}, or null. */
+    @Nullable
+    private static TextView labelled(@NonNull View root, @NonNull String words) {
+        if (root instanceof TextView && words.contentEquals(((TextView) root).getText())) return (TextView) root;
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView found = labelled(group.getChildAt(i), words);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test
+    public void readingsCardChangesVisibleIndicators() {
+        front = DockLayoutKind.HOME;
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.block(DockBlock.READINGS, 2, 2)))));
+        store(shipped.with(DockLayoutKind.HOME, home));
+        openAsStored();
+        String readings = id(0, 0, 2);
+        editMode.select(readings);
+        ThingCard card = things.itemCard();
+        View view = card.build(activity, thing(readings));
+        card.shown(thing(readings));
+        String memory = activity.getString(R.string.edit_mode_reading_memory);
+        TextView chip = labelled(view, memory);
+        assertNotNull("the Readings block's card offers each reading", chip);
+        assertTrue(chip.isSelected());
+
+        chip.performClick();
+        assertFalse(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
+        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.CPU));
+        card.refresh();
+        assertFalse(labelled(view, memory).isSelected());
+
+        // Undo is edit mode's: the reading comes back and the card shows it on again.
+        editMode.session.undo();
+        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
+        card.refresh();
+        assertTrue(labelled(view, memory).isSelected());
+        // A plain key's card has no readings.
+        editMode.select(id(0, 0, 0));
+        assertNull(labelled(view, memory));
+    }
+
+    @Test
+    public void formOnTheDockCardPicksDockedOrFloating() {
+        open();
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        String floating = activity.getString(R.string.appearance_form_floating);
+        String docked = activity.getString(R.string.appearance_form_docked);
+        assertNotNull(labelled(view, activity.getString(R.string.dock_things_form)));
+        assertTrue(labelled(view, docked).isSelected());
+        labelled(view, floating).performClick();
+        assertEquals(EditSession.Keyed.DOCK_FLOATING, editMode.keyed.form);
+        section.refresh();
+        assertTrue(labelled(view, floating).isSelected());
+        editMode.session.undo();
+        assertEquals(EditSession.Keyed.DOCK_DOCKED, editMode.keyed.form);
+        section.refresh();
+        assertTrue(labelled(view, docked).isSelected());
+    }
+
     // ------------------------------------------------------------------------------ the overlay's layer
 
     @Test
@@ -285,10 +368,45 @@ public class DockThingsIntegrationTest {
 
     // ------------------------------------------------------------------------------ stand-ins
 
+    /** The readings switched on, as the bar keeps them. */
+    private static final class Bar implements EditSession.Bar {
+        String shown = "cpu,ram,battery,weather,media";
+        @NonNull @Override public String readings() { return shown; }
+        @Override public void setReadings(@NonNull String value) { shown = value; }
+        @Override public boolean reading() { return true; }
+        @Override public void setReading(boolean on) { }
+        @NonNull @Override public String railSide() { return RAIL_RIGHT; }
+        @Override public void setRailSide(@NonNull String side) { }
+        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
+        @NonNull @Override public String tools(@NonNull String place) { return ""; }
+        @Override public void setTools(@NonNull String place, @NonNull String tools) { }
+    }
+
+    /** The Dock's form, as the chrome's style keeps it. */
+    private static final class Keyed implements EditSession.Keyed {
+        String form = EditSession.Keyed.DOCK_DOCKED;
+        @Nullable @Override public Object get(@NonNull String key) {
+            return DOCK_FORM.equals(key) ? form : null;
+        }
+        @Override public void set(@NonNull String key, @NonNull Object value) {
+            if (DOCK_FORM.equals(key)) form = (String) value;
+        }
+    }
+
     /** Edit mode's selection as the controller keeps it: ids no provider knows are left out. */
     private final class FakeEditMode implements DockThings.EditMode {
         final Selection selection = new Selection();
         final List<String> replacing = new ArrayList<>();
+        final Bar bar = new Bar();
+        final Keyed keyed = new Keyed();
+        /** Edit mode's own session: a reading or the form is one step of it. */
+        final EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
+            null, null, null, bar, keyed);
+
+        @Nullable @Override public String readings() { return bar.readings(); }
+        @Override public void setReadings(@NonNull String shown) { session.setBarReadings(shown); }
+        @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
+        @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
 
         void select(@NonNull String id) {
             assertNotNull(id, things.find(id));

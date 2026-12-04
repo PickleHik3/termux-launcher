@@ -200,4 +200,5 @@
     <string name="dock_things_width">Width</string>
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
+    <string name="dock_things_form">Form</string>
 </resources>

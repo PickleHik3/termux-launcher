@@ -2333,6 +2333,35 @@ public final class EditModeController {
         selectThing(known.get(known.size() - 1), true, false);
     }
 
+    /** A {@link EditSession.Keyed} choice as it stands (the Dock card's Form), or null where no card knows it. */
+    @Nullable
+    public String keyedChoice(@NonNull String key) {
+        EditSession.Keyed keyed = windowSettings();
+        Object value = keyed == null ? null : keyed.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    /** Changes a {@link EditSession.Keyed} choice as one step of the visit (Undo takes it back). */
+    public void setKeyedChoice(@NonNull String key, @NonNull String value) {
+        if (!isOpen() || mSession == null) return;
+        mSession.setKeyedChoice(key, value);
+        refresh();
+    }
+
+    /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null with no bar. */
+    @Nullable
+    public String barReadings() {
+        EditSession.Bar bar = barSettings();
+        return bar == null ? null : bar.readings();
+    }
+
+    /** Changes the readings status shows as one step of the visit (a Readings block's card). */
+    public void setBarReadings(@NonNull String shown) {
+        if (!isOpen() || mSession == null) return;
+        mSession.setBarReadings(shown);
+        refresh();
+    }
+
     /** The one Add sheet; null goes back to the host's Add. */
     public void setAddSheet(@Nullable AddSheet sheet) {
         mAddSheet = sheet;
@@ -2847,6 +2876,9 @@ public final class EditModeController {
         EditSession session = mSession;
         if (!isOpen() || session == null) return;
         if (mMeterHeld && !mKeepMeter && mMeterDrags == 0) hideMeter();
+        // A thing's card and the Dock section show values a step or Undo may have changed.
+        if (mThingCardOpen != null) mThingCardOpen.refresh();
+        if (mDockSectionShown && mDockSection != null) mDockSection.refresh();
         Context context = mHost.context();
         TerlLookStore looks = mHost.looks();
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,

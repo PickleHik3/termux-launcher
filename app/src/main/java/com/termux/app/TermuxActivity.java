@@ -17152,6 +17152,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void openAddReplacing(@NonNull String id) {
                         mEditMode.openAddReplacing(id);
                     }
+                    @Nullable @Override public String readings() {
+                        return mEditMode.barReadings();
+                    }
+                    @Override public void setReadings(@NonNull String shown) {
+                        mEditMode.setBarReadings(shown);
+                    }
+                    @Nullable @Override public String form() {
+                        return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM);
+                    }
+                    @Override public void setForm(@NonNull String form) {
+                        mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM, form);
+                    }
                 });
         mEditMode.registerProvider(things);
         mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
@@ -17803,6 +17815,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case MONOCHROME: return mPreferences.isAppLauncherBwIconsEnabled()
                         ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     // The bar reads the plain key, so the switch does too.
+                    // The Dock card's Form: the chrome's one style (dock.style), Docked or Floating.
+                    case DOCK_FORM: return mPreferences.getLayoutStyle()
+                        == com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
+                        ? DOCK_FLOATING : DOCK_DOCKED;
                     case MOST_USED_PAGE: return mPreferences.getSharedPreferences().getBoolean(
                         TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE,
                         TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_MOST_USED_PAGE)
@@ -17980,6 +17996,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             com.termux.app.editmode.EditSession.ON.equals(value));
                         // The icons are resolved again in the background (the pack signature moved).
                         applySuggestionBarPreferences();
+                        break;
+                    case DOCK_FORM:
+                        // As the Appearance editor's Style: stored, then the chrome dressed again from it.
+                        mPreferences.setLayoutStyle(DOCK_FLOATING.equals(value)
+                            ? com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
+                            : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.DOCKED);
+                        redressChromeFromState();
                         break;
                     case MOST_USED_PAGE:
                         // The dock hears the preference itself; nothing else to refresh here.

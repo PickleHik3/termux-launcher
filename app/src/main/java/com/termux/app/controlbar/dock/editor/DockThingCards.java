@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -13,12 +14,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.controlbar.BarReadingSwitches;
+import com.termux.app.controlbar.ReadingKind;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.editmode.EditSession;
 
 /**
  * The cards of the Dock's things in edit mode, built into a holder from the Dock editor's model: an
@@ -31,7 +36,8 @@ final class DockThingCards {
 
     /** The card of what is selected in the Dock: one item, one row, or several items. */
     static void selection(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
-                          @NonNull DockEditorApps apps, @NonNull Runnable replace) {
+                          @NonNull DockEditorApps apps, @NonNull Runnable replace,
+                          @NonNull DockThings.EditMode editMode) {
         Context context = holder.getContext();
         Selection selection = controller.selection();
         if (selection.row >= 0) {
@@ -44,7 +50,7 @@ final class DockThingCards {
         if (single != null) {
             DockItem item = controller.itemAt(single);
             if (item == null) return;
-            if (item.isBlock()) blockCard(context, holder, controller, single, item);
+            if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
             else DockEditorCards.build(Card.BUTTON, holder, controller, apps);
             head(holder, glyph(context, R.drawable.ic_ms_swap_horiz, R.string.dock_things_replace, replace),
                 glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
@@ -64,20 +70,51 @@ final class DockThingCards {
         head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
     }
 
-    /** A block's card: its width in cells (it has no tap to change). */
+    /** A block's card: its width in cells (it has no tap to change); the Readings block also which readings show. */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
-                                  @NonNull DockItem item) {
+                                  @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
         LinearLayout column = DockEditorLook.card(context, holder, DockEditorCards.blockName(context, item.block()));
         int width = item.width();
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
             context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
+        if (item.block() == DockBlock.READINGS) readings(context, column, editMode);
+    }
+
+    /** The readings' names, in {@link BarReadingSwitches#SWITCHED}'s order. */
+    private static final int[] READING_NAMES = {R.string.edit_mode_reading_processor,
+        R.string.edit_mode_reading_memory, R.string.edit_mode_reading_battery,
+        R.string.edit_mode_reading_weather, R.string.edit_mode_reading_media};
+
+    /** The Readings block's Shows row: one chip per reading, any number on, each tap one step. */
+    private static void readings(@NonNull Context context, @NonNull LinearLayout column,
+                                 @NonNull DockThings.EditMode editMode) {
+        String shown = editMode.readings();
+        if (shown == null) return;
+        column.addView(DockEditorLook.text(context, context.getString(R.string.dock_editor_shows), 15));
+        HorizontalScrollView scroll = new HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        scroll.addView(chips);
+        column.addView(scroll);
+        for (int i = 0; i < BarReadingSwitches.SWITCHED.length; i++) {
+            ReadingKind kind = BarReadingSwitches.SWITCHED[i];
+            DockEditorLook.chip(context, chips, context.getString(READING_NAMES[i]),
+                BarReadingSwitches.listed(shown, kind), v -> {
+                    // Read again: the card is built once per change, the store may have moved since.
+                    String now = editMode.readings();
+                    if (now == null) return;
+                    editMode.setReadings(BarReadingSwitches.toggled(now, kind, !BarReadingSwitches.listed(now, kind)));
+                });
+        }
     }
 
     /** The Dock card's section: the layout in front, its link and keyboard glyphs, the grid, reset and copy. */
-    static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
+    static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
+                     @NonNull DockThings.EditMode editMode) {
         Context context = holder.getContext();
         LinearLayout stack = new LinearLayout(context);
         stack.setOrientation(LinearLayout.VERTICAL);
@@ -93,6 +130,7 @@ final class DockThingCards {
         DockEditorCards.stepper(context, column, R.string.dock_editor_row_height,
             context.getString(R.string.dock_editor_dp, layout.rowHeightDp()),
             () -> controller.stepRowHeight(-1), () -> controller.stepRowHeight(1));
+        form(context, column, editMode);
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
@@ -115,6 +153,22 @@ final class DockThingCards {
                 controller::tapLink), keyboard);
         }
         if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(stack, controller);
+    }
+
+    /**
+     * The Form row: Docked or Floating, the whole chrome's one style. Each keeps its own geometry
+     * (Docked square at rest, Floating a card); this only picks which is worn.
+     */
+    private static void form(@NonNull Context context, @NonNull LinearLayout column,
+                             @NonNull DockThings.EditMode editMode) {
+        String form = editMode.form();
+        if (form == null) return;
+        LinearLayout controls = DockEditorLook.row(context, column, context.getString(R.string.dock_things_form), true);
+        boolean floating = EditSession.Keyed.DOCK_FLOATING.equals(form);
+        DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_docked), !floating,
+            v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));
+        DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_floating), floating,
+            v -> editMode.setForm(EditSession.Keyed.DOCK_FLOATING));
     }
 
     @NonNull

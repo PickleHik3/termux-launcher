@@ -22,6 +22,13 @@ public interface ThingCard {
     default void shown(@NonNull Thing thing) {
     }
 
+    /**
+     * Edit mode showed its values again (a step, Undo, Revert) while the card is up: it reads what
+     * it shows again, setting only what changed.
+     */
+    default void refresh() {
+    }
+
     /** The card went down. */
     default void hidden() {
     }
