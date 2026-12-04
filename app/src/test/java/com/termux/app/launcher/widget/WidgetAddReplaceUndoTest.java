@@ -169,13 +169,124 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(0, f.pane.widgetEditChanges());
     }
 
+    @Test public void replacementCleanupSurvivesRestart() {
+        Fixture f = new Fixture();
+        f.renderAndLayout();
+        f.open();
+        assertEquals(ThingIds.HOME, f.target().place(configured(), null));
+        int platformId = f.platform.lastConfigureId;
+        f.configureResult(platformId, Activity.RESULT_OK);
+        assertNotNull(f.repository.get(platformId));
+
+        // The replacement lands, but Android refuses the old ID back (or the process dies first).
+        f.platform.deleteFailure = new RuntimeException("host died");
+        assertNotNull(f.target().place(builtin(), ThingIds.widget(platformId)));
+        assertNull(f.repository.get(platformId));
+        assertTrue("the ID to give back is on disk", f.repository.releasing().contains(platformId));
+
+        // The next start: reconciliation gives the ID back instead of putting the old widget back.
+        f.platform.deleteFailure = null;
+        LauncherWidgetRepository restarted = new LauncherWidgetRepository(f.memory);
+        LauncherWidgetHostController host = new LauncherWidgetHostController(f.activity, restarted, f.platform);
+        host.reconcileProviders();
+        assertNull("the replaced widget does not come back", restarted.get(platformId));
+        assertEquals(1, restarted.records().size());
+        assertTrue("deletion was retried", java.util.Collections.frequency(f.platform.deleted, platformId) >= 2);
+        assertFalse("and Android has the ID back", f.platform.info.containsKey(platformId));
+        assertTrue(restarted.releasing().isEmpty());
+    }
+
+    @Test public void refusedPlatformUndoKeepsLayoutAndStep() {
+        Fixture f = new Fixture();
+        int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        assertEquals(ThingIds.HOME, f.target().place(configured(), ThingIds.widget(old)));
+        int fresh = f.platform.lastConfigureId;
+        f.configureResult(fresh, Activity.RESULT_OK);
+        assertNull(f.repository.get(old));
+        assertEquals(1, f.journal.size());
+
+        // Every save that would put the built-in back is refused.
+        f.memory.refuse = value -> holds(value, old);
+        assertFalse(f.journal.undo());
+        assertNotNull("the replacement stays", f.repository.get(fresh));
+        assertFalse("and keeps its ID", f.platform.deleted.contains(fresh));
+        assertEquals("the step stays", 1, f.journal.size());
+
+        f.memory.refuse = null;
+        assertTrue(f.journal.undo());
+        assertNotNull(f.repository.get(old));
+        assertNull(f.repository.get(fresh));
+        assertTrue(f.platform.deleted.contains(fresh));
+        assertTrue(f.repository.releasing().isEmpty());
+    }
+
+    @Test public void configureAcrossRebuildRecordsOneUndo() {
+        Fixture f = new Fixture();
+        int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        assertEquals(ThingIds.HOME, f.target().place(configured(), ThingIds.widget(old)));
+        int fresh = f.platform.lastConfigureId;
+
+        // The window is rebuilt while Android's configuration screen is up.
+        f.controller.thingProvider().park();
+        f.controller.thingProvider().attach(null);
+        WidgetPaneController rebuilt = f.newController();
+        EditJournal journal = new EditJournal();
+        rebuilt.thingProvider().attach(journal);
+
+        f.configureResult(fresh, Activity.RESULT_OK);
+        assertNotNull(f.repository.get(fresh));
+        assertEquals("one add, one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull(f.repository.get(fresh));
+        assertNotNull("Undo puts the built-in back", f.repository.get(old));
+        assertEquals(new WidgetCellRect(0, 0, 2, 2), f.repository.get(old).cell);
+    }
+
+    @Test public void failedCommitDoesNotResumeAsReplacement() {
+        Fixture f = new Fixture();
+        int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        assertEquals(ThingIds.HOME, f.target().place(configured(), ThingIds.widget(old)));
+        int fresh = f.platform.lastConfigureId;
+
+        // The COMMITTING stage is written, the final save is refused, and Android keeps the ID.
+        f.memory.failAfter = 1;
+        f.platform.deleteFailure = new RuntimeException("host died");
+        f.configureResult(fresh, Activity.RESULT_OK);
+        assertNotNull(f.repository.get(old));
+        assertNull(f.repository.get(fresh));
+
+        f.platform.deleteFailure = null;
+        LauncherWidgetRepository restarted = new LauncherWidgetRepository(f.memory);
+        LauncherWidgetHostController host = new LauncherWidgetHostController(f.activity, restarted, f.platform);
+        host.reconcileProviders();
+        assertNotNull("the original stays", restarted.get(old));
+        assertNull("the rejected allocation is not committed", restarted.get(fresh));
+        assertNull(restarted.pending());
+        assertFalse("and is given back", f.platform.info.containsKey(fresh));
+        assertTrue(restarted.releasing().isEmpty());
+    }
+
+    /** Whether the wall {@code payload} stores holds record {@code id}. */
+    private static boolean holds(@NonNull String payload, int id) {
+        WidgetTestFixtures.Memory copy = new WidgetTestFixtures.Memory();
+        copy.value = payload;
+        copy.fail = true;
+        return new LauncherWidgetRepository(copy).get(id) != null;
+    }
+
     private static final class Fixture {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
         final LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
         final WidgetTestFixtures.Platform platform;
         final LauncherWidgetHostController widgets;
-        final WidgetPaneView pane;
+        WidgetPaneView pane;
         final WidgetPaneController controller;
         final EditJournal journal = new EditJournal();
 
@@ -185,9 +296,14 @@ public class WidgetAddReplaceUndoTest {
             platform.directBind = true;
             platform.directlyBoundInfo = WidgetTestFixtures.info(true);
             widgets = new LauncherWidgetHostController(activity, repository, platform);
+            controller = newController();
+        }
+
+        /** A pane and controller for the window, as a rebuilt activity makes them over the same host. */
+        WidgetPaneController newController() {
             pane = new WidgetPaneView(activity);
             activity.setContentView(pane);
-            controller = new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
+            return new WidgetPaneController(pane, widgets, new WidgetPaneController.Host() {
                 @Override public boolean reducedMotion() { return true; }
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
                 @Override public void captureWidgetSurfaceOrigin() { }

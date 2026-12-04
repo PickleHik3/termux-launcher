@@ -3155,21 +3155,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRepository repository = widgets.repository();
         java.util.Set<Integer> held = new java.util.HashSet<>();
         for (LauncherWidgetRecord was : snapshot.records) held.add(was.appWidgetId);
-        // What the visit added through the Add sheet since then goes: a widget with a host ID
-        // through its own removal (quietly, so no page is trimmed under the layout below), the
-        // rest in the one save that puts the layout back.
+        // What the visit added through the Add sheet since then goes, all in the one save that puts
+        // the layout back: a widget's host ID is given back only once that save is in (it waits on
+        // the store's releasing set), so a refused save leaves the widget, its ID and the step.
         List<Integer> remove = new ArrayList<>();
         for (LauncherWidgetRecord now : repository.records()) {
             int id = now.appWidgetId;
             if (held.contains(id) || !visitAdds.contains(id)) continue;
-            if (!now.hasPlatformId()) {
-                remove.add(id);
-            } else if (widgets.removeQuietly(id) == LauncherWidgetHostController.AddResult.REMOVE_FAILED) {
-                render();
-                return false;
-            } else if (edit != null && edit.appWidgetId == id) {
-                exitEditMode();
-            }
+            remove.add(id);
         }
         List<LauncherWidgetRecord> batch = new ArrayList<>();
         int pages = snapshot.pageCount;
@@ -3190,11 +3183,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 pages = Math.max(pages, now.page + 1);
             }
         }
-        if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
         boolean restored = repository.restoreLayout(remove, batch, pages, snapshot.freshPages);
         if (restored) {
+            if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
             visitAdds.removeAll(remove);
             for (LauncherWidgetRecord back : batch) visitReplaced.remove(back.appWidgetId);
+            widgets.releasePending();
         }
         // A widget binned during the session does not come back, so the page it was the last thing
         // on does not either: the restored count is trimmed to what the layout now holds.
@@ -5340,14 +5334,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         /** The visit's adds and the built-ins its replacements took off, which Undo still answers for. */
         @NonNull final java.util.Set<Integer> adds;
         @NonNull final java.util.Map<Integer, LauncherWidgetRecord> replaced;
+        /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
+        @Nullable final PendingAdd pendingAdd;
 
         ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps,
                       @NonNull java.util.Set<Integer> adds,
-                      @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced) {
+                      @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
+                      @Nullable PendingAdd pendingAdd) {
             this.opening = opening;
             this.steps = steps;
             this.adds = new java.util.HashSet<>(adds);
             this.replaced = new java.util.HashMap<>(replaced);
+            this.pendingAdd = pendingAdd;
         }
     }
 
@@ -5503,6 +5501,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     publishEditChanges();
                 }
                 attachEditJournal(journal);
+                // An add that was on Android's screen when the window was rebuilt: its step is
+                // this visit's, whether it landed before this pane attached or lands later.
+                if (parked != null && parked.pendingAdd != null && pendingAdd == null) {
+                    resumePendingAdd(parked.pendingAdd);
+                }
                 return;
             }
             attachEditJournal(null);
@@ -5522,9 +5525,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public void park() {
-            EditSnapshot opening = editSnapshot;
+            EditSnapshot opening = editSnapshot != null ? editSnapshot
+                : pendingAdd != null ? pendingAdd.mark : null;
             parkedHistory = editModeVisit && opening != null
-                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced) : null;
+                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, pendingAdd) : null;
         }
 
         @Override public void listen(@Nullable Runnable changed) {
@@ -5773,6 +5777,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         java.util.function.Consumer<String> sink = addNotices;
         if (editModeVisit && sink != null) sink.accept(message);
         else pane.showNotice(message);
+    }
+
+    /**
+     * Takes up a sheet add parked over a window rebuild: still reserved, it waits here as it did
+     * before; already landed (the result reached the store before this pane attached), its step is
+     * recorded now; gone, nothing is.
+     */
+    private void resumePendingAdd(@NonNull PendingAdd parked) {
+        WidgetAddTransaction reserved = widgets.repository().pending();
+        pendingAdd = parked;
+        if (reserved != null && reserved.appWidgetId == parked.appWidgetId) {
+            awaitingExternal = true;
+            return;
+        }
+        settlePendingAdd(widgets.repository().get(parked.appWidgetId) != null
+            ? LauncherWidgetHostController.AddResult.READY : LauncherWidgetHostController.AddResult.FAILED);
     }
 
     /** A sheet add that waited on the system has ended: one step when it landed, the refusal where the user is. */
