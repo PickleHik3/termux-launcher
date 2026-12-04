@@ -84,12 +84,11 @@ public final class X11DisplayServerState {
     /**
      * The display Xwayland holds while the Wayland host runs, whatever new shells are given:
      * the launcher's own X server is never this one. Null until it has said, and once the host
-     * stops. {@code WaylandAppRunner} says it.
+     * stops. {@code WaylandAppRunner} says it just before {@link #setWaylandDisplays}, which tells
+     * new shells: one recompute for both.
      */
     public static synchronized void setXwaylandTaken(@Nullable String display) {
         xwaylandTaken = display;
-        // The launcher's own display is chosen around it, and new shells are told that one.
-        applyDisplayEnv();
     }
 
     @Nullable

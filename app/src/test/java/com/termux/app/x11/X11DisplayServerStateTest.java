@@ -163,8 +163,8 @@ public class X11DisplayServerStateTest {
         announce(new Binder());
         X11DisplayHostController.liveDisplaysForTest = java.util.Arrays.asList(1, 2);
         // Wayland is not published to shells; Xwayland holds :1.
-        X11DisplayServerState.setWaylandDisplays(null, ":1");
         X11DisplayServerState.setXwaylandTaken(":1");
+        X11DisplayServerState.setWaylandDisplays(null, ":1");
         assertEquals(":2", displayForNewSession());
     }
 
