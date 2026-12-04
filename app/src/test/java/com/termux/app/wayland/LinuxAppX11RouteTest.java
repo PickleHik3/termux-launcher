@@ -17,6 +17,17 @@ import java.util.List;
 public class LinuxAppX11RouteTest {
     private static final String SOCKET = "/p/tmp/wayland-0";
 
+    /** A switch written after an env -S string is appended to the program's arguments, so it goes too. */
+    @Test public void replacesOzoneSwitchAfterSplitString() {
+        String out = LinuxAppX11Route.withOzoneFlag(
+            "env -S 'chromium --incognito' --ozone-platform=wayland %U", Route.X11);
+        assertTrue(out, out.contains("--ozone-platform=x11"));
+        assertFalse(out, out.contains("--ozone-platform=wayland"));
+        assertEquals(out, out.indexOf("--ozone-platform"), out.lastIndexOf("--ozone-platform"));
+        assertTrue(out, out.contains("--incognito"));
+        assertTrue(out, out.contains("%U"));
+    }
+
     @Test public void storedParsesAndUnknownIsAutomatic() {
         assertEquals(Stored.ON, Stored.parse("on"));
         assertEquals(Stored.OFF, Stored.parse(" off "));
