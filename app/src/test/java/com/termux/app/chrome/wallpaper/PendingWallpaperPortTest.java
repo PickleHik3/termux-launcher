@@ -62,7 +62,8 @@ public class PendingWallpaperPortTest {
                 assertEquals("crashAt " + crashAt, "orig-committed", port.original);
             } else {
                 assertEquals("b", port.phone);
-                if (atDeath == PendingWallpaper.Txn.COMMITTED || atDeath == null) {
+                if (atDeath == PendingWallpaper.Txn.COMMITTED || atDeath == PendingWallpaper.Txn.ORIGINAL_KEPT
+                    || atDeath == null) {
                     assertEquals("crashAt " + crashAt, "b", port.onScreen);
                     assertTrue("crashAt " + crashAt,
                         port.original == null || "orig-b".equals(port.original));
@@ -76,7 +77,9 @@ public class PendingWallpaperPortTest {
         }
         assertTrue(completed);
         assertTrue(sawNoRecord);
-        assertEquals(EnumSet.allOf(PendingWallpaper.Txn.class), seen);
+        EnumSet<PendingWallpaper.Txn> homeStates = EnumSet.allOf(PendingWallpaper.Txn.class);
+        homeStates.remove(PendingWallpaper.Txn.LOCK_SET); // only a lock-only commit writes it
+        assertEquals(homeStates, seen);
     }
 
     @Test public void recoveryDoesNotDependOnAnyPreference() throws IOException {
@@ -97,6 +100,30 @@ public class PendingWallpaperPortTest {
         assertEquals("a", keep.onScreen);
         assertNull(keep.previous);
         assertNull(keep.record);
+    }
+
+    @Test public void recoveryAfterOriginalAdoptionKeepsOriginal() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        assertNull(p.show(pic("a"), pic("orig-a")));
+        // A death after the original was adopted and recorded, before the record is dropped:
+        // writeTxn, set, writeTxn, keepOriginal, writeTxn, then clearTxn (the sixth call) crashes.
+        port.crashAt = port.calls + 5;
+        try {
+            p.commit(1, null);
+        } catch (FakeWallpaperPort.Crash crash) {
+            // died
+        }
+        assertEquals(PendingWallpaper.Txn.ORIGINAL_KEPT, port.record);
+        assertEquals("orig-a", port.original);
+        port.crashAt = -1;
+        int sets = port.phoneSets;
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
+        assertEquals("orig-a", port.original);
+        assertEquals("a", port.onScreen);
+        assertEquals(sets, port.phoneSets);
+        assertNull(port.record);
+        assertNull(port.previous);
     }
 
     @Test public void aRestoreThatFailsKeepsTheSnapshotAndRecordForTheNextStart() {

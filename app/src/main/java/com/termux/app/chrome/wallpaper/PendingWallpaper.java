@@ -25,6 +25,8 @@ import java.util.List;
  * PREVIEWING  candidate on screen, or a lock-only set  previous picture put back
  * COMMITTING  around the Home system set               previous picture put back (see below)
  * COMMITTED   after the set returned                   candidate kept; snapshot dropped; original cleared
+ * ORIGINAL_KEPT  the set's original is kept or cleared  candidate and original kept; snapshot dropped
+ * LOCK_SET    a lock-only set landed                   as PREVIEWING; a retried commit sets nothing again
  * </pre>
  * <p>Order of a first preview: snapshot, then PREVIEWING, then the candidate on screen; any step
  * failing aborts with the current picture untouched. A Home commit: COMMITTING, the set, COMMITTED,
@@ -62,7 +64,13 @@ public final class PendingWallpaper {
     private static final int FLAG_SYSTEM = 1;
 
     /** The transaction record's states. */
-    public enum Txn { PREVIEWING, COMMITTING, COMMITTED }
+    public enum Txn {
+        PREVIEWING, COMMITTING, COMMITTED,
+        /** A lock-only set landed; only Home's restore is left (recovers as PREVIEWING). */
+        LOCK_SET,
+        /** The set landed and its original is kept or cleared (recovery leaves the original). */
+        ORIGINAL_KEPT
+    }
 
     /** What the engine needs from the files and the system; fakes in tests. */
     public interface Port {
@@ -99,8 +107,8 @@ public final class PendingWallpaper {
         /** The transaction record on disk, null when there is none. */
         @WorkerThread @Nullable Txn txn();
 
-        /** Removes the transaction record. */
-        @WorkerThread void clearTxn();
+        /** Removes the transaction record; false when it is still there. */
+        @WorkerThread boolean clearTxn();
     }
 
     /** One candidate: the picture to show and, when known, the one it was framed from. */
@@ -143,6 +151,8 @@ public final class PendingWallpaper {
     private int mAt;
     /** The previous picture is kept aside and the record is on disk. */
     private boolean mHolding;
+    /** The candidate whose lock-only set landed but whose Home restore did not. */
+    @Nullable private Candidate mLockLanded;
     @Nullable private Listener mListener;
 
     public PendingWallpaper(@NonNull Port port) {
@@ -238,22 +248,35 @@ public final class PendingWallpaper {
         Candidate shown = mCandidates.get(mAt - 1);
         boolean home = (flags & FLAG_SYSTEM) != 0;
         if (home && !mPort.writeTxn(Txn.COMMITTING)) return "wallpaper_failed";
-        String error = mPort.commitOnPhone(shown.picture, flags, recordLock);
-        if (error != null) {
-            // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
-            if (home) mPort.writeTxn(Txn.PREVIEWING);
-            return error;
+        if (home || mLockLanded != shown) {
+            String error = mPort.commitOnPhone(shown.picture, flags, recordLock);
+            if (error != null) {
+                // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
+                if (home) mPort.writeTxn(Txn.PREVIEWING);
+                return error;
+            }
         }
         if (home) {
             // The set landed. If this write fails, a death before the next lines rolls the
             // launcher back to the picture it knew, as documented for COMMITTING.
             mPort.writeTxn(Txn.COMMITTED);
             if (shown.original == null || !mPort.keepOriginal(shown.original)) mPort.clearOriginal();
+            // Recovery must not clear the original just settled; if this write fails it may, which
+            // only costs the Depth effects of the photo, never the picture.
+            mPort.writeTxn(Txn.ORIGINAL_KEPT);
             releaseHold(false);
+            // The set is done: a record that survived is for the next start, not for this process.
+            mHolding = false;
         } else {
-            // Home's exact copy still wears the preview: put Home's own picture back.
+            // Home's exact copy still wears the preview: put Home's own picture back. The lock
+            // set has landed, so a retry only does this.
+            if (mLockLanded != shown) {
+                mLockLanded = shown;
+                mPort.writeTxn(Txn.LOCK_SET);
+            }
             if (!releaseHold(true)) return "restore_failed";
         }
+        mLockLanded = null;
         mCandidates.clear();
         mAt = 0;
         return null;
@@ -295,12 +318,14 @@ public final class PendingWallpaper {
         if (txn == Txn.COMMITTED) {
             // The set landed; which original belongs to it is not known any more.
             port.clearOriginal();
+        } else if (txn == Txn.ORIGINAL_KEPT) {
+            // The set landed and its original was settled: both stay.
         } else if (!port.restorePrevious()) {
             return true;
         }
         // The record goes first: a snapshot without a record is harmless, a record without one is not.
-        port.clearTxn();
-        port.dropPrevious();
+        // A record that cannot be removed keeps its snapshot, for the next start.
+        if (port.clearTxn()) port.dropPrevious();
         return true;
     }
 
@@ -330,7 +355,8 @@ public final class PendingWallpaper {
     /** Puts the previous picture back (when {@code restore}) and lets go of the record and the copy. */
     private boolean releaseHold(boolean restore) {
         if (restore && !mPort.restorePrevious()) return false;
-        mPort.clearTxn();
+        // The record goes first, and a record that survives keeps its snapshot with it.
+        if (!mPort.clearTxn()) return false;
         mPort.dropPrevious();
         mHolding = false;
         return true;

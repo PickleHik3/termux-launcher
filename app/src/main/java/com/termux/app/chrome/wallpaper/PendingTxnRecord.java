@@ -62,10 +62,10 @@ final class PendingTxnRecord {
         return PendingWallpaper.Txn.PREVIEWING;
     }
 
-    void clear() {
-        //noinspection ResultOfMethodCallIgnored
-        mFile.delete();
+    /** Removes the record; false when it is still there (its snapshot must then be kept). */
+    boolean clear() {
         //noinspection ResultOfMethodCallIgnored
         new File(mFile.getPath() + ".tmp").delete();
+        return !mFile.exists() || mFile.delete();
     }
 }

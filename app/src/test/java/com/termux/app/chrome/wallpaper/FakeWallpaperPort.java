@@ -25,6 +25,13 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
     boolean failRecord;
     boolean failKeepOriginal;
     boolean failRestore;
+    /** The restore puts the picture back but its preferences do not reach the file. */
+    boolean failRestorePrefs;
+    boolean failClearTxn;
+    boolean failLockRestoreOnce;
+    /** The preferences are in the file: set by a restore, which a record's removal must follow. */
+    boolean prefsDurable;
+    boolean prefsDurableWhenRecordCleared;
     String commitError;
     int phoneSets;
     int calls;
@@ -54,8 +61,13 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
     @Override public boolean restorePrevious() {
         step();
         if (previous == null || failRestore) return false;
+        if (failLockRestoreOnce) {
+            failLockRestoreOnce = false;
+            return false;
+        }
         onScreen = previous;
-        return true;
+        prefsDurable = !failRestorePrefs;
+        return prefsDurable;
     }
 
     @Override public void dropPrevious() {
@@ -97,8 +109,11 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
         return record;
     }
 
-    @Override public void clearTxn() {
+    @Override public boolean clearTxn() {
         step();
+        if (failClearTxn) return false;
+        prefsDurableWhenRecordCleared = prefsDurable;
         record = null;
+        return true;
     }
 }

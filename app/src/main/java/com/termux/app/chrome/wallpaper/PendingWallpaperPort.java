@@ -130,10 +130,13 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
                 //noinspection ResultOfMethodCallIgnored
                 WallCanvasRecord.fileFor(exact).delete();
             }
-            prefs.setManagedWallpaperSystemId(Integer.parseInt(s[3]));
-            prefs.setWallpaperAppOnlySeed(Integer.parseInt(s[4]), Long.parseLong(s[5]));
-            // The mark last, as when it is set: a reader that sees it finds the copy already there.
-            prefs.setWallpaperAppOnly("1".equals(s[2]));
+            // One synchronous edit, after the copy is back: the callers drop the record and the
+            // snapshot next, so a write that did not reach the file keeps them.
+            if (!prefs.commitWallpaperAppOnlyState("1".equals(s[2]), Integer.parseInt(s[3]),
+                Integer.parseInt(s[4]), Long.parseLong(s[5]))) {
+                Logger.logError(LOG_TAG, "Persisting the previous picture's preferences failed");
+                return false;
+            }
             return true;
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Putting the previous picture back failed", e);
@@ -189,8 +192,8 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     }
 
     @Override
-    public void clearTxn() {
-        record().clear();
+    public boolean clearTxn() {
+        return record().clear();
     }
 
     @NonNull

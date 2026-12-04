@@ -2,6 +2,7 @@ package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -345,5 +346,78 @@ public class PendingWallpaperTest {
         assertEquals(1, dropped.size());
         assertEquals("p0", dropped.get(0).to.getName());
         assertNull(dropped.get(0).from);
+    }
+
+    @Test public void restorePersistsPreferencesBeforeClearingRecord() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        assertTrue(p.discard());
+        assertTrue(port.prefsDurableWhenRecordCleared);
+        assertNull(port.record);
+
+        // Preferences that did not reach the file: the record and the snapshot stay.
+        FakeWallpaperPort failing = new FakeWallpaperPort();
+        PendingWallpaper q = new PendingWallpaper(failing);
+        q.show(pic("b"), null);
+        failing.failRestorePrefs = true;
+        assertFalse(q.discard());
+        assertEquals(PendingWallpaper.Txn.PREVIEWING, failing.record);
+        assertEquals("committed", failing.previous);
+        failing.failRestorePrefs = false;
+        assertTrue(q.discard());
+        assertNull(failing.record);
+
+        // The same through recovery after a death.
+        FakeWallpaperPort dead = new FakeWallpaperPort();
+        dead.onScreen = "a";
+        dead.previous = "committed";
+        dead.record = PendingWallpaper.Txn.PREVIEWING;
+        dead.failRestorePrefs = true;
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(dead));
+        assertEquals(PendingWallpaper.Txn.PREVIEWING, dead.record);
+        assertEquals("committed", dead.previous);
+    }
+
+    @Test public void lockCommitRetryOnlyRestoresHome() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), pic("orig-a"));
+        port.failLockRestoreOnce = true;
+        assertEquals("restore_failed", p.commit(2, "photo"));
+        assertTrue(p.isPending());
+        assertEquals(PendingWallpaper.Txn.LOCK_SET, port.record);
+        assertNull(p.commit(2, "photo"));
+        assertEquals(1, port.phoneSets);
+        assertEquals("a", port.phone);
+        assertEquals("committed", port.onScreen);
+        assertNull(port.record);
+        assertNull(port.previous);
+        assertFalse(p.isPending());
+    }
+
+    @Test public void failedRecordRemovalKeepsSnapshot() throws IOException {
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        PendingWallpaper p = new PendingWallpaper(port);
+        p.show(pic("a"), null);
+        port.failClearTxn = true;
+        assertFalse(p.discard());
+        assertEquals("committed", port.previous);
+        assertNotNull(port.record);
+        port.failClearTxn = false;
+        assertTrue(p.discard());
+        assertNull(port.previous);
+
+        // After a death, a record that will not go keeps its snapshot for the next start.
+        FakeWallpaperPort dead = new FakeWallpaperPort();
+        dead.onScreen = "a";
+        dead.previous = "committed";
+        dead.record = PendingWallpaper.Txn.PREVIEWING;
+        dead.failClearTxn = true;
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(dead));
+        assertEquals("committed", dead.previous);
+        dead.failClearTxn = false;
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(dead));
+        assertNull(dead.previous);
     }
 }
