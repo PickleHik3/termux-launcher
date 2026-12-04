@@ -804,6 +804,20 @@ public final class LayeredPhotoWallpaper {
     // reads the one pan offset, so following would redraw every glass surface at the sensor's
     // rate. Glass stays on the frame of the layers' rest while the picture tilts.
 
+    /** Where the active Layered photo's frame comes from, as last synced; null while none is wanted. */
+    @MainThread
+    @Nullable
+    public LayeredPhotoPictures.Placement placement() {
+        return mWantPlacement;
+    }
+
+    /** The active Layered photo's id as last synced, or empty. */
+    @MainThread
+    @NonNull
+    public String wantedId() {
+        return mWantId;
+    }
+
     /** The saved Wallpaper tilt switch of the active Layered photo, as it is now. */
     @MainThread
     public void setTilt(boolean on) {

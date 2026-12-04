@@ -70,6 +70,11 @@ public final class EditWallpaper implements ThingProvider {
         /** Runs {@code task} on the main thread. */
         void onMain(@NonNull Runnable task);
 
+        /** The current managed photo's kept original (Depth effects' source); null when none. Worker. */
+        @Nullable @WorkerThread default File keptOriginal() {
+            return null;
+        }
+
         /** Where the tried photos' own copies live. */
         @NonNull File candidateDir();
 
@@ -301,7 +306,9 @@ public final class EditWallpaper implements ThingProvider {
                 error = "closed";
             } else {
                 File copy = ownCopy(picture, appOnly);
-                error = copy == null ? "not_found" : mEngine.show(copy, null);
+                // The tried picture is also the photo Depth effects is made from once it is set: the
+                // engine keeps a copy of it as the current photo's original on Done (PhotoOriginals).
+                error = copy == null ? "not_found" : mEngine.show(copy, copy);
                 pruneCopies();
             }
             final String result = error;
@@ -332,6 +339,38 @@ public final class EditWallpaper implements ThingProvider {
         } finally {
             mReportingPreview = false;
         }
+    }
+
+    /** The Wallpaper card's Depth effects row, made by Depth effects; null until it registers. */
+    @Nullable private android.view.View mDepthRow;
+
+    /** Depth effects hands the Wallpaper card its switch row (null takes it back). */
+    @MainThread
+    public void setDepthRow(@Nullable android.view.View row) {
+        mDepthRow = row;
+    }
+
+    /** The Depth effects row the Wallpaper card shows under its photo controls; null when none. */
+    @MainThread
+    @Nullable
+    public android.view.View depthRow() {
+        return mDepthRow;
+    }
+
+    /**
+     * The photo Depth effects is made from: the one tried on the live screen, else the current
+     * managed photo's kept original; null when the wallpaper is no photo of ours. Blocking.
+     */
+    @WorkerThread
+    @Nullable
+    public File depthPhoto() {
+        File tried = mEngine.candidate();
+        return tried != null && tried.isFile() ? tried : mEnv.keptOriginal();
+    }
+
+    /** Runs {@code work} on the wallpaper's worker, after anything already queued (Done's commit). */
+    public void queue(@NonNull Runnable work) {
+        mEnv.onWorker(work);
     }
 
     /** Records a step that is not a photo (a video, a shader): its way back is the caller's. */
@@ -550,6 +589,10 @@ public final class EditWallpaper implements ThingProvider {
 
         @Override public void onMain(@NonNull Runnable task) {
             mMain.post(task);
+        }
+
+        @Nullable @Override public File keptOriginal() {
+            return PhotoOriginals.of(mApp).current();
         }
 
         @NonNull @Override public File candidateDir() {
