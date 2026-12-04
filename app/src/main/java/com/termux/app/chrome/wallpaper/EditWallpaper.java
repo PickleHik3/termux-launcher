@@ -9,16 +9,23 @@ import android.os.Looper;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingProvider;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Edit mode's wallpaper: a picked photo is tried on the live screen ({@link PendingWallpaper}),
@@ -29,6 +36,22 @@ import java.util.concurrent.Executors;
  * so they run in order on one worker thread, and the screen is told to re-read its picture
  * ({@link Refresh}) on the main thread after each. {@link #recoverOnce} settles a preview a dead
  * process left, once per process start.</p>
+ *
+ * <p>How the rules hold:
+ * <ul>
+ * <li>Each tried photo is a copy of its own in {@link Env#candidateDir}, so the picker clearing
+ * its pending files never takes a picture Undo or Done still needs; a copy goes when the engine
+ * lets go of its candidate, and every one when the visit ends.</li>
+ * <li>Where the photo goes is decided on Done, not when it was tried: the Lock slot then follows
+ * Home only if it still does, and a launcher-only pick (named in its copy) is set for the
+ * launcher alone.</li>
+ * <li>Each request belongs to the visit it was made in ({@code mVisit}); a request whose visit
+ * ended before it reached the worker does nothing.</li>
+ * <li>A photo's Undo is confirmed by the worker before its step goes; Revert puts the committed
+ * picture back whatever steps are left.</li>
+ * <li>A running video or shader scene ends only when a photo is set on Done.</li>
+ * <li>The engine hears this visit's listener only while the visit is open.</li>
+ * </ul></p>
  */
 public final class EditWallpaper implements ThingProvider {
 
@@ -39,6 +62,32 @@ public final class EditWallpaper implements ThingProvider {
         @MainThread void wallpaperChanged();
     }
 
+    /** What a visit needs from the process; the Android one in the app, a fake in tests. */
+    interface Env {
+        /** Runs {@code task} on the one wallpaper worker, in order. */
+        void onWorker(@NonNull Runnable task);
+
+        /** Runs {@code task} on the main thread. */
+        void onMain(@NonNull Runnable task);
+
+        /** Where the tried photos' own copies live. */
+        @NonNull File candidateDir();
+
+        /** The stored slots as the plan reads them, now. Worker. */
+        @NonNull @WorkerThread WallpaperSlotPlan.Inputs inputs();
+
+        /** A photo was set on Home: a running video or shader scene ends. Main thread. */
+        @MainThread void photoChosen();
+
+        /** {@link PendingWallpaper#recoverAfterProcessDeath} on the app's files. Worker. */
+        @WorkerThread boolean recoverAfterProcessDeath();
+    }
+
+    /** A copy for the launcher alone starts with this; one for the phone with {@link #PHONE}. */
+    private static final String APP_ONLY = "a-";
+    private static final String PHONE = "p-";
+    private static final AtomicLong COPY_SEQ = new AtomicLong();
+
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "edit-wallpaper");
         t.setDaemon(true);
@@ -47,53 +96,81 @@ public final class EditWallpaper implements ThingProvider {
     @Nullable private static PendingWallpaper sEngine;
     private static boolean sRecovered;
 
-    @NonNull private final Context mApp;
     @NonNull private final PendingWallpaper mEngine;
+    @NonNull private final Env mEnv;
     @NonNull private final Refresh mRefresh;
-    @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
     @NonNull private final WallpaperSteps mSteps = new WallpaperSteps();
-    /** The flags and Lock choice the last tried photo would be set with; read on the worker. */
-    private volatile int mFlags = WallpaperManager.FLAG_SYSTEM;
-    @Nullable private volatile String mRecordLock;
+    /** The visit's number: written on the main thread, read on the worker to drop a late request. */
+    private volatile int mVisit;
+    /** A journal is attached (main thread). */
+    private boolean mOpen;
+    @Nullable private EditJournal mJournal;
+    /** A photo's Undo is on the worker; another waits for it (main thread). */
+    private boolean mUndoing;
+    /** A preview's success is being reported to the picker (main thread). */
+    private boolean mReportingPreview;
+    @Nullable private Runnable mChanged;
+
+    private final PendingWallpaper.Listener mListener = new PendingWallpaper.Listener() {
+        @Override public void onStep(@NonNull PendingWallpaper.Step step) {
+            // The steps are recorded where the pick is made; undo and redo are the journal's.
+        }
+
+        @Override public void onDropped(@NonNull PendingWallpaper.Step step) {
+            int visit = mVisit;
+            mEnv.onMain(() -> {
+                if (visit == mVisit) mSteps.dropped();
+            });
+        }
+
+        @Override public void onAbandoned() {
+            int visit = mVisit;
+            mEnv.onMain(() -> {
+                if (visit == mVisit) mSteps.abandoned();
+                changed();
+            });
+        }
+    };
 
     public EditWallpaper(@NonNull Context context, @NonNull Refresh refresh) {
-        mApp = context.getApplicationContext();
-        mRefresh = refresh;
-        synchronized (EditWallpaper.class) {
-            if (sEngine == null) sEngine = new PendingWallpaper(new PendingWallpaperPort(mApp));
-            mEngine = sEngine;
-        }
-        mEngine.setListener(new PendingWallpaper.Listener() {
-            @Override public void onStep(@NonNull PendingWallpaper.Step step) {
-                // The steps are recorded where the pick is made; undo and redo are the journal's.
-            }
-
-            @Override public void onDropped(@NonNull PendingWallpaper.Step step) {
-                mMain.post(mSteps::dropped);
-            }
-
-            @Override public void onAbandoned() {
-                mMain.post(mSteps::abandoned);
-            }
-        });
+        this(processEngine(context.getApplicationContext()), new AndroidEnv(context.getApplicationContext()), refresh);
     }
 
-    /** Settles what a dead process left (see {@link PendingWallpaper#recoverAfterProcessDeath}); once per process. */
+    EditWallpaper(@NonNull PendingWallpaper engine, @NonNull Env env, @NonNull Refresh refresh) {
+        mEngine = engine;
+        mEnv = env;
+        mRefresh = refresh;
+        mSteps.setPhotoRevert(this::revertPhotos);
+    }
+
+    @NonNull
+    private static PendingWallpaper processEngine(@NonNull Context app) {
+        synchronized (EditWallpaper.class) {
+            if (sEngine == null) sEngine = new PendingWallpaper(new PendingWallpaperPort(app));
+            return sEngine;
+        }
+    }
+
+    /**
+     * Settles what a dead process left (see {@link PendingWallpaper#recoverAfterProcessDeath}) and
+     * its tried photos' copies; once per process.
+     */
     @MainThread
     public void recoverOnce() {
         synchronized (EditWallpaper.class) {
             if (sRecovered) return;
             sRecovered = true;
         }
-        WORKER.execute(() -> {
+        mEnv.onWorker(() -> {
             boolean settled;
             try {
-                settled = PendingWallpaper.recoverAfterProcessDeath(new PendingWallpaperPort(mApp));
+                settled = mEnv.recoverAfterProcessDeath();
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Settling the pending wallpaper failed", e);
                 return;
             }
-            if (settled) mMain.post(mRefresh::wallpaperChanged);
+            pruneCopies();
+            if (settled) mEnv.onMain(mRefresh::wallpaperChanged);
         });
     }
 
@@ -105,54 +182,156 @@ public final class EditWallpaper implements ThingProvider {
     @Override public void things(@NonNull List<Thing> out) {
     }
 
-    /** Joins edit mode's journal when it opens; null when it closes. */
-    @MainThread
-    @Override public void attach(@Nullable EditJournal journal) {
-        mSteps.attach(journal);
-        if (journal == null) mSteps.clear();
+    @Override public void listen(@Nullable Runnable changed) {
+        mChanged = changed;
     }
 
-    /** Edit mode is closing: Done sets the tried photo on the phone; any other way out puts the committed one back. */
+    /** Joins edit mode's journal when it opens (a visit begins); null when it closes. */
+    @MainThread
+    @Override public void attach(@Nullable EditJournal journal) {
+        if (journal == mJournal) return;
+        if (journal == null) {
+            endVisit();
+            return;
+        }
+        mJournal = journal;
+        mOpen = true;
+        mVisit++;
+        mUndoing = false;
+        mSteps.attach(journal);
+        // Not on the engine's monitor: a set running on the worker does not hold this up.
+        mEngine.setListener(mListener);
+    }
+
+    /** The activity is going: its visit ends here, and the engine lets go of it. */
+    @MainThread
+    public void release() {
+        endVisit();
+        mChanged = null;
+    }
+
+    private void endVisit() {
+        mVisit++;
+        mOpen = false;
+        mJournal = null;
+        mUndoing = false;
+        mSteps.attach(null);
+        mSteps.clear();
+        mEngine.clearListener(mListener);
+    }
+
+    /** Edit mode is closing: Done sets the tried photo; any other way out puts the committed one back. */
     @MainThread
     @Override public void leaving(boolean done) {
-        mSteps.clear();
-        WORKER.execute(() -> {
-            if (!mEngine.isPending()) return;
-            if (done) {
-                String error = mEngine.commit(mFlags, mRecordLock);
-                if (error != null) {
-                    Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + error);
-                    // The phone keeps its wallpaper; the screen goes back to it.
+        endVisit();
+        mEnv.onWorker(() -> {
+            boolean changed = false;
+            boolean committed = false;
+            if (mEngine.isPending()) {
+                changed = true;
+                File shown = mEngine.candidate();
+                if (done && shown != null) {
+                    String error = isAppOnly(shown) ? mEngine.commitAppOnly()
+                        : mEngine.commit(homeFlags(shown), null);
+                    if (error == null) {
+                        committed = true;
+                    } else {
+                        Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + error);
+                        // The phone keeps its wallpaper; the screen goes back to it.
+                        mEngine.discard();
+                    }
+                } else {
                     mEngine.discard();
                 }
-            } else {
-                mEngine.discard();
             }
-            mMain.post(mRefresh::wallpaperChanged);
+            pruneCopies();
+            if (!changed) return;
+            final boolean set = committed;
+            mEnv.onMain(() -> {
+                mRefresh.wallpaperChanged();
+                if (set) mEnv.photoChosen();
+            });
         });
     }
 
     /**
+     * The flags a Home photo is set with now: Home, and Lock only while the stored Lock still
+     * follows Home. A Lock photo chosen after the preview is kept.
+     */
+    @WorkerThread
+    private int homeFlags(@NonNull File picture) {
+        WallpaperSlotPlan.Inputs inputs;
+        try {
+            inputs = mEnv.inputs();
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Reading the Lock slot failed; setting Home alone", e);
+            return WallpaperManager.FLAG_SYSTEM;
+        }
+        WallpaperSlotPlan plan = WallpaperSlotPlan.forApply(WallpaperSlots.Slot.HOME,
+            WallpaperSlots.Choice.photo(picture), inputs);
+        return wmFlags(plan) | WallpaperManager.FLAG_SYSTEM;
+    }
+
+    /**
      * Tries {@code picture} on the live screen; one Undo step when it shows. {@code cb} hears
-     * whether it did, on the main thread.
+     * whether it did, on the main thread. Where it goes on Done is decided then; {@code flags}
+     * and {@code recordLock} are not used.
      */
     @MainThread
     public void show(@NonNull File picture, int flags, @Nullable String recordLock,
                      @Nullable WallpaperSlots.Callback cb) {
-        WORKER.execute(() -> {
-            String error = mEngine.show(picture, null);
-            if (error == null) {
-                mFlags = flags;
-                mRecordLock = recordLock;
+        show(picture, false, cb);
+    }
+
+    /**
+     * Tries {@code picture} on the live screen; on Done it is set on the phone, or for the
+     * launcher alone when {@code appOnly}. {@code cb} hears whether it showed, on the main thread.
+     */
+    @MainThread
+    public void show(@NonNull File picture, boolean appOnly, @Nullable WallpaperSlots.Callback cb) {
+        final int visit = mVisit;
+        if (!mOpen) {
+            report(cb, "closed");
+            return;
+        }
+        mEnv.onWorker(() -> {
+            String error;
+            if (visit != mVisit) {
+                // The visit ended before this reached the worker: nothing is tried.
+                error = "closed";
+            } else {
+                File copy = ownCopy(picture, appOnly);
+                error = copy == null ? "not_found" : mEngine.show(copy, null);
+                pruneCopies();
             }
-            mMain.post(() -> {
-                if (error == null) {
-                    mSteps.record(WallpaperSteps.Kind.PHOTO, this::undoPhoto);
+            final String result = error;
+            mEnv.onMain(() -> {
+                if (result == null) {
+                    if (visit == mVisit) recordPhotoStep();
                     mRefresh.wallpaperChanged();
                 }
-                if (cb != null) cb.onDone(error == null, error);
+                report(cb, result);
             });
         });
+    }
+
+    /**
+     * Whether a preview's success is being reported to the picker right now: its host then
+     * leaves a running scene alone (the scene ends when the photo is set, on Done).
+     */
+    @MainThread
+    public boolean reportingPreview() {
+        return mReportingPreview;
+    }
+
+    private void report(@Nullable WallpaperSlots.Callback cb, @Nullable String error) {
+        if (cb == null) return;
+        mReportingPreview = error == null;
+        try {
+            cb.onDone(error == null, error);
+        } finally {
+            mReportingPreview = false;
+        }
     }
 
     /** Records a step that is not a photo (a video, a shader): its way back is the caller's. */
@@ -161,29 +340,127 @@ public final class EditWallpaper implements ThingProvider {
         mSteps.record(WallpaperSteps.Kind.OTHER, back);
     }
 
-    /** The journal's Undo of a photo step: the engine walks back in order on the worker. */
-    private boolean undoPhoto() {
-        WORKER.execute(() -> {
-            if (mEngine.undo()) mMain.post(mRefresh::wallpaperChanged);
-        });
-        return true;
+    private void recordPhotoStep() {
+        final long[] token = new long[1];
+        token[0] = mSteps.record(WallpaperSteps.Kind.PHOTO, () -> undoPhoto(token[0]));
     }
 
     /**
-     * The picker's slots while edit mode is open: a photo for Home is tried on the live screen
-     * instead of set, and set on Done; everything else (Lock alone, records) goes through as before.
+     * The journal's Undo of a photo step: the engine walks back on the worker, and the step goes
+     * only once it did ({@link WallpaperSteps#undone}); until then, and when it fails, the entry
+     * stays. Always false here, as nothing was undone yet.
+     */
+    private boolean undoPhoto(long token) {
+        if (mUndoing) return false;
+        mUndoing = true;
+        final int visit = mVisit;
+        mEnv.onWorker(() -> {
+            boolean ok = mEngine.undo();
+            if (!ok) Logger.logError(LOG_TAG, "Undoing the tried photo failed");
+            mEnv.onMain(() -> {
+                if (ok) mRefresh.wallpaperChanged();
+                if (visit != mVisit) return;
+                mUndoing = false;
+                if (ok) mSteps.undone(token);
+                changed();
+            });
+        });
+        return false;
+    }
+
+    /**
+     * Revert's photo part: the committed picture goes back whatever steps are left. Should it not
+     * go back, a photo step is kept so Undo and Revert can try again.
+     */
+    private void revertPhotos() {
+        final int visit = mVisit;
+        mEnv.onWorker(() -> {
+            if (!mEngine.isPending()) {
+                pruneCopies();
+                return;
+            }
+            boolean ok = mEngine.discard();
+            if (!ok) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+            pruneCopies();
+            mEnv.onMain(() -> {
+                mRefresh.wallpaperChanged();
+                if (visit != mVisit) return;
+                if (!ok) recordPhotoStep();
+                changed();
+            });
+        });
+    }
+
+    private void changed() {
+        Runnable changed = mChanged;
+        if (changed != null) changed.run();
+    }
+
+    // ---------------------------------------------------------------- the tried photos' copies
+
+    /** A copy of {@code picture} (and its home view record) that this visit owns; null when it cannot be made. */
+    @WorkerThread
+    @Nullable
+    private File ownCopy(@NonNull File picture, boolean appOnly) {
+        if (!picture.isFile()) return null;
+        File dir = mEnv.candidateDir();
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+        File copy = new File(dir, (appOnly ? APP_ONLY : PHONE) + System.currentTimeMillis()
+            + "-" + COPY_SEQ.incrementAndGet() + ".png");
+        try {
+            RecentWallpapers.copy(picture, copy);
+        } catch (IOException | RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Copying the tried photo failed", e);
+            //noinspection ResultOfMethodCallIgnored
+            copy.delete();
+            return null;
+        }
+        WallCanvasRecord.carry(picture, copy);
+        return copy;
+    }
+
+    private static boolean isAppOnly(@NonNull File copy) {
+        return copy.getName().startsWith(APP_ONLY);
+    }
+
+    /** Deletes every copy the engine no longer holds as a candidate (with its home view record). */
+    @WorkerThread
+    private void pruneCopies() {
+        File[] files = mEnv.candidateDir().listFiles();
+        if (files == null) return;
+        Set<String> keep = new HashSet<>();
+        for (File f : mEngine.candidateFiles()) {
+            keep.add(f.getAbsolutePath());
+            keep.add(WallCanvasRecord.fileFor(f).getAbsolutePath());
+        }
+        for (File f : files) {
+            if (keep.contains(f.getAbsolutePath())) continue;
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+    }
+
+    // ---------------------------------------------------------------- the picker's slots
+
+    /**
+     * The picker's slots while edit mode is open: a photo for Home (also one for the launcher
+     * alone) is tried on the live screen instead of set, and set on Done; everything else (Lock
+     * alone, records) goes through as before.
      */
     @NonNull
     public WallpaperPickerPage.Slots slots(@NonNull Activity activity, @NonNull WallpaperPickerPage.Slots inner) {
-        return new PendingSlots(activity.getApplicationContext(), inner);
+        return slots(inner);
+    }
+
+    @NonNull
+    WallpaperPickerPage.Slots slots(@NonNull WallpaperPickerPage.Slots inner) {
+        return new PendingSlots(inner);
     }
 
     private final class PendingSlots implements WallpaperPickerPage.Slots {
-        @NonNull private final Context mApp;
         @NonNull private final WallpaperPickerPage.Slots mInner;
 
-        PendingSlots(@NonNull Context app, @NonNull WallpaperPickerPage.Slots inner) {
-            mApp = app;
+        PendingSlots(@NonNull WallpaperPickerPage.Slots inner) {
             mInner = inner;
         }
 
@@ -193,21 +470,26 @@ public final class EditWallpaper implements ThingProvider {
 
         @Override public void apply(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice,
                                     @Nullable WallpaperSlots.Callback cb) {
-            WORKER.execute(() -> {
+            final int visit = mVisit;
+            mEnv.onWorker(() -> {
                 WallpaperSlotPlan plan;
                 try {
-                    plan = WallpaperSlotPlan.forApply(slot, choice,
-                        WallpaperSlots.inputsFor(WallpaperSlots.read(mApp)));
+                    plan = WallpaperSlotPlan.forApply(slot, choice, mEnv.inputs());
                 } catch (RuntimeException e) {
                     Logger.logStackTraceWithMessage(LOG_TAG, "Planning the wallpaper failed", e);
                     plan = null;
                 }
                 final WallpaperSlotPlan p = plan;
-                mMain.post(() -> {
+                mEnv.onMain(() -> {
+                    // Edit mode closed or was rebuilt while this was planned: nothing happens.
+                    if (visit != mVisit || !mOpen) {
+                        report(cb, "closed");
+                        return;
+                    }
                     int flags = p == null ? 0 : wmFlags(p);
                     if (p != null && p.kind == WallpaperSlotPlan.Kind.SET_PHOTO && p.photo != null
                             && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
-                        show(p.photo, flags, p.recordLock, cb);
+                        show(p.photo, false, cb);
                     } else {
                         mInner.apply(slot, choice, cb);
                     }
@@ -235,9 +517,15 @@ public final class EditWallpaper implements ThingProvider {
             mInner.setAlsoSetPhone(on);
         }
 
+        /** A photo for the launcher alone is tried too, and set for the launcher alone on Done. */
         @Override public void applyAppOnly(@NonNull WallpaperSlots.Choice choice,
                                            @Nullable WallpaperSlots.Callback cb) {
-            mInner.applyAppOnly(choice, cb);
+            File photo = choice.photoFile;
+            if (choice.photo && photo != null) {
+                show(photo, true, cb);
+            } else {
+                mInner.applyAppOnly(choice, cb);
+            }
         }
     }
 
@@ -245,5 +533,39 @@ public final class EditWallpaper implements ThingProvider {
         int flags = (plan.flags & WallpaperSlotPlan.FLAG_SYSTEM) != 0 ? WallpaperManager.FLAG_SYSTEM : 0;
         if ((plan.flags & WallpaperSlotPlan.FLAG_LOCK) != 0) flags |= WallpaperManager.FLAG_LOCK;
         return flags;
+    }
+
+    /** The app's {@link Env}: the one worker, the main looper, the launcher's files and slots. */
+    private static final class AndroidEnv implements Env {
+        @NonNull private final Context mApp;
+        @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
+
+        AndroidEnv(@NonNull Context app) {
+            mApp = app;
+        }
+
+        @Override public void onWorker(@NonNull Runnable task) {
+            WORKER.execute(task);
+        }
+
+        @Override public void onMain(@NonNull Runnable task) {
+            mMain.post(task);
+        }
+
+        @NonNull @Override public File candidateDir() {
+            return new File(WallpaperPictureReader.managedWallpaperExactFile(mApp).getParentFile(), "candidates");
+        }
+
+        @NonNull @Override public WallpaperSlotPlan.Inputs inputs() {
+            return WallpaperSlots.inputsFor(WallpaperSlots.read(mApp));
+        }
+
+        @Override public void photoChosen() {
+            LiveWallpaperApplier.photoChosen(mApp);
+        }
+
+        @Override public boolean recoverAfterProcessDeath() {
+            return PendingWallpaper.recoverAfterProcessDeath(new PendingWallpaperPort(mApp));
+        }
     }
 }

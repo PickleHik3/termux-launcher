@@ -12950,6 +12950,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTerlHintCard != null) mTerlHintCard.reset();
         }
         if (mSavedWorkspaces != null) mSavedWorkspaces.release();
+        // Edit mode's wallpaper lets go of the process engine (its listener holds this activity).
+        if (mEditWallpaper != null) mEditWallpaper.release();
         if (mControlBar != null) mControlBar.releaseReadings();
         // Terl's glass lets go of its entries, pictures and frames with the window.
         if (mTerlGlassWear != null) mTerlGlassWear.releaseAll();
@@ -28489,7 +28491,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The applier's changed listener has already told the live host; the glass
                 // still has to pick up the new still as its managed picture.
                 // A photo chosen here ends a live scene (it would keep drawing over the photo).
-                if (com.termux.app.chrome.wallpaper.LiveSceneLogic.photoEndsScene(slot))
+                // A photo only tried under edit mode ends the scene when it is set, on Done.
+                if (com.termux.app.chrome.wallpaper.LiveSceneLogic.photoEndsScene(slot)
+                        && (mEditWallpaper == null || !mEditWallpaper.reportingPreview()))
                     com.termux.app.chrome.wallpaper.LiveWallpaperApplier.photoChosen(TermuxActivity.this);
                 if (slot != com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME) return;
                 applyHomeWallpaperInPlace(choice.photo);

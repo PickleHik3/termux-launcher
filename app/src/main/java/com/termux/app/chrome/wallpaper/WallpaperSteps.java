@@ -10,7 +10,10 @@ import com.termux.app.journal.StepStack;
  * The wallpaper's steps in edit mode's one Undo journal ({@link EditJournal#DOMAIN_WALLPAPER}): a
  * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
  * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
- * which the caller runs off the main thread. Revert takes every step back, newest first.
+ * which the caller runs off the main thread: its Back declines at once and the step goes when the
+ * worker confirms ({@link #undone}). Revert takes every step back, newest first; with a photo
+ * revert set ({@link #setPhotoRevert}) the photos go back through it, once, even when their steps
+ * have left the bounded journal.
  *
  * <p>Main thread only. The engine's own events ({@link #abandoned}, {@link #dropped}) arrive here
  * after the caller posts them over. Steps do not outlive a rebuild of the window: a pending photo
@@ -40,6 +43,8 @@ public final class WallpaperSteps {
     /** The photo steps' tokens, oldest first. */
     private final java.util.List<Long> mPhotoTokens = new java.util.ArrayList<>();
     @Nullable private EditJournal mJournal;
+    /** Puts the committed picture back whatever photo steps are left; run by every Revert. */
+    @Nullable private Runnable mRevertPhotos;
 
     private final EditJournal.Domain mDomain = new EditJournal.Domain() {
         @NonNull @Override public String id() {
@@ -59,16 +64,21 @@ public final class WallpaperSteps {
         }
 
         @Override public boolean revertAll() {
+            Runnable photos = mRevertPhotos;
             boolean all = true;
             while (!mSteps.isEmpty()) {
                 Step step = mSteps.peekLast();
-                if (step == null || !step.back.undo()) {
+                // With a photo revert the photo steps go without their own way back: it puts the
+                // committed picture back whatever steps are left.
+                boolean skip = step != null && step.kind == Kind.PHOTO && photos != null;
+                if (step == null || (!skip && !step.back.undo())) {
                     all = false;
                     break;
                 }
                 mPhotoTokens.remove((Long) mSteps.lastToken());
                 mSteps.removeLast();
             }
+            if (photos != null) photos.run();
             return all;
         }
 
@@ -87,6 +97,23 @@ public final class WallpaperSteps {
         if (mJournal != null && mJournal != journal) mJournal.unregister(mDomain);
         mJournal = journal;
         if (journal != null) journal.register(mDomain);
+    }
+
+    /**
+     * What Revert runs for the photos, once, in place of their steps' own ways back: the steps of
+     * a photo may have left the bounded journal while its picture is still on screen.
+     */
+    public void setPhotoRevert(@Nullable Runnable revert) {
+        mRevertPhotos = revert;
+    }
+
+    /**
+     * The step {@code token}'s undo was confirmed after its {@link Back} declined to wait for it:
+     * the step goes, and the journal drops its entry as dead.
+     */
+    public void undone(long token) {
+        mSteps.forget(token);
+        mPhotoTokens.remove((Long) token);
     }
 
     /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
