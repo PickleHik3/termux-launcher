@@ -67,7 +67,9 @@ public final class ThingTouchView extends View {
                 if (!mSpent && event.getPointerId(event.getActionIndex()) == mActiveId) {
                     removeCallbacks(mHold);
                     mSpent = true;
-                    mDispatch.up();
+                    int lifted = event.getActionIndex();
+                    mDispatch.up(event.getX(lifted) + event.getRawX() - event.getX(),
+                        event.getY(lifted) + event.getRawY() - event.getY());
                 }
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -82,7 +84,7 @@ public final class ThingTouchView extends View {
             }
             case MotionEvent.ACTION_UP:
                 removeCallbacks(mHold);
-                if (!mSpent) mDispatch.up();
+                if (!mSpent) mDispatch.up(event.getRawX(), event.getRawY());
                 mSpent = true;
                 return true;
             case MotionEvent.ACTION_CANCEL:

@@ -256,8 +256,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The EDITOR layer's own host, or null: never the window root or the content frame. */
     @Nullable
     static ViewGroup editorLayer(@NonNull android.app.Activity activity) {
-        View host = activity.findViewById(WindowLayer.EDITOR.hostId());
-        return host instanceof ViewGroup ? (ViewGroup) host : null;
+        return com.termux.app.window.WindowLayers.ownHost(activity, WindowLayer.EDITOR);
     }
 
     /**
@@ -470,7 +469,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (Math.abs(x - downX) <= Math.abs(y - downY)) return false;
         DockEdit.Spot spot = spotOf(thing.id);
         DockEditorStage.Row row = spot == null ? null : geometry().row(spot.row);
-        if (row == null || row.pageCount < 2) return false;
+        // Every turning row turns with the others, a shorter one too (empty on the pages it lacks).
+        if (row == null || !turns(controller, spot.row)) return false;
         mSwiping = true;
         mSwipeDownX = downX;
         mSwipeX = x;
@@ -481,6 +481,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void swipe(float x, float y) {
         if (mSwiping) mSwipeX = x;
+    }
+
+    /** Whether row {@code row} of the layout edited turns with the Dock's pages (not on every page). */
+    private static boolean turns(@NonNull DockEditorController controller, int row) {
+        List<com.termux.app.controlbar.dock.DockRow> rows = controller.layouts().of(controller.kind()).rows();
+        return row >= 0 && row < rows.size() && com.termux.app.controlbar.DockPages.turns(rows.get(row));
     }
 
     /** The swipe let go: the page it settles on, by the app deck's thresholds as the Dock's own swipe. */
@@ -768,6 +774,70 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     // ------------------------------------------------------------------------------ Add
 
+    /** The Add sheet's entry being carried over the Dock now, or null. */
+    @Nullable private AddItem mCarried;
+
+    /**
+     * A Dock entry held in the Add sheet is over ({@code rawX}, {@code rawY}): the overlay shows the
+     * cells it would take there (plainly outlined where the Dock refuses it). A button or a block
+     * only; an entry that opens a form is placed by a tap.
+     */
+    @Override
+    public boolean carryOver(@NonNull AddItem item, float rawX, float rawY) {
+        DockEditorController controller = mController;
+        DockEditorOverlay overlay = mOverlay;
+        if (controller == null || overlay == null || !controller.isOpen() || controller.railed()) return false;
+        if (mCarried != item) {
+            carryLeft(item);
+            DockButton button = buttonOf(item);
+            DockBlock block = button == null ? blockOf(item) : null;
+            if (!controller.beginCarry(button, block)) return false;
+            mCarried = item;
+        }
+        origin();
+        float x = rawX - mAt[0];
+        float y = rawY - mAt[1];
+        DockEditorController.Placement place = controller.holdAt(x, y);
+        if (place == null) {
+            overlay.clearHold();
+            return false;
+        }
+        overlay.setHold(item.label, x, y, place);
+        return true;
+    }
+
+    /** Let go over the Dock: added where the overlay showed, as one step, and selected. */
+    @Nullable
+    @Override
+    public String dropAt(@NonNull AddItem item, float rawX, float rawY) {
+        DockEditorController controller = mController;
+        if (controller == null || mCarried != item || !controller.holding()) {
+            carryLeft(item);
+            return null;
+        }
+        origin();
+        boolean placed;
+        mDropping = true;
+        try {
+            placed = controller.holdRelease(rawX - mAt[0], rawY - mAt[1]);
+        } finally {
+            mDropping = false;
+        }
+        mCarried = null;
+        if (mOverlay != null) mOverlay.clearHold();
+        DockEdit.Spot spot = placed ? controller.selection().single() : null;
+        return spot == null ? null : itemId(spot);
+    }
+
+    @Override
+    public void carryLeft(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        if (mCarried == null) return;
+        mCarried = null;
+        if (controller != null) controller.holdCancel();
+        if (mOverlay != null) mOverlay.clearHold();
+    }
+
     @Override
     public boolean canPlace(@NonNull AddItem item, @Nullable String replacing) {
         DockEditorController controller = mController;
@@ -832,6 +902,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Nullable
     DockEditorController controller() {
         return mController;
+    }
+
+    /** The Tap / Swipe-up picking sheet, for a test. */
+    @VisibleForTesting
+    @Nullable
+    DockEditorSheet sheet() {
+        return mSheet;
     }
 
     /** The overlay, for a test. */

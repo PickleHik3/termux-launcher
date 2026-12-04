@@ -36,6 +36,16 @@ public final class WindowLayers {
         return host(activity::findViewById, layer);
     }
 
+    /**
+     * {@code layer}'s own host, or null when the window has none: never the window root or the
+     * content frame, for a view that must not stand in any other layer (the Dock editor's overlay
+     * under edit mode's views) and is better not shown at all.
+     */
+    @Nullable
+    public static ViewGroup ownHost(@NonNull Activity activity, @NonNull WindowLayer layer) {
+        return group(activity.findViewById(layer.hostId()));
+    }
+
     /** The window root: what the content view holds, the frame every layer is measured in. */
     @Nullable
     public static ViewGroup windowRoot(@NonNull IntFunction<View> finder) {

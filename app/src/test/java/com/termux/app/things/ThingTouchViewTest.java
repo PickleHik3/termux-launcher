@@ -91,6 +91,44 @@ public class ThingTouchViewTest {
         assertEquals("[begin 100,100, move 150,120, move 160,130, move 170,140, end]", said.toString());
     }
 
+    /** A Dock swipe turns its page when the finger is let go past 100 px of travel. */
+    @Test public void dockSwipeSettlesAtReleasePosition() {
+        selection.clear();
+        float[] swipeX = {Float.NaN};
+        float[] downX = {Float.NaN};
+        view = new ThingTouchView(ApplicationProvider.getApplicationContext(), new TouchDispatch.Target() {
+            @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
+                return registry.hitTest(x, y, selection);
+            }
+            @Override public boolean isSelected(@NonNull String id) { return selection.contains(id); }
+            @Override public boolean hasSelection() { return !selection.isEmpty(); }
+            @Override public void select(@NonNull ThingRegistry.Hit hit) { said.add("select"); }
+            @Override public void add(@NonNull ThingRegistry.Hit hit) { said.add("add"); }
+            @Override public boolean beginMove(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
+            @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) { }
+            @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
+            @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
+            @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
+            @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
+            @Override public void pinchIn() { }
+            @Override public boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float fromX, float fromY,
+                                                float x, float y) {
+                downX[0] = fromX;
+                swipeX[0] = x;
+                return true;
+            }
+            @Override public void swipe(@NonNull ThingRegistry.Hit hit, float x, float y) { swipeX[0] = x; }
+            @Override public void endSwipe(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+                said.add(!canceled && downX[0] - swipeX[0] > 100 ? "turned" : "stayed");
+            }
+        });
+        send(MotionEvent.ACTION_DOWN, new float[][] {{300, 100}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_MOVE, new float[][] {{260, 100}}, new int[] {0}, 0);
+        // The last move falls short; the finger lifts past the threshold.
+        send(MotionEvent.ACTION_UP, new float[][] {{150, 100}}, new int[] {0}, 0);
+        assertEquals("[turned]", said.toString());
+    }
+
     @Test public void theDraggingFingerLiftingEndsTheMoveAndTheOtherFingerDoesNotTakeOver() {
         send(MotionEvent.ACTION_DOWN, new float[][] {{100, 100}}, new int[] {0}, 0);
         send(MotionEvent.ACTION_POINTER_DOWN, new float[][] {{100, 100}, {300, 300}}, new int[] {0, 1}, 1);

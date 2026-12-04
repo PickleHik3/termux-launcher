@@ -711,6 +711,18 @@ public final class DockEditorController {
         return true;
     }
 
+    /**
+     * The one Add sheet's hold: a Dock entry carried out of it over the Dock, followed through
+     * {@link #holdAt} as a chip of the Dock's own sheet is (that sheet is not up for it).
+     */
+    public boolean beginCarry(@Nullable DockButton button, @Nullable DockBlock block) {
+        if (!isOpen() || mPick != null || (button == null) == (block == null)) return false;
+        mHeldButton = button;
+        mHeldBlock = block;
+        mHeldPlace = null;
+        return true;
+    }
+
     public boolean holding() {
         return mHeldButton != null || mHeldBlock != null;
     }
