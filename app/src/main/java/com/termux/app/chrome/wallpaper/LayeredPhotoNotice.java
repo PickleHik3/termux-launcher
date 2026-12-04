@@ -56,7 +56,8 @@ public final class LayeredPhotoNotice {
     @NonNull
     static android.content.Intent intentFor(@NonNull Context app, @NonNull String id) {
         if (!sEditModeIds.contains(id)) return LayeredPhotoActivity.openIntent(app, id);
-        return new android.content.Intent(app, com.termux.app.TermuxActivity.class)
+        // By name: the launcher's activity is not imported here, and the class keeps its name in every edition.
+        return new android.content.Intent().setClassName(app, "com.termux.app.TermuxActivity")
             .putExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD, com.termux.app.things.ThingIds.DEPTH)
             .putExtra(DepthEffects.EXTRA_MAKE, id)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK

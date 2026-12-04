@@ -8,7 +8,6 @@ import android.content.Intent;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.TermuxActivity;
 import com.termux.app.editmode.EditModeDoor;
 import com.termux.app.things.ThingIds;
 
@@ -24,7 +23,7 @@ public class LayeredPhotoNoticeTest {
         Context app = ApplicationProvider.getApplicationContext();
         LayeredPhotoNotice.editModeMake("edit-made");
         Intent intent = LayeredPhotoNotice.intentFor(app, "edit-made");
-        assertEquals(TermuxActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals("com.termux.app.TermuxActivity", intent.getComponent().getClassName());
         assertEquals(ThingIds.DEPTH, intent.getStringExtra(EditModeDoor.EXTRA_CARD));
         // It carries the make, so edit mode comes back with it finished, not made again.
         assertEquals("edit-made", intent.getStringExtra(DepthEffects.EXTRA_MAKE));
