@@ -1092,13 +1092,38 @@ public final class WallpaperLiveHost {
             toast(R.string.wallpaper_picker_apply_failed);
             return;
         }
+        final WallpaperMotion before = ShaderStore.readMotion(prefs);
+        final int beforeRate = ShaderStore.readVideoRate(prefs);
         ShaderStore.apply(mContext.getApplicationContext(), prefs, motion);
         mPhotoStale = true;
+        if (mSteps != null && !before.format().equals(motion.format())) {
+            mSteps.accept(() -> undoPreview(before, beforeRate));
+        }
         if (mEditor != null) mEditor.setBackToPhotoVisible(true);
         if (mVideo != null) mVideo.setBackToPhotoVisible(true);
         // A previewed shader goes back to the list, where "In use" shows it.
         if (mPage == Page.EDITOR) showList();
         else if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+    }
+
+    /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
+    @Nullable private java.util.function.Consumer<WallpaperSteps.Back> mSteps;
+
+    /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
+    public void setStepRecorder(@Nullable java.util.function.Consumer<WallpaperSteps.Back> recorder) {
+        mSteps = recorder;
+    }
+
+    /** The journal's Undo of a previewed choice: {@code before} is the scene again, as it was. */
+    private boolean undoPreview(@NonNull WallpaperMotion before, int beforeRate) {
+        if (mReleased) return true;
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return false;
+        ShaderStore.apply(mContext.getApplicationContext(), prefs, before);
+        ShaderStore.writeVideoRate(prefs, beforeRate);
+        mPhotoStale = true;
+        if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+        return true;
     }
 
     /** Starts {@code motion} and puts its still on Home and Lock where that applies; it becomes the opened-with state. */

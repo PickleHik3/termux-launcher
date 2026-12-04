@@ -80,6 +80,7 @@
     <string name="edit_mode_percent">%1$d%%</string>
     <string name="edit_mode_card_wallpaper">Wallpaper &amp; colours</string>
     <string name="edit_mode_wallpaper_chip">Wallpaper</string>
+    <string name="edit_mode_wallpaper_crop">Frame the picture</string>
     <string name="edit_mode_picture">Picture</string>
     <string name="edit_mode_picture_change">Change</string>
     <string name="edit_mode_picture_note">A new picture can\'t be undone.</string>
