@@ -101,6 +101,7 @@ public final class SavedWorkspace {
         if (json == null || workspace == null) return null;
         // What the Workspace was saved as before is the stack's mark, not part of this save.
         json.remove("savedId");
+        json.remove("uid");
         TilingWorkspace preview = previewOf(json);
         if (preview == null) return null;
         Map<Long, String> keys = new HashMap<>();

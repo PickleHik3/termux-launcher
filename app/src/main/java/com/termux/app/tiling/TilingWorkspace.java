@@ -24,6 +24,31 @@ public final class TilingWorkspace {
     @Nullable String savedId;
     @Nullable TilingWindow focused;
     int number;
+    /** Who it is across renumbering and copies of the stack; never 0. See {@link #uid()}. */
+    long uid = nextUid();
+
+    private static final java.util.concurrent.atomic.AtomicLong sNextUid = new java.util.concurrent.atomic.AtomicLong(1);
+
+    static long nextUid() {
+        return sNextUid.getAndIncrement();
+    }
+
+    /** A uid read back from a saved form is never handed out again. */
+    static void noteUid(long seen) {
+        long next;
+        while (seen >= (next = sNextUid.get()) && !sNextUid.compareAndSet(next, seen + 1)) {
+            // another thread moved it: look again
+        }
+    }
+
+    /**
+     * Who this Workspace is: unlike its number it does not change as Workspaces above it come, go
+     * or move, nor with the windows it holds; it survives a copy of the stack ({@link
+     * TilingStack#toJson}) and a restart. A Workspace loaded from a saved one is a new one.
+     */
+    public long uid() {
+        return uid;
+    }
 
     /** Its number, from 1, counted down from the top of the stack. */
     public int number() {

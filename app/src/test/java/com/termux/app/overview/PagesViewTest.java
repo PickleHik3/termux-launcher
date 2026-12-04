@@ -7,9 +7,13 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 
@@ -22,6 +26,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
@@ -41,7 +46,7 @@ public class PagesViewTest {
     private final PagesView.Listener mListener = new PagesView.Listener() {
         @Override public void onGo(@NonNull PagesModel.Item item) { mAsked.add("go " + item.index); }
         @Override public void onHold(@NonNull PagesModel.Item item, @NonNull View card) { mAsked.add("hold " + item.index); }
-        @Override public void onMove(@NonNull PagesModel.Item item, int to) { mAsked.add("move " + item.index); }
+        @Override public void onMove(@NonNull PagesModel.Item item, int to) { mAsked.add("move " + item.index + " " + to); }
         @Override public void onAdd(boolean home) { mAsked.add("add " + home); }
         @Override public void onDismiss() { mAsked.add("dismiss"); }
     };
@@ -154,5 +159,49 @@ public class PagesViewTest {
         assertTrue(card.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null));
         assertTrue(mAsked.contains("go 1"));
         assertTrue(mAsked.contains("hold 1"));
+    }
+
+    private static MotionEvent touch(int action, long down, float x, float y) {
+        return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+    }
+
+    @Test public void dragToOffscreenWrappedRow() {
+        // More Home pages than the window shows: the rows wrap and the sheet scrolls.
+        PagesView view = new PagesView(mActivity, new EditSurfaceLook.Dresser(null), mListener);
+        view.apply(model(60, 0), true, StackAxis.BELOW);
+        mActivity.addContentView(view, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        forceLayout(view);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        ScrollView scroller = (ScrollView) view.getChildAt(0);
+        assertTrue("the sheet is taller than the window", scroller.getChildAt(0).getHeight() > HEIGHT);
+        List<View> cards = new ArrayList<>();
+        collect(view, cards, new ArrayList<>(), "-", "-");
+        View card = cards.get(0);
+        int[] at = new int[2];
+        card.getLocationOnScreen(at);
+        float x = at[0] + card.getWidth() / 2f;
+        float y = at[1] + card.getHeight() / 2f;
+        assertEquals(0, scroller.getScrollY());
+
+        long down = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, down, x, y));
+        // Past the slop, then to the bottom edge, where the sheet scrolls under the card.
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, down, x, y + 40));
+        float edge = HEIGHT - 4f;
+        for (int i = 0; i < 80; i++) {
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(16));
+            card.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, down, x, edge));
+        }
+        assertTrue("dragging at the bottom edge scrolled the sheet: " + scroller.getScrollY(),
+            scroller.getScrollY() > 0);
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, down, x, edge));
+
+        String moved = null;
+        for (String asked : mAsked) if (asked.startsWith("move ")) moved = asked;
+        assertTrue("the drop chose a slot that was offscreen: " + moved, moved != null
+            && Integer.parseInt(moved.split(" ")[2]) >= 24);
     }
 }

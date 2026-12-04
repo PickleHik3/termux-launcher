@@ -57,10 +57,16 @@ final class PagesView extends FrameLayout {
     private static final int SHEET_RADIUS_DP = 28;
     private static final int CARD_RADIUS_DP = 14;
     private static final int LIFT_DP = 8;
+    /** A dragged card within this far of the scroller's top or bottom edge scrolls it. */
+    private static final int EDGE_DP = 56;
+    /** The fastest the sheet scrolls under a dragged card at the very edge, in dp per second. */
+    private static final int EDGE_SPEED_DP_PER_S = 600;
+    private static final long EDGE_TICK_MS = 16L;
 
     @NonNull private final Listener mListener;
     @NonNull private final EditSurfaceLook.Dresser mDresser;
     @NonNull private final LinearLayout mSheet;
+    @NonNull private final ScrollView mScroller;
     private final float mDensity;
     private final int mSlop;
     @NonNull private final int[] mAt = new int[2];
@@ -82,6 +88,7 @@ final class PagesView extends FrameLayout {
         setBackgroundColor(EditSurfaceLook.scrim(context));
         // The scroller fills the view; the space around the sheet inside it is the scrim's tap.
         ScrollView scroller = new ScrollView(context);
+        mScroller = scroller;
         scroller.setFillViewport(true);
         scroller.setVerticalScrollBarEnabled(false);
         FrameLayout space = new FrameLayout(context);
@@ -307,8 +314,17 @@ final class PagesView extends FrameLayout {
         private int mRow;
         private int mFrom;
         private int mTarget = -1;
+        private float mLastX;
+        private float mLastY;
+        private int mScrollAtDown;
+        private long mLastEdgeMs;
+        private boolean mEdgePosted;
         @Nullable private View mCard;
         private final Runnable mHold = this::onHold;
+        private final Runnable mEdge = () -> {
+            mEdgePosted = false;
+            if (mDragging) edgeScroll();
+        };
 
         CardTouch(@NonNull PagesModel.Item item, boolean movable) {
             mItem = item;
@@ -330,6 +346,7 @@ final class PagesView extends FrameLayout {
                     mCard = v;
                     mDownX = event.getRawX();
                     mDownY = event.getRawY();
+                    mScrollAtDown = mScroller.getScrollY();
                     mDragging = false;
                     mHeld = false;
                     mTarget = -1;
@@ -357,17 +374,10 @@ final class PagesView extends FrameLayout {
                         v.setScaleY(1.06f);
                         Haptics.tick(v, HapticFeedbackConstants.CLOCK_TICK);
                     }
-                    v.setTranslationX(dx);
-                    // A wrapped row lets the card follow the finger to another line.
-                    boolean wrapped = v.getParent() instanceof WrapRow && ((WrapRow) v.getParent()).lines() > 1;
-                    v.setTranslationY(wrapped ? dy : Math.max(-dp(LIFT_DP), Math.min(dp(LIFT_DP), dy)));
-                    int count = fillCentres(mRow);
-                    int target = PagesModel.slotAt(mCentres, mMiddles, count, event.getRawX(),
-                        wrapped ? event.getRawY() : Float.NaN);
-                    if (target != mTarget) {
-                        mTarget = target;
-                        ringTarget(mRow, mFrom, target);
-                    }
+                    mLastX = event.getRawX();
+                    mLastY = event.getRawY();
+                    applyDrag();
+                    edgeScroll();
                     return true;
                 }
                 case MotionEvent.ACTION_UP: {
@@ -391,12 +401,68 @@ final class PagesView extends FrameLayout {
             }
         }
 
+        /**
+         * The card follows the finger, and the slot under it is ringed. A wrapped row lets it follow to
+         * another line, and the sheet's scroll since the touch began is added so the card stays under
+         * the finger while the cards move beneath it.
+         */
+        private void applyDrag() {
+            View v = mCard;
+            if (v == null) return;
+            v.setTranslationX(mLastX - mDownX);
+            boolean wrapped = v.getParent() instanceof WrapRow && ((WrapRow) v.getParent()).lines() > 1;
+            float dy = mLastY - mDownY;
+            v.setTranslationY(wrapped ? dy + (mScroller.getScrollY() - mScrollAtDown)
+                : Math.max(-dp(LIFT_DP), Math.min(dp(LIFT_DP), dy)));
+            int count = fillCentres(mRow);
+            int target = PagesModel.slotAt(mCentres, mMiddles, count, mLastX, wrapped ? mLastY : Float.NaN);
+            if (target != mTarget) {
+                mTarget = target;
+                ringTarget(mRow, mFrom, target);
+            }
+        }
+
+        /**
+         * A card held near the scroller's top or bottom edge scrolls the sheet that way, faster the
+         * nearer the edge, so a slot beyond the visible lines can be reached; it goes on while the
+         * finger rests there (one timer tick at a time, only during such a drag).
+         */
+        private void edgeScroll() {
+            View v = mCard;
+            if (v == null || !(v.getParent() instanceof WrapRow) || ((WrapRow) v.getParent()).lines() < 2) return;
+            mScroller.getLocationOnScreen(mAt);
+            float band = dp(EDGE_DP);
+            float top = mAt[1];
+            float bottom = mAt[1] + mScroller.getHeight();
+            float depth = mLastY < top + band ? (top + band - mLastY) / band
+                : mLastY > bottom - band ? -(mLastY - (bottom - band)) / band : 0f;
+            if (depth == 0f) {
+                mLastEdgeMs = 0L;
+                return;
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            long elapsed = mLastEdgeMs == 0L ? 16L : Math.max(1L, Math.min(48L, now - mLastEdgeMs));
+            mLastEdgeMs = now;
+            float speed = Math.min(1f, Math.abs(depth)) * dp(EDGE_SPEED_DP_PER_S) * elapsed / 1000f;
+            int step = Math.max(1, Math.round(speed)) * (depth > 0f ? -1 : 1);
+            int before = mScroller.getScrollY();
+            mScroller.scrollBy(0, step);
+            if (mScroller.getScrollY() != before) applyDrag();
+            if (!mEdgePosted) {
+                mEdgePosted = true;
+                v.postDelayed(mEdge, EDGE_TICK_MS);
+            }
+        }
+
         /** A Home page's index counts from 0, a Workspace's number from 1. */
         private int slotIndex(int slot) {
             return mItem.home ? slot : slot + 1;
         }
 
         private void reset(@NonNull View v) {
+            v.removeCallbacks(mEdge);
+            mEdgePosted = false;
+            mLastEdgeMs = 0L;
             v.setTranslationX(0f);
             v.setTranslationY(0f);
             v.setScaleX(1f);

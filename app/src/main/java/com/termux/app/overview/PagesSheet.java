@@ -12,7 +12,10 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.AddItem;
+import com.termux.app.things.AddTarget;
 import com.termux.app.things.Thing;
+import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.StackAxis;
@@ -173,18 +176,50 @@ public final class PagesSheet {
         }
 
         @Override public void onAdd(boolean home) {
-            if (home) {
-                int at = mHost.addHomePage(mHost.stack().homePageCount());
-                if (at >= 0) mJournal.addedHomePage(at);
-            } else {
-                int number = mHost.addWorkspace();
-                if (number > 0) mJournal.addedWorkspace(number);
-            }
-            rebuild();
+            addPage(home);
         }
 
         @Override public void onDismiss() {
             close();
+        }
+    };
+
+    /** Adds a Home page or a Workspace as one step of the pages' history; false when none was added. */
+    private boolean addPage(boolean home) {
+        boolean added;
+        if (home) {
+            int at = mHost.addHomePage(mHost.stack().homePageCount());
+            added = at >= 0;
+            if (added) mJournal.addedHomePage(at);
+        } else {
+            int number = mHost.addWorkspace();
+            added = number > 0;
+            if (added) mJournal.addedWorkspace(number);
+        }
+        rebuild();
+        return added;
+    }
+
+    /**
+     * The Add sheet's pages: a Home page or a Workspace through the same path and journal step as the
+     * view's +, whether or not the view is up. Registered with the sheet once.
+     */
+    @NonNull
+    public AddTarget addTarget() {
+        return mAddTarget;
+    }
+
+    @NonNull private final AddTarget mAddTarget = new AddTarget() {
+        @Override public boolean canPlace(@NonNull AddItem item, @Nullable String replacing) {
+            if (replacing != null || !AddItem.KIND_PAGE.equals(item.kind)) return false;
+            if (ThingIds.HOME.equals(item.key)) return mHost.homePagesShown();
+            return ThingIds.WORKSPACE.equals(item.key);
+        }
+
+        @Nullable @Override public String place(@NonNull AddItem item, @Nullable String replacing) {
+            if (!canPlace(item, replacing)) return null;
+            boolean home = ThingIds.HOME.equals(item.key);
+            return addPage(home) ? (home ? ThingIds.HOME : ThingIds.WORKSPACE) : null;
         }
     };
 
@@ -236,22 +271,29 @@ public final class PagesSheet {
      * Workspace (its shells end) and a page with a widget (its id goes back to Android) cannot.
      */
     private void remove(@NonNull PagesModel.Item item, @NonNull String label) {
-        Removal removal = removalOf(item);
+        Removal removal = removalOf(item, label);
         if (removal == null) return;
         if (item.home && mHost.homePageContents(item.index) <= 0) {
             removal.confirm();
             return;
         }
+        ask(removal);
+    }
+
+    /** Asks whether {@code removal} may go on; the answer reaches the page the question named. */
+    private void ask(@NonNull Removal removal) {
         if (mActivity.isFinishing()) return;
-        int message = !item.home ? R.string.pages_view_close_workspace_message
+        int message = !removal.home() ? R.string.pages_view_close_workspace_message
             : removal.kept != null ? R.string.pages_view_remove_page_undoable
             : R.string.pages_view_remove_page_final;
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
-            .setTitle(mActivity.getString(item.home ? R.string.overview_stack_remove_page
-                : R.string.pages_view_close_workspace, label))
+            .setTitle(mActivity.getString(removal.home() ? R.string.overview_stack_remove_page
+                : R.string.pages_view_close_workspace, removal.label))
             .setMessage(message)
             .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
-                if (mView != null) removal.confirm();
+                if (mView == null) return;
+                // What it holds changed while the question stood: it is asked again with the new answer.
+                if (!removal.confirm()) ask(removal.asNow());
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -260,43 +302,65 @@ public final class PagesSheet {
     /** The removal of {@code item}'s page, its identity taken now; null when the page is gone. */
     @Nullable
     Removal removalOf(@NonNull PagesModel.Item item) {
+        return removalOf(item, "");
+    }
+
+    @Nullable
+    private Removal removalOf(@NonNull PagesModel.Item item, @NonNull String label) {
         if (item.home) {
             int id = mHost.homePageId(item.index);
-            return id < 0 ? null : new Removal(id, 0, mHost.keepHomePage(item.index));
+            return id < 0 ? null : new Removal(id, 0, mHost.keepHomePage(item.index), label);
         }
         long key = mHost.workspaceKey(item.index);
-        return key == 0 ? null : new Removal(-1, key, null);
+        return key == 0 ? null : new Removal(-1, key, null, label);
     }
 
     /**
      * One page's removal, confirmed later: it acts on the page it named wherever that stands now,
-     * and on nothing when that page has gone meanwhile.
+     * and on nothing when that page has gone meanwhile. A Home page's removal that was asked as one
+     * Undo can bring back does not go on once it no longer is (a widget arrived meanwhile).
      */
     final class Removal {
         private final int mId;
         private final long mKey;
         @Nullable final Object kept;
+        @NonNull final String label;
 
-        Removal(int id, long key, @Nullable Object kept) {
+        Removal(int id, long key, @Nullable Object kept, @NonNull String label) {
             mId = id;
             mKey = key;
             this.kept = kept;
+            this.label = label;
         }
 
-        void confirm() {
+        boolean home() {
+            return mKey == 0;
+        }
+
+        /** The same page's removal with what it holds now, to be asked again. */
+        @NonNull
+        Removal asNow() {
+            int index = mHost.homePageIndex(mId);
+            return new Removal(mId, mKey, index < 0 ? null : mHost.keepHomePage(index), label);
+        }
+
+        /** Removes the page; false, with nothing removed, when the question must be asked again. */
+        boolean confirm() {
             if (mKey != 0) {
                 int number = mHost.workspaceNumber(mKey);
                 if (number > 0) mHost.closeWorkspace(number);
             } else {
                 int index = mHost.homePageIndex(mId);
-                if (index < 0) return;
+                if (index < 0) return true;
                 // What it holds now, kept as the confirm comes (the question may have stood a while).
                 Object keptNow = mHost.keepHomePage(index);
+                if (kept != null && keptNow == null) return false;
                 boolean empty = mHost.homePageContents(index) <= 0;
                 boolean removed = empty ? mHost.removeEmptyHomePage(index) : mHost.removeHomePage(index);
                 if (removed) mJournal.removedHomePage(mId, index, keptNow);
             }
             rebuild();
+            return true;
         }
     }
 }

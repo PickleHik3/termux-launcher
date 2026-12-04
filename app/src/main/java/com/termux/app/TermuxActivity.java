@@ -35788,6 +35788,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The pages' steps join edit mode's history as it opens and are parked over a rebuild.
         mEditMode.registerProvider(pagesSheet.provider());
         mPagesPinch = new com.termux.app.things.PinchWatch(pagesSheet::open);
+        // The Add sheet's pages go through the pages' path and journal step; PageAddTarget stays its fallback.
+        mAddSheet.setPagesTarget(pagesSheet.addTarget());
         mEditMode.setPagesHooks(pagesSheet::back, pagesSheet::close, pagesSheet::refresh);
         // The grid preference was applied in onCreate, before this controller existed, straight
         // to the host; now the pane can hold it to what the wall fits, and re-cap on layout.
@@ -41236,17 +41238,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int homePageId(int index) { return TermuxActivity.this.homePageId(index); }
         @Override public int homePageIndex(int id) { return wallPages().homePageIdsForRepository().indexOf(id); }
         @Override public int workspaceCount() {
-            return mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().workspaceCount();
+            // The empty Workspace waiting at the end is no destination for a move.
+            return mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().movableWorkspaceCount();
         }
         @Override public long workspaceKey(int number) {
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null
                 : mTilingDesktop.snapshot().workspace(number);
-            return workspace == null || workspace.windows().isEmpty() ? 0 : workspace.windows().get(0).id();
+            return workspace == null || workspace.isEmpty() ? 0 : workspace.uid();
         }
         @Override public int workspaceNumber(long key) {
-            com.termux.app.tiling.Place place = mTilingDesktop == null || key == 0 ? null
-                : mTilingDesktop.snapshot().placeOf(key);
-            return place == null || place.isHome() ? 0 : place.workspaceNumber();
+            return mTilingDesktop == null || key == 0 ? 0 : mTilingDesktop.snapshot().numberOfUid(key);
         }
         // Home's layout lock holds for the pages view's moves and their Undo, as for Edit pages'.
         @Override public boolean moveHomePage(int from, int to) {
@@ -41295,7 +41296,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return new KeptHomePage(page == null ? null : page.name,
                 com.termux.app.look.PageLook.overridesOf(
                     new com.termux.app.look.PrefsLookStore(mPreferences.getSharedPreferences()), id),
-                records);
+                records, mTilingDesktop == null ? new long[0]
+                    : com.termux.app.overview.HomePageFloats.on(mTilingDesktop.snapshot(), index));
         }
         @Override public int putBackHomePage(@NonNull Object kept, int at) {
             if (!(kept instanceof KeptHomePage) || mPreferences == null || mWidgetPaneController == null) return -1;
@@ -41312,6 +41314,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 removeEmptyHomePage(homePageIndex(id));
                 return -1;
             }
+            // Its floating windows, moved to another page as it went, come back to it.
+            if (mTilingDesktop != null && page.floats.length > 0) {
+                mTilingDesktop.onHomePagesChanged();
+                com.termux.app.overview.HomePageFloats.putBack(mTilingDesktop.snapshot(),
+                    mTilingDesktop::moveWindow, page.floats, homePageIndex(id));
+            }
             return id;
         }
     }
@@ -41322,11 +41330,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @NonNull final java.util.Map<String, Object> look;
         @NonNull final java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records;
 
+        /** The floating windows it held, by window id. */
+        @NonNull final long[] floats;
+
         KeptHomePage(@Nullable String name, @NonNull java.util.Map<String, Object> look,
-                     @NonNull java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records) {
+                     @NonNull java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records,
+                     @NonNull long[] floats) {
             this.name = name;
             this.look = look;
             this.records = records;
+            this.floats = floats;
         }
     }
 

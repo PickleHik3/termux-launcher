@@ -1573,4 +1573,53 @@ public class TilingStackTest {
         assertEquals(Place.workspace(1), back.current());
         assertEquals(stack.toJson().toString(), back.toJson().toString());
     }
+
+    // ---- who a Workspace is ------------------------------------------------------------------------
+
+    @Test
+    public void aWorkspaceKeepsItsUidWhileItsWindowsMoveAndItsNumberChanges() throws Exception {
+        TilingStack stack = TilingStack.empty(0);
+        long a1 = stack.openIn(Place.workspace(1), SHELL, false);
+        long a2 = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.openIn(Place.workspace(2), SHELL, false);
+        long uidA = stack.workspace(1).uid();
+        long uidB = stack.workspace(2).uid();
+        assertTrue(uidA != uidB);
+        assertEquals(1, stack.numberOfUid(uidA));
+
+        // A's first window goes to B: A is still A, now by its second.
+        assertTrue(stack.moveWindow(a1, Place.workspace(2)));
+        assertEquals(1, stack.numberOfUid(uidA));
+        assertEquals(Place.workspace(1), stack.placeOf(a2));
+        // Numbers change, uids do not; so they do over a copy of the stack.
+        assertTrue(stack.moveWorkspace(1, 2));
+        assertEquals(2, stack.numberOfUid(uidA));
+        assertEquals(1, stack.numberOfUid(uidB));
+        TilingStack copy = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+        assertEquals(2, copy.numberOfUid(uidA));
+        assertEquals(1, copy.numberOfUid(uidB));
+        // A Workspace that has gone is nobody.
+        stack.close(a2);
+        assertEquals(0, stack.numberOfUid(uidA));
+    }
+
+    @Test
+    public void aSavedWorkspaceLoadedTwiceIsTwoWorkspaces() {
+        TilingStack stack = TilingStack.empty(0);
+        stack.openIn(Place.workspace(1), SHELL, false);
+        JSONObject saved = stack.workspaceToJson(1);
+        stack.addWorkspace(saved);
+        stack.addWorkspace(saved);
+        assertEquals(3, stack.movableWorkspaceCount());
+        assertTrue(stack.workspace(1).uid() != stack.workspace(2).uid());
+        assertTrue(stack.workspace(2).uid() != stack.workspace(3).uid());
+    }
+
+    @Test
+    public void theWaitingWorkspaceIsNoMoveDestination() {
+        TilingStack stack = threeWorkspaces();
+        assertEquals(4, stack.workspaceCount());
+        assertEquals(3, stack.movableWorkspaceCount());
+        assertFalse(stack.moveWorkspace(1, 4));
+    }
 }
