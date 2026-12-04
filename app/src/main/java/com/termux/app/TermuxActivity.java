@@ -14506,10 +14506,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View pages = mControlBar.view().getParent() instanceof View ? (View) mControlBar.view().getParent() : null;
         int foot = 0;
         if (pages != null) {
-            mAzHomeBarTopAbovePx = com.termux.app.launcher.az.AzBarHostGeometry.homeBarTopAbovePx(
-                azHomeAtRest(), mControlBarLayout.topAbovePx(), mAzHomeBarTopAbovePx);
+            boolean homeAtRest = azHomeAtRest();
+            int nowAbove = mControlBarLayout.topAbovePx();
+            int barTopAbove = com.termux.app.launcher.az.AzBarHostGeometry.homeBarTopAbovePx(
+                homeAtRest, nowAbove, mAzHomeBarTopAbovePx);
+            mAzHomeBarTopAbovePx = com.termux.app.launcher.az.AzBarHostGeometry.nextHomeReadingPx(
+                homeAtRest, nowAbove, mAzHomeBarTopAbovePx);
             int barTop = restScreenTopPx(pages, at) + pages.getHeight() - pages.getPaddingBottom()
-                - mAzHomeBarTopAbovePx;
+                - barTopAbove;
             foot = com.termux.app.launcher.az.AzBarHostGeometry.groupedColumnFootPx(bandBottom, barTop,
                 Math.round(AZ_COLUMN_BAR_GAP_DP * density));
         }
@@ -14543,10 +14547,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The bar settled somewhere new (a form or rest changed: back on Home, the drawer or an
-     * editor closed): a grouped side column ends above it again. Compares before it sets.
+     * The bar settled somewhere new (a form or rest changed: back on Home), or what held it let
+     * go (the drawer, the Surface editor, the Dock editor, which may hand back a bar of the same
+     * layout and so move nothing): a grouped side column ends above it again. Compares before
+     * it sets.
      */
-    private void placeAzColumnOverBar() {
+    void placeAzColumnOverBar() {
         FrameLayout host = findViewById(R.id.place_az_bar_host);
         if (host == null || host.getVisibility() != View.VISIBLE || !mAzBarEdge.isOnSide()
             || mAzBarOnPlank) return;
@@ -16965,6 +16971,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink()));
         mDockEditor.setOnClosed(() -> {
+            // The Dock as saved stands in Home's bar again: the A–Z column reads it.
+            placeAzColumnOverBar();
             if (mNoticeSequence.onDockEditorClosed()) retryExtraKeysMovedNotice();
         });
         mDockEditor.open();
@@ -18405,6 +18413,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void editorSessionEnded() {
             if (mWidgetPaneController != null) mWidgetPaneController.onEditorSessionEnded();
+            // The editor let go of the bar: the A–Z column reads Home's bar again.
+            placeAzColumnOverBar();
         }
 
         @Override public boolean isMinimalMode() {
@@ -24221,6 +24231,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // rest whole again (round 6: a keyboard put down under the drawer kept a row showing).
             mStackRenderer.othersLetGo();
             TermuxActivity.this.flushPendingAccessoryGeometry();
+            // The drawer let go of the bar: the A–Z column reads Home's bar again.
+            placeAzColumnOverBar();
         }
 
         @Override public void layOutAccessoryStackForRaisedKeyboard() {

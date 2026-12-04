@@ -94,9 +94,18 @@ public class AzBarHostGeometryTest {
         assertEquals(520, AzBarHostGeometry.homeBarTopAbovePx(true, 520, last));
     }
 
+    /** Off Home before any Home reading, each placement uses its own bar; none of them is kept. */
     @Test
-    public void beforeAnyReadingOnHomeTheBarAsItIsNowIsRead() {
-        assertEquals(250, AzBarHostGeometry.homeBarTopAbovePx(false, 250,
-            AzBarHostGeometry.NO_HOME_READING));
+    public void beforeAnyReadingOnHomeEachBarIsUsedOnceAndOnlyHomesIsKept() {
+        int kept = AzBarHostGeometry.NO_HOME_READING;
+        for (int offHome : new int[] {250, 170}) {
+            assertEquals(offHome, AzBarHostGeometry.homeBarTopAbovePx(false, offHome, kept));
+            kept = AzBarHostGeometry.nextHomeReadingPx(false, offHome, kept);
+            assertEquals(AzBarHostGeometry.NO_HOME_READING, kept);
+        }
+        kept = AzBarHostGeometry.nextHomeReadingPx(true, 400, kept);
+        assertEquals(400, kept);
+        assertEquals(400, AzBarHostGeometry.homeBarTopAbovePx(false, 250, kept));
+        assertEquals(400, AzBarHostGeometry.nextHomeReadingPx(false, 250, kept));
     }
 }

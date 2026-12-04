@@ -106,10 +106,18 @@ public final class AzBarHostGeometry {
      * so it stands over Home's bar wherever it is placed from: a Workspace's one-row bar, the
      * drawer's and the Dock editor's are other bars, and read there they slid the column down
      * behind the Dock, where it stayed once Home was back (12-04). Before any reading on Home,
-     * the bar as it is now.
+     * the bar as it is now, used for this placement only ({@link #nextHomeReadingPx} keeps none).
      */
     public static int homeBarTopAbovePx(boolean homeAtRest, int nowPx, int lastHomePx) {
         return homeAtRest || lastHomePx == NO_HOME_READING ? nowPx : lastHomePx;
+    }
+
+    /**
+     * The Home reading kept for the next placement: the bar's rest now only while Home stands at
+     * rest in front, else the last one (or still none), so a bar read off Home is never kept.
+     */
+    public static int nextHomeReadingPx(boolean homeAtRest, int nowPx, int lastHomePx) {
+        return homeAtRest ? nowPx : lastHomePx;
     }
 
     /**
