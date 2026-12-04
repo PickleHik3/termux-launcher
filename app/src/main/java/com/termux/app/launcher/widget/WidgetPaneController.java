@@ -2757,6 +2757,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * what they took. The steps are in memory only, so a rebuilt window starts without them. Null detaches.
      */
     void attachEditJournal(@Nullable EditJournal journal) {
+        if (editJournal != null && editJournal != journal) editJournal.unregister(editDomain);
         editJournal = journal;
         if (journal != null) journal.register(editDomain);
     }
@@ -2776,8 +2777,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return true;
         }
 
-        @Override public void revertAll() {
-            revertEditSession();
+        @Override public boolean revertAll() {
+            // The opening layout is put back whatever the step window still holds.
+            if (edit != null && editSnapshot != null) {
+                editHistory.clear();
+                publishEditChanges();
+                restoreLayout(editSnapshot);
+            }
+            return true;
         }
 
         @Override public void forget(long token) {

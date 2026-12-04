@@ -968,6 +968,7 @@ public final class EditSession {
      * and {@link #revert} keep working; the journal skips what they took. Null detaches.
      */
     public void attachJournal(@Nullable EditJournal journal) {
+        if (mJournal != null && mJournal != journal) mJournal.unregister(mDomain);
         mJournal = journal;
         if (journal == null) return;
         String carried = mCarriedJournal;
@@ -995,8 +996,9 @@ public final class EditSession {
             return true;
         }
 
-        @Override public void revertAll() {
+        @Override public boolean revertAll() {
             revert();
+            return true;
         }
 
         @Override public void forget(long token) {
@@ -1133,6 +1135,7 @@ public final class EditSession {
             out.put("tokens", tokens);
             out.put("nextToken", mNextToken);
             if (mJournal != null) out.put("journal", mJournal.save());
+            else if (mCarriedJournal != null) out.put("journal", mCarriedJournal);
             return out.toString();
         } catch (JSONException e) {
             return null;

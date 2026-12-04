@@ -60,6 +60,7 @@ public final class DockEditSession {
      * {@link #revert} too; the journal skips what they took. Null detaches.
      */
     public void attachJournal(@Nullable EditJournal journal) {
+        if (mJournal != null && mJournal != journal) mJournal.unregister(mDomain);
         mJournal = journal;
         if (journal != null) journal.register(mDomain);
     }
@@ -77,8 +78,8 @@ public final class DockEditSession {
             return undo() == null;
         }
 
-        @Override public void revertAll() {
-            revert();
+        @Override public boolean revertAll() {
+            return revert() == null;
         }
 
         @Override public void forget(long token) {
@@ -132,7 +133,8 @@ public final class DockEditSession {
         DockLayouts next = result.layouts();
         if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
         if (next.equals(mCurrent)) return null;
-        if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()) {
+        if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()
+            && (mJournal == null || mJournal.isNewest(mDomain, mUndo.lastToken()))) {
             if (!mSink.save(next)) return REFUSED_BY_SINK;
             mCurrent = next;
             mKnown = next;

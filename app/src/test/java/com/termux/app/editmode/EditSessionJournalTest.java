@@ -44,9 +44,11 @@ public class EditSessionJournalTest {
     private static final class Dock {
         final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         DockLayouts live = shipped;
+        boolean refuse;
         final DockEditSession session = new DockEditSession(shipped, shipped,
             new DockEditSession.Sink() {
                 @Override public boolean save(@NonNull DockLayouts layouts) {
+                    if (refuse) return false;
                     live = layouts;
                     return true;
                 }
@@ -129,7 +131,7 @@ public class EditSessionJournalTest {
         drag(looks, OPACITY, 40);
         dock.addKey("esc");
 
-        assertTrue(journal.revert());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
 
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
         assertFalse(dock.session.dirty());
@@ -209,5 +211,78 @@ public class EditSessionJournalTest {
         }
         assertTrue(journal.size() <= DockEditSession.MAX_UNDO_STEPS);
         assertEquals(dock.session.changes(), journal.size());
+    }
+
+    @Test
+    public void rejectedDockRevertKeepsUndoThroughTheRealAdapter() {
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        dock.addKey("esc");
+        dock.refuse = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertTrue(dock.session.dirty());
+        assertEquals(1, journal.size());
+        dock.refuse = false;
+        assertTrue(journal.undo());
+        assertFalse(dock.session.dirty());
+    }
+
+    @Test
+    public void dockJoinStopsAtInterveningLookStep() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        Object key = new Object();
+        assertEquals(null, dock.session.applyJoining(
+            DockEdit.add(dock.session.current(), T, 0, 0, DockButton.of(DockAct.key("a"))), key));
+        drag(looks, OPACITY, 40);
+
+        assertEquals(null, dock.session.applyJoining(
+            DockEdit.add(dock.session.current(), T, 0, 0, DockButton.of(DockAct.key("b"))), key));
+
+        // Two Dock steps with the look between them, not one joined step.
+        assertEquals(2, dock.session.changes());
+        assertEquals(3, journal.size());
+        assertTrue(journal.undo());
+        assertEquals(1, dock.session.changes());
+        assertEquals(40, store.value(KEYBOARD, OPACITY));
+    }
+
+    @Test
+    public void detachedDockCannotBeUndoneByOldJournal() {
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        dock.addKey("esc");
+
+        dock.session.attachJournal(null);
+        dock.addKey("tab");
+
+        assertEquals(0, journal.size());
+        assertFalse(journal.undo());
+        assertEquals(2, dock.session.changes());
+    }
+
+    @Test
+    public void resavingBeforeAttachmentPreservesJournalOrder() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        drag(looks, OPACITY, 40);
+        drag(looks, BLUR, 7);
+
+        EditSession restored = EditSession.restore(looks.save(), store, null, null);
+        assertNotNull(restored);
+        String again = restored.save();
+        assertNotNull(again);
+
+        EditJournal third = new EditJournal();
+        EditSession rebuilt = EditSession.restore(again, store, null, null);
+        assertNotNull(rebuilt);
+        rebuilt.attachJournal(third);
+        assertEquals(2, third.size());
+        assertTrue(third.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, BLUR));
     }
 }

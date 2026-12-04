@@ -24,6 +24,7 @@ public class EditJournalTest {
         long next = 1;
         boolean refuseUndo;
         boolean revertKeepsStep;
+        boolean refuseRevert;
 
         Fake(String id, boolean survives, EditJournal journal, List<String> log) {
             this.id = id;
@@ -47,10 +48,12 @@ public class EditJournalTest {
             log.add("undo " + id + steps.remove(steps.size() - 1));
             return true;
         }
-        @Override public void revertAll() {
+        @Override public boolean revertAll() {
             log.add("revert " + id);
+            if (refuseRevert) return false;
             steps.clear();
             if (revertKeepsStep) step();
+            return true;
         }
         @Override public void forget(long token) {
             log.add("forget " + id + token);
@@ -163,11 +166,11 @@ public class EditJournalTest {
         looks.step();
         widgets.step();
 
-        assertTrue(journal.revert());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
 
         assertEquals("[revert widgets, revert looks]", log.toString());
         assertFalse(journal.canUndo());
-        assertFalse(journal.revert());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
         assertTrue(dock.steps.isEmpty());
     }
 
@@ -299,5 +302,73 @@ public class EditJournalTest {
         looks.step();
         journal.clear();
         assertFalse(journal.canUndo());
+    }
+
+    @Test
+    public void rejectedDockRevertKeepsUndo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        dock.step();
+        dock.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        // The Dock still holds its edit and Undo still reaches it; looks went back.
+        assertEquals(1, journal.size());
+        assertEquals(1, dock.steps.size());
+        assertTrue(journal.undo());
+        assertEquals("[revert dock, revert looks, undo dock1]", log.toString());
+        // A later Revert tries the refused domain again.
+        dock.step();
+        dock.refuseRevert = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+    }
+
+    @Test
+    public void revertRestoresWidgetAfterUndoEviction() {
+        Fake widgets = new Fake("widgets", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        widgets.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES; i++) looks.step();
+        // The widget move was evicted from the window and the widgets were told.
+        assertEquals("[forget widgets1]", log.toString());
+        log.clear();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals("[revert looks, revert widgets]", log.toString());
+    }
+
+    @Test
+    public void localDockUndosDoNotEvictLiveLookStep() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES - 1; i++) dock.step();
+        // The Dock's own Undo button took 10 steps; their entries are dead.
+        for (int i = 0; i < 10; i++) dock.steps.remove(dock.steps.size() - 1);
+
+        dock.step();
+        dock.step();
+
+        assertTrue(log.isEmpty());
+        assertTrue(looks.steps.contains(1L));
+        assertEquals(EditJournal.MAX_ENTRIES - 10 + 2, journal.size());
+    }
+
+    @Test
+    public void unregisterDropsTheDomainAndItsEntries() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        dock.step();
+
+        journal.unregister(dock);
+
+        assertEquals(1, journal.size());
+        assertTrue(journal.undo());
+        assertEquals("[undo looks1]", log.toString());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
     }
 }
