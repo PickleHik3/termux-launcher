@@ -26,11 +26,6 @@ final class PagePill {
         @Nullable String text(int pip);
 
         @Nullable Drawable icon(int pip);
-
-        /** Draws the pip's own mark in {@code cell} in {@code ink} in place of its icon; false for the icon. */
-        default boolean drawMark(@NonNull Canvas canvas, int pip, @NonNull RectF cell, int ink) {
-            return false;
-        }
     }
 
     /** An icon label's size, in dp: the numbers' cap height and a little. */
@@ -122,7 +117,6 @@ final class PagePill {
             String text = labels.text(i);
             if (text == null) {
                 mRect.set(l, top, r, top + height);
-                if (labels.drawMark(canvas, i, mRect, ink)) continue;
                 mTools.drawIcon(canvas, labels.icon(i), mRect,
                     Math.min(mKit.dp(ICON_DP), Math.min(r - l, height) - mKit.dp(4f)), ink);
                 continue;
