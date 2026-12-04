@@ -1541,16 +1541,15 @@ impl State {
         pointer.frame(self);
     }
 
-    /// What waits for a tick: (a shown toplevel or a loose surface, a hidden toplevel).
+    /// What waits for a tick: (a shown or not yet announced toplevel, or a loose surface; a
+    /// hidden toplevel) (`Paced::waits`).
     fn waiting(&self) -> (bool, bool) {
         let mut hidden_waits = false;
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
-            if t.is_shown() {
-                frame_due |= t.paced.has_work();
-            } else {
-                hidden_waits |= t.paced.has_waiting();
-            }
+            let (due, hidden) = t.paced.waits(t.is_shown(), t.announced);
+            frame_due |= due;
+            hidden_waits |= hidden;
         }
         (frame_due, hidden_waits)
     }

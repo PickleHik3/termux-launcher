@@ -177,6 +177,20 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         !self.releases.is_empty() || !self.frames.is_empty()
     }
 
+    /// What this window adds to the next tick's wait: (due at frame cadence, due at the hidden
+    /// keep-alive). A shown window's work is due next frame; so are the callbacks of one not yet
+    /// announced (no view will ever show it before its first buffer, which a client may draw only
+    /// after a frame callback); a hidden announced window's wait for the keep-alive.
+    pub fn waits(&self, shown: bool, announced: bool) -> (bool, bool) {
+        if shown {
+            (self.has_work(), false)
+        } else if !announced {
+            (self.has_waiting(), false)
+        } else {
+            (false, self.has_waiting())
+        }
+    }
+
     /// The client committed `buffer`: hold it, and let the one it replaces wait for the tick.
     pub fn commit_buffer(&mut self, buffer: B) {
         self.commit_buffer_at(buffer, Instant::now());
@@ -328,6 +342,19 @@ mod tests {
         // No new commit, no second copy.
         assert_eq!(tick(&mut p, true, false), (None, vec![], vec![]));
         assert_eq!(p.current(), Some(&3));
+    }
+
+    /// A bufferless commit's frame callback, before the window is announced, is due next frame,
+    /// not at the 1 s keep-alive: a client may wait for it before drawing its first buffer.
+    #[test]
+    fn pre_map_callback_uses_frame_deadline() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        assert_eq!(p.waits(false, false), (false, false));
+        p.add_frames(&mut vec![10]);
+        assert_eq!(p.waits(false, false), (true, false));
+        // Announced and hidden, the same callback waits for the keep-alive; shown, for the frame.
+        assert_eq!(p.waits(false, true), (false, true));
+        assert_eq!(p.waits(true, true), (true, false));
     }
 
     #[test]
