@@ -347,6 +347,11 @@ public final class WaylandAppRunner {
         public void onWindowOpaque(long id, boolean opaque) {}
 
         @Override
+        public void onPendingWindows(int count) {
+            main.post(() -> pendingWindowsAnswered(count));
+        }
+
+        @Override
         public void onReplayEnd() {
             main.post(() -> {
                 if (service == null) return;
@@ -897,12 +902,61 @@ public final class WaylandAppRunner {
     }
 
     private void armIdleStop() {
+        idleAsked = false;
+        armIdleTimer();
+    }
+
+    private void armIdleTimer() {
         main.removeCallbacks(idleStop);
         if (running) main.postDelayed(idleStop, IDLE_STOP_MS);
     }
 
+    /**
+     * Whether the idle timer stops the host: it is running, no window is open, none of the
+     * launcher's own launches waits, and no client holds a window the host has not announced yet
+     * (a program started by hand that has not drawn its first frame).
+     */
+    @VisibleForTesting
+    static boolean idleStops(boolean running, int windows, boolean pendingLaunches, int pendingWindows) {
+        return running && windows <= 0 && !pendingLaunches && pendingWindows <= 0;
+    }
+
+    /** The idle timer asked the host how many windows are opening and no answer came yet. */
+    private boolean idleAsked;
+
+    /**
+     * The host is asked (its calls are oneway) before it is stopped. An answer above 0 gives it
+     * another IDLE_STOP_MS; with no answer by the next firing the host is stopped as before.
+     */
     private void stopIfIdle() {
         if (!running || windows > 0 || !pending.isEmpty()) return;
+        if (idleAsked || service == null) {
+            idleAsked = false;
+            stopIdleHost();
+            return;
+        }
+        try {
+            service.requestPendingWindows();
+        } catch (RemoteException e) {
+            stopIdleHost();
+            return;
+        }
+        idleAsked = true;
+        armIdleTimer();
+    }
+
+    private void pendingWindowsAnswered(int count) {
+        if (!idleAsked) return;
+        idleAsked = false;
+        if (idleStops(running, windows, !pending.isEmpty(), count)) {
+            stopIdleHost();
+            return;
+        }
+        if (count > 0) Log.i(LOG_TAG, "a Linux window is still opening; not stopping the host");
+        armIdleStop();
+    }
+
+    private void stopIdleHost() {
         Log.i(LOG_TAG, "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host");
         stopService();
     }

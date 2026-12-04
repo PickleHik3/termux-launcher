@@ -146,6 +146,12 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         }
 
         @Override
+        public void requestPendingWindows() {
+            int count = mLoaded && mRunning ? WaylandHost.nativePendingWindows() : 0;
+            mMain.post(() -> broadcast(cb -> cb.onPendingWindows(count)));
+        }
+
+        @Override
         public void configure(long id, int width, int height, float scale) {
             if (mRunning) WaylandHost.nativeConfigure(id, width, height, scale);
         }

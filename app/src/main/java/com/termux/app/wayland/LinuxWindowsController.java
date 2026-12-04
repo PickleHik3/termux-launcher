@@ -560,6 +560,9 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public void onPendingWindows(int count) {}
+
+        @Override
         public void onWindowOpaque(long id, boolean opaque) {
             main.post(() -> {
                 Win w = windows.get(id);

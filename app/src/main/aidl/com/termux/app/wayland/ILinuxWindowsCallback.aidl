@@ -103,4 +103,6 @@ oneway interface ILinuxWindowsCallback {
      * a change, and replayed with the window once it is known.
      */
     void onWindowOpaque(long id, boolean opaque);
+    /** The answer to ILinuxWindows.requestPendingWindows (since VERSION 15). */
+    void onPendingWindows(int count);
 }

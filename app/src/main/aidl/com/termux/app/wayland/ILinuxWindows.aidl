@@ -32,7 +32,7 @@ oneway interface ILinuxWindows {
      * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
      * onSurfacePresented and onWindowOpaque.
      */
-    const int VERSION = 14;
+    const int VERSION = 15;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */
@@ -197,4 +197,12 @@ oneway interface ILinuxWindows {
      * when no frame is held to post, or when another Surface replaces this one first.
      */
     void setSurfaceTagged(long id, in Surface surface, int token);
+
+    /**
+     * Asks how many windows a client has created that the host has not announced yet (since
+     * VERSION 15): a program that connected and has not drawn its first frame. Answered with
+     * onPendingWindows (0 when the host is not running). The launcher's idle stop waits while it
+     * is above 0.
+     */
+    void requestPendingWindows();
 }
