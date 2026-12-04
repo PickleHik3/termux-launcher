@@ -140,6 +140,15 @@ public final class DockEditorController {
     @Nullable private DockLayouts mHeldPlaceFor;
     private final DockEditorStage.Listener mGeometryListener = this::onGeometryChanged;
 
+    /** Where status stands, asked when the Add sheet lists its entries (status items only while the Dock holds the row). */
+    @NonNull private java.util.function.Supplier<String> mStatusPlace =
+        () -> com.termux.app.controlbar.StatusPlacement.DOCK;
+
+    /** The source of where status stands ({@code StatusPlacement}); the Dock until told. */
+    public void setStatusPlaceSource(@NonNull java.util.function.Supplier<String> source) {
+        mStatusPlace = source;
+    }
+
     public DockEditorController(@NonNull Host host) {
         mHost = host;
         mStage = host.stage();
@@ -309,7 +318,7 @@ public final class DockEditorController {
     /** The "Add button" sheet's entries for the layout being arranged. */
     @NonNull
     public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout(), mHost.launcherActions());
+        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */

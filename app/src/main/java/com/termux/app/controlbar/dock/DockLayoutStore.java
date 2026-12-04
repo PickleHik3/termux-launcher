@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.StatusRow;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
@@ -122,6 +123,14 @@ public final class DockLayoutStore {
         }
     };
 
+    /**
+     * The line written with every save from this format on. Layouts saved before it never held the
+     * status row when the status place was Top or Hidden; {@link #migrate} gives those the row back
+     * once, and what is saved after is trusted as it is (an empty row stays empty).
+     */
+    static final String FORMAT_KEY = "format";
+    static final String FORMAT = "2";
+
     private static final WeakHashMap<SharedPreferences, DockLayoutStore> SHARED = new WeakHashMap<>();
 
     @NonNull private final Storage mStorage;
@@ -144,13 +153,48 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             lines = new LinkedHashMap<>();
         }
+        boolean marked = lines.remove(FORMAT_KEY) != null;
         mLines = lines;
         mCurrent = DockLayoutDefaults.shipped(true, false, false);
         rebuild();
+        if (!marked && !lines.isEmpty()) migrate();
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
             warn("the settings the shipped layouts follow cannot be watched: " + e);
+        }
+    }
+
+    /**
+     * The one-time step for lines saved before {@link #FORMAT_KEY}. The old model dropped the status
+     * row from a Home layout saved while status stood on top or hidden; such a layout (stored, no
+     * status block) gets the shipped row back as a new first row, every custom button and row
+     * staying. Under the Dock place the old layout kept the blocks, so their absence was the user's
+     * choice and stays. The lines are then saved marked. Nothing is marked when the place cannot be
+     * told or the row cannot fit the rows' limits, and a failure leaves the lines as they were: it
+     * is tried again at the next start.
+     */
+    private void migrate() {
+        try {
+            String place = mShipped.statusPlace();
+            if (place == null) return;
+            DockLayouts layouts = mCurrent;
+            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)
+                && StatusRow.holder(place) != StatusRow.Bar.DOCK) {
+                DockLayout home = layouts.of(DockLayoutKind.HOME);
+                DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
+                if (fixed != home) {
+                    DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
+                    if (DockLimits.check(next).isProblem()) return;
+                    store(next);
+                    return;
+                }
+            }
+            Map<String, String> marked = new LinkedHashMap<>(mLines);
+            marked.put(FORMAT_KEY, FORMAT);
+            mStorage.write(marked);
+        } catch (RuntimeException e) {
+            warn("the saved layouts could not be brought forward: " + e);
         }
     }
 
@@ -276,8 +320,8 @@ public final class DockLayoutStore {
     }
 
     /**
-     * Rebuilds what is not stored from today's settings. The source runs it when the status place,
-     * the Drawer tool, the A-Z edge or a stored tool order changes; calling it again is harmless.
+     * Rebuilds what is not stored from today's settings. The source runs it when the Drawer
+     * tool, the A-Z edge or a stored tool order changes; calling it again is harmless.
      * Listeners are told only if the layouts changed.
      */
     public synchronized void refresh() {
@@ -328,7 +372,9 @@ public final class DockLayoutStore {
             return problems.isEmpty() ? "The layouts cannot be stored." : problems.get(0).message();
         }
         try {
-            mStorage.write(next);
+            Map<String, String> marked = new LinkedHashMap<>(next);
+            if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
+            mStorage.write(marked);
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";

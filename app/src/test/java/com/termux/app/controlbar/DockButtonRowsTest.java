@@ -76,7 +76,7 @@ public class DockButtonRowsTest {
     @Test
     public void homeWithoutPinnedAppsKeepsOneCopyOfItsTools() {
         com.termux.app.controlbar.dock.DockLayouts derived = com.termux.app.controlbar.dock.DockShippedLayouts
-            .derive(true, true, false, "drawer,navigation,search", null, null);
+            .derive(true, false, "drawer,navigation,search", null, null);
         DockLayout home = derived.of(DockLayoutKind.HOME);
         boolean blockless = false;
         for (DockRow row : home.rows()) if (!row.holdsBlock() && !row.itemsOf(0).isEmpty()) blockless = true;
@@ -97,7 +97,7 @@ public class DockButtonRowsTest {
     @Test
     public void anEmptyDerivedRowAddsNothing() {
         com.termux.app.controlbar.dock.DockLayouts derived =
-            com.termux.app.controlbar.dock.DockShippedLayouts.derive(true, false, false, "-", "-", "-");
+            com.termux.app.controlbar.dock.DockShippedLayouts.derive(false, false, "-", "-", "-");
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             DockButtonRows rows = DockButtonRows.of(derived.of(kind), derived.of(kind));
             assertEquals(0f, rows.heightDp(false), 0f);

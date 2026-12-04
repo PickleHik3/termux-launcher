@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
-import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.place.TerlHomeAz;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -44,11 +43,20 @@ public final class DockShippedLayouts {
          * changes, for as long as this source lives. The default watches nothing.
          */
         default void watch(@NonNull Runnable changed) {}
+
+        /**
+         * Where status stands now ({@code StatusPlacement}); null when it cannot be told, which
+         * leaves the saved layouts as they are (the store's one-time step waits for the next start).
+         */
+        @Nullable
+        default String statusPlace() {
+            return null;
+        }
     }
 
     /** The settings the shipped layouts derive from: a change of any of them derives them again. */
     private static final Set<String> INPUTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.KEY_TERL_BAR_READING,
+        TERMUX_APP.KEY_TERL_BAR_READING,
         TERMUX_APP.KEY_TERL_DRAWER_TOOL, TERMUX_APP.KEY_TERL_HOME_AZ_EDGE,
         TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME, TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL,
         TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX)));
@@ -59,12 +67,16 @@ public final class DockShippedLayouts {
 
     private DockShippedLayouts() {}
 
-    /** The shipped layouts for these flags and stored tool orders (null or blank: none stored). */
+    /**
+     * The shipped layouts for these flags and stored tool orders (null or blank: none stored).
+     * Home always holds the status row: where status stands decides only which bar draws it
+     * ({@code StatusRow}), so a layout saved under any place keeps the row's items.
+     */
     @NonNull
-    public static DockLayouts derive(boolean statusInDock, boolean drawerTool, boolean azCarried,
+    public static DockLayouts derive(boolean drawerTool, boolean azCarried,
                                      @Nullable String homeOrder, @Nullable String terminalOrder,
                                      @Nullable String linuxOrder) {
-        DockLayouts base = DockLayoutDefaults.shipped(statusInDock, drawerTool, azCarried);
+        DockLayouts base = DockLayoutDefaults.shipped(true, drawerTool, azCarried);
         DockLayout home = withHomeOrder(base.of(DockLayoutKind.HOME),
             ControlBarToolOrder.resolve(ControlBarToolOrder.Place.HOME, homeOrder, drawerTool));
         List<ControlBarTool> terminalTools = isStored(terminalOrder)
@@ -105,12 +117,18 @@ public final class DockShippedLayouts {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return DockLayoutDefaults.shipped(true, false, false);
             return derive(
-                StatusPlacement.inDock(preferences.getTerlBarStatusPlace()),
                 preferences.isTerlDrawerToolShown(),
                 TerlHomeAz.edgeOf(preferences.getTerlHomeAzEdge()) == com.termux.app.place.PlaceLayout.Edge.BOTTOM,
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX));
+        }
+
+        @Nullable
+        @Override
+        public String statusPlace() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            return preferences == null ? null : preferences.getTerlBarStatusPlace();
         }
 
         @Override

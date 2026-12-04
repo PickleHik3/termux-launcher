@@ -36,6 +36,14 @@ public enum DockBlock {
         return mMinCells;
     }
 
+    /**
+     * Whether the block belongs to the status row (the place chip, the marks and the readings): the
+     * items that stand in the Dock or in the top bar, never both ({@code StatusRow}).
+     */
+    public boolean isStatus() {
+        return this == PLACE || this == MARKS || this == READINGS;
+    }
+
     /** The name in a row line. */
     @NonNull
     public String id() {
