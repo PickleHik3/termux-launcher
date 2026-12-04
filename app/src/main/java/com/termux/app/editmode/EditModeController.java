@@ -1645,7 +1645,9 @@ public final class EditModeController {
 
     /**
      * Puts a view under edit mode's touch owner, over the live screen, or takes it away (null): a
-     * press the touch owner does not claim reaches it. Dropped when edit mode closes.
+     * press the touch owner does not claim reaches it, and every two-finger gesture does, also
+     * one begun on a thing (the crop's move and zoom; no pinch opens the pages view meanwhile).
+     * Dropped when edit mode closes.
      */
     public void setUnderTouch(@Nullable View view) {
         FrameLayout overlay = mOverlay;
@@ -1653,6 +1655,7 @@ public final class EditModeController {
             overlay.removeView(mUnderTouch);
         }
         mUnderTouch = view;
+        if (mTouch != null) mTouch.setTwoFingerTarget(view != null && overlay != null ? view : null);
         if (view == null || overlay == null || mTouch == null) return;
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
         overlay.addView(view, overlay.indexOfChild(mTouch), new FrameLayout.LayoutParams(
@@ -1660,6 +1663,13 @@ public final class EditModeController {
     }
 
     @Nullable private View mUnderTouch;
+
+    /** Edit mode's touch owner while it is open, for a test that drives it with events. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View touchView() {
+        return mTouch;
+    }
 
     private void addWallpaperLooks(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
