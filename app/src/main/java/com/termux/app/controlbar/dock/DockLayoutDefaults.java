@@ -64,13 +64,7 @@ public final class DockLayoutDefaults {
     public static DockLayout home(boolean statusInDock, boolean drawerTool, boolean azCarried) {
         int cells = DockLayout.DEFAULT_CELLS;
         List<DockRow> rows = new ArrayList<>();
-        if (statusInDock) {
-            List<DockItem> status = new ArrayList<>();
-            status.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
-            status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - READINGS_CELLS));
-            status.add(DockItem.block(DockBlock.READINGS, cells - READINGS_CELLS, READINGS_CELLS));
-            rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status));
-        }
+        if (statusInDock) rows.add(statusRow(cells));
         List<DockItem> apps = new ArrayList<>();
         int first = 0;
         if (drawerTool) {
@@ -85,6 +79,20 @@ public final class DockLayoutDefaults {
                 Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells))));
         }
         return DockLayout.of(rows);
+    }
+
+    /**
+     * The shipped status row across {@code cells}: the place chip, the marks, then the readings;
+     * shown with the keyboard down. Home's Dock carries it when status stands there, and the top bar
+     * draws it when the layout holds none of its own ({@code StatusRow}).
+     */
+    @NonNull
+    public static DockRow statusRow(int cells) {
+        List<DockItem> status = new ArrayList<>();
+        status.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
+        status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - READINGS_CELLS));
+        status.add(DockItem.block(DockBlock.READINGS, cells - READINGS_CELLS, READINGS_CELLS));
+        return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status);
     }
 
     private static void addTrailing(@NonNull List<DockItem> items, int first, int pill) {

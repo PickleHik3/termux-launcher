@@ -163,4 +163,45 @@ public class DockPickerCatalogueTest {
         for (DockPickerCatalogue.Entry entry : all) if (entry.id.equals("action:" + DockAct.TOOL_ACTIONS.get(0))) count++;
         assertEquals(1, count);
     }
+
+    private static List<String> blockIds(List<DockPickerCatalogue.Entry> entries) {
+        List<String> ids = new ArrayList<>();
+        for (DockPickerCatalogue.Entry entry : entries) if (entry.group == DockPickerCatalogue.Group.BLOCKS) ids.add(entry.id);
+        return ids;
+    }
+
+    @Test
+    public void statusBlocksAreOfferedOnlyWhileTheDockHoldsTheRow() {
+        DockLayout empty = DockLayout.empty();
+        List<String> inDock = blockIds(DockPickerCatalogue.entries(empty, null, "dock"));
+        assertTrue(inDock.contains("block:chip"));
+        assertTrue(inDock.contains("block:marks"));
+        assertTrue(inDock.contains("block:readings"));
+        for (String place : new String[] {"top", "hidden"}) {
+            List<String> ids = blockIds(DockPickerCatalogue.entries(empty, null, place));
+            assertFalse(place, ids.contains("block:chip"));
+            assertFalse(place, ids.contains("block:marks"));
+            assertFalse(place, ids.contains("block:readings"));
+            assertTrue(place, ids.contains("block:apps"));
+            assertTrue(place, ids.contains("block:az"));
+        }
+    }
+
+    @Test
+    public void theOlderOverloadsStayInTheDock() {
+        assertEquals(DockPickerCatalogue.entries(DockLayout.empty()).size(),
+            DockPickerCatalogue.entries(DockLayout.empty(), null, "dock").size());
+    }
+
+    @Test
+    public void theStatusBarsOwnListHoldsTheStatusBlocksItDoesNotDraw() {
+        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null));
+        assertEquals(java.util.Collections.<String>emptyList(), all);
+        DockLayout partial = DockLayout.of(java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
+                java.util.Collections.singletonList(
+                    com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
+        assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
+            blockIds(DockPickerCatalogue.statusBarEntries(partial)));
+    }
 }
