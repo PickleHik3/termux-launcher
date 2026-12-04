@@ -19,6 +19,7 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.KeyboardFold;
@@ -488,6 +489,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             TilingDesktopView.WindowFrame frame = linuxId == null ? null : mView.frameOf(id);
             if (frame != null) frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(linuxId)));
         }
+    }
+
+    /** Where the Workspaces stand against Home: the one axis every move, pan and placement reads. */
+    @NonNull private StackAxis mAxis = StackAxis.BELOW;
+
+    /** The axis the stack moves along now ({@code workspaces.place}). */
+    @NonNull
+    public StackAxis stackAxis() {
+        return mAxis;
+    }
+
+    /**
+     * Sets where the Workspaces stand against Home; the desktop is placed again on the new axis at
+     * once, with no restart. A no-op when it is the axis already.
+     */
+    public void setStackAxis(@NonNull StackAxis axis) {
+        if (mDestroyed || axis == mAxis) return;
+        mAxis = axis;
+        mView.setStackAxis(axis);
     }
 
     /** Whether the stack has a Home now. */
@@ -2477,11 +2497,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             case RIGHT: direction = Bays.RIGHT; break;
             default: return false;
         }
-        long to = state == null || state.bayOf(id) < 0 ? Bays.EDGE : Bays.neighbour(state, id, direction, metrics());
+        long to = state == null || state.bayOf(id) < 0 ? Bays.EDGE
+            : Bays.neighbour(state, id, direction, metrics(), mAxis);
         if (to == Bays.EDGE) {
-            if (direction == Bays.UP) return level > (mHasHome ? 0 : 1);
-            if (direction == Bays.DOWN) return level < mStack.reachableCount();
-            return false;
+            int step = mAxis.stepOf(direction);
+            return step != 0 && canStepPlace(step);
         }
         return to != Bays.NONE;
     }
@@ -2562,7 +2582,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed || !isWorkspaceInFront()) return false;
         TilingWorkspace workspace = mStack.workspace(currentLevel());
         Bays.State state = workspace == null ? null : mBays.get(workspace);
-        long to = state == null ? Bays.NONE : Bays.bayStep(state, fromId, step);
+        long to = state == null ? Bays.NONE : Bays.bayStep(state, fromId, step, mAxis);
+        // Beside, the swipe past a Workspace's last window goes on to the next Workspace (and back).
+        if (to == Bays.EDGE) return stepPlaceAsked(mAxis.stepOf(step < 0 ? Bays.LEFT : Bays.RIGHT));
         return to != Bays.NONE && focusWindow(to);
     }
 
@@ -2971,7 +2993,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Bays.State state = workspace == null ? null : mBays.get(workspace);
         TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
         if (state == null || window == null || window.isFloat() || state.bayOf(id) < 0) {
-            if (direction == Bays.UP) {
+            if (mAxis.sideways()) {
+                // Beside, up and down have nothing to do; sideways from Home goes on to Workspace 1.
+                if (direction == Bays.RIGHT && !isWorkspaceInFront()) stepPlaceAsked(1);
+                else if (isWorkspaceInFront() && direction == Bays.LEFT && mStack.focusLeft()) focusChanged();
+                else if (isWorkspaceInFront() && direction == Bays.RIGHT && mStack.focusRight()) focusChanged();
+            } else if (direction == Bays.UP) {
                 if (mStack.focusUp()) placeChanged();
             } else if (direction == Bays.DOWN) {
                 if (mStack.focusDown()) placeChanged();
@@ -2980,9 +3007,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             }
             return;
         }
-        long to = Bays.neighbour(state, id, direction, metrics());
+        long to = Bays.neighbour(state, id, direction, metrics(), mAxis);
         if (to == Bays.EDGE) {
-            stepPlace(direction == Bays.UP ? -1 : 1);
+            stepPlaceAsked(mAxis.stepOf(direction));
         } else if (to != Bays.NONE && mStack.focusWindow(to)) {
             focusChanged();
         }

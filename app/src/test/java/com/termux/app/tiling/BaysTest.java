@@ -574,6 +574,41 @@ public class BaysTest {
         assertEquals(Bays.EDGE, Bays.neighbour(state, 2, Bays.DOWN, PHONE));
     }
 
+    // ---- the stack's axis: where a Workspace's edge leads (StackAxis) -------------------------------
+
+    @Test
+    public void belowAWorkspaceEdgeLeadsUpAndDownAndSidewaysEndsThere() {
+        Bays.State state = open(1, 2, 3, 4);
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.UP, PHONE, StackAxis.BELOW));
+        assertEquals(Bays.NONE, Bays.neighbour(state, 1, Bays.LEFT, PHONE, StackAxis.BELOW));
+        assertEquals(Bays.NONE, Bays.neighbour(state, 4, Bays.RIGHT, PHONE, StackAxis.BELOW));
+        assertEquals(Bays.NONE, Bays.bayStep(state, 4, 1, StackAxis.BELOW));
+    }
+
+    @Test
+    public void besideSidewaysPastTheFirstAndLastBayLeadsToTheOtherWorkspaces() {
+        Bays.State state = open(1, 2, 3, 4);
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.LEFT, PHONE, StackAxis.BESIDE));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 4, Bays.RIGHT, PHONE, StackAxis.BESIDE));
+        assertEquals(Bays.EDGE, Bays.bayStep(state, 4, 1, StackAxis.BESIDE));
+        assertEquals(Bays.EDGE, Bays.bayStep(state, 1, -1, StackAxis.BESIDE));
+    }
+
+    @Test
+    public void besideUpAndDownHaveNothingToDoPastAWindowEdge() {
+        Bays.State state = open(1, 2, 3);
+        assertEquals(Bays.NONE, Bays.neighbour(state, 1, Bays.UP, PHONE, StackAxis.BESIDE));
+        assertEquals(Bays.NONE, Bays.neighbour(state, 2, Bays.DOWN, PHONE, StackAxis.BESIDE));
+    }
+
+    @Test
+    public void besideStillMovesInsideTheBayAndBetweenBays() {
+        Bays.State state = open(1, 2, 3, 4);
+        assertEquals(1, Bays.neighbour(state, 3, Bays.UP, PHONE, StackAxis.BESIDE));
+        assertEquals(3, Bays.neighbour(state, 2, Bays.RIGHT, PHONE, StackAxis.BESIDE));
+        assertEquals(5, Bays.bayStep(open(1, 2, 3, 4, 5), 1, 1, StackAxis.BESIDE));
+    }
+
     @Test
     public void twoCandidatesGoToTheOneFocusedLastAndAFirstVisitPicksBottomLeft() {
         // Three windows come at once (a restore) with the top one focused: neither bottom pane was visited.
