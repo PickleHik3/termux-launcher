@@ -3675,7 +3675,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         ItemCommand command = moves.size() == 1 ? moves.get(0) : new ItemCommand.MoveAll(moves);
         // A lifted icon's move offers the one Undo; an edit session's own bar undoes its moves.
-        return (iconLiftSession
+        // An app carried out of a folder offers its own, which also brings the folder back
+        // (offerFolderCarryUndo), so the move raises no notice of its own.
+        return (iconLiftSession && carriedFrom(record.appWidgetId) == null
             ? writer.commit(command, pane.getContext().getString(R.string.home_item_moved),
                 this::homeUndone)
             : writer.commitQuiet(command)).done();

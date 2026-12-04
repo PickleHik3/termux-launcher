@@ -138,6 +138,51 @@ public class HomeRemoveUndoTest {
         }
     }
 
+    /** The drop that moved it and the folder dissolving are one step: one Undo, one notice. */
+    @Test public void anAppCarriedOutOfATwoAppFolderAndDroppedOnACellIsUndoneInOneStep() {
+        Fixture fixture = new Fixture();
+        LauncherWidgetRepository repository = fixture.repository;
+        int folder = repository.allocateBuiltinId();
+        assertTrue(repository.putRecord(LauncherWidgetRecord.folder(folder, "Pair",
+            java.util.Arrays.asList(new LauncherWidgetRecord.FolderApp(MAIL, "Mail"),
+                new LauncherWidgetRecord.FolderApp(NOTES, "Notes")), cell(3, 3), 2)));
+        fixture.controller.onWidgetRepositoryChanged(
+            LauncherWidgetHostController.AddResult.IGNORED);
+        fixture.layOut();
+        View source = fixture.pane.grid().cellForId(folder);
+        assertNotNull(source);
+        int[] at = new int[2];
+        source.getLocationOnScreen(at);
+        float x = at[0] + source.getWidth() / 2f, y = at[1] + source.getHeight() / 2f;
+        assertTrue((Boolean) ReflectionHelpers.callInstanceMethod(fixture.controller,
+            "carryOutOfFolder",
+            ReflectionHelpers.ClassParameter.from(int.class, folder),
+            ReflectionHelpers.ClassParameter.from(String.class, MAIL.stableId()),
+            ReflectionHelpers.ClassParameter.from(View.class, source),
+            ReflectionHelpers.ClassParameter.from(float.class, x),
+            ReflectionHelpers.ClassParameter.from(float.class, y)));
+        assertFalse("the folder dissolved into Notes", repository.get(folder).isFolder());
+        Object edit = ReflectionHelpers.getField(fixture.controller, "edit");
+        int placed = (Integer) ReflectionHelpers.getField(edit, "appWidgetId");
+        ReflectionHelpers.setField(edit, "moveCandidate",
+            new WidgetEditPolicy.Candidate(cell(0, 2), true));
+        ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
+        idle();
+        assertEquals(cell(0, 2), repository.get(placed).cell);
+
+        fixture.tapTheNotice();
+
+        LauncherWidgetRecord back = repository.get(folder);
+        assertNotNull(back);
+        assertTrue("one Undo put the folder back", back.isFolder());
+        assertEquals(2, back.folderApps().size());
+        assertEquals(cell(3, 3), back.cell);
+        assertEquals(MAIL.stableId(), back.folderApps().get(0).stableId());
+        assertFalse("Mail is not also an icon on Home", repository.records().stream().anyMatch(
+            r -> r.appRef() != null && MAIL.packageName.equals(r.appRef().packageName)));
+    }
+
     private static void idle() {
         shadowOf(Looper.getMainLooper()).idle();
     }
