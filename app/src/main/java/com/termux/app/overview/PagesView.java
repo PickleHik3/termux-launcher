@@ -447,7 +447,12 @@ final class PagesView extends FrameLayout {
             int step = Math.max(1, Math.round(speed)) * (depth > 0f ? -1 : 1);
             int before = mScroller.getScrollY();
             mScroller.scrollBy(0, step);
-            if (mScroller.getScrollY() != before) applyDrag();
+            if (mScroller.getScrollY() == before) {
+                // At the sheet's limit nothing can change: the ticks stop until the finger moves again.
+                mLastEdgeMs = 0L;
+                return;
+            }
+            applyDrag();
             if (!mEdgePosted) {
                 mEdgePosted = true;
                 v.postDelayed(mEdge, EDGE_TICK_MS);

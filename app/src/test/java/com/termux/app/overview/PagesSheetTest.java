@@ -57,7 +57,8 @@ public class PagesSheetTest {
         @Override public boolean isHomePage(int page) { return page == 0; }
         @Override public void setHomePage(int page) { }
         @Override public void renameHomePage(int page, @NonNull Runnable done) { }
-        @Override public void renameWorkspace(int number, @NonNull Runnable done) { }
+        long renamed;
+        @Override public void renameWorkspace(long uid, @NonNull Runnable done) { renamed = uid; }
         @Override public int homePageContents(int page) { return contents.getOrDefault(home.get(page), 0); }
         @Override public boolean removeHomePage(int page) {
             String name = home.remove(page);
@@ -98,13 +99,21 @@ public class PagesSheetTest {
             return removed;
         }
         @Nullable @Override public Object keepHomePage(int index) {
-            return new Object[] {super.keepHomePage(index), HomePageFloats.on(stack, index)};
+            return new Object[] {super.keepHomePage(index), HomePageFloats.on(stack, index),
+                HomePageFloats.hiddenOn(stack, index)};
         }
         @Override public int putBackHomePage(@NonNull Object kept, int at) {
             Object[] page = (Object[]) kept;
             int id = super.putBackHomePage(page[0], at);
             syncPages();
-            HomePageFloats.putBack(stack, stack::moveWindow, (long[]) page[1], ids.indexOf(id));
+            HomePageFloats.putBack(stack, new HomePageFloats.Mover() {
+                @Override public boolean moveWindow(long windowId, @NonNull Place place) {
+                    return stack.moveWindow(windowId, place);
+                }
+                @Override public boolean setWindowMinimised(long windowId, boolean minimised) {
+                    return stack.setMinimised(windowId, minimised);
+                }
+            }, (long[]) page[1], (long[]) page[2], ids.indexOf(id));
             return id;
         }
     }
@@ -264,5 +273,71 @@ public class PagesSheetTest {
         mSheet.mListener.onMove(home(0), 2);
         assertEquals(Arrays.asList("b", "c", "a"), mHost.home);
         assertTrue(mJournal.canUndo());
+    }
+
+    private PagesSheet sheetOver(Host host) {
+        return new PagesSheet(Robolectric.buildActivity(Activity.class).setup().get(), host,
+            new PagesSheet.Layer() {
+                @Override public boolean add(@NonNull View view) { return true; }
+                @Override public void remove(@NonNull View view) { }
+            });
+    }
+
+    @Test public void removeAfterWorkspaceRenumbersWhileMenuIsOpen() {
+        StackHost host = new StackHost();
+        PagesSheet sheet = sheetOver(host);
+        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        long b = host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        long c = host.stack.openIn(Place.workspace(3), WindowSpec.shell("/c"), false);
+        PagesSheet.Named named = sheet.named(workspace(2), "B");
+        // Workspace 1 goes while the menu is open: B is number 1 now, C stands where B stood.
+        host.stack.close(a);
+
+        sheet.removalOf(named).confirm();
+
+        assertNull("B, the page the menu named, closed", host.stack.window(b));
+        assertNotNull("C, which slid into its number, did not", host.stack.window(c));
+    }
+
+    @Test public void removeOfAWorkspaceGoneMeanwhileDoesNothing() {
+        StackHost host = new StackHost();
+        PagesSheet sheet = sheetOver(host);
+        host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        long b = host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        PagesSheet.Named named = sheet.named(workspace(1), "A");
+        host.stack.close(host.stack.workspace(1).windows().get(0).id());
+
+        assertNull(sheet.removalOf(named));
+        assertNotNull(host.stack.window(b));
+    }
+
+    @Test public void renameAfterWorkspaceRenumbersWhileDialogIsOpen() {
+        StackHost host = new StackHost();
+        PagesSheet sheet = sheetOver(host);
+        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        PagesSheet.Named named = sheet.named(workspace(2), "B");
+        long uid = host.stack.workspace(2).uid();
+        host.stack.close(a);
+
+        sheet.carryOut(named, com.termux.app.wall.PageCardMenuPolicy.Action.RENAME);
+
+        assertEquals("the host is asked for the Workspace the menu named", uid, host.renamed);
+    }
+
+    @Test public void undoRemovalKeepsHomeFloatMinimised() {
+        StackHost host = new StackHost();
+        host.syncPages();
+        PagesSheet sheet = sheetOver(host);
+        EditJournal journal = new EditJournal();
+        sheet.provider().attach(journal);
+        long floating = host.stack.openIn(Place.home(0), WindowSpec.assistant(), true);
+        assertTrue(host.stack.setMinimised(floating, true));
+
+        sheet.removalOf(home(0)).confirm();
+        assertTrue(journal.undo());
+
+        assertEquals(Place.home(0), host.stack.placeOf(floating));
+        assertTrue("it stays hidden as it was", host.stack.window(floating).isMinimised());
     }
 }

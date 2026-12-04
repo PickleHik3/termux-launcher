@@ -48,11 +48,14 @@ public final class PagesJournal implements EditJournal.Domain {
         int addHomePage(int at);
         /** Home page {@code index} goes when it is empty; false when it is not or stayed. */
         boolean removeEmptyHomePage(int index);
+        /** The id of the one window Workspace {@code number} holds; 0 when it holds none or several. */
+        long freshWindow(int number);
         /**
-         * Workspace {@code number} closes when only its one fresh window is in it; false when it is
-         * still there (it holds more, or its shell asked first and has not been answered yes).
+         * Workspace {@code number} closes when only its fresh window {@code windowId} is in it; false
+         * when it is still there (it holds more, or its shell asked first and has not been answered
+         * yes), true with nothing closed when another window stands in it now.
          */
-        boolean removeFreshWorkspace(int number);
+        boolean removeFreshWorkspace(int number, long windowId);
         /**
          * What Home page {@code index} is, kept so it can be put back after it goes: its name, its
          * look and what it holds. Null when it cannot come back whole (an app's widget on it).
@@ -70,15 +73,22 @@ public final class PagesJournal implements EditJournal.Domain {
         final int id;
         /** A Workspace's key ({@link Ops#workspaceKey}); 0 for a Home page. */
         final long key;
+        /** The fresh window an added Workspace was made with; 0 otherwise. */
+        final long window;
         /** The index or number it stood at before the step. */
         final int was;
         /** What a removed Home page held. */
         @Nullable final Object kept;
 
         Step(Kind kind, int id, long key, int was, @Nullable Object kept) {
+            this(kind, id, key, 0, was, kept);
+        }
+
+        Step(Kind kind, int id, long key, long window, int was, @Nullable Object kept) {
             this.kind = kind;
             this.id = id;
             this.key = key;
+            this.window = window;
             this.was = was;
             this.kept = kept;
         }
@@ -155,7 +165,8 @@ public final class PagesJournal implements EditJournal.Domain {
 
     public void addedWorkspace(int number) {
         long key = mOps.workspaceKey(number);
-        if (key != 0) record(new Step(Kind.ADD_WORKSPACE, -1, key, number, null));
+        long window = mOps.freshWindow(number);
+        if (key != 0 && window != 0) record(new Step(Kind.ADD_WORKSPACE, -1, key, window, number, null));
     }
 
     /**
@@ -218,7 +229,7 @@ public final class PagesJournal implements EditJournal.Domain {
             }
             case ADD_WORKSPACE: {
                 int now = mOps.workspaceNumber(step.key);
-                return now <= 0 || mOps.removeFreshWorkspace(now);
+                return now <= 0 || mOps.removeFreshWorkspace(now, step.window);
             }
             case REMOVE_HOME: {
                 if (step.kept == null) return false;

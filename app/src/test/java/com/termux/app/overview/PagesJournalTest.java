@@ -2,6 +2,7 @@ package com.termux.app.overview;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.journal.EditJournal;
@@ -69,7 +70,8 @@ public class PagesJournalTest {
             ids.remove(index);
             return true;
         }
-        @Override public boolean removeFreshWorkspace(int number) {
+        @Override public long freshWindow(int number) { return workspaceKey(number); }
+        @Override public boolean removeFreshWorkspace(int number, long windowId) {
             if (refuseClose) return false;
             workspaces.remove(number - 1);
             return true;
@@ -224,6 +226,15 @@ public class PagesJournalTest {
         }
 
         @Override public int workspaceCount() { return stack.movableWorkspaceCount(); }
+        @Override public long freshWindow(int number) {
+            return stack.workspace(number) == null || stack.workspace(number).windows().size() != 1 ? 0
+                : stack.workspace(number).windows().get(0).id();
+        }
+        @Override public boolean removeFreshWorkspace(int number, long windowId) {
+            if (freshWindow(number) != windowId) return true;
+            stack.close(windowId);
+            return stack.window(windowId) == null;
+        }
         @Override public long workspaceKey(int number) {
             return stack.workspace(number) == null || stack.workspace(number).isEmpty() ? 0
                 : stack.workspace(number).uid();
@@ -427,5 +438,24 @@ public class PagesJournalTest {
         assertEquals(-1, PagesModel.slotAt(centres, 0, 10f));
         assertTrue(PagesModel.oneRow(StackAxis.BESIDE));
         assertFalse(PagesModel.oneRow(StackAxis.BELOW));
+    }
+
+    @Test public void undoAddDoesNotCloseReplacementWindow() {
+        StackPages pages = new StackPages();
+        pages.open(1);
+        pages.open(2);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        long fresh = pages.open(3);
+        domain.addedWorkspace(3);
+        // The user sends another window in and closes the fresh shell.
+        long other = pages.open(1);
+        assertTrue(pages.stack.moveWindow(other, Place.workspace(3)));
+        pages.stack.close(fresh);
+        assertEquals(Place.workspace(3), pages.stack.placeOf(other));
+
+        assertTrue(journal.undo());
+
+        assertNotNull("the window the user moved in survives", pages.stack.window(other));
     }
 }

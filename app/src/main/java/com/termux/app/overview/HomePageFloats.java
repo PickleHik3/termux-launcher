@@ -14,9 +14,11 @@ import java.util.List;
  */
 public final class HomePageFloats {
 
-    /** What moves a window to a place ({@code TilingDesktop#moveWindow}). */
+    /** What moves a window to a place and hides it ({@code TilingDesktop#moveWindow}, {@code #setWindowMinimised}). */
     public interface Mover {
         boolean moveWindow(long windowId, @NonNull Place place);
+
+        boolean setWindowMinimised(long windowId, boolean minimised);
     }
 
     private static final long[] NONE = new long[0];
@@ -33,16 +35,31 @@ public final class HomePageFloats {
         return ids;
     }
 
+    /** The ids of the minimised floating windows on Home page {@code page}, a subset of {@link #on}. */
+    @NonNull
+    public static long[] hiddenOn(@NonNull TilingStack stack, int page) {
+        List<TilingWindow> floats = stack.homeFloats(page);
+        int count = 0;
+        for (TilingWindow window : floats) if (window.isMinimised()) count++;
+        if (count == 0) return NONE;
+        long[] ids = new long[count];
+        int next = 0;
+        for (TilingWindow window : floats) if (window.isMinimised()) ids[next++] = window.id();
+        return ids;
+    }
+
     /**
      * Moves each of {@code ids} that is still a float on another Home page back onto page
-     * {@code page}; a window closed or sent to a Workspace since stays where it is. {@code stack}
-     * is read after the page is back.
+     * {@code page}, hiding again those of {@code hidden} that were; a window closed or sent to a
+     * Workspace since stays where it is. {@code stack} is read after the page is back.
      */
-    public static void putBack(@NonNull TilingStack stack, @NonNull Mover mover, @NonNull long[] ids, int page) {
+    public static void putBack(@NonNull TilingStack stack, @NonNull Mover mover, @NonNull long[] ids,
+                               @NonNull long[] hidden, int page) {
         for (long id : ids) {
             Place at = stack.placeOf(id);
             if (at == null || !at.isHome() || at.homePage() == page) continue;
-            mover.moveWindow(id, Place.home(page));
+            if (!mover.moveWindow(id, Place.home(page))) continue;
+            for (long h : hidden) if (h == id) mover.setWindowMinimised(id, true);
         }
     }
 }
