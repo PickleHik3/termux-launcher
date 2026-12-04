@@ -166,6 +166,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         String appId = "";
         int flags;
         long parentId;
+        /** The parent the app named, before a dialog of a dialog was moved up to the placed window. */
+        long openedOver;
         /** The app's process id, 0 when unknown ({@link LinuxForceClosePolicy}). */
         int clientPid;
         /** {@link LinuxWindowRow#windowClass}: 0 Main, 1 Dialog, 2 Fixed, 3 Transient. */
@@ -988,8 +990,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (windows.get(id) != null) return;
         // A dialog of a dialog is drawn in the same place as the first, over the window that has
         // one: a dialog has no place of its own for another to wait for.
+        long namedParent = parentId;
         parentId = placedParent(parentId);
         Win w = new Win(id);
+        w.openedOver = namedParent;
         w.title = title == null ? "" : title;
         w.appId = appId == null ? "" : appId;
         w.flags = flags;
@@ -1015,6 +1019,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             boolean shown = w.view != null && w.view.getParent() != null;
             Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens over its parent " + parentId
                 + (shown ? ", shown now" : ", waits for its parent's place"));
+            // The dialog is what the user is in now, when they were in its window.
+            Win focused = focusedId == 0 ? null : windows.get(focusedId);
+            if (parent != null && LinuxWindowRow.dialogTakesFocus(focusedId, parentId,
+                focused != null && focused.overParent() && focused.parentId == parentId, inFrontNow(parentId))) {
+                focus(id);
+            }
             return;
         }
         if (placement == LinuxWindowRow.PLACE_OVER_FRONT) {
@@ -1126,6 +1136,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private void windowDestroyed(long id) {
         Win w = windows.get(id);
         if (w == null) return;
+        boolean wasOverParent = w.overParent();
         layer.windowGone(id);
         if (fullscreen.gone(id)) hideReveal();
         detachViews(w);
@@ -1136,7 +1147,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         icons.drop(id);
         idle.forget(id);
         applyTextField(textFields.left(id, LinuxTextFieldPolicy.Cause.WINDOW_GONE));
-        if (focusedId == id) focusedId = 0;
+        boolean wasFocused = focusedId == id;
+        if (wasFocused) focusedId = 0;
         if (boundId == id) boundId = 0;
         if (w.inRow) host.removeWindow(id);
         if (w.inPane) {
@@ -1159,6 +1171,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             host.addWindow(d.id, false);
         }
         rebuildChips();
+        // A dialog the user was in closes: the window it was over gets the keys back.
+        if (wasFocused && wasOverParent) {
+            long back = windows.get(w.openedOver) != null ? w.openedOver : w.parentId;
+            if (windows.get(back) != null) focus(back);
+        }
     }
 
     /** The host stopped or died: its windows leave the row, with a notice when it died. */
@@ -2177,7 +2194,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     /** A finger went down on {@code w}: its app takes the focus, and the split's moves to its pane. */
     private void tapped(@NonNull Win w) {
-        focus(w.id);
+        // A touch beside a dialog lands on the window under it, but the dialog is what is in use.
+        long top = w.id;
+        for (int i = 0; i < windows.size(); i++) {
+            Win d = windows.valueAt(i);
+            if (d.parentId == w.id && d.overParent() && d.id > top) top = d.id;
+        }
+        focus(top);
         if (w.inPane) paneHost.paneTouched(w.id);
     }
 

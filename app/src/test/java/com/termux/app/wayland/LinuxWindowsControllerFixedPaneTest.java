@@ -60,6 +60,8 @@ public class LinuxWindowsControllerFixedPaneTest {
     private final Map<Long, Boolean> visible = new HashMap<>();
     /** The windows that were sent a touch. */
     private final List<Long> touched = new ArrayList<>();
+    /** Every window the host was told to focus, in order. */
+    private final List<Long> focused = new ArrayList<>();
 
     private static Object zero(Class<?> type) {
         return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
@@ -75,6 +77,7 @@ public class LinuxWindowsControllerFixedPaneTest {
                 if (method.getName().equals("configure")) configures.add(args.clone());
                 if (method.getName().equals("setVisible")) visible.put((Long) args[0], (Boolean) args[1]);
                 if (method.getName().equals("touch")) touched.add((Long) args[0]);
+                if (method.getName().equals("setFocus")) focused.add((Long) args[0]);
                 if (method.getName().equals("asBinder")) return binder;
                 return zero(method.getReturnType());
             });
@@ -263,6 +266,84 @@ public class LinuxWindowsControllerFixedPaneTest {
         callback.onWindowDestroyed(7L);
         idle();
         assertSame(second, top(slot));
+    }
+
+    private static void tap(View v) {
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        v.dispatchTouchEvent(down);
+        down.recycle();
+    }
+
+    private long lastFocus() {
+        return focused.isEmpty() ? 0L : focused.get(focused.size() - 1);
+    }
+
+    /** A dialog that opens over the window the user is in takes the keys; closing it gives them back. */
+    @Test
+    public void aDialogOverTheFocusedParentTakesFocusAndGivesItBack() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        assertEquals(6L, lastFocus());
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        assertEquals(7L, lastFocus());
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(6L, lastFocus());
+    }
+
+    /** A dialog over a window the user is not in leaves the keys where they are. */
+    @Test
+    public void aDialogOverAnUnfocusedParentDoesNotTakeFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(9L, "Other", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        LinuxWindowPageView other = controller.takeIntoPane(9L, false);
+        assertNotNull(other);
+        layOut(other);
+        tap(other.slot().getChildAt(0));
+        assertEquals(9L, lastFocus());
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        assertEquals(9L, lastFocus());
+        // Closing it does not move the keys either.
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(9L, lastFocus());
+    }
+
+    /** A dialog of a dialog hands the keys to the first dialog when it closes, then to the window. */
+    @Test
+    public void closingADialogOfADialogFocusesTheFirstDialog() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        callback.onWindowCreated(7L, "Dialogs", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Dialogs", "gtk3-demo", 300, 200);
+        idle();
+        callback.onWindowCreated(8L, "Information", "gtk3-demo", 1234, DIALOG_FLAGS, 7L);
+        callback.onWindowChanged(8L, "Information", "gtk3-demo", 200, 100);
+        idle();
+        assertEquals(8L, lastFocus());
+        callback.onWindowDestroyed(8L);
+        idle();
+        assertEquals(7L, lastFocus());
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(6L, lastFocus());
+    }
+
+    /** A touch on the window under a dialog leaves the keys with the dialog. */
+    @Test
+    public void aTouchBesideADialogKeepsFocusOnTheDialog() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        tap(slot.getChildAt(0));
+        assertEquals(7L, lastFocus());
     }
 
     /**

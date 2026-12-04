@@ -71,6 +71,17 @@ public final class LinuxWindowRow {
         }
     }
 
+    /**
+     * Whether a dialog that opens over {@code parentId} takes the keys: the user is in that window
+     * or in another dialog over it, or is in none and the window is in front. A terminal or
+     * another tile the user is in keeps them.
+     */
+    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent,
+                                           boolean parentInFront) {
+        if (parentId == 0L) return false;
+        return focusedId == parentId || focusedIsDialogOfParent || focusedId == 0L && parentInFront;
+    }
+
     /** Whether a window of {@code windowClass} gets a page of its own in the row. */
     public static boolean ownsPage(int windowClass, long parentId, boolean parentOpen) {
         return placement(windowClass, parentId, parentOpen) == PLACE_ROW;
