@@ -208,4 +208,17 @@ public class ShaderSafetyTest {
             WallpaperMotion.Migration.plan("aurora"));
         assertEquals(5, WallpaperMotion.Migration.OLD_KEYS.length);
     }
+
+    @Test
+    public void pendingClearFiresOnceAndRearmsFromTheNextDrawnFrame() {
+        ShaderSafety.PendingClear c = new ShaderSafety.PendingClear();
+        assertFalse(c.onDrawn(1_000L));
+        assertTrue(c.onDrawn(4_000L));
+        assertFalse(c.onDrawn(9_000L));
+        c.rearm();
+        assertFalse(c.onDrawn(10_000L));
+        assertFalse(c.onDrawn(12_999L));
+        assertTrue(c.onDrawn(13_000L));
+        assertFalse(c.onDrawn(20_000L));
+    }
 }

@@ -214,6 +214,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
     private volatile int mWallPanGen;
+    /** Bumped by {@link #rearmPendingClear}; the render thread restarts the marker's 3 s on seeing it. */
+    private volatile int mRearmGen;
 
     /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
     public boolean followsPan() {
@@ -316,6 +318,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      * Per frame of a slide: stores a number and, when it moved, asks for one draw, for a framed
      * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
      */
+    public void rearmPendingClear() {
+        mRearmGen++;
+    }
+
     public void setWallPan(float screens) {
         if (screens == mWallPan) return;
         mWallPan = screens;
@@ -543,8 +549,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
          */
         private final Runnable mWatch = this::watchSource;
         private boolean mWatching;
-        private long mFirstDrawMs = Long.MIN_VALUE;
-        private boolean mPendingCleared;
+        private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
+        private int mSeenRearmGen;
         private boolean mGaveUp;
 
         Loop() {
@@ -759,11 +765,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */
         private void afterDrawn(long nowMs, long wallNs, long period, @NonNull ShaderSafety.Quality q) {
-            if (mFirstDrawMs == Long.MIN_VALUE) mFirstDrawMs = nowMs;
-            if (!mPendingCleared && ShaderSafety.pendingMayClear(mFirstDrawMs, nowMs)) {
-                mPendingCleared = true;
-                ShaderStore.clearPending(mAppContext);
+            if (mRearmGen != mSeenRearmGen) {
+                mSeenRearmGen = mRearmGen;
+                mPendingClear.rearm();
             }
+            if (mPendingClear.onDrawn(nowMs)) ShaderStore.clearPending(mAppContext);
             if (mSpec.video != null) return;   // a video's cost is the decoder's, not the shader's
             // debug.tl.shader_guard=off: no step-down or hold (a CPU-rendered emulator is always heavy).
             if (!SceneFramePolicy.shaderGuard(SHADER_GUARD.get(nowMs))) {

@@ -137,12 +137,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @Nullable private SharedPreferences mStore;
     private final SharedPreferences.OnSharedPreferenceChangeListener mChoiceListener =
         (prefs, key) -> {
+            if (ShaderStore.KEY_MOTION_APPLIED_AT.equals(key)) mRearmPending = true;
             if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
                 || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key) || KEY_VIDEO_RATE.equals(key)
                 || VideoVariants.KEY_VARIANT_REV.equals(key)) {
                 refresh();
             }
         };
+    /** A choice was applied: a kept layer re-arms the marker's clear at the next poll. */
+    private boolean mRearmPending;
     private boolean mPowerWatched;
     private boolean mPowerHold;
     private final BroadcastReceiver mPowerReceiver = new BroadcastReceiver() {
@@ -386,6 +389,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
         }
         SceneLayerView layer = mLayer;
         if (layer == null || spec == null) return;
+        if (mRearmPending) {
+            mRearmPending = false;
+            if (ShaderStore.hasPending(mActivity)) layer.rearmPendingClear();
+        }
         String rateProp = RATE.get(now);
         int choiceRate = mSource == null ? SceneFramePolicy.DEFAULT_RATE_HZ : mSource.rateHz();
         int sceneRate = rateProp == null || rateProp.isEmpty()
@@ -564,13 +571,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** Back to photo with a one-line notice; the preference listener removes the layer. */
     private void revertToPhoto() {
         TermuxAppSharedPreferences prefs = mHost.preferences();
+        int message = mMotion.kind == WallpaperMotion.Kind.VIDEO
+            ? R.string.wallpaper_motion_reverted_video : R.string.wallpaper_motion_reverted;
         if (prefs != null) ShaderStore.apply(mActivity, prefs.getSharedPreferences(), WallpaperMotion.photo());
         else ShaderStore.clearPending(mActivity);
         mMotion = WallpaperMotion.photo();
         mMeta = null;
         removeLayer();
         com.termux.app.notice.AppNotice.show(mActivity, com.termux.app.notice.AppNoticeItem.Kind.WARNING,
-            R.drawable.ic_rl_wallpaper, mActivity.getString(R.string.wallpaper_motion_reverted), null, false);
+            R.drawable.ic_rl_wallpaper, mActivity.getString(message), null, false);
     }
 
     @Nullable private java.util.List<android.view.ViewGroup.LayoutParams> mInvalTraceParams;
