@@ -808,6 +808,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
+     * Moves Workspace {@code from} to number {@code to} ({@link TilingStack#moveWorkspace}) and
+     * re-places the Workspaces. False when nothing moved.
+     */
+    public boolean moveWorkspace(int from, int to) {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        if (!mStack.moveWorkspace(from, to)) return false;
+        // The Workspace the user was last in before Home keeps its identity, not its number.
+        if (mLastWorkspace == from) mLastWorkspace = to;
+        else if (from < to && mLastWorkspace > from && mLastWorkspace <= to) mLastWorkspace--;
+        else if (from > to && mLastWorkspace >= to && mLastWorkspace < from) mLastWorkspace++;
+        afterRearrange(before);
+        return true;
+    }
+
+    /**
      * Window {@code windowId} joins {@code targetId}'s tile as a tab, wherever either stands
      * ({@link TilingStack#joinTab}). False when nothing changed.
      */

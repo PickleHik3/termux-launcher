@@ -1474,4 +1474,103 @@ public class TilingStackTest {
         assertTrue("without Home it is Workspace 1", terminal.homePress(HomePlacePolicy.StartIn.HOME));
         assertEquals(Place.workspace(1), terminal.current());
     }
+
+    // ---- moving Workspaces ----------------------------------------------------------------------
+
+    private static TilingStack threeWorkspaces() {
+        TilingStack stack = TilingStack.empty(1);
+        for (int n = 1; n <= 3; n++) {
+            openInto(stack, n);
+            stack.renameWorkspace(n, "w" + n);
+        }
+        return stack;
+    }
+
+    private static String names(TilingStack stack) {
+        StringBuilder out = new StringBuilder();
+        for (int n = 1; n <= stack.workspaceCount(); n++) {
+            String name = stack.workspace(n).name();
+            out.append(name == null ? "-" : name);
+        }
+        return out.toString();
+    }
+
+    @Test
+    public void aWorkspaceMovesDownUpAndToTheEnds() {
+        TilingStack stack = threeWorkspaces();
+        assertEquals("w1w2w3-", names(stack));
+        assertTrue(stack.moveWorkspace(1, 3));
+        assertEquals("w2w3w1-", names(stack));
+        assertTrue(stack.moveWorkspace(3, 1));
+        assertEquals("w1w2w3-", names(stack));
+        assertTrue(stack.moveWorkspace(2, 1));
+        assertEquals("w2w1w3-", names(stack));
+        assertTrue(stack.moveWorkspace(1, 2));
+        assertEquals("w1w2w3-", names(stack));
+        for (int n = 1; n <= stack.workspaceCount(); n++) assertEquals(n, stack.workspace(n).number());
+        assertWaitingAtEndOnly(stack);
+    }
+
+    @Test
+    public void theWaitingWorkspaceIsPinnedAndNothingGoesAfterIt() {
+        TilingStack stack = threeWorkspaces();
+        assertFalse(stack.moveWorkspace(4, 1));
+        assertFalse(stack.moveWorkspace(1, 4));
+        assertFalse(stack.moveWorkspace(2, 2));
+        assertFalse(stack.moveWorkspace(0, 1));
+        assertFalse(stack.moveWorkspace(1, 9));
+        assertEquals("w1w2w3-", names(stack));
+        assertWaitingAtEndOnly(stack);
+    }
+
+    @Test
+    public void aMoveBackIsTheInverse() {
+        TilingStack stack = threeWorkspaces();
+        String before = stack.toJson().toString();
+        assertTrue(stack.moveWorkspace(1, 3));
+        assertTrue(stack.moveWorkspace(3, 1));
+        assertEquals(before, stack.toJson().toString());
+    }
+
+    @Test
+    public void whatAWorkspaceOwnsAndTheFrontPlaceFollowIt() {
+        TilingStack stack = threeWorkspaces();
+        stack.setSavedId(1, "saved-a");
+        stack.setAutoTile(1, false);
+        stack.setLayoutState(1, "state-a");
+        TilingWorkspace first = stack.workspace(1);
+        long window = first.windows().get(0).id();
+        stack.goTo(Place.workspace(2));
+        TilingWorkspace front = stack.workspace(2);
+
+        assertTrue(stack.moveWorkspace(1, 3));
+
+        assertSame(first, stack.workspace(3));
+        assertEquals("saved-a", stack.workspace(3).savedId());
+        assertFalse(stack.workspace(3).autoTile());
+        assertEquals("state-a", stack.workspace(3).layoutState());
+        assertEquals(Place.workspace(3), stack.placeOf(window));
+        assertSame(front, stack.workspace(1));
+        assertEquals("the front Workspace stays in front", Place.workspace(1), stack.current());
+        assertEquals(window, stack.workspace(3).focusedWindow().id());
+    }
+
+    @Test
+    public void homeStaysInFrontWhenWorkspacesMove() {
+        TilingStack stack = threeWorkspaces();
+        stack.home();
+        assertTrue(stack.moveWorkspace(2, 1));
+        assertEquals(Place.home(0), stack.current());
+    }
+
+    @Test
+    public void theNewOrderSurvivesARestart() throws Exception {
+        TilingStack stack = threeWorkspaces();
+        stack.goTo(Place.workspace(3));
+        assertTrue(stack.moveWorkspace(3, 1));
+        TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+        assertEquals("w3w1w2-", names(back));
+        assertEquals(Place.workspace(1), back.current());
+        assertEquals(stack.toJson().toString(), back.toJson().toString());
+    }
 }

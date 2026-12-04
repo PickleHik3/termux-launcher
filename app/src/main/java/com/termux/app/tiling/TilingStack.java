@@ -709,6 +709,27 @@ public final class TilingStack {
         return vertical(1);
     }
 
+    // ---- ordering Workspaces ---------------------------------------------------------------------
+
+    /**
+     * Moves Workspace {@code from} to number {@code to}; those between shift one step toward the
+     * gap. Only Workspaces holding windows move: the waiting one stays last and nothing goes after
+     * it. Everything a Workspace owns (windows, name, saved id, layout, Auto tile, focus) travels
+     * with it; its number follows its place. The place in front stays the same Workspace (or Home).
+     * Undo is {@code moveWorkspace(to, from)}. False, with nothing changed, for a number out of
+     * range, the waiting Workspace, or {@code from == to}.
+     */
+    public boolean moveWorkspace(int from, int to) {
+        int movable = workspaces.size() - 1;
+        if (from < 1 || to < 1 || from > movable || to > movable || from == to) return false;
+        TilingWorkspace front = current >= 0 && current < workspaces.size() ? workspaces.get(current) : null;
+        TilingWorkspace moved = workspaces.remove(from - 1);
+        workspaces.add(to - 1, moved);
+        for (int i = 0; i < workspaces.size(); i++) workspaces.get(i).number = i + 1;
+        if (front != null) current = workspaces.indexOf(front);
+        return true;
+    }
+
     // ---- naming and what layouts report ----------------------------------------------------------
 
     /** Names Workspace {@code number}; a blank name clears it. The name stays as numbers change. */
