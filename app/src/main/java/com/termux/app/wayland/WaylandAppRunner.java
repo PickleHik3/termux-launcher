@@ -715,6 +715,7 @@ public final class WaylandAppRunner {
                 socketOwner != null && socketOwner.isListening())
                 ? LinuxWindowsEnv.waylandDisplay(SOCKET_DIR, SOCKET_NAME, null) : null,
             running ? xDisplay : null);
+        com.termux.app.x11.X11DisplayServerState.setXwaylandTaken(running ? xDisplay : null);
     }
 
     private void xDisplayReported(@Nullable String display) {

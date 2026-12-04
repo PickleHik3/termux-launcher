@@ -418,7 +418,7 @@ public final class X11DisplayHostController {
         java.util.List<Integer> live = X11Sockets.liveDisplays(
             X11Sockets.socketDir(), X11Sockets.LOCAL_SOCKET);
         return ":" + X11Sockets.serverDisplay(live,
-            LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandDisplay()));
+            LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken()));
     }
 
     // ---- The keyboard that follows text fields ------------------------------------------------

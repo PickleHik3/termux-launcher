@@ -201,4 +201,17 @@ public class X11DisplayServerStateTest {
         assertNull(TermuxShellEnvironment.getWaylandDisplayForNewSessions());
         assertNull("Xwayland's number goes with the host", displayForNewSession());
     }
+
+    @Test public void singleScreenKeepsItsDisplayWhenWindowsIsDeselected() {
+        X11DisplayServerState.setWaylandDisplays("wayland-0", ":1");
+        X11DisplayServerState.setXwaylandTaken(":1");
+        // The main display moves away from Windows: shells get no Wayland display, the host runs on.
+        X11DisplayServerState.setWaylandDisplays(null, null);
+        assertEquals(":1", X11DisplayServerState.xwaylandTaken());
+        int taken = com.termux.app.wayland.LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken());
+        assertEquals(2, X11Sockets.serverDisplay(java.util.Arrays.asList(1, 2), taken));
+        // The host stops: nothing is taken any more.
+        X11DisplayServerState.setXwaylandTaken(null);
+        assertNull(X11DisplayServerState.xwaylandTaken());
+    }
 }
