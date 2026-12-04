@@ -1,0 +1,339 @@
+package com.termux.app.wayland;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Application;
+import android.content.ComponentName;
+import android.graphics.SurfaceTexture;
+import android.os.Binder;
+import android.os.Build;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.TextureView;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Array;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A fixed-size Linux window in a tile (a pane of the tiling desktop) is shown at its own size,
+ * centred, and scaled down only when it is bigger than the tile; a resizable one fills its tile.
+ * Seen on pong with gtk3-demo's Entry Buffer, stretched over a 1036x1240 tile.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class LinuxWindowsControllerFixedPaneTest {
+
+    private static final int FIXED_FLAGS = ILinuxWindows.WINDOW_CLASS_FIXED << ILinuxWindows.WINDOW_CLASS_SHIFT;
+    private static final int DIALOG_FLAGS = ILinuxWindows.WINDOW_CLASS_DIALOG << ILinuxWindows.WINDOW_CLASS_SHIFT;
+    private static final int TILE_W = 1036;
+    private static final int TILE_H = 1240;
+
+    private final Application app = ApplicationProvider.getApplicationContext();
+    private LinuxWindowsController controller;
+    private ILinuxWindowsCallback callback;
+    private LinuxWindowPageView frame;
+    /** Every configure the host was sent: id, width, height, scale. */
+    private final List<Object[]> configures = new ArrayList<>();
+    /** The last setVisible per window. */
+    private final Map<Long, Boolean> visible = new HashMap<>();
+    /** The windows that were sent a touch. */
+    private final List<Long> touched = new ArrayList<>();
+
+    private static Object zero(Class<?> type) {
+        return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
+    }
+
+    @Before
+    public void attach() {
+        Binder binder = new Binder();
+        ILinuxWindows windows = (ILinuxWindows) Proxy.newProxyInstance(
+            ILinuxWindows.class.getClassLoader(), new Class<?>[] {ILinuxWindows.class},
+            (proxy, method, args) -> {
+                if (method.getName().equals("addCallback")) callback = (ILinuxWindowsCallback) args[0];
+                if (method.getName().equals("configure")) configures.add(args.clone());
+                if (method.getName().equals("setVisible")) visible.put((Long) args[0], (Boolean) args[1]);
+                if (method.getName().equals("touch")) touched.add((Long) args[0]);
+                if (method.getName().equals("asBinder")) return binder;
+                return zero(method.getReturnType());
+            });
+        binder.attachInterface(windows, ILinuxWindows.DESCRIPTOR);
+        shadowOf(app).setComponentNameAndServiceForBindService(
+            new ComponentName(app, LinuxWindowsService.class), binder);
+        LinuxWindowsController.Host host = (LinuxWindowsController.Host) Proxy.newProxyInstance(
+            LinuxWindowsController.Host.class.getClassLoader(),
+            new Class<?>[] {LinuxWindowsController.Host.class}, (proxy, method, args) -> {
+                if (method.getName().equals("iconLookup")) return LinuxWindowIcons.Lookup.NONE;
+                return zero(method.getReturnType());
+            });
+        controller = new LinuxWindowsController(app, host);
+        controller.start();
+        idle();
+        assertNotNull("the controller listens to the host", callback);
+    }
+
+    private void idle() {
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** Opens window {@code id} with {@code flags} and takes it into a tile laid out at the tile's size. */
+    private FrameLayout tileOf(long id, int flags) throws Exception {
+        callback.onWindowCreated(id, "Entry Buffer", "gtk3-demo", 1234, flags, 0L);
+        idle();
+        frame = controller.takeIntoPane(id, true);
+        assertNotNull(frame);
+        layOut(frame);
+        return frame.slot();
+    }
+
+    /** Opens Main window {@code id} in a split's tile, laid out, with the Terminal page shown. */
+    private FrameLayout splitTileOf(long id) throws Exception {
+        callback.onWindowCreated(id, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        controller.setTerminalShown(true);
+        frame = controller.takeIntoPane(id, false);
+        assertNotNull(frame);
+        layOut(frame);
+        return frame.slot();
+    }
+
+    private void layOut(View frame) {
+        layOut(frame, TILE_W);
+    }
+
+    private void layOut(View frame, int width) {
+        frame.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(TILE_H, View.MeasureSpec.EXACTLY));
+        frame.layout(0, 0, width, TILE_H);
+        idle();
+    }
+
+    /** The view drawn on top of {@code slot}: a dialog is added after its parent's. */
+    private static View top(FrameLayout slot) {
+        return slot.getChildAt(slot.getChildCount() - 1);
+    }
+
+    /** The texture of {@code v} became available, as the framework says once the view is drawn. */
+    private static void textureCame(View v) {
+        TextureView t = (TextureView) v;
+        t.getSurfaceTextureListener().onSurfaceTextureAvailable(new SurfaceTexture(0), t.getWidth(), t.getHeight());
+    }
+
+    /** The last configure window {@code id} was sent: id, width, height, scale; null for none. */
+    private Object[] lastConfigure(long id) {
+        for (int i = configures.size() - 1; i >= 0; i--) {
+            if ((Long) configures.get(i)[0] == id) return configures.get(i);
+        }
+        return null;
+    }
+
+    private float density() {
+        return app.getResources().getDisplayMetrics().density;
+    }
+
+    private static FrameLayout.LayoutParams lp(FrameLayout slot) {
+        return (FrameLayout.LayoutParams) slot.getChildAt(0).getLayoutParams();
+    }
+
+    @Test
+    public void aFixedWindowInATileIsCentredAtItsOwnSize() throws Exception {
+        FrameLayout slot = tileOf(5L, FIXED_FLAGS);
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", 954, 396);
+        idle();
+        View v = slot.getChildAt(0);
+        assertEquals(954, lp(slot).width);
+        assertEquals(396, lp(slot).height);
+        assertEquals(Gravity.CENTER, lp(slot).gravity);
+        assertEquals(1f, v.getScaleX(), 0f);
+        assertEquals(1f, v.getScaleY(), 0f);
+    }
+
+    @Test
+    public void aFixedWindowBiggerThanItsTileIsScaledDownWhole() throws Exception {
+        FrameLayout slot = tileOf(5L, FIXED_FLAGS);
+        int w = slot.getWidth() * 2;
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", w, 100);
+        idle();
+        View v = slot.getChildAt(0);
+        assertEquals(w, lp(slot).width);
+        assertEquals(0.5f, v.getScaleX(), 0.001f);
+        assertEquals(0.5f, v.getScaleY(), 0.001f);
+    }
+
+    /**
+     * gtk3-demo --run=entry_buffer on pong (12-04): the dialog of a window already in a tile is
+     * drawn over it at its own size, centred, told to draw (the host draws only a visible window;
+     * the Linux page is not in front under the tiling desktop) and takes touches.
+     */
+    @Test
+    public void aDialogOverAParentInATileIsShownAtItsOwnSize() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        View parentView = slot.getChildAt(0);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        assertEquals(2, slot.getChildCount());
+        assertSame(parentView, slot.getChildAt(0));
+        View dialog = top(slot);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dialog.getLayoutParams();
+        assertEquals(600, lp.width);
+        assertEquals(400, lp.height);
+        assertEquals(Gravity.CENTER, lp.gravity);
+        assertEquals(FrameLayout.LayoutParams.MATCH_PARENT, lp(slot).width);
+        layOut(frame);
+        textureCame(dialog);
+        assertEquals(Boolean.TRUE, visible.get(7L));
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        dialog.dispatchTouchEvent(down);
+        down.recycle();
+        assertTrue("the dialog takes the touch", touched.contains(7L));
+    }
+
+    /**
+     * A dialog wider than its parent's tile but not taller: scaled down whole about its centre,
+     * the same on both axes, its view kept at its drawn size; never squeezed on one axis.
+     */
+    @Test
+    public void oversizedParentedDialogScalesUniformly() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        int w = slot.getWidth() * 2;
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", w, 100);
+        idle();
+        View dialog = top(slot);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dialog.getLayoutParams();
+        assertEquals(w, lp.width);
+        assertEquals(100, lp.height);
+        assertEquals(Gravity.CENTER, lp.gravity);
+        assertEquals(0.5f, dialog.getScaleX(), 0.001f);
+        assertEquals(0.5f, dialog.getScaleY(), 0.001f);
+        // It is still told the width that fits, so a dialog that can resize needs no scaling.
+        Object[] told = lastConfigure(7L);
+        assertNotNull(told);
+        assertEquals(slot.getWidth(), ((Integer) told[1]).intValue());
+        assertEquals(100, ((Integer) told[2]).intValue());
+    }
+
+    /**
+     * The launcher takes a new window into a tile a moment after it is announced: its dialog, and
+     * a size it said before the tile was laid out, wait for the tile and appear in it.
+     */
+    @Test
+    public void aDialogOfAParentNotYetInATileAppearsOnceTheTileIsLaidOut() throws Exception {
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        controller.setTerminalShown(true);
+        frame = controller.takeIntoPane(6L, false);
+        assertNotNull(frame);
+        idle();
+        layOut(frame);
+        FrameLayout slot = frame.slot();
+        assertEquals(2, slot.getChildCount());
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) top(slot).getLayoutParams();
+        assertEquals(600, lp.width);
+        assertEquals(400, lp.height);
+        layOut(frame);
+        textureCame(top(slot));
+        assertEquals(Boolean.TRUE, visible.get(7L));
+    }
+
+    /** A dialog whose parent is unknown opens over the page in front, at its own size, drawing. */
+    @Test
+    public void aParentlessDialogOpensOverThePageInFront() throws Exception {
+        LinuxWindowPageView page = controller.page();
+        layOut(page);
+        callback.onWindowCreated(8L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 99L);
+        idle();
+        callback.onWindowChanged(8L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        assertEquals(Boolean.TRUE, visible.get(8L));
+        View dialog = top(page.slot());
+        assertNotNull(dialog);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dialog.getLayoutParams();
+        assertEquals(600, lp.width);
+        assertEquals(400, lp.height);
+    }
+
+    /** A dialog over a tile draws at the tile's scale, so its text matches its parent's. */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void parentedDialogUsesTileScale() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        float tileScale = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        float ownScale = LinuxDisplayScale.windowScale(null, density(), 600);
+        assertNotEquals("the case needs widths at different stops", tileScale, ownScale, 0f);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        Object[] c = lastConfigure(7L);
+        assertNotNull(c);
+        assertEquals(600, c[1]);
+        assertEquals(400, c[2]);
+        assertEquals(tileScale, (Float) c[3], 0f);
+    }
+
+    /**
+     * Only the tile changes size and crosses a scale stop: the Fixed window is told the new scale
+     * at its unchanged drawn size; the same layout again sends nothing.
+     */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void fixedWindowReconfiguresWhenTileCrossesScaleStop() throws Exception {
+        FrameLayout slot = tileOf(5L, FIXED_FLAGS);
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", 954, 396);
+        idle();
+        float before = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        Object[] c = lastConfigure(5L);
+        assertNotNull(c);
+        assertEquals(before, (Float) c[3], 0f);
+        layOut(frame, 1600);
+        float after = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        assertNotEquals("the case needs the tile to cross a stop", before, after, 0f);
+        c = lastConfigure(5L);
+        assertEquals(954, c[1]);
+        assertEquals(396, c[2]);
+        assertEquals(after, (Float) c[3], 0f);
+        int sent = configures.size();
+        layOut(frame, 1600);
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", 954, 396);
+        idle();
+        assertEquals(sent, configures.size());
+    }
+
+    /** What must not change: a resizable window fills its tile whatever it drew. */
+    @Test
+    public void aMainWindowInATileFillsIt() throws Exception {
+        FrameLayout slot = tileOf(6L, 0);
+        callback.onWindowChanged(6L, "Demo", "gtk3-demo", 954, 396);
+        idle();
+        assertEquals(FrameLayout.LayoutParams.MATCH_PARENT, lp(slot).width);
+        assertEquals(FrameLayout.LayoutParams.MATCH_PARENT, lp(slot).height);
+        assertEquals(1f, slot.getChildAt(0).getScaleX(), 0f);
+    }
+}

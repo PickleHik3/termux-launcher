@@ -103,7 +103,7 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{WindowClass, WindowHints, WindowKind};
+use crate::window_class::{announces, waits_for_parent, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -480,10 +480,14 @@ pub struct Toplevel {
     /// The launcher's setVisible; drawn only while visible and with a window.
     visible: bool,
     view_size: Option<(i32, i32)>,
-    /// Decided once, before the first configure (xdg) or at the map request (X11).
+    /// Decided before the first configure and again, for good, at the first buffer (xdg), or at
+    /// the map request (X11).
     class: WindowClass,
     /// The launcher shows it full screen (its SetFullscreen).
     fullscreen: bool,
+    /// Since when it has had its first buffer and waits for its xdg parent's announce
+    /// (`announce_or_wait`); None when it does not wait.
+    parent_wait: Option<Instant>,
     /// It asked for full screen before it was announced; the launcher hears it at announce.
     asked_fullscreen: bool,
     /// The scale the launcher shows this toplevel at: its app's own, else the screen's density.
@@ -533,7 +537,7 @@ pub struct Toplevel {
 }
 
 impl Toplevel {
-    /// The class decided before the first configure; the X11 resize path reads it.
+    /// The class the window was announced with; the X11 resize path reads it.
     pub fn class(&self) -> WindowClass {
         self.class
     }
@@ -1540,16 +1544,15 @@ impl State {
         pointer.frame(self);
     }
 
-    /// What waits for a tick: (a shown toplevel or a loose surface, a hidden toplevel).
+    /// What waits for a tick: (a shown or not yet announced toplevel, or a loose surface; a
+    /// hidden toplevel) (`Paced::waits`).
     fn waiting(&self) -> (bool, bool) {
         let mut hidden_waits = false;
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
-            if t.is_shown() {
-                frame_due |= t.paced.has_work();
-            } else {
-                hidden_waits |= t.paced.has_waiting();
-            }
+            let (due, hidden) = t.paced.waits(t.is_shown(), t.announced);
+            frame_due |= due;
+            hidden_waits |= hidden;
         }
         (frame_due, hidden_waits)
     }
@@ -1685,7 +1688,10 @@ impl State {
             if keepalive && !shown {
                 self.discard_feedback(i);
             }
-            if let Some(buffer) = self.toplevels[i].paced.tick(shown, keepalive, &mut releases, &mut frames) {
+            // A window not yet announced has no view to wait for: its frame callbacks are answered
+            // on every tick, so a client that waits for one before its first buffer draws it.
+            let answer = keepalive || !self.toplevels[i].announced;
+            if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
                 // on the next read, never as a missed one.
                 let hash = self.settle_hash(i, &buffer);
@@ -1893,7 +1899,7 @@ impl State {
                 t.commits += 1;
                 trace_counter("Wl.commits", Some(t.id), t.commits as i64);
                 if !t.announced {
-                    self.announce(i);
+                    self.announce_or_wait(i);
                 }
             }
             None => {
@@ -1902,8 +1908,9 @@ impl State {
                     // Subsurface positions and order apply with this commit.
                     t.paced.repaint();
                 }
-                if !t.announced && t.shell.is_initial_configure_sent() {
-                    // The initial (bufferless) commit: title and app id are set by now.
+                let xdg = matches!(t.shell, Shell::Xdg(_));
+                if !t.announced && t.shell.is_initial_configure_sent() && announces(xdg, false) {
+                    // The initial (bufferless) commit of a layer surface: its request is in by now.
                     self.announce(i);
                 }
             }
@@ -2286,6 +2293,85 @@ impl State {
         focused.or_else(|| self.toplevels.iter().filter(x11).last()).map(|t| t.id)
     }
 
+    /// Toplevel `i` has its first buffer: an xdg toplevel is classed again from what its client
+    /// has said by now (`window_class::announces`; an X window keeps its map-time class) and
+    /// announced, unless it names an xdg parent that is not announced yet. Then it waits for that
+    /// parent's announce, which announces it too, at most `PARENT_WAIT`, after which
+    /// `announce_overdue` announces it without a parent.
+    fn announce_or_wait(&mut self, i: usize) {
+        let now = Instant::now();
+        let first = self.toplevels[i].parent_wait.is_none();
+        let since = *self.toplevels[i].parent_wait.get_or_insert(now);
+        if waits_for_parent(self.parent_pending(i), now.saturating_duration_since(since)) {
+            if first && !self.arm_parent_wait() {
+                // No timer, no wait: a window must never stay unannounced.
+                self.announce_classed(i);
+            }
+            return;
+        }
+        self.announce_classed(i);
+    }
+
+    /// Classes an xdg toplevel from its hints, then announces it; it no longer waits.
+    fn announce_classed(&mut self, i: usize) {
+        self.toplevels[i].parent_wait = None;
+        if matches!(self.toplevels[i].shell, Shell::Xdg(_)) {
+            self.set_class(i);
+        }
+        self.announce(i);
+    }
+
+    /// Whether toplevel `i` names an xdg parent that is a toplevel not yet announced.
+    fn parent_pending(&self, i: usize) -> bool {
+        let Shell::Xdg(s) = &self.toplevels[i].shell else { return false };
+        s.parent().is_some_and(|p| {
+            self.toplevels.iter().any(|t| !t.announced && t.shell.wl_surface().as_ref() == Some(&p))
+        })
+    }
+
+    /// One timer, `PARENT_WAIT` from now, for the windows that started waiting now. False when it
+    /// could not be armed.
+    fn arm_parent_wait(&mut self) -> bool {
+        let res = self.loop_handle.insert_source(Timer::from_duration(PARENT_WAIT), |_, _, state| {
+            state.announce_overdue();
+            TimeoutAction::Drop
+        });
+        match res {
+            Ok(_) => true,
+            Err(e) => {
+                lwarn!("parent wait timer: {e}");
+                false
+            }
+        }
+    }
+
+    /// Announces every window whose wait for its parent ran out, without a parent.
+    fn announce_overdue(&mut self) {
+        let now = Instant::now();
+        for i in 0..self.toplevels.len() {
+            let t = &self.toplevels[i];
+            let Some(since) = t.parent_wait else { continue };
+            if !t.announced && now.saturating_duration_since(since) >= PARENT_WAIT {
+                linfo!("window waited {} ms for its parent, which never mapped: announced alone", PARENT_WAIT.as_millis());
+                self.announce_classed(i);
+            }
+        }
+    }
+
+    /// Announces the windows waiting for toplevel `i`, just announced, as their parent.
+    fn announce_waiting_children(&mut self, i: usize) {
+        let Some(parent) = self.toplevels[i].shell.wl_surface() else { return };
+        for j in 0..self.toplevels.len() {
+            let t = &self.toplevels[j];
+            if t.announced || t.parent_wait.is_none() {
+                continue;
+            }
+            if matches!(&t.shell, Shell::Xdg(s) if s.parent().as_ref() == Some(&parent)) {
+                self.announce_classed(j);
+            }
+        }
+    }
+
     pub fn announce(&mut self, i: usize) {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (title, app_id) = self.toplevels[i].shell.names();
@@ -2318,6 +2404,8 @@ impl State {
         }
         // An inhibitor made before the window was announced counts from now.
         self.refresh_inhibit();
+        // A dialog that drew before this window did is announced now, as its dialog.
+        self.announce_waiting_children(i);
     }
 
     /// The pane toplevel `i` is shown in, in the units its client is configured in: the view
@@ -2368,7 +2456,8 @@ impl State {
 
     /// The first xdg configure: classifies, then tells Main the pane (the view's, else the page
     /// a new window gets) and every class the pane as bounds; Dialog, Fixed and Transient pick
-    /// their own size. A window sized from the page takes the page's scale with it.
+    /// their own size. A window sized from the page takes the page's scale with it. The class is
+    /// decided again at the first buffer, when the window is announced (`announces`).
     fn send_first_configure(&mut self, i: usize) {
         if matches!(self.toplevels[i].shell, Shell::Layer(..)) {
             self.send_layer_configure(i);
@@ -2398,8 +2487,14 @@ impl State {
                     xdg_toplevel::WmCapabilities::WindowMenu,
                 ]);
             });
+            // Its first buffer is drawn at the output and scale it is shown at, though the launcher
+            // hears of it only with that buffer (`announce`, which repeats both harmlessly).
+            if let Some(surface) = t.shell.wl_surface() {
+                self.output.enter(&surface);
+            }
+            self.apply_scale(i);
         }
-        t.shell.send_configure();
+        self.toplevels[i].shell.send_configure();
     }
 
     /// A layer surface's committed request: size, anchors, margins (logical px), keyboard.
@@ -2470,6 +2565,7 @@ impl State {
             id: 0,
             shell,
             announced: false,
+            parent_wait: None,
             inhibiting: false,
             urgent: false,
             icon: Default::default(),
@@ -2520,6 +2616,7 @@ impl State {
         let id = t.id;
         let was_announced = t.announced;
         t.announced = false;
+        t.parent_wait = None;
         t.inhibiting = false;
         t.urgent = false;
         t.id = 0;

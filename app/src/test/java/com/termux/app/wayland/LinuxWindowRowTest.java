@@ -140,6 +140,16 @@ public class LinuxWindowRowTest {
         assertArrayEquals(new int[] {0, 125, 500, 250}, out);
     }
 
+    /** gtk3-demo's Entry Buffer, 954 px wide in a 1036 px tile: its scale is the tile's, not its own width's. */
+    @Test
+    public void aWindowAtItsDrawnSizeTakesItsScaleFromItsSlot() {
+        assertEquals(1036, LinuxWindowRow.scaleWidth(true, 954, 1036));
+        // A view that fills its slot, or a slot not laid out yet: the view's width.
+        assertEquals(1036, LinuxWindowRow.scaleWidth(false, 1036, 1036));
+        assertEquals(954, LinuxWindowRow.scaleWidth(false, 954, 1036));
+        assertEquals(954, LinuxWindowRow.scaleWidth(true, 954, 0));
+    }
+
     /** About Xfce on pong: a 1552x1294 minimum in a 1231x1558 slot is cut off unless shown whole. */
     @Test
     public void aWindowOverItsSlotOnEitherAxisIsShownWholeAndOneThatFitsFillsIt() {
