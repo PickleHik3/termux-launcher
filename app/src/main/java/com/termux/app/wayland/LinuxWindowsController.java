@@ -246,6 +246,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             return isFixed() || fitting;
         }
 
+        /** A dialog drawn in its parent's slot: not in a row, a pane or over the page in front. */
+        boolean overParent() {
+            return parentId != 0 && !inRow && !inPane && !floating && !layer;
+        }
+
         /** Its frame follows its slot: Fixed always, a Main window of the row for when it overflows. */
         boolean followsSlot() {
             return isFixed() || windowClass == ILinuxWindows.WINDOW_CLASS_MAIN && inRow && !inPane && !floating;
@@ -297,7 +302,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             try {
                 sendConfigure(this, w, h);
                 service.setSurface(id, surface);
-                service.setVisible(id, floating ? overShown : inPane ? paneDrawing(this) : front);
+                service.setVisible(id, drawsNow(this));
             } catch (RemoteException ignored) {
             }
         }
@@ -381,7 +386,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         replacePosted = false;
         for (int i = 0; i < windows.size(); i++) {
             Win w = windows.valueAt(i);
-            if (w.floating && w.overShown) placeDialog(w);
+            if (w.floating && w.overShown || w.overParent()) placeDialog(w);
             else if (w.followsSlot()) placeFixed(w);
         }
     };
@@ -969,9 +974,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         int placement = LinuxWindowRow.placement(w.windowClass, parentId, windows.get(parentId) != null);
         if (placement == LinuxWindowRow.PLACE_OVER_PARENT) {
-            // A dialog: drawn over its parent's window, which shows it when bound.
+            // A dialog: drawn over its parent's window, which shows it when bound or in a pane; until
+            // then it waits, and the parent's attachViews brings it.
             Win parent = windows.get(parentId);
             if (parent != null && (parent.inPane || parent.id == boundId && nearFront)) attachViews(parent);
+            boolean shown = w.view != null && w.view.getParent() != null;
+            Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens over its parent " + parentId
+                + (shown ? ", shown now" : ", waits for its parent's place"));
             return;
         }
         if (placement == LinuxWindowRow.PLACE_OVER_FRONT) {
@@ -1464,6 +1473,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- views ----------------------------------------------------------------------------------
 
+    /**
+     * Whether {@code w} draws now, as the host is told when its texture comes: over the page in
+     * front while shown there, a pane while its split or Float shows, a dialog over its parent
+     * while the parent does, a window of the row while the Linux page is in front.
+     */
+    private boolean drawsNow(@NonNull Win w) {
+        Win owner = w;
+        if (w.overParent()) {
+            Win parent = windows.get(w.parentId);
+            if (parent != null) owner = parent;
+        }
+        if (owner.floating) return owner.overShown;
+        if (owner.inPane) return paneDrawing(owner);
+        return front;
+    }
+
     /** Puts {@code w}'s view, then its dialogs' centred over it, in the page's slot. */
     private void attachViews(@NonNull Win w) {
         if (w.id == fullscreen.fullscreenId()) {
@@ -1518,13 +1543,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         FrameLayout slot = d.floating && v != null && v.getParent() instanceof FrameLayout
             ? (FrameLayout) v.getParent() : parent == null ? page.slot() : slotOf(parent);
         if (v == null || v.getParent() != slot) return;
+        // Not laid out yet: the slot's layout change places it (replaceAll).
+        if (slot.getWidth() <= 0 || slot.getHeight() <= 0) return;
         LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-        if (lp.width == dialogFrame[2] && lp.height == dialogFrame[3]) return;
-        lp.width = dialogFrame[2];
-        lp.height = dialogFrame[3];
-        lp.gravity = Gravity.CENTER;
-        v.setLayoutParams(lp);
+        if (lp.width != dialogFrame[2] || lp.height != dialogFrame[3] || lp.gravity != Gravity.CENTER) {
+            lp.width = dialogFrame[2];
+            lp.height = dialogFrame[3];
+            lp.gravity = Gravity.CENTER;
+            v.setLayoutParams(lp);
+        }
     }
 
     /** Places a layer surface from its anchors, margins and size ({@link LinuxWindowRow#layerFrame}); compares first. */
