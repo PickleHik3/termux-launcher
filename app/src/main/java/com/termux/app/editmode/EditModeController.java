@@ -23,6 +23,17 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.things.BarPath;
+import com.termux.app.things.Selection;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingCard;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingList;
+import com.termux.app.things.ThingProvider;
+import com.termux.app.things.ThingRegistry;
+import com.termux.app.things.ThingTouchView;
+import com.termux.app.things.TouchDispatch;
 import com.termux.app.launcher.data.IconPackChoices;
 import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlLooks;
@@ -443,9 +454,7 @@ public final class EditModeController {
     @Nullable private View mWallpaperCard;
     @Nullable private View mHomeCard;
     @Nullable private View mBarCard;
-    @Nullable private TextView mBarChip;
     @Nullable private View mWindowsCard;
-    @Nullable private TextView mWindowsChip;
     @Nullable private View mWindowTab;
     @Nullable private View mTextTab;
     @Nullable private TextView mWindowTabChip;
@@ -483,10 +492,8 @@ public final class EditModeController {
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
-    @Nullable private TextView mHomeChip;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
     @NonNull private final List<Chip> mNumeralsChips = new ArrayList<>();
-    @Nullable private TextView mWallpaperChip;
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
     @Nullable private android.widget.Switch mDriftSwitch;
     @Nullable private android.widget.Switch mColoursSwitch;
@@ -502,7 +509,6 @@ public final class EditModeController {
     @Nullable private View mCustomRows;
     /** The Global card's Refraction section (Depth and Shine), there only while refraction is on (#500). */
     @Nullable private View mRefractionRows;
-    @Nullable private TextView mGlobalChip;
     @NonNull private final List<Chip> mTintChips = new ArrayList<>();
     @NonNull private final List<Chip> mIconPackChips = new ArrayList<>();
     @Nullable private LinearLayout mIconPackRow;
@@ -524,11 +530,8 @@ public final class EditModeController {
     /** Bumped by every icon pack tap and listing: a late answer for an older one is dropped. */
     private int mIconPackGeneration;
     private boolean mIconPacksAsked;
-    @Nullable private TextView mKeyboardChip;
-    @Nullable private EditGlyphButton mUndo;
-    @Nullable private EditGlyphButton mRevert;
-    @Nullable private EditGlyphButton mDone;
-    @Nullable private View mStrip;
+    /** The one bar: Add, the selection's path, Undo, Revert, Done. */
+    @Nullable private WidgetEditBar mStrip;
     /** The legibility meter (#448): above the open card while an Opacity or Blur drag is live. */
     @Nullable private LinearLayout mMeter;
     @Nullable private TextView mMeterText;
@@ -558,6 +561,7 @@ public final class EditModeController {
     private final TerlLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
         if (this.mLook != null) this.mLook.redress();
+        if (this.mStrip != null) this.mStrip.redressLook();
         refresh();
     };
     /**
@@ -569,21 +573,22 @@ public final class EditModeController {
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
+        mThings.register(mBuiltIn);
     }
 
     public boolean isOpen() {
         return mOverlay != null;
     }
 
-    /** The card open now, or null at rest. */
+    /** Edit mode's own card open now, or null (at rest, or a thing's card or the list is up). */
     @Nullable
     public Card openCard() {
         return mOpenCard;
     }
 
     /**
-     * The visit as text, for the window about to be rebuilt (a theme change recreates it): the open
-     * card and the session's history. Null when edit mode is not open.
+     * The visit as text, for the window about to be rebuilt (a theme change recreates it): the
+     * selected thing and the session's history. Null when edit mode is not open.
      */
     @Nullable
     public String carry() {
@@ -593,8 +598,12 @@ public final class EditModeController {
         if (!isOpen() || session == null) return null;
         String saved = session.save();
         if (saved == null) return null;
+        // Providers whose steps live in memory keep them for the rebuilt window's (the journal's
+        // order in the saved text names them).
+        for (ThingProvider provider : mThings.providers()) provider.park();
+        String selected = mSelection.primary();
         return EditModeCarry.encode(new EditModeCarry.Header(
-            mOpenCard == null ? EditModeDoor.AT_REST : mOpenCard.name(),
+            selected == null ? EditModeDoor.AT_REST : selected,
             mOpenCard == Card.WINDOWS && mTextTabShown, mStartPlace, mMovedTo)) + "\n" + saved;
     }
 
@@ -602,7 +611,7 @@ public final class EditModeController {
     public void reopen(@NonNull String carried) {
         int cut = carried.indexOf('\n');
         EditModeCarry.Header header = EditModeCarry.decode(cut < 0 ? "" : carried.substring(0, cut));
-        Card card = cut < 0 ? null : EditModeDoor.cardOf(header.card);
+        String thing = cut < 0 ? null : EditModeDoor.thingOf(header.card);
         EditSession restored = null;
         if (cut >= 0) {
             restored = EditSession.restore(carried.substring(cut + 1), mHost.looks(), mHost.launcher(),
@@ -612,8 +621,8 @@ public final class EditModeController {
         // The place the visit began on and the one it moved to, kept so Done still goes back to the start.
         mStartPlace = header.startPlace;
         mMovedTo = header.movedTo;
-        if (card != null) openCard(card);
-        if (card == Card.WINDOWS && header.textTab) mTextTabShown = true;
+        if (thing != null) selectThing(thing, false, false);
+        if (ThingIds.WORKSPACE.equals(thing) && header.textTab) mTextTabShown = true;
         refresh();
         place();
     }
@@ -638,33 +647,25 @@ public final class EditModeController {
         return mHost instanceof WindowsHost ? ((WindowsHost) mHost).windows() : null;
     }
 
-    /** Opens edit mode, on {@code card} when one is named. Already open, it only raises the card. */
+    /** Opens edit mode on {@code card}'s thing (see {@link #openOn}); null opens with nothing selected. */
     public void open(@Nullable Card card) {
-        if (!isOpen() && !build(null)) return;
-        if (card != null) openCard(card);
-        refresh();
-        place();
+        openOn(card == null ? null : EditModeDoor.thingOf(card));
     }
 
-    /** Raises {@code card}; a surface that is not on screen comes up while its card is open. */
+    /** Selects {@code card}'s thing, which raises the card; a surface that is not on screen comes up. */
     public void openCard(@NonNull Card card) {
-        openCard(card, false);
+        selectThing(EditModeDoor.thingOf(card), false, false);
     }
 
     /**
-     * A strip chip's tap (#503): moves edit mode to the place {@code card} is edited on
-     * ({@link EditPlaces}), then raises it. A tap on the empty air or a window opens its card where
-     * it is, so a tap never pulls the screen away from under the finger.
+     * Raises edit mode's own {@code card}; {@code move} first goes to the place it is edited on
+     * ({@link EditPlaces}: a door or the list), a tap on the screen never pulls it away.
      */
-    private void openCardFromChip(@NonNull Card card) {
-        openCard(card, true);
-    }
-
     private void openCard(@NonNull Card card, boolean move) {
         if (!isOpen() || mCard == null || mGlobalCard == null || mWallpaperCard == null || mHomeCard == null
             || mBarCard == null || mWindowsCard == null) return;
         if (mOpenCard == card) {
-            // Its chip again after the user moved away: back to its place, the keyboard up again.
+            // Chosen again after the user moved away: back to its place, the keyboard up again.
             if (move && movePlaceFor(card) && card == Card.KEYBOARD && !mHost.isKeyboardShown()) {
                 mHost.showKeyboard();
             }
@@ -672,7 +673,7 @@ public final class EditModeController {
         }
         // The card before goes first (a keyboard it raised goes down), then the place moves, so the
         // keyboard comes up on the Workspace it is edited on.
-        closeCard();
+        hideCards();
         if (move) movePlaceFor(card);
         if (card == Card.HOME) rebuildHomeCardIfSwitched();
         mOpenCard = card;
@@ -704,7 +705,7 @@ public final class EditModeController {
         return mHost instanceof PlaceHost && ((PlaceHost) mHost).workspaceHolds(number, terminal);
     }
 
-    /** Leaving: back to the place edit mode was opened on, when a chip moved it and it still stands there. */
+    /** Leaving: back to the place edit mode was opened on, when a door or the list moved it and it still stands there. */
     private void movePlaceBack() {
         int start = mStartPlace;
         int movedTo = mMovedTo;
@@ -725,9 +726,32 @@ public final class EditModeController {
         return view;
     }
 
-    /** Closes the open card; false when none is open. */
+    /**
+     * Clears the selection, which puts its card (or the list) down; false when nothing was selected
+     * and nothing was up.
+     */
     public boolean closeCard() {
-        if (mOpenCard == null) return false;
+        if (!isOpen()) return false;
+        if (mListShown) {
+            dismissList();
+            return true;
+        }
+        if (mSelection.isEmpty() && mOpenCard == null && mThingCardOpen == null) return false;
+        selectThing(null, false, false);
+        return true;
+    }
+
+    /** Puts every card down, edit mode's own and a thing's; the selection stays as it is. */
+    private void hideCards() {
+        ThingCard thingCard = mThingCardOpen;
+        mThingCardOpen = null;
+        if (mThingCardView != null) setVisible(mThingCardView, false);
+        mThingCardView = null;
+        if (thingCard != null) thingCard.hidden();
+        if (mOpenCard == null) {
+            place();
+            return;
+        }
         Card closing = mOpenCard;
         mOpenCard = null;
         if (mCard != null) setVisible(mCard, false);
@@ -748,12 +772,11 @@ public final class EditModeController {
         }
         refresh();
         place();
-        return true;
     }
 
     /**
-     * Back, one layer at a time: the wallpaper picker over the card, then the card, then edit mode.
-     * False when edit mode is not open.
+     * Back, one layer at a time: the wallpaper picker over the card, then the list or the selection,
+     * then edit mode. False when edit mode is not open.
      */
     public boolean onBack() {
         if (!isOpen()) return false;
@@ -768,10 +791,36 @@ public final class EditModeController {
         if (!isOpen()) return;
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         dismissCopyMenu();
-        closeCard();
+        hideList();
+        selectThing(null, false, false);
         movePlaceBack();
-        if (mSession != null) mSession.end();
+        // Every provider ends its visit (its ring and handles go; its changes stay), then the history.
+        for (ThingProvider provider : mThings.providers()) {
+            provider.listen(null);
+            provider.attach(null);
+        }
+        if (mSession != null) {
+            mSession.attachJournal(null);
+            mSession.end();
+        }
         mSession = null;
+        if (mJournal != null) mJournal.clear();
+        mJournal = null;
+        for (ThingCard card : mThingCardsBuilt.values()) card.released();
+        mThingCardsBuilt.clear();
+        mThingCardViews.clear();
+        mThingCardOpen = null;
+        mThingCardView = null;
+        mList = null;
+        mListRows = null;
+        mListSearch = null;
+        mListShown = false;
+        mTouch = null;
+        if (mStrip != null) {
+            // The bar's glass goes with it.
+            mStrip.setVisibility(View.GONE);
+            mStrip.syncLook();
+        }
         mHost.looks().removeListener(mLookListener);
         mHost.onWallpaperTap(null);
         EditSession.Home home = mHost.home();
@@ -821,8 +870,6 @@ public final class EditModeController {
         mEffectsBox = null;
         mEffectsHeader = null;
         mEffectsShown = false;
-        mBarChip = null;
-        mWindowsChip = null;
         mStatusChips.clear();
         mRailChips.clear();
         mAppsStepper = null;
@@ -830,10 +877,8 @@ public final class EditModeController {
         mStyleChips.clear();
         mReadingChips.clear();
         mToolRows.clear();
-        mHomeChip = null;
         mAzChips.clear();
         mNumeralsChips.clear();
-        mWallpaperChip = null;
         mThemeChips.clear();
         mDriftSwitch = null;
         mColoursSwitch = null;
@@ -845,7 +890,6 @@ public final class EditModeController {
         mAskText = null;
         mCustomRows = null;
         mRefractionRows = null;
-        mGlobalChip = null;
         mTintChips.clear();
         mIconPackChips.clear();
         mIconPackRow = null;
@@ -856,10 +900,6 @@ public final class EditModeController {
         mMonochromeSwitch = null;
         mFrequentAppsSwitch = null;
         mAskedLook = null;
-        mKeyboardChip = null;
-        mUndo = null;
-        mRevert = null;
-        mDone = null;
         mStrip = null;
         if (mLook != null) {
             mLook.releaseAll();
@@ -904,9 +944,15 @@ public final class EditModeController {
         mSession = restored != null ? restored
             : EditSession.begin(mHost.looks(), mHost.launcher(), mHost.wallpaper(), mHost.home(),
                 barSettings(), windowSettings());
+        // The one Undo history: the looks first (a restored session brings its entries back), then
+        // every provider's domain as it attaches.
+        mJournal = new EditJournal();
+        mSession.attachJournal(mJournal);
+        mSelection.clear();
 
         FrameLayout overlay = new FrameLayout(context);
-        // Takes no touch of its own: the desktop under it still moves while editing.
+        // Takes no touch of its own: the touch owner inside it claims presses on things, and the
+        // desktop under it still moves for everything else.
         overlay.setClickable(false);
         overlay.setFocusable(false);
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (view, insets) -> {
@@ -931,7 +977,7 @@ public final class EditModeController {
         }
 
         // Bottom of the overlay: the live labels, under the keyboard's door, the cards and the strip.
-        mOutlines = new EditOutlinesView(context, accentOf(context), () -> openCard(Card.WALLPAPER));
+        mOutlines = new EditOutlinesView(context, accentOf(context), () -> tapThing(ThingIds.WALLPAPER));
         mOutlineLabels = new EditOutlines.Labels(
             context.getString(R.string.edit_mode_wallpaper_chip),
             context.getString(R.string.edit_mode_card_home),
@@ -940,6 +986,11 @@ public final class EditModeController {
         // Windows that scroll or move with no layout after them: the outlines follow at rest.
         if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onWindowsAtRest(this::place);
         overlay.addView(mOutlines, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        // The one touch owner, over the labels and under every card and the bar: those take their
+        // own touches first, then it claims presses on things, and the rest falls to the desktop.
+        mTouch = new ThingTouchView(context, mTouchTarget);
+        overlay.addView(mTouch, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOutline = buildOutline(context);
         overlay.addView(mOutline, new FrameLayout.LayoutParams(0, 0));
@@ -1015,17 +1066,22 @@ public final class EditModeController {
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
-        mHost.onWallpaperTap(() -> openCard(Card.WALLPAPER));
-        // On Home the wallpaper and Home are one place: a tap on empty Home opens the Home card.
+        // Taps the desktop under edit mode reports: empty space clears the selection (with nothing
+        // selected it is the bare wallpaper's), the Dock and a window select their things.
+        mHost.onWallpaperTap(this::emptyTap);
         EditSession.Home home = mHost.home();
-        if (home != null) home.onEmptyTap(() -> openCard(Card.HOME));
-        // A tap on the bar opens its card; the bar answers nothing else meanwhile.
+        if (home != null) home.onEmptyTap(this::emptyTap);
+        // A tap on the bar selects the Dock; the bar answers nothing else meanwhile.
         if (mHost instanceof BarHost && barSettings() != null) {
-            ((BarHost) mHost).onBarTap(() -> openCard(Card.BAR));
+            ((BarHost) mHost).onBarTap(() -> tapThing(ThingIds.DOCK));
         }
-        // A tap on any window opens the Workspace card; a window's body acts on nothing meanwhile.
+        // A tap on any window selects the Workspace; a window's body acts on nothing meanwhile.
         if (mHost instanceof WindowsHost && windowSettings() != null) {
-            ((WindowsHost) mHost).onWindowTap(() -> openCard(Card.WINDOWS));
+            ((WindowsHost) mHost).onWindowTap(() -> tapThing(ThingIds.WORKSPACE));
+        }
+        for (ThingProvider provider : mThings.providers()) {
+            provider.attach(mJournal);
+            provider.listen(mThingsChanged);
         }
         return true;
     }
@@ -1035,7 +1091,7 @@ public final class EditModeController {
         // The keyboard's door: a tap target only, its dashed outline and label are EditOutlines'.
         View outline = new View(context);
         outline.setContentDescription(context.getString(R.string.edit_mode_card_keyboard));
-        outline.setOnClickListener(view -> openCard(Card.KEYBOARD));
+        outline.setOnClickListener(view -> tapThing(ThingIds.KEYBOARD));
         outline.setVisibility(View.GONE);
         return outline;
     }
@@ -2116,72 +2172,525 @@ public final class EditModeController {
     }
 
     /**
-     * The open card's chip wears the chosen ring (the others none); at rest every chip is plain.
-     * Only on a change.
+     * The one bar (spec "One bar"): Add, the selection's path, Undo, Revert and Done. Undo and
+     * Revert work the one journal, so a widget moved, a look changed and (once their slices join)
+     * a Dock key or a picture come back in the order they were made.
      */
-    private void litChips() {
-        Card open = mOpenCard;
-        TextView[] chips = {mGlobalChip, mWallpaperChip, mHomeChip, mBarChip, mWindowsChip, mKeyboardChip};
-        Card[] cards = {Card.GLOBAL, Card.WALLPAPER, Card.HOME, Card.BAR, Card.WINDOWS, Card.KEYBOARD};
-        for (int i = 0; i < chips.length; i++) {
-            TextView chip = chips[i];
-            if (chip == null) continue;
-            boolean on = EditStripChips.lit(cards[i], open);
-            if (chip.isSelected() != on) {
-                chip.setSelected(on);
-                dressStripChip(chip, on);
+    @NonNull
+    private WidgetEditBar buildStrip(@NonNull Context context) {
+        WidgetEditBar bar = WidgetEditBar.forEditMode(context, new WidgetEditBar.Actions() {
+            @Override public void onAddWidget() {
+                openAdd();
             }
+            @Override public void onGridSize(@NonNull View chip) {
+            }
+            @Override public void onHelp() {
+            }
+            @Override public void onUndo() {
+                EditJournal journal = mJournal;
+                if (journal != null) journal.undo();
+                refresh();
+            }
+            @Override public void onRevert() {
+                EditJournal journal = mJournal;
+                if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
+                    android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                }
+                refresh();
+            }
+            @Override public void onDone() {
+                leave();
+            }
+            @Override public void onPathSegment(@NonNull BarPath.Segment segment) {
+                if (segment.last) openList();
+                else if (segment.thingId != null) selectThing(segment.thingId, false, false);
+            }
+        }, sheetGlass());
+        bar.setVisibility(View.VISIBLE);
+        bar.syncLook();
+        return bar;
+    }
+
+    // ---------------------------------------------------------------- things (one edit mode)
+
+    /**
+     * What edit mode needs for its things besides {@link Host} (a sub-interface: Host stands at its
+     * method cap). A host that is not a ThingHost has no Add and no search in the list.
+     */
+    public interface ThingHost extends Host {
+        /** A field of edit mode's is about to take the system keyboard (the list's search). */
+        void onSystemImeRequested();
+
+        /** The bar's Add, until the one Add sheet registers: what fits {@code selected} (null for nothing). */
+        void openAdd(@Nullable Thing selected);
+    }
+
+    /** The one Add sheet (its own slice): opens on what fits the selection. */
+    public interface AddSheet {
+        void open(@Nullable Thing selected);
+    }
+
+    /** Every surface's things; edit mode's own (the Global look, the Keyboard…) are always in it. */
+    @NonNull private final ThingRegistry mThings = new ThingRegistry();
+    @NonNull private final Selection mSelection = new Selection();
+    /** Cards registered by thing id or by kind; kept across visits, built once per visit. */
+    @NonNull private final java.util.Map<String, ThingCard> mThingCards = new java.util.HashMap<>();
+    /** This visit's built cards, by the key they were registered under (or the thing's id). */
+    @NonNull private final java.util.Map<String, View> mThingCardViews = new java.util.HashMap<>();
+    @NonNull private final java.util.Map<String, ThingCard> mThingCardsBuilt = new java.util.HashMap<>();
+    /** The card a thing has open now (not one of edit mode's own), and its view. */
+    @Nullable private ThingCard mThingCardOpen;
+    @Nullable private View mThingCardView;
+    /** The one Undo history of this visit; made on open, cleared on leave. */
+    @Nullable private EditJournal mJournal;
+    @Nullable private ThingTouchView mTouch;
+    @Nullable private AddSheet mAddSheet;
+    /** The pages view's door: two fingers closing on a thing; null until its slice registers. */
+    @Nullable private Runnable mPagesView;
+    /** The list of everything, its rows and its search; made the first time it opens in a visit. */
+    @Nullable private LinearLayout mList;
+    @Nullable private LinearLayout mListRows;
+    @Nullable private android.widget.EditText mListSearch;
+    private boolean mListShown;
+    private final ThingProvider mBuiltIn = new BuiltInThings();
+    private final Runnable mThingsChanged = () -> {
+        if (isOpen()) refresh();
+    };
+
+    /**
+     * Adds a surface's things. Registered once (the activity does it as the surface is made); while
+     * edit mode is open the provider is attached at once.
+     */
+    public void registerProvider(@NonNull ThingProvider provider) {
+        mThings.register(provider);
+        if (isOpen()) {
+            provider.attach(mJournal);
+            provider.listen(mThingsChanged);
+        }
+    }
+
+    public void unregisterProvider(@NonNull ThingProvider provider) {
+        if (provider == mBuiltIn) return;
+        if (isOpen()) {
+            provider.listen(null);
+            provider.attach(null);
+        }
+        mThings.unregister(provider);
+    }
+
+    /**
+     * The card for things with id {@code idOrKind}, or of that kind; null takes it away. A registered
+     * card wins over edit mode's own (a slice replacing the Wallpaper card registers under
+     * {@link ThingIds#WALLPAPER}) and over a provider's.
+     */
+    public void registerCard(@NonNull String idOrKind, @Nullable ThingCard card) {
+        if (card == null) mThingCards.remove(idOrKind);
+        else mThingCards.put(idOrKind, card);
+    }
+
+    /** The one Add sheet; null goes back to the host's Add. */
+    public void setAddSheet(@Nullable AddSheet sheet) {
+        mAddSheet = sheet;
+    }
+
+    /** The pages view's door (a pinch in on a thing); null takes it away. */
+    public void setPagesView(@Nullable Runnable pinchIn) {
+        mPagesView = pinchIn;
+    }
+
+    /** What is selected now; read only. */
+    @NonNull
+    public Selection selection() {
+        return mSelection;
+    }
+
+    /** The newest selected thing's id, or null. */
+    @Nullable
+    public String selectedThing() {
+        return mSelection.primary();
+    }
+
+    /**
+     * Opens edit mode on thing {@code thingId} (selected, its card up), or with nothing selected for
+     * null. Already open, it only selects. A thing no provider knows opens with nothing selected.
+     */
+    public void openOn(@Nullable String thingId) {
+        if (!isOpen() && !build(null)) return;
+        if (thingId != null) selectThing(thingId, false, true);
+        refresh();
+        place();
+    }
+
+    /** Selects {@code thingId} alone and raises its card, moving to the place it is edited on. */
+    public void select(@NonNull String thingId) {
+        if (!isOpen()) return;
+        selectThing(thingId, false, true);
+    }
+
+    /**
+     * Changes the selection: {@code id} alone, or added ({@code add}), or nothing for null; then
+     * every provider shows it and the card follows. {@code move} goes to the place a thing is edited
+     * on (a door, the list); a tap on the screen never moves it.
+     */
+    void selectThing(@Nullable String id, boolean add, boolean move) {
+        if (!isOpen()) return;
+        if (id != null && mThings.find(id) == null) return;
+        if (id == null) mSelection.clear();
+        else if (add) mSelection.add(id);
+        else mSelection.select(id);
+        hideList();
+        for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
+        showCardFor(mSelection.primary(), move);
+        refresh();
+    }
+
+    /** A tap on empty space: clears what is selected; with nothing selected, it is the bare wallpaper's. */
+    private void emptyTap() {
+        if (!isOpen()) return;
+        if (mListShown) {
+            dismissList();
+        } else if (!mSelection.isEmpty()) {
+            selectThing(null, false, false);
+        } else {
+            selectThing(ThingIds.WALLPAPER, false, false);
+        }
+    }
+
+    /** A tap on a thing whose touch the screen under edit mode reports (the Dock, a window, the keyboard). */
+    private void tapThing(@NonNull String id) {
+        selectThing(id, false, false);
+    }
+
+    /** The Add sheet, or the host's Add until it registers. */
+    private void openAdd() {
+        Thing selected = mThings.find(mSelection.primary());
+        if (mAddSheet != null) mAddSheet.open(selected);
+        else if (mHost instanceof ThingHost) ((ThingHost) mHost).openAdd(selected);
+    }
+
+    /** The place in front as a thing: Home or the Workspace. */
+    @NonNull
+    private String placeThing() {
+        return !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME
+            ? ThingIds.HOME : ThingIds.WORKSPACE;
+    }
+
+    /** The card a thing shows: a registered one (by id, then kind), else its provider's; null for edit mode's own or none. */
+    @Nullable
+    private ThingCard thingCardFor(@NonNull Thing thing) {
+        ThingCard card = mThingCards.get(thing.id);
+        if (card == null) card = mThingCards.get(thing.kind);
+        if (card != null) return card;
+        if (EditModeDoor.cardOfThing(thing.id) != null) return null;
+        ThingProvider provider = mThings.providerOf(thing.id);
+        card = provider == null ? null : provider.card(thing);
+        return card != null ? card : new PlaceholderCard();
+    }
+
+    /** Raises the card for {@code id} (edit mode's own, or the thing's), or puts every card down for null. */
+    private void showCardFor(@Nullable String id, boolean move) {
+        Thing thing = mThings.find(id);
+        if (thing == null) {
+            hideCards();
+            return;
+        }
+        ThingCard card = thingCardFor(thing);
+        Card own = card == null ? EditModeDoor.cardOfThing(thing.id) : null;
+        if (own != null) {
+            openCard(own, move);
+            return;
+        }
+        if (card == null) return;
+        hideCards();
+        FrameLayout overlay = mOverlay;
+        if (overlay == null) return;
+        String key = mThingCards.containsKey(thing.id) ? thing.id
+            : mThingCards.containsKey(thing.kind) ? thing.kind : thing.id;
+        View view = mThingCardViews.get(key);
+        if (view == null || mThingCardsBuilt.get(key) != card) {
+            if (view != null) {
+                look().forget(view);
+                overlay.removeView(view);
+            }
+            ScrollView panel = scrollPanel(mHost.context());
+            panel.addView(card.build(mHost.context(), thing));
+            overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
+            mThingCardViews.put(key, panel);
+            mThingCardsBuilt.put(key, card);
+            view = panel;
+        }
+        mThingCardOpen = card;
+        mThingCardView = view;
+        setVisible(view, true);
+        card.shown(thing);
+        place();
+    }
+
+    @NonNull
+    private FrameLayout.LayoutParams cardParams() {
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        params.leftMargin = dp(GAP_DP);
+        params.rightMargin = dp(GAP_DP);
+        return params;
+    }
+
+    /** The card up now (edit mode's own, a thing's, or the list), or null. */
+    @Nullable
+    private View openCardView() {
+        if (mListShown && mList != null) return mList;
+        if (mOpenCard != null) return cardView(mOpenCard);
+        return mThingCardView;
+    }
+
+    /** A card for a thing that has none yet: its name and a line. */
+    private final class PlaceholderCard implements ThingCard {
+        @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
+            LinearLayout card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(20), dp(16), dp(20), dp(16));
+            TextView title = text(context, R.string.edit_mode_thing_no_card, 16, com.google.android.material.R.attr.colorOnSurface);
+            title.setText(thing.label);
+            card.addView(title);
+            card.addView(text(context, R.string.edit_mode_thing_no_card, 14,
+                com.google.android.material.R.attr.colorOnSurfaceVariant));
+            return card;
+        }
+    }
+
+    // ---------------------------------------------------------------- the list of everything
+
+    /** Opens the list of every thing (a tap on the bar's selection): this screen first, then everywhere. */
+    private void openList() {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null) return;
+        if (mList == null) {
+            Context context = mHost.context();
+            LinearLayout list = new LinearLayout(context);
+            list.setOrientation(LinearLayout.VERTICAL);
+            look().track(list, dp(CARD_RADIUS_DP));
+            list.setClickable(true);
+            ScrollView scroll = new ScrollView(context);
+            scroll.setVerticalScrollBarEnabled(false);
+            LinearLayout rows = new LinearLayout(context);
+            rows.setOrientation(LinearLayout.VERTICAL);
+            rows.setPadding(0, dp(8), 0, dp(8));
+            scroll.addView(rows);
+            int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels
+                * GLOBAL_CARD_MAX_SHARE);
+            list.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            android.widget.EditText search = new android.widget.EditText(context);
+            search.setHint(R.string.edit_mode_list_search);
+            search.setSingleLine(true);
+            search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+            search.setOnTouchListener((view, event) -> {
+                // Every path that shows the system keyboard asks the host first.
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                    && mHost instanceof ThingHost) {
+                    ((ThingHost) mHost).onSystemImeRequested();
+                }
+                return false;
+            });
+            search.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+                @Override public void afterTextChanged(android.text.Editable s) {
+                    fillList();
+                }
+            });
+            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            searchParams.setMargins(dp(16), 0, dp(16), dp(8));
+            list.addView(search, searchParams);
+            FrameLayout.LayoutParams params = cardParams();
+            params.height = maxHeight;
+            overlay.addView(list, overlay.indexOfChild(mMeter), params);
+            mList = list;
+            mListRows = rows;
+            mListSearch = search;
+        }
+        hideCards();
+        if (mListSearch != null && mListSearch.length() > 0) mListSearch.setText("");
+        mListShown = true;
+        fillList();
+        setVisible(mList, true);
+        place();
+    }
+
+    /** The list goes without a choice (Back, a tap beside it): the selection's card comes back up. */
+    private void dismissList() {
+        hideList();
+        showCardFor(mSelection.primary(), false);
+        place();
+    }
+
+    private void hideList() {
+        if (!mListShown) return;
+        mListShown = false;
+        if (mList != null) setVisible(mList, false);
+    }
+
+    /** Fills the list's rows for the search as it stands. */
+    private void fillList() {
+        LinearLayout rows = mListRows;
+        if (rows == null) return;
+        Context context = mHost.context();
+        String query = mListSearch == null ? null : mListSearch.getText().toString();
+        ThingList list = ThingList.of(mThings.all(), query);
+        rows.removeAllViews();
+        if (list.isEmpty()) {
+            rows.addView(listText(context, context.getString(R.string.edit_mode_list_none), null, false));
+            return;
+        }
+        if (!list.onScreen.isEmpty()) {
+            rows.addView(listText(context, context.getString(R.string.edit_mode_list_on_screen), null, true));
+            for (Thing thing : list.onScreen) rows.addView(listText(context, thing.label, thing, false));
+        }
+        if (!list.everywhere.isEmpty()) {
+            rows.addView(listText(context, context.getString(R.string.edit_mode_list_everywhere), null, true));
+            for (Thing thing : list.everywhere) rows.addView(listText(context, thing.label, thing, false));
         }
     }
 
     @NonNull
-    private View buildStrip(@NonNull Context context) {
-        EditStripLayout strip = new EditStripLayout(context);
-        strip.setPadding(dp(16), dp(4), dp(4), dp(4));
-        look().track(strip, dp(TOUCH_DP));
-        look().sync(strip);
-        strip.setClickable(true);
+    private TextView listText(@NonNull Context context, @NonNull CharSequence words, @Nullable Thing thing,
+                              boolean heading) {
+        TextView view = new TextView(context);
+        view.setText(words);
+        view.setSingleLine(true);
+        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, heading ? 12 : 15);
+        view.setTextColor(MaterialColors.getColor(context, heading
+            ? com.google.android.material.R.attr.colorOnSurfaceVariant
+            : com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        view.setPadding(dp(20), 0, dp(20), 0);
+        view.setMinHeight(dp(heading ? 32 : TOUCH_DP + 8));
+        if (thing != null) {
+            String id = thing.id;
+            view.setOnClickListener(row -> selectThing(id, false, true));
+        }
+        return view;
+    }
 
-        // Every card has its chip, whole, in two rows (Global, Wallpaper, Home, Dock / Workspace,
-        // Keyboard), so each card is in reach from every door; a chip opens its card over the one
-        // open. With the keyboard down there is no outline to tap: the strip offers its card.
-        mGlobalChip = stripChip(context, R.string.edit_mode_card_global, view -> openCardFromChip(Card.GLOBAL), false);
-        strip.addView(mGlobalChip);
-        mWallpaperChip = stripChip(context, R.string.edit_mode_wallpaper_chip,
-            view -> openCardFromChip(Card.WALLPAPER), false);
-        strip.addView(mWallpaperChip);
-        mHomeChip = stripChip(context, R.string.edit_mode_home_chip, view -> openCardFromChip(Card.HOME), false);
-        strip.addView(mHomeChip);
-        mBarChip = stripChip(context, R.string.edit_mode_bar_chip, view -> openCardFromChip(Card.BAR), false);
-        strip.addView(mBarChip);
-        mWindowsChip = stripChip(context, R.string.edit_mode_card_windows, view -> openCardFromChip(Card.WINDOWS), false);
-        strip.addView(mWindowsChip);
-        mKeyboardChip = stripChip(context, R.string.edit_mode_card_keyboard, view -> openCardFromChip(Card.KEYBOARD), false);
-        strip.addView(mKeyboardChip);
+    /** The list's rows as they stand, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    LinearLayout listRows() {
+        return mListShown ? mListRows : null;
+    }
 
-        // The three actions: glyphs in circles, state carried by the glyphs (#483).
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
-        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
-        mUndo = new EditGlyphButton(context, R.drawable.ic_edit_bar_undo, ink, accent, onAccent);
-        mUndo.setOnClickListener(view -> {
-            if (mSession == null) return;
-            mSession.undo();
+    /** The touch owner's target: the registry's hit test, the selection, and each provider's gesture. */
+    private final TouchDispatch.Target mTouchTarget = new TouchDispatch.Target() {
+        @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
+            return isOpen() ? mThings.hitTest(x, y, mSelection) : null;
+        }
+        @Override public boolean isSelected(@NonNull String id) {
+            return mSelection.contains(id);
+        }
+        @Override public boolean hasSelection() {
+            return !mSelection.isEmpty();
+        }
+        @Override public void select(@NonNull ThingRegistry.Hit hit) {
+            if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) return;
+            selectThing(hit.thing.id, false, false);
+        }
+        @Override public void add(@NonNull ThingRegistry.Hit hit) {
+            selectThing(hit.thing.id, true, false);
+        }
+        @Override public boolean beginMove(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            return hit.provider.beginMove(hit.thing, x, y);
+        }
+        @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.move(x, y);
+        }
+        @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+            hit.provider.endMove(canceled);
             refresh();
-        });
-        strip.addView(mUndo);
-        mRevert = new EditGlyphButton(context, R.drawable.ic_edit_bar_revert, ink, accent, onAccent);
-        mRevert.setOnClickListener(view -> {
-            if (mSession == null) return;
-            mSession.revert();
+        }
+        @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            return hit.handle != null && hit.provider.beginSize(hit.handle, x, y);
+        }
+        @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.size(x, y);
+        }
+        @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+            hit.provider.endSize(canceled);
             refresh();
-        });
-        strip.addView(mRevert);
-        mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
-        mDone.setOnClickListener(view -> leave());
-        strip.addView(mDone);
-        strip.bind(java.util.Arrays.asList(mUndo, mRevert, mDone), mWindowsChip);
-        return strip;
+        }
+        @Override public void pinchIn() {
+            if (mPagesView != null) mPagesView.run();
+        }
+    };
+
+    /** The touch owner's target, for a test that drives gestures without views. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    TouchDispatch.Target touchTarget() {
+        return mTouchTarget;
+    }
+
+    /**
+     * Edit mode's own things: the Global look, the wallpaper, Home, the Dock, the Workspace and the
+     * Keyboard. None answers a hit test: their taps come from the screen under edit mode (the host's
+     * tap hooks), so the desktop keeps every gesture of its own.
+     */
+    private final class BuiltInThings implements ThingProvider {
+        @Nullable @Override public Thing hitTest(float x, float y) {
+            return null;
+        }
+
+        @Override public void things(@NonNull List<Thing> out) {
+            Context context = mHost.context();
+            String place = placeThing();
+            boolean home = ThingIds.HOME.equals(place);
+            out.add(new Thing(ThingIds.WALLPAPER, ThingIds.WALLPAPER, null,
+                context.getString(R.string.edit_mode_wallpaper_chip), this::screenBox));
+            out.add(new Thing(ThingIds.HOME, ThingIds.HOME, null, context.getString(R.string.edit_mode_card_home),
+                home ? this::homeBox : null));
+            if (windowSettings() != null) {
+                out.add(new Thing(ThingIds.WORKSPACE, ThingIds.WORKSPACE, null,
+                    context.getString(R.string.edit_mode_card_windows), home ? null : this::screenBox));
+            }
+            if (barSettings() != null) {
+                out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, place,
+                    context.getString(R.string.edit_mode_card_control_bar), this::barBox));
+            }
+            out.add(new Thing(ThingIds.KEYBOARD, ThingIds.KEYBOARD, null,
+                context.getString(R.string.edit_mode_card_keyboard), this::keyboardBox));
+            out.add(new Thing(ThingIds.GLOBAL, ThingIds.GLOBAL, null,
+                context.getString(R.string.edit_mode_global_thing), null));
+        }
+
+        @Nullable private Thing.Box screenBox() {
+            FrameLayout overlay = mOverlay;
+            return overlay == null || overlay.getWidth() <= 0 ? null : viewBox(overlay);
+        }
+
+        @Nullable private Thing.Box homeBox() {
+            EditOutlines.Box box = mHost instanceof OutlineHost ? ((OutlineHost) mHost).homeOnScreen() : null;
+            if (box == null) return screenBox();
+            return new Thing.Box(Math.round(box.left), Math.round(box.top), Math.round(box.right),
+                Math.round(box.bottom));
+        }
+
+        @Nullable private Thing.Box barBox() {
+            View bar = mHost instanceof BarHost ? ((BarHost) mHost).barView() : null;
+            return bar == null || !bar.isShown() ? null : viewBox(bar);
+        }
+
+        @Nullable private Thing.Box keyboardBox() {
+            View keyboard = mHost.isKeyboardShown() ? mHost.keyboardView() : null;
+            return keyboard == null || !keyboard.isShown() ? null : viewBox(keyboard);
+        }
+    }
+
+    @NonNull
+    private static Thing.Box viewBox(@NonNull View view) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        return new Thing.Box(at[0], at[1], at[0] + view.getWidth(), at[1] + view.getHeight());
     }
 
     // ---------------------------------------------------------------- state
@@ -2330,29 +2839,31 @@ public final class EditModeController {
         refreshBar(accent);
         refreshWindows(accent);
         refreshKeyboard();
-        int changes = session.changeCount();
-        int kept = session.keptElsewhereCount();
-        android.content.res.Resources res = context.getResources();
-        if (mUndo != null) {
-            boolean can = session.canUndo();
-            mUndo.dim(can);
-            mUndo.say(res.getString(can ? R.string.edit_mode_undo_label : R.string.edit_mode_undo_label_none));
+        refreshOneBar(context, session);
+    }
+
+    /**
+     * The bar for the visit as it stands: the selection's path (a thing that went away leaves it),
+     * and Undo, Revert and Done over the one journal: Done counts the looks' changes or the journal's
+     * steps, whichever is more.
+     */
+    private void refreshOneBar(@NonNull Context context, @NonNull EditSession session) {
+        WidgetEditBar bar = mStrip;
+        if (bar == null) return;
+        String primary = mSelection.primary();
+        if (primary != null && mThings.find(primary) == null) {
+            // Its thing went (a widget binned): the selection follows, its card goes down.
+            for (String id : mSelection.ids()) if (mThings.find(id) == null) mSelection.remove(id);
+            for (ThingProvider provider : mThings.providers()) provider.selectionChanged(mSelection);
+            showCardFor(mSelection.primary(), false);
         }
-        if (mRevert != null) {
-            mRevert.dim(changes > 0);
-            mRevert.say(changes > 0 ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
-                : res.getString(R.string.edit_mode_revert_label_none));
-        }
-        if (mDone != null) {
-            if (changes > 0) mDone.fill(); else mDone.ring(false);
-            mDone.badge(changes);
-            String done = changes > 0 ? res.getQuantityString(R.plurals.edit_mode_done_label, changes, changes)
-                : res.getString(R.string.edit_mode_done_label_none);
-            if (kept > 0) {
-                done = done + ", " + res.getQuantityString(R.plurals.edit_mode_kept_elsewhere, kept, kept);
-            }
-            mDone.say(done);
-        }
+        EditJournal journal = mJournal;
+        int steps = journal == null ? 0 : journal.size();
+        int changes = Math.max(session.changeCount(), steps);
+        bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
+        bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
+            context.getString(R.string.edit_mode_title),
+            count -> context.getString(R.string.edit_mode_several, count)));
     }
 
     /**
@@ -2432,19 +2943,9 @@ public final class EditModeController {
         }
         setVisible(mOutline, top != EditModePlacement.OFF_SCREEN);
         syncOutlines(overlay, keyboard != null && top != EditModePlacement.OFF_SCREEN ? keyboard : null);
-        // Every card's chip stands, the Keyboard's with the keyboard up too (its outline is a door,
-        // not the only one).
-        if (mKeyboardChip != null) setVisible(mKeyboardChip, EditStripChips.shown(Card.KEYBOARD, true));
-        if (mGlobalChip != null) setVisible(mGlobalChip, EditStripChips.shown(Card.GLOBAL, true));
-        if (mWallpaperChip != null) setVisible(mWallpaperChip, EditStripChips.shown(Card.WALLPAPER, true));
-        if (mHomeChip != null) setVisible(mHomeChip, EditStripChips.shown(Card.HOME, true));
-        if (mBarChip != null) setVisible(mBarChip, EditStripChips.shown(Card.BAR, barSettings() != null));
-        if (mWindowsChip != null) {
-            setVisible(mWindowsChip, EditStripChips.shown(Card.WINDOWS, windowSettings() != null));
-        }
-        litChips();
         int barTop = placeBarAboveStrip(overlay);
-        if (mOpenCard != null && mStrip != null && overlay.getHeight() > 0) {
+        View card = openCardView();
+        if (card != null && mStrip != null && overlay.getHeight() > 0) {
             int contentBottom = overlay.getHeight() - overlay.getPaddingBottom();
             ViewGroup.MarginLayoutParams stripParams =
                 (ViewGroup.MarginLayoutParams) mStrip.getLayoutParams();
@@ -2454,7 +2955,6 @@ public final class EditModeController {
             int margin = EditModePlacement.cardBottomMarginPx(contentBottom,
                 EditModePlacement.highest(top, barTop),
                 mStrip.getHeight() + stripParams.bottomMargin, dp(GAP_DP));
-            View card = cardView(mOpenCard);
             FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
             if (cardParams.bottomMargin != margin) {
                 cardParams.bottomMargin = margin;
@@ -2509,7 +3009,7 @@ public final class EditModeController {
                 // stands above a bar the keyboard carries up as well.
                 barTop = at[1] - origin[1] - Math.round(bar.getTranslationY())
                     + Math.round(bar.getTranslationY() + mBarLift - lift);
-            } else if (mOpenCard != null) {
+            } else if (openCardView() != null) {
                 int barLeft = at[0] - origin[0];
                 int barRight = barLeft + bar.getWidth();
                 if (barLeft + bar.getWidth() / 2 < overlay.getWidth() / 2) {
@@ -2525,7 +3025,10 @@ public final class EditModeController {
         int[] az = azColumnInsets(overlay);
         int cardLeft = Math.max(leftInset, az[0]);
         int cardRight = Math.max(rightInset, az[1]);
-        for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard}) {
+        java.util.List<View> cards = new ArrayList<>(java.util.Arrays.asList(mCard, mGlobalCard, mWallpaperCard,
+            mHomeCard, mBarCard, mWindowsCard, mList));
+        cards.addAll(mThingCardViews.values());
+        for (View card : cards) {
             if (card != null) setInsets(card, -1, cardLeft, cardRight);
         }
         if (lift != mBarLift && mHost instanceof BarHost) {
@@ -3415,35 +3918,6 @@ public final class EditModeController {
     /** The strip's pill inside its touch height, in dp (the prototype's 32 px button). */
     static final int STRIP_PILL_DP = 32;
 
-    /**
-     * A strip chip as the prototype's: a pill in the ink's faint fill, or lit (the open card's,
-     * and Done) in the accent with the accent's own ink. The touch height stays the strip's.
-     */
-    @NonNull
-    private TextView stripChip(@NonNull Context context, int res, @NonNull View.OnClickListener click,
-                               boolean lit) {
-        TextView view = action(context, res, click);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        dressStripChip(view, lit);
-        return view;
-    }
-
-    /** Dresses {@code chip} plain or lit; only when that changed (see {@link #litChips}). */
-    private void dressStripChip(@NonNull TextView chip, boolean lit) {
-        Context context = chip.getContext();
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
-        android.graphics.drawable.Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(
-            context, lit, dp(STRIP_PILL_DP) / 2f);
-        int vertical = Math.max(0, (dp(TOUCH_DP + 8) - dp(STRIP_PILL_DP)) / 2);
-        int gap = dp(STRIP_CHIP_GAP_DP);
-        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
-            withAlpha(lit ? onAccent : ink, 0x33), gap, vertical));
-        // A background with insets puts its own padding on the view: the text keeps the pill's
-        // room inside the gap (round 4: chips ran together and Done was a tight circle).
-        chip.setPadding(gap + dp(STRIP_CHIP_PAD_DP), 0, gap + dp(STRIP_CHIP_PAD_DP), 0);
-        chip.setTextColor(lit ? onAccent : ink);
-    }
 
     /** The room between two strip chips' pills (each side), and inside a pill around its text, in dp. */
     static final int STRIP_CHIP_GAP_DP = 3;

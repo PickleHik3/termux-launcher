@@ -56,6 +56,24 @@ public final class StepStack<T> {
         mTokens.remove(0);
     }
 
+    /** A copy holding the same steps under the same tokens; it hands out tokens after them. */
+    @NonNull
+    public StepStack<T> copy() {
+        StepStack<T> copy = new StepStack<>();
+        copy.copyFrom(this);
+        return copy;
+    }
+
+    /** Takes {@code other}'s steps, their tokens and its next token in place of its own. */
+    public void copyFrom(@NonNull StepStack<T> other) {
+        if (other == this) return;
+        mSteps.clear();
+        mTokens.clear();
+        mSteps.addAll(other.mSteps);
+        mTokens.addAll(other.mTokens);
+        mNext = other.mNext;
+    }
+
     public void clear() {
         mSteps.clear();
         mTokens.clear();

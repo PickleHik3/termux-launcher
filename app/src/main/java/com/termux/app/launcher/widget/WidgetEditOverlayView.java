@@ -236,6 +236,36 @@ public final class WidgetEditOverlayView extends View {
 
     public boolean isShowing() { return frameVisible; }
 
+    /** The other widgets selected with this one (edit mode's hold): ringed, without handles. */
+    @NonNull private java.util.Set<Integer> alsoSelected = Collections.emptySet();
+    /** Edit mode's touch owner reads the gestures: this chrome only draws. */
+    private boolean touchOwnedElsewhere;
+
+    /** The other selected widgets' ids; redrawn only when they changed. */
+    public void setAlsoSelected(@NonNull java.util.Set<Integer> ids) {
+        if (alsoSelected.equals(ids)) return;
+        alsoSelected = new java.util.HashSet<>(ids);
+        invalidate();
+    }
+
+    /**
+     * While edit mode is open its one touch owner reads every gesture and drives the session; the
+     * chrome then takes no touch, so a press it would have dismissed on reaches edit mode instead.
+     */
+    public void setTouchOwnedElsewhere(boolean owned) {
+        if (touchOwnedElsewhere == owned) return;
+        touchOwnedElsewhere = owned;
+        setClickable(!owned);
+        mode = Mode.NONE;
+        activeHandle = null;
+    }
+
+    /** The handle at ({@code x}, {@code y}) in this view's pixels, or null. */
+    @Nullable
+    public WidgetEditPolicy.Handle handleAt(float x, float y) {
+        return frameVisible ? hitHandle(x, y) : null;
+    }
+
     /** While a move drag is live the frame chrome hides and only the snap ghost renders. */
     public void setDragging(boolean value) {
         dragging = value;
@@ -372,7 +402,8 @@ public final class WidgetEditOverlayView extends View {
         for (int i = 0; i < outlines.size(); i++) {
             outlineRect.set(outlines.get(i).bounds);
             outlineRect.inset(-ring, -ring);
-            canvas.drawRoundRect(outlineRect, radius + ring, radius + ring, outlinePaint);
+            canvas.drawRoundRect(outlineRect, radius + ring, radius + ring,
+                alsoSelected.contains(outlines.get(i).appWidgetId) ? framePaint : outlinePaint);
         }
         canvas.drawRoundRect(ringRect, radius + ring, radius + ring, framePaint);
         float length = dp(WidgetEditChrome.HANDLE_LENGTH_DP);
@@ -424,7 +455,7 @@ public final class WidgetEditOverlayView extends View {
     }
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-        if (!frameVisible) return false;
+        if (!frameVisible || touchOwnedElsewhere) return false;
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

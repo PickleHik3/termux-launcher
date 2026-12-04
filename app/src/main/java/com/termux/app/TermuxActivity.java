@@ -17146,7 +17146,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void openEditMode(@NonNull String extra) {
         if (!isTerlDesktopOn()) return;
-        mEditMode.open(com.termux.app.editmode.EditModeDoor.cardOf(extra));
+        mEditMode.openOn(com.termux.app.editmode.EditModeDoor.thingOf(extra));
     }
 
     /** The Home hold menu, made on its first hold; null before. */
@@ -17176,10 +17176,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case EDIT:
                 openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
                 break;
-            case ADD_WIDGET:
-                // As Home's actions sheet: the add-widget picker.
-                if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
-                break;
             case NEW_TERMINAL:
                 // As the bar's + tool: a new terminal window on the desktop.
                 if (mTilingDesktop != null) {
@@ -17187,9 +17183,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 break;
             case WALLPAPER:
-                resumeWallpaper(null);
+                // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
+                openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
                 break;
             case EDIT_PAGES:
+                // Today's page editor, until the pages view's pinch takes its place.
                 openOverviewDoor(false);
                 break;
             case SETTINGS:
@@ -17222,7 +17220,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.editmode.EditModeController.LooksHost,
             com.termux.app.editmode.EditModeController.PlaceHost,
             com.termux.app.editmode.EditModeController.PickerHost,
-            com.termux.app.editmode.EditModeController.GlassHost {
+            com.termux.app.editmode.EditModeController.GlassHost,
+            com.termux.app.editmode.EditModeController.ThingHost {
+        // The list's search takes the system keyboard through the one seam every field uses.
+        @Override public void onSystemImeRequested() {
+            TermuxActivity.this.onSystemImeRequested();
+        }
+
+        // The bar's Add until the one Add sheet registers: the widget picker.
+        @Override public void openAdd(@Nullable com.termux.app.things.Thing selected) {
+            if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
+        }
+
         @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
             return editSheetGlass();
         }
@@ -35450,6 +35459,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
                     }
                 }
+                @Override public boolean openEditModeOn(@Nullable String thingId) {
+                    // One edit mode is the Terl desktop's; without it widgets keep their own editing.
+                    if (!isTerlDesktopOn()) return false;
+                    mEditMode.openOn(thingId);
+                    return mEditMode.isOpen();
+                }
                 @Override public void onWidgetEditSessionChanged(boolean editing) {
                     // The page's edit bar belongs to the mode: up while a widget is being
                     // edited, the corner tab otherwise.
@@ -35703,6 +35718,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     };
                 }
             });
+        // Home's widgets are one edit mode's first things (registered once; edit mode attaches them while open).
+        mEditMode.registerProvider(mWidgetPaneController.thingProvider());
         // The grid preference was applied in onCreate, before this controller existed, straight
         // to the host; now the pane can hold it to what the wall fits, and re-cap on layout.
         applyWidgetGridPreference();

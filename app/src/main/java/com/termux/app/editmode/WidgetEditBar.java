@@ -44,7 +44,97 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         default void onRemoveWidget() { }
         /** The selected widget's settings gear. */
         default void onWidgetSettings() { }
+        /**
+         * A name in edit mode's selection path: a parent's selects that parent, the last opens the
+         * list of everything. Only on a bar made {@link #forEditMode}.
+         */
+        default void onPathSegment(@NonNull com.termux.app.things.BarPath.Segment segment) { }
     }
+
+    /**
+     * Edit mode's one bar: Add, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
+     * chip and Help stay away; {@link #setPath} fills the middle.
+     */
+    @NonNull
+    public static WidgetEditBar forEditMode(@NonNull Context context, @NonNull Actions actions,
+                                            @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
+        WidgetEditBar bar = new WidgetEditBar(context, actions, glass);
+        bar.mActions = actions;
+        bar.mGridChip.setVisibility(GONE);
+        bar.mHelp.setVisibility(GONE);
+        bar.mAddChip.setText(R.string.edit_mode_add_chip);
+        bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
+        float density = context.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout path = new android.widget.LinearLayout(context);
+        path.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        path.setGravity(Gravity.CENTER_VERTICAL);
+        path.setMinimumHeight(dp(density, EditModeController.TOUCH_DP + 8));
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, true,
+            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
+        int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
+            - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
+        int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
+        path.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            (ink & 0x00FFFFFF) | (0x33 << 24), gap, vertical));
+        int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
+        path.setPadding(pad, 0, pad, 0);
+        bar.mStrip.addView(path, bar.mStrip.indexOfChild(bar.mAddChip) + 1);
+        bar.mPath = path;
+        return bar;
+    }
+
+    @Nullable private Actions mActions;
+    @Nullable private android.widget.LinearLayout mPath;
+    /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
+    @NonNull private String mPathShown = "";
+
+    /**
+     * Shows the selection's path ({@code Home › Clock}); each name is a button. Set only when it
+     * changed, so a refresh never lays the bar out again for nothing.
+     */
+    public void setPath(@NonNull java.util.List<com.termux.app.things.BarPath.Segment> segments) {
+        android.widget.LinearLayout path = mPath;
+        Actions actions = mActions;
+        if (path == null || actions == null) return;
+        Context context = getContext();
+        String separator = context.getString(R.string.edit_mode_path_separator);
+        String key = com.termux.app.things.BarPath.spoken(segments, "\u0000");
+        if (key.equals(mPathShown) && path.getChildCount() > 0) return;
+        mPathShown = key;
+        path.removeAllViews();
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int faint = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, ink);
+        for (int i = 0; i < segments.size(); i++) {
+            com.termux.app.things.BarPath.Segment segment = segments.get(i);
+            if (i > 0) {
+                TextView cut = new TextView(context);
+                cut.setText(separator.trim());
+                cut.setTextColor(faint);
+                cut.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                cut.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cut.setPadding(dp(context.getResources().getDisplayMetrics().density, 4), 0,
+                    dp(context.getResources().getDisplayMetrics().density, 4), 0);
+                path.addView(cut);
+            }
+            TextView name = new TextView(context);
+            name.setText(segment.label);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            name.setTextColor(segment.last ? ink : faint);
+            name.setMinHeight(dp(context.getResources().getDisplayMetrics().density, EditModeController.TOUCH_DP));
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            name.setContentDescription(segment.last
+                ? context.getString(R.string.edit_mode_path_list_label, segment.label)
+                : context.getString(R.string.edit_mode_path_parent_label, segment.label));
+            name.setOnClickListener(view -> actions.onPathSegment(segment));
+            path.addView(name);
+        }
+    }
+
+    /** The path's names as they stand, for a test. */
+    @VisibleForTesting @Nullable public android.widget.LinearLayout pathView() { return mPath; }
 
     @NonNull private final EditStripLayout mStrip;
     @NonNull private final TextView mAddChip;
@@ -62,6 +152,11 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** Dresses or releases the strip's glass by the bar's visibility; the owner calls it after changing it. */
     public void syncLook() {
         mLook.sync(mStrip);
+    }
+
+    /** The Look changed: a strip wearing glass asks for it again. */
+    public void redressLook() {
+        mLook.redress();
     }
 
     @Override
