@@ -4,12 +4,25 @@
     <string name="edit_mode_title">Edit mode</string>
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
-    <string name="home_hold_menu_edit">Appearance</string>
-    <string name="home_hold_menu_edit_pages">Edit pages</string>
-    <string name="home_hold_menu_add_widget">Add widget</string>
+    <string name="home_hold_menu_edit">Edit</string>
     <string name="home_hold_menu_new_terminal">New terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
     <string name="home_hold_menu_settings">Settings</string>
+    <!-- One edit mode: the bar, the selection's path and the list of everything (2026-12-04). -->
+    <string name="edit_mode_add_chip">Add</string>
+    <string name="edit_mode_add_label">Add to this screen</string>
+    <string name="edit_mode_path_separator" translatable="false">" › "</string>
+    <string name="edit_mode_path_list_label">%1$s. Show everything you can change</string>
+    <string name="edit_mode_path_parent_label">Select %1$s</string>
+    <string name="edit_mode_several">%1$d selected</string>
+    <string name="edit_mode_revert_refused">Some changes could not be put back</string>
+    <string name="edit_mode_list_on_screen">On this screen</string>
+    <string name="edit_mode_list_everywhere">Everywhere</string>
+    <string name="edit_mode_list_search">Search</string>
+    <string name="edit_mode_list_none">Nothing found</string>
+    <string name="edit_mode_thing_no_card">Nothing to change here yet</string>
+    <string name="edit_mode_global_thing">Global look</string>
+    <string name="edit_mode_widget_thing">Widget</string>
     <string name="edit_mode_search_summary">Change how everything looks, on the screen itself</string>
     <string name="edit_mode_card_keyboard">Keyboard</string>
     <string name="edit_mode_keyboard_opacity">Keyboard opacity</string>

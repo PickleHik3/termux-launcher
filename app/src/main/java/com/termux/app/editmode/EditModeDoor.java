@@ -5,6 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.things.ThingIds;
+
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -61,6 +63,43 @@ public final class EditModeDoor {
     public static EditModeController.Card cardOf(@NonNull String extra) {
         for (EditModeController.Card card : EditModeController.Card.values()) {
             if (card.name().equals(extra)) return card;
+        }
+        return cardOfThing(extra);
+    }
+
+    /**
+     * The thing a door's {@link #EXTRA_CARD} (or a carried visit) names: a thing id as it is, a card
+     * name of the earlier build as its thing ({@code WINDOWS} is the Workspace), and null for
+     * {@link #AT_REST} or nothing (edit mode then opens with nothing selected).
+     */
+    @Nullable
+    public static String thingOf(@Nullable String extra) {
+        if (extra == null || extra.isEmpty() || AT_REST.equals(extra)) return null;
+        for (EditModeController.Card card : EditModeController.Card.values()) {
+            if (card.name().equals(extra)) return thingOf(card);
+        }
+        return extra;
+    }
+
+    /** The thing edit mode's own {@code card} shows. */
+    @NonNull
+    public static String thingOf(@NonNull EditModeController.Card card) {
+        switch (card) {
+            case KEYBOARD: return ThingIds.KEYBOARD;
+            case GLOBAL: return ThingIds.GLOBAL;
+            case WALLPAPER: return ThingIds.WALLPAPER;
+            case HOME: return ThingIds.HOME;
+            case BAR: return ThingIds.DOCK;
+            default: return ThingIds.WORKSPACE;
+        }
+    }
+
+    /** Edit mode's own card for thing {@code id}, or null when the thing has none of edit mode's. */
+    @Nullable
+    public static EditModeController.Card cardOfThing(@Nullable String id) {
+        if (id == null) return null;
+        for (EditModeController.Card card : EditModeController.Card.values()) {
+            if (thingOf(card).equals(id)) return card;
         }
         return null;
     }

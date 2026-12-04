@@ -23,13 +23,9 @@ public final class HomeHoldMenu {
 
     /** What a row does. */
     public enum Row {
-        /** Opens edit mode at rest: Home's card and every look are a tap away. */
+        /** Opens edit mode with nothing selected: the bar names the page, every thing a tap away. */
         EDIT,
-        /** Opens the page editor: add, remove and reorder Home's pages. */
-        EDIT_PAGES,
-        /** Opens the add-widget picker, as Home's actions sheet does. */
-        ADD_WIDGET,
-        /** Opens the wallpaper picker. */
+        /** Opens edit mode with the wallpaper selected and its card up. */
         WALLPAPER,
         /** Opens a new terminal, as the bar's + tool does. */
         NEW_TERMINAL,
@@ -38,7 +34,7 @@ public final class HomeHoldMenu {
     }
 
     private static final List<Row> ROWS = Collections.unmodifiableList(
-        Arrays.asList(Row.EDIT, Row.EDIT_PAGES, Row.ADD_WIDGET, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
+        Arrays.asList(Row.EDIT, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
 
     /** The rows, top to bottom. */
     @NonNull
