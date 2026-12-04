@@ -69,4 +69,34 @@ public class AzBarHostGeometryTest {
         assertEquals(29f, AzBarHostGeometry.columnLetterCentrePx(58, Float.NaN, true), 0f);
         assertEquals(0f, AzBarHostGeometry.columnLetterCentrePx(-4, 0f, true), 0f);
     }
+
+    /**
+     * A grouped column stands over Home's bar wherever it is placed from (12-04): read on a
+     * Workspace (a one-row bar), with the drawer or the Dock editor holding the bar, it slid down
+     * behind the Dock and stayed there once Home was back.
+     */
+    @Test
+    public void aGroupedColumnStandsWhereAFreshHomePutsItAfterARoundTrip() {
+        int hostBottom = 2200;
+        int bandBottom = 2000;
+        int gap = 16;
+        int last = AzBarHostGeometry.homeBarTopAbovePx(true, 400, AzBarHostGeometry.NO_HOME_READING);
+        int fresh = AzBarHostGeometry.groupedColumnFootPx(bandBottom, hostBottom - last, gap);
+        // A Workspace's one-row bar, then the drawer's and the editor's: none of them is read.
+        for (int other : new int[] {250, 170, 470}) {
+            last = AzBarHostGeometry.homeBarTopAbovePx(false, other, last);
+            assertEquals(400, last);
+        }
+        // Back on Home at rest: the same bar, the same foot.
+        last = AzBarHostGeometry.homeBarTopAbovePx(true, 400, last);
+        assertEquals(fresh, AzBarHostGeometry.groupedColumnFootPx(bandBottom, hostBottom - last, gap));
+        // A bar Home itself changed (a keyboard, a Dock row) is read at once.
+        assertEquals(520, AzBarHostGeometry.homeBarTopAbovePx(true, 520, last));
+    }
+
+    @Test
+    public void beforeAnyReadingOnHomeTheBarAsItIsNowIsRead() {
+        assertEquals(250, AzBarHostGeometry.homeBarTopAbovePx(false, 250,
+            AzBarHostGeometry.NO_HOME_READING));
+    }
 }
