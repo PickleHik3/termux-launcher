@@ -12,6 +12,8 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingProvider;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.TilingStack;
@@ -23,9 +25,10 @@ import java.util.List;
 /**
  * The pinch pages view's owner (spec one-edit-mode, "Pinch in: pages"): opens {@link PagesView}
  * over edit mode, reads the stack through its {@link Host} each time something moved, and carries
- * out a tap, a drop, a + and a hold's menu. Every move, add and removal of an empty page is a step
- * in the edit journal's pages domain ({@link PagesJournal}); a removal that loses something asks
- * first and is not a step.
+ * out a tap, a drop, a + and a hold's menu. Every move, add and Home page removal that can come
+ * back is a step in the edit journal's pages domain ({@link PagesJournal}), which joins edit mode's
+ * history as edit mode opens ({@link #provider()}), not when the view does. A removal of a page that
+ * holds something asks first, naming the page by identity, so the answer never reaches another.
  */
 public final class PagesSheet {
 
@@ -41,6 +44,8 @@ public final class PagesSheet {
         @NonNull TilingStack stack();
         /** Home page {@code page}'s own name; null for none. */
         @Nullable String pageName(int page);
+        /** Whether Home's layout lock refuses page edits now (saying so on screen). */
+        boolean refusesHomePageEdit();
         /** Whether the wall shows Home pages (else no + for them). */
         boolean homePagesShown();
         @NonNull StackAxis axis();
@@ -57,8 +62,6 @@ public final class PagesSheet {
         void closeWorkspace(int number);
         /** Adds a Workspace as the + made one; its number, or 0 when none was added. */
         int addWorkspace();
-        /** The edit visit's one history; null when edit mode is not open. */
-        @Nullable EditJournal journal();
         @NonNull EditSurfaceLook.Dresser dresser();
     }
 
@@ -67,12 +70,37 @@ public final class PagesSheet {
     @NonNull private final Layer mLayer;
     @NonNull private final PagesJournal mJournal;
     @Nullable private PagesView mView;
+    @NonNull private final ThingProvider mProvider = new ThingProvider() {
+        @Nullable @Override public Thing hitTest(float x, float y) {
+            return null;
+        }
+
+        @Override public void things(@NonNull List<Thing> out) {
+        }
+
+        @Override public void attach(@Nullable EditJournal journal) {
+            mJournal.attach(journal);
+        }
+
+        @Override public void park() {
+            mJournal.park();
+        }
+    };
 
     public PagesSheet(@NonNull Activity activity, @NonNull Host host, @NonNull Layer layer) {
         mActivity = activity;
         mHost = host;
         mLayer = layer;
         mJournal = new PagesJournal(host);
+    }
+
+    /**
+     * Edit mode's side of the pages: it has no things, but joins the pages' steps to edit mode's
+     * history as edit mode opens and parks them over a rebuild. Registered once with edit mode.
+     */
+    @NonNull
+    public ThingProvider provider() {
+        return mProvider;
     }
 
     public boolean isOpen() {
@@ -88,7 +116,6 @@ public final class PagesSheet {
             return;
         }
         mView = view;
-        mJournal.attach(mHost.journal());
         rebuild();
     }
 
@@ -121,7 +148,7 @@ public final class PagesSheet {
         view.apply(PagesModel.of(stack), mHost.homePagesShown(), mHost.axis());
     }
 
-    @NonNull private final PagesView.Listener mListener = new PagesView.Listener() {
+    @NonNull final PagesView.Listener mListener = new PagesView.Listener() {
         @Override public void onGo(@NonNull PagesModel.Item item) {
             close();
             mHost.goTo(item.place());
@@ -132,6 +159,10 @@ public final class PagesSheet {
         }
 
         @Override public void onMove(@NonNull PagesModel.Item item, int to) {
+            if (item.home && mHost.refusesHomePageEdit()) {
+                rebuild();
+                return;
+            }
             boolean moved = item.home ? mHost.moveHomePage(item.index, to)
                 : mHost.moveWorkspace(item.index, to);
             if (moved) {
@@ -199,35 +230,73 @@ public final class PagesSheet {
         }
     }
 
-    /** An empty Home page goes at once, as a step; anything that holds something asks first. */
+    /**
+     * An empty Home page goes at once, as a step; anything that holds something asks first. The
+     * question says whether Undo can bring it back: a Home page without an app's widget can, a
+     * Workspace (its shells end) and a page with a widget (its id goes back to Android) cannot.
+     */
     private void remove(@NonNull PagesModel.Item item, @NonNull String label) {
+        Removal removal = removalOf(item);
+        if (removal == null) return;
         if (item.home && mHost.homePageContents(item.index) <= 0) {
-            if (mHost.removeEmptyHomePage(item.index)) mJournal.removedEmptyHomePage(item.index);
-            rebuild();
+            removal.confirm();
             return;
         }
         if (mActivity.isFinishing()) return;
-        int count = item.home ? mHost.stack().homePageCount() : mHost.stack().workspaceCount();
-        String name = item.home ? mHost.pageName(item.index) : null;
+        int message = !item.home ? R.string.pages_view_close_workspace_message
+            : removal.kept != null ? R.string.pages_view_remove_page_undoable
+            : R.string.pages_view_remove_page_final;
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
             .setTitle(mActivity.getString(item.home ? R.string.overview_stack_remove_page
                 : R.string.pages_view_close_workspace, label))
-            .setMessage(item.home ? R.string.overview_stack_remove_page_message
-                : R.string.pages_view_close_workspace_message)
+            .setMessage(message)
             .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
-                // The confirm acts only on the page it named: the same count and name still stand.
-                if (mView == null) return;
-                if (item.home) {
-                    if (count != mHost.stack().homePageCount()
-                        || !java.util.Objects.equals(name, mHost.pageName(item.index))) return;
-                    mHost.removeHomePage(item.index);
-                } else {
-                    if (count != mHost.stack().workspaceCount()) return;
-                    mHost.closeWorkspace(item.index);
-                }
-                rebuild();
+                if (mView != null) removal.confirm();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
+    }
+
+    /** The removal of {@code item}'s page, its identity taken now; null when the page is gone. */
+    @Nullable
+    Removal removalOf(@NonNull PagesModel.Item item) {
+        if (item.home) {
+            int id = mHost.homePageId(item.index);
+            return id < 0 ? null : new Removal(id, 0, mHost.keepHomePage(item.index));
+        }
+        long key = mHost.workspaceKey(item.index);
+        return key == 0 ? null : new Removal(-1, key, null);
+    }
+
+    /**
+     * One page's removal, confirmed later: it acts on the page it named wherever that stands now,
+     * and on nothing when that page has gone meanwhile.
+     */
+    final class Removal {
+        private final int mId;
+        private final long mKey;
+        @Nullable final Object kept;
+
+        Removal(int id, long key, @Nullable Object kept) {
+            mId = id;
+            mKey = key;
+            this.kept = kept;
+        }
+
+        void confirm() {
+            if (mKey != 0) {
+                int number = mHost.workspaceNumber(mKey);
+                if (number > 0) mHost.closeWorkspace(number);
+            } else {
+                int index = mHost.homePageIndex(mId);
+                if (index < 0) return;
+                // What it holds now, kept as the confirm comes (the question may have stood a while).
+                Object keptNow = mHost.keepHomePage(index);
+                boolean empty = mHost.homePageContents(index) <= 0;
+                boolean removed = empty ? mHost.removeEmptyHomePage(index) : mHost.removeHomePage(index);
+                if (removed) mJournal.removedHomePage(mId, index, keptNow);
+            }
+            rebuild();
+        }
     }
 }

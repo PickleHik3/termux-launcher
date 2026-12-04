@@ -2413,6 +2413,37 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return true;
     }
 
+    /** What page {@code pageId} holds, as it stands (the pages view keeps it before a removal). */
+    @NonNull
+    public List<LauncherWidgetRecord> recordsOfPage(int pageId) {
+        int page = widgets.repository().indexOfPage(pageId);
+        return page < 0 ? new ArrayList<>() : new ArrayList<>(widgets.repository().recordsOnPage(page));
+    }
+
+    /**
+     * The pages view's Undo of a removal: {@code records}, kept from the removed page, go on page
+     * {@code pageId} at their cells. An app's widget never comes back (its id went back to Android
+     * with the removal), so such a record is refused whole; a key taken since is given a new one.
+     */
+    public boolean putBackOnPage(int pageId, @NonNull List<LauncherWidgetRecord> records) {
+        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
+        LauncherWidgetRepository repository = widgets.repository();
+        int page = repository.indexOfPage(pageId);
+        if (page < 0) return false;
+        // New keys come from below every key the store and the batch hold, one each.
+        int free = repository.allocateBuiltinId();
+        for (LauncherWidgetRecord was : records) free = Math.min(free, was.appWidgetId - 1);
+        List<LauncherWidgetRecord> batch = new ArrayList<>(records.size());
+        for (LauncherWidgetRecord was : records) {
+            if (was.kind == LauncherWidgetRecord.Kind.APP_WIDGET) return false;
+            int id = repository.get(was.appWidgetId) == null ? was.appWidgetId : free--;
+            batch.add(HomeItemUndo.rekeyed(was, id).withPage(page));
+        }
+        if (!batch.isEmpty() && !repository.putRecords(batch)) return false;
+        render();
+        return true;
+    }
+
     /** Takes away every empty page ({@link LauncherWidgetRepository#trimEmptyPages}). */
     private void trimPages() {
         widgets.repository().trimEmptyPageIds();

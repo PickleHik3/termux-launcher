@@ -2327,12 +2327,6 @@ public final class EditModeController {
         return mTouch != null && mTouch.claims();
     }
 
-    /** The visit's one Undo history; null when edit mode is not open. */
-    @Nullable
-    public EditJournal journal() {
-        return mJournal;
-    }
-
     /** The one Dresser every edit surface wears its glass through. */
     @NonNull
     public com.termux.app.surfaces.EditSurfaceLook.Dresser dresser() {

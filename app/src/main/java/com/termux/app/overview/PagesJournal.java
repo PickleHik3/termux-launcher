@@ -6,17 +6,39 @@ import androidx.annotation.Nullable;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.journal.StepStack;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * The pages' domain in edit mode's one Undo history ({@link EditJournal#DOMAIN_PAGES}): each
- * move, add and removal of an empty page is one step, held as the move that takes it back. Undo
- * takes the newest back; Revert takes them all back, so the pages stand in the order they opened
- * in. Removing a page that holds something is not a step: what it held is gone for good, and the
- * question before it says so. Pure over {@link Ops}.
+ * move, add and removal of a Home page that can come back whole is one step, held as the move that
+ * takes it back. Undo takes the newest back; Revert takes them all back, so the pages stand in the
+ * order they opened in. Removing a Workspace, or a Home page holding an app's widget, is not a
+ * step: its shells or widget ids are gone for good, and the question before it says so.
+ *
+ * <p>A step names its page by identity, never by position: a Home page by its wall id, a Workspace
+ * by a window it holds. Positions change under a step (another page went, Workspaces renumbered),
+ * identities do not; a step whose page has gone since is spent and Undo passes over it. A Home page
+ * put back gets a new wall id, and the older steps that named it follow it.
+ *
+ * <p>The steps live in memory: over a rebuild of the window they are {@link #park parked} and the
+ * rebuilt window's domain takes them back while the restored journal {@link EditJournal#awaits
+ * awaits} them. Pure over {@link Ops}.
  */
 public final class PagesJournal implements EditJournal.Domain {
 
-    /** What the pages do, by index (Home's pages from 0, Workspaces from 1). */
+    /** What the pages do, by index (Home's pages from 0, Workspaces from 1), and who they are. */
     public interface Ops {
+        int homePageCount();
+        /** Home page {@code index}'s wall id; -1 for none. */
+        int homePageId(int index);
+        /** The index of the Home page with wall id {@code id}; -1 when it is gone. */
+        int homePageIndex(int id);
+        int workspaceCount();
+        /** Who Workspace {@code number} is: a window it holds; 0 for none. */
+        long workspaceKey(int number);
+        /** The number of the Workspace holding window {@code key}; 0 when it is gone. */
+        int workspaceNumber(long key);
         /** Home page {@code from} goes to index {@code to}; false when it stayed. */
         boolean moveHomePage(int from, int to);
         /** Workspace {@code from} goes to number {@code to}; false when it stayed. */
@@ -25,65 +47,138 @@ public final class PagesJournal implements EditJournal.Domain {
         int addHomePage(int at);
         /** Home page {@code index} goes when it is empty; false when it is not or stayed. */
         boolean removeEmptyHomePage(int index);
-        /** Workspace {@code number} closes when only its one fresh window is in it; false otherwise. */
+        /**
+         * Workspace {@code number} closes when only its one fresh window is in it; false when it is
+         * still there (it holds more, or its shell asked first and has not been answered yes).
+         */
         boolean removeFreshWorkspace(int number);
+        /**
+         * What Home page {@code index} is, kept so it can be put back after it goes: its name, its
+         * look and what it holds. Null when it cannot come back whole (an app's widget on it).
+         */
+        @Nullable Object keepHomePage(int index);
+        /** Puts back a page {@link #keepHomePage} kept, at index {@code at}; its new wall id, or -1. */
+        int putBackHomePage(@NonNull Object kept, int at);
     }
 
     private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME }
 
     private static final class Step {
         final Kind kind;
-        final int a;
-        final int b;
+        /** A Home page's wall id when the step was made ({@link #mPutBack} follows it); -1 for a Workspace. */
+        final int id;
+        /** A Workspace's window; 0 for a Home page. */
+        final long key;
+        /** The index or number it stood at before the step. */
+        final int was;
+        /** What a removed Home page held. */
+        @Nullable final Object kept;
 
-        Step(Kind kind, int a, int b) {
+        Step(Kind kind, int id, long key, int was, @Nullable Object kept) {
             this.kind = kind;
-            this.a = a;
-            this.b = b;
+            this.id = id;
+            this.key = key;
+            this.was = was;
+            this.kept = kept;
         }
     }
 
+    /** What a rebuild carries for the rebuilt window's domain. */
+    private static final class Parked {
+        final StepStack<Step> steps;
+        final Map<Integer, Integer> putBack;
+
+        Parked(StepStack<Step> steps, Map<Integer, Integer> putBack) {
+            this.steps = steps;
+            this.putBack = putBack;
+        }
+    }
+
+    /** Steps parked over a rebuild of the window. */
+    @Nullable private static Parked sParked;
+
     @NonNull private final Ops mOps;
     @NonNull private final StepStack<Step> mSteps = new StepStack<>();
+    /** A Home page put back by Undo: its wall id before it went, to the one it has now. */
+    @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
     @Nullable private EditJournal mJournal;
 
     public PagesJournal(@NonNull Ops ops) {
         mOps = ops;
     }
 
-    /** Joins {@code journal} (a new visit), dropping the steps of the last; null leaves it. */
+    /**
+     * Joins {@code journal} (edit mode opened); null leaves it (edit mode closed). A new visit starts
+     * with no steps, except a rebuilt window's, which takes back the steps parked over the rebuild.
+     */
     public void attach(@Nullable EditJournal journal) {
         if (mJournal == journal) return;
         if (mJournal != null) mJournal.unregister(this);
         mJournal = journal;
         mSteps.clear();
-        if (journal != null) journal.register(this);
+        mPutBack.clear();
+        // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
+        // rebuilt window's attach, which takes them or lets them go.
+        if (journal == null) return;
+        Parked parked = sParked;
+        sParked = null;
+        if (parked != null && journal.awaits(EditJournal.DOMAIN_PAGES)) {
+            mSteps.copyFrom(parked.steps);
+            mPutBack.putAll(parked.putBack);
+        }
+        journal.register(this);
     }
 
+    /** The window is being rebuilt under edit mode: the steps wait for the rebuilt window's domain. */
+    public void park() {
+        sParked = mJournal != null && !mSteps.isEmpty()
+            ? new Parked(mSteps.copy(), new HashMap<>(mPutBack)) : null;
+    }
+
+    /** Home page {@code to} is the one that stood at {@code from}. */
     public void movedHomePage(int from, int to) {
-        record(new Step(Kind.MOVE_HOME, from, to));
+        int id = mOps.homePageId(to);
+        if (id >= 0) record(new Step(Kind.MOVE_HOME, id, 0, from, null));
     }
 
+    /** Workspace {@code to} is the one that was numbered {@code from}. */
     public void movedWorkspace(int from, int to) {
-        record(new Step(Kind.MOVE_WORKSPACE, from, to));
+        long key = mOps.workspaceKey(to);
+        if (key != 0) record(new Step(Kind.MOVE_WORKSPACE, -1, key, from, null));
     }
 
     public void addedHomePage(int index) {
-        record(new Step(Kind.ADD_HOME, index, 0));
+        int id = mOps.homePageId(index);
+        if (id >= 0) record(new Step(Kind.ADD_HOME, id, 0, index, null));
     }
 
     public void addedWorkspace(int number) {
-        record(new Step(Kind.ADD_WORKSPACE, number, 0));
+        long key = mOps.workspaceKey(number);
+        if (key != 0) record(new Step(Kind.ADD_WORKSPACE, -1, key, number, null));
     }
 
-    public void removedEmptyHomePage(int index) {
-        record(new Step(Kind.REMOVE_HOME, index, 0));
+    /**
+     * Home page {@code id} went from index {@code index}; {@code kept} is what {@link
+     * Ops#keepHomePage} kept of it just before. Null kept: it cannot come back, and is no step.
+     */
+    public void removedHomePage(int id, int index, @Nullable Object kept) {
+        if (kept != null) record(new Step(Kind.REMOVE_HOME, id, 0, index, kept));
     }
 
     private void record(@NonNull Step step) {
         EditJournal journal = mJournal;
         if (journal == null) return;
         journal.recorded(this, mSteps.push(step));
+    }
+
+    /** The wall id Home page {@code id} has now, after any puts back. */
+    private int idNow(int id) {
+        Integer next = mPutBack.get(id);
+        for (int guard = 0; next != null && guard < 64; guard++) {
+            id = next;
+            next = mPutBack.get(id);
+        }
+        return id;
     }
 
     @NonNull @Override public String id() {
@@ -101,14 +196,39 @@ public final class PagesJournal implements EditJournal.Domain {
         return true;
     }
 
+    /** Takes {@code step} back; true too when its page has gone since and there is nothing to take. */
     private boolean take(@NonNull Step step) {
         switch (step.kind) {
-            case MOVE_HOME: return mOps.moveHomePage(step.b, step.a);
-            case MOVE_WORKSPACE: return mOps.moveWorkspace(step.b, step.a);
-            case ADD_HOME: return mOps.removeEmptyHomePage(step.a);
-            case ADD_WORKSPACE: return mOps.removeFreshWorkspace(step.a);
-            case REMOVE_HOME: return mOps.addHomePage(step.a) >= 0;
-            default: return false;
+            case MOVE_HOME: {
+                int now = mOps.homePageIndex(idNow(step.id));
+                if (now < 0) return true;
+                int to = Math.min(step.was, mOps.homePageCount() - 1);
+                return now == to || mOps.moveHomePage(now, to);
+            }
+            case MOVE_WORKSPACE: {
+                int now = mOps.workspaceNumber(step.key);
+                if (now <= 0) return true;
+                int to = Math.max(1, Math.min(step.was, mOps.workspaceCount()));
+                return now == to || mOps.moveWorkspace(now, to);
+            }
+            case ADD_HOME: {
+                int now = mOps.homePageIndex(idNow(step.id));
+                return now < 0 || mOps.removeEmptyHomePage(now);
+            }
+            case ADD_WORKSPACE: {
+                int now = mOps.workspaceNumber(step.key);
+                return now <= 0 || mOps.removeFreshWorkspace(now);
+            }
+            case REMOVE_HOME: {
+                if (step.kept == null) return false;
+                int id = mOps.putBackHomePage(step.kept, Math.min(step.was, mOps.homePageCount()));
+                if (id < 0) return false;
+                // The older steps that named the page find it under its new id.
+                if (id != step.id) mPutBack.put(step.id, id);
+                return true;
+            }
+            default:
+                return false;
         }
     }
 
@@ -124,6 +244,7 @@ public final class PagesJournal implements EditJournal.Domain {
     }
 
     @Override public boolean survivesRebuild() {
-        return false;
+        // Under edit mode the visit's steps are parked over the rebuild (park, then attach).
+        return true;
     }
 }
