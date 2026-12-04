@@ -109,4 +109,35 @@ public class LinuxAppX11RouteTest {
         assertEquals(LinuxAppX11Route.clientLines(Route.X11, SOCKET, 1, null),
             LinuxWindowsProot.env(SOCKET, 1, Route.X11));
     }
+
+    @Test public void automaticRecognizesAbsoluteEnvWrapper() {
+        assertEquals(Route.X11, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/env FOO=1 /usr/bin/code"));
+        assertEquals(Route.X11, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/env -u FOO -i slack %U"));
+        assertEquals(Route.NATIVE_OR_AUTO, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/env FOO=1 gedit"));
+    }
+
+    @Test public void theFlagIsPlacedRightAfterTheProgramAndReplacesOldOnes() {
+        assertEquals("code --ozone-platform=x11 --foo %U",
+            LinuxAppX11Route.withOzoneFlag("code --foo %U", Route.X11));
+        assertEquals("/usr/bin/code --ozone-platform=wayland --foo %U",
+            LinuxAppX11Route.withOzoneFlag("/usr/bin/code --ozone-platform=x11 --foo --ozone-platform-hint=auto %U",
+                Route.WAYLAND));
+        assertEquals("env A=1 chromium --ozone-platform=wayland --incognito http://x",
+            LinuxAppX11Route.withOzoneFlag("env A=1 chromium --incognito --ozone-platform=x11 http://x", Route.WAYLAND));
+        assertEquals("\"/opt/My Apps/Discord\" --ozone-platform=x11 --a --b",
+            LinuxAppX11Route.withOzoneFlag("\"/opt/My Apps/Discord\" --a --ozone-platform=wayland --b", Route.X11));
+        assertEquals("/usr/bin/env FOO=1 /usr/bin/google-chrome-stable --ozone-platform=x11 %U",
+            LinuxAppX11Route.withOzoneFlag("/usr/bin/env FOO=1 /usr/bin/google-chrome-stable %U", Route.X11));
+    }
+
+    @Test public void automaticAndUnlistedProgramsAreUntouched() {
+        for (String exec : new String[] {"chromium --x  %U", "code --ozone-platform=x11", "gedit --y", "firefox %u", ""}) {
+            assertEquals(exec, LinuxAppX11Route.withOzoneFlag(exec, Route.NATIVE_OR_AUTO));
+        }
+        assertEquals("gedit --y  %U", LinuxAppX11Route.withOzoneFlag("gedit --y  %U", Route.X11));
+        assertEquals("firefox %u", LinuxAppX11Route.withOzoneFlag("firefox %u", Route.WAYLAND));
+        // Chromium is reached by On and Off, never by Automatic.
+        assertEquals(Route.NATIVE_OR_AUTO, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "chromium"));
+        assertEquals(Route.NATIVE_OR_AUTO, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/brave-browser"));
+    }
 }

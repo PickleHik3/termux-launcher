@@ -859,6 +859,9 @@ public final class X11LinuxAppRunner {
                 Logger.logInfo(LOG_TAG, app.id + " asked to run through X11 but Xwayland has no display;"
                     + " using the automatic environment");
             }
+            // The flag Electron and Chromium read beats their environment hint (Automatic: unchanged).
+            LinuxAppCatalog.LinuxApp launched = app.withExec(
+                com.termux.app.wayland.LinuxAppX11Route.withOzoneFlag(app.exec, route));
             if (app.container.kind == ProotDistro.Container.Kind.DISTRO) {
                 // An app in a container: the socket's directory is bound in and the login carries
                 // the variables; the prefix's graphics stay out (software rendering in the distro).
@@ -867,11 +870,11 @@ public final class X11LinuxAppRunner {
                     com.termux.app.wayland.LinuxWindowsProot.env(waylandDisplay,
                         LinuxWindowsEnv.displayNumber(xDisplay), route));
                 List<String> none = java.util.Collections.emptyList();
-                String script = script(app, display, none, noSandbox, null, login);
+                String script = script(launched, display, none, noSandbox, null, login);
                 handler.post(() -> {
                     Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display in "
                         + app.container.name + (noSandbox ? " with --no-sandbox" : ""));
-                    runAndWatch(app, script, noSandbox, display, none, null,
+                    runAndWatch(launched, script, noSandbox, display, none, null,
                         pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), login,
                         com.termux.app.wayland.LinuxAppTag.app(app.id));
                 });
@@ -884,7 +887,7 @@ public final class X11LinuxAppRunner {
                 ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
             List<String> env = mesa == null ? waylandLines : LinuxWindowsEnv.withMesaOverlay(waylandLines, mesa);
             if (mesa != null) noticeMesaOnce(mesa);
-            String script = gpuServerBlock(gpu.server) + script(app, display, env, noSandbox, null);
+            String script = gpuServerBlock(gpu.server) + script(launched, display, env, noSandbox, null);
             handler.post(() -> {
                 Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display"
                     + (noSandbox ? " with --no-sandbox" : "")
@@ -892,7 +895,7 @@ public final class X11LinuxAppRunner {
                 if (gpu.fellBack) {
                     notice(context.getString(com.termux.R.string.termux_x11_gpu_pick_missing));
                 }
-                runAndWatch(app, script, noSandbox, display, env, null,
+                runAndWatch(launched, script, noSandbox, display, env, null,
                     pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
                     com.termux.app.wayland.LinuxAppTag.app(app.id));
             });

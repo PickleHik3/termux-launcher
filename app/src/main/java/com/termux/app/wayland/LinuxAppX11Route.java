@@ -82,39 +82,132 @@ public final class LinuxAppX11Route {
     }
 
     /**
-     * Whether the program an {@code Exec} line runs is on the list: its first word after any
-     * leading {@code env} and {@code NAME=value} words, unquoted, basename only, case-insensitive.
+     * Chromium-family browsers, by executable name. They take {@code --ozone-platform=} like
+     * Electron does, so On and Off reach them through the command ({@link #withOzoneFlag}); they
+     * are not on {@link #BUILT_IN_LIST}, so Automatic never sends them through X11.
+     */
+    static final List<String> OZONE_FLAG_BROWSERS = Collections.unmodifiableList(Arrays.asList(
+        "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
+        "brave-browser", "vivaldi", "vivaldi-stable", "microsoft-edge"));
+
+    /**
+     * Whether the program an {@code Exec} line runs is on the list: see {@link #programName}.
      */
     public static boolean onBuiltInList(@Nullable String exec) {
-        if (exec == null) return false;
-        String binary = null;
-        int i = 0;
+        return BUILT_IN_LIST.contains(programName(exec));
+    }
+
+    /**
+     * {@code exec} for a launch on {@code route}: for an Electron program or a Chromium-family
+     * browser and a route of X11 or Wayland, any {@code --ozone-platform=} and
+     * {@code --ozone-platform-hint=} word is removed and {@code --ozone-platform=x11} or
+     * {@code =wayland} stands right after the program word, before its other arguments. Anything
+     * else (Automatic, any other program) comes back unchanged. Newer Electron ignores
+     * {@code ELECTRON_OZONE_PLATFORM_HINT}, an explicit flag in an {@code Exec} beats it, and
+     * Chromium goes native only with the flag.
+     */
+    @NonNull
+    public static String withOzoneFlag(@NonNull String exec, @NonNull Route route) {
+        if (route == Route.NATIVE_OR_AUTO) return exec;
+        int[] span = programSpan(exec);
+        if (span == null) return exec;
+        String name = nameOf(exec, span);
+        if (!BUILT_IN_LIST.contains(name) && !OZONE_FLAG_BROWSERS.contains(name)) return exec;
+        StringBuilder out = new StringBuilder(exec.length() + 24);
+        out.append(exec, 0, span[1]);
+        out.append(route == Route.X11 ? " --ozone-platform=x11" : " --ozone-platform=wayland");
+        int i = span[1];
         int n = exec.length();
         while (i < n) {
+            int start = i;
             while (i < n && Character.isWhitespace(exec.charAt(i))) i++;
-            if (i >= n) break;
-            char quote = exec.charAt(i);
-            int end;
-            String word;
-            if (quote == '"' || quote == '\'') {
-                end = exec.indexOf(quote, i + 1);
-                if (end < 0) end = n;
-                word = exec.substring(i + 1, end);
-                i = Math.min(n, end + 1);
-                binary = word;
+            if (i >= n) {
+                out.append(exec, start, n);
                 break;
             }
-            end = i;
-            while (end < n && !Character.isWhitespace(exec.charAt(end))) end++;
-            word = exec.substring(i, end);
+            int end = wordEnd(exec, i);
+            String word = exec.substring(i, end);
+            if (!word.startsWith("--ozone-platform=") && !word.startsWith("--ozone-platform-hint=")) {
+                out.append(exec, start, end);
+            }
             i = end;
-            if (word.equals("env") || word.indexOf('=') > 0) continue;
-            binary = word;
-            break;
         }
-        if (binary == null) return false;
-        binary = binary.substring(binary.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-        return BUILT_IN_LIST.contains(binary);
+        return out.toString();
+    }
+
+    /**
+     * The program an {@code Exec} line runs: its first word after leading {@code env} words (any
+     * path ending in {@code env}), the options of {@code env} and {@code NAME=value} words,
+     * unquoted, basename only, lower case. Empty when there is none.
+     */
+    @NonNull
+    static String programName(@Nullable String exec) {
+        if (exec == null) return "";
+        int[] span = programSpan(exec);
+        return span == null ? "" : nameOf(exec, span);
+    }
+
+    @NonNull
+    private static String nameOf(@NonNull String exec, @NonNull int[] span) {
+        String word = exec.substring(span[0], span[1]);
+        if (word.length() >= 2 && (word.startsWith("\"") && word.endsWith("\"")
+            || word.startsWith("'") && word.endsWith("'"))) {
+            word = word.substring(1, word.length() - 1);
+        }
+        return word.substring(word.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    /** Start and end of the program word in {@code exec}, or null. */
+    @Nullable
+    private static int[] programSpan(@NonNull String exec) {
+        int n = exec.length();
+        int i = 0;
+        boolean afterEnv = false;
+        boolean skipNext = false;
+        while (i < n) {
+            while (i < n && Character.isWhitespace(exec.charAt(i))) i++;
+            if (i >= n) return null;
+            int end = wordEnd(exec, i);
+            String word = exec.substring(i, end);
+            int[] span = {i, end};
+            i = end;
+            if (skipNext) {
+                skipNext = false;
+                continue;
+            }
+            if (!afterEnv && nameOf(exec, span).equals("env")) {
+                afterEnv = true;
+                continue;
+            }
+            if (afterEnv && word.startsWith("-")) {
+                // env's options that take a value in the next word.
+                skipNext = word.equals("-u") || word.equals("-C") || word.equals("-S")
+                    || word.equals("--unset") || word.equals("--chdir");
+                continue;
+            }
+            if (word.indexOf('=') > 0 && !word.startsWith("\"") && !word.startsWith("'")) continue;
+            return span;
+        }
+        return null;
+    }
+
+    /** The end of the word starting at {@code from}: whitespace outside quotes ends it. */
+    private static int wordEnd(@NonNull String text, int from) {
+        int n = text.length();
+        char quote = 0;
+        int i = from;
+        while (i < n) {
+            char c = text.charAt(i);
+            if (quote != 0) {
+                if (c == quote) quote = 0;
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+            } else if (Character.isWhitespace(c)) {
+                break;
+            }
+            i++;
+        }
+        return i;
     }
 
     /**

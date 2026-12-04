@@ -175,6 +175,14 @@ public final class LinuxAppCatalog {
             this.waylandSession = waylandSession;
         }
 
+        /** This app with another {@code Exec} line (the same entry, launched a different way). */
+        @NonNull
+        LinuxApp withExec(@NonNull String newExec) {
+            if (newExec.equals(exec)) return this;
+            return new LinuxApp(container, desktopFile, name, newExec, icon, comment, startupWmClass,
+                terminal, session, desktopNames, waylandSession);
+        }
+
         /**
          * The shell line that runs this app: its own command for a prefix app, that command inside
          * a {@code proot-distro login} for one in a container.
