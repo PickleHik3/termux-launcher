@@ -49,4 +49,12 @@ public interface WidgetAddSource {
     /** The view that takes the carrying finger's stream (the pane). */
     @NonNull
     View carryTarget();
+
+    /**
+     * Where a pick's refusal is said while edit mode is open (the Add sheet, or edit mode's notice
+     * once it has closed), so it shows where the user is rather than on a Home pane out of view.
+     * Null says it on the pane.
+     */
+    default void noticesTo(@Nullable java.util.function.Consumer<String> sink) {
+    }
 }

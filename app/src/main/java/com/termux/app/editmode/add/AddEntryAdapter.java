@@ -22,13 +22,16 @@ import java.util.List;
 
 /**
  * The Add sheet's rows for everything that is not a widget: one line each, an icon where the
- * source has one. A tap picks; there is nothing to hold for here (the Dock's and the pages'
- * placements apply at once).
+ * source has one. A tap picks; a hold carries the entry out of the sheet to the place under the
+ * finger (the Dock, Home), where the listener lets it.
  */
 final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder> {
 
     interface Listener {
         void onPick(@NonNull AddItem item);
+
+        /** A hold on the row, the finger at ({@code rawX}, {@code rawY}) on screen. */
+        void onHold(@NonNull AddItem item, float rawX, float rawY);
     }
 
     interface Icons {
@@ -38,6 +41,8 @@ final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder>
     private final Listener listener;
     private final Icons icons;
     private final List<AddItem> rows = new ArrayList<>();
+    /** Where the finger last went down on a row, on screen: a hold starts the carry there. */
+    private float downRawX, downRawY;
 
     AddEntryAdapter(@NonNull Listener listener, @NonNull Icons icons) {
         this.listener = listener;
@@ -90,6 +95,17 @@ final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder>
         holder.icon.setVisibility(drawable == null ? View.GONE : View.VISIBLE);
         holder.itemView.setContentDescription(item.label);
         holder.itemView.setOnClickListener(view -> listener.onPick(item));
+        holder.itemView.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                downRawX = event.getRawX();
+                downRawY = event.getRawY();
+            }
+            return false;
+        });
+        holder.itemView.setOnLongClickListener(view -> {
+            listener.onHold(item, downRawX, downRawY);
+            return true;
+        });
     }
 
     @Override

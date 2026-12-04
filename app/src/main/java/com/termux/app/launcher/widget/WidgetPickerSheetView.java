@@ -75,8 +75,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     /** The Add sheet drives the notice and the list itself; the widget catalogue's own rules stand down. */
     private boolean addMode;
     @Nullable private java.util.function.Consumer<String> queryListener;
-    /** While a widget is carried out of the sheet, every touch of the gesture goes here. */
-    @Nullable private View carryForward;
+    /** While something is carried out of the sheet, every touch of the gesture goes here. */
+    @Nullable private java.util.function.Consumer<MotionEvent> carryForward;
     private final LinearLayout sectionBar;
     private float downX, downY;
     private boolean scrimCandidate;
@@ -277,6 +277,14 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     @NonNull public ViewGroup sectionBar() { return sectionBar; }
 
+    @androidx.annotation.VisibleForTesting
+    @NonNull public CharSequence titleForTest() { return title.getText(); }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull public CharSequence noticeForTest() {
+        return notice.getVisibility() == VISIBLE ? notice.getText() : "";
+    }
+
     public void setTitleText(@NonNull CharSequence text) {
         if (!title.getText().toString().contentEquals(text)) title.setText(text);
     }
@@ -298,7 +306,12 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
      * the finger lets go.
      */
     public void forwardCarryTo(@NonNull View pane) {
-        carryForward = pane;
+        forwardCarryTo(pane::dispatchTouchEvent);
+    }
+
+    /** As {@link #forwardCarryTo(View)}, for a carry the Add sheet steers itself (Dock entries, apps). */
+    public void forwardCarryTo(@NonNull java.util.function.Consumer<MotionEvent> sink) {
+        carryForward = sink;
         sheet.setAlpha(0f);
         scrim.setAlpha(0f);
         MotionEvent cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
@@ -311,7 +324,9 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     @NonNull public EditText searchField() { return search; }
 
     public void showLoading() {
-        loading = true; catalogEmpty = false; title.setText(R.string.widget_picker_title);
+        loading = true; catalogEmpty = false;
+        // The Add sheet's own title (Add, or Replace with) stays while the widgets load.
+        if (!addMode) title.setText(R.string.widget_picker_title);
         showNotice(getContext().getString(R.string.widget_picker_loading));
     }
 
@@ -405,7 +420,14 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         slide.slideOut(this::finishClosing);
     }
     public void closeImmediate() {
+        java.util.function.Consumer<MotionEvent> carrying = carryForward;
         carryForward = null; sheet.setAlpha(1f);
+        if (carrying != null) {
+            // The finger is still down on a carry: whoever took it lets it go, as on a cancel.
+            MotionEvent cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+            carrying.accept(cancel);
+            cancel.recycle();
+        }
         boolean hadFocus = open && findFocus() != null;
         open = false;
         clearSearch();
@@ -441,11 +463,11 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     /** A touch that lands on the card while it slides stops the slide, so a drag starts from rest. */
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        View forward = carryForward;
+        java.util.function.Consumer<MotionEvent> forward = carryForward;
         if (forward != null) {
             int action = event.getActionMasked();
             boolean done = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
-            forward.dispatchTouchEvent(event);
+            forward.accept(event);
             if (done) {
                 carryForward = null;
                 sheet.setAlpha(1f);

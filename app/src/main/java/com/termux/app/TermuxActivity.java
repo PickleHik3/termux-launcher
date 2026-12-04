@@ -35417,6 +35417,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** Whether the pane's own widget picker follows the Look (registered once, below). */
+    private boolean mPanePickerFollowsLook;
+
     private void createWidgetPaneController() {
         View view = findViewById(R.id.widget_pane);
         // Terminal-only installs keep the status pane (clock, status) but not the widget grid.
@@ -35427,6 +35430,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!(view instanceof com.termux.app.launcher.widget.WidgetPaneView)
             || mWidgetHostController == null) return;
         ((com.termux.app.launcher.widget.WidgetPaneView) view).picker().setSheetGlass(editSheetGlass());
+        if (!mPanePickerFollowsLook) {
+            // The pane's own picker wears the sheets' glass too: a Look change while it is open
+            // dresses it again (a closed picker ignores it). Once per activity; the pane is found anew.
+            mPanePickerFollowsLook = true;
+            terlLooks().addListener(() -> {
+                View pane = findViewById(R.id.widget_pane);
+                if (pane instanceof com.termux.app.launcher.widget.WidgetPaneView) {
+                    ((com.termux.app.launcher.widget.WidgetPaneView) pane).picker().redress();
+                }
+            });
+        }
         mWidgetPaneController = new com.termux.app.launcher.widget.WidgetPaneController(
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
