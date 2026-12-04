@@ -698,6 +698,11 @@
     <string name="settings_x11_app_follow_named">%1$s (%2$s)</string>
     <string name="settings_x11_app_display_title">Opens in</string>
     <string name="settings_x11_app_display_default">Default</string>
+    <string name="settings_x11_app_via_x11_title">Run through X11</string>
+    <string name="settings_x11_app_via_x11_summary">%1$s. For an app that does not draw or behaves oddly in its window.</string>
+    <string name="settings_x11_app_via_x11_automatic">Automatic</string>
+    <string name="settings_x11_app_via_x11_on">On</string>
+    <string name="settings_x11_app_via_x11_off">Off</string>
     <string name="settings_x11_app_graphics_title">Graphics</string>
     <string name="settings_x11_app_graphics_software">Draw in software</string>
     <string name="settings_x11_app_graphics_automatic">Automatic</string>

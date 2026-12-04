@@ -19,12 +19,43 @@ public final class LinuxAppDisplayRow {
     public static final String VALUE_X11 = LinuxDisplayBackend.VALUE_X11;
     public static final String VALUE_WAYLAND = LinuxDisplayBackend.VALUE_WAYLAND;
 
+    /** The entry values of Run through X11's On and Off; Automatic has its own on the page. */
+    public static final String VIA_X11_ON = com.termux.app.wayland.LinuxAppX11Route.Stored.ON.value;
+    public static final String VIA_X11_OFF = com.termux.app.wayland.LinuxAppX11Route.Stored.OFF.value;
+
     private LinuxAppDisplayRow() {}
+
+    /** The app's Run through X11 choice as an entry value, or null for Automatic. */
+    @Nullable
+    public static String viaX11Value(@NonNull X11AppSettingsStore store, @NonNull String appId) {
+        return store.viaX11(appId).value;
+    }
+
+    /** Stores {@code value}; anything but {@link #VIA_X11_ON} or {@link #VIA_X11_OFF} is Automatic. */
+    public static void setViaX11(@NonNull X11AppSettingsStore store, @NonNull String appId,
+                                 @Nullable String value) {
+        store.setViaX11(appId, com.termux.app.wayland.LinuxAppX11Route.Stored.parse(value));
+    }
 
     /** Whether the app's page has the row: where the choice can change a launch, in this build. */
     public static boolean offered(boolean desktop, boolean waylandDesktop, boolean inContainer) {
         return LinuxDisplayBackend.choosable(BuildConfig.WAYLAND_DISPLAY, desktop, waylandDesktop,
             inContainer);
+    }
+
+    /**
+     * Whether the app's page has the Run through X11 row: an ordinary app, which can open in
+     * Windows at all in this build (not a desktop, and a container's app carries the lines too).
+     */
+    public static boolean viaX11Offered(boolean desktop, boolean waylandDesktop) {
+        return BuildConfig.WAYLAND_DISPLAY && !desktop && !waylandDesktop;
+    }
+
+    /** Whether the app opens in Windows now, Default resolved: the only place Run through X11 means anything. */
+    public static boolean opensInWindows(@NonNull Context context, @NonNull X11AppSettingsStore store,
+                                         @NonNull String appId, boolean inContainer) {
+        return LinuxDisplayBackend.forApp(BuildConfig.WAYLAND_DISPLAY, LinuxDisplayBackend.current(context),
+            store.display(appId), false, false, inContainer) == LinuxDisplayBackend.WAYLAND;
     }
 
     /** Whether Default means Wayland Display now (the main setting, in this build). */

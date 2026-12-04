@@ -55,4 +55,12 @@ public final class LinuxWindowsProot {
         requireAbsolute(socketPath);
         return LinuxWindowsEnv.forClient(socketPath, xDisplay, null);
     }
+
+    /** {@link #env(String, int)} for the route a program's Run through X11 row resolved to. */
+    @NonNull
+    public static List<String> env(@NonNull String socketPath, int xDisplay,
+                                   @NonNull LinuxAppX11Route.Route route) {
+        requireAbsolute(socketPath);
+        return LinuxAppX11Route.clientLines(route, socketPath, xDisplay, null);
+    }
 }

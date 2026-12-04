@@ -36,6 +36,24 @@ public class X11LinuxAppRunnerWaylandTest {
         assertEquals(2, appEnv.size());
     }
 
+    @Test public void theAutomaticRouteIsByteForByteTheEnvironmentWithoutARoute() {
+        List<String> appEnv = Arrays.asList("GALLIUM_DRIVER=zink");
+        assertEquals(X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", "turnip-zink", appEnv),
+            X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", "turnip-zink", appEnv,
+                com.termux.app.wayland.LinuxAppX11Route.Route.NATIVE_OR_AUTO));
+    }
+
+    @Test public void theX11RouteLeadsAndTheGpuLinesStayLast() {
+        List<String> env = X11LinuxAppRunner.waylandEnv("/p/tmp/wayland-0", ":1", null,
+            Collections.singletonList("GALLIUM_DRIVER=zink"),
+            com.termux.app.wayland.LinuxAppX11Route.Route.X11);
+        assertEquals("DISPLAY=:1", env.get(0));
+        assertTrue(env.contains("GDK_BACKEND=x11"));
+        assertEquals("GALLIUM_DRIVER=zink", env.get(env.size() - 1));
+        String script = X11LinuxAppRunner.script(app("code"), ":1", env);
+        assertTrue(script, script.contains("\nexport WAYLAND_DISPLAY=\n"));
+    }
+
     @Test public void noXwaylandDisplayLeavesDisplayOut() {
         for (String line : X11LinuxAppRunner.waylandEnv("/s/wayland-0", null, null, Collections.emptyList())) {
             assertFalse(line, line.startsWith("DISPLAY="));

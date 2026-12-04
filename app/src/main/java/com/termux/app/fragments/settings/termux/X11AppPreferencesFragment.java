@@ -106,6 +106,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         boolean desktop = args != null && args.getBoolean(ARG_DESKTOP, false);
         boolean waylandDesktop = args != null && args.getBoolean(ARG_WAYLAND_DESKTOP, false);
         addDisplayRow(context, screen, desktop, waylandDesktop);
+        addViaX11Row(context, screen, desktop, waylandDesktop);
         boolean graphics = showsGraphicsRow(desktop, waylandDesktop, X11Apps.containerOf(appId));
         if (graphics) {
             screen.addPreference(row(context, KEY_GRAPHICS, R.string.settings_x11_app_graphics_title,
@@ -291,6 +292,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
             drawer.setSummary(drawer.getEntry());
         }
         refreshDisplayRow(context, screen, kept, id);
+        refreshViaX11Row(context, screen, kept, id);
     }
 
     /**
@@ -331,6 +333,47 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     }
 
     private static final String VALUE_DEFAULT = "default";
+
+    static final String KEY_VIA_X11 = "x11_app_via_x11";
+    static final String VIA_AUTOMATIC = "automatic";
+
+    /**
+     * Run through X11: Automatic, On or Off, directly under Opens in. Shown only while the app
+     * opens in Windows ({@link #refreshViaX11Row}); its stored value is kept while it is hidden.
+     */
+    private void addViaX11Row(@NonNull Context context, @NonNull PreferenceScreen screen,
+                              boolean desktop, boolean waylandDesktop) {
+        String id = appId;
+        X11AppSettingsStore kept = store;
+        if (id == null || kept == null || !LinuxAppDisplayRow.viaX11Offered(desktop, waylandDesktop)) return;
+        ListPreference row = new ListPreference(context);
+        row.setKey(KEY_VIA_X11);
+        row.setPersistent(false);
+        row.setTitle(R.string.settings_x11_app_via_x11_title);
+        row.setDialogTitle(R.string.settings_x11_app_via_x11_title);
+        row.setEntries(new CharSequence[] {context.getString(R.string.settings_x11_app_via_x11_automatic),
+            context.getString(R.string.settings_x11_app_via_x11_on),
+            context.getString(R.string.settings_x11_app_via_x11_off)});
+        row.setEntryValues(new CharSequence[] {VIA_AUTOMATIC, LinuxAppDisplayRow.VIA_X11_ON,
+            LinuxAppDisplayRow.VIA_X11_OFF});
+        row.setOnPreferenceChangeListener((preference, newValue) -> {
+            LinuxAppDisplayRow.setViaX11(kept, id, String.valueOf(newValue));
+            handler.post(this::refreshRows);
+            return true;
+        });
+        screen.addPreference(row);
+    }
+
+    private static void refreshViaX11Row(@NonNull Context context, @NonNull PreferenceScreen screen,
+                                         @NonNull X11AppSettingsStore kept, @NonNull String id) {
+        ListPreference row = screen.findPreference(KEY_VIA_X11);
+        if (row == null) return;
+        boolean shown = LinuxAppDisplayRow.opensInWindows(context, kept, id, !X11Apps.containerOf(id).isEmpty());
+        if (row.isVisible() != shown) row.setVisible(shown);
+        String value = LinuxAppDisplayRow.viaX11Value(kept, id);
+        row.setValue(value == null ? VIA_AUTOMATIC : value);
+        row.setSummary(context.getString(R.string.settings_x11_app_via_x11_summary, row.getEntry()));
+    }
 
     static final String KEY_REMOVE = "x11_desktop_remove";
 
