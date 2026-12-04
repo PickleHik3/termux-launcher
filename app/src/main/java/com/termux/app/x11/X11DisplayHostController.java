@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.wayland.LinuxWindowsEnv;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.x11.ICmdEntryInterface;
@@ -408,16 +409,16 @@ public final class X11DisplayHostController {
     }
 
     /**
-     * The display the running server answers on, as {@code DISPLAY} wants it — read from the X
-     * socket the server opened and answers on (a dead socket file is ignored and removed),
-     * {@code :0} when there is nothing better to go on.
+     * The display the launcher's own X server answers on, as {@code DISPLAY} wants it — read from
+     * the X socket it opened and answers on (a dead socket file is ignored and removed), never the
+     * Wayland host's Xwayland, {@code :0} when there is nothing better to go on.
      */
     @NonNull
     public static String displayName() {
         java.util.List<Integer> live = X11Sockets.liveDisplays(
             X11Sockets.socketDir(), X11Sockets.LOCAL_SOCKET);
-        if (!live.isEmpty()) return ":" + live.get(0);
-        return ":0";
+        return ":" + X11Sockets.serverDisplay(live,
+            LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken()));
     }
 
     // ---- The keyboard that follows text fields ------------------------------------------------
