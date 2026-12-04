@@ -25,6 +25,8 @@ public class EditJournalTest {
         boolean refuseUndo;
         boolean revertKeepsStep;
         boolean refuseRevert;
+        /** Its revert leaves its own step list as it was (as EditSession's local stack does). */
+        boolean revertKeepsHistory;
 
         Fake(String id, boolean survives, EditJournal journal, List<String> log) {
             this.id = id;
@@ -51,7 +53,7 @@ public class EditJournalTest {
         @Override public boolean revertAll() {
             log.add("revert " + id);
             if (refuseRevert) return false;
-            steps.clear();
+            if (!revertKeepsHistory) steps.clear();
             if (revertKeepsStep) step();
             return true;
         }
@@ -270,15 +272,13 @@ public class EditJournalTest {
     }
 
     @Test
-    public void aReRegisteredDomainTakesOverItsEntries() {
-        Fake first = new Fake("dock", false, journal, log);
-        first.step();
-        Fake second = new Fake("dock", false, journal, log);
-        second.steps.add(1L);
+    public void aReRegisteredDomainKeepsItsOwnEntries() {
+        Fake dock = new Fake("dock", false, journal, log);
+        dock.step();
+        journal.register(dock);
 
         assertTrue(journal.undo());
         assertEquals("[undo dock1]", log.toString());
-        assertTrue(first.steps.contains(1L));
     }
 
     @Test
@@ -420,12 +420,13 @@ public class EditJournalTest {
         Fake looks = new Fake("looks", true, journal, log);
         looks.step();
         looks.step();
-        looks.revertKeepsStep = true;
+        looks.revertKeepsHistory = true;
 
         assertEquals(EditJournal.RevertResult.DONE, journal.revert());
 
         assertEquals("[revert looks, forget looks1, forget looks2]", log.toString());
-        assertEquals("only the kept revert step stays", 1, journal.size());
+        assertTrue(looks.steps.isEmpty());
+        assertEquals(0, journal.size());
     }
 
     @Test

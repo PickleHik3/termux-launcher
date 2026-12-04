@@ -237,7 +237,7 @@ public final class EditJournal {
                     mEntries.removeAll(before);
                     mTouched.remove(d);
                     // The domain lets go of the steps the journal no longer offers.
-                    for (Entry e : before) d.forget(e.token);
+                    for (Entry e : before) if (d.hasStep(e.token)) d.forget(e.token);
                 } else {
                     refused = true;
                 }
@@ -276,7 +276,8 @@ public final class EditJournal {
         // steps all left the bounded window.
         StringBuilder touched = new StringBuilder();
         for (Domain d : mTouched) {
-            if (!d.survivesRebuild()) continue;
+            // A domain with an entry carried is asked anyway; only one whose steps all went is named.
+            if (!d.survivesRebuild() || carries(d)) continue;
             if (touched.length() > 0) touched.append(',');
             touched.append(d.id());
         }
@@ -286,6 +287,11 @@ public final class EditJournal {
         }
         if (touched.length() > 0) out.append(TOUCHED).append(touched);
         return out.toString();
+    }
+
+    private boolean carries(@NonNull Domain domain) {
+        for (Entry e : mEntries) if (e.domain == domain) return true;
+        return false;
     }
 
     /** Parts {@link #save}'s entries from the ids of the domains touched. */
