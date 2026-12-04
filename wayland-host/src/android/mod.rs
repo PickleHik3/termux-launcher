@@ -46,6 +46,18 @@ fn guarded<T>(name: &str, fallback: T, f: impl FnOnce() -> T) -> T {
     }
 }
 
+/// Sends every panic's message and place to the log, once per process: a panic's default report
+/// goes to stderr, which Android drops, so "compositor thread panicked" alone said nothing.
+fn log_panics() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::panic::set_hook(Box::new(|info| {
+            let thread = std::thread::current();
+            lerror!("panic on thread {}: {info}", thread.name().unwrap_or("unnamed"));
+        }));
+    });
+}
+
 fn host_lock() -> std::sync::MutexGuard<'static, Option<HostHandle>> {
     match HOST.lock() {
         Ok(g) => g,
@@ -127,6 +139,7 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStart<'l>(
             linfo!("nativeStart: the previous host had ended");
         }
         let Some(dir) = java_string(&mut env, &socket_dir) else { return JNI_FALSE };
+        log_panics();
         linfo!("host starting in pid {} ({})", std::process::id(), process_name());
         // Both are read later on the compositor thread (libxkbcommon, smithay's X11 sockets);
         // set here, before it exists.
