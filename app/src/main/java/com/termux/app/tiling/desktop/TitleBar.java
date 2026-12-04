@@ -15,6 +15,8 @@ final class TitleBar {
 
     /** The bar's height at 1x text, in dp. */
     static final float BAR_DP = 18f;
+    /** How far into the bar from the content its tint eases out, in dp ({@link #seamFade}). */
+    static final float SEAM_FADE_DP = 6f;
     /** The largest the font scale grows the bar and its labels. */
     static final float TEXT_SCALE_CAP = 1.3f;
     /** The window pill, in dp: a short capsule centred in the bar's height. */
@@ -94,9 +96,22 @@ final class TitleBar {
         return atBottom ? new Box(0f, h - b, w, h) : new Box(0f, 0f, w, b);
     }
 
-    /** Where the bar's hairline lies, px: the bar's edge facing the window's content. */
-    static float hairlineY(@NonNull Box bar, boolean atBottom) {
+    /** The bar's edge facing the window's content, px. */
+    static float contentEdgeY(@NonNull Box bar, boolean atBottom) {
         return atBottom ? bar.top : bar.bottom;
+    }
+
+    /**
+     * The band of the bar beside the content across which its tint eases out, px: {@link #SEAM_FADE_DP}
+     * at {@code density}, never more than half the bar. The bar and the body read as one slab of
+     * glass, with no line between them (pong 2026-12-04: a hairline and the tint's hard edge drew a
+     * dark seam there).
+     */
+    @NonNull
+    static Box seamFade(@NonNull Box bar, boolean atBottom, float density) {
+        float fade = Math.min(SEAM_FADE_DP * Math.max(0f, density), bar.height() / 2f);
+        return atBottom ? new Box(bar.left, bar.top, bar.right, bar.top + fade)
+            : new Box(bar.left, bar.bottom - fade, bar.right, bar.bottom);
     }
 
     /**
