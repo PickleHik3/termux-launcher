@@ -163,6 +163,55 @@ public class CommandPaletteViewTest {
         assertTrue("no fade band over the bar", canvas.fadeAlphas.isEmpty());
     }
 
+    /**
+     * The caret is as tall as the query it sits in. It used to take its height from a shared paint
+     * that the list's section headers had last sized, so after a frame with a header it stood a
+     * quarter of the query's height, shorter than the "S" of "Search".
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void caret_isAsTallAsTheQueryAfterASectionHeaderWasDrawn() {
+        CommandPaletteView view = palette();
+        view.setRows(shortList(), 1);
+        view.draw(new Canvas());
+
+        float caret = caretHeight(view);
+        float density = view.getResources().getDisplayMetrics().density;
+        float scaled = view.getResources().getDisplayMetrics().scaledDensity;
+        // The query is 16sp; its line is taller than its size, and the caret stands 0.78 of it
+        // above the baseline and 2dp below.
+        assertTrue("caret " + caret + "px is shorter than the 16sp query",
+            caret >= 16f * scaled * 0.78f + 2f * density);
+    }
+
+    /** The one rectangle drawn only in the caret's on half. */
+    private static float caretHeight(CommandPaletteView view) {
+        ReflectionHelpers.setField(view, "mCaretOn", true);
+        RectCanvas on = new RectCanvas();
+        view.draw(on);
+        ReflectionHelpers.setField(view, "mCaretOn", false);
+        RectCanvas off = new RectCanvas();
+        view.draw(off);
+        List<RectF> extra = new ArrayList<>(on.rects);
+        extra.removeAll(off.rects);
+        assertEquals("one caret", 1, extra.size());
+        return extra.get(0).height();
+    }
+
+    private static final class RectCanvas extends Canvas {
+        final List<RectF> rects = new ArrayList<>();
+
+        RectCanvas() {
+            super(Bitmap.createBitmap(420, 920, Bitmap.Config.ARGB_8888));
+        }
+
+        @Override
+        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+            rects.add(new RectF(left, top, right, bottom));
+            super.drawRect(left, top, right, bottom, paint);
+        }
+    }
+
     /** Records the paint alpha of each rectangle drawn with a linear gradient: the bottom fade. */
     private static final class FadeCanvas extends Canvas {
         final List<Integer> fadeAlphas = new ArrayList<>();
