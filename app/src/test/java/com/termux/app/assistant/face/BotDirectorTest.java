@@ -23,9 +23,15 @@ public class BotDirectorTest {
         int frames;
         float maxJaw;
 
+        /** Without idle life: the event-driven rules alone, so a settled face has nothing pending. */
         Rig(float scale) {
+            this(scale, false);
+        }
+
+        Rig(float scale, boolean idleLife) {
             engine = new MoodEngine(scale);
             director = new BotDirector(clock, new Random(7), engine);
+            director.setIdleLife(idleLife);
             director.setSink(this);
             frames = 0;
         }
@@ -52,7 +58,7 @@ public class BotDirectorTest {
     }
 
     @Test
-    public void atRestActiveNothingIsScheduledAndNothingDraws() {
+    public void withoutIdleLifeAtRestActiveNothingIsScheduledAndNothingDraws() {
         Rig r = new Rig(1f);
         r.settle();
         int draws = r.frames;
@@ -215,7 +221,7 @@ public class BotDirectorTest {
     }
 
     @Test
-    public void blinksOnlyAtTheThreeEvents() {
+    public void withoutIdleLifeBlinksOnlyAtTheThreeEvents() {
         Rig r = new Rig(1f);
         r.director.setActive(true);
         // Arrival: one blink 0.5 to 1.0 s after, so nothing at 400 ms and a frame task by 1.0 s.
@@ -364,5 +370,88 @@ public class BotDirectorTest {
         int draws = r.frames;
         r.clock.advance(10_000);
         assertEquals(draws, r.frames);
+    }
+
+    // ---- Idle life (face3d.js:208-215) --------------------------------------------------
+
+    @Test
+    public void idleLifeBlinksAndGlancesOnKindalivesScheduleWhileShown() {
+        Rig r = new Rig(1f, true);
+        r.director.setActive(true);
+        r.clock.advance(1300);
+        int blinks0 = r.director.blinksStarted();
+        float minGx = 0f, maxGx = 0f;
+        int parkedSamples = 0;
+        for (int t = 0; t < 600; t++) {
+            r.clock.advance(100);
+            minGx = Math.min(minGx, r.director.gazeX());
+            maxGx = Math.max(maxGx, r.director.gazeX());
+            if (r.clock.frame == null) parkedSamples++;
+            assertTrue("only the idle blink, the idle glance and maybe the drift tick wait",
+                    r.clock.tasks.size() <= 3);
+        }
+        int blinks = r.director.blinksStarted() - blinks0;
+        assertTrue("60 s of 2.4-6 s gaps: " + blinks, blinks >= 60 / 6 && blinks <= 60 / 2.4 + 1);
+        assertTrue("glanced both ways: " + minGx + " " + maxGx, minGx < -0.1f && maxGx > 0.1f);
+        assertTrue(minGx >= -BotDirector.IDLE_GLANCE_X - 1e-4f && maxGx <= BotDirector.IDLE_GLANCE_X + 1e-4f);
+        assertTrue("no frame between events most of the time: " + parkedSamples, parkedSamples > 400);
+    }
+
+    @Test
+    public void idleLifeStopsWhenHiddenOrReleasedAndResumesWhenShown() {
+        Rig r = new Rig(1f, true);
+        r.director.setActive(true);
+        r.clock.advance(10_000);
+        assertTrue(r.clock.pending() > 0);
+        r.director.setActive(false);
+        assertEquals("hidden or detached: nothing posted", 0, r.clock.pending());
+        int frames = r.frames;
+        r.clock.advance(60_000);
+        assertEquals(frames, r.frames);
+        assertEquals(0, r.clock.pending());
+
+        r.director.setActive(true);
+        assertEquals("back centred", 0f, r.director.gazeX(), 0f);
+        int blinks = r.director.blinksStarted();
+        r.clock.advance(10_000);
+        assertTrue(r.director.blinksStarted() - blinks >= 2);
+
+        r.director.release();
+        assertEquals(0, r.clock.pending());
+    }
+
+    @Test
+    public void reducedMotionHasNoIdleLife() {
+        Rig r = new Rig(1f, true);
+        r.director.setReducedMotion(true);
+        r.director.setActive(true);
+        int frames = r.frames;
+        r.clock.advance(60_000);
+        assertEquals(0, r.director.blinksStarted());
+        assertEquals(0, r.clock.pending());
+        assertTrue(r.frames - frames <= 1);
+
+        Rig s = new Rig(1f, true);
+        s.director.setActive(true);
+        s.clock.advance(5_000);
+        s.director.setReducedMotion(true);
+        s.clock.advance(100);
+        assertEquals("turned off while shown: idle tasks cancelled", 0, s.clock.pending());
+        assertEquals(0f, s.director.gazeX(), 0f);
+    }
+
+    @Test
+    public void asleepHasNoIdleLifeAndWakingStartsIt() {
+        Rig r = new Rig(1f, true);
+        r.director.setActive(true);
+        r.director.setAsleep(true);
+        r.clock.advance(2_000);
+        int blinks = r.director.blinksStarted();
+        r.clock.advance(30_000);
+        assertEquals(blinks, r.director.blinksStarted());
+        assertEquals(0, r.clock.pending());
+        r.director.setAsleep(false);
+        r.clock.advance(7_000);
+        assertTrue(r.director.blinksStarted() > blinks);
     }
 }
