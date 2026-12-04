@@ -133,12 +133,16 @@ public final class LinuxAppX11Route {
             }
             int end = wordEnd(exec, i);
             String word = exec.substring(i, end);
-            if (!word.startsWith("--ozone-platform=") && !word.startsWith("--ozone-platform-hint=")) {
-                out.append(exec, start, end);
-            }
+            if (!isOzoneSwitch(word)) out.append(exec, start, end);
             i = end;
         }
         return out.toString();
+    }
+
+    /** Whether the word is an ozone platform switch, quoted or not (the shell drops the quotes). */
+    private static boolean isOzoneSwitch(@NonNull String word) {
+        String bare = word.replace("\"", "").replace("'", "");
+        return bare.startsWith("--ozone-platform=") || bare.startsWith("--ozone-platform-hint=");
     }
 
     /**
