@@ -1,0 +1,126 @@
+package com.termux.app.chrome.wallpaper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.journal.EditJournal;
+import com.termux.app.journal.StepStack;
+
+/**
+ * The wallpaper's steps in edit mode's one Undo journal ({@link EditJournal#DOMAIN_WALLPAPER}): a
+ * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
+ * carries its own way back ({@link Back}); a photo's goes through {@link PendingWallpaper#undo},
+ * which the caller runs off the main thread. Revert takes every step back, newest first.
+ *
+ * <p>Main thread only. The engine's own events ({@link #abandoned}, {@link #dropped}) arrive here
+ * after the caller posts them over. Steps do not outlive a rebuild of the window: a pending photo
+ * is put back by {@link PendingWallpaper#discard} when edit mode closes without Done.</p>
+ */
+public final class WallpaperSteps {
+
+    /** One step's way back; true when it was taken. */
+    public interface Back {
+        boolean undo();
+    }
+
+    /** What kind of step, so the engine's events touch only photo steps. */
+    public enum Kind { PHOTO, OTHER }
+
+    private static final class Step {
+        @NonNull final Kind kind;
+        @NonNull final Back back;
+
+        Step(@NonNull Kind kind, @NonNull Back back) {
+            this.kind = kind;
+            this.back = back;
+        }
+    }
+
+    private final StepStack<Step> mSteps = new StepStack<>();
+    /** The photo steps' tokens, oldest first. */
+    private final java.util.List<Long> mPhotoTokens = new java.util.ArrayList<>();
+    @Nullable private EditJournal mJournal;
+
+    private final EditJournal.Domain mDomain = new EditJournal.Domain() {
+        @NonNull @Override public String id() {
+            return EditJournal.DOMAIN_WALLPAPER;
+        }
+
+        @Override public boolean hasStep(long token) {
+            return mSteps.has(token);
+        }
+
+        @Override public boolean undoLast() {
+            Step step = mSteps.peekLast();
+            if (step == null || !step.back.undo()) return false;
+            mPhotoTokens.remove((Long) mSteps.lastToken());
+            mSteps.removeLast();
+            return true;
+        }
+
+        @Override public boolean revertAll() {
+            boolean all = true;
+            while (!mSteps.isEmpty()) {
+                Step step = mSteps.peekLast();
+                if (step == null || !step.back.undo()) {
+                    all = false;
+                    break;
+                }
+                mPhotoTokens.remove((Long) mSteps.lastToken());
+                mSteps.removeLast();
+            }
+            return all;
+        }
+
+        @Override public void forget(long token) {
+            mSteps.forget(token);
+            mPhotoTokens.remove((Long) token);
+        }
+
+        @Override public boolean survivesRebuild() {
+            return false;
+        }
+    };
+
+    /** Joins {@code journal} (null leaves the one it was in). */
+    public void attach(@Nullable EditJournal journal) {
+        if (mJournal != null && mJournal != journal) mJournal.unregister(mDomain);
+        mJournal = journal;
+        if (journal != null) journal.register(mDomain);
+    }
+
+    /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
+    public long record(@NonNull Kind kind, @NonNull Back back) {
+        EditJournal journal = mJournal;
+        if (journal == null) return 0L;
+        long token = mSteps.push(new Step(kind, back));
+        if (kind == Kind.PHOTO) mPhotoTokens.add(token);
+        journal.recorded(mDomain, token);
+        return token;
+    }
+
+    /**
+     * Another set replaced Home's picture under a pending photo: the photo steps have nothing left
+     * to undo, so they go (the journal prunes them as dead).
+     */
+    public void abandoned() {
+        for (Long token : new java.util.ArrayList<>(mPhotoTokens)) mSteps.forget(token);
+        mPhotoTokens.clear();
+    }
+
+    /** The engine dropped its oldest candidate: the oldest photo step goes with it. */
+    public void dropped() {
+        if (mPhotoTokens.isEmpty()) return;
+        mSteps.forget(mPhotoTokens.remove(0));
+    }
+
+    /** Edit mode closed (Done or Revert): nothing is left to undo. */
+    public void clear() {
+        mSteps.clear();
+        mPhotoTokens.clear();
+    }
+
+    public int size() {
+        return mSteps.size();
+    }
+}

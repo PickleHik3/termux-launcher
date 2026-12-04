@@ -796,6 +796,7 @@ public final class EditModeController {
         movePlaceBack();
         // Every provider ends its visit (its ring and handles go; its changes stay), then the history.
         for (ThingProvider provider : mThings.providers()) {
+            provider.leaving(mLeavingDone);
             provider.listen(null);
             provider.attach(null);
         }
@@ -2200,7 +2201,12 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onDone() {
-                leave();
+                mLeavingDone = true;
+                try {
+                    leave();
+                } finally {
+                    mLeavingDone = false;
+                }
             }
             @Override public void onPathSegment(@NonNull BarPath.Segment segment) {
                 if (segment.last) openList();
@@ -2246,6 +2252,8 @@ public final class EditModeController {
     /** The card a thing has open now (not one of edit mode's own), and its view. */
     @Nullable private ThingCard mThingCardOpen;
     @Nullable private View mThingCardView;
+    /** The bar's Done is what is closing edit mode (providers hear it through {@code leaving}). */
+    private boolean mLeavingDone;
     /** The one Undo history of this visit; made on open, cleared on leave. */
     @Nullable private EditJournal mJournal;
     @Nullable private ThingTouchView mTouch;

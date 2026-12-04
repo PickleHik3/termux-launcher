@@ -2638,6 +2638,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Load preferences BEFORE setting theme (needed to check wallpaper preference)
         mPreferences = buildPlaceScopedPreferences(false);
+        // Edit mode's wallpaper: a preview a dead process left is settled (once per process start).
+        mEditWallpaper = new com.termux.app.chrome.wallpaper.EditWallpaper(this, this::onEditWallpaperChanged);
+        mEditWallpaper.recoverOnce();
+        mEditMode.registerProvider(mEditWallpaper);
         // A draft an Appearance editor session left open is dropped before anything reads the
         // look, unless a relaunch carries that session on.
         com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
@@ -17140,6 +17144,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.editmode.EditModeController mEditMode =
         new com.termux.app.editmode.EditModeController(new EditModeHost());
 
+    /** Edit mode's wallpaper: a picked photo previews on the live screen and is set on Done. */
+    private com.termux.app.chrome.wallpaper.EditWallpaper mEditWallpaper;
+
+    /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
+    private void onEditWallpaperChanged() {
+        if (isFinishing() || isDestroyed() || mChrome == null) return;
+        refreshWallpaperSourceFacts();
+        mChrome.blurCache().clearForWallpaperChange();
+        updateTerminalGlassFrost();
+        mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+    }
+
     /**
      * Opens edit mode on the card {@code extra} names ({@link com.termux.app.editmode.EditModeDoor}):
      * the door a window's menu, Overview and the bar's search use. At rest for a name with no card.
@@ -28244,8 +28260,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
             final com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = mOverviewRestore;
             mOverviewRestore = null;
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
+            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots systemSlots =
                 com.termux.app.chrome.wallpaper.WallpaperPickerPage.systemSlots(TermuxActivity.this);
+            // Under edit mode a Home photo previews on the live screen and is set on Done.
+            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
+                mEditMode.isOpen() && mEditWallpaper != null
+                    ? mEditWallpaper.slots(TermuxActivity.this, systemSlots) : systemSlots;
             final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io io =
                 com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io.background();
             // Everything the page opens with is read here, off the main thread: the slots (binder
