@@ -491,6 +491,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     private void carryDrop(float rawX, float rawY) {
+        // The place is the one under the finger as it lifts, not the last one a move reached.
+        carryMove(rawX, rawY);
         AddItem item = mCarried;
         AddTarget target = mCarryTarget;
         mCarryTarget = null;

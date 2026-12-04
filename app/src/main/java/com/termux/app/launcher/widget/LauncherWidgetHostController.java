@@ -939,12 +939,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             WidgetProviderReconcilePolicy.forPending(pending, pendingMatches,
                 System.currentTimeMillis());
         if (pendingDecision == WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID) {
-            abandon(pending, AddResult.FAILED);
+            // A pane waiting on this add (parked over a rebuild) is told how it ended.
+            notifyChanged(abandon(pending, AddResult.FAILED));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_ACTIVE_COMMIT) {
-            commitActive(pending);
+            notifyChanged(commitActive(pending));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_CONFIGURATION
             && resumedPendingTokens.add(pending.token)) {
-            continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            AddResult resumed = continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            if (resumed != AddResult.STARTED) notifyChanged(resumed);
         }
     }
 
