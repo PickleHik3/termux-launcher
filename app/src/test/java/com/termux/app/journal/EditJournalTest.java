@@ -371,4 +371,76 @@ public class EditJournalTest {
         assertEquals("[undo looks1]", log.toString());
         assertEquals(EditJournal.RevertResult.DONE, journal.revert());
     }
+
+    @Test
+    public void aNewInstanceOfADomainDoesNotTakeTheOldOnesLiveEntries() {
+        Fake first = new Fake("dock", false, journal, log);
+        first.step();
+        Fake second = new Fake("dock", false, journal, log);
+        second.steps.add(1L);
+
+        assertEquals("the old instance's token means nothing to the new one", 0, journal.size());
+        assertFalse(journal.undo());
+        assertTrue(log.isEmpty());
+    }
+
+    @Test
+    public void aTouchedDomainIsStillAskedToRevertAfterARebuild() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        // Its only step was undone through its own button: no entry left, the domain still touched.
+        looks.steps.clear();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        Fake again = new Fake("looks", true, rebuilt, log);
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertEquals("[revert looks]", log.toString());
+    }
+
+    @Test
+    public void aTouchedDomainRegisteredBeforeTheRestoreIsAskedToo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        looks.steps.clear();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        Fake again = new Fake("looks", true, rebuilt, log);
+        rebuilt.restore(saved);
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertEquals("[revert looks]", log.toString());
+    }
+
+    @Test
+    public void aSuccessfulRevertLetsTheDomainForgetItsSteps() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        looks.step();
+        looks.revertKeepsStep = true;
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals("[revert looks, forget looks1, forget looks2]", log.toString());
+        assertEquals("only the kept revert step stays", 1, journal.size());
+    }
+
+    @Test
+    public void aKeptRevertStepAtTheBoundNeverEvictsARefusedDomainsStep() {
+        Fake dock = new Fake("dock", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        dock.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES - 1; i++) looks.step();
+        dock.refuseRevert = true;
+        looks.revertKeepsStep = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertTrue("the refused domain's step stays", dock.steps.contains(1L));
+        assertFalse(log.contains("forget dock1"));
+        assertEquals(2, journal.size());
+    }
 }

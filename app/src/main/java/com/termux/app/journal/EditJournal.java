@@ -91,6 +91,10 @@ public final class EditJournal {
     private final List<Domain> mTouched = new ArrayList<>();
     /** Whether the entries came from {@link #restore} and no step was recorded since. */
     private boolean mRestored;
+    /** Domains a rebuilt window's journal had touched, waiting for them to register again. */
+    private final List<String> mPendingTouched = new ArrayList<>();
+    /** A revert is under way: the bound waits for it, so a kept revert step never evicts a refused domain's step. */
+    private boolean mReverting;
 
     /**
      * Makes the domain known. A domain with the id of one registered before replaces it (a session
@@ -104,7 +108,15 @@ public final class EditJournal {
             if (mTouched.get(i).id().equals(domain.id())) mTouched.set(i, domain);
         }
         mDomains.add(domain);
-        for (Entry e : mEntries) if (e.id.equals(domain.id())) e.domain = domain;
+        for (int i = mEntries.size() - 1; i >= 0; i--) {
+            Entry e = mEntries.get(i);
+            if (!e.id.equals(domain.id())) continue;
+            // Only restored entries wait for a domain; another live instance's tokens are its own
+            // and mean nothing to this one.
+            if (e.domain == null) e.domain = domain;
+            else if (e.domain != domain) mEntries.remove(i);
+        }
+        if (mPendingTouched.remove(domain.id()) && !mTouched.contains(domain)) mTouched.add(domain);
     }
 
     /**
@@ -139,6 +151,11 @@ public final class EditJournal {
         prune();
         if (!mTouched.contains(domain)) mTouched.add(domain);
         mEntries.add(new Entry(domain.id(), token, domain));
+        if (!mReverting) bound();
+    }
+
+    /** Lets the oldest entries go past {@link #MAX_ENTRIES}, telling their domains. */
+    private void bound() {
         while (mEntries.size() > MAX_ENTRIES) {
             Entry oldest = mEntries.remove(0);
             if (oldest.domain != null) oldest.domain.forget(oldest.token);
@@ -211,16 +228,24 @@ public final class EditJournal {
         for (Domain d : mTouched) if (!asked.contains(d)) asked.add(d);
         if (asked.isEmpty()) return RevertResult.NOTHING;
         boolean refused = false;
-        for (Domain d : asked) {
-            List<Entry> before = new ArrayList<>();
-            for (Entry e : mEntries) if (e.domain == d) before.add(e);
-            if (d.revertAll()) {
-                mEntries.removeAll(before);
-                mTouched.remove(d);
-            } else {
-                refused = true;
+        mReverting = true;
+        try {
+            for (Domain d : asked) {
+                List<Entry> before = new ArrayList<>();
+                for (Entry e : mEntries) if (e.domain == d) before.add(e);
+                if (d.revertAll()) {
+                    mEntries.removeAll(before);
+                    mTouched.remove(d);
+                    // The domain lets go of the steps the journal no longer offers.
+                    for (Entry e : before) d.forget(e.token);
+                } else {
+                    refused = true;
+                }
             }
+        } finally {
+            mReverting = false;
         }
+        bound();
         return refused ? RevertResult.REFUSED : RevertResult.DONE;
     }
 
@@ -228,6 +253,7 @@ public final class EditJournal {
     public void clear() {
         mEntries.clear();
         mTouched.clear();
+        mPendingTouched.clear();
         mRestored = false;
     }
 
@@ -246,8 +272,24 @@ public final class EditJournal {
             if (out.length() > 0) out.append(',');
             out.append(e.id).append(':').append(e.token);
         }
+        // The domains touched since opening, so Revert after the rebuild still asks one whose
+        // steps all left the bounded window.
+        StringBuilder touched = new StringBuilder();
+        for (Domain d : mTouched) {
+            if (!d.survivesRebuild()) continue;
+            if (touched.length() > 0) touched.append(',');
+            touched.append(d.id());
+        }
+        for (String id : mPendingTouched) {
+            if (touched.length() > 0) touched.append(',');
+            touched.append(id);
+        }
+        if (touched.length() > 0) out.append(TOUCHED).append(touched);
         return out.toString();
     }
+
+    /** Parts {@link #save}'s entries from the ids of the domains touched. */
+    private static final char TOUCHED = '/';
 
     /**
      * Reads {@link #save}'s text into the journal, replacing its entries. Each entry joins its
@@ -258,8 +300,11 @@ public final class EditJournal {
     public void restore(@Nullable String saved) {
         clear();
         if (saved == null || saved.isEmpty()) return;
+        int cut = saved.indexOf(TOUCHED);
+        String touched = cut < 0 ? "" : saved.substring(cut + 1);
+        if (cut >= 0) saved = saved.substring(0, cut);
         List<Entry> read = new ArrayList<>();
-        for (String part : saved.split(",", -1)) {
+        for (String part : saved.isEmpty() ? new String[0] : saved.split(",", -1)) {
             int colon = part.indexOf(':');
             if (colon <= 0) return;
             long token;
@@ -275,6 +320,16 @@ public final class EditJournal {
         }
         mEntries.addAll(read);
         for (Entry e : read) if (e.domain != null && !mTouched.contains(e.domain)) mTouched.add(e.domain);
+        for (String id : touched.split(",")) {
+            if (id.isEmpty()) continue;
+            Domain known = null;
+            for (Domain d : mDomains) if (d.id().equals(id)) known = d;
+            if (known == null) {
+                if (!mPendingTouched.contains(id)) mPendingTouched.add(id);
+            } else if (!mTouched.contains(known)) {
+                mTouched.add(known);
+            }
+        }
         mRestored = true;
     }
 }
