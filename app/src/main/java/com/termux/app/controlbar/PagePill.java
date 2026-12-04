@@ -26,11 +26,6 @@ final class PagePill {
         @Nullable String text(int pip);
 
         @Nullable Drawable icon(int pip);
-
-        /** Draws the pip's own mark in {@code cell} in {@code ink} in place of its icon; false for the icon. */
-        default boolean drawMark(@NonNull Canvas canvas, int pip, @NonNull RectF cell, int ink) {
-            return false;
-        }
     }
 
     /** An icon label's size, in dp: the numbers' cap height and a little. */
@@ -43,6 +38,7 @@ final class PagePill {
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mRect = new RectF();
     @NonNull private final float[] mEdges = new float[4];
+    @NonNull private final float[] mFit = new float[4];
     @NonNull private final float[] mAlong = new float[2];
     /** The widest number measured, and what it was measured for. */
     private float mWidest;
@@ -122,9 +118,7 @@ final class PagePill {
             String text = labels.text(i);
             if (text == null) {
                 mRect.set(l, top, r, top + height);
-                if (labels.drawMark(canvas, i, mRect, ink)) continue;
-                mTools.drawIcon(canvas, labels.icon(i), mRect,
-                    Math.min(mKit.dp(ICON_DP), Math.min(r - l, height) - mKit.dp(4f)), ink);
+                mTools.drawIcon(canvas, labels.icon(i), mRect, iconPx(r - l, height, mKit.density), ink);
                 continue;
             }
             mDigit.setTextSize(size);
@@ -134,6 +128,16 @@ final class PagePill {
             canvas.drawText(text, (l + r) / 2f, top + height / 2f - (mMetrics.ascent + mMetrics.descent) / 2f,
                 mDigit);
         }
+    }
+
+    /**
+     * An icon label's size in a cell {@code cellPx} wide and {@code heightPx} tall: {@link #ICON_DP},
+     * held inside the thumb's fill ({@link PageSegments#litFill}) where that is smaller.
+     */
+    float iconPx(float cellPx, float heightPx, float density) {
+        float[] fill = mFit;
+        PageSegments.litFill(0f, cellPx, 0f, heightPx, density, fill);
+        return Math.max(0f, Math.min(ICON_DP * density, Math.min(fill[2] - fill[0], fill[3] - fill[1])));
     }
 
     /** The thumb at {@code slot} along the strip at {@code alpha} of the accent; none at 0. */
