@@ -53,11 +53,14 @@ public class LinuxAppX11RouteTest {
         assertFalse(LinuxAppX11Route.onBuiltInList(null));
     }
 
-    @Test public void chromiumIsNotOnTheList() {
-        for (String name : new String[] {"chromium", "chromium-browser", "chrome", "google-chrome"}) {
-            assertFalse(name, LinuxAppX11Route.onBuiltInList(name));
+    /** Measured faster through Xwayland on a phone (2026-12-04), so Automatic sends it there. */
+    @Test public void theChromiumFamilyIsOnTheList() {
+        for (String name : LinuxAppX11Route.OZONE_FLAG_BROWSERS) {
+            assertTrue(name, LinuxAppX11Route.onBuiltInList(name));
         }
-        assertFalse(LinuxAppX11Route.BUILT_IN_LIST.contains("chromium"));
+        assertTrue(LinuxAppX11Route.onBuiltInList("/usr/bin/chromium-browser --incognito %U"));
+        assertFalse(LinuxAppX11Route.onBuiltInList("chrome"));
+        assertFalse(LinuxAppX11Route.onBuiltInList("firefox"));
     }
 
     @Test public void automaticLinesAreExactlyTodays() {
@@ -136,8 +139,10 @@ public class LinuxAppX11RouteTest {
         }
         assertEquals("gedit --y  %U", LinuxAppX11Route.withOzoneFlag("gedit --y  %U", Route.X11));
         assertEquals("firefox %u", LinuxAppX11Route.withOzoneFlag("firefox %u", Route.WAYLAND));
-        // Chromium is reached by On and Off, never by Automatic.
-        assertEquals(Route.NATIVE_OR_AUTO, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "chromium"));
-        assertEquals(Route.NATIVE_OR_AUTO, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/brave-browser"));
+        // Chromium goes through X11 on Automatic and On, natively only on Off.
+        assertEquals(Route.X11, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "chromium"));
+        assertEquals(Route.X11, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/brave-browser"));
+        assertEquals(Route.WAYLAND, LinuxAppX11Route.resolve(Stored.OFF, "chromium"));
+        assertEquals("chromium --ozone-platform=x11 %U", LinuxAppX11Route.withOzoneFlag("chromium %U", Route.X11));
     }
 }
