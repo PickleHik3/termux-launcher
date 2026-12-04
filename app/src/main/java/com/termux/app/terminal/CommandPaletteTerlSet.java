@@ -87,6 +87,16 @@ final class CommandPaletteTerlSet {
     }
 
     /**
+     * Whether {@code app} is this launcher's own Android entry: the palette is already the
+     * launcher, so it never offers to open it. Terminal, Display and the Assistant live under
+     * {@code LauncherEntries.PACKAGE}, not the app's package, and stay.
+     */
+    static boolean isLauncherItself(@NonNull Context context, @Nullable LauncherAppEntry app) {
+        return app != null && app.appRef != null
+            && context.getPackageName().equals(app.appRef.packageName);
+    }
+
+    /**
      * The one list a typed query shows: the apps matching {@code query} (the drawer's filter, each
      * scored by {@link CommandPaletteAppMatch}) ranked together with {@code others} (the actions,
      * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
@@ -107,6 +117,7 @@ final class CommandPaletteTerlSet {
         List<CommandPaletteRanking.Candidate> candidates = new ArrayList<>(others);
         if (!typed.isEmpty()) {
             for (LauncherAppEntry app : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE)) {
+                if (isLauncherItself(context, app)) continue;
                 int score = CommandPaletteAppMatch.score(app, typed);
                 if (score <= 0) continue;
                 Row row = new Row(sectionOf(app), app);
