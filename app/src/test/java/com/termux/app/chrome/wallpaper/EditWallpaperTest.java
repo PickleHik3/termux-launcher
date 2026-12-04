@@ -635,4 +635,20 @@ public class EditWallpaperTest {
         assertEquals(1, port.phoneSets);
         assertTrue("the new preview stands", engine.isPending());
     }
+
+    @Test public void doneAfterAFailedBackDoesNotCommitThatVisitsPreview() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // Back out of edit mode, and putting the wallpaper back fails.
+        port.failRestore = true;
+        close(false);
+        env.drain();
+        assertTrue(engine.isPending());
+        // The same activity's next visit: Done without a pick sets nothing of the last one.
+        wallpaper.attach(new EditJournal());
+        close(true);
+        env.drain();
+        assertEquals(0, port.phoneSets);
+        assertEquals("committed", port.phone);
+    }
 }

@@ -165,11 +165,23 @@ public final class EditWallpaper implements ThingProvider {
      * ahead of the commit are still tried, and the commit sets them.
      */
     private volatile int mCommitVisit = NO_VISIT;
+    /** Who made the engine's candidates: one visit of one instance; it holds no part of either. */
+    private static final class VisitToken {
+        @NonNull final Object instance;
+
+        VisitToken(@NonNull Object instance) {
+            this.instance = instance;
+        }
+    }
+
+    /** This instance, as its visits' tokens name it (not the instance itself). */
+    @NonNull private final Object mInstance = new Object();
     /**
-     * Who the engine's candidates belong to: a token, not this instance, so a preview a failed
-     * teardown leaves never holds the activity.
+     * Who the engine's candidates of this visit belong to: a token, not this instance, so a
+     * preview a failed teardown leaves never holds the activity. New for every visit, so a preview
+     * an earlier visit could not put back is never this one's to set.
      */
-    @NonNull private final Object mToken = new Object();
+    @NonNull private volatile VisitToken mVisitToken = new VisitToken(mInstance);
     /** Photo picks asked for and not answered yet (main thread). */
     private int mPicksInFlight;
     /** The newest choice is a photo pick still in flight (main thread). */
@@ -272,6 +284,7 @@ public final class EditWallpaper implements ThingProvider {
         mUndoing = false;
         mPicksInFlight = 0;
         mPickNewest = false;
+        mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
         // Not on the engine's monitor: a set running on the worker does not hold this up.
         mEngine.setListener(mListener);
@@ -283,9 +296,10 @@ public final class EditWallpaper implements ThingProvider {
      * visit tries anything, so this visit's Done can never set it.
      */
     private void settleForeign() {
+        final VisitToken token = mVisitToken;
         mEnv.onWorker(() -> {
             Object owner = mEngine.owner();
-            if (owner == null || owner == mToken) return;
+            if (owner == null || owner == token) return;
             boolean wasPending = mEngine.isPending();
             if (!mEngine.discard()) Logger.logError(LOG_TAG, "Putting an earlier visit's wallpaper back failed");
             if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
@@ -323,13 +337,14 @@ public final class EditWallpaper implements ThingProvider {
         mWatcher = null;
         if (sNewest == this) sNewest = null;
         mMotion = null;
-        final Object token = mToken;
+        final Object instance = mInstance;
         final PendingWallpaper engine = mEngine;
         final Env env = mEnv;
         // Holds no reference to this instance: should the put-back fail, the engine keeps only the
         // token, and the next visit settles it (settleForeign).
         env.onWorker(() -> {
-            if (engine.owner() != token) return;
+            Object owner = engine.owner();
+            if (!(owner instanceof VisitToken) || ((VisitToken) owner).instance != instance) return;
             boolean wasPending = engine.isPending();
             if (!engine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
             if (engine.candidateFiles().isEmpty()) engine.setOwner(null);
@@ -366,9 +381,9 @@ public final class EditWallpaper implements ThingProvider {
         final boolean motionWins = done && motion != null && !photoIsLast() && motion.pending();
         final boolean commit = done && !motionWins;
         final int closing = mVisit;
+        final VisitToken token = mVisitToken;
         endVisit();
         if (commit) mCommitVisit = closing;
-        final Object token = mToken;
         mEnv.onWorker(() -> {
             if (mCommitVisit == closing) mCommitVisit = NO_VISIT;
             boolean wasPending = mEngine.isPending();
@@ -469,7 +484,8 @@ public final class EditWallpaper implements ThingProvider {
             return;
         }
         beginPick();
-        mEnv.onWorker(() -> showOnWorker(visit, picture, appOnly, cb));
+        final VisitToken token = mVisitToken;
+        mEnv.onWorker(() -> showOnWorker(visit, token, picture, appOnly, cb));
     }
 
     /**
@@ -482,6 +498,7 @@ public final class EditWallpaper implements ThingProvider {
         final int visit = mVisit;
         if (!mOpen) return;
         beginPick();
+        final VisitToken token = mVisitToken;
         mEnv.onWorker(() -> {
             File out = accepts(visit) ? newCopy(appOnly) : null;
             boolean ok = false;
@@ -498,7 +515,7 @@ public final class EditWallpaper implements ThingProvider {
                 mEnv.onMain(() -> endPick(visit));
                 return;
             }
-            showCopyOnWorker(visit, out, null);
+            showCopyOnWorker(visit, token, out, null);
         });
     }
 
@@ -518,7 +535,7 @@ public final class EditWallpaper implements ThingProvider {
     }
 
     @WorkerThread
-    private void showOnWorker(int visit, @NonNull File picture, boolean appOnly,
+    private void showOnWorker(int visit, @NonNull VisitToken token, @NonNull File picture, boolean appOnly,
                               @Nullable WallpaperSlots.Callback cb) {
         if (!accepts(visit)) {
             // The visit ended before this reached the worker: nothing is tried.
@@ -538,14 +555,15 @@ public final class EditWallpaper implements ThingProvider {
             });
             return;
         }
-        showCopyOnWorker(visit, copy, cb);
+        showCopyOnWorker(visit, token, copy, cb);
     }
 
     /** Shows {@code copy}, this visit's own, and tells the main thread. */
     @WorkerThread
-    private void showCopyOnWorker(int visit, @NonNull File copy, @Nullable WallpaperSlots.Callback cb) {
+    private void showCopyOnWorker(int visit, @NonNull VisitToken token, @NonNull File copy,
+                                  @Nullable WallpaperSlots.Callback cb) {
         String error = mEngine.show(copy, copy);
-        if (error == null) mEngine.setOwner(mToken);
+        if (error == null) mEngine.setOwner(token);
         pruneCopies();
         final String result = error;
         final List<File> chain = mEngine.shownChain();
@@ -801,6 +819,7 @@ public final class EditWallpaper implements ThingProvider {
             // for it and sets it.
             final boolean photo = choice.photo;
             if (photo) beginPick();
+            final VisitToken token = mVisitToken;
             mEnv.onWorker(() -> {
                 WallpaperSlotPlan plan;
                 try {
@@ -812,7 +831,7 @@ public final class EditWallpaper implements ThingProvider {
                 int flags = plan == null ? 0 : wmFlags(plan);
                 if (photo && plan != null && plan.kind == WallpaperSlotPlan.Kind.SET_PHOTO
                         && plan.photo != null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
-                    showOnWorker(visit, plan.photo, false, cb);
+                    showOnWorker(visit, token, plan.photo, false, cb);
                     return;
                 }
                 mEnv.onMain(() -> {
