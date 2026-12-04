@@ -507,7 +507,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public void setStackAxis(@NonNull StackAxis axis) {
         if (mDestroyed || axis == mAxis) return;
         mAxis = axis;
+        boolean panned = mPanning;
         mView.setStackAxis(axis);
+        if (panned) {
+            // The view rounded to the place it shows: that place is committed, so view, stack
+            // selection and control-bar target agree and the pan is over.
+            mPanning = false;
+            int level = Math.max(mHasHome ? 0 : 1, Math.min(mStack.reachableCount(),
+                Math.round(mView.position())));
+            if (level != currentLevel()) {
+                goTo(level == 0 ? Place.home(mStack.homePage()) : Place.workspace(level));
+            } else {
+                placeChanged();
+            }
+        }
     }
 
     /** Whether the stack has a Home now. */
@@ -1224,12 +1237,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return true;
     }
 
+    /**
+     * The Home page a move onto Home lands on: Beside, coming from a Workspace it is Home's last
+     * page, the one bordering the Workspaces on the strip; Below, and from Home itself, the one
+     * remembered.
+     */
+    private int homePageEntered() {
+        return mAxis.sideways() && currentLevel() != 0
+            ? Math.max(0, mStack.homePageCount() - 1) : mStack.homePage();
+    }
+
     /** Leader+PageUp / PageDown (K6): the place above or below, Home at the top. */
     private void stepPlace(int step) {
         int target = currentLevel() + step;
         if (target < (mHasHome ? 0 : 1) || target > mStack.reachableCount()) return;
         // Beside, back from Workspace 1 lands on Home's last page: the strip's order.
-        int homePage = mAxis.sideways() && step < 0 ? Math.max(0, mStack.homePageCount() - 1) : mStack.homePage();
+        int homePage = step < 0 ? homePageEntered() : mStack.homePage();
         goTo(target == 0 ? Place.home(homePage) : Place.workspace(target));
     }
 
@@ -2342,7 +2365,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (target.windowId != NavigationSettle.NO_WINDOW && mStack.window(target.windowId) != null) {
             mStack.focusWindow(target.windowId);
         } else if (target.level == 0) {
-            mStack.goTo(Place.home(mStack.homePage()));
+            mStack.goTo(Place.home(homePageEntered()));
         } else {
             mStack.goTo(Place.workspace(target.level));
         }

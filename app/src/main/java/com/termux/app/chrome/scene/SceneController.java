@@ -512,11 +512,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
      * A scene's own sideways pan in px along the Beside strip, for a scene with no managed still to
      * borrow a reach from (an app-only shader): the standard reaches ({@code WallCanvas#STANDARD_REACH_LEFT},
      * {@code STANDARD_REACH_RIGHT}) of a screen {@code widthPx} wide, spread over the strip's stops
-     * by the same rule the picture pans by.
+     * by the same rule the picture pans by. {@code driftOn} is Wallpaper Drift on, motion not reduced and
+     * portrait ({@code TermuxActivity#sceneDriftAllowed}, the Below path's gate): off, there is no pan.
      */
-    public static float besideScenePanPx(int widthPx, float rowPosition, int rowCount, int homeStop,
+    public static float besideScenePanPx(boolean driftOn, int widthPx, float rowPosition, int rowCount, int homeStop,
                                          float stackPosition, int firstLevel, int lastLevel) {
-        if (widthPx <= 0) return 0f;
+        if (!driftOn || widthPx <= 0) return 0f;
         return com.termux.app.wall.WallCanvas.besidePanPx(true, rowPosition, rowCount, homeStop,
             stackPosition, firstLevel, lastLevel,
             Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT * widthPx),

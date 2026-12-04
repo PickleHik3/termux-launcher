@@ -30,12 +30,23 @@ public class SceneControllerTest {
     @Test
     public void besideShaderPansWithoutManagedStill() {
         // An app-only shader has no still to borrow a reach from: it pans by the standard reach.
-        float atHome = SceneController.besideScenePanPx(1000, 0f, 2, 0, 0f, 0, 2);
-        float onWorkspaceTwo = SceneController.besideScenePanPx(1000, 0f, 2, 0, 2f, 0, 2);
+        float atHome = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 0f, 0, 2);
+        float onWorkspaceTwo = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2);
         assertEquals(0f, atHome, 0f);
         assertTrue("it drifts sideways along the strip", onWorkspaceTwo > 0f);
         assertEquals("the last stop rests at the reach's end",
             Math.round(WallCanvas.STANDARD_REACH_RIGHT * 1000), onWorkspaceTwo, 1f);
-        assertEquals(0f, SceneController.besideScenePanPx(0, 0f, 2, 0, 2f, 0, 2), 0f);
+        assertEquals(0f, SceneController.besideScenePanPx(true, 0, 0f, 2, 0, 2f, 0, 2), 0f);
+    }
+
+    @Test
+    public void besidePanRespectsDriftAndMotionSettings() {
+        float active = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2);
+        assertTrue("an active pan to begin with", active > 0f);
+        // Drift off, reduced motion or landscape all reach the one gate as false: zero pan, also
+        // right after an active one.
+        assertEquals(0f, SceneController.besideScenePanPx(false, 1000, 0f, 2, 0, 2f, 0, 2), 0f);
+        assertEquals(0f, SceneController.besideScenePanPx(false, 1000, 1f, 2, 0, 1f, 0, 2), 0f);
+        assertEquals(active, SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2), 0f);
     }
 }

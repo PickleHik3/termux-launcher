@@ -901,6 +901,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mMotion = null;
         }
         mPanScroll.clear();
+        // A finger still down in a pan measured on the old axis lets go of it: its release is no settle.
+        if (mNav.phase() == NavigationGesture.Phase.PANNING) {
+            mHandler.removeCallbacks(mLongPress);
+            mNav.cancel();
+        }
         setPosition(Math.round(mPosition));
         post(mListener::onRoomChanged);
     }
@@ -2391,7 +2396,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         mPanScroll.clear();
         NavigationSettle.Target target = NavigationSettle.settle(candidates, mRoomPx.exactCenterX(),
-            mRoomPx.exactCenterY(), vx, vy, mDensity);
+            mRoomPx.exactCenterY(), vx, mAxis.settleCrossVelocity(vy), mDensity);
         if (target == null) {
             mListener.onNavigationReleased();
             return;

@@ -122,4 +122,12 @@ public enum StackAxis {
     public boolean rightDwellArmsNewBay(boolean atRowEnd, boolean nextPlaceExists) {
         return atRowEnd && !(sideways() && nextPlaceExists);
     }
+
+    /**
+     * The release velocity across the strip, which a settle must not see: Beside the drag ignores
+     * vertical movement, so a vertical flick is no throw. Below keeps both axes.
+     */
+    public float settleCrossVelocity(float vy) {
+        return sideways() ? 0f : vy;
+    }
 }

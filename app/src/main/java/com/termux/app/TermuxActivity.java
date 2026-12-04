@@ -5876,14 +5876,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
         // video has no still to read it from.
         if (mScene != null) {
-            mScene.setStackDrift(mTilingDesktop != null && driftsDown && mPreferences != null
-                && mPreferences.isWallpaperParallaxEnabled() && !isReducedMotionEnabled()
-                && getResources().getConfiguration().orientation
-                    == Configuration.ORIENTATION_PORTRAIT,
+            mScene.setStackDrift(mTilingDesktop != null && driftsDown && sceneDriftAllowed(),
                 mStackPosition, mStackFirstLevel, mStackLastLevel);
         }
         if (!mWallpaperParallax.setOffsetYPx(panPx)) return;
         redrawWallpaperReaders(false);
+    }
+
+    /** Whether a scene may drift at all, down or sideways: Wallpaper Drift on, motion not reduced, portrait. */
+    private boolean sceneDriftAllowed() {
+        return mPreferences != null && mPreferences.isWallpaperParallaxEnabled()
+            && !isReducedMotionEnabled()
+            && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
     }
 
     /**
@@ -5943,13 +5947,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncSceneBesidePan(int sparePx) {
         if (mScene == null || mPaneWallController == null || mTilingDesktop == null
-            || !mStackAxis.sideways() || sparePx > 0 || mWallpaperPanLeftPx > 0) {
+            || !mStackAxis.sideways() || sparePx > 0 || mWallpaperPanLeftPx > 0
+            || !sceneDriftAllowed()) {
             // Leaving it: the scene's own pan goes back to nothing (a still's pan writes its own).
             if (!Float.isNaN(mSceneBesidePanPx) && mScene != null) mScene.setWallPanPx(0f);
             mSceneBesidePanPx = Float.NaN;
             return;
         }
-        float panPx = com.termux.app.chrome.scene.SceneController.besideScenePanPx(
+        float panPx = com.termux.app.chrome.scene.SceneController.besideScenePanPx(true,
             getResources().getDisplayMetrics().widthPixels, mPaneWallController.rowPosition(),
             mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), mStackPosition,
             mStackFirstLevel, mStackLastLevel);
