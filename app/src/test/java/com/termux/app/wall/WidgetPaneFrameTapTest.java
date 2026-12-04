@@ -444,6 +444,40 @@ public class WidgetPaneFrameTapTest {
         pane.setWidgetEditChanges(0);
         assertFalse(bar.canUndo());
     }
+    /** The bin and the gear stand on the bar only for a selected widget, the gear only with settings. */
+    @Test
+    public void theEditBarOffersTheSelectedWidgetsBinAndGear() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = page(activity);
+        page.setHost(new Calls());
+        List<String> asked = new ArrayList<>();
+        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        pane.setListener(new WidgetPaneView.Listener() {
+            @Override public void onPageChangeRequested(int page) { }
+            @Override public void onWidgetEditRemove() { asked.add("remove"); }
+            @Override public void onWidgetEditSettings() { asked.add("settings"); }
+        }, item -> { });
+        page.applyWidgetEditing(true);
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        assertEquals("no selection, no bin", View.GONE, bar.binButton().getVisibility());
+        assertEquals(View.GONE, bar.settingsButton().getVisibility());
+
+        pane.setWidgetEditSelection(true, false);
+        assertEquals(View.VISIBLE, bar.binButton().getVisibility());
+        assertEquals("no settings, no gear", View.GONE, bar.settingsButton().getVisibility());
+        bar.binButton().performClick();
+        assertEquals(Collections.singletonList("remove"), asked);
+
+        pane.setWidgetEditSelection(true, true);
+        assertEquals(View.VISIBLE, bar.settingsButton().getVisibility());
+        bar.settingsButton().performClick();
+        assertEquals(Arrays.asList("remove", "settings"), asked);
+
+        pane.setWidgetEditSelection(false, false);
+        assertEquals(View.GONE, bar.binButton().getVisibility());
+        assertEquals(View.GONE, bar.settingsButton().getVisibility());
+    }
+
     /**
      * The bar clears the system bars even when no dispatch reaches it: it fits itself the moment it
      * is shown. Robolectric has no window root to read, so this pins the fit from the dispatched

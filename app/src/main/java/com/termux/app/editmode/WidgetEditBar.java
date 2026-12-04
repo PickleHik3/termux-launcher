@@ -23,7 +23,7 @@ import java.util.Arrays;
 /**
  * The edit bar while widgets are being edited (#506): the same strip as the rest of edit mode, with
  * the widget screen's own chips (Add widget, and the grid's size, which opens its wheels), a Help
- * glyph, and the Undo, Revert and Done glyphs. It replaces the square toolbar the Widgets page's corner used to
+ * glyph, the selected widget's own settings gear and bin (only while one is selected), and the Undo, Revert and Done glyphs. It replaces the square toolbar the Widgets page's corner used to
  * carry, so nothing that toolbar did is lost. The owner says what each does and how many changes
  * the session holds.
  */
@@ -39,11 +39,17 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         void onUndo();
         void onRevert();
         void onDone();
+        /** The selected widget's bin. Never shown by a bar that does not call {@link #setWidgetActions}. */
+        default void onRemoveWidget() { }
+        /** The selected widget's settings gear. */
+        default void onWidgetSettings() { }
     }
 
     @NonNull private final EditStripLayout mStrip;
     @NonNull private final TextView mAddChip;
     @NonNull private final TextView mGridChip;
+    @NonNull private final EditGlyphButton mSettings;
+    @NonNull private final EditGlyphButton mBin;
     @NonNull private final EditGlyphButton mHelp;
     @NonNull private final EditGlyphButton mUndo;
     @NonNull private final EditGlyphButton mRevert;
@@ -71,6 +77,21 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setOnClickListener(view -> actions.onGridSize(view));
         mStrip.addView(mGridChip);
 
+        // The selected widget's own actions stand first among the glyphs, the bin in the warning tint.
+        mSettings = new EditGlyphButton(context, R.drawable.ic_rl_settings, ink, accent, onAccent);
+        mSettings.dim(true);
+        mSettings.say(context.getString(R.string.widget_edit_settings_label));
+        mSettings.setOnClickListener(view -> actions.onWidgetSettings());
+        mSettings.setVisibility(GONE);
+        mStrip.addView(mSettings);
+        int error = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorError, 0xFFB3261E);
+        mBin = new EditGlyphButton(context, R.drawable.ic_rl_delete, error, accent, onAccent);
+        mBin.dim(true);
+        mBin.say(context.getString(R.string.widget_edit_remove_label));
+        mBin.setOnClickListener(view -> actions.onRemoveWidget());
+        mBin.setVisibility(GONE);
+        mStrip.addView(mBin);
+
         mHelp = new EditGlyphButton(context, R.drawable.ic_rl_help, ink, accent, onAccent);
         mHelp.dim(true);
         mHelp.say(context.getString(R.string.widget_edit_help_label));
@@ -85,8 +106,22 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
         mDone.setOnClickListener(view -> actions.onDone());
         mStrip.addView(mDone);
-        mStrip.bind(Arrays.asList(mHelp, mUndo, mRevert, mDone), null);
+        mStrip.bind(Arrays.asList(mSettings, mBin, mHelp, mUndo, mRevert, mDone), null);
         setChanges(0);
+    }
+
+    /**
+     * The selected widget's actions: the bin while {@code selected}, the gear too when that widget
+     * {@code hasSettings}. Visibility is set only when it changes.
+     */
+    public void setWidgetActions(boolean selected, boolean hasSettings) {
+        show(mBin, selected);
+        show(mSettings, selected && hasSettings);
+    }
+
+    private static void show(@NonNull View view, boolean visible) {
+        int want = visible ? VISIBLE : GONE;
+        if (view.getVisibility() != want) view.setVisibility(want);
     }
 
     /** The grid chip reads the grid's size: columns by rows. */
@@ -148,6 +183,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
 
     @VisibleForTesting @NonNull public View addChip() { return mAddChip; }
     @VisibleForTesting @NonNull public TextView gridChip() { return mGridChip; }
+    @VisibleForTesting @NonNull public View settingsButton() { return mSettings; }
+    @VisibleForTesting @NonNull public View binButton() { return mBin; }
     @VisibleForTesting @NonNull public View helpButton() { return mHelp; }
     @VisibleForTesting @NonNull public View undoButton() { return mUndo; }
     @VisibleForTesting @NonNull public View revertButton() { return mRevert; }

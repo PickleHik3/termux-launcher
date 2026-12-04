@@ -55,6 +55,10 @@ public final class WidgetPaneView extends FrameLayout
         default void onWidgetEditUndo() { }
         /** The edit bar's Revert: the layout goes back as edit mode found it; editing goes on. */
         default void onWidgetEditRevert() { }
+        /** The edit bar's bin: remove the selected widget. */
+        default void onWidgetEditRemove() { }
+        /** The edit bar's gear: open the selected widget's own settings. */
+        default void onWidgetEditSettings() { }
         /** The edit bar's Add widget chip. */
         default void onWidgetEditAddWidget() { }
         /** The + on the page's border tab: another page, and the pane turns to it. */
@@ -1011,6 +1015,34 @@ public final class WidgetPaneView extends FrameLayout
         if (listener != null) listener.onWidgetEditAddWidget();
     }
 
+    /** The edit bar's bin. */
+    public void removeWidgetFromEdit() {
+        if (listener != null) listener.onWidgetEditRemove();
+    }
+
+    /** The edit bar's gear. */
+    public void openWidgetSettingsFromEdit() {
+        if (listener != null) listener.onWidgetEditSettings();
+    }
+
+    /** Whether the session has a widget selected, which is when the bar offers its bin. */
+    public boolean widgetEditSelected() { return widgetEditSelected; }
+
+    /** Whether the selected widget has a settings screen of its own. */
+    public boolean widgetEditSelectionHasSettings() { return widgetEditSelectionHasSettings; }
+
+    /** The coordinator's selection; the edit bar's watcher hears it when it changes. */
+    public void setWidgetEditSelection(boolean selected, boolean hasSettings) {
+        hasSettings &= selected;
+        if (widgetEditSelected == selected && widgetEditSelectionHasSettings == hasSettings) return;
+        widgetEditSelected = selected;
+        widgetEditSelectionHasSettings = hasSettings;
+        if (widgetEditWatcher != null) widgetEditWatcher.run();
+    }
+
+    private boolean widgetEditSelected;
+    private boolean widgetEditSelectionHasSettings;
+
     /** How many changes the open session holds; what Undo, Revert and Done count. */
     public int widgetEditChanges() { return widgetEditChanges; }
 
@@ -1024,7 +1056,7 @@ public final class WidgetPaneView extends FrameLayout
         if (widgetEditWatcher != null) widgetEditWatcher.run();
     }
 
-    /** Told whenever {@link #widgetEditChanges()} moves; the edit bar redresses its glyphs. */
+    /** Told whenever {@link #widgetEditChanges()} or the selection moves; the edit bar redresses its glyphs. */
     public void setWidgetEditWatcher(@Nullable Runnable watcher) {
         widgetEditWatcher = watcher;
     }

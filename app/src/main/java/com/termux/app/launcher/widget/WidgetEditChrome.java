@@ -8,9 +8,8 @@ import androidx.annotation.Nullable;
 /**
  * Where the widget edit chrome stands around the selected widget (#506): the accent ring just
  * outside its frame, a short bar on each resizable edge with a 48 dp square to grab it by, the
- * size chip, and the raised pill that holds the widget's settings and its bin. The pill and the
- * chip stand above the frame, or below it when there is no room above, and never leave the
- * bounds they are given. The view only draws and hit-tests what this says.
+ * and the size chip. The chip stands above the frame, or below it when there is no room above, and
+ * never leaves the bounds it is given. The view only draws and hit-tests what this says.
  *
  * <p>Pure: every length is in pixels, worked out from the dp constants by the caller.
  */
@@ -25,11 +24,7 @@ public final class WidgetEditChrome {
     public static final float HANDLE_THICKNESS_DP = 7f;
     /** The square a finger can grab a handle by, centred on the bar, dp. */
     public static final float HANDLE_HIT_DP = 48f;
-    /** One of the pill's round buttons, the pill's padding around them and the room between, dp. */
-    public static final float PILL_BUTTON_DP = 36f;
-    public static final float PILL_PAD_DP = 4f;
-    public static final float PILL_GAP_DP = 2f;
-    /** The room between the frame and the pill or chip standing beside it, dp. */
+    /** The room between the frame and the chip standing beside it, dp. */
     public static final float CLEARANCE_DP = 6f;
     /** The dock while widgets are being edited: still there, no longer the subject. */
     public static final float DOCK_ALPHA = 0.55f;
@@ -93,63 +88,31 @@ public final class WidgetEditChrome {
         return best;
     }
 
-    /** The pill's width for {@code buttons} round buttons of {@code buttonPx}. */
-    public static float pillWidth(int buttons, float buttonPx, float padPx, float gapPx) {
-        int count = Math.max(1, buttons);
-        return 2f * padPx + count * buttonPx + (count - 1) * gapPx;
-    }
-
-    /** The pill's {@code index}th button inside {@code pill}, start to end. */
-    public static void pillButton(@NonNull RectF pill, int index, float buttonPx, float padPx,
-                                  float gapPx, @NonNull RectF out) {
-        float left = pill.left + padPx + index * (buttonPx + gapPx);
-        float top = pill.top + padPx;
-        out.set(left, top, left + buttonPx, top + buttonPx);
-    }
-
     /**
-     * Places the pill ({@code pillW} × {@code pillH}) and the size chip ({@code chipW} ×
-     * {@code chipH}) for {@code frame} inside {@code bounds}.
+     * Places the size chip ({@code chipW} × {@code chipH}) for {@code frame} inside {@code bounds}.
      *
-     * <p>The pill stands {@code clearancePx} above the frame's ring, its end on the frame's end;
-     * where that leaves the bounds it stands below the frame, and where neither has room it tucks
-     * inside the frame's top. The chip stands on the same row at the frame's start, or on the
-     * frame's other side when the pill leaves it no room beside. Both are then clamped into
-     * {@code bounds}, so neither ever leaves the screen.
+     * <p>The chip stands {@code clearancePx} above the frame's ring, its start on the frame's
+     * start; where that leaves the bounds it stands below the frame, and where neither has room it
+     * tucks inside the frame's top. It is then clamped into {@code bounds}, so it never leaves the
+     * screen.
      */
     public static void place(@NonNull RectF frame, @NonNull RectF bounds, float ringPx,
-                             float clearancePx, float pillW, float pillH, float chipW, float chipH,
-                             @NonNull RectF pillOut, @NonNull RectF chipOut) {
+                             float clearancePx, float chipW, float chipH, @NonNull RectF chipOut) {
         float above = frame.top - ringPx - clearancePx;
         float below = frame.bottom + ringPx + clearancePx;
         int side;
-        if (above - pillH >= bounds.top) side = ABOVE;
-        else if (below + pillH <= bounds.bottom) side = BELOW;
+        if (above - chipH >= bounds.top) side = ABOVE;
+        else if (below + chipH <= bounds.bottom) side = BELOW;
         else side = INSIDE;
-        float pillTop = rowTop(side, frame, above, below, pillH, clearancePx);
-        float pillLeft = frame.right + ringPx - pillW;
-        pillOut.set(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH);
-        clamp(pillOut, bounds);
-
+        float chipTop = rowTop(side, frame, above, below, chipH, clearancePx);
         float chipLeft = frame.left - ringPx;
-        float chipTop = pillOut.centerY() - chipH / 2f;
         chipOut.set(chipLeft, chipTop, chipLeft + chipW, chipTop + chipH);
         clamp(chipOut, bounds);
-        if (chipOut.right + clearancePx > pillOut.left && chipOut.left < pillOut.right) {
-            // No room beside the pill: the chip takes the frame's other side.
-            int other = side == ABOVE && below + chipH <= bounds.bottom ? BELOW
-                : side == BELOW && above - chipH >= bounds.top ? ABOVE : INSIDE_BOTTOM;
-            chipTop = other == INSIDE_BOTTOM ? frame.bottom - clearancePx - chipH
-                : rowTop(other, frame, above, below, chipH, clearancePx);
-            chipOut.set(chipLeft, chipTop, chipLeft + chipW, chipTop + chipH);
-            clamp(chipOut, bounds);
-        }
     }
 
     private static final int ABOVE = 0;
     private static final int BELOW = 1;
     private static final int INSIDE = 2;
-    private static final int INSIDE_BOTTOM = 3;
 
     private static float rowTop(int side, RectF frame, float above, float below, float height,
                                 float clearancePx) {

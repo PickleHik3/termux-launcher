@@ -369,6 +369,12 @@ public final class WidgetPaneFrame extends PaneContentFrame
                         if (pane() != null) pane().revertWidgetEdit();
                     }
                     @Override public void onDone() { if (pane() != null) pane().commitWidgetEdit(); }
+                    @Override public void onRemoveWidget() {
+                        if (pane() != null) pane().removeWidgetFromEdit();
+                    }
+                    @Override public void onWidgetSettings() {
+                        if (pane() != null) pane().openWidgetSettingsFromEdit();
+                    }
                 });
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mEditBar, (bar, insets) -> {
                 fitEditBar(insets);
@@ -386,7 +392,10 @@ public final class WidgetPaneFrame extends PaneContentFrame
             com.termux.app.launcher.widget.WidgetPaneView pane = pane();
             if (pane != null) {
                 pane.setWidgetEditWatcher(() -> {
-                    if (mEditBar != null) mEditBar.setChanges(pane.widgetEditChanges());
+                    if (mEditBar == null) return;
+                    mEditBar.setChanges(pane.widgetEditChanges());
+                    mEditBar.setWidgetActions(pane.widgetEditSelected(),
+                        pane.widgetEditSelectionHasSettings());
                 });
             }
         }
@@ -428,6 +437,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mHost != null) mEditBar.setGrid(mHost.widgetGridColumns(), mHost.widgetGridRows());
         com.termux.app.launcher.widget.WidgetPaneView pane = pane();
         mEditBar.setChanges(pane == null ? 0 : pane.widgetEditChanges());
+        mEditBar.setWidgetActions(pane != null && pane.widgetEditSelected(),
+            pane != null && pane.widgetEditSelectionHasSettings());
     }
 
     @Nullable
