@@ -61,6 +61,7 @@ final class PagesView extends FrameLayout {
     private static final int EDGE_DP = 56;
     /** The fastest the sheet scrolls under a dragged card at the very edge, in dp per second. */
     private static final int EDGE_SPEED_DP_PER_S = 600;
+    private static final long EDGE_TICK_MS = 16L;
 
     @NonNull private final Listener mListener;
     @NonNull private final EditSurfaceLook.Dresser mDresser;
@@ -424,7 +425,7 @@ final class PagesView extends FrameLayout {
         /**
          * A card held near the scroller's top or bottom edge scrolls the sheet that way, faster the
          * nearer the edge, so a slot beyond the visible lines can be reached; it goes on while the
-         * finger rests there (one frame callback at a time, only during such a drag).
+         * finger rests there (one timer tick at a time, only during such a drag).
          */
         private void edgeScroll() {
             View v = mCard;
@@ -449,7 +450,7 @@ final class PagesView extends FrameLayout {
             if (mScroller.getScrollY() != before) applyDrag();
             if (!mEdgePosted) {
                 mEdgePosted = true;
-                v.postOnAnimation(mEdge);
+                v.postDelayed(mEdge, EDGE_TICK_MS);
             }
         }
 

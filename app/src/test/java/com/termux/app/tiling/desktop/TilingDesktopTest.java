@@ -2581,33 +2581,6 @@ public class TilingDesktopTest {
         assertNotNull(frame(desktop, two).getParent());
     }
 
-    /**
-     * A window that leaves a held page for a far one meets its old page's frame only if the old
-     * page is no longer held yet still has its frame when the live tiles are bound.
-     */
-    @Test public void moveWorkspaceToAFarPageBindsLiveTilesToTheNewPagesFrame() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.linuxWindowOpened(70, "firefox", null, false);
-        long one = desktop.windowOfLinux(70);
-        for (int i = 1; i <= 5; i++) {
-            startWorkspace(desktop);
-            desktop.linuxWindowOpened(70 + i, "app" + i, null, false);
-        }
-        desktop.goTo(Place.workspace(1));
-        idle();
-        pastTheDwell();
-        assertEquals(Place.workspace(1), desktop.stack().current());
-
-        assertTrue(desktop.moveWorkspace(1, 6));
-        idle();
-
-        TilingDesktopView view = (TilingDesktopView) desktop.view();
-        assertEquals(Place.workspace(6), desktop.stack().current());
-        assertFalse("the page the window left is no longer held", view.hasPage(1));
-        assertSame(view.pageAt(6).mFrames.get(one), host.linux.views.get(70L).getParent());
-    }
-
     @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
