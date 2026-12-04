@@ -204,4 +204,45 @@ public class PagesViewTest {
         assertTrue("the drop chose a slot that was offscreen: " + moved, moved != null
             && Integer.parseInt(moved.split(" ")[2]) >= 24);
     }
+
+    @Test public void edgeDragStopsTickingAtScrollLimit() {
+        PagesView view = new PagesView(mActivity, new EditSurfaceLook.Dresser(null), mListener);
+        view.apply(model(60, 0), true, StackAxis.BELOW);
+        mActivity.addContentView(view, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+        android.os.Looper main = android.os.Looper.getMainLooper();
+        Shadows.shadowOf(main).idle();
+        forceLayout(view);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        ScrollView scroller = (ScrollView) view.getChildAt(0);
+        List<View> cards = new ArrayList<>();
+        collect(view, cards, new ArrayList<>(), "-", "-");
+        View card = cards.get(0);
+        int[] at = new int[2];
+        card.getLocationOnScreen(at);
+        float x = at[0] + card.getWidth() / 2f;
+        float y = at[1] + card.getHeight() / 2f;
+        int limit = scroller.getChildAt(0).getHeight() - scroller.getHeight();
+
+        long down = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN, down, x, y));
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, down, x, y + 40));
+        float bottom = HEIGHT - 4f;
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, down, x, bottom));
+        // The finger rests at the bottom edge: the timer carries the sheet to its end.
+        for (int i = 0; i < 600 && scroller.getScrollY() < limit; i++) {
+            Shadows.shadowOf(main).idleFor(java.time.Duration.ofMillis(16));
+        }
+        assertEquals("the sheet reached its end", limit, scroller.getScrollY());
+        Shadows.shadowOf(main).idleFor(java.time.Duration.ofMillis(100));
+        assertTrue("no tick is left once nothing can scroll",
+            Shadows.shadowOf(main).getNextScheduledTaskTime().isZero());
+
+        // The finger moves to the top edge: scrolling starts again.
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, down, x, 4f));
+        Shadows.shadowOf(main).idleFor(java.time.Duration.ofMillis(160));
+        assertTrue("it scrolls back up", scroller.getScrollY() < limit);
+        card.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, down, x, 4f));
+    }
 }

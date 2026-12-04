@@ -246,6 +246,40 @@ public class WidgetAddReplaceUndoTest {
         assertEquals(new WidgetCellRect(0, 0, 2, 2), f.repository.get(old).cell);
     }
 
+    @Test public void rebuiltPendingAddExpiresWithoutActivityResult() throws Exception {
+        Fixture f = new Fixture();
+        int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);
+        f.renderAndLayout();
+        f.open();
+        assertEquals(ThingIds.HOME, f.target().place(configured(), ThingIds.widget(old)));
+        int fresh = f.platform.lastConfigureId;
+
+        f.controller.thingProvider().park();
+        f.controller.thingProvider().attach(null);
+        WidgetPaneController rebuilt = f.newController();
+        EditJournal journal = new EditJournal();
+        rebuilt.thingProvider().attach(journal);
+        assertTrue("it waits on Android", awaiting(rebuilt));
+
+        // Android never answers: the reservation outlives its age and reconciliation ends it.
+        java.lang.reflect.Field started = WidgetAddTransaction.class.getDeclaredField("startedAtMillis");
+        started.setAccessible(true);
+        started.setLong(f.repository.pending(), System.currentTimeMillis()
+            - WidgetProviderReconcilePolicy.PENDING_MAX_AGE_MS - 1000L);
+        f.widgets.reconcileProviders();
+        assertNull(f.repository.pending());
+        assertFalse("the wait is over", awaiting(rebuilt));
+        assertNotNull("the original stays", f.repository.get(old));
+        assertNull(f.repository.get(fresh));
+        assertEquals("and there is no step", 0, journal.size());
+    }
+
+    private static boolean awaiting(@NonNull WidgetPaneController pane) throws Exception {
+        java.lang.reflect.Field field = WidgetPaneController.class.getDeclaredField("awaitingExternal");
+        field.setAccessible(true);
+        return field.getBoolean(pane);
+    }
+
     @Test public void failedCommitDoesNotResumeAsReplacement() {
         Fixture f = new Fixture();
         int old = f.putBuiltin(new WidgetCellRect(0, 0, 2, 2), 0);

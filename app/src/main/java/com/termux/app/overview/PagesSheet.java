@@ -20,6 +20,7 @@ import com.termux.app.things.ThingProvider;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.wall.PageCardMenuPolicy;
 import com.termux.app.wall.PageOverviewPolicy;
 
@@ -56,7 +57,8 @@ public final class PagesSheet {
         boolean isHomePage(int page);
         void setHomePage(int page);
         void renameHomePage(int page, @NonNull Runnable done);
-        void renameWorkspace(int number, @NonNull Runnable done);
+        /** Renames the Workspace {@code uid} names (its {@code TilingWorkspace#uid}); nothing when it is gone. */
+        void renameWorkspace(long uid, @NonNull Runnable done);
         /** How many items and floats Home page {@code page} holds. */
         int homePageContents(int page);
         /** Removes Home page {@code page} whatever it holds; false when it stayed. */
@@ -237,28 +239,63 @@ public final class PagesSheet {
         for (int i = 0; i < actions.size(); i++) {
             menu.add(Menu.NONE, i, i + 1, StackOverviewView.pageActionLabel(actions.get(i)));
         }
+        // The menu names the page as it is now; what it chooses reaches that page wherever it stands then.
+        Named named = named(item, label);
         popup.setOnMenuItemClickListener(clicked -> {
             int id = clicked.getItemId();
             if (id < 0 || id >= actions.size()) return false;
-            carryOut(item, actions.get(id), label);
+            carryOut(named, actions.get(id));
             return true;
         });
         popup.show();
     }
 
-    private void carryOut(@NonNull PagesModel.Item item, @NonNull PageCardMenuPolicy.Action action,
-                          @NonNull String label) {
+    /** A page's identity as a menu named it: its wall id or Workspace uid, never its position. */
+    final class Named {
+        final boolean home;
+        final int homeId;
+        /** A Workspace's uid; 0 for a Home page. */
+        final long uid;
+        /** A Workspace's removal key ({@code Host#workspaceKey}); 0 for a Home page or an empty one. */
+        final long key;
+        @NonNull final String label;
+
+        Named(boolean home, int homeId, long uid, long key, @NonNull String label) {
+            this.home = home;
+            this.homeId = homeId;
+            this.uid = uid;
+            this.key = key;
+            this.label = label;
+        }
+    }
+
+    @NonNull
+    Named named(@NonNull PagesModel.Item item, @NonNull String label) {
+        if (item.home) return new Named(true, mHost.homePageId(item.index), 0, 0, label);
+        TilingWorkspace workspace = mHost.stack().workspace(item.index);
+        return new Named(false, -1, workspace == null ? 0 : workspace.uid(), mHost.workspaceKey(item.index), label);
+    }
+
+    void carryOut(@NonNull Named page, @NonNull PageCardMenuPolicy.Action action) {
         switch (action) {
-            case SET_HOME:
-                mHost.setHomePage(item.index);
+            case SET_HOME: {
+                int index = mHost.homePageIndex(page.homeId);
+                if (index < 0) break;
+                mHost.setHomePage(index);
                 rebuild();
                 break;
-            case RENAME:
-                if (item.home) mHost.renameHomePage(item.index, this::rebuild);
-                else mHost.renameWorkspace(item.index, this::rebuild);
+            }
+            case RENAME: {
+                if (page.home) {
+                    int index = mHost.homePageIndex(page.homeId);
+                    if (index >= 0) mHost.renameHomePage(index, this::rebuild);
+                } else if (page.uid != 0) {
+                    mHost.renameWorkspace(page.uid, this::rebuild);
+                }
                 break;
+            }
             case REMOVE:
-                remove(item, label);
+                remove(page);
                 break;
             default:
                 break;
@@ -270,10 +307,11 @@ public final class PagesSheet {
      * question says whether Undo can bring it back: a Home page without an app's widget can, a
      * Workspace (its shells end) and a page with a widget (its id goes back to Android) cannot.
      */
-    private void remove(@NonNull PagesModel.Item item, @NonNull String label) {
-        Removal removal = removalOf(item, label);
+    private void remove(@NonNull Named page) {
+        Removal removal = removalOf(page);
         if (removal == null) return;
-        if (item.home && mHost.homePageContents(item.index) <= 0) {
+        int index = page.home ? mHost.homePageIndex(page.homeId) : -1;
+        if (page.home && index >= 0 && mHost.homePageContents(index) <= 0) {
             removal.confirm();
             return;
         }
@@ -307,12 +345,19 @@ public final class PagesSheet {
 
     @Nullable
     private Removal removalOf(@NonNull PagesModel.Item item, @NonNull String label) {
-        if (item.home) {
-            int id = mHost.homePageId(item.index);
-            return id < 0 ? null : new Removal(id, 0, mHost.keepHomePage(item.index), label);
+        return removalOf(named(item, label));
+    }
+
+    /** The removal of the page {@code page} named, wherever it stands now; null when it is gone. */
+    @Nullable
+    Removal removalOf(@NonNull Named page) {
+        if (page.home) {
+            int index = mHost.homePageIndex(page.homeId);
+            return page.homeId < 0 || index < 0 ? null
+                : new Removal(page.homeId, 0, mHost.keepHomePage(index), page.label);
         }
-        long key = mHost.workspaceKey(item.index);
-        return key == 0 ? null : new Removal(-1, key, null, label);
+        return page.key == 0 || mHost.workspaceNumber(page.key) == 0 ? null
+            : new Removal(-1, page.key, null, page.label);
     }
 
     /**

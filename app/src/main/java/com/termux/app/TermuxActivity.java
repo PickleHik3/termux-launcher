@@ -41195,10 +41195,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int id = homePageId(page);
             if (id >= 0) renameWallPage(id, done);
         }
-        @Override public void renameWorkspace(int number, @NonNull Runnable done) {
+        @Override public void renameWorkspace(long uid, @NonNull Runnable done) {
             if (mTilingDesktop == null) return;
-            com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop.snapshot().workspace(number);
-            promptPageRename(workspace == null ? null : workspace.name(), text -> {
+            com.termux.app.tiling.TilingStack now = mTilingDesktop.snapshot();
+            com.termux.app.tiling.TilingWorkspace workspace = now.workspace(now.numberOfUid(uid));
+            if (workspace == null) return;
+            promptPageRename(workspace.name(), text -> {
+                // Where the Workspace stands as the dialog is answered, or nothing when it has gone.
+                int number = mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().numberOfUid(uid);
+                if (number <= 0) return;
                 mTilingDesktop.renameWorkspace(number, text);
                 done.run();
             });
@@ -41274,11 +41279,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (id < 0 || TermuxActivity.this.homePageContents(id) > 0) return false;
             return mWidgetPaneController != null && mWidgetPaneController.removePage(id);
         }
-        @Override public boolean removeFreshWorkspace(int number) {
+        @Override public long freshWindow(int number) {
+            com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null
+                : mTilingDesktop.snapshot().workspace(number);
+            return workspace == null || workspace.windows().size() != 1 ? 0 : workspace.windows().get(0).id();
+        }
+        @Override public boolean removeFreshWorkspace(int number, long windowId) {
             if (mTilingDesktop == null) return false;
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop.snapshot().workspace(number);
             if (workspace == null || workspace.windows().size() != 1) return false;
             long id = workspace.windows().get(0).id();
+            // The fresh window is gone and another has come in: that one is the user's, not this step's.
+            if (id != windowId) return true;
             mTilingDesktop.closeWindowAsked(id);
             // A shell running a program asks first: the step stands until the window is really gone.
             return mTilingDesktop.snapshot().window(id) == null;
@@ -41297,7 +41309,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.look.PageLook.overridesOf(
                     new com.termux.app.look.PrefsLookStore(mPreferences.getSharedPreferences()), id),
                 records, mTilingDesktop == null ? new long[0]
-                    : com.termux.app.overview.HomePageFloats.on(mTilingDesktop.snapshot(), index));
+                    : com.termux.app.overview.HomePageFloats.on(mTilingDesktop.snapshot(), index),
+                mTilingDesktop == null ? new long[0]
+                    : com.termux.app.overview.HomePageFloats.hiddenOn(mTilingDesktop.snapshot(), index));
         }
         @Override public int putBackHomePage(@NonNull Object kept, int at) {
             if (!(kept instanceof KeptHomePage) || mPreferences == null || mWidgetPaneController == null) return -1;
@@ -41317,8 +41331,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Its floating windows, moved to another page as it went, come back to it.
             if (mTilingDesktop != null && page.floats.length > 0) {
                 mTilingDesktop.onHomePagesChanged();
-                com.termux.app.overview.HomePageFloats.putBack(mTilingDesktop.snapshot(),
-                    mTilingDesktop::moveWindow, page.floats, homePageIndex(id));
+                final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+                com.termux.app.overview.HomePageFloats.putBack(desktop.snapshot(),
+                    new com.termux.app.overview.HomePageFloats.Mover() {
+                        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place) {
+                            return desktop.moveWindow(windowId, place);
+                        }
+                        @Override public boolean setWindowMinimised(long windowId, boolean minimised) {
+                            return desktop.setWindowMinimised(windowId, minimised);
+                        }
+                    }, page.floats, page.hiddenFloats, homePageIndex(id));
             }
             return id;
         }
@@ -41332,14 +41354,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         /** The floating windows it held, by window id. */
         @NonNull final long[] floats;
+        /** Those of them that were minimised. */
+        @NonNull final long[] hiddenFloats;
 
         KeptHomePage(@Nullable String name, @NonNull java.util.Map<String, Object> look,
                      @NonNull java.util.List<com.termux.app.launcher.widget.LauncherWidgetRecord> records,
-                     @NonNull long[] floats) {
+                     @NonNull long[] floats, @NonNull long[] hiddenFloats) {
             this.name = name;
             this.look = look;
             this.records = records;
             this.floats = floats;
+            this.hiddenFloats = hiddenFloats;
         }
     }
 

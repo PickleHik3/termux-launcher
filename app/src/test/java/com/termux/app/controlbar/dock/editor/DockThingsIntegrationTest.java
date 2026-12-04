@@ -374,6 +374,40 @@ public class DockThingsIntegrationTest {
         assertNull(at(DockLayoutKind.TERMINAL, 2));
     }
 
+    @Test
+    public void holdDockEntryReleasedInsideAfterMoveOutside() {
+        open();
+        List<String> selected = new ArrayList<>();
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), selected::add);
+        sheet.open(thing(DockThings.rowId(0)), null);
+        // Cell 2 is free in "a b _ c": the entry is carried there from the sheet's row.
+        View row = tapTarget("Tab");
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5, 0);
+        row.dispatchTouchEvent(down);
+        down.recycle();
+        assertTrue(row.performLongClick());
+        View sheetView = (View) row.getParent();
+        while (!(sheetView instanceof com.termux.app.launcher.widget.WidgetPickerSheetView)) {
+            sheetView = (View) sheetView.getParent();
+        }
+        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), rowY());
+        // The last move is away from the Dock; the finger lifts over a free cell.
+        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), -2000f);
+        send(sheetView, android.view.MotionEvent.ACTION_UP, cellX(2), rowY());
+        DockItem landed = at(DockLayoutKind.TERMINAL, 2);
+        assertNotNull("dropped where the finger lifted", landed);
+        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
+        assertEquals(Collections.singletonList(id(0, 0, 2)), selected);
+        assertEquals("one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull(at(DockLayoutKind.TERMINAL, 2));
+    }
+
     private static void send(@NonNull View view, int action, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
