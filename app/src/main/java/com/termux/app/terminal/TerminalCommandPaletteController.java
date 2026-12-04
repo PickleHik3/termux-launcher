@@ -1595,7 +1595,7 @@ public final class TerminalCommandPaletteController
                     mApps.put(app.appRef.stableId(), app);
             }
             com.termux.app.launcher.model.LauncherAppEntry app = mApps.get(stableId);
-            if (app == null) return null;
+            if (app == null || CommandPaletteTerlSet.isLauncherItself(mUiContext, app)) return null;
             Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
             // A tile opens an app as the app rows do, ending in the same hint.
             CommandPaletteTerlSet.Row row =

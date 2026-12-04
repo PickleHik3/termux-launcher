@@ -166,6 +166,19 @@ public class CommandPaletteTerlSetTest {
         assertEquals(CommandPaletteTerlSet.TOOL_EDIT_LOOK, withLook.get(0).toolName);
     }
 
+    /** The palette is the launcher: its own Android entry is never offered, its Terminal is. */
+    @Test
+    public void theLauncherItselfIsNeverARowButItsTerminalIs() {
+        Context context = RuntimeEnvironment.getApplication();
+        LauncherAppEntry itself = new LauncherAppEntry(
+            new AppRef(context.getPackageName(), "Launcher"), "Termux:Launcher", null);
+        List<String> rows = search(Arrays.asList(itself, terminal(), android("Termius")), "ter",
+            false, new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT);
+        assertEquals(new java.util.HashSet<>(Arrays.asList("Terminal", "Termius")), new java.util.HashSet<>(rows));
+        assertTrue(CommandPaletteTerlSet.isLauncherItself(context, itself));
+        assertFalse(CommandPaletteTerlSet.isLauncherItself(context, terminal()));
+    }
+
     @Test
     public void nothingMatchingListsNothingAndAppearanceIsOfferedOnlyWhenAsked() {
         List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), terminal());
