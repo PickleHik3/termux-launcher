@@ -408,6 +408,10 @@ public final class X11DisplayHostController {
         if (live != null) live.setClipboardSyncActive(active);
     }
 
+    /** A test's stand-in for the live sockets; null in the app. */
+    @androidx.annotation.VisibleForTesting
+    static volatile java.util.List<Integer> liveDisplaysForTest;
+
     /**
      * The display the launcher's own X server answers on, as {@code DISPLAY} wants it — read from
      * the X socket it opened and answers on (a dead socket file is ignored and removed), never the
@@ -415,8 +419,8 @@ public final class X11DisplayHostController {
      */
     @NonNull
     public static String displayName() {
-        java.util.List<Integer> live = X11Sockets.liveDisplays(
-            X11Sockets.socketDir(), X11Sockets.LOCAL_SOCKET);
+        java.util.List<Integer> live = liveDisplaysForTest != null ? liveDisplaysForTest
+            : X11Sockets.liveDisplays(X11Sockets.socketDir(), X11Sockets.LOCAL_SOCKET);
         return ":" + X11Sockets.serverDisplay(live,
             LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken()));
     }

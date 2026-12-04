@@ -2212,6 +2212,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
      * slot is in draws ({@link #drawsNow}). Only a shown dialog is a focus target.
      */
     private boolean dialogShown(@NonNull Win d) {
+        // A full-screen parent covers its dialog, which stays in the slot behind it.
+        if (d.parentId != 0 && d.parentId == fullscreen.fullscreenId()) return false;
         return d.view != null && d.view.getParent() != null && drawsNow(d);
     }
 
@@ -2427,6 +2429,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             Win w = windows.get(fullscreen.fullscreenId());
             if (w == null) return;
             sendFullscreen(w.id, true);
+            // Its dialogs are covered now, so the keys they held go to the window in view.
+            if (focusedId != w.id && focusedIsOwnedBy(w.id)) focus(w.id);
             showFullscreen(w);
         }
     }

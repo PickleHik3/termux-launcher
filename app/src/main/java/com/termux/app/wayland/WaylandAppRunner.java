@@ -710,12 +710,13 @@ public final class WaylandAppRunner {
      * socket's path.
      */
     private void publishToSessions() {
+        // Taken first: the environment setWaylandDisplays computes excludes this display.
+        com.termux.app.x11.X11DisplayServerState.setXwaylandTaken(running ? xDisplay : null);
         X11DisplayServerState.setWaylandDisplays(
             WaylandSocketPolicy.publishesToShells(waylandChosen, running,
                 socketOwner != null && socketOwner.isListening())
                 ? LinuxWindowsEnv.waylandDisplay(SOCKET_DIR, SOCKET_NAME, null) : null,
             running ? xDisplay : null);
-        com.termux.app.x11.X11DisplayServerState.setXwaylandTaken(running ? xDisplay : null);
     }
 
     private void xDisplayReported(@Nullable String display) {

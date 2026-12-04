@@ -157,6 +157,17 @@ public class X11DisplayServerStateTest {
         assertEquals(":0", displayForNewSession());
     }
 
+    /** Xwayland's report is recorded before shells are told: with both sockets live they stay on the launcher's own :2. */
+    @Test public void xwaylandReportKeepsSingleScreenDisplayForNewShells() {
+        X11DisplayServerState.setDisplayEnvWanted(true);
+        announce(new Binder());
+        X11DisplayHostController.liveDisplaysForTest = java.util.Arrays.asList(1, 2);
+        // Wayland is not published to shells; Xwayland holds :1.
+        X11DisplayServerState.setXwaylandTaken(":1");
+        X11DisplayServerState.setWaylandDisplays(null, ":1");
+        assertEquals(":2", displayForNewSession());
+    }
+
     @Test public void theOptInStillDecides() {
         announce(new Binder());
         assertNull("off by default: Termux:X11 never set it", displayForNewSession());

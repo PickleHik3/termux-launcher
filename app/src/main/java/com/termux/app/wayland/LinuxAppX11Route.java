@@ -135,7 +135,29 @@ public final class LinuxAppX11Route {
             if (!isOzoneSwitch(exec.substring(i, end))) out.append(exec, start, end);
             i = end;
         }
-        out.append(exec, regionEnd, exec.length());
+        if (regionEnd < exec.length()) {
+            // The program sat inside an env -S string: env appends the words after the string to
+            // the program's arguments, so an ozone switch there is the program's too.
+            int tail = regionEnd;
+            char c = exec.charAt(tail);
+            if (c == '"' || c == '\'') {
+                out.append(c);
+                tail++;
+            }
+            int n = exec.length();
+            int j = tail;
+            while (j < n) {
+                int start = j;
+                while (j < n && Character.isWhitespace(exec.charAt(j))) j++;
+                if (j >= n) {
+                    out.append(exec, start, n);
+                    break;
+                }
+                int end = wordEnd(exec, j, n);
+                if (!isOzoneSwitch(exec.substring(j, end))) out.append(exec, start, end);
+                j = end;
+            }
+        }
         return out.toString();
     }
 
