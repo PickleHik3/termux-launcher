@@ -45,7 +45,14 @@ connection natively before the smithay patch).
   - Off: `WAYLAND_DISPLAY=<socket>`, `DISPLAY=:n` (helpers still need it), `GDK_BACKEND=wayland`,
     `QT_QPA_PLATFORM=wayland`, `MOZ_ENABLE_WAYLAND=1`, `ELECTRON_OZONE_PLATFORM_HINT=wayland`.
     `SDL_VIDEODRIVER` stays unset: older SDL reads it as one name, so a list fails.
-- The built-in list (by executable name, basename, case-insensitive): electron, code, code-oss,
+- Carried by the command too: for an Electron program (the list below) or a Chromium-family browser
+  (chromium, chromium-browser, google-chrome, google-chrome-stable, brave, brave-browser, vivaldi,
+  vivaldi-stable, microsoft-edge), On and Off put `--ozone-platform=x11` or `=wayland` right after
+  the program word and drop any `--ozone-platform=` or `--ozone-platform-hint=` the Exec holds
+  (newer Electron ignores the environment hint and an explicit flag beats it). Automatic, and an
+  On that fell back for lack of Xwayland, leave the command as it is. So Chromium with Off opens
+  natively and with On through X11, while Automatic never sends it through X11.
+- The built-in list (by executable name, basename, case-insensitive, after any `env` wrapper, absolute or not, and its options): electron, code, code-oss,
   codium, vscodium, discord, obsidian, signal-desktop, element-desktop, slack. Chromium is left
   off: since the smithay patch it opens natively, and whether it belongs on the list is a speed
   question the developer has not decided.
