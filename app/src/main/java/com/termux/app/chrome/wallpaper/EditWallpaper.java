@@ -9,6 +9,7 @@ import android.os.Looper;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
 import com.termux.app.journal.EditJournal;
 import com.termux.app.things.Thing;
@@ -140,7 +141,9 @@ public final class EditWallpaper implements ThingProvider {
     public void show(@NonNull File picture, int flags, @Nullable String recordLock,
                      @Nullable WallpaperSlots.Callback cb) {
         WORKER.execute(() -> {
-            String error = mEngine.show(picture, null);
+            // The picked picture is the photo Depth effects is made from once it is set: the
+            // engine keeps it as the current photo's original on Done (PhotoOriginals).
+            String error = mEngine.show(picture, picture);
             if (error == null) {
                 mFlags = flags;
                 mRecordLock = recordLock;
@@ -153,6 +156,38 @@ public final class EditWallpaper implements ThingProvider {
                 if (cb != null) cb.onDone(error == null, error);
             });
         });
+    }
+
+    /** The Wallpaper card's Depth effects row, made by Depth effects; null until it registers. */
+    @Nullable private android.view.View mDepthRow;
+
+    /** Depth effects hands the Wallpaper card its switch row (null takes it back). */
+    @MainThread
+    public void setDepthRow(@Nullable android.view.View row) {
+        mDepthRow = row;
+    }
+
+    /** The Depth effects row the Wallpaper card shows under its photo controls; null when none. */
+    @MainThread
+    @Nullable
+    public android.view.View depthRow() {
+        return mDepthRow;
+    }
+
+    /**
+     * The photo Depth effects is made from: the one tried on the live screen, else the current
+     * managed photo's kept original; null when the wallpaper is no photo of ours. Blocking.
+     */
+    @WorkerThread
+    @Nullable
+    public File depthPhoto() {
+        File tried = mEngine.candidate();
+        return tried != null && tried.isFile() ? tried : PhotoOriginals.of(mApp).current();
+    }
+
+    /** Runs {@code work} on the wallpaper's worker, after anything already queued (Done's commit). */
+    public void queue(@NonNull Runnable work) {
+        WORKER.execute(work);
     }
 
     /** Records a step that is not a photo (a video, a shader): its way back is the caller's. */
