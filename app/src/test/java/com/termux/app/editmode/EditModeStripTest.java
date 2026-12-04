@@ -758,6 +758,21 @@ public class EditModeStripTest {
         assertFalse(controller.isOpen());
     }
 
+    /** The list put down without a choice brings the selection's card back up. */
+    @Test public void dismissListRestoresSelectedCard() {
+        controller.open(Card.HOME);
+        idle();
+        assertEquals(Card.HOME, controller.openCard());
+        tapPath(label(com.termux.R.string.edit_mode_card_home));
+        assertNotNull("the list is up", controller.listRows());
+        assertNull("the list stands in the card's place", controller.openCard());
+        assertTrue(controller.onBack());
+        idle();
+        assertNull("the list goes", controller.listRows());
+        assertEquals("the card is back", Card.HOME, controller.openCard());
+        assertEquals(com.termux.app.things.ThingIds.HOME, controller.selectedThing());
+    }
+
     /** A provider's thing takes a press, is selected, raises its card and ends the bar's path. */
     @Test public void aProvidersThingTakesThePressAndRaisesItsCard() {
         List<String> said = new java.util.ArrayList<>();

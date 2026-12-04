@@ -730,8 +730,7 @@ public final class EditModeController {
     public boolean closeCard() {
         if (!isOpen()) return false;
         if (mListShown) {
-            hideList();
-            place();
+            dismissList();
             return true;
         }
         if (mSelection.isEmpty() && mOpenCard == null && mThingCardOpen == null) return false;
@@ -2347,8 +2346,7 @@ public final class EditModeController {
     private void emptyTap() {
         if (!isOpen()) return;
         if (mListShown) {
-            hideList();
-            place();
+            dismissList();
         } else if (!mSelection.isEmpty()) {
             selectThing(null, false, false);
         } else {
@@ -2514,6 +2512,13 @@ public final class EditModeController {
         mListShown = true;
         fillList();
         setVisible(mList, true);
+        place();
+    }
+
+    /** The list goes without a choice (Back, a tap beside it): the selection's card comes back up. */
+    private void dismissList() {
+        hideList();
+        showCardFor(mSelection.primary(), false);
         place();
     }
 
