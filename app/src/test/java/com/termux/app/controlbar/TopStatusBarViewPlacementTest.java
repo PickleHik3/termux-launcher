@@ -12,6 +12,7 @@ import android.app.Application;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.view.MotionEvent;
 import android.view.View;
 import android.os.Build;
 import android.view.ViewGroup;
@@ -104,6 +105,61 @@ public class TopStatusBarViewPlacementTest {
         bar.setReadingGlyphs(glyphs);
         bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
         assertTrue("the values stand beside the glyphs", bar.valuesShown());
+    }
+
+    /** A long media title is cut to the pill: the pill holds the icon, the gap and the drawn title. */
+    @Test public void longMediaTitleStaysInsideReadingPill() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockItem readings = DockItem.block(DockBlock.READINGS, cells - 3, 3);
+        bar.setItems(java.util.Collections.singletonList(readings), cells);
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        bar.setReading(true, new ReadingValue(ReadingKind.MEDIA,
+            "A very long song title that goes on and on, by an artist with a long name too", ""));
+        float density = activity.getResources().getDisplayMetrics().density;
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, 0f, cells).span(readings);
+        android.graphics.RectF pill = bar.readingBounds();
+        assertFalse(pill.isEmpty());
+        assertTrue("pill inside its cell", pill.left >= span.from - 0.5f && pill.right <= span.to + 0.5f);
+        float drawn = 2f * ReadingPill.END_PAD_DP * density + ControlBarView.READING_ICON_DP * density
+            + 3f * density + bar.readingTitleWidthPx();
+        assertTrue("the title is cut", bar.readingTitleWidthPx() > 0f);
+        assertTrue("icon and title " + drawn + " inside the pill " + pill.width(), drawn <= pill.width() + 0.5f);
+    }
+
+    /** Many pages in a narrow Marks block: the strip ends with its span, so the next block's taps are its own. */
+    @Test public void narrowMarksDoNotStealAdjacentTaps() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        final int[] pages = {0};
+        TopStatusBarView bar = new TopStatusBarView(activity, new TopStatusBarView.Listener() {
+            @Override public void onTopPage(int index) { pages[0]++; }
+
+            @Override public void onTopPlace() {}
+
+            @Override public void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph) {}
+        });
+        int height = Math.round(StatusPlacement.TOP_BAR_DP * activity.getResources().getDisplayMetrics().density);
+        bar.measure(View.MeasureSpec.makeMeasureSpec(BAR_W, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        bar.layout(0, 0, BAR_W, height);
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockItem marks = DockItem.block(DockBlock.MARKS, 0, 1);
+        DockItem readings = DockItem.block(DockBlock.READINGS, 4, 6);
+        bar.setItems(java.util.Arrays.asList(marks, readings), cells);
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(40, 0)));
+        bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
+        android.graphics.RectF pill = bar.readingBounds();
+        assertFalse(pill.isEmpty());
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, 0f, cells).span(marks);
+        float x = Math.max(pill.left + 1f, span.to + 1f);
+        long t = android.os.SystemClock.uptimeMillis();
+        float y = bar.getHeight() / 2f;
+        bar.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        bar.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        assertEquals("no page was picked", 0, pages[0]);
     }
 
     /**

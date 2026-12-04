@@ -104,10 +104,12 @@ final class TopStatusBarView extends View {
     private boolean mDownOn;
     private final float mSlop;
 
+    /** The icon reading's text as fitted to its pill by {@link #placeReading}, drawn as it is. */
+    @NonNull private String mReadingTitle = "";
+
     @NonNull private final ReadingDrawer.Text mText = new ReadingDrawer.Text() {
         @NonNull @Override public String shown() {
-            ReadingValue value = mValue;
-            return value == null ? "" : value.full();
+            return mReadingTitle;
         }
 
         @Override public float scale(@NonNull String text) {
@@ -449,6 +451,7 @@ final class TopStatusBarView extends View {
         float room = Math.max(0f, to - from);
         float pill = 0f;
         mFit.reset();
+        mReadingTitle = "";
         mReadingDrawer.setFit(true, true, true);
         mReadingContentPx = 0f;
         if (mReadingShown && mValue != null) {
@@ -483,8 +486,12 @@ final class TopStatusBarView extends View {
                     glyphs.setValues(mValuesShown);
                 }
             } else {
-                String text = mValue.full();
-                pill = ReadingPill.rowLengthPx(design, dp(ControlBarView.READING_ICON_DP), dp(3f),
+                // A title longer than the room is cut with an ellipsis, so the pill holds all it draws.
+                float icon = dp(ControlBarView.READING_ICON_DP);
+                float gap = dp(3f);
+                String text = fitReadingText(mValue.full(), room - 2f * pad - icon - gap);
+                mReadingTitle = text;
+                pill = ReadingPill.rowLengthPx(design, icon, gap,
                     text.isEmpty() ? 0f : readingTextWidth(text), pad);
                 mReadingContentPx = pill;
             }
@@ -512,9 +519,31 @@ final class TopStatusBarView extends View {
         return new RectF(mReading);
     }
 
+    /** The width of the icon reading's title as drawn, px, for tests. */
+    float readingTitleWidthPx() {
+        return mReadingTitle.isEmpty() ? 0f : readingTextWidth(mReadingTitle);
+    }
+
     /** The width the drawn readings take with their pads, px, for tests. */
     float readingContentPx() {
         return mReadingContentPx;
+    }
+
+    /** {@code text} cut with an ellipsis to {@code roomPx} at the reading's size and face; empty when no room. */
+    @NonNull
+    private String fitReadingText(@NonNull String text, float roomPx) {
+        if (text.isEmpty() || roomPx <= 0f) return "";
+        if (readingTextWidth(text) <= roomPx) return text;
+        Paint paint = mKit.text;
+        float size = paint.getTextSize();
+        Typeface face = paint.getTypeface();
+        paint.setTypeface(mKit.readingFace);
+        paint.setTextSize(mKit.sp(BarType.READING_SP));
+        String fitted = android.text.TextUtils.ellipsize(text, new android.text.TextPaint(paint), roomPx,
+            android.text.TextUtils.TruncateAt.END).toString();
+        paint.setTypeface(face);
+        paint.setTextSize(size);
+        return fitted;
     }
 
     /** {@code text}'s width at the reading's size and face. */
