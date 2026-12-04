@@ -210,15 +210,11 @@ public class ShaderSafetyTest {
     }
 
     @Test
-    public void pendingClearFiresOnceAndRearmsFromTheNextDrawnFrame() {
+    public void pendingClearFiresOnceThreeSecondsAfterTheFirstDrawnFrame() {
         ShaderSafety.PendingClear c = new ShaderSafety.PendingClear();
         assertFalse(c.onDrawn(1_000L));
+        assertFalse(c.onDrawn(3_999L));
         assertTrue(c.onDrawn(4_000L));
         assertFalse(c.onDrawn(9_000L));
-        c.rearm();
-        assertFalse(c.onDrawn(10_000L));
-        assertFalse(c.onDrawn(12_999L));
-        assertTrue(c.onDrawn(13_000L));
-        assertFalse(c.onDrawn(20_000L));
     }
 }

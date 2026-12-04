@@ -137,15 +137,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @Nullable private SharedPreferences mStore;
     private final SharedPreferences.OnSharedPreferenceChangeListener mChoiceListener =
         (prefs, key) -> {
-            if (ShaderStore.KEY_MOTION_APPLIED_AT.equals(key)) mRearmPending = true;
             if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
                 || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key) || KEY_VIDEO_RATE.equals(key)
                 || VideoVariants.KEY_VARIANT_REV.equals(key)) {
                 refresh();
             }
         };
-    /** A choice was applied: a kept layer re-arms the marker's clear at the next poll. */
-    private boolean mRearmPending;
     private boolean mPowerWatched;
     private boolean mPowerHold;
     private final BroadcastReceiver mPowerReceiver = new BroadcastReceiver() {
@@ -232,12 +229,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
         LiveWallpaperApplier.putBackRememberedPhoto(mActivity, null);
     }
 
-    /** Once per process: a marker means the last apply never drew 3 s, so go back to photo. */
+    /**
+     * Once per process: a marker means the last apply never drew 3 s, so go back to photo. A marker
+     * naming a proven key is left from a stop between a proof's two writes, and only goes.
+     */
     private void checkPending() {
         if (sPendingChecked) return;
         sPendingChecked = true;
         if (!ShaderStore.hasPending(mActivity)) return;
-        if (!mMotion.moves()) {
+        if (!mMotion.moves() || ShaderStore.pendingIsStale(mActivity)) {
             ShaderStore.clearPending(mActivity);
             return;
         }
@@ -389,10 +389,6 @@ public final class SceneController implements LatencyProbe.CommitListener {
         }
         SceneLayerView layer = mLayer;
         if (layer == null || spec == null) return;
-        if (mRearmPending) {
-            mRearmPending = false;
-            if (ShaderStore.hasPending(mActivity)) layer.rearmPendingClear();
-        }
         String rateProp = RATE.get(now);
         int choiceRate = mSource == null ? SceneFramePolicy.DEFAULT_RATE_HZ : mSource.rateHz();
         int sceneRate = rateProp == null || rateProp.isEmpty()
@@ -532,6 +528,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         ViewGroup host = hostFor(mContainer, mBackdrop);
         int index = insertIndex(host, mBackdrop);
         mLayer = layer;
+        // A debug file is not the stored choice: it proves nothing.
+        if (!spec.debugFile) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
         watchPower();
         layer.setPowerHold(mPowerHold);
         pushLook(layer);

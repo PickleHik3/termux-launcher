@@ -214,15 +214,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
     private volatile int mWallPanGen;
-    /** Bumped by {@link #rearmPendingClear}; the render thread restarts the marker's 3 s on seeing it. */
-    private volatile int mRearmGen;
+    /** The {@link ShaderStore#proofKey} of what this layer was built from; null proves nothing (debug routes). */
+    @Nullable private volatile String mProofKey;
 
     /**
-     * The choice was applied again while this layer runs, which wrote the pending marker anew:
-     * the next drawn frame counts as the first, and the marker clears 3 s after it. Main thread.
+     * The content this layer plays, as {@link ShaderStore#proofKey} names it: after 3 s of drawing
+     * it is proven and its pending marker goes. Main thread, right after construction.
      */
-    public void rearmPendingClear() {
-        mRearmGen++;
+    public void setProofKey(@Nullable String key) {
+        mProofKey = key;
     }
 
     /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
@@ -554,7 +554,6 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private final Runnable mWatch = this::watchSource;
         private boolean mWatching;
         private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
-        private int mSeenRearmGen;
         private boolean mGaveUp;
 
         Loop() {
@@ -769,11 +768,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */
         private void afterDrawn(long nowMs, long wallNs, long period, @NonNull ShaderSafety.Quality q) {
-            if (mRearmGen != mSeenRearmGen) {
-                mSeenRearmGen = mRearmGen;
-                mPendingClear.rearm();
+            if (mPendingClear.onDrawn(nowMs)) {
+                String key = mProofKey;
+                if (key != null) ShaderStore.proved(mAppContext, key);
             }
-            if (mPendingClear.onDrawn(nowMs)) ShaderStore.clearPending(mAppContext);
             if (mSpec.video != null) return;   // a video's cost is the decoder's, not the shader's
             // debug.tl.shader_guard=off: no step-down or hold (a CPU-rendered emulator is always heavy).
             if (!SceneFramePolicy.shaderGuard(SHADER_GUARD.get(nowMs))) {

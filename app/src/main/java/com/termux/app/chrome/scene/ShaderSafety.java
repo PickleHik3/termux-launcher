@@ -97,9 +97,8 @@ public final class ShaderSafety {
     }
 
     /**
-     * The pending marker's clear for one layer: it fires once, {@link #PENDING_CLEAR_MS} after the
-     * first drawn frame, and {@link #rearm} makes the next drawn frame count as the first again
-     * (a choice applied again while its layer runs writes the marker anew). Render thread only.
+     * One layer's proof ({@link ShaderStore#proved}): it fires once, {@link #PENDING_CLEAR_MS}
+     * after the first drawn frame. Render thread only.
      */
     public static final class PendingClear {
         private long mFirstDrawMs = Long.MIN_VALUE;
@@ -111,11 +110,6 @@ public final class ShaderSafety {
             if (mCleared || !pendingMayClear(mFirstDrawMs, nowMs)) return false;
             mCleared = true;
             return true;
-        }
-
-        public void rearm() {
-            mFirstDrawMs = Long.MIN_VALUE;
-            mCleared = false;
         }
     }
 }
