@@ -2714,7 +2714,7 @@ public final class ControlBarView extends View {
      * top ({@link #contentTopPx}): on Home those stand in both rows' box, a row above the room.
      */
     float paletteRowTopPx() {
-        if (mMorph == null || mRoomPx <= 0) return contentTopPx() - paletteClearPx();
+        if (mMorph == null) return contentTopPx() - paletteClearPx();
         return ControlBarMorph.paletteRowTopPx(getHeight(), mRoomPx, paletteClearPx());
     }
 

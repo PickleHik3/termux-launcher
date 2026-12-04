@@ -634,6 +634,28 @@ public class ControlBarViewTest {
             view.contentTopPx() < view.paletteRowTopPx() - 1f);
     }
 
+    /**
+     * An empty Dock layout while typing leaves the open palette's morph no room: the row the palette
+     * stands on is still the morph's, so its top stays the outline's, not the cells' top above it.
+     */
+    @Test public void paletteTopMatchesOutlineWithEmptyTypingDock() {
+        com.termux.app.controlbar.dock.DockLayout shipped =
+            com.termux.app.controlbar.dock.DockLayoutDefaults.terminal();
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setButtonRows(DockButtonRows.of(shipped.withRows(
+            java.util.Collections.<com.termux.app.controlbar.dock.DockRow>emptyList()), shipped));
+        view.setPaletteHeightPx(200f);
+        view.setTyping(true);
+        int bounds = view.morphBoundsPx();
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(bounds, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, bounds);
+
+        assertTrue("the palette is drawn", view.paletteDrawnPx() > 0f);
+        assertEquals("its top is the outline's", 0f,
+            view.paletteRowTopPx() - view.paletteDrawnPx(), 0.5f);
+    }
+
     private ControlBarRows foldedRows(long... ids) {
         List<ControlBarFront.Window> windows = new ArrayList<>();
         List<ControlBarFront.FoldTab> tabs = new ArrayList<>();
