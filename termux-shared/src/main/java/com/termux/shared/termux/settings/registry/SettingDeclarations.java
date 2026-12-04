@@ -845,6 +845,19 @@ public final class SettingDeclarations {
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
             "fold the other windows when typing").notOffered();
 
+    /** Where the Workspaces stand against Home: under Home's pages, or on one strip beside them. */
+    @NonNull
+    public static final SettingDeclaration WORKSPACES_PLACE = SettingDeclaration.choice(
+        "workspaces.place", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_WORKSPACES_PLACE,
+        Arrays.asList(TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW, TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE),
+        Arrays.asList(TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW, TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE),
+        TERMUX_APP.DEFAULT_VALUE_TERL_WORKSPACES_PLACE, false, SettingRefresh.LISTENER)
+        .described("Workspaces",
+            "Whether Workspaces stand below Home's pages, or beside them on one sideways row.")
+        .saidAs("put the workspaces next to home", "swipe sideways between workspaces",
+            "workspaces should be below home");
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -861,6 +874,7 @@ public final class SettingDeclarations {
             HOME_AZ_EDGE, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WORKSPACES_PLACE,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));

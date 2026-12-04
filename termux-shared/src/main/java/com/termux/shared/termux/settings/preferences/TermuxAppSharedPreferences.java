@@ -854,6 +854,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP);
     }
 
+    /**
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WORKSPACES_PLACE}: the stored word,
+     * {@code below} for anything unknown.
+     */
+    @NonNull
+    public String getTerlWorkspacesPlace() {
+        String stored = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE, null, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE.equals(stored)
+            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE
+            : TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_EXTRA_KEYS}. */
     public boolean isTerlExtraKeysRowShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,

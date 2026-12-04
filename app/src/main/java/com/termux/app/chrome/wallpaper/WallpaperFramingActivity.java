@@ -177,6 +177,13 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
     }
 
+    /** Whether the Workspaces stand below Home, so the picture is framed with reach below it. */
+    private boolean reachBelow() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(this, false);
+        return prefs == null || !com.termux.app.tiling.StackAxis.read(prefs.getTerlWorkspacesPlace()).sideways();
+    }
+
     /** Opens the step; the result is an Activity result code ({@link #RESULT_FAILED} included). */
     public static final class Contract extends ActivityResultContract<Request, Integer> {
         @NonNull @Override
@@ -261,6 +268,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
         mFacts = facts;
         mPicture = picture;
+        mFraming.setReachBelow(reachBelow());
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), request.screenWidth,
             request.screenHeight, request.reachLeft, request.reachRight, request.openOnCover);
         Bundle restore = mRestore;

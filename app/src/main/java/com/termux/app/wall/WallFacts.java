@@ -37,6 +37,12 @@ public interface WallFacts {
     default boolean homePagesOnly() { return false; }
 
     /**
+     * A swipe past the wall's last page ({@code steps} +1: to the right) wants to go on: true when
+     * the host takes it (Terl's Workspaces beside Home go on to Workspace 1); the wall springs back.
+     */
+    default boolean passPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) { return false; }
+
+    /**
      * Under Terl ({@link #homePagesOnly}), whether the AI page is on: the wall then lays out its
      * Assistant page left of Home 1 too (ADR 0043).
      */

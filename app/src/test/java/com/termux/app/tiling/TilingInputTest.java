@@ -363,4 +363,24 @@ public class TilingInputTest {
             TilingInput.edgeZoneAt(31f + 304f, 81f + 10f, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f,
                 null, 0).kind);
     }
+
+    @Test
+    public void besideTerminalGestureEntersWorkspace() {
+        // The Terminal gesture on Home is the next place, not down; Below keeps down.
+        assertTrue(TilingInput.homeGestureGoesDown(false, false, true));
+        assertEquals(TilingInput.Command.PLACE_NEXT,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, false, StackAxis.BESIDE));
+        assertEquals(TilingInput.Command.DOWN,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, false, StackAxis.BELOW));
+    }
+
+    @Test
+    public void besideSessionToolsMapToPlaces() {
+        assertEquals(TilingInput.Command.PLACE_PREVIOUS,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, true, StackAxis.BESIDE));
+        assertEquals("Home has no place before it", TilingInput.Command.NONE,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, false, StackAxis.BESIDE));
+        assertEquals(TilingInput.Command.UP,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, true, StackAxis.BELOW));
+    }
 }

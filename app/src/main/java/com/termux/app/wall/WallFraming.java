@@ -39,6 +39,11 @@ public final class WallFraming {
     private float mStandardRight;
     /** Whether the drag and the least zoom keep the standard vertical reach in the photo. */
     private boolean mHoldsVertical = true;
+    /**
+     * Whether any reach below the home view is given at all: not while Terl's Workspaces stand
+     * beside Home, when the picture drifts sideways and keeps its reach to the right instead.
+     */
+    private boolean mReachBelow = true;
     private float mHomeLeft;
     private float mHomeTop;
     private float mUnit = 1f;
@@ -62,7 +67,7 @@ public final class WallFraming {
         mStandardRight = Math.max(0f, standardRightScreens);
         mHoldsVertical = true;
         WallCanvas.defaultFraming(mPhotoWidth, mPhotoHeight, mScreenWidth, mScreenHeight,
-            mStandardLeft, mStandardRight, null, mCanvas, mHome);
+            mStandardLeft, mStandardRight, standardBelow(), null, mCanvas, mHome);
         float unit = (float) (mHome[WallCanvas.BOTTOM] - mHome[WallCanvas.TOP]) / mScreenHeight;
         setClamped(mHome[WallCanvas.LEFT], mHome[WallCanvas.TOP], unit);
         mReachHeld = false;
@@ -105,6 +110,7 @@ public final class WallFraming {
     public WallFraming snapshot(int screenWidth, int screenHeight, float standardLeftScreens,
                                 float standardRightScreens, boolean openOnCover) {
         WallFraming copy = new WallFraming();
+        copy.mReachBelow = mReachBelow;
         copy.reset(mPhotoWidth, mPhotoHeight, screenWidth, screenHeight, standardLeftScreens,
             standardRightScreens, openOnCover);
         copy.set(mHomeLeft, mHomeTop, mUnit);
@@ -171,9 +177,22 @@ public final class WallFraming {
             mPhotoHeight / (mScreenHeight * (1f + heldVertical())));
     }
 
+    /**
+     * Whether the framing gives reach below the home view: yes by default, no when the Workspaces
+     * stand beside Home ({@code StackAxis#wallpaperDriftsDown}). Set before {@link #reset}.
+     */
+    public void setReachBelow(boolean reachBelow) {
+        mReachBelow = reachBelow;
+    }
+
     /** The reach below the drag and zoom keep in the photo, in screens. */
     private float heldVertical() {
-        return mHoldsVertical ? WallCanvas.STANDARD_REACH_BELOW : 0f;
+        return mHoldsVertical && mReachBelow ? WallCanvas.STANDARD_REACH_BELOW : 0f;
+    }
+
+    /** The reach below the overlay shows and the default framing makes, in screens. */
+    private float standardBelow() {
+        return mReachBelow ? WallCanvas.STANDARD_REACH_BELOW : 0f;
     }
 
     /** The most zoom: {@link #MAX_ZOOM} times the least. */
@@ -234,7 +253,7 @@ public final class WallFraming {
         } else {
             if (side == WallCanvas.TOP) return 0;
             room = (mPhotoHeight - mHomeTop) / mUnit - mScreenHeight;
-            int standardPx = Math.round(WallCanvas.STANDARD_REACH_BELOW * mScreenHeight);
+            int standardPx = Math.round(standardBelow() * mScreenHeight);
             return Math.max(0, Math.min(standardPx, Math.round(room)));
         }
         int standardPx = Math.round(standard * mScreenWidth);
@@ -265,7 +284,7 @@ public final class WallFraming {
         float h = Math.max(1, viewHeight - 2 * (preview ? 0 : insetPx));
         float left = preview ? 0f : mStandardLeft;
         float right = preview ? 0f : mStandardRight;
-        float vertical = preview ? 0f : WallCanvas.STANDARD_REACH_BELOW;
+        float vertical = preview ? 0f : standardBelow();
         float span = (left + 1f + right) * mScreenWidth;
         float scale = Math.min(w / span, h / ((1f + vertical) * mScreenHeight));
         float spanLeft = (viewWidth - span * scale) / 2f;

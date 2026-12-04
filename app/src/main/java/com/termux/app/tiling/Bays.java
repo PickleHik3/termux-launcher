@@ -1128,6 +1128,17 @@ public final class Bays {
      * bay; on a first visit, the top one entering from the side and the bottom left one going down.
      */
     public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics) {
+        return neighbour(state, id, direction, metrics, StackAxis.BELOW);
+    }
+
+    /**
+     * {@link #neighbour(State, long, int, Metrics)} for the stack's {@code axis}
+     * ({@link StackAxis#stepOf}): past a window edge along the axis it is {@link #EDGE} (the next
+     * or previous Workspace), including sideways past the first or last bay under
+     * {@link StackAxis#BESIDE}; across the axis nothing lies there, so {@link #NONE}.
+     */
+    public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
+                                 @NonNull StackAxis axis) {
         int b = state.bayOf(id);
         if (b < 0) return NONE;
         Map<Long, Placed> home = homeOf(state, metrics);
@@ -1138,9 +1149,9 @@ public final class Bays {
             if (adjacent(from, p, direction, metrics.gap)) candidates.add(p);
         }
         if (!candidates.isEmpty()) return pick(state.bays.get(b), candidates, direction == DOWN);
-        if (direction == UP || direction == DOWN) return EDGE;
+        if (direction == UP || direction == DOWN) return axis.stepOf(direction) != 0 ? EDGE : NONE;
         int next = direction == RIGHT ? b + 1 : b - 1;
-        if (next < 0 || next >= state.bays.size()) return NONE;
+        if (next < 0 || next >= state.bays.size()) return axis.stepOf(direction) != 0 ? EDGE : NONE;
         Box box = null;
         List<Placed> side = new ArrayList<>();
         for (Placed p : home.values()) if (p.bay == next) side.add(p);
@@ -1162,10 +1173,21 @@ public final class Bays {
      * does ({@link #focus}, the shown bays following it). Allocation-free.
      */
     public static long bayStep(@NonNull State state, long id, int step) {
+        return bayStep(state, id, step, StackAxis.BELOW);
+    }
+
+    /**
+     * {@link #bayStep(State, long, int)} for the stack's {@code axis}: past the first or last bay
+     * the swipe goes on to the previous or next Workspace under {@link StackAxis#BESIDE}, which
+     * is {@link #EDGE}; under {@link StackAxis#BELOW} it is {@link #NONE}.
+     */
+    public static long bayStep(@NonNull State state, long id, int step, @NonNull StackAxis axis) {
         int b = state.bayOf(id);
         if (b < 0 || step == 0) return NONE;
         int next = b + (step < 0 ? -1 : 1);
-        if (next < 0 || next >= state.bays.size()) return NONE;
+        if (next < 0 || next >= state.bays.size()) {
+            return axis.stepOf(step < 0 ? LEFT : RIGHT) != 0 ? EDGE : NONE;
+        }
         Bay bay = state.bays.get(next);
         // A bay caught empty mid-change steps nowhere rather than failing under the finger.
         return windowOf(bay);

@@ -35,7 +35,10 @@ public final class TilingInput {
         SPLIT_OTHER, CONSUME_LEFT, CONSUME_RIGHT, WIDTH_NEXT, WIDTH_PREVIOUS, NARROWER, WIDER, SHORTER, TALLER,
         WORKSPACE_UP, WORKSPACE_DOWN, POP_OUT, FULL_WIDTH, CENTRE, FOCUS_FIRST, FOCUS_LAST,
         // ADR 0050: the Workspace in front's Auto tile on or off.
-        AUTO_TILE }
+        AUTO_TILE,
+        // Explicit place navigation, apart from directional focus: the next and previous Workspace
+        // (Home before the first), along whichever axis the stack moves ({@link StackAxis}).
+        PLACE_PREVIOUS, PLACE_NEXT }
 
     private TilingInput() {}
 
@@ -45,6 +48,16 @@ public final class TilingInput {
      */
     @NonNull
     public static Command forTool(@Nullable String tool, boolean workspaceInFront) {
+        return forTool(tool, workspaceInFront, StackAxis.BELOW);
+    }
+
+    /**
+     * {@link #forTool(String, boolean)} for a stack on {@code axis}: Next and Previous session are
+     * the next and previous place ({@link Command#PLACE_NEXT}, {@link Command#PLACE_PREVIOUS}) when
+     * the stack is {@link StackAxis#BESIDE}, rather than down and up, which have nothing to do there.
+     */
+    @NonNull
+    public static Command forTool(@Nullable String tool, boolean workspaceInFront, @NonNull StackAxis axis) {
         if (tool == null) return Command.NONE;
         switch (tool) {
             case LauncherToolRegistry.TOOL_WINDOW_NEW:
@@ -58,9 +71,10 @@ public final class TilingInput {
             case LauncherToolRegistry.TOOL_WINDOW_SPLIT:
                 return Command.SPLIT;
             case LauncherToolRegistry.TOOL_SESSION_NEXT:
-                return Command.DOWN;
+                return axis.sideways() ? Command.PLACE_NEXT : Command.DOWN;
             case LauncherToolRegistry.TOOL_SESSION_PREVIOUS:
-                return workspaceInFront ? Command.UP : Command.NONE;
+                if (!workspaceInFront) return Command.NONE;
+                return axis.sideways() ? Command.PLACE_PREVIOUS : Command.UP;
             case LauncherToolRegistry.TOOL_WINDOW_NEXT:
                 return workspaceInFront ? Command.RIGHT : Command.NONE;
             case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:

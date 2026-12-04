@@ -154,6 +154,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Whether the places stand side by side (Workspaces beside Home). */
+        default boolean placesSideways() {
+            return false;
+        }
+
         /** Goes to the place {@code step} from the one in front; false when there is none. */
         default boolean stepPlace(int step) {
             return false;
@@ -327,6 +332,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
             @Override public boolean canStepPlace(int step) { return desktop.canStepPlace(step); }
+            @Override public boolean placesSideways() { return desktop.stackAxis().sideways(); }
             @Override public boolean stepPlace(int step) { return desktop.stepPlaceAsked(step); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop);
@@ -2913,6 +2919,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean canStepPlace(int step) {
         return mDesktop.canStepPlace(step);
+    }
+
+    @Override
+    public boolean placesSideways() {
+        return mDesktop.placesSideways();
     }
 
     @Nullable

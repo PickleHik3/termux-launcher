@@ -5764,4 +5764,122 @@ public class TilingDesktopTest {
         idle();
         return desktop;
     }
+
+    /** Two Workspaces with one window each, the view on Workspace 1 and the stack Beside. */
+    private TilingDesktop besideWithTwoWorkspaces() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool("window.send.2"));
+        idle();
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(1, desktop.stack().workspace(1).windows().size());
+        assertEquals(1, desktop.stack().workspace(2).windows().size());
+        return desktop;
+    }
+
+    @Test public void besideSessionToolsStepPlaces() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_NEXT));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        idle();
+        assertFalse("Home is the place before Workspace 1", desktop.isWorkspaceInFront());
+        // From Home, Next goes on to Workspace 1 (the Terminal gesture's command).
+        desktop.run(TilingInput.Command.PLACE_NEXT);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
+    @Test public void besideEdgeStepFromLastFloat() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        idle();
+        assertTrue("a place is there to step to", desktop.canStepPlace(1));
+        desktop.run(TilingInput.Command.RIGHT);
+        idle();
+        assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
+            desktop.stack().current());
+    }
+
+    @Test public void besideMoveWindowKeysMoveAcrossTheStripsEndOnly() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        // A new full-screen bay to the right: the focused window is the strip's last (Workspace 1
+        // keeps another, so it does not close up and renumber).
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        assertEquals(2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_DOWN);
+        idle();
+        assertEquals("up and down stay within the Workspace", 2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_RIGHT);
+        idle();
+        assertEquals("past the strip's end the window goes to the next Workspace", 2,
+            desktop.stack().workspace(2).windows().size());
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void besideNavigationSettleFromWorkspaceOneLandsOnLastHomePage() {
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22, 33));
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        // The activity's commit moves the wall to the page the front names.
+        desktop.setCommitListener(front -> { if (front.isHome()) host.homePage = front.homePage(); });
+        com.termux.app.tiling.navigation.NavigationSettle.Target home =
+            com.termux.app.tiling.navigation.NavigationSettle.nearest(Arrays.asList(
+                new com.termux.app.tiling.navigation.NavigationSettle.Candidate(0,
+                    com.termux.app.tiling.navigation.NavigationSettle.NO_WINDOW, 0f, 0f, 1000f, 2000f)),
+                500f, 1000f);
+        desktop.onNavigationSettle(home);
+        idle();
+        assertEquals("the page bordering the strip", Place.home(2), desktop.stack().current());
+        // Below keeps the remembered page.
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BELOW);
+        desktop.goTo(Place.home(0));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.onNavigationSettle(home);
+        idle();
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    @Test public void axisChangeDuringPanKeepsCommittedPlace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool("window.send.2"));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        float[][] steps = {{500f, 1000f}, {500f, 900f}, {500f, 300f}};
+        int[] actions = {android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
+            android.view.MotionEvent.ACTION_MOVE};
+        for (int i = 0; i < steps.length; i++) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(now, now + 16L * i, actions[i],
+                steps[i][0], steps[i][1], 0);
+            root.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        float shown = view(desktop).position();
+        assertTrue("the pan is between places: " + shown, shown > 1.2f && shown < 1.9f);
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        int level = Math.round(view(desktop).position());
+        assertEquals("the view rests on a place", level, view(desktop).position(), 0f);
+        assertEquals("the stack selection is the place the view shows", Place.workspace(level),
+            desktop.stack().current());
+    }
 }

@@ -107,6 +107,15 @@ public final class SwitcherGesture {
         return true;
     }
 
+    /**
+     * The joystick's step along the sideways axis when the places lie on it (Workspaces beside
+     * Home): the next window in the place, and past its end the next place ({@code delta} -1 or 1).
+     * True when the pick changed.
+     */
+    public boolean stepAlong(int delta) {
+        return stepWindow(delta) || stepPlace(delta);
+    }
+
     /** The picked place's index, top to bottom. */
     public int place() {
         return mPlace;

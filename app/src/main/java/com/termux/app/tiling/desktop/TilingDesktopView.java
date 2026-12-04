@@ -41,6 +41,7 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.RowSwipePolicy;
@@ -317,6 +318,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private WindowLook.Source mLook = WindowLook.DEFAULT;
     private boolean mHasHome;
     private float mPosition;
+    /** The axis the stack moves along: every placement, pan and throw reads it and nothing else. */
+    @NonNull private StackAxis mAxis = StackAxis.BELOW;
+    /** How near a whole level the position stands for the stack to count as at rest on it. */
+    private static final float REST_EPSILON = 0.001f;
     @Nullable private ValueAnimator mMotion;
     /** The frame whose claimed row swipe is held: a second finger anywhere cancels it. */
     @Nullable private WindowFrame mHeldSwipe;
@@ -792,19 +797,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         mMoveLevel = level;
         ValueAnimator motion;
-        int height = getHeight();
+        // One place is a screen's height under Below, its width Beside.
+        int extent = mAxis.extentPx(getWidth(), getHeight());
         if (!Float.isNaN(mSettlePlaceVelocity)) {
             // A navigation pan let go: the stack carries on at the finger's speed into its place on
             // the wall's page spring (critically damped, so it lands without a wobble).
-            final SettleSpring spring = SettleSpring.page((mPosition - level) * height,
-                mSettlePlaceVelocity * height, 1f);
+            final SettleSpring spring = SettleSpring.page((mPosition - level) * extent,
+                mSettlePlaceVelocity * extent, 1f);
             mSettlePlaceVelocity = Float.NaN;
             final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
             motion = ValueAnimator.ofFloat(0f, 1f);
             motion.setDuration(duration);
             motion.setInterpolator(null);
             motion.addUpdateListener(a -> setPosition(level
-                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f) / height));
+                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f) / extent));
         } else {
             motion = ValueAnimator.ofFloat(mPosition, level);
             motion.setDuration(StackMotion.MOVE_MS);
@@ -880,6 +886,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     private float mHomeTravel = Float.NaN;
 
+    /**
+     * Places the desktop again on {@code axis}: every page, the pinned layer and Home's column
+     * stand where the stack's position puts them on it, with no restart. At rest the stack stays
+     * where it is, so the view in front is the same place on either axis.
+     */
+    void setStackAxis(@NonNull StackAxis axis) {
+        if (axis == mAxis) return;
+        mAxis = axis;
+        mHomeTravel = Float.NaN;
+        // A pan or a throw in flight was measured on the old axis: it ends where it is drawn.
+        if (mMotion != null) {
+            mMotion.cancel();
+            mMotion = null;
+        }
+        mPanScroll.clear();
+        // A finger still down in a pan measured on the old axis lets go of it: its release is no settle.
+        if (mNav.phase() == NavigationGesture.Phase.PANNING) {
+            mHandler.removeCallbacks(mLongPress);
+            mNav.cancel();
+        }
+        setPosition(Math.round(mPosition));
+        post(mListener::onRoomChanged);
+    }
+
     /** v1's Home rides above Workspace 1: told only when how far it has gone changed. */
     private void placeHome() {
         float travel = TilingLivePolicy.homeTravel(mHasHome, mPosition);
@@ -890,12 +920,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The pinned layer stands still over the Workspaces and slides away with Workspace 1 toward Home. */
     private void placePinned() {
-        float y = mHasHome ? Math.max(0f, TilingLivePolicy.offsetPx(1, mPosition, getHeight())) : 0f;
+        float x = mHasHome ? Math.max(0f, mAxis.offsetXPx(1, mPosition, getWidth())) : 0f;
+        float y = mHasHome ? Math.max(0f, mAxis.offsetYPx(1, mPosition, getHeight())) : 0f;
+        if (mPinnedHost.getTranslationX() != x) mPinnedHost.setTranslationX(x);
         if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
     }
 
     private void placePage(int level, @NonNull Page page) {
-        float y = TilingLivePolicy.offsetPx(level, mPosition, getHeight());
+        float x = mAxis.offsetXPx(level, mPosition, getWidth());
+        float y = mAxis.offsetYPx(level, mPosition, getHeight());
+        if (page.getTranslationX() != x) page.setTranslationX(x);
         if (page.getTranslationY() != y) page.setTranslationY(y);
         int visibility = TilingLivePolicy.onScreen(level, mPosition) ? VISIBLE : INVISIBLE;
         if (page.getVisibility() != visibility) page.setVisibility(visibility);
@@ -2275,15 +2309,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     private boolean panBy(float dx, float dy) {
         boolean moved = false;
-        int height = getHeight();
-        if (dy != 0f && height > 0) {
-            float position = Math.max(mFirstLevel, Math.min(reachLevel(), mPosition + dy / height));
+        int extent = mAxis.extentPx(getWidth(), getHeight());
+        // Beside the stack shares the sideways axis with a Workspace's strip: the strip takes the
+        // drag while it can scroll, and what it cannot take runs on into the next or previous
+        // place. Midway between two places the drag is the stack's alone.
+        float along = mAxis.stackPanPx(dx, dy);
+        if (mAxis.sideways() && dx != 0f) {
+            int at = Math.round(mPosition);
+            Page page = Math.abs(mPosition - at) < REST_EPSILON ? mPages.get(at) : null;
+            ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+            if (page != null && layout != null && !page.mFullScreen) {
+                float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
+                float from = scrollOf(at, page);
+                float scroll = Math.max(0f, Math.min(max, from + dx));
+                if (scroll != from) moved = true;
+                mPanScroll.put(at, scroll);
+                if (page.mStrip.getTranslationX() != -scroll) page.mStrip.setTranslationX(-scroll);
+                along = StackAxis.overflowPx(from, max, dx);
+            }
+        }
+        if (along != 0f && extent > 0) {
+            float position = Math.max(mFirstLevel, Math.min(reachLevel(), mPosition + along / extent));
             if (position != mPosition) {
                 setPosition(position);
                 moved = true;
             }
         }
-        if (dx != 0f) {
+        if (dx != 0f && !mAxis.sideways()) {
             int level = Math.round(mPosition);
             Page page = mPages.get(level);
             ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
@@ -2315,9 +2367,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         List<NavigationSettle.Candidate> candidates = new ArrayList<>();
         int height = getHeight();
         if (mHasHome && mFirstLevel == 0) {
-            float top = TilingLivePolicy.offsetPx(0, mPosition, height);
-            candidates.add(new NavigationSettle.Candidate(0, NavigationSettle.NO_WINDOW, 0f, top, getWidth(),
-                top + height));
+            float left = mAxis.offsetXPx(0, mPosition, getWidth());
+            float top = mAxis.offsetYPx(0, mPosition, height);
+            candidates.add(new NavigationSettle.Candidate(0, NavigationSettle.NO_WINDOW, left, top,
+                left + getWidth(), top + height));
         }
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
             int level = entry.getKey();
@@ -2326,26 +2379,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Rect room = roomOf(page);
             float scroll = scrollOf(level, page);
             float top = page.getTranslationY() + room.top;
+            float left = page.getTranslationX() + room.left;
             ScrollingLayoutPolicy.Layout layout = layoutOf(page);
             if (layout == null || layout.placements.isEmpty()) {
-                candidates.add(new NavigationSettle.Candidate(level, NavigationSettle.NO_WINDOW, room.left, top,
-                    room.right, top + room.height()));
+                candidates.add(new NavigationSettle.Candidate(level, NavigationSettle.NO_WINDOW, left, top,
+                    left + room.width(), top + room.height()));
                 continue;
             }
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                candidates.add(new NavigationSettle.Candidate(level, p.windowId, room.left + p.left - scroll,
-                    top + p.top, room.left + p.right - scroll, top + p.bottom));
+                NavigationSettle.Candidate bay = new NavigationSettle.Candidate(level, p.windowId,
+                    left + p.left - scroll, top + p.top, left + p.right - scroll, top + p.bottom);
+                // Beside, a bay of a Workspace scrolled on its own can stand outside its viewport.
+                if (mAxis.sideways()) bay = bay.clippedTo(left, left + room.width());
+                if (bay != null) candidates.add(bay);
             }
         }
         mPanScroll.clear();
         NavigationSettle.Target target = NavigationSettle.settle(candidates, mRoomPx.exactCenterX(),
-            mRoomPx.exactCenterY(), vx, vy, mDensity);
+            mRoomPx.exactCenterY(), vx, mAxis.settleCrossVelocity(vy), mDensity);
         if (target == null) {
             mListener.onNavigationReleased();
             return;
         }
         // The stack follows the finger: a finger moving down moves the view toward the places above.
-        mSettlePlaceVelocity = height > 0 ? -vy / height : 0f;
+        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mAxis.extentPx(getWidth(), height));
         mSettleStripVelocity = vx;
         mSettleStripLevel = panned;
         try {
@@ -2387,14 +2444,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
             Page page = entry.getValue();
             float py = y - page.getTranslationY();
-            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight()) continue;
+            float px = x - page.getTranslationX();
+            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight() || px < 0f || px >= getWidth()) continue;
             int level = entry.getKey();
-            long floating = page.mFloats.idAt(x - page.getTranslationX(), py);
+            long floating = page.mFloats.idAt(px, py);
             if (floating != NavigationDrop.NO_WINDOW) return new Hit(level, floating, true);
             Rect room = roomOf(page);
             ScrollingLayoutPolicy.Layout layout = layoutOf(page);
             if (layout == null) return null;
-            float sx = x - room.left + scrollOf(level, page);
+            float sx = px - room.left + scrollOf(level, page);
             float sy = py - room.top;
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 if (sx >= p.left && sx < p.right && sy >= p.top && sy < p.bottom) return new Hit(level, p.windowId, false);
@@ -2483,7 +2541,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
             Page page = entry.getValue();
             float py = mCarryY - page.getTranslationY();
-            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight()) continue;
+            float px = mCarryX - page.getTranslationX();
+            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight() || px < 0f || px >= getWidth()) continue;
             int level = entry.getKey();
             Rect room = roomOf(page);
             float scroll = scrollOf(level, page);
@@ -2495,7 +2554,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             float[] span = {scroll, 0f, scroll + room.width(), room.height()};
-            float sx = mCarryX - room.left + scroll;
+            float sx = px - room.left + scroll;
             float sy = py - room.top;
             mDropAt = NavigationDrop.at(tiles, mCarried, sx, sy, NAVIGATION_GAP_CATCH_DP * mDensity, span);
             mDropLevel = level;
@@ -2586,8 +2645,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         long now = SystemClock.uptimeMillis();
         NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
             getHeight() - mInsetBottom, edgesAllowed(), now);
-        if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
-            // Nothing to the right: the dwell makes the destination, a new bay past the end.
+        if (fired == NavigationEdgePan.Edge.RIGHT
+            && mAxis.rightDwellArmsNewBay(atRowEnd(), Math.round(mPosition) + 1 <= reachLevel())) {
+            // Nothing to the right: the dwell makes the destination, a new bay past the end. Beside,
+            // the row's end leads on to the next Workspace first, so only the last one arms a bay.
             mEndBay = true;
             updateDrop();
         } else if (fired != NavigationEdgePan.Edge.NONE) {
@@ -2618,8 +2679,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (scroll < max - 0.5f || endBayOpen(layout)) allowed |= NavigationEdgePan.ALLOW_RIGHT;
         }
         // Home is never a drop target: the lowest place a carry reaches is the first Workspace.
-        if (level - 1 >= Math.max(mFirstLevel, 1)) allowed |= NavigationEdgePan.ALLOW_TOP;
-        if (level + 1 <= reachLevel()) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
+        boolean before = level - 1 >= Math.max(mFirstLevel, 1);
+        boolean after = level + 1 <= reachLevel();
+        if (mAxis.sideways()) {
+            // Beside, the places are on the row: its ends lead on to the Workspace before or after.
+            if (before) allowed |= NavigationEdgePan.ALLOW_LEFT;
+            if (after) allowed |= NavigationEdgePan.ALLOW_RIGHT;
+        } else {
+            if (before) allowed |= NavigationEdgePan.ALLOW_TOP;
+            if (after) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
+        }
         return allowed;
     }
 
@@ -2658,6 +2727,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return last >= 0 && !(inLast == 1 && carriedIn && carriedLeavesNothing());
     }
 
+    /** Whether {@code page} at {@code level} can scroll no further {@code forward} (or has no strip to scroll). */
+    private boolean stripEndsAt(int level, @Nullable Page page, boolean forward) {
+        ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+        if (page == null || layout == null || page.mFullScreen) return true;
+        float scroll = scrollOf(level, page);
+        float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
+        return forward ? scroll >= max - 0.5f : scroll <= 0.5f;
+    }
+
     /** One place toward {@code edge}: a room's width along the strip, or the next Workspace. */
     private void movePlace(@NonNull NavigationEdgePan.Edge edge) {
         int level = Math.round(mPosition);
@@ -2665,10 +2743,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         switch (edge) {
             case LEFT:
             case RIGHT:
+                boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
+                if (mAxis.sideways() && stripEndsAt(level, page, forward)) {
+                    // Beside, the row's end goes on to the next or previous place.
+                    panBy((level + (forward ? 1 : -1) - mPosition) * getWidth(), 0f);
+                    break;
+                }
                 if (page == null) return;
                 // One dwell is the neighbouring bay, however wide it is.
                 float room = roomOf(page).width();
-                boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
                 ScrollingLayoutPolicy.Layout layout = layoutOf(page);
                 if (layout == null || layout.placements.isEmpty()) {
                     panBy(forward ? room : -room, 0f);
@@ -2728,7 +2811,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         Page dropPage = drop == null ? null : mPages.get(mDropLevel);
         if (drop != null && dropPage != null && drop.type != NavigationDrop.Type.NONE) {
             Rect room = roomOf(dropPage);
-            float dx = room.left - scrollOf(mDropLevel, dropPage);
+            float dx = dropPage.getTranslationX() + room.left - scrollOf(mDropLevel, dropPage);
             float dy = dropPage.getTranslationY() + room.top;
             mNavRect.set(drop.left + dx, drop.top + dy, drop.right + dx, drop.bottom + dy);
             // A centre drop lights the whole target window, inset by its rim (ADR 0045).

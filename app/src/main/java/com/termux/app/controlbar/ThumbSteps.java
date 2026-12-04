@@ -2,6 +2,8 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.tiling.StackAxis;
+
 /**
  * Where one step of the thumb switcher lands (Terl spec B), pure: up is the place above, down the
  * place below (places top to bottom, Home first, as the stack orders them), left and right the
@@ -61,6 +63,29 @@ public final class ThumbSteps {
     @NonNull
     public static Target of(@NonNull JoystickSteps.Dir dir, int place, int places, int window, int windows,
                             @NonNull Focus focus) {
+        return of(dir, place, places, window, windows, focus, StackAxis.BELOW);
+    }
+
+    /**
+     * {@link #of(JoystickSteps.Dir, int, int, int, int, Focus)} on the stack's {@code axis}:
+     * {@link StackAxis#BESIDE} puts the places on the sideways axis, so left and right walk the
+     * windows and go on to the previous or next place past the first or last one, and up and down
+     * land nowhere.
+     */
+    @NonNull
+    public static Target of(@NonNull JoystickSteps.Dir dir, int place, int places, int window, int windows,
+                            @NonNull Focus focus, @NonNull StackAxis axis) {
+        if (axis.sideways()) {
+            if (dir != JoystickSteps.Dir.LEFT && dir != JoystickSteps.Dir.RIGHT) {
+                return new Target(place, window, false, false);
+            }
+            int delta = dir == JoystickSteps.Dir.LEFT ? -1 : 1;
+            int next = window(window, windows, delta);
+            if (windows > 0 && next != window) return new Target(place, next, true, false);
+            int other = place(place, places, delta);
+            if (other < 0 || other == place) return new Target(place, window, false, false);
+            return new Target(other, focus.of(other), true, true);
+        }
         switch (dir) {
             case UP:
             case DOWN: {
