@@ -16,7 +16,19 @@ public final class PageTopInset {
      */
     public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
                                      int homeTopInsetPx) {
+        return pageTopInsetPx(page, terminalTopInsetPx, homeTopInsetPx, 0);
+    }
+
+    /**
+     * As {@link #pageTopInsetPx(PageKind, int, int)}, with the AI page also clearing the top
+     * status bar ({@code assistantBarClearPx}, the clearance Home's inset holds: the AI page
+     * stands left of Home 1 under the same bar): the Terminal's inset or the bar's, the larger.
+     */
+    public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
+                                     int homeTopInsetPx, int assistantBarClearPx) {
         if (page == PageKind.HOME) return Math.max(0, homeTopInsetPx);
+        if (page == PageKind.ASSISTANT)
+            return Math.max(Math.max(0, terminalTopInsetPx), Math.max(0, assistantBarClearPx));
         return Math.max(0, terminalTopInsetPx);
     }
 }

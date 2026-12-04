@@ -21,4 +21,18 @@ public class PageTopInsetTest {
         assertEquals(0, PageTopInset.pageTopInsetPx(WINDOW, -5, 0));
         assertEquals(0, PageTopInset.pageTopInsetPx(HOME, 0, -5));
     }
+
+    @Test
+    public void theAiPageClearsTheTopStatusBarAndKeepsTheTerminalsInset() {
+        PageKind ai = PageKind.ASSISTANT;
+        assertEquals("under the top bar the AI page starts at its band", BAR,
+            PageTopInset.pageTopInsetPx(ai, 0, 0, BAR));
+        assertEquals("never above the Terminal's inset", BAR,
+            PageTopInset.pageTopInsetPx(ai, BAR, 0, 30));
+        assertEquals("with status not on top it is as before", 0,
+            PageTopInset.pageTopInsetPx(ai, 0, 0, 0));
+        assertEquals("a window page ignores the bar's clearance", 0,
+            PageTopInset.pageTopInsetPx(WINDOW, 0, 0, BAR));
+        assertEquals(0, PageTopInset.pageTopInsetPx(ai, 0, 0, -5));
+    }
 }
