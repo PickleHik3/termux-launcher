@@ -24706,7 +24706,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mEditMode.reopen(carried);
                     return;
                 }
+                // The stop of a rebuild (a scheme pick) closes edit mode before the window saves its
+                // state: the visit is kept across it, so the new window reopens on the same card.
+                String kept = reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
+                    ? com.termux.app.editmode.EditModeCarry.afterStop(isChangingConfigurations(),
+                        mEditMode.isOpen(), mEditMode.carry(), sEditModeCarry)
+                    : null;
                 mEditMode.leave();
+                if (kept != null) sEditModeCarry = kept;
                 // A picker standing alone has no edit mode to take it down.
                 mEditModePicker.close();
             }
