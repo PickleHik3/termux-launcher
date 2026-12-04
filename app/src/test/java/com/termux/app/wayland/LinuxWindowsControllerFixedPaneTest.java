@@ -299,6 +299,34 @@ public class LinuxWindowsControllerFixedPaneTest {
     }
 
     /**
+     * The tile crosses to a higher scale stop with room to spare: the dialog is told the same
+     * logical size at the new scale (its pixels grow with it), never fewer pixels that the host
+     * would divide into a smaller logical size.
+     */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void parentedDialogKeepsLogicalSizeWhenTileScaleIncreases() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        float before = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        Object[] c = lastConfigure(7L);
+        assertNotNull(c);
+        assertEquals(before, (Float) c[3], 0f);
+        layOut(frame, 1600);
+        float after = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        assertTrue("the case needs the tile to cross to a higher stop", after > before);
+        c = lastConfigure(7L);
+        assertEquals(after, (Float) c[3], 0f);
+        double logicalBefore = 600 / before;
+        assertTrue("sent " + c[1] + "px at " + after + " must hold " + logicalBefore + " logical",
+            ((Integer) c[1]) / after >= logicalBefore - 1);
+        assertTrue(((Integer) c[1]) <= slot.getWidth());
+    }
+
+    /**
      * Only the tile changes size and crosses a scale stop: the Fixed window is told the new scale
      * at its unchanged drawn size; the same layout again sends nothing.
      */

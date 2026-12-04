@@ -214,6 +214,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         int sentWidth;
         int sentHeight;
         float sentScale;
+        /** The scale in force when it last reported its drawn size: the one that size is in px of. */
+        float drawnScale;
         int mouseButton;
         final int[] slots = new int[MAX_POINTS];
         final float[] xs = new float[MAX_POINTS];
@@ -1043,6 +1045,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         boolean sized = w.width != width || w.height != height;
         w.width = width;
         w.height = height;
+        w.drawnScale = w.sentScale;
         if (sized && (isDialogOfBound(w) || w.floating && w.overShown)) placeDialog(w);
         if (sized && w.followsSlot()) placeFixed(w);
         if (appChanged) {
@@ -1578,11 +1581,18 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // Its view keeps its size when only the slot changes, so the slot's scale and the size
         // that fits are told here. Compares first.
         if (drawn && d.scales()) {
-            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
+            // A slot that crossed a scale stop keeps the dialog's logical size: its drawn px are
+            // restated at the scale it is now told, then fitted to the slot.
+            float told = configuredScale(d, slot.getWidth());
+            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(),
+                LinuxWindowRow.rescaledPx(d.width, d.drawnScale, told),
+                LinuxWindowRow.rescaledPx(d.height, d.drawnScale, told), dialogFrame);
             try {
                 sendConfigure(d, dialogFrame[2], dialogFrame[3]);
             } catch (RemoteException ignored) {
             }
+            // Its size came before any configure: it is in px of the scale it was first told.
+            if (d.drawnScale <= 0f) d.drawnScale = d.sentScale;
         }
     }
 
@@ -2476,6 +2486,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
         }
         if (service == null || width <= 0 || height <= 0) return;
+        float scale = configuredScale(w, width);
+        if (width == w.sentWidth && height == w.sentHeight && scale == w.sentScale) return;
+        service.configure(w.id, width, height, scale);
+        w.sentWidth = width;
+        w.sentHeight = height;
+        w.sentScale = scale;
+    }
+
+    /** The scale {@link #sendConfigure} tells the host for a window sent {@code width} px. */
+    private float configuredScale(@NonNull Win w, int width) {
         // A window laid out at its drawn size takes the scale its slot would give it, not one
         // chosen for its own narrower width (which would shrink its text, and its width again).
         int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
@@ -2486,11 +2506,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window
         // is told its size in real pixels.
         if (w.isWaylandDesktop()) scale = 1f;
-        if (width == w.sentWidth && height == w.sentHeight && scale == w.sentScale) return;
-        service.configure(w.id, width, height, scale);
-        w.sentWidth = width;
-        w.sentHeight = height;
-        w.sentScale = scale;
+        return scale;
     }
 
     private void reconfigure(@NonNull Win w) {
