@@ -186,6 +186,17 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStart<'l>(
     })
 }
 
+/// Ends the host `handle`: the loop is told to stop and its thread is waited for.
+fn end_host(handle: HostHandle) {
+    handle.stopping.store(true, Ordering::SeqCst);
+    handle.signal.stop();
+    handle.signal.wakeup();
+    if handle.thread.join().is_err() {
+        lerror!("compositor thread panicked while stopping");
+    }
+    linfo!("host stopped");
+}
+
 /// Stops the compositor and waits for its thread. Clients are disconnected and the socket is
 /// removed. Also clears a host that ended on its own.
 #[no_mangle]
@@ -193,13 +204,44 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStop<'l>(_e
     guarded("nativeStop", (), || {
         let handle = host_lock().take();
         if let Some(handle) = handle {
-            handle.stopping.store(true, std::sync::atomic::Ordering::SeqCst);
-            handle.signal.stop();
-            handle.signal.wakeup();
-            if handle.thread.join().is_err() {
-                lerror!("nativeStop: compositor thread panicked");
+            end_host(handle);
+        }
+    })
+}
+
+/// Stops the compositor like `nativeStop`, unless a client has a window open or, without
+/// `announced_only`, one it has not drawn yet. The compositor's own thread decides, among its
+/// clients' requests, so no window can appear between the answer and the stop. True when the
+/// host is stopped (also when none ran), false when it was left running.
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStopIfIdle<'l>(
+    _env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    announced_only: jboolean,
+) -> jboolean {
+    guarded("nativeStopIfIdle", JNI_FALSE, || {
+        let (reply, answer) = std::sync::mpsc::channel::<bool>();
+        {
+            let guard = host_lock();
+            if let Some(host) = guard.as_ref() {
+                let _ = host.sender.send(Command::IdleStop {
+                    announced_only: announced_only != JNI_FALSE,
+                    signal: host.signal.clone(),
+                    stopping: host.stopping.clone(),
+                    reply,
+                });
+            } else {
+                drop(reply);
             }
-            linfo!("host stopped");
+        }
+        // No host, or a thread that is gone, drops the sender: nothing is left to keep.
+        if answer.recv().unwrap_or(true) {
+            if let Some(handle) = host_lock().take() {
+                end_host(handle);
+            }
+            JNI_TRUE
+        } else {
+            JNI_FALSE
         }
     })
 }

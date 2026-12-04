@@ -125,6 +125,16 @@ public final class LinuxWindowRow {
     }
 
     /**
+     * {@code px} drawn at scale {@code from}, restated at scale {@code to}: the same logical size.
+     * Unchanged when either scale is unknown (not above 0), they are equal, or {@code px} is not
+     * a size yet.
+     */
+    public static int rescaledPx(int px, float from, float to) {
+        if (px <= 0 || !(from > 0f) || !(to > 0f) || from == to) return px;
+        return Math.max(1, Math.round(px * to / from));
+    }
+
+    /**
      * Where a layer surface of {@code w} x {@code h} (its drawn size, else the size the host
      * configured it with) stands in a slot of {@code slotW} x {@code slotH}: on an axis it is
      * anchored to one edge it sits that far in by its margin, anchored to both it is centred

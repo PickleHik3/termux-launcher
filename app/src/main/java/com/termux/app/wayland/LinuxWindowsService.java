@@ -146,6 +146,19 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         }
 
         @Override
+        public void stopIfIdle(boolean announcedOnly) {
+            mMain.post(() -> {
+                if (mRunning && !WaylandHost.stopIfIdle(announcedOnly)) {
+                    broadcast(ILinuxWindowsCallback::onIdleStopRefused);
+                    return;
+                }
+                // The compositor is down already; the rest of a stop follows.
+                mRunning = false;
+                doStop();
+            });
+        }
+
+        @Override
         public void configure(long id, int width, int height, float scale) {
             if (mRunning) WaylandHost.nativeConfigure(id, width, height, scale);
         }
