@@ -24702,11 +24702,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
                     && mEditMode.isOpen()) {
                     String carried = mEditMode.carry();
-                    mEditMode.leave();
+                    mEditMode.leaveForRebuild();
                     mEditMode.reopen(carried);
                     return;
                 }
-                mEditMode.leave();
+                // The stop of a rebuild (a scheme pick) closes edit mode before the window saves its
+                // state: the visit is kept across it, so the new window reopens on the same card.
+                String kept = reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
+                    ? com.termux.app.editmode.EditModeCarry.afterStop(isChangingConfigurations(),
+                        mEditMode.isOpen(), mEditMode.carry(), sEditModeCarry)
+                    : null;
+                // A rebuild keeps the Workspace in front (the stack is saved after this stop).
+                if (kept != null) mEditMode.leaveForRebuild();
+                else mEditMode.leave();
+                if (kept != null) sEditModeCarry = kept;
                 // A picker standing alone has no edit mode to take it down.
                 mEditModePicker.close();
             }

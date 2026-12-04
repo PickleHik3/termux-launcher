@@ -1,0 +1,73 @@
+package com.termux.app.editmode;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * What edit mode carries over a rebuilt window. A rebuild (a colour scheme or theme pick) stops the
+ * old window before it saves its state, and the stop closes edit mode, which drops the carry; so a
+ * stop inside a rebuild keeps the visit as it stood.
+ */
+public final class EditModeCarry {
+
+    private EditModeCarry() { }
+
+    /**
+     * The carry to hold after the window stops: during a rebuild with edit mode open, the visit as it
+     * is now (falling back to the one already taken); otherwise nothing, as every other leave clears it.
+     */
+    @Nullable
+    public static String afterStop(boolean rebuilding, boolean editModeOpen,
+                                   @Nullable String carriedNow, @Nullable String alreadyCarried) {
+        if (!rebuilding || !editModeOpen) return null;
+        return carriedNow != null ? carriedNow : alreadyCarried;
+    }
+
+    /** The first line of a carry: the open card, the Workspace card's tab, and the places edit mode came from and went to. */
+    public static final class Header {
+        @NonNull public final String card;
+        public final boolean textTab;
+        public final int startPlace;
+        public final int movedTo;
+
+        public Header(@NonNull String card, boolean textTab, int startPlace, int movedTo) {
+            this.card = card;
+            this.textTab = textTab;
+            this.startPlace = startPlace;
+            this.movedTo = movedTo;
+        }
+    }
+
+    /** {@code CARD;text=1;start=N;moved=N}; the tab and places are left out at their defaults. */
+    @NonNull
+    public static String encode(@NonNull Header header) {
+        StringBuilder out = new StringBuilder(header.card);
+        if (header.textTab) out.append(";text=1");
+        if (header.startPlace != EditPlaces.STAY) out.append(";start=").append(header.startPlace);
+        if (header.movedTo != EditPlaces.STAY) out.append(";moved=").append(header.movedTo);
+        return out.toString();
+    }
+
+    /** Reads a header, old ones (the card alone) included; unreadable parts take their defaults. */
+    @NonNull
+    public static Header decode(@NonNull String line) {
+        String[] parts = line.split(";");
+        boolean text = false;
+        int start = EditPlaces.STAY;
+        int moved = EditPlaces.STAY;
+        for (int i = 1; i < parts.length; i++) {
+            int eq = parts[i].indexOf('=');
+            if (eq < 0) continue;
+            String key = parts[i].substring(0, eq);
+            String value = parts[i].substring(eq + 1);
+            try {
+                if (key.equals("text")) text = value.equals("1");
+                else if (key.equals("start")) start = Integer.parseInt(value);
+                else if (key.equals("moved")) moved = Integer.parseInt(value);
+            } catch (NumberFormatException ignored) {
+                // keeps the default
+            }
+        }
+        return new Header(parts.length == 0 ? "" : parts[0], text, start, moved);
+    }
+}

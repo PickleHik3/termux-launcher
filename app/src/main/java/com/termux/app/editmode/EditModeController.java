@@ -579,22 +579,39 @@ public final class EditModeController {
         if (!isOpen() || session == null) return null;
         String saved = session.save();
         if (saved == null) return null;
-        return (mOpenCard == null ? EditModeDoor.AT_REST : mOpenCard.name()) + "\n" + saved;
+        return EditModeCarry.encode(new EditModeCarry.Header(
+            mOpenCard == null ? EditModeDoor.AT_REST : mOpenCard.name(),
+            mOpenCard == Card.WINDOWS && mTextTabShown, mStartPlace, mMovedTo)) + "\n" + saved;
     }
 
     /** Opens edit mode again as {@link #carry()} left it; at rest and with no history if it cannot be read. */
     public void reopen(@NonNull String carried) {
         int cut = carried.indexOf('\n');
-        Card card = cut < 0 ? null : EditModeDoor.cardOf(carried.substring(0, cut));
+        EditModeCarry.Header header = EditModeCarry.decode(cut < 0 ? "" : carried.substring(0, cut));
+        Card card = cut < 0 ? null : EditModeDoor.cardOf(header.card);
         EditSession restored = null;
         if (cut >= 0) {
             restored = EditSession.restore(carried.substring(cut + 1), mHost.looks(), mHost.launcher(),
                 mHost.wallpaper(), mHost.home(), barSettings(), windowSettings());
         }
         if (isOpen() || !build(restored)) return;
+        // The place the visit began on and the one it moved to, kept so Done still goes back to the start.
+        mStartPlace = header.startPlace;
+        mMovedTo = header.movedTo;
         if (card != null) openCard(card);
+        if (card == Card.WINDOWS && header.textTab) mTextTabShown = true;
         refresh();
         place();
+    }
+
+    /**
+     * Leaves for a window rebuild: the place stays where it is, so the rebuilt window opens on it
+     * ({@link #carry()} holds the places for {@link #reopen}).
+     */
+    public void leaveForRebuild() {
+        mStartPlace = EditPlaces.STAY;
+        mMovedTo = EditPlaces.STAY;
+        leave();
     }
 
     @Nullable
