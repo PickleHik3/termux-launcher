@@ -157,6 +157,35 @@ public final class ManagedWallpaper {
     }
 
     /**
+     * A picture tried on the launcher's own screen before it is set ({@code PendingWallpaper}):
+     * the staged {@code source} becomes the exact copy and is marked app-only, as {@link
+     * #applyAppOnly} does, but nothing else moves: no exported background copy, no end to a Layered
+     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back. The
+     * mark is written last. Blocking; call it off the main thread.
+     *
+     * @return false when the staged picture could not become the exact copy
+     */
+    public static boolean previewInApp(@NonNull Context context, @NonNull Uri source,
+                                       @NonNull TermuxAppSharedPreferences preferences) {
+        try {
+            if (fullImageBounds(context, source) == null) return false;
+            promoteTempFile(context);
+            if (tempFile(context).isFile()
+                || !WallpaperPictureReader.managedWallpaperExactFile(context).isFile()) {
+                Logger.logError(LOG_TAG, "The previewed picture did not become the exact copy");
+                return false;
+            }
+            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
+            com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
+            preferences.setWallpaperAppOnly(true);
+            return true;
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to preview the wallpaper in the launcher", e);
+            return false;
+        }
+    }
+
+    /**
      * Puts the home screen's picture (the launcher's exact copy) on the lock screen as well, for
      * a Lock slot that is Same as Home while Home holds a photo. Blocking; call it off the main
      * thread. False when there is no exact copy or Android refused it.
