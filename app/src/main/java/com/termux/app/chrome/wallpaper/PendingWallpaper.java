@@ -264,6 +264,29 @@ public final class PendingWallpaper {
         return out;
     }
 
+    /**
+     * The candidates Undo walks back through, oldest first: the one on screen is last; none when the
+     * committed picture shows. Each is one step in the journal.
+     */
+    @NonNull
+    public synchronized List<File> shownChain() {
+        List<File> out = new ArrayList<>(mAt);
+        for (int i = 0; i < mAt; i++) out.add(mCandidates.get(i).picture);
+        return out;
+    }
+
+    /** Who made the candidates (an edit visit's owner), so a teardown settles only its own; null when none. */
+    @Nullable private volatile Object mOwner;
+
+    public void setOwner(@Nullable Object owner) {
+        mOwner = owner;
+    }
+
+    @Nullable
+    public Object owner() {
+        return mOwner;
+    }
+
     /** Whether a candidate is on the live screen and not committed. */
     public synchronized boolean isPending() {
         return mAt > 0;
@@ -382,6 +405,53 @@ public final class PendingWallpaper {
         mPort.begin();
         try {
             return commitLocked(FLAG_SYSTEM, null, true);
+        } finally {
+            mPort.end();
+        }
+    }
+
+    /** {@link CommitPlan#flagsFor}'s answer for a set for the launcher alone ({@link #commitAppOnly}). */
+    public static final int APP_ONLY = -1;
+
+    /** Where the candidate on screen goes, decided inside the commit's transaction. */
+    public interface CommitPlan {
+        /**
+         * The {@code WallpaperManager} flags to set {@code shown} with, or {@link #APP_ONLY}. Runs
+         * under the commit's transaction ({@link Port#begin}), so a slot choice another wallpaper
+         * write stored before it is read as it landed.
+         */
+        @WorkerThread int flagsFor(@NonNull File shown);
+    }
+
+    /** What {@link #commitShown} did. */
+    public static final class Committed {
+        /** The picture now set; null when nothing was set. */
+        @Nullable public final File photo;
+        /** Why the set failed; null when it landed or there was nothing to set. */
+        @Nullable public final String error;
+
+        Committed(@Nullable File photo, @Nullable String error) {
+            this.photo = photo;
+            this.error = error;
+        }
+    }
+
+    /**
+     * Done's commit: sets the candidate on screen where {@code plan} says, all in one transaction.
+     * {@link Committed#photo} is null when nothing was set: no candidate was on screen, or a newer
+     * Home set had replaced it (that set stays, untouched); the error then says whether a set failed.
+     */
+    @NonNull
+    public synchronized Committed commitShown(@NonNull CommitPlan plan) {
+        mPort.begin();
+        try {
+            dropStaleHold();
+            if (mAt == 0) return new Committed(null, null);
+            File shown = mCandidates.get(mAt - 1).picture;
+            int flags = plan.flagsFor(shown);
+            String error = flags == APP_ONLY ? commitLocked(FLAG_SYSTEM, null, true)
+                : commitLocked(flags, null, false);
+            return error == null ? new Committed(shown, null) : new Committed(null, error);
         } finally {
             mPort.end();
         }

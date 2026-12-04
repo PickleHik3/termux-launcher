@@ -6,6 +6,12 @@ import androidx.annotation.Nullable;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.journal.StepStack;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * The wallpaper's steps in edit mode's one Undo journal ({@link EditJournal#DOMAIN_WALLPAPER}): a
  * picked photo, video or shader, and each Depth effects or clock change, is one step. Each step
@@ -26,6 +32,11 @@ public final class WallpaperSteps {
         boolean undo();
     }
 
+    /** The way back of the photo step that showed {@code photo}. */
+    public interface PhotoBack {
+        @NonNull Back forPhoto(@NonNull File photo);
+    }
+
     /** What kind of step, so the engine's events touch only photo steps. */
     public enum Kind { PHOTO, OTHER }
 
@@ -40,8 +51,8 @@ public final class WallpaperSteps {
     }
 
     private final StepStack<Step> mSteps = new StepStack<>();
-    /** The photo steps' tokens, oldest first. */
-    private final java.util.List<Long> mPhotoTokens = new java.util.ArrayList<>();
+    /** The photo steps' tokens, oldest first, with the candidate each showed (null when not named). */
+    private final LinkedHashMap<Long, File> mPhotos = new LinkedHashMap<>();
     @Nullable private EditJournal mJournal;
     /** Puts the committed picture back whatever photo steps are left; run by every Revert. */
     @Nullable private Runnable mRevertPhotos;
@@ -58,7 +69,7 @@ public final class WallpaperSteps {
         @Override public boolean undoLast() {
             Step step = mSteps.peekLast();
             if (step == null || !step.back.undo()) return false;
-            mPhotoTokens.remove((Long) mSteps.lastToken());
+            mPhotos.remove(mSteps.lastToken());
             mSteps.removeLast();
             return true;
         }
@@ -75,7 +86,7 @@ public final class WallpaperSteps {
                     all = false;
                     break;
                 }
-                mPhotoTokens.remove((Long) mSteps.lastToken());
+                mPhotos.remove(mSteps.lastToken());
                 mSteps.removeLast();
             }
             if (photos != null) photos.run();
@@ -84,7 +95,7 @@ public final class WallpaperSteps {
 
         @Override public void forget(long token) {
             mSteps.forget(token);
-            mPhotoTokens.remove((Long) token);
+            mPhotos.remove(token);
         }
 
         @Override public boolean survivesRebuild() {
@@ -113,7 +124,7 @@ public final class WallpaperSteps {
      */
     public void undone(long token) {
         mSteps.forget(token);
-        mPhotoTokens.remove((Long) token);
+        mPhotos.remove(token);
     }
 
     /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
@@ -121,9 +132,36 @@ public final class WallpaperSteps {
         EditJournal journal = mJournal;
         if (journal == null) return 0L;
         long token = mSteps.push(new Step(kind, back));
-        if (kind == Kind.PHOTO) mPhotoTokens.add(token);
+        if (kind == Kind.PHOTO) mPhotos.put(token, null);
         journal.recorded(mDomain, token);
         return token;
+    }
+
+    /** Records the photo step that showed {@code photo}; its token, or 0 when no journal is attached. */
+    public long recordPhoto(@NonNull File photo, @NonNull Back back) {
+        EditJournal journal = mJournal;
+        if (journal == null) return 0L;
+        long token = mSteps.push(new Step(Kind.PHOTO, back));
+        mPhotos.put(token, photo);
+        journal.recorded(mDomain, token);
+        return token;
+    }
+
+    /**
+     * Makes the photo steps the engine's {@code chain} ({@link PendingWallpaper#shownChain}, as the
+     * worker left it): a step whose candidate is not in it goes, and a candidate without a step gets
+     * one (newest last), its way back from {@code backs}. Run after every worker step, in the order
+     * they ran, so Undo always matches the screen.
+     */
+    public void syncPhotos(@NonNull List<File> chain, @NonNull PhotoBack backs) {
+        for (Map.Entry<Long, File> e : new ArrayList<>(mPhotos.entrySet())) {
+            if (e.getValue() != null && chain.contains(e.getValue())) continue;
+            mSteps.forget(e.getKey());
+            mPhotos.remove(e.getKey());
+        }
+        for (File photo : chain) {
+            if (!mPhotos.containsValue(photo)) recordPhoto(photo, backs.forPhoto(photo));
+        }
     }
 
     /**
@@ -131,20 +169,22 @@ public final class WallpaperSteps {
      * to undo, so they go (the journal prunes them as dead).
      */
     public void abandoned() {
-        for (Long token : new java.util.ArrayList<>(mPhotoTokens)) mSteps.forget(token);
-        mPhotoTokens.clear();
+        for (Long token : new ArrayList<>(mPhotos.keySet())) mSteps.forget(token);
+        mPhotos.clear();
     }
 
     /** The engine dropped its oldest candidate: the oldest photo step goes with it. */
     public void dropped() {
-        if (mPhotoTokens.isEmpty()) return;
-        mSteps.forget(mPhotoTokens.remove(0));
+        if (mPhotos.isEmpty()) return;
+        Long oldest = mPhotos.keySet().iterator().next();
+        mPhotos.remove(oldest);
+        mSteps.forget(oldest);
     }
 
     /** Edit mode closed (Done or Revert): nothing is left to undo. */
     public void clear() {
         mSteps.clear();
-        mPhotoTokens.clear();
+        mPhotos.clear();
     }
 
     public int size() {

@@ -142,7 +142,13 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
         homeSets++;
     }
 
+    /** Runs once at the next {@link #begin}: another wallpaper write that took the lock first. */
+    Runnable onBegin;
+
     @Override public void begin() {
+        Runnable first = onBegin;
+        onBegin = null;
+        if (first != null) first.run();
         depth++;
     }
 

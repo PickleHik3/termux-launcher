@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -346,6 +347,204 @@ public class EditWallpaperTest {
         assertSame(installed, engine.listener());
         newer.leaving(false);
         assertNull(engine.listener());
+    }
+
+    @Test public void releaseWithPendingPreviewRestoresCommittedPhoto() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        assertTrue(engine.isPending());
+        // The activity is destroyed without edit mode leaving.
+        wallpaper.release();
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+        assertTrue(engine.candidateFiles().isEmpty());
+        assertEquals(0, copies());
+        // The recreated activity's next Done has nothing of the old visit's to set.
+        EditWallpaper next = new EditWallpaper(engine, env, () -> { });
+        next.attach(new EditJournal());
+        next.leaving(true);
+        env.drain();
+        assertEquals(0, port.phoneSets);
+        assertEquals("committed", port.phone);
+    }
+
+    @Test public void releaseLeavesANewerActivitysPreview() throws IOException {
+        EditWallpaper newer = new EditWallpaper(engine, env, () -> { });
+        newer.attach(new EditJournal());
+        newer.show(picked("a.png"), false, null);
+        env.drain();
+        wallpaper.release();
+        env.drain();
+        assertTrue(engine.isPending());
+    }
+
+    @Test public void donePreservesLockPhotoLandedWhileCommitWaits() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // Lock follows Home until a Lock photo is set on the other worker, which wins the lock
+        // while Done's commit waits for it.
+        port.onBegin = () -> env.lock = WallpaperSlots.Choice.photo();
+        close(true);
+        env.drain();
+        assertEquals(1, port.phoneSets);
+        assertEquals("Home only: the Lock photo that landed stays", 1, port.lastFlags);
+    }
+
+    @Test public void doneAfterNewerSceneDoesNotStopIt() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // A live scene's still replaces Home while the photo is tried.
+        port.foreignHomeSet("scene");
+        close(true);
+        env.drain();
+        assertEquals(0, port.phoneSets);
+        assertEquals("scene", port.onScreen);
+        assertEquals("scene", port.phone);
+        assertEquals("the scene keeps running", 0, env.photoChosen);
+        assertEquals(0, copies());
+    }
+
+    @Test public void undoWhileAnotherPreviewIsInFlightKeepsJournalAligned() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        File copyOfA = engine.candidate();
+        // Photo b is on the worker when Undo is pressed for a.
+        wallpaper.show(picked("b.png"), false, null);
+        assertFalse(journal.undo());
+        env.drain();
+        File copyOfB = engine.candidate();
+        assertNotNull(copyOfB);
+        assertEquals(copyOfB.getName(), port.onScreen);
+        assertEquals("both tries are steps, as both are on the chain", 2, journal.size());
+        // Undo walks back through b, then a, as the screen does.
+        assertFalse(journal.undo());
+        env.drain();
+        assertEquals(copyOfA, engine.candidate());
+        assertEquals(1, journal.size());
+        assertFalse(journal.undo());
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, journal.size());
+    }
+
+    @Test public void failedRevertWithTwoPhotosKeepsUndoHistory() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        wallpaper.show(picked("b.png"), false, null);
+        env.drain();
+        port.failRestore = true;
+        journal.revert();
+        env.drain();
+        assertTrue(engine.isPending());
+        assertEquals(2, journal.size());
+        // The restore works again: Undo reaches the committed picture.
+        port.failRestore = false;
+        assertFalse(journal.undo());
+        env.drain();
+        assertFalse(journal.undo());
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+        assertEquals(0, journal.size());
+    }
+
+    @Test public void revertWhileAnotherPreviewIsInFlightLeavesNoPhotoStep() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // Photo b is on the worker when Revert is pressed.
+        wallpaper.show(picked("b.png"), false, null);
+        journal.revert();
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+        assertEquals(0, journal.size());
+        assertEquals(0, copies());
+
+        // Its success already waiting on the main thread instead.
+        wallpaper.show(picked("c.png"), false, null);
+        env.drain();
+        wallpaper.show(picked("d.png"), false, null);
+        env.runWorkerOne();
+        journal.revert();
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertEquals(0, journal.size());
+    }
+
+    @Test public void leaveAfterUndoingAllPhotosDeletesCopies() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        wallpaper.show(picked("b.png"), false, null);
+        env.drain();
+        assertFalse(journal.undo());
+        env.drain();
+        assertFalse(journal.undo());
+        env.drain();
+        assertFalse(engine.isPending());
+        close(false);
+        env.drain();
+        assertTrue(engine.candidateFiles().isEmpty());
+        assertEquals(0, copies());
+    }
+
+    @Test public void watcherFollowsPreviewUndoAndDone() throws IOException {
+        List<String> heard = new ArrayList<>();
+        wallpaper.setPhotoWatcher(new EditWallpaper.PhotoWatcher() {
+            @Override public void shown(File tried) {
+                heard.add("shown " + (tried == null ? null : tried.getName()));
+            }
+
+            @Override public void committed(File photo) {
+                heard.add("committed " + (photo == null ? null : photo.getName()) + " exists="
+                    + (photo != null && photo.isFile()));
+            }
+        });
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        String a = engine.candidate().getName();
+        wallpaper.show(picked("b.png"), false, null);
+        env.drain();
+        String b = engine.candidate().getName();
+        assertFalse(journal.undo());
+        env.drain();
+        close(true);
+        env.drain();
+        assertEquals(Arrays.asList("shown " + a, "shown " + b, "shown " + a, "committed " + a + " exists=true"), heard);
+        assertEquals(a, port.phone);
+        assertEquals(0, copies());
+
+        // A visit with no photo step: Done set nothing.
+        heard.clear();
+        wallpaper.attach(journal);
+        close(true);
+        env.drain();
+        assertEquals(Arrays.asList("committed null exists=false"), heard);
+
+        // Revert, then Back: the committed picture.
+        heard.clear();
+        wallpaper.attach(journal);
+        wallpaper.show(picked("c.png"), false, null);
+        env.drain();
+        journal.revert();
+        env.drain();
+        close(false);
+        env.drain();
+        assertEquals(3, heard.size());
+        assertEquals("shown null", heard.get(1));
+        assertEquals("shown null", heard.get(2));
+
+        // A failed set: the screen goes back and Done set nothing.
+        heard.clear();
+        wallpaper.attach(journal);
+        wallpaper.show(picked("d.png"), false, null);
+        env.drain();
+        port.commitError = "wallpaper_failed";
+        close(true);
+        env.drain();
+        assertEquals("shown null", heard.get(1));
+        assertEquals("committed null exists=false", heard.get(2));
+        assertEquals("the phone's picture is back", port.phone, port.onScreen);
     }
 
     private PendingWallpaper.Listener wallpaperListener() {
