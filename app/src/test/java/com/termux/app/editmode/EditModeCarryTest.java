@@ -1,7 +1,9 @@
 package com.termux.app.editmode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -20,6 +22,32 @@ public class EditModeCarryTest {
     @Test
     public void aPlainStopCarriesNothing() {
         assertNull(EditModeCarry.afterStop(false, true, "now", "old"));
+    }
+
+    @Test
+    public void theTextTabAndPlacesSurviveTheHeader() {
+        EditModeCarry.Header in = EditModeCarry.decode(EditModeCarry.encode(
+            new EditModeCarry.Header("WINDOWS", true, EditPlaces.HOME, 2)));
+        assertEquals("WINDOWS", in.card);
+        assertTrue(in.textTab);
+        assertEquals(EditPlaces.HOME, in.startPlace);
+        assertEquals(2, in.movedTo);
+    }
+
+    @Test
+    public void anOldCarryWithTheCardAloneStillReads() {
+        EditModeCarry.Header old = EditModeCarry.decode("WINDOWS");
+        assertEquals("WINDOWS", old.card);
+        assertFalse(old.textTab);
+        assertEquals(EditPlaces.STAY, old.startPlace);
+        assertEquals(EditPlaces.STAY, old.movedTo);
+        assertEquals("rest", EditModeCarry.decode("rest").card);
+    }
+
+    @Test
+    public void defaultsAreLeftOutOfTheHeader() {
+        assertEquals("GLOBAL", EditModeCarry.encode(
+            new EditModeCarry.Header("GLOBAL", false, EditPlaces.STAY, EditPlaces.STAY)));
     }
 
     @Test

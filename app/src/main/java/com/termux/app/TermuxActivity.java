@@ -24702,7 +24702,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
                     && mEditMode.isOpen()) {
                     String carried = mEditMode.carry();
-                    mEditMode.leave();
+                    mEditMode.leaveForRebuild();
                     mEditMode.reopen(carried);
                     return;
                 }
@@ -24712,7 +24712,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     ? com.termux.app.editmode.EditModeCarry.afterStop(isChangingConfigurations(),
                         mEditMode.isOpen(), mEditMode.carry(), sEditModeCarry)
                     : null;
-                mEditMode.leave();
+                // A rebuild keeps the Workspace in front (the stack is saved after this stop).
+                if (kept != null) mEditMode.leaveForRebuild();
+                else mEditMode.leave();
                 if (kept != null) sEditModeCarry = kept;
                 // A picker standing alone has no edit mode to take it down.
                 mEditModePicker.close();
