@@ -350,6 +350,20 @@ public class CommandPaletteTerlSetTest {
         assertSame("the window in front leads the windows", front, rows.get(2));
     }
 
+    /** Night 2026-12-04 (L669): a window's prefix match never lifts it over "Go to Terminal". */
+    @Test
+    public void aLooserActionMatchStillComesBeforeEveryWindowRow() {
+        List<CommandPaletteRanking.Candidate> others = windowRows("ter", 18, null);
+        CommandPaletteFilter.Entry front = others.get(0).entry;
+        others.addAll(others("ter", action("pane.terminal", "Go to Terminal")));
+        List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
+            false, others, NO_USAGE, NO_USAGE, 20);
+        assertEquals("Terminal", rows.get(0).title);
+        assertEquals("Go to Terminal", rows.get(1).title);
+        assertSame("the window in front leads the windows", front, rows.get(2));
+        assertEquals(2 + CommandPaletteTerlSet.MAX_WINDOW_ROWS, rows.size());
+    }
+
     @Test
     public void aWorkspaceNumberFindsItsWindowAndANamedWindowItsName() {
         List<CommandPaletteFilter.Entry> byWorkspace = found(Collections.<LauncherAppEntry>emptyList(),

@@ -100,7 +100,7 @@ public final class CommandPaletteRanking {
 
     /**
      * {@code candidates} with every window jump row moved to {@link Source#WINDOW}, so in a typed
-     * search a window ranks after apps and actions of the same match level. The scores stay.
+     * search every window ranks after the apps, actions and contacts. The scores stay.
      */
     static void markWindows(@NonNull List<Candidate> candidates) {
         for (int i = 0; i < candidates.size(); i++) {
@@ -158,14 +158,16 @@ public final class CommandPaletteRanking {
 
         Collections.sort(ranked, (a, b) -> {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-            int byScore = Integer.compare(b.candidate.score, a.candidate.score);
-            if (byScore != 0) return byScore;
-            // A window jump row follows the apps and actions it ties with, however often used;
-            // among windows the host's order holds (the window in front first).
+            // Open windows are many and alike: they follow every app, action and contact that
+            // matches, whatever its match level (a window titled "Terminal \u00b7 Workspace 2"
+            // prefix-matches "ter" and would otherwise outscore "Go to Terminal"). Among windows
+            // the host's order holds (the window in front first).
             boolean windowA = a.candidate.source == Source.WINDOW;
             boolean windowB = b.candidate.source == Source.WINDOW;
             if (windowA != windowB) return windowA ? 1 : -1;
             if (windowA) return a.index - b.index;
+            int byScore = Integer.compare(b.candidate.score, a.candidate.score);
+            if (byScore != 0) return byScore;
             int byUsage = Double.compare(b.usage, a.usage);
             if (byUsage != 0) return byUsage;
             if (a.candidate.source != b.candidate.source)
