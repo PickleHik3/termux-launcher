@@ -364,9 +364,10 @@ public final class DockEditorController {
 
     // ------------------------------------------------------------------------------ state in front
 
-    /** Shows {@code kind}'s layout; the selection goes. */
+    /** Shows {@code kind}'s layout; the selection goes, and an act being picked for it is let go. */
     public void chooseKind(@NonNull DockLayoutKind kind) {
         if (!isOpen() || kind == mKind) return;
+        cancelPick();
         closeCardQuietly();
         mKind = kind;
         mPage = 0;

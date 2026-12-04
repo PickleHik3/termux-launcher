@@ -32,7 +32,6 @@ import com.termux.app.things.ThingCard;
 import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
 import com.termux.app.window.WindowLayer;
-import com.termux.app.window.WindowLayers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -91,6 +90,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** True while a drag edit mode drives here ends: a refusal is said at the drop point. */
     private boolean mDropping;
     private final Runnable mFrontChanged = this::followFront;
+    /** Whether the layouts were linked when the layout edited was last chosen: a change chooses again. */
+    private boolean mFollowedLinked;
+    /**
+     * The geometry standing when the model's selection named a place the Dock had not laid out yet
+     * (a step moved or resized the selected item): the selection is told to edit mode once the
+     * Dock's next geometry lands, so it is not cleared for a thing that is not drawn yet.
+     */
+    @Nullable private Geometry mSelectionWaitsOn;
 
     public DockThings(@NonNull Hosts hosts, @NonNull EditMode editMode) {
         mHosts = hosts;
@@ -181,8 +188,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         controller.setStatusPlaceSource(host::statusPlace);
         mController = controller;
         mPushed = Collections.emptyList();
+        mSelectionWaitsOn = null;
         controller.open();
         host.stage().setFrontListener(mFrontChanged);
+        mFollowedLinked = controller.linked();
         followFront();
     }
 
@@ -195,6 +204,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         controller.close();
         mHost = null;
         mPushed = Collections.emptyList();
+        mSelectionWaitsOn = null;
     }
 
     /** The editor's views for the visit: the overlay under edit mode's own, and the picking sheet. */
@@ -207,21 +217,36 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         overlay.setTouchOwnedElsewhere(true);
         mOverlay = overlay;
         mSheet = new DockEditorSheet(context, controller, host, overlay, host.sheetGlass());
-        ViewGroup layer = WindowLayers.host(host.activity(), WindowLayer.EDITOR);
-        if (layer == null) layer = WindowLayers.windowRoot(host.activity());
         // Under edit mode's own views: its touch owner answers first, its cards and bar stay on top.
+        // Only in the editor layer itself: with no editor host the Dock's overlay is not shown at all.
+        ViewGroup layer = editorLayer(host.activity());
         if (layer != null) layer.addView(overlay, 0, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    /** The layout in front changed (a page swiped): its Dock is the one edited now. */
-    private void followFront() {
+    /** The EDITOR layer's own host, or null: never the window root or the content frame. */
+    @Nullable
+    static ViewGroup editorLayer(@NonNull android.app.Activity activity) {
+        View host = activity.findViewById(WindowLayer.EDITOR.hostId());
+        return host instanceof ViewGroup ? (ViewGroup) host : null;
+    }
+
+    /**
+     * The layout in front changed (a page swiped), or the link did: the Dock of the page in front
+     * is the one edited now (Linux apps while linked is Terminal's). A drag or an act being picked
+     * for the layout left behind ends first, so nothing lands in the new one. True when it chose.
+     */
+    private boolean followFront() {
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
-        if (controller == null || host == null || !controller.isOpen()) return;
+        if (controller == null || host == null || !controller.isOpen()) return false;
+        mFollowedLinked = controller.linked();
         DockLayoutKind front = host.frontKind();
-        if (front == DockLayoutKind.LINUX_APPS && controller.layouts().isLinked()) front = DockLayoutKind.TERMINAL;
-        if (front != controller.kind()) controller.chooseKind(front);
+        if (front == DockLayoutKind.LINUX_APPS && mFollowedLinked) front = DockLayoutKind.TERMINAL;
+        if (front == controller.kind()) return false;
+        if (mOverlay != null) mOverlay.endDriven(true);
+        controller.chooseKind(front);
+        return true;
     }
 
     /** Whether Back is the Dock's now: its picking sheet, or a form or question on its card, is up. */
@@ -441,16 +466,43 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void refresh() {
         DockEditorController controller = mController;
         if (controller == null) return;
+        // Linking or unlinking with Linux apps in front changes which layout is edited.
+        if (controller.isOpen() && controller.linked() != mFollowedLinked && followFront()) return;
         if (mOverlay != null) mOverlay.update();
-        // The model moved its selection (a step selected what it made or moved): edit mode follows.
+        // The model moved its selection (a step selected what it made or moved): edit mode follows,
+        // once the Dock has laid out the place it names (the step's geometry is posted after it).
         List<String> ids = idsOf(controller.selection());
         if (!ids.equals(mPushed)) {
-            mPushed = ids;
-            mEditMode.selectThings(ids.isEmpty() && controller.isOpen() ? Collections.<String>emptyList() : ids);
+            Geometry now = geometry();
+            boolean landed = landed(ids, now);
+            if (!landed && mSelectionWaitsOn == null) mSelectionWaitsOn = now;
+            // A geometry that came and still lacks the place does not hold the selection any longer.
+            if (landed || now != mSelectionWaitsOn) {
+                mSelectionWaitsOn = null;
+                mPushed = ids;
+                mEditMode.selectThings(ids);
+            }
+        } else {
+            mSelectionWaitsOn = null;
         }
         render();
         if (mSheet != null && mSheet.isOpen()) mSheet.refresh();
         if (mChanged != null) mChanged.run();
+    }
+
+    /** Whether every id in {@code ids} stands where {@code geometry} draws it. */
+    static boolean landed(@NonNull List<String> ids, @NonNull Geometry geometry) {
+        for (String id : ids) {
+            int row = rowOf(id);
+            if (row >= 0) {
+                if (geometry.row(row) == null) return false;
+                continue;
+            }
+            DockEdit.Spot spot = spotOf(id);
+            Item item = spot == null ? null : geometry.item(spot);
+            if (item == null || !item.spot.equals(spot)) return false;
+        }
+        return true;
     }
 
     @Override
@@ -499,7 +551,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         LauncherDockEditorHost host = mHost;
         if (sheet == null || host == null) return;
         if (sheet.getParent() == null) {
-            ViewGroup layer = WindowLayers.host(host.activity(), WindowLayer.EDITOR);
+            ViewGroup layer = editorLayer(host.activity());
             if (layer != null) layer.addView(sheet, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
