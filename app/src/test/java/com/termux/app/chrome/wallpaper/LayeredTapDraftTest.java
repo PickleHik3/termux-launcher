@@ -124,4 +124,17 @@ public class LayeredTapDraftTest {
             assertTrue(LayeredPhotoActivity.tapFailureText(reason) != 0);
         }
     }
+
+    /** Edit mode's Undo puts a list back; a tap running then is not added when it ends. */
+    @Test public void restoredListDropsTheRunningTap() {
+        Tap a = new Tap(1, 0.1f, 0.1f, true);
+        Tap b = new Tap(2, 0.2f, 0.2f, false);
+        LayeredTapDraft draft = new LayeredTapDraft(java.util.Collections.<Tap>emptyList(), Arrays.asList(a, b), 3);
+        assertTrue(draft.offer(0.5f, 0.5f));
+        draft.restore(Arrays.asList(a));
+        assertEquals(Arrays.asList(a), draft.taps());
+        assertNull(draft.finished(new Tap(draft.takeId(), 0.5f, 0.5f, true)));
+        assertEquals(Arrays.asList(a), draft.taps());
+        assertFalse(draft.running());
+    }
 }

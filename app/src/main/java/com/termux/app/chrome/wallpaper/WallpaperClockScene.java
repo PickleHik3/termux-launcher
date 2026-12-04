@@ -51,6 +51,17 @@ public final class WallpaperClockScene {
     }
 
     /**
+     * This scene with {@code next} as its clock, in the same place over the same photo: edit mode's
+     * live preview of a clock change. The ink follows the new colour; one from the photo keeps the
+     * ink measured for this scene.
+     */
+    @NonNull
+    public WallpaperClockScene withClock(@NonNull LayeredStore.Clock next) {
+        int ink = next.fromPhoto() ? this.ink : WallpaperClockArt.inkOf(next, 0);
+        return new WallpaperClockScene(next, ink, ground, mHome, frameWidth, frameHeight);
+    }
+
+    /**
      * The clock's boxes ({@link WallpaperClockPolicy#boxesInto}) in a picture of the frame drawn
      * with its origin at ({@code originX}, {@code originY}) and scaled by {@code scaleX},
      * {@code scaleY}: the frame itself is (0, 0, 1, 1). Allocates nothing.

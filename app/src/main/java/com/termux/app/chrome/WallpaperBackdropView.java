@@ -283,6 +283,7 @@ public final class WallpaperBackdropView extends View {
         clock.boxesInto(mDest.left, mDest.top, (float) mDest.width() / clock.frameWidth,
             (float) mDest.height() / clock.frameHeight, mClockBoxes);
         art.setBoxes(mClockBoxes);
+        placeClockRing();
     }
 
     /** True while the clock is set, timed and boxed, and not faded out. */
@@ -459,6 +460,85 @@ public final class WallpaperBackdropView extends View {
         }
         canvas.restoreToCount(save);
         if (Color.alpha(mDimColor) > 0) canvas.drawRect(mDest, mDimPaint);
+        drawClockRing(canvas, offsetPx, offsetYPx);
+    }
+
+    // ---- Edit mode: the clock as a thing, taps on the picture -----------------------------------
+
+    /** Edit mode's ring around the wallpaper clock while it is selected; null while it is not. */
+    @Nullable private android.graphics.drawable.Drawable mClockRing;
+    @NonNull private final Rect mClockRingBounds = new Rect();
+
+    /** Rings the wallpaper clock (edit mode selected it), or takes the ring off with null. */
+    public void setClockRing(@Nullable android.graphics.drawable.Drawable ring) {
+        if (ring == mClockRing) return;
+        mClockRing = ring;
+        placeClockRing();
+        invalidate();
+    }
+
+    /**
+     * The wallpaper clock's box, time and date together, in screen pixels as drawn now (pan and
+     * layer offset included); false when no clock is drawn.
+     */
+    public boolean clockBoxOnScreen(@NonNull Rect out) {
+        if (!clockShown() || mDest.isEmpty() || !clockBoxInView(out)) return false;
+        float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
+        out.offset(Math.round(mLocation[0] - offsetPx - mClockX),
+            Math.round(mLocation[1] - offsetYPx + mClockY));
+        return true;
+    }
+
+    /**
+     * The wallpaper frame's pixel under the screen point ({@code rawX}, {@code rawY}) into
+     * {@code out} (x, y), the pan included; false when no frame is drawn or the point is off it.
+     */
+    public boolean frameAt(float rawX, float rawY, @NonNull float[] out) {
+        if (mFrame == null || mDest.isEmpty()) return false;
+        float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
+        float x = rawX - mLocation[0] + offsetPx - mDest.left;
+        float y = rawY - mLocation[1] + offsetYPx - mDest.top;
+        if (x < 0f || y < 0f || x >= mDest.width() || y >= mDest.height()) return false;
+        out[0] = x;
+        out[1] = y;
+        return true;
+    }
+
+    /** The clock's boxes, time and date, in this view's coordinates before any offset. */
+    private boolean clockBoxInView(@NonNull Rect out) {
+        WallpaperClockScene clock = mClock;
+        if (clock == null) return false;
+        float[] b = mClockBoxes;
+        float left = b[WallpaperClockPolicy.CLOCK_LEFT];
+        float top = b[WallpaperClockPolicy.CLOCK_TOP];
+        float right = b[WallpaperClockPolicy.CLOCK_RIGHT];
+        float bottom = b[WallpaperClockPolicy.CLOCK_BOTTOM];
+        if (clock.clock.date) {
+            left = Math.min(left, b[WallpaperClockPolicy.DATE_LEFT]);
+            right = Math.max(right, b[WallpaperClockPolicy.DATE_RIGHT]);
+            bottom = Math.max(bottom, b[WallpaperClockPolicy.DATE_BOTTOM]);
+        }
+        if (right <= left || bottom <= top) return false;
+        out.set(Math.round(left), Math.round(top), Math.round(right), Math.round(bottom));
+        return true;
+    }
+
+    /** Sets the ring's bounds from the clock's boxes; on a new ring, clock or rect, never per draw. */
+    private void placeClockRing() {
+        if (mClockRing == null) return;
+        if (!clockBoxInView(mClockRingBounds)) mClockRingBounds.setEmpty();
+        mClockRing.setBounds(mClockRingBounds);
+    }
+
+    private void drawClockRing(@NonNull Canvas canvas, float offsetPx, float offsetYPx) {
+        android.graphics.drawable.Drawable ring = mClockRing;
+        if (ring == null || mClockRingBounds.isEmpty() || !clockShown()) return;
+        int save = canvas.save();
+        canvas.translate(-offsetPx - mClockX, -offsetYPx + mClockY);
+        ring.draw(canvas);
+        canvas.restoreToCount(save);
     }
 
     /**

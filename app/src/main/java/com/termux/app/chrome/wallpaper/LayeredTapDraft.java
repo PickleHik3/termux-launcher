@@ -103,6 +103,17 @@ public final class LayeredTapDraft {
         return next;
     }
 
+    /**
+     * The list becomes {@code taps} (an Undo step of edit mode put it back); a tap running is
+     * dropped when it ends and the waiting one never runs.
+     */
+    public void restore(@NonNull List<LayeredTaps.Tap> taps) {
+        mTaps.clear();
+        mTaps.addAll(taps);
+        mWaiting = null;
+        if (mRunning) mDropRunning = true;
+    }
+
     /** Drops the last tap; false when there is none. */
     public boolean undo() {
         if (mTaps.isEmpty()) return false;
