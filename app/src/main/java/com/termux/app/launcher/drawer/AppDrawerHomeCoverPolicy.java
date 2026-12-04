@@ -12,4 +12,12 @@ public final class AppDrawerHomeCoverPolicy {
     public static float homeAlpha(float progress) {
         return 1f - AppDrawerTransitionGeometry.clamp01(progress);
     }
+
+    /**
+     * Home's A-Z side column stands in the edge stack, outside Home's pane, so it is faded here
+     * on its own: the same curve as Home, or it prints through the plane as a second rail.
+     */
+    public static float azColumnAlpha(float progress) {
+        return homeAlpha(progress);
+    }
 }
