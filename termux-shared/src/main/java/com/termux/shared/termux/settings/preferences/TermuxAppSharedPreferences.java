@@ -65,6 +65,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                                        @Nullable SharedPreferences multiProcessSharedPreferences, @NonNull String displayIdSuffix) {
         super(context, sharedPreferences, multiProcessSharedPreferences);
         mDisplayIdSuffix = displayIdSuffix;
+        migrateLegacyFoldTabs(sharedPreferences);
         sTerminalPageId = sharedPreferences.getInt(PageLookKeys.KEY_TERMINAL_PAGE_ID, -1);
         setFontVariables(context);
     }
@@ -1042,16 +1043,27 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      * once; anything else reads as on.
      */
     public boolean isTerlWindowsFoldTabs() {
-        if (mSharedPreferences != null && !reads().contains(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS)) {
-            String legacy = SharedPreferenceUtils.getString(mSharedPreferences,
-                TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD_LEGACY, "", false);
-            if (TERMUX_APP.TERL_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
-                SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
-                    false, false);
-            }
-        }
+        migrateLegacyFoldTabs(mSharedPreferences);
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
             TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS);
+    }
+
+    /**
+     * Writes off for a legacy {@code stay} when the switch was never saved. Run at preference load
+     * and by the settings registry's store before it reads the key, so every reader agrees.
+     */
+    // TODO(2.1): remove once users have migrated from pre.6
+    public static void migrateLegacyFoldTabs(@Nullable SharedPreferences prefs) {
+        if (prefs == null || prefs.contains(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS)) return;
+        String legacy;
+        try {
+            legacy = prefs.getString(TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD_LEGACY, null);
+        } catch (ClassCastException e) {
+            return;
+        }
+        if (TERMUX_APP.TERL_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
+            prefs.edit().putBoolean(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS, false).apply();
+        }
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */

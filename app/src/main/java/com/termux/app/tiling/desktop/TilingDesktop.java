@@ -3367,10 +3367,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
-            // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
-            // the room above it and the others are covered, not resized; or, folding (#487), they
-            // fold into tabs, which the bar shows in its row. Worked out per render and never stored,
-            // so keyboard down gives back the layout as laid out.
+            // Keyboard up (ADR 0048 §6): laid out for the room with it down. Folding (#487), the
+            // focused window takes the room above it and the others fold into tabs, which the bar
+            // shows in its row; with the switch off every window shortens to end above the keyboard
+            // (real resizes, nothing covered). Worked out per render and never stored, so keyboard
+            // down gives back the layout as laid out.
             KeyboardFold.Arranged covered = fullScreen != null ? null
                 : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
                     viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity,
