@@ -704,6 +704,8 @@ public final class CommandPaletteView extends View {
         clipToFrame(canvas);
         float specularAlpha = 0.35f + 0.5f * mProgress;
         int specular = ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, Math.round(33f * specularAlpha));
+        // The paint's alpha modulates the shader: set here, not inherited from the fills above.
+        mFill.setColor(ColorUtils.setAlphaComponent(mGlassBase, mGlassAlpha));
         mFill.setShader(new RadialGradient(
             mFrame.left + mFrame.width() * 0.62f, mFrame.top + mFrame.height() * 0.18f,
             dp(SPECULAR_RADIUS),
@@ -901,6 +903,11 @@ public final class CommandPaletteView extends View {
         return content + PaneShape.contentInsetPx(mRadius);
     }
 
+    /** Whether the list draws its bottom fade: on the palette's own glass, with rows below. */
+    boolean drawsBottomFade() {
+        return !mOverBarGlass && mScrollOffset < maxScroll() - 0.5f;
+    }
+
     /** The current scroll offset, for tests. */
     float scrollOffset() {
         return mScrollOffset;
@@ -915,8 +922,12 @@ public final class CommandPaletteView extends View {
         // The bottom fade is the glass deepening toward the edge while more rows wait below, drawn
         // behind the rows: painted over them it greyed the last visible row into the frame's
         // bottom, so a row that was on screen read as disabled. Scrolled to the end there is
-        // nothing below to hint at.
-        if (mScrollOffset < maxScroll() - 0.5f) {
+        // nothing below to hint at. Over the control bar's glass there is no palette glass to
+        // deepen: a band of the glass base there reads as a hole in the bar, so none is drawn.
+        if (drawsBottomFade()) {
+            // A shader is modulated by the paint's alpha: the gradient carries its own, so the
+            // paint is opaque here rather than whatever the last fill (the caret, a chip) left.
+            mFill.setColor(Color.BLACK);
             mFill.setShader(new LinearGradient(0f, bottom - dp(BOTTOM_FADE_H), 0f, bottom,
                 Color.TRANSPARENT,
                 withBodyAlpha(ColorUtils.setAlphaComponent(mGlassBase, 230), alpha),

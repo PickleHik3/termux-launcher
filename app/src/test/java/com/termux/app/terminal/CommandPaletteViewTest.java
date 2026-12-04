@@ -4,6 +4,8 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -120,6 +123,55 @@ public class CommandPaletteViewTest {
             Settings.Global.putFloat(
                 ApplicationProvider.getApplicationContext().getContentResolver(),
                 Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+        }
+    }
+
+    /**
+     * The bottom fade's shader is modulated by the paint's alpha. It used to inherit whatever the
+     * previous fill left, so it drew near-opaque on the caret's on half and faint on its off half:
+     * the bottom of an overflowing list blinked with the caret.
+     */
+    @Test
+    public void bottomFade_drawsAtTheSameAlphaInBothHalvesOfTheCaretBlink() {
+        CommandPaletteView view = palette();
+        view.setRows(overflowingList(), 40);
+
+        ReflectionHelpers.setField(view, "mCaretOn", true);
+        FadeCanvas on = new FadeCanvas();
+        view.draw(on);
+        ReflectionHelpers.setField(view, "mCaretOn", false);
+        FadeCanvas off = new FadeCanvas();
+        view.draw(off);
+
+        assertEquals("one fade with the caret on", 1, on.fadeAlphas.size());
+        assertEquals("one fade with the caret off", 1, off.fadeAlphas.size());
+        assertEquals("the caret's phase does not reach the fade", on.fadeAlphas.get(0),
+            off.fadeAlphas.get(0));
+        assertEquals("the gradient carries its own alpha", 255, (int) off.fadeAlphas.get(0));
+    }
+
+    /** Over the control bar's glass the palette has no glass of its own to deepen. */
+    @Test
+    public void bottomFade_isNotDrawnOverTheBarsGlass() {
+        CommandPaletteView view = palette();
+        view.setOverBarGlass(true);
+        view.setRows(overflowingList(), 40);
+
+        FadeCanvas canvas = new FadeCanvas();
+        view.draw(canvas);
+
+        assertTrue("no fade band over the bar", canvas.fadeAlphas.isEmpty());
+    }
+
+    /** Records the paint alpha of each rectangle drawn with a linear gradient: the bottom fade. */
+    private static final class FadeCanvas extends Canvas {
+        final List<Integer> fadeAlphas = new ArrayList<>();
+
+        @Override
+        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+            // The colour's alpha: legacy graphics keep getAlpha() apart from setColor().
+            if (paint.getShader() instanceof LinearGradient) fadeAlphas.add(Color.alpha(paint.getColor()));
+            super.drawRect(left, top, right, bottom, paint);
         }
     }
 

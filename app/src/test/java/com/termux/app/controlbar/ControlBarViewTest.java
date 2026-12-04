@@ -612,6 +612,50 @@ public class ControlBarViewTest {
         assertEquals("open: the pills' room", view.foldRowPx(), view.paletteClearPx());
     }
 
+    /**
+     * Parity on Home: the palette's row top less its drawn part is the outline's top. The cells
+     * stand in both rows' box there, a row above the palette's room; read as the row, it stood the
+     * query line above the glass and left a band under the results (pong, 2026-12-04).
+     */
+    @Test public void onHomeThePalettesTopIsTheOutlinesTop() {
+        view.setForm(ControlBarForm.TWO_ROWS);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.setPaletteHeightPx(200f);
+        // Not in a window, the morph lands at once: laid out at its bounds, the outline fills them.
+        int bounds = view.morphBoundsPx();
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(bounds, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, bounds);
+
+        assertEquals("the palette's part is what it asked for", 200f, view.paletteDrawnPx(), 0.5f);
+        assertEquals("its top is the outline's", 0f,
+            view.paletteRowTopPx() - view.paletteDrawnPx(), 0.5f);
+        assertTrue("the cells' box stands higher than the palette's row on Home",
+            view.contentTopPx() < view.paletteRowTopPx() - 1f);
+    }
+
+    /**
+     * An empty Dock layout while typing leaves the open palette's morph no room: the row the palette
+     * stands on is still the morph's, so its top stays the outline's, not the cells' top above it.
+     */
+    @Test public void paletteTopMatchesOutlineWithEmptyTypingDock() {
+        com.termux.app.controlbar.dock.DockLayout shipped =
+            com.termux.app.controlbar.dock.DockLayoutDefaults.terminal();
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setButtonRows(DockButtonRows.of(shipped.withRows(
+            java.util.Collections.<com.termux.app.controlbar.dock.DockRow>emptyList()), shipped));
+        view.setPaletteHeightPx(200f);
+        view.setTyping(true);
+        int bounds = view.morphBoundsPx();
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(bounds, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, bounds);
+
+        assertTrue("the palette is drawn", view.paletteDrawnPx() > 0f);
+        assertEquals("its top is the outline's", 0f,
+            view.paletteRowTopPx() - view.paletteDrawnPx(), 0.5f);
+    }
+
     private ControlBarRows foldedRows(long... ids) {
         List<ControlBarFront.Window> windows = new ArrayList<>();
         List<ControlBarFront.FoldTab> tabs = new ArrayList<>();

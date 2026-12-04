@@ -2705,7 +2705,17 @@ public final class ControlBarView extends View {
     /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
     public float paletteDrawnPx() {
         if (mMorph == null) return 0f;
-        return Math.max(0f, outlineHeightPx() - mRoomPx - paletteClearPx());
+        return ControlBarMorph.paletteDrawnPx(outlineHeightPx(), mRoomPx, paletteClearPx());
+    }
+
+    /**
+     * The row the palette stands on, px from the view's top: the state's room, the same one
+     * {@link #paletteDrawnPx} stands above, so the palette's top is the outline's. Not the cells'
+     * top ({@link #contentTopPx}): on Home those stand in both rows' box, a row above the room.
+     */
+    float paletteRowTopPx() {
+        if (mMorph == null) return contentTopPx() - paletteClearPx();
+        return ControlBarMorph.paletteRowTopPx(getHeight(), mRoomPx, paletteClearPx());
     }
 
     /** Whether a morph is running. */

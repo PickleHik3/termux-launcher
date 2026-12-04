@@ -169,6 +169,25 @@ public final class ControlBarMorph {
         out[3] = bounds;
     }
 
+    /**
+     * The palette's part of an outline {@code heightPx} tall: what stands above the state's room
+     * ({@code roomPx}) and the folded tabs' clearance ({@code clearPx}), px.
+     */
+    public static float paletteDrawnPx(float heightPx, float roomPx, float clearPx) {
+        return Math.max(0f, heightPx - roomPx - clearPx);
+    }
+
+    /**
+     * The top of the row the palette stands on, px from the top of bounds {@code boundsPx} tall:
+     * the state's room, measured as {@link #paletteDrawnPx} measures it, and the clearance above
+     * it. The palette's content reads this less the drawn part as its top, so that top is the
+     * {@link #outline}'s whenever the palette is drawn; on Home the cells stand in both rows' box,
+     * whose top is a row higher than the palette's room.
+     */
+    public static float paletteRowTopPx(float boundsPx, float roomPx, float clearPx) {
+        return boundsPx - roomPx - clearPx;
+    }
+
     /** The outline's top corners' radius at {@code heightPx}: the card's, never past half its height. */
     public static float topCornerPx(float radiusPx, float heightPx) {
         return Math.max(0f, Math.min(radiusPx, Math.max(0f, heightPx) / 2f));
