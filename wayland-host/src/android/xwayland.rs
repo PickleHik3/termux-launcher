@@ -84,9 +84,21 @@ pub fn start(state: &mut State, config: XwaylandConfig) {
         ("XDG_RUNTIME_DIR", &config.runtime_dir),
     ];
     // Display 0 is the launcher's own X server (the Display); Xwayland starts from 1 upward, on
-    // the first number with no lock or socket, and on the next one if a spawn is refused.
+    // the first number nothing holds. An orphaned socket (no lock, nobody listening) is removed
+    // here; one that answers is never touched.
+    let socket_dir = tmp_dir.join(".X11-unix");
     let taken = |n: u32| {
-        tmp_dir.join(format!(".X{n}-lock")).exists() || tmp_dir.join(".X11-unix").join(format!("X{n}")).exists()
+        let socket = socket_dir.join(format!("X{n}"));
+        let facts = xlock::DisplayFacts {
+            lock_held: tmp_dir.join(format!(".X{n}-lock")).exists(),
+            socket_exists: socket.exists(),
+            socket_listening: UnixStream::connect(&socket).is_ok(),
+        };
+        if xlock::reclaim_socket(facts) {
+            let _ = std::fs::remove_file(&socket);
+            linfo!("removed orphaned X socket :{n}");
+        }
+        xlock::display_taken(facts)
     };
     let mut from = 1;
     let (xwayland, client) = loop {
@@ -105,13 +117,20 @@ pub fn start(state: &mut State, config: XwaylandConfig) {
             |_| {},
         ) {
             Ok(v) => break v,
-            Err(e) => e.to_string(),
+            Err(e) => e,
         };
-        lwarn!("Xwayland cannot take display :{number}: {err}");
-        from = number + 1;
+        match xlock::retry_after(number, err.kind()) {
+            Some(next) => {
+                lwarn!("Xwayland cannot take display :{number}: {err}");
+                from = next;
+            }
+            None => {
+                lerror!("cannot spawn Xwayland: {err}");
+                return;
+            }
+        }
     };
     let wm_client = client.clone();
-    let socket_dir = tmp_dir.join(".X11-unix");
     let token = state.loop_handle.insert_source(xwayland, move |event, _, state| match event {
         XWaylandEvent::Ready { x11_socket, display_number } => {
             match X11Wm::start_wm(state.loop_handle.clone(), x11_socket, wm_client.clone()) {

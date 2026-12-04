@@ -41,9 +41,63 @@ pub fn next_free_display(from: u32, taken: impl Fn(u32) -> bool) -> Option<u32> 
     (from.max(1)..=MAX_XWAYLAND_DISPLAY).find(|n| !taken(*n))
 }
 
+/// What the filesystem says about one display number, for Xwayland's pick.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DisplayFacts {
+    /// `.X<n>-lock` exists after stale locks were removed, so its owner is alive (or not ours).
+    pub lock_held: bool,
+    /// `.X11-unix/X<n>` exists.
+    pub socket_exists: bool,
+    /// Something accepted a connection on that socket.
+    pub socket_listening: bool,
+}
+
+/// Whether the number is in use: a live lock, or a socket something listens on.
+pub fn display_taken(f: DisplayFacts) -> bool {
+    f.lock_held || f.socket_listening
+}
+
+/// Whether the socket file is an orphan to delete: it exists, nothing listens on it and no live
+/// lock owns it. A socket that answers is never removed.
+pub fn reclaim_socket(f: DisplayFacts) -> bool {
+    f.socket_exists && !f.socket_listening && !f.lock_held
+}
+
+/// After `XWayland::spawn(Some(number))` failed with `kind`, the next number to try, or None to
+/// stop. Only a display reservation conflict (smithay's lock grab or bind failing, which it
+/// reports as `AddrInUse`) moves on; anything else (the binary missing, not executable, a
+/// descriptor limit) would fail the same way on every number.
+pub fn retry_after(number: u32, kind: std::io::ErrorKind) -> Option<u32> {
+    (kind == std::io::ErrorKind::AddrInUse).then_some(number + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::ErrorKind;
+
+    #[test]
+    fn orphaned_socket_without_lock_does_not_reserve_display() {
+        let dead = DisplayFacts { lock_held: false, socket_exists: true, socket_listening: false };
+        assert!(reclaim_socket(dead));
+        assert!(!display_taken(dead));
+        let facts = |n: u32| if n == 1 { dead } else { DisplayFacts::default() };
+        assert_eq!(next_free_display(1, |n| display_taken(facts(n))), Some(1));
+
+        let live = DisplayFacts { lock_held: false, socket_exists: true, socket_listening: true };
+        assert!(!reclaim_socket(live));
+        assert!(display_taken(live));
+        let owned = DisplayFacts { lock_held: true, socket_exists: true, socket_listening: false };
+        assert!(!reclaim_socket(owned));
+        assert!(display_taken(owned));
+    }
+
+    #[test]
+    fn spawn_retry_distinguishes_contention_from_exec_failure() {
+        assert_eq!(retry_after(1, ErrorKind::AddrInUse), Some(2));
+        assert_eq!(retry_after(1, ErrorKind::NotFound), None);
+        assert_eq!(retry_after(1, ErrorKind::PermissionDenied), None);
+    }
 
     #[test]
     fn xwayland_never_takes_display_zero() {
