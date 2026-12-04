@@ -775,4 +775,18 @@ public class BaysTest {
         Bays.State back = Bays.sync(tiles(2, 3, 1), away, 1, PHONE);
         assertEquals(Arrays.toString(back.windows()), Arrays.toString(Bays.restore(back, 1, slot, PHONE).windows()));
     }
+
+    @Test
+    public void aTileBesideAPaneOfTwoReturnsBesideTheWholePane() {
+        // One bay: 1 beside a pane of 2 and 3 stacked; 1 floats and tiles again.
+        Bays.State bay = Bays.split(Bays.split(open(1), 1, 2, true, PHONE), 2, 3, false, PHONE);
+        Bays.Slot slot = Bays.slotOf(bay, 1, PHONE);
+        Bays.Arranged before = Bays.arrange(bay, PHONE);
+        Bays.State back = floatedAndBack(bay, 1, 2, 2, 3);
+        Bays.Arranged after = Bays.arrange(Bays.restore(back, 1, slot, PHONE), PHONE);
+        for (long id : new long[] {1, 2, 3}) {
+            assertRect(at(after, id), at(before, id).left, at(before, id).top, at(before, id).right,
+                at(before, id).bottom);
+        }
+    }
 }

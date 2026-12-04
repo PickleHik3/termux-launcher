@@ -30,6 +30,15 @@ public class ShellPhaseTrackerTest {
         assertEquals(ShellPhaseTracker.Phase.NONE, observe(W + 100 + Q + 6000, false, false, true, true));
     }
 
+    /** Terl's pass runs on resolver readings alone, with no screen text: working, then idle, finishes the pane. */
+    @Test
+    public void resolverReadingsAloneGiveAnUnseenPaneAFinishMark() {
+        observe(0, true, false, false, false);
+        observe(W + 100, true, false, false, false);
+        ShellPhaseTracker.Phase phase = observe(W + 200, false, true, false, false);
+        assertEquals(Boolean.TRUE, com.termux.app.terminal.WindowStateMark.finishedBy(phase));
+    }
+
     @Test
     public void anUnseenCommandThatWorksThenGoesQuietIsDone() {
         observe(0, true, false, false, false);

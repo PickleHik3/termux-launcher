@@ -676,14 +676,14 @@ public final class Bays {
     public static final class Slot {
         final int bayIndex;
         final int bayCount;
-        /** A window of the pane it split, or {@link #NONE} when it filled a bay alone. */
-        final long sibling;
+        /** The windows of the whole pane it split, or empty when it filled a bay alone. */
+        @NonNull final List<Long> siblings;
         final int side;
 
-        Slot(int bayIndex, int bayCount, long sibling, int side) {
+        Slot(int bayIndex, int bayCount, @NonNull List<Long> siblings, int side) {
             this.bayIndex = bayIndex;
             this.bayCount = bayCount;
-            this.sibling = sibling;
+            this.siblings = siblings;
             this.side = side;
         }
     }
@@ -694,13 +694,13 @@ public final class Bays {
         int b = state.bayOf(id);
         if (b < 0) return null;
         Split parent = parentOfLeaf(state.bays.get(b).root, id);
-        if (parent == null) return new Slot(b, state.bays.size(), NONE, SIDE_LEFT);
+        if (parent == null) return new Slot(b, state.bays.size(), Collections.<Long>emptyList(), SIDE_LEFT);
         boolean first = parent.first instanceof Leaf && ((Leaf) parent.first).id == id;
         boolean across = !(parent.rows ^ metrics.wide());
         List<Long> near = new ArrayList<>();
         leaves(first ? parent.second : parent.first, near);
         int side = across ? (first ? SIDE_LEFT : SIDE_RIGHT) : (first ? SIDE_TOP : SIDE_BOTTOM);
-        return new Slot(b, state.bays.size(), near.get(0), side);
+        return new Slot(b, state.bays.size(), near, side);
     }
 
     @Nullable
@@ -713,25 +713,54 @@ public final class Bays {
         return in != null ? in : parentOfLeaf(split.second, id);
     }
 
+    /** The subtree of {@code node} holding exactly the windows {@code ids}, or null. */
+    @Nullable
+    private static Node subtreeOf(@NonNull Node node, @NonNull List<Long> ids) {
+        List<Long> here = new ArrayList<>();
+        leaves(node, here);
+        if (here.size() == ids.size() && here.containsAll(ids)) return node;
+        if (!(node instanceof Split)) return null;
+        Split split = (Split) node;
+        Node in = subtreeOf(split.first, ids);
+        return in != null ? in : subtreeOf(split.second, ids);
+    }
+
+    @NonNull
+    private static Node replaceNode(@NonNull Node node, @NonNull Node target, @NonNull Node with) {
+        if (node == target) return with;
+        if (!(node instanceof Split)) return node;
+        Split split = (Split) node;
+        return split.with(replaceNode(split.first, target, with), replaceNode(split.second, target, with));
+    }
+
     /**
      * {@code id}, which {@code state} now holds wherever a returning tile lands, back at {@code slot}:
-     * its own bay at the same place in the row, or its side of the pane it shared. {@code state}
-     * unchanged when the layout has changed since (another bay count, its neighbour gone or moved
-     * to another bay).
+     * its own bay at the same place in the row, or its side of the whole pane it shared.
+     * {@code state} unchanged when the layout has changed since (another bay count, the pane it
+     * shared split up, gone or moved to another bay).
      */
     @NonNull
     public static State restore(@NonNull State state, long id, @Nullable Slot slot, @NonNull Metrics metrics) {
         if (slot == null || state.bayOf(id) < 0) return state;
         State without = remove(state, id);
-        if (slot.sibling == NONE) {
+        if (slot.siblings.isEmpty()) {
             if (without.bays.size() != slot.bayCount - 1) return state;
             if (slot.bayIndex < without.bays.size()) {
                 return newBayBeside(without, without.bays.get(slot.bayIndex).windows()[0], id, true, metrics);
             }
             return newBayBeside(without, NONE, id, false, metrics);
         }
-        if (without.bays.size() != slot.bayCount || without.bayOf(slot.sibling) != slot.bayIndex) return state;
-        return placeBeside(without, slot.sibling, id, slot.side, metrics);
+        if (without.bays.size() != slot.bayCount || without.bayOf(slot.siblings.get(0)) != slot.bayIndex) return state;
+        Bay bay = without.bays.get(slot.bayIndex);
+        Node pane = subtreeOf(bay.root, slot.siblings);
+        if (pane == null) return state;
+        boolean across = slot.side == SIDE_LEFT || slot.side == SIDE_RIGHT;
+        boolean first = slot.side == SIDE_LEFT || slot.side == SIDE_TOP;
+        Leaf moved = new Leaf(id);
+        Split split = Split.even(!across ^ metrics.wide(), first ? moved : pane, first ? pane : moved);
+        List<Bay> bays = new ArrayList<>(without.bays);
+        bays.set(slot.bayIndex, new Bay(replaceNode(bay.root, pane, split), bay.recent));
+        return withFirst(focus(without.derive(bays, without.focused, without.first), id), metrics.shown());
     }
 
     /** A new full-screen bay holding {@code newId}, right of the focused one (leader+Shift+Return); it takes focus. */

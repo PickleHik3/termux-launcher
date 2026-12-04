@@ -3450,7 +3450,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         mBays.clear();
-        mFloatSlots.clear();
+        // A closed window's slot goes; a Float's stays through rendering until it tiles again.
+        if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.window(slotId) == null);
         mBays.putAll(states);
         mView.keepPages(liveLevels);
         mNavRenderedCentre = liveCentre;

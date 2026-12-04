@@ -4134,6 +4134,25 @@ public class TilingDesktopTest {
         assertTrue("a tile again", shown(frame(desktop, 2), host.created.get(1)));
     }
 
+    /** A Float's place survives the render its own toggle runs: it tiles back where it left. */
+    @Test public void aFloatReturnsToItsFirstBayAfterRendering() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        int[] first = bounds(frame(desktop, 1));
+        int[] second = bounds(frame(desktop, 2));
+        assertTrue(desktop.focusWindow(1));
+        assertTrue(desktop.toggleFrontFloat());
+        idle();
+        assertTrue(desktop.stack().window(1).isFloat());
+        assertTrue(desktop.toggleFrontFloat());
+        idle();
+        assertFalse(desktop.stack().window(1).isFloat());
+        assertArrayEquals("window 1 is where it was", first, bounds(frame(desktop, 1)));
+        assertArrayEquals("window 2 is where it was", second, bounds(frame(desktop, 2)));
+    }
+
     @Test public void pinShowsTheFloatOnEveryWorkspaceAndUnpinReturnsItToItsOwn() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

@@ -27344,6 +27344,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void onWindowForegroundResolved() {
         refreshTerminalWindowBar();
+        // Terl's shells judge a silent command by this reading, with no screen output to ask.
+        if (mTilingDesktop != null) {
+            observeTerlPhases(android.os.SystemClock.uptimeMillis());
+            scheduleTerlMarks();
+        }
         syncBackgroundProcessStack();
         // What runs in a pane is part of the arrangement the autosave keeps for a kill; a poll
         // that moved only a CPU reading changes nothing it keeps.
@@ -36487,6 +36492,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // way — but updateStatusWidgets also owns starting and stopping the sampler, and
             // skipping it would make that depend on which mode the user happens to be in.
             mStatusBar.updateStatusWidgets();
+            // Terl's shells are read whether or not the legacy bar is shown.
+            java.util.List<Integer> terlPids = terlShellPids();
+            if (!terlPids.isEmpty()) scheduleWindowLabelPoll(terlPids);
             return;
         }
 
@@ -37270,6 +37278,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * a command that went quiet after a stretch of work while unseen finishes its pane, one that
      * stopped on a question asks for the user, and working again takes either back.
      */
+    /** The pids of Terl's shells, for the foreground resolver; empty when Terl is not running. */
+    @NonNull
+    private java.util.List<Integer> terlShellPids() {
+        java.util.List<Integer> pids = new java.util.ArrayList<>();
+        if (mTilingDesktop == null || mPaneController == null) return pids;
+        for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+            if (!com.termux.app.tiling.TilingHostedIds.isTilingWindow(window.hostedWidgetId())) continue;
+            for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
+            }
+        }
+        return pids;
+    }
+
     private void observeTerlPhases(long nowMs) {
         if (mTilingDesktop == null || mPaneController == null) return;
         TerminalSession seen = seenTerlShell();
