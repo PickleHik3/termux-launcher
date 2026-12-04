@@ -157,15 +157,19 @@ public final class CommandPaletteRanking {
         if (pinned != null) pinned.pinned = true;
 
         Collections.sort(ranked, (a, b) -> {
-            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
             // Open windows are many and alike: they follow every app, action and contact that
-            // matches, whatever its match level (a window titled "Terminal \u00b7 Workspace 2"
-            // prefix-matches "ter" and would otherwise outscore "Go to Terminal"). Among windows
-            // the host's order holds (the window in front first).
+            // matches, whatever its match level or what the query remembers (a window titled
+            // "Terminal \u00b7 Workspace 2" prefix-matches "ter" and would otherwise outscore "Go to
+            // Terminal"). The pin and the score then order each group on its own; windows of one
+            // score keep the host's order (the window in front first).
             boolean windowA = a.candidate.source == Source.WINDOW;
             boolean windowB = b.candidate.source == Source.WINDOW;
             if (windowA != windowB) return windowA ? 1 : -1;
-            if (windowA) return a.index - b.index;
+            if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            if (windowA) {
+                int byWindowScore = Integer.compare(b.candidate.score, a.candidate.score);
+                return byWindowScore != 0 ? byWindowScore : a.index - b.index;
+            }
             int byScore = Integer.compare(b.candidate.score, a.candidate.score);
             if (byScore != 0) return byScore;
             int byUsage = Double.compare(b.usage, a.usage);

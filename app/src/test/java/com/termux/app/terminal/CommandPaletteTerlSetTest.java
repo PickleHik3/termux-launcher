@@ -364,6 +364,28 @@ public class CommandPaletteTerlSetTest {
         assertEquals(2 + CommandPaletteTerlSet.MAX_WINDOW_ROWS, rows.size());
     }
 
+    /** A remembered window never jumps ahead of matching apps and actions; the exact one survives the cap. */
+    @Test
+    public void aRememberedWindowStaysAfterMatchesAndAnExactWindowSurvivesTheCap() {
+        List<CommandPaletteRanking.Candidate> others = windowRows("ter", 18, null);
+        CommandPaletteFilter.Entry picked = others.get(7).entry;
+        others.addAll(others("ter", action("pane.terminal", "Go to Terminal")));
+        Map<String, CommandPaletteQueryMemory.Remembered> memory = new HashMap<>();
+        memory.put(CommandPaletteActionStats.keyFor(picked),
+            new CommandPaletteQueryMemory.Remembered(5.0, 1000L));
+        List<CommandPaletteFilter.Entry> rows = CommandPaletteTerlSet.rankSearch(
+            RuntimeEnvironment.getApplication(), Collections.singletonList(terminal()), "ter", false,
+            others, NO_USAGE, NO_USAGE, memory, NONE_OPEN, Collections.<String, String>emptyMap(), 20,
+            new HashMap<String, LauncherAppEntry>());
+        assertEquals("Terminal", rows.get(0).title);
+        assertEquals("Go to Terminal", rows.get(1).title);
+        assertSame("the remembered window leads the windows only", picked, rows.get(2));
+        // An exact name behind three partial matches is not cut by the cap.
+        List<CommandPaletteFilter.Entry> exact = found(Collections.<LauncherAppEntry>emptyList(),
+            "build box", false, windowRows("build box", 18, "Build box"), NO_USAGE, NO_USAGE, 20);
+        assertEquals("Build box", exact.get(0).title);
+    }
+
     @Test
     public void aWorkspaceNumberFindsItsWindowAndANamedWindowItsName() {
         List<CommandPaletteFilter.Entry> byWorkspace = found(Collections.<LauncherAppEntry>emptyList(),

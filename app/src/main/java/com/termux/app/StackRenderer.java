@@ -310,6 +310,11 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         requestApply();
     }
 
+    /** The keyboard reveal's share of the stack's drawn translation now; 0 once it has settled up. */
+    public float keyboardSharePx() {
+        return mMotion.keyboardSharePx;
+    }
+
     /** The layers' sink and cut ({@link StackScene.Motion#layerSink}). */
     public void setSink(float rowsPx, float rowsCutPx, float sheetPx, float sheetCutPx) {
         StackScene.Motion m = mMotion;

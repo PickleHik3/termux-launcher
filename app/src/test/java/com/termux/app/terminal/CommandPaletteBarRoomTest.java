@@ -25,6 +25,10 @@ public class CommandPaletteBarRoomTest {
         assertEquals(1500f - STRIP, room.anchor, 0f);
         // A down keyboard's stack translation is its rest; a missing view stays missing.
         assertEquals(1800f, CommandPaletteBarRoom.settledTopPx(1800f, 300f, false), 0f);
+        // The IME's lift is not travel: with no travel left the drawn top stands as it is.
+        assertEquals(1700f, CommandPaletteBarRoom.settledTopPx(1700f, 0f, true), 0f);
+        // Travel is taken off whatever lift the drawn top already carries.
+        assertEquals(1400f, CommandPaletteBarRoom.settledTopPx(1700f, 300f, true), 0f);
         assertTrue(Float.isNaN(CommandPaletteBarRoom.settledTopPx(NONE, 300f, true)));
     }
 

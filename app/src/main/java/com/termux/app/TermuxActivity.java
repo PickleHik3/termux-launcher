@@ -23878,6 +23878,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The activity's half of the command palette's seam. */
     private final class CommandPaletteActivityHost
         implements com.termux.app.terminal.TerminalCommandPaletteController.Host {
+        @Override public float stackKeyboardTravelPx() {
+            return mStackRenderer.keyboardSharePx();
+        }
         @NonNull @Override public Context context() {
             return TermuxActivity.this;
         }
