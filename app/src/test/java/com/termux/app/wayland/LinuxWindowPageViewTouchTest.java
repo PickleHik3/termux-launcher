@@ -1,6 +1,7 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -76,5 +77,31 @@ public class LinuxWindowPageViewTouchTest {
         // No longer bare: it wears the shape it was last handed.
         view.setBare(false);
         assertTrue(view.getOutlineProvider() != android.view.ViewOutlineProvider.BOUNDS);
+    }
+
+    /** A shape asked for while bare is not obeyed then, but it is the one worn when bare ends. */
+    @Test
+    public void aShapeAskedForWhileBareIsWornWhenBareEnds() {
+        LinuxWindowPageView view = new LinuxWindowPageView(
+            ApplicationProvider.getApplicationContext(), quietHost());
+        view.setEmbedded(true);
+        view.setPaneShape(48f, true);
+        view.setBare(true);
+        view.setPaneShape(30f, false);
+        view.layout(0, 0, 1000, 1600);
+        assertFalse(view.getClipToOutline());
+        view.setBare(false);
+        assertFalse(view.getClipToOutline());
+        view.setPaneShape(30f, true);
+        view.setBare(true);
+        assertFalse(view.getClipToOutline());
+        view.setPaneShape(30f, true);
+        view.setPaneShape(36f, true);
+        view.layout(0, 0, 1000, 1600);
+        view.setBare(false);
+        assertTrue(view.getClipToOutline());
+        android.graphics.Outline outline = new android.graphics.Outline();
+        view.getOutlineProvider().getOutline(view, outline);
+        assertEquals(36f, outline.getRadius(), 0.01f);
     }
 }
