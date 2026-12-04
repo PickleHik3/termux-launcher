@@ -103,7 +103,10 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{announces, idle_stop_allowed, opening_after, waits_for_parent, Lifecycle, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
+use crate::window_class::{
+    announce_waiting_children, announces, arrive, idle_stop_allowed, opening_after, overdue, AnnounceState, Arrival, Lifecycle,
+    WindowClass, WindowHints, WindowKind, PARENT_WAIT,
+};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -2306,17 +2309,17 @@ impl State {
     /// parent's announce, which announces it too, at most `PARENT_WAIT`, after which
     /// `announce_overdue` announces it without a parent.
     fn announce_or_wait(&mut self, i: usize) {
-        let now = Instant::now();
-        let first = self.toplevels[i].parent_wait.is_none();
-        let since = *self.toplevels[i].parent_wait.get_or_insert(now);
-        if waits_for_parent(self.parent_pending(i), now.saturating_duration_since(since)) {
-            if first && !self.arm_parent_wait() {
-                // No timer, no wait: a window must never stay unannounced.
-                self.announce_classed(i);
+        let (since, arrival) = arrive(&self.announce_states(), i, Instant::now());
+        self.toplevels[i].parent_wait = Some(since);
+        match arrival {
+            Arrival::Announce => self.announce_classed(i),
+            Arrival::Wait { first } => {
+                if first && !self.arm_parent_wait() {
+                    // No timer, no wait: a window must never stay unannounced.
+                    self.announce_classed(i);
+                }
             }
-            return;
         }
-        self.announce_classed(i);
     }
 
     /// Classes an xdg toplevel from its hints, then announces it; it no longer waits.
@@ -2328,12 +2331,22 @@ impl State {
         self.announce(i);
     }
 
-    /// Whether toplevel `i` names an xdg parent that is a toplevel not yet announced.
-    fn parent_pending(&self, i: usize) -> bool {
-        let Shell::Xdg(s) = &self.toplevels[i].shell else { return false };
-        s.parent().is_some_and(|p| {
-            self.toplevels.iter().any(|t| !t.announced && t.shell.wl_surface().as_ref() == Some(&p))
-        })
+    /// What the announce decision reads of every toplevel (`window_class::AnnounceState`): its
+    /// xdg parent is the toplevel that owns that surface.
+    fn announce_states(&self) -> Vec<AnnounceState> {
+        self.toplevels
+            .iter()
+            .map(|t| AnnounceState {
+                announced: t.announced,
+                wait_since: t.parent_wait,
+                parent: match &t.shell {
+                    Shell::Xdg(s) => s
+                        .parent()
+                        .and_then(|p| self.toplevels.iter().position(|o| o.shell.wl_surface().as_ref() == Some(&p))),
+                    _ => None,
+                },
+            })
+            .collect()
     }
 
     /// One timer, `PARENT_WAIT` from now, for the windows that started waiting now. False when it
@@ -2354,32 +2367,36 @@ impl State {
 
     /// Announces every window whose wait for its parent ran out, without a parent.
     fn announce_overdue(&mut self) {
-        let now = Instant::now();
-        for i in 0..self.toplevels.len() {
-            let t = &self.toplevels[i];
-            let Some(since) = t.parent_wait else { continue };
-            if !t.announced && now.saturating_duration_since(since) >= PARENT_WAIT {
-                linfo!("window waited {} ms for its parent, which never mapped: announced alone", PARENT_WAIT.as_millis());
-                self.announce_classed(i);
-            }
+        for i in overdue(&self.announce_states(), Instant::now()) {
+            linfo!("window waited {} ms for its parent, which never mapped: announced alone", PARENT_WAIT.as_millis());
+            self.announce_classed(i);
         }
     }
 
     /// Announces the windows waiting for toplevel `i`, just announced, as their parent.
     fn announce_waiting_children(&mut self, i: usize) {
-        let Some(parent) = self.toplevels[i].shell.wl_surface() else { return };
-        for j in 0..self.toplevels.len() {
-            let t = &self.toplevels[j];
-            if t.announced || t.parent_wait.is_none() {
-                continue;
+        if self.toplevels[i].shell.wl_surface().is_none() {
+            return;
+        }
+        // The planned announces go out here, each without its own look for waiters: the plan
+        // already holds the waiters of the waiters, in the order the nested calls gave.
+        for a in announce_waiting_children(&mut self.announce_states(), i) {
+            self.toplevels[a.index].parent_wait = None;
+            if matches!(self.toplevels[a.index].shell, Shell::Xdg(_)) {
+                self.set_class(a.index);
             }
-            if matches!(&t.shell, Shell::Xdg(s) if s.parent().as_ref() == Some(&parent)) {
-                self.announce_classed(j);
-            }
+            self.announce_one(a.index);
         }
     }
 
     pub fn announce(&mut self, i: usize) {
+        self.announce_one(i);
+        // A dialog that drew before this window did is announced now, as its dialog.
+        self.announce_waiting_children(i);
+    }
+
+    /// Tells the launcher about toplevel `i`.
+    fn announce_one(&mut self, i: usize) {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (title, app_id) = self.toplevels[i].shell.names();
         let pid = self.toplevels[i].shell.client_pid(&self.display_handle);
@@ -2412,8 +2429,6 @@ impl State {
         }
         // An inhibitor made before the window was announced counts from now.
         self.refresh_inhibit();
-        // A dialog that drew before this window did is announced now, as its dialog.
-        self.announce_waiting_children(i);
     }
 
     /// The pane toplevel `i` is shown in, in the units its client is configured in: the view
