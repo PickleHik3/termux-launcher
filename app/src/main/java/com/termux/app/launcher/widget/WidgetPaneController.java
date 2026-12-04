@@ -1725,6 +1725,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         pane.widgetDragLayer().setStack(held.size(), behind[0], behind[1], arriving,
             !host.reducedMotion());
+        // While the targets are up the icon is carried in the window's overlay: it wears the stack.
+        if (liftOverlay != null) liftOverlay.setStack(held.size(), behind[0], behind[1]);
     }
 
     /**
@@ -1774,6 +1776,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (cell != null) cell.setVisibility(View.VISIBLE);
             }
             pane.widgetDragLayer().setStack(1, null, null, null, false);
+            if (liftOverlay != null) liftOverlay.setStack(1, null, null);
         }
         clearStackActions();
     }
@@ -3675,7 +3678,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         ItemCommand command = moves.size() == 1 ? moves.get(0) : new ItemCommand.MoveAll(moves);
         // A lifted icon's move offers the one Undo; an edit session's own bar undoes its moves.
-        return (iconLiftSession
+        // An app carried out of a folder offers its own, which also brings the folder back
+        // (offerFolderCarryUndo), so the move raises no notice of its own.
+        return (iconLiftSession && carriedFrom(record.appWidgetId) == null
             ? writer.commit(command, pane.getContext().getString(R.string.home_item_moved),
                 this::homeUndone)
             : writer.commitQuiet(command)).done();

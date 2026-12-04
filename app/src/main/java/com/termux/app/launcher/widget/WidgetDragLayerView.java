@@ -100,12 +100,8 @@ public final class WidgetDragLayerView extends View {
         blockedFillPaint.setColor(0x33FF6B6B);
         cueArmedPaint.setStyle(Paint.Style.FILL);
         cueArmedPaint.setColor(0x40FFFFFF);
-        badgePaint.setStyle(Paint.Style.FILL);
-        badgePaint.setColor(0xFFFFFFFF);
-        badgeTextPaint.setColor(0xFF000000);
-        badgeTextPaint.setTextAlign(Paint.Align.CENTER);
-        badgeTextPaint.setTextSize(dp(11f));
-        badgeTextPaint.setFakeBoldText(true);
+        StackedPicture.styleBadge(badgePaint, badgeTextPaint,
+            context.getResources().getDisplayMetrics().density);
         setVisibility(GONE);
         setClickable(false);
         setFocusable(false);
@@ -406,7 +402,7 @@ public final class WidgetDragLayerView extends View {
             Bitmap behind = fan[slot];
             if (behind == null || behind.isRecycled()) continue;
             fanSlotBounds(slot, fanScratch);
-            float angle = slot == 0 ? 6f : -6f;
+            float angle = StackedPicture.fanAngle(slot);
             if (slot == flyingSlot && flyFraction < 1f) {
                 fanScratch.set(lerp(flyFrom.left, fanScratch.left, flyFraction),
                     lerp(flyFrom.top, fanScratch.top, flyFraction),
@@ -425,20 +421,14 @@ public final class WidgetDragLayerView extends View {
 
     /** Fan slot {@code slot}'s place: the picture's own size, a step down and to one side. */
     private void fanSlotBounds(int slot, @NonNull Rect out) {
-        int step = Math.round(dp(6f)) * (slot + 1);
-        out.set(bounds);
-        out.offset(slot == 0 ? step : -step, step);
+        StackedPicture.fanSlotBounds(bounds, slot, getResources().getDisplayMetrics().density,
+            out);
     }
 
     /** The stack's count in a small round badge on the picture's top end corner. */
     private void drawBadge(@NonNull Canvas canvas) {
-        float radius = dp(10f);
-        float cx = bounds.right - radius * 0.6f;
-        float cy = bounds.top + radius * 0.6f;
-        canvas.drawCircle(cx, cy, radius, badgePaint);
-        String label = stackCount > 99 ? "99+" : Integer.toString(stackCount);
-        float baseline = cy - (badgeTextPaint.descent() + badgeTextPaint.ascent()) / 2f;
-        canvas.drawText(label, cx, baseline, badgeTextPaint);
+        StackedPicture.drawBadge(canvas, bounds.right, bounds.top, stackCount,
+            getResources().getDisplayMetrics().density, badgePaint, badgeTextPaint);
     }
 
     /**
