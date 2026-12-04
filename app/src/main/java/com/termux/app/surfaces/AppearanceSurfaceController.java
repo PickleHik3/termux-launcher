@@ -173,6 +173,14 @@ public final class AppearanceSurfaceController {
 
         /** Back: the picker goes down, over the editor. */
         void back();
+
+        /**
+         * Whether the request this navigator belongs to is still the current one. A build
+         * answering for an older request must touch no shared state.
+         */
+        default boolean isLive() {
+            return true;
+        }
     }
 
     /** What the editor tells the surface. */

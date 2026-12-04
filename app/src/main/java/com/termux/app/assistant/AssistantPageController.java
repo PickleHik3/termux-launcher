@@ -175,6 +175,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         director.setReducedMotion(ReducedMotion.isEnabled(context));
         bot = new BotDirector(this.faceClock, new java.util.Random(), moodEngine);
         bot.setReducedMotion(ReducedMotion.isEnabled(context));
+        // Read again each time the page is shown, so motion turned off while it sat away holds.
+        bot.setReducedMotionSource(() -> ReducedMotion.isEnabled(context));
         faceViews.bindBot(bot);
         this.page = page;
         this.host = host;

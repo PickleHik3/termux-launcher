@@ -24224,6 +24224,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void setHomeContentAlpha(float alpha) {
             View pane = findViewById(R.id.widget_pane);
             if (pane != null && pane.getAlpha() != alpha) pane.setAlpha(alpha);
+            // Home's A-Z column stands in the edge stack, not the pane: it fades with the rest of
+            // Home, or it shows through the drawer's glass as a second rail.
+            View azHost = findViewById(R.id.place_az_bar_host);
+            float azAlpha = com.termux.app.launcher.drawer.AppDrawerHomeCoverPolicy.azColumnAlpha(
+                1f - alpha);
+            if (azHost != null && azHost.getAlpha() != azAlpha) azHost.setAlpha(azAlpha);
         }
 
         @Override public void flushPendingAccessoryGeometry() {
@@ -28146,6 +28152,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 return com.termux.app.chrome.wallpaper.WallpaperPickerPage.load(slots);
             }, loaded -> {
+                // A build the picker has since replaced or closed touches nothing shared.
+                if (!navigator.isLive()) {
+                    io.shutdown();
+                    return;
+                }
                 if (loaded == null || isFinishing() || isDestroyed()) {
                     io.shutdown();
                     navigator.close();

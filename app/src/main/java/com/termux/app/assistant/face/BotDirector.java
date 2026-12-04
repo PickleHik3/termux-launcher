@@ -12,6 +12,7 @@ import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodProjection;
 
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 /**
  * Decides when the bot computes and draws a frame (10-bot.md, "Rest and motion"). Not a view: it
@@ -22,8 +23,11 @@ import java.util.Random;
  * <p>Nothing is scheduled at rest. A frame task (the {@link FaceClock}'s, which is the window
  * pipeline's {@code ASSISTANT_FACE} step) is posted only while a muscle is more than 0.005 from its
  * target, a blink runs, the gaze is more than 0.01 cells from its target, or the answer's flap
- * runs (30 Hz at most); each ends on its own. Blinks never run on a timer: one shortly after the
- * page becomes active, one at {@link #onSend}, one 0.3 s after {@link #onAnswerEnd}. A drift tick
+ * runs (30 Hz at most); each ends on its own. Blinks: one shortly after the page becomes active,
+ * one at {@link #onSend}, one 0.3 s after {@link #onAnswerEnd}, and, while active, Kindalive's idle
+ * life (face3d.js:208-215): a blink 2.4-6 s after the last one began and a sideways glance every
+ * 1.8-5 s, each one delayed task and a short ease, nothing drawn in between; a still face reads as
+ * a stare. Reduced motion has no idle life. A drift tick
  * (one delayed task) keeps the chemistry honest while the mood is visibly away from rest and
  * draws one frame, with no ease, when the face moved. Inactive (page off screen) cancels every
  * task. Main thread only; no allocation in a tick.
@@ -56,6 +60,12 @@ public final class BotDirector {
     static final float FIELD_GAZE_Y = 1.6f;
     static final float WAIT_GAZE_X = 1.1f;
     static final float WAIT_GAZE_Y = -0.8f;
+    /** Idle blinks: the next begins 2.4-6 s after the last began (face3d.js:210). */
+    static final long IDLE_BLINK_MIN_MS = 2400, IDLE_BLINK_SPAN_MS = 3600;
+    /** Idle glances: a new sideways target every 1.8-5 s (face3d.js:214). */
+    static final long IDLE_GLANCE_MIN_MS = 1800, IDLE_GLANCE_SPAN_MS = 3200;
+    /** An idle glance's target is uniform in +-this many cells (face3d.js:214, (r - 0.5) * 2.2). */
+    static final float IDLE_GLANCE_X = 1.1f;
     private static final long NONE = Long.MIN_VALUE;
 
     private final FaceClock clock;
@@ -76,6 +86,9 @@ public final class BotDirector {
     private long waitStartMs;
     private float glanceX;
     private float blinkPhase = -1f;
+    private boolean idleLife = true;
+    private float idleGlanceX;
+    private int blinksStarted;
 
     private boolean speaking;
     private long speechStartMs, lastTextMs;
@@ -83,6 +96,7 @@ public final class BotDirector {
 
     private boolean active;
     private boolean reduced;
+    private BooleanSupplier reducedSource;
     private boolean framePosted;
     private boolean dirty;
     private long lastStepMs = NONE;
@@ -94,9 +108,11 @@ public final class BotDirector {
     private int draws;
 
     private final Runnable frameTask = this::frame;
-    private final Runnable blinkTask = this::startBlink;
+    private final Runnable blinkTask = this::startEventBlink;
     private final Runnable glanceTask = this::onGlance;
     private final Runnable driftTask = this::onDrift;
+    private final Runnable idleBlinkTask = this::onIdleBlink;
+    private final Runnable idleGlanceTask = this::onIdleGlance;
 
     public BotDirector(@NonNull FaceClock clock, @NonNull Random rng, @NonNull MoodEngine engine) {
         this.clock = clock;
@@ -130,6 +146,7 @@ public final class BotDirector {
     public void setActive(boolean nowActive) {
         if (nowActive == active) return;
         active = nowActive;
+        if (nowActive && reducedSource != null) reduced = reducedSource.getAsBoolean();
         if (!nowActive) {
             cancelAll();
             speaking = false;
@@ -141,6 +158,7 @@ public final class BotDirector {
         MoodProjection.muscles(engine, tgt);
         updateIntensity();
         System.arraycopy(tgt, 0, cur, 0, cur.length);
+        if (!waiting) tgx = 0f; // an idle glance does not outlive the time away
         gx = tgx;
         gy = tgy;
         speechJaw = 0f;
@@ -151,7 +169,13 @@ public final class BotDirector {
         ensureFrame();
         blinkIn(ACTIVE_BLINK_MIN_MS + (long) (rng.nextDouble() * ACTIVE_BLINK_SPAN_MS));
         if (waiting) armGlance();
+        armIdleGlance();
         armDrift();
+    }
+
+    /** Where {@link #setActive} re-reads reduced motion on each reactivation; null keeps the last value. */
+    public void setReducedMotionSource(@Nullable BooleanSupplier source) {
+        reducedSource = source;
     }
 
     /** Reduced motion (animator scale 0): no eases, blinks, glances or flap; each change draws its target once. */
@@ -161,12 +185,16 @@ public final class BotDirector {
         if (reduced) {
             clock.cancel(blinkTask);
             clock.cancel(glanceTask);
+            stopIdleLife();
+            retargetGaze();
             blinkPhase = -1f;
             speechJaw = 0f;
             snapToTargets();
             requestDraw();
-        } else if (waiting) {
-            armGlance();
+        } else {
+            if (waiting) armGlance();
+            armIdleBlink();
+            armIdleGlance();
         }
     }
 
@@ -232,8 +260,27 @@ public final class BotDirector {
         if (asleep == isAsleep) return;
         asleep = isAsleep;
         if (!asleep && active && !reduced) blinkPhase = 0.5f;
+        if (asleep) {
+            stopIdleLife();
+        } else {
+            armIdleBlink();
+            armIdleGlance();
+        }
         retargetGaze();
         requestDraw();
+    }
+
+    /** Idle blinks and glances while active (on by default); off keeps only the event blinks. */
+    void setIdleLife(boolean on) {
+        if (idleLife == on) return;
+        idleLife = on;
+        if (on) {
+            armIdleBlink();
+            armIdleGlance();
+        } else {
+            stopIdleLife();
+            retargetGaze();
+        }
     }
 
     /** Visible text arrived in the answer; the mouth flaps from the first until 1.5 s after the last. */
@@ -290,6 +337,10 @@ public final class BotDirector {
         return draws;
     }
 
+    int blinksStarted() {
+        return blinksStarted;
+    }
+
     // ---- Scheduling -----------------------------------------------------------------------
 
     private void cancelAll() {
@@ -297,6 +348,9 @@ public final class BotDirector {
         clock.cancel(blinkTask);
         clock.cancel(glanceTask);
         clock.cancel(driftTask);
+        clock.cancel(idleBlinkTask);
+        clock.cancel(idleGlanceTask);
+        idleGlanceX = 0f;
         framePosted = false;
         driftArmed = false;
         lastStepMs = NONE;
@@ -418,16 +472,62 @@ public final class BotDirector {
         if (!active || reduced) return;
         clock.cancel(blinkTask);
         if (delayMs <= 0) {
-            startBlink();
+            startEventBlink();
         } else {
             clock.postDelayed(blinkTask, delayMs);
         }
     }
 
+    /** Send and answer-end blinks win over a running idle blink: it restarts as the event's blink. */
+    private void startEventBlink() {
+        if (active && !reduced) blinkPhase = -1f;
+        startBlink();
+    }
+
     private void startBlink() {
         if (!active || reduced || blinkPhase >= 0f) return;
         blinkPhase = 0f;
+        blinksStarted++;
+        armIdleBlink();
         ensureFrame();
+    }
+
+    private boolean idleLifeRuns() {
+        return idleLife && active && !reduced && !asleep;
+    }
+
+    /** The next idle blink, 2.4-6 s from now; replaces a pending one. */
+    private void armIdleBlink() {
+        clock.cancel(idleBlinkTask);
+        if (!idleLifeRuns()) return;
+        clock.postDelayed(idleBlinkTask, IDLE_BLINK_MIN_MS + (long) (rng.nextDouble() * IDLE_BLINK_SPAN_MS));
+    }
+
+    private void onIdleBlink() {
+        if (!idleLifeRuns()) return;
+        startBlink();
+        // A blink already running did not re-arm: keep the chain going.
+        if (blinkPhase >= 0f) armIdleBlink();
+    }
+
+    private void armIdleGlance() {
+        clock.cancel(idleGlanceTask);
+        if (!idleLifeRuns()) return;
+        clock.postDelayed(idleGlanceTask, IDLE_GLANCE_MIN_MS + (long) (rng.nextDouble() * IDLE_GLANCE_SPAN_MS));
+    }
+
+    private void onIdleGlance() {
+        if (!idleLifeRuns()) return;
+        idleGlanceX = (float) ((rng.nextDouble() - 0.5) * 2.0 * IDLE_GLANCE_X);
+        retargetGaze();
+        armIdleGlance();
+    }
+
+    /** Cancels idle blinks and glances; the gaze returns to centre at the next retarget. */
+    private void stopIdleLife() {
+        clock.cancel(idleBlinkTask);
+        clock.cancel(idleGlanceTask);
+        idleGlanceX = 0f;
     }
 
     private void retargetGaze() {
@@ -439,7 +539,7 @@ public final class BotDirector {
             nx = glanceX;
             ny = WAIT_GAZE_Y;
         } else {
-            nx = 0f;
+            nx = idleGlanceX;
             ny = focused ? FIELD_GAZE_Y : REST_GAZE_Y;
         }
         if (nx == tgx && ny == tgy) return;

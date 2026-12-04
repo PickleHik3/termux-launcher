@@ -56,7 +56,7 @@ public class BotViewTest {
     }
 
     @Test
-    public void everyDotIsDrawnAsOneUnlitPointOrOneLitCircle() {
+    public void everyDotIsDrawnAsOneUnlitPointOrALitCircleOverItsGlow() {
         Bitmap bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
         BotView v = laidOut(4f);
         CountingCanvas canvas = new CountingCanvas(bmp);
@@ -75,7 +75,7 @@ public class BotViewTest {
         canvas.reset();
         v.draw(canvas);
         assertEquals(1, canvas.pointCalls);
-        assertEquals(lit, canvas.circles);
+        assertEquals("each lit dot: its glow, then the dot", 2 * lit, canvas.circles);
         assertEquals(1080 - lit, canvas.points);
     }
 
