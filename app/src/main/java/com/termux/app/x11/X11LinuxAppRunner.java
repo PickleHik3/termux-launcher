@@ -859,9 +859,10 @@ public final class X11LinuxAppRunner {
                 Logger.logInfo(LOG_TAG, app.id + " asked to run through X11 but Xwayland has no display;"
                     + " using the automatic environment");
             }
-            // The flag Electron and Chromium read beats their environment hint (Automatic: unchanged).
+            // The route's variables beat the entry's own env words, and the flag Electron and Chromium
+            // read beats their environment hint (Automatic: unchanged).
             LinuxAppCatalog.LinuxApp launched = app.withExec(
-                com.termux.app.wayland.LinuxAppX11Route.withOzoneFlag(app.exec, route));
+                com.termux.app.wayland.LinuxAppX11Route.forLaunch(app.exec, route));
             if (app.container.kind == ProotDistro.Container.Kind.DISTRO) {
                 // An app in a container: the socket's directory is bound in and the login carries
                 // the variables; the prefix's graphics stay out (software rendering in the distro).

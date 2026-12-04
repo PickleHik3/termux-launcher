@@ -133,6 +133,26 @@ public class LinuxAppX11RouteTest {
             LinuxAppX11Route.withOzoneFlag("/usr/bin/env FOO=1 /usr/bin/google-chrome-stable %U", Route.X11));
     }
 
+    @Test public void quotedOzoneFlagsAreReplaced() {
+        assertEquals("chromium --ozone-platform=wayland",
+            LinuxAppX11Route.withOzoneFlag("chromium \"--ozone-platform=x11\"", Route.WAYLAND));
+        assertEquals("chromium --ozone-platform=x11 --a",
+            LinuxAppX11Route.withOzoneFlag("chromium '--ozone-platform=wayland' \"--ozone-platform-hint=auto\" --a",
+                Route.X11));
+    }
+
+    @Test public void envSplitStringRoutesChromium() {
+        assertTrue(LinuxAppX11Route.onBuiltInList("/usr/bin/env -S \"chromium --incognito\""));
+        assertTrue(LinuxAppX11Route.onBuiltInList("env --split-string='FOO=1 slack'"));
+        assertEquals(Route.X11, LinuxAppX11Route.resolve(Stored.AUTOMATIC, "/usr/bin/env -S \"chromium --incognito\" %U"));
+        assertFalse(LinuxAppX11Route.onBuiltInList("env -S \"gedit chromium\""));
+        assertEquals("/usr/bin/env -S \"chromium --ozone-platform=wayland --incognito --b\" %U",
+            LinuxAppX11Route.withOzoneFlag(
+                "/usr/bin/env -S \"chromium --incognito --ozone-platform=x11 --b\" %U", Route.WAYLAND));
+        assertEquals("env --split-string=\"A=1 chromium --ozone-platform=x11 --incognito\"",
+            LinuxAppX11Route.withOzoneFlag("env --split-string=\"A=1 chromium --incognito\"", Route.X11));
+    }
+
     @Test public void automaticAndUnlistedProgramsAreUntouched() {
         for (String exec : new String[] {"chromium --x  %U", "code --ozone-platform=x11", "gedit --y", "firefox %u", ""}) {
             assertEquals(exec, LinuxAppX11Route.withOzoneFlag(exec, Route.NATIVE_OR_AUTO));
