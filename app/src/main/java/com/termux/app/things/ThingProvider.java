@@ -103,6 +103,14 @@ public interface ThingProvider {
     }
 
     /**
+     * Edit mode is being carried over a rebuild of the window ({@code EditModeController.carry}): a
+     * provider whose steps live in memory keeps them aside for the provider the rebuilt window
+     * attaches, which takes them back when the restored journal still {@code awaits} its domain.
+     */
+    default void park() {
+    }
+
+    /**
      * While edit mode is open, {@code changed} is to be run when this provider's things changed on
      * their own (one went away, one moved): edit mode reads the path, the selection and the bar
      * again. Null when edit mode closes.

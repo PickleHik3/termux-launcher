@@ -23,7 +23,8 @@ import java.util.List;
  * stays inside the looks domain (EditSession).</li>
  * <li>After a rebuild ({@link #save}, {@link #restore}) only the entries of domains whose
  * {@link Domain#survivesRebuild()} is true remain, in their order. Entries of in-memory domains
- * (the widgets, the Dock editor's session) are dropped: their steps went with the window.
+ * (the Dock editor's session) are dropped: their steps went with the window. The widgets keep
+ * theirs in memory over the rebuild and take them back when restored entries {@link #awaits} them.
  * Restored entries wait until their domain registers, and are dropped if its new instance does not
  * hold the step.</li>
  * </ul>
@@ -287,6 +288,16 @@ public final class EditJournal {
         }
         if (touched.length() > 0) out.append(TOUCHED).append(touched);
         return out.toString();
+    }
+
+    /**
+     * Whether the domain {@code id} has steps or a touched mark carried over a rebuild ({@link
+     * #restore}) still waiting for it to register: a domain that keeps its steps in memory takes
+     * them back only then.
+     */
+    public boolean awaits(@NonNull String id) {
+        for (Entry e : mEntries) if (e.domain == null && e.id.equals(id)) return true;
+        return mPendingTouched.contains(id);
     }
 
     private boolean carries(@NonNull Domain domain) {

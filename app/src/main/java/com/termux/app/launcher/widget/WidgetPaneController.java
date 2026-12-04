@@ -300,6 +300,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     hold = null;
                 } else if (edit != null && edit.appWidgetId == appWidgetId) {
                     endMoveDrag(canceled);
+                    // The drag a long-press began is one step of the history, as a drag on the
+                    // chrome is; edit mode's bar hears of it.
+                    settleGesture();
+                    if (editModeVisit) thingsChanged();
                 }
             }
             @Override public void onEmptySpaceLongPressed(float rawX, float rawY) {
@@ -2762,7 +2766,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /**
      * Reports each layout change of an edit session to {@code journal} (the "widgets" domain) and
      * takes Undo and Revert from it. The edit bar's own buttons work as before; the journal skips
-     * what they took. The steps are in memory only, so a rebuilt window starts without them. Null detaches.
+     * what they took. The steps are in memory only; an edit mode visit parks them over a rebuilt
+     * window ({@link #widgetThings}' park), outside one a rebuilt window starts without them. Null detaches.
      */
     void attachEditJournal(@Nullable EditJournal journal) {
         if (editJournal != null && editJournal != journal) editJournal.unregister(editDomain);
@@ -2801,7 +2806,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public boolean survivesRebuild() {
-            return false;
+            // Under edit mode the visit's history is parked over the rebuild (the provider's park).
+            return true;
         }
     };
     /** The layout when the gesture under way began; a change once it ends is one step of history. */
@@ -4972,6 +4978,23 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     }
 
+    /**
+     * A resize taken away before it ended: the frame and every neighbour it was pushing go back,
+     * nothing is written, so no step is kept.
+     */
+    private void cancelResizeDrag() {
+        SafeLauncherAppWidgetHostView resized = safeHostViewFor(edit.appWidgetId);
+        if (resized != null) resized.endDeferringUpdates();
+        LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
+        edit.resizeCandidate = null;
+        pane.widgetEditOverlay().clearRefusal();
+        clearDisplacementPreview(true);
+        if (record != null) {
+            pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+            pane.widgetEditOverlay().setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        }
+    }
+
     @NonNull private Rect paneBounds(@NonNull WidgetCellRect rect) {
         Rect bounds = pane.grid().metrics().boundsFor(rect);
         bounds.offset(pane.grid().getLeft(), pane.grid().getTop());
@@ -5141,6 +5164,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             () -> widgetBox(id));
     }
 
+    /**
+     * The id {@link com.termux.app.things.ThingIds#widgetId} answers for a thing that is no widget.
+     * Not -1: built-in widgets, icons and folders have negative ids, from -1 down.
+     */
+    private static final int NO_THING_WIDGET = WidgetPaneView.NO_SELECTION;
+
+    private static int thingWidgetId(@Nullable String id) {
+        return com.termux.app.things.ThingIds.widgetId(id, NO_THING_WIDGET);
+    }
+
     /** Selects {@code appWidgetId} for edit mode's selection, its ring and handles up; false when it cannot be. */
     private boolean selectForThing(int appWidgetId) {
         if (edit != null && edit.appWidgetId == appWidgetId) return true;
@@ -5148,6 +5181,47 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         return beginEditSession(appWidgetId);
     }
+
+    /**
+     * Whether edit mode may not move, size or remove a widget because Home's layout is locked; a
+     * refusal says so, as the pencil and a long-press do.
+     */
+    private boolean thingEditRefused() {
+        return refusedWhileLocked(HomeLayoutLock.Edit.EDIT_WIDGETS);
+    }
+
+    /**
+     * The card's bin: the widget stays selected while the removal waits to be agreed, and edit mode
+     * hears of it only once it is gone.
+     */
+    private void removeThing(int appWidgetId) {
+        if (thingEditRefused() || !selectForThing(appWidgetId)) return;
+        host.confirmWidgetRemoval(appWidgetId, () -> {
+            if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+            widgets.removeWidget(appWidgetId);
+            thingsChanged();
+        });
+    }
+
+    /**
+     * A visit's widget history kept over a rebuild of the window ({@code EditModeController.carry}),
+     * for the controller the rebuilt window attaches; the steps keep their tokens, so the journal's
+     * carried order finds them again. In memory, as edit mode's carry is.
+     */
+    private static final class ParkedHistory {
+        @NonNull final EditSnapshot opening;
+        @NonNull final StepStack<EditSnapshot> steps;
+
+        ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps) {
+            this.opening = opening;
+            this.steps = steps;
+        }
+    }
+
+    @Nullable private static ParkedHistory parkedHistory;
+
+    /** Each widget's card, made the first time it shows in a visit. */
+    private final java.util.Map<Integer, WidgetThingCard> widgetCards = new java.util.HashMap<>();
 
     private final com.termux.app.things.ThingProvider widgetThings = new com.termux.app.things.ThingProvider() {
         @Nullable @Override public com.termux.app.things.Thing hitTest(float x, float y) {
@@ -5181,23 +5255,24 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Nullable @Override public com.termux.app.things.Thing find(@NonNull String id) {
-            int appWidgetId = com.termux.app.things.ThingIds.widgetId(id, -1);
-            LauncherWidgetRecord record = appWidgetId < 0 ? null : widgets.repository().get(appWidgetId);
+            int appWidgetId = thingWidgetId(id);
+            LauncherWidgetRecord record = appWidgetId == NO_THING_WIDGET ? null
+                : widgets.repository().get(appWidgetId);
             return record == null ? null : widgetThing(record);
         }
 
         @Override public void selectionChanged(@NonNull com.termux.app.things.Selection selection) {
             if (!editModeVisit) return;
             List<String> ids = selection.ids();
-            int newest = -1;
+            int newest = NO_THING_WIDGET;
             java.util.Set<Integer> others = new java.util.HashSet<>();
             for (int i = ids.size() - 1; i >= 0; i--) {
-                int id = com.termux.app.things.ThingIds.widgetId(ids.get(i), -1);
-                if (id < 0) continue;
-                if (newest < 0) newest = id;
+                int id = thingWidgetId(ids.get(i));
+                if (id == NO_THING_WIDGET) continue;
+                if (newest == NO_THING_WIDGET) newest = id;
                 else others.add(id);
             }
-            if (newest < 0) {
+            if (newest == NO_THING_WIDGET) {
                 if (edit != null) exitEditMode();
                 return;
             }
@@ -5207,8 +5282,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public boolean beginMove(@NonNull com.termux.app.things.Thing thing, float x, float y) {
-            int id = com.termux.app.things.ThingIds.widgetId(thing.id, -1);
-            if (id < 0 || !selectForThing(id) || edit == null) return false;
+            int id = thingWidgetId(thing.id);
+            if (id == NO_THING_WIDGET || thingEditRefused() || !selectForThing(id) || edit == null) return false;
             beginMoveDrag(x, y);
             if (edit == null) return false;
             pane.widgetEditOverlay().setDragging(true);
@@ -5226,7 +5301,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public boolean beginSize(@NonNull Handle handle, float x, float y) {
-            if (edit == null) return false;
+            if (edit == null || thingEditRefused()) return false;
             try {
                 thingHandle = WidgetEditPolicy.Handle.valueOf(handle.handle);
             } catch (IllegalArgumentException e) {
@@ -5247,18 +5322,37 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public void endSize(boolean canceled) {
             boolean sizing = thingHandle != null;
             thingHandle = null;
-            if (sizing && edit != null) endResizeDrag();
+            if (sizing && edit != null) {
+                if (canceled) cancelResizeDrag();
+                else endResizeDrag();
+            }
             settleGesture();
             thingsChanged();
         }
 
         @Nullable @Override public com.termux.app.things.ThingCard card(@NonNull com.termux.app.things.Thing thing) {
-            return widgetCard;
+            int id = thingWidgetId(thing.id);
+            if (id == NO_THING_WIDGET) return null;
+            WidgetThingCard card = widgetCards.get(id);
+            if (card == null) {
+                card = new WidgetThingCard(id);
+                widgetCards.put(id, card);
+            }
+            return card;
         }
 
         @Override public void attach(@Nullable EditJournal journal) {
             if (journal != null) {
+                ParkedHistory parked = parkedHistory;
+                parkedHistory = null;
                 editModeVisit = true;
+                // A rebuilt window's visit: the history parked over the rebuild is this visit's.
+                if (parked != null && editSnapshot == null && editHistory.isEmpty()
+                    && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
+                    editSnapshot = parked.opening;
+                    editHistory.copyFrom(parked.steps);
+                    publishEditChanges();
+                }
                 attachEditJournal(journal);
                 return;
             }
@@ -5270,6 +5364,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             editHistory.clear();
             publishEditChanges();
             pane.widgetEditOverlay().setAlsoSelected(java.util.Collections.emptySet());
+            widgetCards.clear();
+        }
+
+        @Override public void park() {
+            EditSnapshot opening = editSnapshot;
+            parkedHistory = editModeVisit && opening != null
+                ? new ParkedHistory(opening, editHistory.copy()) : null;
         }
 
         @Override public void listen(@Nullable Runnable changed) {
@@ -5278,14 +5379,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     };
 
     /**
-     * A widget's card: its name, its own settings gear (when it has one) and its bin in the head.
-     * Built once per visit; it follows the widget selected.
+     * One widget's card: its name, its own settings gear (when it has one) and its bin in the head.
+     * Each widget has its own, so a card edit mode keeps for a thing always speaks for that thing.
      */
-    private final com.termux.app.things.ThingCard widgetCard = new com.termux.app.things.ThingCard() {
+    private final class WidgetThingCard implements com.termux.app.things.ThingCard {
+        private final int appWidgetId;
         @Nullable private android.widget.TextView title;
         @Nullable private android.widget.ImageView gear;
         @Nullable private android.widget.ImageView bin;
-        private int shownId = -1;
+
+        WidgetThingCard(int appWidgetId) {
+            this.appWidgetId = appWidgetId;
+        }
 
         @NonNull @Override public View build(@NonNull android.content.Context context,
                                              @NonNull com.termux.app.things.Thing thing) {
@@ -5308,17 +5413,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             android.widget.ImageView settings = glyph(context, R.drawable.ic_rl_settings, ink,
                 R.string.widget_edit_settings_label, touch);
-            settings.setOnClickListener(view -> {
-                if (shownId >= 0) openWidgetSettings(shownId);
-            });
+            settings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
             head.addView(settings, new android.widget.LinearLayout.LayoutParams(touch, touch));
             android.widget.ImageView remove = glyph(context, R.drawable.ic_rl_delete, error,
                 R.string.widget_edit_remove_label, touch);
-            remove.setOnClickListener(view -> {
-                if (shownId < 0 || !selectForThing(shownId)) return;
-                removeSelectedWidget();
-                thingsChanged();
-            });
+            remove.setOnClickListener(view -> removeThing(appWidgetId));
             head.addView(remove, new android.widget.LinearLayout.LayoutParams(touch, touch));
             title = name;
             gear = settings;
@@ -5327,11 +5426,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
 
         @Override public void shown(@NonNull com.termux.app.things.Thing thing) {
-            shownId = com.termux.app.things.ThingIds.widgetId(thing.id, -1);
-            LauncherWidgetRecord record = shownId < 0 ? null : widgets.repository().get(shownId);
+            LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
             if (title != null && !thing.label.contentEquals(title.getText())) title.setText(thing.label);
             boolean settings = record != null && (record.isBuiltin() ? builtins.hasSettings(record)
-                : widgets.canReconfigure(shownId));
+                : widgets.canReconfigure(appWidgetId));
             if (gear != null) gear.setVisibility(settings ? View.VISIBLE : View.GONE);
             if (bin != null) bin.setVisibility(record != null ? View.VISIBLE : View.GONE);
         }
@@ -5340,9 +5438,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             title = null;
             gear = null;
             bin = null;
-            shownId = -1;
         }
-    };
+    }
 
     @NonNull
     private static android.widget.ImageView glyph(@NonNull android.content.Context context, int drawable,

@@ -598,6 +598,9 @@ public final class EditModeController {
         if (!isOpen() || session == null) return null;
         String saved = session.save();
         if (saved == null) return null;
+        // Providers whose steps live in memory keep them for the rebuilt window's (the journal's
+        // order in the saved text names them).
+        for (ThingProvider provider : mThings.providers()) provider.park();
         String selected = mSelection.primary();
         return EditModeCarry.encode(new EditModeCarry.Header(
             selected == null ? EditModeDoor.AT_REST : selected,
