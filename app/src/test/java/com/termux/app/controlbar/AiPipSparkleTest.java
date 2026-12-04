@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -61,5 +62,22 @@ public class AiPipSparkleTest {
 
         assertEquals("the sparkle is drawn once", 1, spark.draws);
         assertEquals("centred in the first, ordinary cell", cell / 2f, (spark.left + spark.right) / 2f, 1f);
+    }
+
+    @Test
+    public void theSparkleStaysInsideTheThumbInACompressedCell() {
+        BarDrawKit kit = new BarDrawKit(DENSITY);
+        ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
+            new ArrayList<>(), new ArrayList<>());
+        PagePill pill = new PagePill(kit, tools);
+        float height = PageSegments.heightPx(36f * DENSITY, DENSITY);
+        for (float cellDp = 8f; cellDp <= 40f; cellDp += 1f) {
+            float cell = cellDp * DENSITY;
+            float[] fill = new float[4];
+            PageSegments.litFill(0f, cell, 0f, height, DENSITY, fill);
+            float size = pill.iconPx(cell, height, DENSITY);
+            assertTrue("cell " + cellDp, size <= fill[2] - fill[0] + 0.001f);
+            assertTrue("cell " + cellDp, size <= fill[3] - fill[1] + 0.001f);
+        }
     }
 }
