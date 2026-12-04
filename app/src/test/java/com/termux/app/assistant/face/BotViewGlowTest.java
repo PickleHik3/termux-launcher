@@ -61,10 +61,10 @@ public class BotViewGlowTest {
                 .getDisplayMetrics().density;
         int centre = lum(b, 12.5f, 15.5f, cell);
         // The corner shared by cells (11,14), (12,14), (11,15), (12,15): no dot reaches it. Four
-        // shadows at 0.71 cell, each 0.18 of the dot's alpha 0.88 there, give about 0.52 of white.
+        // shadows at 0.71 cell, each 0.18 of the dot's alpha 0.88 there, give roughly 0.5 to 0.7 of white.
         int gap = lum(b, 12f, 15f, cell);
         assertTrue("dot centre " + centre, centre > 200);
-        assertTrue("gap " + gap + " is lit by the glow (without it about 0)", gap > 100 && gap < 170);
+        assertTrue("gap " + gap + " is lit by the glow (without it about 0)", gap > 100 && gap < 200);
     }
 
     @Test
@@ -78,14 +78,43 @@ public class BotViewGlowTest {
     }
 
     @Test
-    public void bandsFollowCoverageAndProfilesFallToZero() {
-        assertEquals(0, BotView.glowBand(0.1f));
-        assertEquals(1, BotView.glowBand(0.3f));
-        assertEquals(2, BotView.glowBand(0.6f));
-        assertEquals(3, BotView.glowBand(1f));
-        for (float[] p : BotView.GLOW_PROFILES) {
-            for (int i = 1; i < p.length; i++) assertTrue(p[i] <= p[i - 1]);
-            assertEquals(0f, p[p.length - 1], 0f);
+    public void theProfileFallsToZeroAtTheGlowEdge() {
+        float[] p = BotView.GLOW_PROFILE;
+        for (int i = 1; i < p.length; i++) assertTrue(p[i] <= p[i - 1]);
+        assertEquals(0f, p[p.length - 1], 0f);
+    }
+
+    @Test
+    public void theHaloOutsideTheCoreOnlyBrightensAsCoverageRises() {
+        Context c = ApplicationProvider.getApplicationContext();
+        BotView v = new BotView(c);
+        v.setCellDp(CELL_DP);
+        v.setColors(0x00000000, 0xFFFFFFFF);
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
+        float cell = CELL_DP * c.getResources().getDisplayMetrics().density;
+        int idx = 15 * BotRaster.COLS + 18;
+        float[] cov = new float[BotRaster.CELLS];
+        int[] prev = null;
+        // 0.55 to 1.65 cells right of the dot's centre, past the largest core (0.48 cell).
+        for (float lit = 0.07f; lit <= 1.0001f; lit += 0.01f) {
+            cov[idx] = lit;
+            v.onBotFrame(cov, 0.5f);
+            Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(b);
+            canvas.drawColor(Color.BLACK);
+            v.draw(canvas);
+            int[] now = new int[12];
+            for (int i = 0; i < now.length; i++) {
+                now[i] = lum(b, 18.5f + 0.55f + 0.1f * i, 15.5f, cell);
+            }
+            if (prev != null) {
+                for (int i = 0; i < now.length; i++) {
+                    assertTrue("lit " + lit + " sample " + i + ": " + prev[i] + " -> " + now[i],
+                            now[i] >= prev[i] - 1);
+                }
+            }
+            prev = now;
         }
     }
 }

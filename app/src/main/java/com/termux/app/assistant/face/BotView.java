@@ -22,8 +22,8 @@ import android.view.View;
  * <p>The glow is Kindalive's per-dot canvas shadow (face3d.js:249-251): the dot blurred by a
  * gaussian of sigma {@link #GLOW_SIGMA} cells times the coverage, at the dot's alpha. It is what
  * fuses a feature's dots into one soft lit shape; without it a feature reads as a perforated
- * cluster. Drawn as one radial-gradient circle per lit dot from {@link #GLOW_PROFILES} (the blurred
- * dot's radial profile, four coverage bands), so there is no blur layer and no bitmap.
+ * cluster. Drawn as one radial-gradient circle per lit dot from {@link #GLOW_PROFILE} (the blurred
+ * dot's radial profile, scaled by coverage), so there is no blur layer and no bitmap.
  * {@link #onDraw} allocates nothing and the view redraws only when the director delivers a frame.
  * The caller sets the pitch with {@link #setCellDp} (from {@link BotBand}), which lays out only
  * when it changed.
@@ -41,24 +41,19 @@ public final class BotView extends View implements BotDirector.Sink {
     /** The glow circle reaches the dot's radius plus this many sigmas, where the profile is 0. */
     static final float GLOW_REACH_SIGMAS = 3f;
     private static final float[] GLOW_STOPS = {0f, .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, 1f};
-    /** Coverage bands of {@link #GLOW_PROFILES}: below 0.25, 0.25 to 0.5, 0.5 to 0.75, above. */
-    private static final float[] GLOW_BANDS = {0.25f, 0.5f, 0.75f};
     /**
-     * The shadow's alpha at {@link #GLOW_STOPS} of the glow radius, for coverage 0.15, 0.375, 0.625
-     * and 0.9: a disc of radius {@code 0.42 (0.72 + 0.42 lit)} blurred by a gaussian of sigma
-     * {@code GLOW_SIGMA lit}, sampled numerically. A faint edge dot's shadow is nearly the dot
-     * again; a full dot's spreads over its neighbours.
+     * The shadow's alpha at {@link #GLOW_STOPS} of the glow radius for coverage 0.625: a disc of
+     * radius {@code 0.42 (0.72 + 0.42 lit)} blurred by a gaussian of sigma {@code GLOW_SIGMA lit},
+     * sampled numerically. One profile serves every coverage; the circle's radius and the dot's
+     * alpha follow coverage, so at any distance from the centre the halo only brightens as
+     * coverage rises (no band edges to flicker across during a blink or mouth motion).
      */
-    static final float[][] GLOW_PROFILES = {
-        {1.0f, 1.0f, 0.9997f, 0.9956f, 0.965f, 0.8417f, 0.5749f, 0.2658f, 0.0747f, 0f},
-        {0.9354f, 0.9095f, 0.8262f, 0.6802f, 0.4889f, 0.296f, 0.1468f, 0.0583f, 0.0183f, 0f},
-        {0.7094f, 0.6726f, 0.5711f, 0.4298f, 0.2829f, 0.1607f, 0.0778f, 0.0318f, 0.0108f, 0f},
-        {0.5249f, 0.4943f, 0.4122f, 0.3032f, 0.1956f, 0.11f, 0.0536f, 0.0225f, 0.0081f, 0f},
-    };
+    static final float[] GLOW_PROFILE =
+        {0.7094f, 0.6726f, 0.5711f, 0.4298f, 0.2829f, 0.1607f, 0.0778f, 0.0318f, 0.0108f, 0f};
 
     private final Paint litPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint unlitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint[] glowPaints = new Paint[GLOW_PROFILES.length];
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int[] glowColors = new int[GLOW_STOPS.length];
     private int glowRgb = -1;
     private final float[] unlit = new float[2 * BotRaster.CELLS];
@@ -73,7 +68,6 @@ public final class BotView extends View implements BotDirector.Sink {
         super(context);
         density = context.getResources().getDisplayMetrics().density;
         unlitPaint.setStrokeCap(Paint.Cap.ROUND);
-        for (int i = 0; i < glowPaints.length; i++) glowPaints[i] = new Paint(Paint.ANTI_ALIAS_FLAG);
         setColors(0x14FFFFFF, 0xFF8FD3FF);
     }
 
@@ -86,24 +80,15 @@ public final class BotView extends View implements BotDirector.Sink {
         invalidate();
     }
 
-    /** One unit-radius gradient per coverage band, in the accent; rebuilt only when it changes. */
+    /** The unit-radius gradient in the accent; rebuilt only when it changes. */
     private void setGlowColor(int rgb) {
         if (rgb == glowRgb) return;
         glowRgb = rgb;
-        for (int b = 0; b < GLOW_PROFILES.length; b++) {
-            float[] profile = GLOW_PROFILES[b];
-            for (int i = 0; i < glowColors.length; i++) {
-                glowColors[i] = ((int) (profile[i] * 255f + 0.5f) << 24) | rgb;
-            }
-            glowPaints[b].setShader(new RadialGradient(0f, 0f, 1f, glowColors, GLOW_STOPS,
-                    Shader.TileMode.CLAMP));
+        for (int i = 0; i < glowColors.length; i++) {
+            glowColors[i] = ((int) (GLOW_PROFILE[i] * 255f + 0.5f) << 24) | rgb;
         }
-    }
-
-    static int glowBand(float lit) {
-        int b = 0;
-        while (b < GLOW_BANDS.length && lit >= GLOW_BANDS[b]) b++;
-        return b;
+        glowPaint.setShader(new RadialGradient(0f, 0f, 1f, glowColors, GLOW_STOPS,
+                Shader.TileMode.CLAMP));
     }
 
     /** The dot pitch in dp; a layout is requested only when it differs from the last one. */
@@ -172,7 +157,7 @@ public final class BotView extends View implements BotDirector.Sink {
                 float cx = x0 + col * cell;
                 float dot = r * (0.72f + 0.42f * lit);
                 float halo = dot + reach * lit;
-                Paint gp = glowPaints[glowBand(lit)];
+                Paint gp = glowPaint;
                 gp.setAlpha(alpha);
                 int saved = canvas.save();
                 canvas.translate(cx, cy);
