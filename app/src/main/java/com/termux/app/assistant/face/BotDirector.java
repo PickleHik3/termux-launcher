@@ -12,6 +12,7 @@ import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodProjection;
 
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 /**
  * Decides when the bot computes and draws a frame (10-bot.md, "Rest and motion"). Not a view: it
@@ -95,6 +96,7 @@ public final class BotDirector {
 
     private boolean active;
     private boolean reduced;
+    private BooleanSupplier reducedSource;
     private boolean framePosted;
     private boolean dirty;
     private long lastStepMs = NONE;
@@ -106,7 +108,7 @@ public final class BotDirector {
     private int draws;
 
     private final Runnable frameTask = this::frame;
-    private final Runnable blinkTask = this::startBlink;
+    private final Runnable blinkTask = this::startEventBlink;
     private final Runnable glanceTask = this::onGlance;
     private final Runnable driftTask = this::onDrift;
     private final Runnable idleBlinkTask = this::onIdleBlink;
@@ -144,6 +146,7 @@ public final class BotDirector {
     public void setActive(boolean nowActive) {
         if (nowActive == active) return;
         active = nowActive;
+        if (nowActive && reducedSource != null) reduced = reducedSource.getAsBoolean();
         if (!nowActive) {
             cancelAll();
             speaking = false;
@@ -168,6 +171,11 @@ public final class BotDirector {
         if (waiting) armGlance();
         armIdleGlance();
         armDrift();
+    }
+
+    /** Where {@link #setActive} re-reads reduced motion on each reactivation; null keeps the last value. */
+    public void setReducedMotionSource(@Nullable BooleanSupplier source) {
+        reducedSource = source;
     }
 
     /** Reduced motion (animator scale 0): no eases, blinks, glances or flap; each change draws its target once. */
@@ -464,10 +472,16 @@ public final class BotDirector {
         if (!active || reduced) return;
         clock.cancel(blinkTask);
         if (delayMs <= 0) {
-            startBlink();
+            startEventBlink();
         } else {
             clock.postDelayed(blinkTask, delayMs);
         }
+    }
+
+    /** Send and answer-end blinks win over a running idle blink: it restarts as the event's blink. */
+    private void startEventBlink() {
+        if (active && !reduced) blinkPhase = -1f;
+        startBlink();
     }
 
     private void startBlink() {

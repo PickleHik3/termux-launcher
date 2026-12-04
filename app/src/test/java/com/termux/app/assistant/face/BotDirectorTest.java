@@ -454,4 +454,51 @@ public class BotDirectorTest {
         r.clock.advance(7_000);
         assertTrue(r.director.blinksStarted() > blinks);
     }
+
+    @Test
+    public void reactivationAfterAnimationsAreOffDrawsOnceAndSchedulesNoIdleLife() {
+        Rig r = new Rig(1f, true);
+        boolean[] off = {false};
+        r.director.setReducedMotionSource(() -> off[0]);
+        r.director.setActive(true);
+        r.clock.advance(10_000);
+        assertTrue(r.director.blinksStarted() > 0);
+        r.director.setActive(false);
+        off[0] = true;
+        int blinks = r.director.blinksStarted();
+        int frames = r.frames;
+        r.director.setActive(true);
+        r.clock.advance(50);
+        assertTrue("the face is drawn", r.frames > frames);
+        frames = r.frames;
+        r.clock.advance(60_000);
+        assertEquals(blinks, r.director.blinksStarted());
+        assertEquals(0, r.clock.pending());
+        assertEquals(frames, r.frames);
+    }
+
+    @Test
+    public void sendAndAnswerEndBlinkEvenWhileAnIdleBlinkRuns() {
+        Rig r = new Rig(1f, true);
+        r.director.setActive(true);
+        r.clock.advance(1300);
+        for (int round = 0; round < 2; round++) {
+            int b = r.director.blinksStarted();
+            while (r.director.blinksStarted() == b) r.clock.advance(16);
+            // An idle blink began this step and runs for 160 ms.
+            int running = r.director.blinksStarted();
+            if (round == 0) {
+                r.director.onSend();
+                assertEquals("send blink replaces the running one", running + 1,
+                        r.director.blinksStarted());
+            } else {
+                r.director.onAnswerEnd();
+                r.clock.advance(100);
+                int mid = r.director.blinksStarted();
+                // The answer's blink is due 0.3 s after the call, whatever idle life does between.
+                r.clock.advance(250);
+                assertTrue("answer blink produced", r.director.blinksStarted() > mid);
+            }
+        }
+    }
 }
