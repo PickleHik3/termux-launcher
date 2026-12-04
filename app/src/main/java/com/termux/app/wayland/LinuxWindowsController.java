@@ -246,6 +246,15 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             return isFixed() || fitting;
         }
 
+        /**
+         * Its view is laid out at its own size inside a bigger slot: {@link #placedAtDrawn}, or a
+         * dialog over its parent or over the page in front ({@link #placeDialog}). Its scale is
+         * chosen for that slot's width ({@link LinuxWindowRow#scaleWidth}).
+         */
+        boolean atOwnSizeInSlot() {
+            return placedAtDrawn() || !layer && !inRow && !inPane;
+        }
+
         /** A dialog drawn in its parent's slot: not in a row, a pane or over the page in front. */
         boolean overParent() {
             return parentId != 0 && !inRow && !inPane && !floating && !layer;
@@ -1553,6 +1562,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             lp.gravity = Gravity.CENTER;
             v.setLayoutParams(lp);
         }
+        // Its view keeps its size when only the slot changes, so the slot's scale is told here, at
+        // the size being laid out. Compares first.
+        if (d.width > 0 && d.height > 0 && d.scales()) {
+            try {
+                sendConfigure(d, lp.width, lp.height);
+            } catch (RemoteException ignored) {
+            }
+        }
     }
 
     /** Places a layer surface from its anchors, margins and size ({@link LinuxWindowRow#layerFrame}); compares first. */
@@ -2449,7 +2466,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // chosen for its own narrower width (which would shrink its text, and its width again).
         int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
             ? ((FrameLayout) w.view.getParent()).getWidth() : 0;
-        float scale = scale(w, LinuxWindowRow.scaleWidth(w.placedAtDrawn(), width, slotWidth));
+        float scale = scale(w, LinuxWindowRow.scaleWidth(w.atOwnSizeInSlot(), width, slotWidth));
         // A desktop draws at a whole factor and its view shows it scaled down to the stop.
         if (WaylandDesktopServer.isRootfulTitle(w.title)) scale = WaylandDesktopServer.hostScale(scale);
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window

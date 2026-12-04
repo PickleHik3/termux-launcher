@@ -253,6 +253,53 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertEquals(400, lp.height);
     }
 
+    /** A dialog over a tile draws at the tile's scale, so its text matches its parent's. */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void parentedDialogUsesTileScale() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        float tileScale = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        float ownScale = LinuxDisplayScale.windowScale(null, density(), 600);
+        assertNotEquals("the case needs widths at different stops", tileScale, ownScale, 0f);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        Object[] c = lastConfigure(7L);
+        assertNotNull(c);
+        assertEquals(600, c[1]);
+        assertEquals(400, c[2]);
+        assertEquals(tileScale, (Float) c[3], 0f);
+    }
+
+    /**
+     * Only the tile changes size and crosses a scale stop: the Fixed window is told the new scale
+     * at its unchanged drawn size; the same layout again sends nothing.
+     */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void fixedWindowReconfiguresWhenTileCrossesScaleStop() throws Exception {
+        FrameLayout slot = tileOf(5L, FIXED_FLAGS);
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", 954, 396);
+        idle();
+        float before = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        Object[] c = lastConfigure(5L);
+        assertNotNull(c);
+        assertEquals(before, (Float) c[3], 0f);
+        layOut(frame, 1600);
+        float after = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        assertNotEquals("the case needs the tile to cross a stop", before, after, 0f);
+        c = lastConfigure(5L);
+        assertEquals(954, c[1]);
+        assertEquals(396, c[2]);
+        assertEquals(after, (Float) c[3], 0f);
+        int sent = configures.size();
+        layOut(frame, 1600);
+        callback.onWindowChanged(5L, "Entry Buffer", "gtk3-demo", 954, 396);
+        idle();
+        assertEquals(sent, configures.size());
+    }
+
     /** What must not change: a resizable window fills its tile whatever it drew. */
     @Test
     public void aMainWindowInATileFillsIt() throws Exception {
