@@ -96,12 +96,15 @@ Chemistry (`engine/chemicals.py:39-48`, species defaults; no personality presets
 
 Changed on purpose, with why:
 - **No breathing** (face3d.js:236 multiplies glow by `0.92 + 0.08 sin(1.6 t)`): breath is 1.
-- **No glow shadow** (`shadowBlur`, 249-252): a blurred shadow per dot is a layer per dot. The
-  lit dot's growing radius carries the light.
+- **Glow as a gradient, not a shadow** (`shadowBlur`, 249-252): a blurred shadow per dot is a
+  layer per dot, so each lit dot gets one radial-gradient circle under it with the blurred dot's
+  profile (sigma 0.42 cell times coverage, four coverage bands; `BotView.GLOW_PROFILES`). Added
+  12-04: without the glow a feature read as a perforated cluster of dots and the face as creepy.
 - **No endless frame loop** (`requestAnimationFrame` at 200 runs forever) and no 10 Hz push
   (`REFRESH_HZ`, web_ui.py:61): see "Rest and motion".
-- **No random blinks or saccades** (blinks every 2.4-6.0 s at 210, glances every 1.8-5.0 s at
-  214): see "Rest and motion".
+- **Random blinks and glances only while shown** (blinks every 2.4-6.0 s at 210, glances every
+  1.8-5.0 s at 214): delayed tasks, not a frame loop, and only while the page is active; see
+  "Rest and motion".
 - **Coverage**: Kindalive reads a canvas's antialiased alpha (231, 241). We sample each dot's
   cell on a 4 x 4 lattice of sub-points against the same shapes (strokes as capsules around the
   centre line; the quadratic flattened into 16 segments once per frame). Numbers match at cell
@@ -166,8 +169,9 @@ A change eases with tau 0.06 s and stays. No touch tracking.
 
 ## Rest and motion
 
-**At rest nothing draws** (performance.md rule 1). The bot draws a frame only while one of these
-is true, and each ends on its own:
+**Between motions nothing draws** (performance.md rule 1). The bot draws a frame only while one
+of these is true, and each ends on its own; while the page is shown, idle life (below) starts a
+short blink or glance every few seconds:
 
 1. **Ease**: some muscle's current value is more than 0.005 from its target. With `k = 1 -
    exp(-dt / 0.11)` a full step of 1.0 is inside 0.005 after `0.11 * ln(200) = 0.58 s`; then the
@@ -181,8 +185,17 @@ is true, and each ends on its own:
 5. **Speaking**: text is arriving in the answer ("Speaking"): 30 Hz at most, ending with the
    answer.
 
-**Blinks**: never on a timer. One blink 0.5-1.0 s after the page becomes active; one at Send;
-one 0.3 s after an answer ends. That is all.
+**Blinks**: one blink 0.5-1.0 s after the page becomes active; one at Send; one 0.3 s after an
+answer ends.
+
+**Idle life** (changed 12-04, overriding "never on a timer"): a still face reads as a stare, and
+that stare made the bot creepy. While the page is active (in front, shown, attached, its window
+visible, so the screen on), the bot runs Kindalive's own schedule: the next blink 2.4-6 s after
+the last began, and a sideways glance to a target uniform in `±1.1` cells every 1.8-5 s (at the
+current height; the waiting glances take over while a request waits). Each is one
+`postDelayed` task and a short motion (a blink 0.16 s, a glance about 0.3 s), with no frame between
+them: on average about 0.15 s of frames in every second shown, at most 3 s in any 10 s. Inactive, asleep or reduced motion, none is
+posted. No breathing: it would draw every frame.
 
 **Chemistry cadence**: the engine is a pure state with no clock of its own. It advances (a) at
 every event, by the elapsed time since its last advance, before the event's impulses apply, and
@@ -205,15 +218,17 @@ replay, arms one blink and, if visibly away, the drift tick. Catch-up past 600 s
 closed form per chemical (exact, since decay composes) and skips interactions (they vanish at
 baseline and are small near it); up to 600 s it uses 0.5 s sub-steps (1200 at most).
 
-**Reduced motion** (animator scale 0): no eases, blinks or glances; each change draws its target
-once.
+**Reduced motion** (animator scale 0): no eases, blinks or glances, and no idle life; each change
+draws its target once.
 
 **Frames** come from `FrameStep.ASSISTANT_FACE` through the page's one `PipelineFaceClock`, which
 keeps up to two pending frame tasks in a fixed two-slot array (the bar's director and the bot)
 and runs both in its step. No new frame hook: `WindowSourceRulesTest.FRAME_HOOKS` does not grow.
 
 **At-rest test** (pong, asked first, rate named): the AI page in front, untouched, 60 s after the
-last event, `dumpsys gfxinfo` over 10 s counts no frames from the page (the same as the bar mark).
+last event, `dumpsys gfxinfo` over 10 s counts only idle life's frames (2-5 blinks and 2-6
+glances: at most 3 s of frames, under 360 at 120 Hz); on Home, or with the screen off, it counts none from
+the page. With animations off, none on the page either.
 A second reading after a setting is applied: frames for about 0.6 s, then none. A third after a
 streamed answer: frames at 30 Hz or less while text arrives, none within 0.5 s of the end.
 
@@ -237,7 +252,7 @@ About 14 KB. No `Bitmap` and no cached layer: the view's display list holds the 
 lattice is sampled on the fly into the coverage array, so supersampling has no scratch.
 
 Per frame: 1080 cells x 16 samples, each tested only against shapes whose bounds hold the cell;
-one `drawPoints` for the unlit dots; one `drawCircle` per lit dot (typically 150-300). The K2
+one `drawPoints` for the unlit dots; two `drawCircle`s per lit dot, its glow and the dot (typically 150-300 lit dots). The K2
 slice measures `BotRaster.render` and `onDraw` on pong (asked first) and names the display rate;
 over 2 ms for the render, it drops to 3 x 3 samples and reports.
 
