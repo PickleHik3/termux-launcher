@@ -30,6 +30,16 @@ public interface HostActions {
         return false;
     }
 
+    /**
+     * A typed character the terminal has no session to take (Home under Terl), offered to the
+     * overlays' code point channel, where typing on Home opens the palette. Only reached when the
+     * terminal view cannot deliver it to its client; otherwise the view offers it itself. True
+     * when an overlay took it.
+     */
+    default boolean offerCodePointToOverlays(int codePoint, boolean ctrl) {
+        return false;
+    }
+
     /** The Terl key is held down (show the bindings) or let go after a hold. */
     default void onTerlKeyHeld(boolean held) {
     }

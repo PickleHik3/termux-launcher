@@ -116,6 +116,19 @@ final class CommandPaletteBarRoom {
         return heightFor(true, chromePx, wantedResultsPx, capPx, roomPx) + Math.max(0f, liftPx);
     }
 
+    /**
+     * Where the top of a keyboard or dock view will stand once the bottom stack has settled, from
+     * where it is drawn now: the stack slides in on its translation when the keyboard is raised,
+     * and a layout pass cannot see that, so a reading taken mid-slide stood the glass over the
+     * keys (night 2026-12-04). Only the keyboard reveal's remaining travel is taken off, never the
+     * stack's whole translation (a system IME's lift is part of where it settles); with the
+     * keyboard down the stack's translation is its rest (the dock stays above the sunk keys).
+     */
+    static float settledTopPx(float drawnTopPx, float keyboardTravelPx, boolean keyboardUp) {
+        if (Float.isNaN(drawnTopPx)) return drawnTopPx;
+        return keyboardUp ? drawnTopPx - Math.max(0f, keyboardTravelPx) : drawnTopPx;
+    }
+
     /** The query line's pill radius, as the design draws it. */
     static final float QUERY_PILL_DP = 24f;
 

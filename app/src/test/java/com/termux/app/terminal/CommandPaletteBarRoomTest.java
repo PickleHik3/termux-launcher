@@ -13,6 +13,25 @@ public class CommandPaletteBarRoomTest {
     private static final float STRIP = 46f;
     private static final float MAX = 480f;
 
+    /** Night 2026-12-04 (L555): the keyboard raised by the Home gesture is read where it settles. */
+    @Test
+    public void aKeyboardStillSlidingInIsReadWhereItSettlesAndADownOneWhereItRests() {
+        // Drawn 300px low mid-slide, the keys settle at 1500: the room ends there, not at 1800.
+        float settled = CommandPaletteBarRoom.settledTopPx(1800f, 300f, true);
+        assertEquals(1500f, settled, 0f);
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 2400f, NONE, NONE, NONE,
+            settled, INSET, STRIP, MAX);
+        assertEquals(1500f, room.freeBottom, 0f);
+        assertEquals(1500f - STRIP, room.anchor, 0f);
+        // A down keyboard's stack translation is its rest; a missing view stays missing.
+        assertEquals(1800f, CommandPaletteBarRoom.settledTopPx(1800f, 300f, false), 0f);
+        // The IME's lift is not travel: with no travel left the drawn top stands as it is.
+        assertEquals(1700f, CommandPaletteBarRoom.settledTopPx(1700f, 0f, true), 0f);
+        // Travel is taken off whatever lift the drawn top already carries.
+        assertEquals(1400f, CommandPaletteBarRoom.settledTopPx(1700f, 300f, true), 0f);
+        assertTrue(Float.isNaN(CommandPaletteBarRoom.settledTopPx(NONE, 300f, true)));
+    }
+
     @Test
     public void aBarInARowLeavesTheRoomAboveIt() {
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,

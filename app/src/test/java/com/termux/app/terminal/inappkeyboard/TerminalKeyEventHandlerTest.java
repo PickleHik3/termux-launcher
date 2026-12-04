@@ -47,6 +47,27 @@ public class TerminalKeyEventHandlerTest {
         mHandler = new TerminalKeyEventHandler(mTerminal, mHost, new Handler(Looper.getMainLooper()));
     }
 
+    /** Night 2026-12-04 (L575): a letter on Home, where no session takes it, reaches the overlays. */
+    @Test
+    public void aLetterWithNoSessionToTakeItIsOfferedToTheOverlaysFirst() {
+        mTerminal.reaches = false;
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('a'), Pointers.Modifiers.EMPTY);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Collections.singletonList((int) 'a'), mHost.overlayCodePoints);
+        assertTrue("nothing lands in a terminal", mTerminal.codePoints.isEmpty());
+        // Declined, it goes on as before; with a session the view offers it itself.
+        mHost.overlayTakes = false;
+        mHandler.key_up(KeyValue.makeCharKey('b'), Pointers.Modifiers.EMPTY);
+        assertEquals(Collections.singletonList((int) 'b'), mTerminal.codePoints);
+        mTerminal.reaches = true;
+        mHost.overlayCodePoints.clear();
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('c'), Pointers.Modifiers.EMPTY);
+        assertTrue(mHost.overlayCodePoints.isEmpty());
+        assertTrue(mTerminal.codePoints.contains((int) 'c'));
+    }
+
     @Test
     public void dispatchesEveryKind() {
         EnumSet<KeyValue.Kind> dispatched = EnumSet.noneOf(KeyValue.Kind.class);
@@ -1144,6 +1165,12 @@ public class TerminalKeyEventHandlerTest {
         private boolean selecting;
         private int selectionStops;
         private Object sessionIdentity = new Object();
+        private boolean reaches = true;
+
+        @Override
+        public boolean reachesClient() {
+            return reaches;
+        }
 
         @Override
         public void inputCodePoint(int eventSource, int codePoint, boolean ctrl, boolean alt) {
@@ -1180,6 +1207,15 @@ public class TerminalKeyEventHandlerTest {
     }
 
     private static final class FakeHostActions implements HostActions {
+
+        private boolean overlayTakes;
+        private final List<Integer> overlayCodePoints = new ArrayList<>();
+
+        @Override
+        public boolean offerCodePointToOverlays(int codePoint, boolean ctrl) {
+            overlayCodePoints.add(codePoint);
+            return overlayTakes;
+        }
 
         private int pastes;
         private int clipboardPastes;
