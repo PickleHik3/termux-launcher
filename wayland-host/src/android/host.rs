@@ -103,7 +103,7 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{WindowClass, WindowHints, WindowKind};
+use crate::window_class::{announces, WindowClass, WindowHints, WindowKind};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -480,7 +480,8 @@ pub struct Toplevel {
     /// The launcher's setVisible; drawn only while visible and with a window.
     visible: bool,
     view_size: Option<(i32, i32)>,
-    /// Decided once, before the first configure (xdg) or at the map request (X11).
+    /// Decided before the first configure and again, for good, at the first buffer (xdg), or at
+    /// the map request (X11).
     class: WindowClass,
     /// The launcher shows it full screen (its SetFullscreen).
     fullscreen: bool,
@@ -533,7 +534,7 @@ pub struct Toplevel {
 }
 
 impl Toplevel {
-    /// The class decided before the first configure; the X11 resize path reads it.
+    /// The class the window was announced with; the X11 resize path reads it.
     pub fn class(&self) -> WindowClass {
         self.class
     }
@@ -1685,7 +1686,10 @@ impl State {
             if keepalive && !shown {
                 self.discard_feedback(i);
             }
-            if let Some(buffer) = self.toplevels[i].paced.tick(shown, keepalive, &mut releases, &mut frames) {
+            // A window not yet announced has no view to wait for: its frame callbacks are answered
+            // on every tick, so a client that waits for one before its first buffer draws it.
+            let answer = keepalive || !self.toplevels[i].announced;
+            if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
                 // on the next read, never as a missed one.
                 let hash = self.settle_hash(i, &buffer);
@@ -1893,6 +1897,11 @@ impl State {
                 t.commits += 1;
                 trace_counter("Wl.commits", Some(t.id), t.commits as i64);
                 if !t.announced {
+                    // An xdg toplevel is classed again from what its client has said by its first
+                    // buffer (`window_class::announces`); an X window keeps its map-time class.
+                    if matches!(t.shell, Shell::Xdg(_)) {
+                        self.set_class(i);
+                    }
                     self.announce(i);
                 }
             }
@@ -1902,8 +1911,9 @@ impl State {
                     // Subsurface positions and order apply with this commit.
                     t.paced.repaint();
                 }
-                if !t.announced && t.shell.is_initial_configure_sent() {
-                    // The initial (bufferless) commit: title and app id are set by now.
+                let xdg = matches!(t.shell, Shell::Xdg(_));
+                if !t.announced && t.shell.is_initial_configure_sent() && announces(xdg, false) {
+                    // The initial (bufferless) commit of a layer surface: its request is in by now.
                     self.announce(i);
                 }
             }
@@ -2368,7 +2378,8 @@ impl State {
 
     /// The first xdg configure: classifies, then tells Main the pane (the view's, else the page
     /// a new window gets) and every class the pane as bounds; Dialog, Fixed and Transient pick
-    /// their own size. A window sized from the page takes the page's scale with it.
+    /// their own size. A window sized from the page takes the page's scale with it. The class is
+    /// decided again at the first buffer, when the window is announced (`announces`).
     fn send_first_configure(&mut self, i: usize) {
         if matches!(self.toplevels[i].shell, Shell::Layer(..)) {
             self.send_layer_configure(i);
@@ -2398,8 +2409,14 @@ impl State {
                     xdg_toplevel::WmCapabilities::WindowMenu,
                 ]);
             });
+            // Its first buffer is drawn at the output and scale it is shown at, though the launcher
+            // hears of it only with that buffer (`announce`, which repeats both harmlessly).
+            if let Some(surface) = t.shell.wl_surface() {
+                self.output.enter(&surface);
+            }
+            self.apply_scale(i);
         }
-        t.shell.send_configure();
+        self.toplevels[i].shell.send_configure();
     }
 
     /// A layer surface's committed request: size, anchors, margins (logical px), keyboard.
