@@ -21,6 +21,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Where shaders and the motion choice live (spec decision 11), and the pending marker of decision 8.
@@ -32,7 +34,7 @@ import java.nio.charset.StandardCharsets;
  * files/wallpaper/shaders/&lt;id&gt;/&lt;texture&gt;     the iChannel0 image (the photo), when one is picked
  * files/wallpaper/shaders/&lt;id&gt;/&lt;depth&gt;       the iChannel1 image (its depth image), when there is one
  * files/wallpaper/motion-pending            the applied choice's proof key, cleared after 3 s of drawing it
- * files/wallpaper/motion-proven             the last proof key that drew 3 s: applying it again writes no marker
+ * files/wallpaper/motion-proven             the last 8 proof keys that drew 3 s, newest first, one per line: applying one again writes no marker
  * </pre>
  *
  * <p>The choice itself is {@link TERMUX_APP#KEY_WALLPAPER_MOTION} ({@link WallpaperMotion}). The
@@ -474,7 +476,7 @@ public final class ShaderStore {
             String key = proofKey(context, motion);
             synchronized (PENDING_LOCK) {
                 // A marker left by another choice guards what is no longer active: it goes too.
-                if (key.equals(readSmall(provenFile(context)))) clearPending(context);
+                if (readProven(context).contains(key)) clearPending(context);
                 else writePending(context, key);
             }
             LayeredPhotoWallpaper.forget(prefs);
@@ -485,9 +487,11 @@ public final class ShaderStore {
             .putLong(KEY_MOTION_APPLIED_AT, System.currentTimeMillis()).apply();
     }
 
-    /** Holds the last {@link #proofKey} a layer drew {@link ShaderSafety#PENDING_CLEAR_MS} with. */
+    /** Holds the last {@link #PROVEN_MAX} {@link #proofKey}s a layer drew {@link ShaderSafety#PENDING_CLEAR_MS} with. */
     static final String PROVEN_FILE = "motion-proven";
-    /** The marker and the proven key change together: an apply on main, a proof on the render thread. */
+    /** How many proven keys are kept; the oldest beyond it is forgotten. */
+    static final int PROVEN_MAX = 8;
+    /** The marker and the proven keys change together: an apply on main, a proof on the render thread. */
     private static final Object PENDING_LOCK = new Object();
 
     /**
@@ -505,8 +509,10 @@ public final class ShaderStore {
             File source = sourceFile(context, motion.id);
             File texture = textureFile(context, motion.id, meta);
             File depth = depthFile(context, motion.id, meta);
+            // The photo's and depth image's names too: another image with the same time is another key.
             return proofKey(format, source.lastModified(), source.length(),
-                texture == null ? 0L : texture.lastModified(), depth == null ? 0L : depth.lastModified());
+                texture == null ? 0L : texture.lastModified(), depth == null ? 0L : depth.lastModified())
+                + '|' + keyText(meta.texture) + '|' + keyText(meta.depth);
         }
         if (motion.kind == WallpaperMotion.Kind.VIDEO) {
             File record = new File(VideoImport.dir(context), VideoVariants.META_FILE);
@@ -527,6 +533,43 @@ public final class ShaderStore {
         return sb.toString();
     }
 
+    /** A file name as key text: empty when absent; control characters, '|' and ',' become '_'. */
+    @NonNull
+    static String keyText(@Nullable String name) {
+        if (name == null) return "";
+        StringBuilder sb = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            sb.append(c < 0x20 || c == 0x7f || c == '|' || c == ',' ? '_' : c);
+        }
+        return sb.toString();
+    }
+
+    /** {@code current} with {@code key} moved or added at the front, at most {@code max} long: pure. */
+    @NonNull
+    static List<String> provenWith(@NonNull List<String> current, @NonNull String key, int max) {
+        List<String> out = new ArrayList<>(Math.min(max, current.size() + 1));
+        out.add(key);
+        for (String k : current) {
+            if (out.size() >= max) break;
+            if (!k.equals(key)) out.add(k);
+        }
+        return out;
+    }
+
+    /** The proven keys, newest first; empty when there are none. A one-line file is a set of one. */
+    @NonNull
+    private static List<String> readProven(@NonNull Context context) {
+        List<String> keys = new ArrayList<>();
+        String text = readSmall(provenFile(context));
+        if (text == null) return keys;
+        for (String line : text.split("\n")) {
+            String k = line.trim();
+            if (!k.isEmpty()) keys.add(k);
+        }
+        return keys;
+    }
+
     /**
      * A layer built for {@code key} drew {@link ShaderSafety#PENDING_CLEAR_MS}: the key is proven,
      * and the marker goes only when it is this apply's (or a marker from before keys, which is
@@ -536,7 +579,10 @@ public final class ShaderStore {
         synchronized (PENDING_LOCK) {
             File proven = provenFile(context);
             // Proven first: a stop between the two leaves a marker naming a proven key, which is stale.
-            if (!key.equals(readSmall(proven))) writeSmall(proven, key);
+            List<String> keys = readProven(context);
+            if (keys.isEmpty() || !keys.get(0).equals(key)) {
+                writeSmall(proven, String.join("\n", provenWith(keys, key, PROVEN_MAX)));
+            }
             File marker = pendingFile(context);
             if (!marker.isFile()) return;
             String held = readSmall(marker);
@@ -548,7 +594,7 @@ public final class ShaderStore {
     static boolean pendingIsStale(@NonNull Context context) {
         synchronized (PENDING_LOCK) {
             String held = readSmall(pendingFile(context));
-            return held != null && !held.isEmpty() && held.equals(readSmall(provenFile(context)));
+            return held != null && !held.isEmpty() && readProven(context).contains(held);
         }
     }
 
@@ -586,10 +632,10 @@ public final class ShaderStore {
         }
     }
 
-    /** The file's text, trimmed; null when it is missing, unreadable or longer than a key can be. */
+    /** The file's text, trimmed; null when it is missing, unreadable or longer than eight keys can be. */
     @Nullable
     private static String readSmall(@NonNull File file) {
-        if (!file.isFile() || file.length() > 4096L) return null;
+        if (!file.isFile() || file.length() > 16384L) return null;
         try {
             return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).trim();
         } catch (IOException | RuntimeException e) {
