@@ -28,6 +28,12 @@ public final class VideoRateLogic {
         return false;
     }
 
+    /** The clip state the Video tab may describe: null (no note, every rate open) when no video is in use. */
+    @Nullable
+    public static <T> T clipInUse(boolean videoInUse, @Nullable T state) {
+        return videoInUse ? state : null;
+    }
+
     /** The N of "Clip is N fps". */
     public static int clipFps(float fps) {
         return Math.round(fps);
@@ -38,6 +44,12 @@ public final class VideoRateLogic {
         int i = VideoVariantRules.rateIndex(rateHz);
         if (i < 0 || (i < ready.length && ready[i])) return false;
         return VideoVariantRules.needsEncode(fps, gif, rateHz);
+    }
+
+    /** A rate tap makes a version only for a clip in use; otherwise it just stores the choice. */
+    public static boolean rateTapStartsPrepare(boolean videoInUse, float fps, boolean gif,
+                                               @NonNull boolean[] ready, int rateHz) {
+        return videoInUse && startsPrepare(fps, gif, ready, rateHz);
     }
 
     /**

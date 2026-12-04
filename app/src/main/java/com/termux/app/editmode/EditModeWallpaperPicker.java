@@ -1,5 +1,8 @@
 package com.termux.app.editmode;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -47,22 +50,45 @@ public final class EditModeWallpaperPicker {
     static final long FADE_MS = 180L;
     /** How long an apply may hold the picker before Done and Back work again. */
     static final long COMMIT_BACKSTOP_MS = 20_000L;
+    /**
+     * How long a picker may be on its way up before the next ask replaces it: a build that never
+     * answered, or a page whose first frame never came, must not turn Change into a no-op.
+     */
+    static final long LOAD_BACKSTOP_MS = 4_000L;
 
     @NonNull private final Host mHost;
-    @NonNull private final AppearanceSurfaceController.Navigator mNavigator =
-        new AppearanceSurfaceController.Navigator() {
-            @Override public void close() {
-                EditModeWallpaperPicker.this.close();
-            }
+    /** One request's navigator: once the picker moves on, it is not live and does nothing. */
+    private final class RequestNavigator implements AppearanceSurfaceController.Navigator {
+        private final int mRequest;
 
-            @Override public void done() {
-                EditModeWallpaperPicker.this.done();
-            }
+        RequestNavigator(int request) {
+            mRequest = request;
+        }
 
-            @Override public void back() {
-                onBack();
-            }
-        };
+        @Override public boolean isLive() {
+            return mRequest == mToken;
+        }
+
+        @Override public void close() {
+            if (isLive()) EditModeWallpaperPicker.this.close();
+        }
+
+        @Override public void done() {
+            if (isLive()) EditModeWallpaperPicker.this.done();
+        }
+
+        @Override public void back() {
+            if (isLive()) onBack();
+        }
+    }
+
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    /** Closes a request whose page never became ready; cancelled on ready and on every close. */
+    private final Runnable mBackstop = this::onBackstop;
+
+    private void onBackstop() {
+        if (isShown() && !mRevealed && !mCommitting) closeNow(true);
+    }
 
     @Nullable private AppearanceSurfaceController.OverviewPage mPage;
     /** Asked for and not built yet. */
@@ -71,6 +97,10 @@ public final class EditModeWallpaperPicker {
     private boolean mCommitting;
     /** A page put down mid-apply: it lets go once the apply answers. */
     @Nullable private AppearanceSurfaceController.OverviewPage mOrphan;
+    /** The page has faded in: it is up for the person, not merely on its way. */
+    private boolean mRevealed;
+    /** When the last show began, in uptime ms. */
+    private long mShowAtMs;
     /** Bumped on every show and close, so a late callback of an older picker does nothing. */
     private int mToken;
 
@@ -125,12 +155,27 @@ public final class EditModeWallpaperPicker {
         return page != null && page.awaitingResult();
     }
 
-    /** Raises the picker over edit mode. Up already, nothing. */
+    /**
+     * Whether the picker is up and showing, or still on its way up within the backstop. One stuck
+     * past it counts as not up, so the next show replaces it.
+     */
+    private boolean upOrComing() {
+        if (!isShown()) return false;
+        if (mRevealed || mCommitting) return true;
+        return SystemClock.uptimeMillis() - mShowAtMs < LOAD_BACKSTOP_MS;
+    }
+
+    /** Raises the picker over edit mode. Up already, nothing; stuck on its way up, it starts over. */
     public void show() {
-        if (isShown()) return;
+        if (upOrComing()) return;
+        if (isShown()) closeNow(false);
         mLoading = true;
+        mRevealed = false;
+        mShowAtMs = SystemClock.uptimeMillis();
         final int token = ++mToken;
-        mHost.build(mNavigator, built -> {
+        mHandler.removeCallbacks(mBackstop);
+        mHandler.postDelayed(mBackstop, LOAD_BACKSTOP_MS);
+        mHost.build(new RequestNavigator(token), built -> {
             ViewGroup layer = mHost.layer();
             if (token != mToken || layer == null) {
                 if (token == mToken) mLoading = false;
@@ -149,6 +194,8 @@ public final class EditModeWallpaperPicker {
             built.onShown();
             built.whenReady(() -> {
                 if (token != mToken || mPage != built) return;
+                mRevealed = true;
+                mHandler.removeCallbacks(mBackstop);
                 root.setAlpha(0f);
                 root.setVisibility(View.VISIBLE);
                 root.animate().alpha(1f).setDuration(FADE_MS).start();
@@ -241,7 +288,9 @@ public final class EditModeWallpaperPicker {
     private void closeNow(boolean tell) {
         boolean wasShown = isShown() && tell;
         mToken++;
+        mHandler.removeCallbacks(mBackstop);
         mLoading = false;
+        mRevealed = false;
         AppearanceSurfaceController.OverviewPage page = mPage;
         mPage = null;
         boolean applying = mCommitting;

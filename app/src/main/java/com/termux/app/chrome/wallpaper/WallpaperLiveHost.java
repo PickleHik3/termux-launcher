@@ -705,10 +705,11 @@ public final class WallpaperLiveHost {
     /** Draws the rate row for the clip and appends the made version to the status line. */
     private void applyVideoState(@Nullable VideoVariants.State state) {
         if (mVideo == null) return;
-        mVideo.setClip(state);
+        WallpaperMotion stored = readStored();
+        // A clip left on disk is not "in use" unless the stored motion is a video.
+        mVideo.setClip(VideoRateLogic.clipInUse(stored.kind == WallpaperMotion.Kind.VIDEO, state));
         SharedPreferences prefs = prefs();
         if (prefs != null) mVideo.selectRate(ShaderStore.readVideoRate(prefs));
-        WallpaperMotion stored = readStored();
         if (state == null || prefs == null || stored.kind != WallpaperMotion.Kind.VIDEO || stored.id == null) return;
         String suffix = VideoRateLogic.statusSuffix(state.fps, state.gif, state.ready, state.sizeBytes,
             ShaderStore.readVideoRate(prefs), mContext.getString(R.string.video_version_suffix));
@@ -731,7 +732,10 @@ public final class WallpaperLiveHost {
             final VideoVariants.State state = st;
             mRoot.post(() -> {
                 if (mReleased || mVideo == null) return;
-                boolean wants = state != null && VideoRateLogic.startsPrepare(state.fps, state.gif, state.ready, hz);
+                // With a photo in use a rate tap only stores the choice: the leftover clip is not playing.
+                boolean inUse = readStored().kind == WallpaperMotion.Kind.VIDEO;
+                boolean wants = state != null
+                    && VideoRateLogic.rateTapStartsPrepare(inUse, state.fps, state.gif, state.ready, hz);
                 if (wants) {
                     if (mPrepRate != hz) startPrepare(hz);
                 } else if (mPrepRate > 0) {
