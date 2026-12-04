@@ -119,23 +119,23 @@ public final class LinuxAppX11Route {
         if (span == null) return exec;
         String name = nameOf(exec, span);
         if (!BUILT_IN_LIST.contains(name) && !OZONE_FLAG_BROWSERS.contains(name)) return exec;
+        int regionEnd = span[2];
         StringBuilder out = new StringBuilder(exec.length() + 24);
         out.append(exec, 0, span[1]);
         out.append(route == Route.X11 ? " --ozone-platform=x11" : " --ozone-platform=wayland");
         int i = span[1];
-        int n = exec.length();
-        while (i < n) {
+        while (i < regionEnd) {
             int start = i;
-            while (i < n && Character.isWhitespace(exec.charAt(i))) i++;
-            if (i >= n) {
-                out.append(exec, start, n);
+            while (i < regionEnd && Character.isWhitespace(exec.charAt(i))) i++;
+            if (i >= regionEnd) {
+                out.append(exec, start, regionEnd);
                 break;
             }
-            int end = wordEnd(exec, i);
-            String word = exec.substring(i, end);
-            if (!isOzoneSwitch(word)) out.append(exec, start, end);
+            int end = wordEnd(exec, i, regionEnd);
+            if (!isOzoneSwitch(exec.substring(i, end))) out.append(exec, start, end);
             i = end;
         }
+        out.append(exec, regionEnd, exec.length());
         return out.toString();
     }
 
@@ -167,32 +167,66 @@ public final class LinuxAppX11Route {
         return word.substring(word.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
     }
 
-    /** Start and end of the program word in {@code exec}, or null. */
+    /**
+     * Start and end of the program word in {@code exec}, and the end of the text it belongs to
+     * (the whole line, or the end of an {@code env -S} string), or null.
+     */
     @Nullable
     private static int[] programSpan(@NonNull String exec) {
-        int n = exec.length();
-        int i = 0;
+        return scan(exec, 0, exec.length());
+    }
+
+    /** The span of the program word in {@code exec[from, to)}: see {@link #programSpan}. */
+    @Nullable
+    private static int[] scan(@NonNull String exec, int from, int to) {
+        int i = from;
         boolean afterEnv = false;
-        boolean skipNext = false;
-        while (i < n) {
-            while (i < n && Character.isWhitespace(exec.charAt(i))) i++;
-            if (i >= n) return null;
-            int end = wordEnd(exec, i);
+        while (i < to) {
+            while (i < to && Character.isWhitespace(exec.charAt(i))) i++;
+            if (i >= to) return null;
+            int end = wordEnd(exec, i, to);
             String word = exec.substring(i, end);
-            int[] span = {i, end};
+            int[] span = {i, end, to};
+            int wordStart = i;
             i = end;
-            if (skipNext) {
-                skipNext = false;
-                continue;
-            }
             if (!afterEnv && nameOf(exec, span).equals("env")) {
                 afterEnv = true;
                 continue;
             }
             if (afterEnv && word.startsWith("-")) {
+                String value = null;
+                int valueAt = -1;
+                if (word.equals("-S") || word.equals("--split-string")) {
+                    int s = skipSpace(exec, i, to);
+                    if (s < to) {
+                        i = wordEnd(exec, s, to);
+                        valueAt = s;
+                        value = exec.substring(s, i);
+                    }
+                } else if (word.startsWith("--split-string=")) {
+                    valueAt = wordStart + "--split-string=".length();
+                    value = word.substring("--split-string=".length());
+                } else if (word.startsWith("-S") && !word.startsWith("--")) {
+                    valueAt = wordStart + 2;
+                    value = word.substring(2);
+                }
+                if (value != null) {
+                    int a = valueAt;
+                    int b = valueAt + value.length();
+                    if (value.length() >= 2 && (value.charAt(0) == '"' || value.charAt(0) == '\'')
+                        && value.charAt(value.length() - 1) == value.charAt(0)) {
+                        a++;
+                        b--;
+                    }
+                    int[] inner = scan(exec, a, b);
+                    if (inner != null) return inner;
+                    continue;
+                }
                 // env's options that take a value in the next word.
-                skipNext = word.equals("-u") || word.equals("-C") || word.equals("-S")
-                    || word.equals("--unset") || word.equals("--chdir");
+                if (word.equals("-u") || word.equals("-C") || word.equals("--unset")
+                    || word.equals("--chdir")) {
+                    i = wordEnd(exec, skipSpace(exec, i, to), to);
+                }
                 continue;
             }
             if (word.indexOf('=') > 0 && !word.startsWith("\"") && !word.startsWith("'")) continue;
@@ -201,12 +235,17 @@ public final class LinuxAppX11Route {
         return null;
     }
 
+    private static int skipSpace(@NonNull String text, int from, int limit) {
+        int i = from;
+        while (i < limit && Character.isWhitespace(text.charAt(i))) i++;
+        return i;
+    }
+
     /** The end of the word starting at {@code from}: whitespace outside quotes ends it. */
-    private static int wordEnd(@NonNull String text, int from) {
-        int n = text.length();
+    private static int wordEnd(@NonNull String text, int from, int limit) {
         char quote = 0;
         int i = from;
-        while (i < n) {
+        while (i < limit) {
             char c = text.charAt(i);
             if (quote != 0) {
                 if (c == quote) quote = 0;
