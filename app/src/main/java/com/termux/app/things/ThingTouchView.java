@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * Edit mode's one touch owner: a bare view filling edit mode's overlay in the editor layer, under
@@ -15,12 +16,20 @@ import androidx.annotation.NonNull;
  * left to the screen below (pages turn, windows scroll; their taps reach edit mode through its host
  * as taps on empty space). It draws nothing and holds no state between gestures, so it can never
  * leave the screen unanswering: a press it does not claim is not its own, and Back always leaves.
+ *
+ * <p>While a view below it takes two fingers ({@link #setTwoFingerTarget}, the wallpaper's crop),
+ * a second finger hands the whole gesture to that view: nothing it began is kept, and no pinch
+ * opens the pages view.</p>
  */
 @SuppressLint("ViewConstructor")
 public final class ThingTouchView extends View {
 
     @NonNull private final TouchDispatch mDispatch;
     private final Runnable mHold = this::onHold;
+    /** The view two-finger gestures go to; null when they are edit mode's own. */
+    @Nullable private View mTwoFingers;
+    /** The gesture now goes to {@link #mTwoFingers} until its last finger lifts. */
+    private boolean mHanded;
 
     public ThingTouchView(@NonNull Context context, @NonNull TouchDispatch.Target target) {
         super(context);
@@ -33,9 +42,31 @@ public final class ThingTouchView extends View {
         mDispatch.hold();
     }
 
+    /** Hands every gesture that gains a second finger to {@code view} (a sibling below); null stops it. */
+    public void setTwoFingerTarget(@Nullable View view) {
+        mTwoFingers = view;
+        if (view == null) mHanded = false;
+    }
+
+    /** Sends {@code event} to the two-finger view, in its own coordinates. */
+    private void handOver(@NonNull View target, @NonNull MotionEvent event) {
+        MotionEvent copy = MotionEvent.obtain(event);
+        copy.offsetLocation(getLeft() - target.getLeft(), getTop() - target.getTop());
+        target.dispatchTouchEvent(copy);
+        copy.recycle();
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
+        View target = mTwoFingers;
+        if (mHanded && target != null) {
+            handOver(target, event);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mHanded = false;
+            return true;
+        }
+        mHanded = false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 removeCallbacks(mHold);
@@ -44,6 +75,18 @@ public final class ThingTouchView extends View {
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN:
                 removeCallbacks(mHold);
+                if (target != null) {
+                    // Two fingers are the view's below: what the first began is let go, and the
+                    // view gets the gesture from its first finger on.
+                    mDispatch.cancel();
+                    mHanded = true;
+                    MotionEvent down = MotionEvent.obtain(event.getDownTime(), event.getEventTime(),
+                        MotionEvent.ACTION_DOWN, event.getX(0), event.getY(0), event.getMetaState());
+                    handOver(target, down);
+                    down.recycle();
+                    handOver(target, event);
+                    return true;
+                }
                 mDispatch.secondDown(span(event));
                 return true;
             case MotionEvent.ACTION_MOVE:

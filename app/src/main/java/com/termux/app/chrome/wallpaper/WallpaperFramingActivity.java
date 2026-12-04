@@ -179,8 +179,13 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
 
     /** Whether the Workspaces stand below Home, so the picture is framed with reach below it. */
     private boolean reachBelow() {
+        return reachBelow(this);
+    }
+
+    /** {@link #reachBelow()} for a caller with no step of its own (framing in edit mode). */
+    static boolean reachBelow(@NonNull Context context) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
-            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(this, false);
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false);
         return prefs == null || !com.termux.app.tiling.StackAxis.read(prefs.getTerlWorkspacesPlace()).sideways();
     }
 

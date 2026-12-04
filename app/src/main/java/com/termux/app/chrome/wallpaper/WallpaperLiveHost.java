@@ -43,6 +43,7 @@ import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -439,7 +440,16 @@ public final class WallpaperLiveHost {
     /** Whether Done has a preview to apply: what the surface's Done asks before it commits. */
     public boolean hasPendingChanges() {
         return mSupported && !mReleased && !mCommitted
-            && LivePreviewLogic.commitHasWork(mOpened, readStored(), mDraftApplied);
+            && (LivePreviewLogic.commitHasWork(mOpened, readStored(), mDraftApplied)
+                || backToPhotoPending(readStored()));
+    }
+
+    /**
+     * In edit mode's card, Back to Photo was previewed over the video or shader the host opened
+     * with: Done puts the photos back on the phone.
+     */
+    private boolean backToPhotoPending(@NonNull WallpaperMotion current) {
+        return mSteps != null && !current.moves() && mOpened.moves();
     }
 
     /**
@@ -454,8 +464,24 @@ public final class WallpaperLiveHost {
         }
         final WallpaperMotion current = readStored();
         final boolean work = LivePreviewLogic.commitHasWork(mOpened, current, mDraftApplied);
+        final boolean backToPhoto = backToPhotoPending(current);
         mCommitted = true;
         dropPreviewCopies(current);
+        dropKeptVideos();
+        if (backToPhoto) {
+            mOpened = WallpaperMotion.photo();
+            mDraftApplied = false;
+            LiveWallpaperApplier.backToPhoto(mContext, result -> {
+                if (result == LiveWallpaperApplier.Result.SET) mListener.onSystemWallpaperChanged();
+                if (result == LiveWallpaperApplier.Result.FAILED) {
+                    if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
+                    onFailed.run();
+                } else {
+                    onDone.run();
+                }
+            });
+            return;
+        }
         if (!work) {
             onDone.run();
             return;
@@ -482,15 +508,34 @@ public final class WallpaperLiveHost {
         });
     }
 
+    /** Done: the videos replaced during the card's visit are not wanted any more. */
+    private void dropKeptVideos() {
+        if (mKeptVideos.isEmpty()) return;
+        final List<File> drop = new java.util.ArrayList<>(mKeptVideos);
+        mKeptVideos.clear();
+        IO.execute(() -> {
+            for (File keep : drop) VideoImport.dropKept(keep);
+        });
+    }
+
     /** Closing without Done: the choice and rate the host opened with go back, and the preview copies go. */
     private void revertPreview() {
+        // The video the host opened with is put back in place of any import that replaced it.
+        boolean videoBack = false;
+        if (!mKeptVideos.isEmpty()) {
+            mPrepCancel.set(true);
+            VideoImport.putBack(mContext.getApplicationContext(), mKeptVideos.get(0));
+            for (int i = 1; i < mKeptVideos.size(); i++) VideoImport.dropKept(mKeptVideos.get(i));
+            mKeptVideos.clear();
+            videoBack = true;
+        }
         SharedPreferences prefs = prefs();
         if (prefs != null) {
             WallpaperMotion current = ShaderStore.readMotion(prefs);
             int rate = ShaderStore.readVideoRate(prefs);
             Logger.logInfo(LOG_TAG, "release without Done: preview " + current.format() + " at " + rate
                 + " Hz, back to " + mOpened.format() + " at " + mOpenedRate + " Hz");
-            if (LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
+            if (videoBack || LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
                 ShaderStore.apply(mContext.getApplicationContext(), prefs, mOpened);
                 ShaderStore.writeVideoRate(prefs, mOpenedRate);
             }
@@ -1085,6 +1130,14 @@ public final class WallpaperLiveHost {
      * ({@link #commit}) and closing any other way puts the opened-with choice back.
      */
     private void previewMotion(@NonNull WallpaperMotion motion) {
+        previewMotion(motion, null);
+    }
+
+    /**
+     * The same; {@code kept} holds the video an import replaced (edit mode's card), which the
+     * step's Undo puts back.
+     */
+    private void previewMotion(@NonNull WallpaperMotion motion, @Nullable File kept) {
         if (mReleased) return;
         setBusy(false);
         SharedPreferences prefs = prefs();
@@ -1092,14 +1145,54 @@ public final class WallpaperLiveHost {
             toast(R.string.wallpaper_picker_apply_failed);
             return;
         }
+        final WallpaperMotion before = ShaderStore.readMotion(prefs);
+        final int beforeRate = ShaderStore.readVideoRate(prefs);
         ShaderStore.apply(mContext.getApplicationContext(), prefs, motion);
         mPhotoStale = true;
-        if (mEditor != null) mEditor.setBackToPhotoVisible(true);
-        if (mVideo != null) mVideo.setBackToPhotoVisible(true);
+        if (mSteps != null && (kept != null || !before.format().equals(motion.format()))) {
+            mSteps.accept(() -> undoPreview(before, beforeRate, kept));
+        }
+        boolean moves = motion.moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
         // A previewed shader goes back to the list, where "In use" shows it.
         if (mPage == Page.EDITOR) showList();
         else if (mPage == Page.LIST && mList != null) mList.bind(readStored());
     }
+
+    /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
+    @Nullable private java.util.function.Consumer<WallpaperSteps.Back> mSteps;
+
+    /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
+    public void setStepRecorder(@Nullable java.util.function.Consumer<WallpaperSteps.Back> recorder) {
+        mSteps = recorder;
+    }
+
+    /**
+     * The journal's Undo of a previewed choice: {@code before} is the scene again, as it was, with
+     * the video an import replaced ({@code kept}) back in place.
+     */
+    private boolean undoPreview(@NonNull WallpaperMotion before, int beforeRate, @Nullable File kept) {
+        if (mReleased) return true;
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return false;
+        if (kept != null && mKeptVideos.remove(kept)) {
+            mPrepCancel.set(true);
+            VideoImport.putBack(mContext.getApplicationContext(), kept);
+        }
+        ShaderStore.apply(mContext.getApplicationContext(), prefs, before);
+        ShaderStore.writeVideoRate(prefs, beforeRate);
+        mPhotoStale = true;
+        boolean moves = before.moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
+        if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+        else if (mPage == Page.VIDEO) refreshVideoState(false);
+        return true;
+    }
+
+    /** Videos an import replaced during the card's visit, oldest first: the first is the one the host opened with. */
+    private final List<File> mKeptVideos = new java.util.ArrayList<>();
 
     /** Starts {@code motion} and puts its still on Home and Lock where that applies; it becomes the opened-with state. */
     private void commitMotion(@NonNull WallpaperMotion motion, @NonNull LiveWallpaperApplier.Callback cb) {
@@ -1127,6 +1220,13 @@ public final class WallpaperLiveHost {
 
     private void backToPhoto() {
         if (mReleased) return;
+        if (mSteps != null) {
+            // Edit mode's card: a preview and one Undo step like any pick; Done puts the photos
+            // back on the phone, and closing without it brings the scene back.
+            previewMotion(WallpaperMotion.photo());
+            if (mPage == Page.VIDEO) showVideo();
+            return;
+        }
         // A deliberate button, not a pick: the photo is what the sheet goes back to from here on.
         mOpened = WallpaperMotion.photo();
         mDraftApplied = false;
@@ -1518,7 +1618,11 @@ public final class WallpaperLiveHost {
         final VideoSource source = mVideoSource;
         final SharedPreferences ratePrefs = prefs();
         final int rate = ratePrefs == null ? 30 : ShaderStore.readVideoRate(ratePrefs);
+        // Edit mode's card keeps the stored video aside, so the import stays a preview Undo, Back
+        // and Revert can take back; Done drops it.
+        final File keep = mSteps != null ? VideoImport.newKeep(app) : null;
         IO.execute(() -> {
+            final boolean kept = keep != null && VideoImport.keepAside(app, keep);
             final boolean gif = VideoImport.isGif(displayName(app, uri));
             mRoot.post(() -> {
                 if (!mReleased && mVideo != null) mVideo.setImportRate(gif ? 0 : rate);
@@ -1536,7 +1640,14 @@ public final class WallpaperLiveHost {
             // The framing the step wrote belongs to this video; a failed import drops it.
             if (done.ok && done.name != null) VideoFramingStore.adoptPending(app);
             else VideoFramingStore.discardPending(app);
+            // A failed import leaves the stored video as it was.
+            if (kept && (!done.ok || done.name == null)) VideoImport.putBack(app, keep);
             mRoot.post(() -> {
+                if (mReleased && kept && done.ok && done.name != null) {
+                    // The card went while this imported: the video it opened with comes back.
+                    IO.execute(() -> VideoImport.putBack(app, keep));
+                    return;
+                }
                 if (mReleased || mVideo == null) return;
                 if (!done.ok || done.name == null) {
                     mVideo.endImport();
@@ -1548,9 +1659,15 @@ public final class WallpaperLiveHost {
                 mVideo.endImport();
                 mVideo.setHint(videoStatus(done.name, done.hint));
                 WallpaperMotion imported = WallpaperMotion.video(done.name);
-                // Importing deleted the previous video's files: over a video there is nothing to go back to.
-                if (LivePreviewLogic.importCommitsAtOnce(mOpened)) commitMotion(imported, r -> {});
-                else previewMotion(imported);
+                if (kept) {
+                    mKeptVideos.add(keep);
+                    previewMotion(imported, keep);
+                } else if (keep == null && LivePreviewLogic.importCommitsAtOnce(mOpened)) {
+                    // Importing deleted the previous video's files: over a video there is nothing to go back to.
+                    commitMotion(imported, r -> {});
+                } else {
+                    previewMotion(imported);
+                }
                 refreshVideoState(false);
             });
         });

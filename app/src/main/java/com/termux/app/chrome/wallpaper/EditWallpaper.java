@@ -47,10 +47,23 @@ import java.util.concurrent.atomic.AtomicLong;
  * launcher alone.</li>
  * <li>Each request belongs to the visit it was made in ({@code mVisit}); a request whose visit
  * ended before it reached the worker does nothing.</li>
- * <li>A photo's Undo is confirmed by the worker before its step goes; Revert puts the committed
+ * <li>A photo's Undo is confirmed by the worker before its step goes, and undoes only the candidate
+ * its step showed; after every worker step the photo steps are made the engine's chain again
+ * ({@link WallpaperSteps#syncPhotos}), so Undo always matches the screen. Revert puts the committed
  * picture back whatever steps are left.</li>
  * <li>A running video or shader scene ends only when a photo is set on Done.</li>
  * <li>The engine hears this visit's listener only while the visit is open.</li>
+ * <li>Done plans where the photo goes inside the commit's own transaction, and a commit that set
+ * nothing (a newer scene replaced the preview) ends no scene.</li>
+ * <li>An activity torn down mid-visit ({@link #release}) puts back the preview it made; should
+ * that fail, the engine keeps only a detached token as the preview's owner (never the activity),
+ * and the next visit puts it back before anything else, so no later Done can set it.</li>
+ * <li>A pick asked for before Done (a thumbnail, a returned photo, a crop's cut) is tried before
+ * Done's commit and set by it; one asked for after a visit ended does nothing.</li>
+ * <li>The last choice wins: Done sets the newest of a tried photo and the card's video, shader
+ * or Back to Photo ({@link Motion}), and only that one reaches the phone.</li>
+ * <li>The copy Done set stays on disk until the watcher has heard of it, whatever other
+ * previews run meanwhile.</li>
  * </ul></p>
  */
 public final class EditWallpaper implements ThingProvider {
@@ -60,6 +73,19 @@ public final class EditWallpaper implements ThingProvider {
     /** Re-reads the picture after the exact copy changed, as a landed managed file does. */
     public interface Refresh {
         @MainThread void wallpaperChanged();
+    }
+
+    /** Hears which photo the live screen shows and which one Done set. Main thread. */
+    public interface PhotoWatcher {
+        /** The live screen now shows {@code tried} (a tried copy), or the committed picture when null. */
+        void shown(@Nullable File tried);
+
+        /**
+         * Done set {@code photo} on Home; null when Done set no photo of ours. After the set
+         * landed. {@code photo} is the tried copy, deleted after this call returns; the photo's kept
+         * original is {@link PhotoOriginals#current}.
+         */
+        void committed(@Nullable File photo);
     }
 
     /** What a visit needs from the process; the Android one in the app, a fake in tests. */
@@ -88,6 +114,27 @@ public final class EditWallpaper implements ThingProvider {
         @WorkerThread boolean recoverAfterProcessDeath();
     }
 
+    /**
+     * The Wallpaper card's side of a visit: a previewed video, shader or Back to Photo, and a crop
+     * still up when edit mode closes. Main thread.
+     */
+    public interface Motion {
+        /** Edit mode is closing: on Done ({@code done}) a crop still up is cut first, else dropped. */
+        default void beforeLeaving(boolean done) {
+        }
+
+        /** Whether a previewed video, shader or Back to Photo waits for Done. */
+        boolean pending();
+
+        /** Done, with it as the last choice: it goes to the phone. */
+        void commit();
+    }
+
+    /** A picture made on the wallpaper's worker (a crop's cut), written to {@code out}; true when written. */
+    public interface Cut {
+        @WorkerThread boolean render(@NonNull File out);
+    }
+
     /** A copy for the launcher alone starts with this; one for the phone with {@link #PHONE}. */
     private static final String APP_ONLY = "a-";
     private static final String PHONE = "p-";
@@ -100,6 +147,12 @@ public final class EditWallpaper implements ThingProvider {
     });
     @Nullable private static PendingWallpaper sEngine;
     private static boolean sRecovered;
+    /** The newest activity's instance: told to re-read the picture an older one's teardown put back. */
+    @Nullable private static volatile EditWallpaper sNewest;
+    /** Copies Done set that the watcher has not heard of yet: no prune takes them (any instance's). */
+    private static final Set<String> sPinned = java.util.Collections.synchronizedSet(new HashSet<>());
+    /** No visit's commit is waiting on the worker. */
+    private static final int NO_VISIT = Integer.MIN_VALUE;
 
     @NonNull private final PendingWallpaper mEngine;
     @NonNull private final Env mEnv;
@@ -107,6 +160,33 @@ public final class EditWallpaper implements ThingProvider {
     @NonNull private final WallpaperSteps mSteps = new WallpaperSteps();
     /** The visit's number: written on the main thread, read on the worker to drop a late request. */
     private volatile int mVisit;
+    /**
+     * The visit Done closed while its commit waits on the worker: requests of that visit queued
+     * ahead of the commit are still tried, and the commit sets them.
+     */
+    private volatile int mCommitVisit = NO_VISIT;
+    /** Who made the engine's candidates: one visit of one instance; it holds no part of either. */
+    private static final class VisitToken {
+        @NonNull final Object instance;
+
+        VisitToken(@NonNull Object instance) {
+            this.instance = instance;
+        }
+    }
+
+    /** This instance, as its visits' tokens name it (not the instance itself). */
+    @NonNull private final Object mInstance = new Object();
+    /**
+     * Who the engine's candidates of this visit belong to: a token, not this instance, so a
+     * preview a failed teardown leaves never holds the activity. New for every visit, so a preview
+     * an earlier visit could not put back is never this one's to set.
+     */
+    @NonNull private volatile VisitToken mVisitToken = new VisitToken(mInstance);
+    /** Photo picks asked for and not answered yet (main thread). */
+    private int mPicksInFlight;
+    /** The newest choice is a photo pick still in flight (main thread). */
+    private boolean mPickNewest;
+    @Nullable private Motion mMotion;
     /** A journal is attached (main thread). */
     private boolean mOpen;
     @Nullable private EditJournal mJournal;
@@ -115,24 +195,22 @@ public final class EditWallpaper implements ThingProvider {
     /** A preview's success is being reported to the picker (main thread). */
     private boolean mReportingPreview;
     @Nullable private Runnable mChanged;
+    @Nullable private PhotoWatcher mWatcher;
 
     private final PendingWallpaper.Listener mListener = new PendingWallpaper.Listener() {
         @Override public void onStep(@NonNull PendingWallpaper.Step step) {
             // The steps are recorded where the pick is made; undo and redo are the journal's.
         }
 
-        @Override public void onDropped(@NonNull PendingWallpaper.Step step) {
-            int visit = mVisit;
-            mEnv.onMain(() -> {
-                if (visit == mVisit) mSteps.dropped();
-            });
-        }
+        // A candidate dropped for the bound loses its step when the show's chain is synced.
 
         @Override public void onAbandoned() {
             int visit = mVisit;
             mEnv.onMain(() -> {
                 if (visit == mVisit) mSteps.abandoned();
                 changed();
+                // The newer set is the committed picture now.
+                watchShown(null);
             });
         }
     };
@@ -146,6 +224,7 @@ public final class EditWallpaper implements ThingProvider {
         mEnv = env;
         mRefresh = refresh;
         mSteps.setPhotoRevert(this::revertPhotos);
+        sNewest = this;
     }
 
     @NonNull
@@ -203,16 +282,79 @@ public final class EditWallpaper implements ThingProvider {
         mOpen = true;
         mVisit++;
         mUndoing = false;
+        mPicksInFlight = 0;
+        mPickNewest = false;
+        mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
         // Not on the engine's monitor: a set running on the worker does not hold this up.
         mEngine.setListener(mListener);
+        settleForeign();
     }
 
-    /** The activity is going: its visit ends here, and the engine lets go of it. */
+    /**
+     * A preview an earlier activity's teardown could not put back goes back now, before this
+     * visit tries anything, so this visit's Done can never set it.
+     */
+    private void settleForeign() {
+        final VisitToken token = mVisitToken;
+        mEnv.onWorker(() -> {
+            Object owner = mEngine.owner();
+            if (owner == null || owner == token) return;
+            boolean wasPending = mEngine.isPending();
+            if (!mEngine.discard()) Logger.logError(LOG_TAG, "Putting an earlier visit's wallpaper back failed");
+            if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
+            pruneCopies();
+            if (!wasPending) return;
+            File now = mEngine.candidate();
+            mEnv.onMain(() -> {
+                mRefresh.wallpaperChanged();
+                watchShown(now);
+            });
+        });
+    }
+
+    /** The Wallpaper card's part of each visit (null takes it away). */
+    @MainThread
+    public void setMotion(@Nullable Motion motion) {
+        mMotion = motion;
+    }
+
+    /** Hears what the live screen shows and what Done set (Depth effects); null stops it. */
+    @MainThread
+    public void setPhotoWatcher(@Nullable PhotoWatcher watcher) {
+        mWatcher = watcher;
+    }
+
+    /**
+     * The activity is going: its visit ends here, and the engine lets go of it. A preview this
+     * instance made is put back and its copies deleted, so nothing is left for a later Done to set;
+     * one a newer activity made is left alone.
+     */
     @MainThread
     public void release() {
         endVisit();
         mChanged = null;
+        mWatcher = null;
+        if (sNewest == this) sNewest = null;
+        mMotion = null;
+        final Object instance = mInstance;
+        final PendingWallpaper engine = mEngine;
+        final Env env = mEnv;
+        // Holds no reference to this instance: should the put-back fail, the engine keeps only the
+        // token, and the next visit settles it (settleForeign).
+        env.onWorker(() -> {
+            Object owner = engine.owner();
+            if (!(owner instanceof VisitToken) || ((VisitToken) owner).instance != instance) return;
+            boolean wasPending = engine.isPending();
+            if (!engine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+            if (engine.candidateFiles().isEmpty()) engine.setOwner(null);
+            pruneCopies(engine, env);
+            if (!wasPending) return;
+            env.onMain(() -> {
+                EditWallpaper newest = sNewest;
+                if (newest != null) newest.mRefresh.wallpaperChanged();
+            });
+        });
     }
 
     private void endVisit() {
@@ -225,38 +367,80 @@ public final class EditWallpaper implements ThingProvider {
         mEngine.clearListener(mListener);
     }
 
-    /** Edit mode is closing: Done sets the tried photo; any other way out puts the committed one back. */
+    /**
+     * Edit mode is closing: Done sets the last choice, the tried photo or the card's video, shader
+     * or Back to Photo ({@link Motion}); any other way out puts the committed picture back. Either
+     * way every tried copy goes, also those only redo could reach. A pick asked for before Done is
+     * tried first and set; a preview another visit left is put back, never set.
+     */
     @MainThread
     @Override public void leaving(boolean done) {
+        final Motion motion = mMotion;
+        // A crop still up is cut now, so its picture is the newest pick Done sets.
+        if (motion != null) motion.beforeLeaving(done);
+        final boolean motionWins = done && motion != null && !photoIsLast() && motion.pending();
+        final boolean commit = done && !motionWins;
+        final int closing = mVisit;
+        final VisitToken token = mVisitToken;
         endVisit();
+        if (commit) mCommitVisit = closing;
         mEnv.onWorker(() -> {
-            boolean changed = false;
-            boolean committed = false;
-            if (mEngine.isPending()) {
-                changed = true;
-                File shown = mEngine.candidate();
-                if (done && shown != null) {
-                    String error = isAppOnly(shown) ? mEngine.commitAppOnly()
-                        : mEngine.commit(homeFlags(shown), null);
-                    if (error == null) {
-                        committed = true;
-                    } else {
-                        Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + error);
-                        // The phone keeps its wallpaper; the screen goes back to it.
-                        mEngine.discard();
-                    }
-                } else {
-                    mEngine.discard();
+            if (mCommitVisit == closing) mCommitVisit = NO_VISIT;
+            boolean wasPending = mEngine.isPending();
+            Object owner = mEngine.owner();
+            // A preview an earlier visit left is not this Done's to set.
+            boolean ours = owner == null || owner == token;
+            File set = null;
+            if (commit && ours) {
+                PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
+                set = outcome.photo;
+                if (outcome.error != null) {
+                    // The phone keeps its wallpaper; the screen goes back to it (below).
+                    Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + outcome.error);
                 }
             }
+            // Back, a failed set, a video or shader chosen last, or nothing left to set: the
+            // committed picture shows and the candidates (redo's too) go.
+            if (set == null && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+            File now = mEngine.candidate();
+            if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
+            final File committed = set;
+            // The set photo's copy stays until the watcher has heard of it.
+            if (committed != null) sPinned.add(committed.getAbsolutePath());
             pruneCopies();
-            if (!changed) return;
-            final boolean set = committed;
+            final boolean changed = wasPending || committed != null;
             mEnv.onMain(() -> {
-                mRefresh.wallpaperChanged();
-                if (set) mEnv.photoChosen();
+                if (changed) mRefresh.wallpaperChanged();
+                // Only a photo that was set ends a running scene.
+                if (committed != null) mEnv.photoChosen();
+                if (!done) {
+                    watchShown(now);
+                } else {
+                    if (committed == null && wasPending) watchShown(now);
+                    PhotoWatcher watcher = mWatcher;
+                    if (watcher != null) watcher.committed(committed);
+                }
+                if (committed != null) {
+                    mEnv.onWorker(() -> {
+                        sPinned.remove(committed.getAbsolutePath());
+                        pruneCopies();
+                    });
+                }
             });
         });
+        if (motionWins) motion.commit();
+    }
+
+    /** Whether the newest choice of the visit is a photo: a pick still in flight, else the newest step. */
+    private boolean photoIsLast() {
+        if (mPicksInFlight > 0 && mPickNewest) return true;
+        return mSteps.newestChoice() == WallpaperSteps.Kind.PHOTO;
+    }
+
+    /** Where Done sets {@code shown}: for the launcher alone when it was picked so, else {@link #homeFlags}. */
+    @WorkerThread
+    private int doneFlags(@NonNull File shown) {
+        return isAppOnly(shown) ? PendingWallpaper.APP_ONLY : homeFlags(shown);
     }
 
     /**
@@ -299,26 +483,99 @@ public final class EditWallpaper implements ThingProvider {
             report(cb, "closed");
             return;
         }
+        beginPick();
+        final VisitToken token = mVisitToken;
+        mEnv.onWorker(() -> showOnWorker(visit, token, picture, appOnly, cb));
+    }
+
+    /**
+     * Tries a picture made on the worker ({@code cut}, a crop's), in this visit: one Undo step when
+     * it shows, set on Done; for the launcher alone when {@code appOnly}. A visit that ended
+     * before it was made (other than by Done) never sees it.
+     */
+    @MainThread
+    public void tryCut(@NonNull Cut cut, boolean appOnly) {
+        final int visit = mVisit;
+        if (!mOpen) return;
+        beginPick();
+        final VisitToken token = mVisitToken;
         mEnv.onWorker(() -> {
-            String error;
-            if (visit != mVisit) {
-                // The visit ended before this reached the worker: nothing is tried.
-                error = "closed";
-            } else {
-                File copy = ownCopy(picture, appOnly);
-                // The tried picture is also the photo Depth effects is made from once it is set: the
-                // engine keeps a copy of it as the current photo's original on Done (PhotoOriginals).
-                error = copy == null ? "not_found" : mEngine.show(copy, copy);
-                pruneCopies();
-            }
-            final String result = error;
-            mEnv.onMain(() -> {
-                if (result == null) {
-                    if (visit == mVisit) recordPhotoStep();
-                    mRefresh.wallpaperChanged();
+            File out = accepts(visit) ? newCopy(appOnly) : null;
+            boolean ok = false;
+            if (out != null) {
+                try {
+                    ok = cut.render(out);
+                } catch (RuntimeException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Cutting the framed picture failed", e);
                 }
-                report(cb, result);
+            }
+            if (!ok) {
+                // Not this visit's any more, or not written: the copy goes with the prune.
+                pruneCopies();
+                mEnv.onMain(() -> endPick(visit));
+                return;
+            }
+            showCopyOnWorker(visit, token, out, null);
+        });
+    }
+
+    /** Whether a request of {@code visit} is still tried: its visit is open, or Done's commit waits behind it. */
+    @WorkerThread
+    private boolean accepts(int visit) {
+        return visit == mVisit || visit == mCommitVisit;
+    }
+
+    private void beginPick() {
+        mPicksInFlight++;
+        mPickNewest = true;
+    }
+
+    private void endPick(int visit) {
+        if (visit == mVisit && mPicksInFlight > 0) mPicksInFlight--;
+    }
+
+    @WorkerThread
+    private void showOnWorker(int visit, @NonNull VisitToken token, @NonNull File picture, boolean appOnly,
+                              @Nullable WallpaperSlots.Callback cb) {
+        if (!accepts(visit)) {
+            // The visit ended before this reached the worker: nothing is tried.
+            mEnv.onMain(() -> {
+                endPick(visit);
+                report(cb, "closed");
             });
+            return;
+        }
+        // The tried picture is also the photo Depth effects is made from once it is set: the
+        // engine keeps a copy of it as the current photo's original on Done (PhotoOriginals).
+        File copy = ownCopy(picture, appOnly);
+        if (copy == null) {
+            mEnv.onMain(() -> {
+                endPick(visit);
+                report(cb, "not_found");
+            });
+            return;
+        }
+        showCopyOnWorker(visit, token, copy, cb);
+    }
+
+    /** Shows {@code copy}, this visit's own, and tells the main thread. */
+    @WorkerThread
+    private void showCopyOnWorker(int visit, @NonNull VisitToken token, @NonNull File copy,
+                                  @Nullable WallpaperSlots.Callback cb) {
+        String error = mEngine.show(copy, copy);
+        if (error == null) mEngine.setOwner(token);
+        pruneCopies();
+        final String result = error;
+        final List<File> chain = mEngine.shownChain();
+        final File now = mEngine.candidate();
+        mEnv.onMain(() -> {
+            endPick(visit);
+            if (result == null) {
+                if (visit == mVisit) syncSteps(chain);
+                mRefresh.wallpaperChanged();
+                watchShown(now);
+            }
+            report(cb, result);
         });
     }
 
@@ -388,34 +645,50 @@ public final class EditWallpaper implements ThingProvider {
         mEnv.onWorker(work);
     }
 
-    /** Records a step that is not a photo (a video, a shader): its way back is the caller's. */
+    /** Records a step that is not a photo (Depth effects, the clock): its way back is the caller's. */
     @MainThread
     public void recordOther(@NonNull WallpaperSteps.Back back) {
         mSteps.record(WallpaperSteps.Kind.OTHER, back);
     }
 
-    private void recordPhotoStep() {
-        final long[] token = new long[1];
-        token[0] = mSteps.record(WallpaperSteps.Kind.PHOTO, () -> undoPhoto(token[0]));
+    /**
+     * Records a previewed video, shader or Back to Photo: its way back is the caller's. It is now
+     * the visit's last choice, the one Done sets.
+     */
+    @MainThread
+    public void recordMotion(@NonNull WallpaperSteps.Back back) {
+        mPickNewest = false;
+        mSteps.record(WallpaperSteps.Kind.MOTION, back);
+    }
+
+    /** Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). */
+    private void syncSteps(@NonNull List<File> chain) {
+        mSteps.syncPhotos(chain, photo -> () -> undoPhoto(photo));
     }
 
     /**
-     * The journal's Undo of a photo step: the engine walks back on the worker, and the step goes
-     * only once it did ({@link WallpaperSteps#undone}); until then, and when it fails, the entry
-     * stays. Always false here, as nothing was undone yet.
+     * The journal's Undo of the photo step that showed {@code photo}: the engine walks back on the
+     * worker only while {@code photo} is still the one on screen (a preview that landed since is
+     * newer, and its step is undone first), and the steps follow what the worker did. Always false
+     * here, as nothing was undone yet; the step goes once the worker confirms.
      */
-    private boolean undoPhoto(long token) {
+    private boolean undoPhoto(@NonNull File photo) {
         if (mUndoing) return false;
         mUndoing = true;
         final int visit = mVisit;
         mEnv.onWorker(() -> {
-            boolean ok = mEngine.undo();
+            boolean ok = photo.equals(mEngine.candidate()) && mEngine.undo();
             if (!ok) Logger.logError(LOG_TAG, "Undoing the tried photo failed");
+            List<File> chain = mEngine.shownChain();
+            File now = mEngine.candidate();
             mEnv.onMain(() -> {
-                if (ok) mRefresh.wallpaperChanged();
+                if (ok) {
+                    mRefresh.wallpaperChanged();
+                    watchShown(now);
+                }
                 if (visit != mVisit) return;
                 mUndoing = false;
-                if (ok) mSteps.undone(token);
+                syncSteps(chain);
                 changed();
             });
         });
@@ -424,25 +697,33 @@ public final class EditWallpaper implements ThingProvider {
 
     /**
      * Revert's photo part: the committed picture goes back whatever steps are left. Should it not
-     * go back, a photo step is kept so Undo and Revert can try again.
+     * go back, the steps of the candidates still on screen come back, so Undo and Revert can try
+     * again; a preview that landed while Revert waited goes too.
      */
     private void revertPhotos() {
         final int visit = mVisit;
         mEnv.onWorker(() -> {
-            if (!mEngine.isPending()) {
-                pruneCopies();
-                return;
-            }
+            boolean wasPending = mEngine.isPending();
+            // Also when nothing shows: the candidates only redo could reach go.
             boolean ok = mEngine.discard();
             if (!ok) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+            if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
             pruneCopies();
+            List<File> chain = mEngine.shownChain();
+            File now = mEngine.candidate();
             mEnv.onMain(() -> {
-                mRefresh.wallpaperChanged();
+                if (wasPending) mRefresh.wallpaperChanged();
+                watchShown(now);
                 if (visit != mVisit) return;
-                if (!ok) recordPhotoStep();
+                syncSteps(chain);
                 changed();
             });
         });
+    }
+
+    private void watchShown(@Nullable File tried) {
+        PhotoWatcher watcher = mWatcher;
+        if (watcher != null) watcher.shown(tried);
     }
 
     private void changed() {
@@ -457,10 +738,8 @@ public final class EditWallpaper implements ThingProvider {
     @Nullable
     private File ownCopy(@NonNull File picture, boolean appOnly) {
         if (!picture.isFile()) return null;
-        File dir = mEnv.candidateDir();
-        if (!dir.isDirectory() && !dir.mkdirs()) return null;
-        File copy = new File(dir, (appOnly ? APP_ONLY : PHONE) + System.currentTimeMillis()
-            + "-" + COPY_SEQ.incrementAndGet() + ".png");
+        File copy = newCopy(appOnly);
+        if (copy == null) return null;
         try {
             RecentWallpapers.copy(picture, copy);
         } catch (IOException | RuntimeException e) {
@@ -473,6 +752,16 @@ public final class EditWallpaper implements ThingProvider {
         return copy;
     }
 
+    /** A fresh name for a copy this visit owns; null when its folder cannot be made. */
+    @WorkerThread
+    @Nullable
+    private File newCopy(boolean appOnly) {
+        File dir = mEnv.candidateDir();
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+        return new File(dir, (appOnly ? APP_ONLY : PHONE) + System.currentTimeMillis()
+            + "-" + COPY_SEQ.incrementAndGet() + ".png");
+    }
+
     private static boolean isAppOnly(@NonNull File copy) {
         return copy.getName().startsWith(APP_ONLY);
     }
@@ -480,12 +769,24 @@ public final class EditWallpaper implements ThingProvider {
     /** Deletes every copy the engine no longer holds as a candidate (with its home view record). */
     @WorkerThread
     private void pruneCopies() {
-        File[] files = mEnv.candidateDir().listFiles();
+        pruneCopies(mEngine, mEnv);
+    }
+
+    /** The same for {@code engine} and {@code env}; copies Done set and not yet heard of stay. */
+    @WorkerThread
+    private static void pruneCopies(@NonNull PendingWallpaper engine, @NonNull Env env) {
+        File[] files = env.candidateDir().listFiles();
         if (files == null) return;
         Set<String> keep = new HashSet<>();
-        for (File f : mEngine.candidateFiles()) {
+        for (File f : engine.candidateFiles()) {
             keep.add(f.getAbsolutePath());
             keep.add(WallCanvasRecord.fileFor(f).getAbsolutePath());
+        }
+        synchronized (sPinned) {
+            for (String pinned : sPinned) {
+                keep.add(pinned);
+                keep.add(WallCanvasRecord.fileFor(new File(pinned)).getAbsolutePath());
+            }
         }
         for (File f : files) {
             if (keep.contains(f.getAbsolutePath())) continue;
@@ -525,28 +826,37 @@ public final class EditWallpaper implements ThingProvider {
         @Override public void apply(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice,
                                     @Nullable WallpaperSlots.Callback cb) {
             final int visit = mVisit;
+            if (!mOpen) {
+                report(cb, "closed");
+                return;
+            }
+            // A photo is planned and tried in one worker step, so a Done pressed meanwhile waits
+            // for it and sets it.
+            final boolean photo = choice.photo;
+            if (photo) beginPick();
+            final VisitToken token = mVisitToken;
             mEnv.onWorker(() -> {
                 WallpaperSlotPlan plan;
                 try {
-                    plan = WallpaperSlotPlan.forApply(slot, choice, mEnv.inputs());
+                    plan = accepts(visit) ? WallpaperSlotPlan.forApply(slot, choice, mEnv.inputs()) : null;
                 } catch (RuntimeException e) {
                     Logger.logStackTraceWithMessage(LOG_TAG, "Planning the wallpaper failed", e);
                     plan = null;
                 }
-                final WallpaperSlotPlan p = plan;
+                int flags = plan == null ? 0 : wmFlags(plan);
+                if (photo && plan != null && plan.kind == WallpaperSlotPlan.Kind.SET_PHOTO
+                        && plan.photo != null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
+                    showOnWorker(visit, token, plan.photo, false, cb);
+                    return;
+                }
                 mEnv.onMain(() -> {
+                    if (photo) endPick(visit);
                     // Edit mode closed or was rebuilt while this was planned: nothing happens.
                     if (visit != mVisit || !mOpen) {
                         report(cb, "closed");
                         return;
                     }
-                    int flags = p == null ? 0 : wmFlags(p);
-                    if (p != null && p.kind == WallpaperSlotPlan.Kind.SET_PHOTO && p.photo != null
-                            && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
-                        show(p.photo, false, cb);
-                    } else {
-                        mInner.apply(slot, choice, cb);
-                    }
+                    mInner.apply(slot, choice, cb);
                 });
             });
         }

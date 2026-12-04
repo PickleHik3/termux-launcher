@@ -40,6 +40,7 @@ public final class VideoImport {
     private static final String STAGED = "import.tmp";
     private static final String CONVERTED = "convert.tmp";
     private static final int MAX_NAME = 100;
+    private static final java.util.concurrent.atomic.AtomicLong KEEP_SEQ = new java.util.concurrent.atomic.AtomicLong();
 
     private VideoImport() {}
 
@@ -75,6 +76,69 @@ public final class VideoImport {
     @NonNull
     public static File file(@NonNull Context context, @NonNull String name) {
         return new File(dir(context), name);
+    }
+
+    /**
+     * A fresh folder to keep the stored video in while a replacement is only tried (edit mode's
+     * Wallpaper card); not made yet.
+     */
+    @NonNull
+    public static File newKeep(@NonNull Context context) {
+        File kept = new File(dir(context).getParentFile(), VIDEO_DIR + "-kept");
+        return new File(kept, System.currentTimeMillis() + "-" + KEEP_SEQ.incrementAndGet());
+    }
+
+    /**
+     * Moves the stored video's files into {@code keep}, so an import that follows leaves them
+     * alone; true when every file moved (none stored is true). Worker thread.
+     */
+    @WorkerThread
+    public static boolean keepAside(@NonNull Context context, @NonNull File keep) {
+        File[] files = dir(context).listFiles();
+        if (files == null || files.length == 0) return true;
+        if (!keep.isDirectory() && !keep.mkdirs()) return false;
+        boolean all = true;
+        for (File f : files) {
+            if (f.isFile() && !f.renameTo(new File(keep, f.getName()))) all = false;
+        }
+        return all;
+    }
+
+    /**
+     * Puts the files {@link #keepAside} kept in {@code keep} back as the stored video, in place of
+     * whatever is stored now, and drops the folder. A rename per file.
+     */
+    public static void putBack(@NonNull Context context, @NonNull File keep) {
+        File dir = dir(context);
+        // A keep never made held nothing: nothing was stored then.
+        File[] kept = keep.listFiles();
+        if (kept == null) kept = new File[0];
+        if (!dir.isDirectory() && !dir.mkdirs()) return;
+        File[] now = dir.listFiles();
+        if (now != null) {
+            for (File f : now) {
+                //noinspection ResultOfMethodCallIgnored
+                if (f.isFile()) f.delete();
+            }
+        }
+        for (File f : kept) {
+            //noinspection ResultOfMethodCallIgnored
+            f.renameTo(new File(dir, f.getName()));
+        }
+        dropKept(keep);
+    }
+
+    /** Deletes {@code keep} and what it holds: the kept video is not wanted any more. */
+    public static void dropKept(@NonNull File keep) {
+        File[] kept = keep.listFiles();
+        if (kept != null) {
+            for (File f : kept) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        keep.delete();
     }
 
     /** True for a GIF, by file name. */
