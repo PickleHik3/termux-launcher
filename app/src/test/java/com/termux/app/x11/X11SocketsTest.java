@@ -97,4 +97,12 @@ public class X11SocketsTest {
         assertEquals(Arrays.asList(2, 10),
             X11Sockets.liveDisplays(dir, answering("X10", "X2")));
     }
+
+    @Test public void serverDisplaySkipsXwaylandAndDefaultsToZero() {
+        assertEquals(0, X11Sockets.serverDisplay(Arrays.asList(0, 1), 1));
+        assertEquals(0, X11Sockets.serverDisplay(Arrays.asList(1), 1));
+        assertEquals(2, X11Sockets.serverDisplay(Arrays.asList(1, 2), 1));
+        assertEquals(1, X11Sockets.serverDisplay(Arrays.asList(1), -1));
+        assertEquals(0, X11Sockets.serverDisplay(Collections.emptyList(), -1));
+    }
 }

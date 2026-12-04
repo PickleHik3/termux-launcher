@@ -79,6 +79,12 @@ public final class X11DisplayServerState {
         applyDisplayEnv();
     }
 
+    /** The Wayland host's Xwayland display (":1"), null until it has said. */
+    @Nullable
+    static synchronized String xwaylandDisplay() {
+        return xwaylandDisplay;
+    }
+
     private static void applyDisplayEnv() {
         Map<String, String> env = LinuxWindowsEnv.forSession(displayEnvWanted,
             running ? X11DisplayHostController.displayName() : null, waylandDisplay, xwaylandDisplay);
