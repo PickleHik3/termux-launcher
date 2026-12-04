@@ -62,6 +62,15 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     /** All or nothing: the state file, written last and atomically, is what makes a snapshot usable. */
     @Override
     public boolean keepPrevious() {
+        WallpaperMutationLock.lock();
+        try {
+            return keepPreviousLocked();
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    private boolean keepPreviousLocked() {
         TermuxAppSharedPreferences prefs = prefs();
         if (prefs == null) return false;
         File exact = WallpaperPictureReader.managedWallpaperExactFile(mApp);
@@ -94,12 +103,26 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     @Override
     public boolean showInApp(@NonNull File picture) {
         TermuxAppSharedPreferences prefs = prefs();
-        Uri staged = ManagedWallpaper.stageSource(mApp, picture);
-        return prefs != null && staged != null && ManagedWallpaper.previewInApp(mApp, staged, prefs);
+        WallpaperMutationLock.lock();
+        try {
+            Uri staged = ManagedWallpaper.stageSource(picture, ManagedWallpaper.previewTempFile(mApp));
+            return prefs != null && staged != null && ManagedWallpaper.previewInApp(mApp, staged, prefs);
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
     }
 
     @Override
     public boolean restorePrevious() {
+        WallpaperMutationLock.lock();
+        try {
+            return restorePreviousLocked();
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    private boolean restorePreviousLocked() {
         TermuxAppSharedPreferences prefs = prefs();
         File stateFile = new File(previousDir(), STATE);
         if (prefs == null || !stateFile.isFile()) return false;

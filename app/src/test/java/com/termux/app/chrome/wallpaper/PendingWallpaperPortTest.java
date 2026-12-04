@@ -5,7 +5,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+
+import com.termux.app.chrome.ManagedWallpaper;
+
 import org.junit.Rule;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
@@ -20,6 +27,7 @@ import java.util.Set;
  * commit, and the record file the Android port keeps them in. The Android parts of the port (the
  * exact copy, the preferences, the system set) are not covered here; the decisions they feed are.
  */
+@RunWith(RobolectricTestRunner.class)
 public class PendingWallpaperPortTest {
 
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
@@ -28,6 +36,34 @@ public class PendingWallpaperPortTest {
         File f = new File(tmp.getRoot(), name);
         assertTrue(f.createNewFile() || f.isFile());
         return f;
+    }
+
+    @Test public void previewInterleavedWithApplyKeepsSourcesSeparate() throws IOException {
+        Context app = RuntimeEnvironment.getApplication();
+        File previewFile = ManagedWallpaper.previewTempFile(app);
+        File applyFile = ManagedWallpaper.tempFile(app);
+        assertFalse(previewFile.equals(applyFile));
+        File a = pic("a");
+        File b = pic("b");
+        Files.write(a.toPath(), new byte[] {1});
+        Files.write(b.toPath(), new byte[] {2});
+        // A preview stages, an apply stages in between, then the preview is read: each its own.
+        assertTrue(ManagedWallpaper.stageSource(a, previewFile) != null);
+        assertTrue(ManagedWallpaper.stageSource(b, applyFile) != null);
+        assertEquals(1, Files.readAllBytes(previewFile.toPath())[0]);
+        assertEquals(2, Files.readAllBytes(applyFile.toPath())[0]);
+        // The one lock covers both, and a commit's nested apply may take it again.
+        WallpaperMutationLock.lock();
+        try {
+            WallpaperMutationLock.lock();
+            assertTrue(WallpaperMutationLock.isHeldByCurrentThread());
+            WallpaperMutationLock.unlock();
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+        assertFalse(WallpaperMutationLock.isHeldByCurrentThread());
+        // Unproven here: that WallpaperSlots.applyPhotoNow and the port really contend on the
+        // lock on a device, and the Android file renames behind previewInApp.
     }
 
     @Test public void recoveryAtPreviewAndCommitBoundaries() throws IOException {

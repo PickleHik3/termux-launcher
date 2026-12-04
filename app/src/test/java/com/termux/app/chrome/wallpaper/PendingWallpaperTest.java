@@ -322,12 +322,17 @@ public class PendingWallpaperTest {
         FakeWallpaperPort port = new FakeWallpaperPort();
         PendingWallpaper p = new PendingWallpaper(port);
         List<PendingWallpaper.Step> dropped = new ArrayList<>();
+        List<PendingWallpaper.Step> rebased = new ArrayList<>();
         p.setListener(new PendingWallpaper.Listener() {
             @Override public void onStep(PendingWallpaper.Step step) {
             }
 
             @Override public void onDropped(PendingWallpaper.Step step) {
                 dropped.add(step);
+            }
+
+            @Override public void onRebased(PendingWallpaper.Step step) {
+                rebased.add(step);
             }
         });
         assertEquals(50, PendingWallpaper.MAX_CANDIDATES);
@@ -346,6 +351,45 @@ public class PendingWallpaperTest {
         assertEquals(1, dropped.size());
         assertEquals("p0", dropped.get(0).to.getName());
         assertNull(dropped.get(0).from);
+        // The next oldest is rebased onto the committed picture, and undo crosses the boundary.
+        assertEquals(1, rebased.size());
+        assertNull(rebased.get(0).from);
+        assertEquals("p1", rebased.get(0).to.getName());
+        int back = 0;
+        while (p.undo()) back++;
+        assertEquals(50, back);
+        assertEquals("committed", port.onScreen);
+        assertNull(port.record);
+    }
+
+    @Test public void showAfterFailedRecoveryPreservesSnapshot() throws IOException {
+        // A death left a candidate on screen, the record and the only snapshot; recovery could not restore.
+        FakeWallpaperPort port = new FakeWallpaperPort();
+        port.onScreen = "cand";
+        port.previous = "committed";
+        port.record = PendingWallpaper.Txn.PREVIEWING;
+        port.failRestore = true;
+        assertTrue(PendingWallpaper.recoverAfterProcessDeath(port));
+        assertEquals("committed", port.previous);
+        port.failRestore = false;
+        // A new engine (a new process) previews: the snapshot is kept, not replaced by "cand".
+        PendingWallpaper p = new PendingWallpaper(port);
+        assertNull(p.show(pic("next"), null));
+        assertEquals("committed", port.previous);
+        assertEquals(PendingWallpaper.Txn.PREVIEWING, port.record);
+        assertTrue(p.discard());
+        assertEquals("committed", port.onScreen);
+        assertNull(port.record);
+        assertNull(port.previous);
+
+        // A set that landed (COMMITTED) leaves a stale snapshot: a new preview takes its own.
+        FakeWallpaperPort landed = new FakeWallpaperPort();
+        landed.onScreen = "set";
+        landed.previous = "old";
+        landed.record = PendingWallpaper.Txn.COMMITTED;
+        PendingWallpaper q = new PendingWallpaper(landed);
+        assertNull(q.show(pic("n2"), null));
+        assertEquals("set", landed.previous);
     }
 
     @Test public void restorePersistsPreferencesBeforeClearingRecord() throws IOException {

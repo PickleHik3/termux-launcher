@@ -169,8 +169,8 @@ public final class ManagedWallpaper {
                                        @NonNull TermuxAppSharedPreferences preferences) {
         try {
             if (fullImageBounds(context, source) == null) return false;
-            promoteTempFile(context);
-            if (tempFile(context).isFile()
+            promoteTempFile(context, previewTempFile(context));
+            if (previewTempFile(context).isFile()
                 || !WallpaperPictureReader.managedWallpaperExactFile(context).isFile()) {
                 Logger.logError(LOG_TAG, "The previewed picture did not become the exact copy");
                 return false;
@@ -211,7 +211,12 @@ public final class ManagedWallpaper {
      */
     @Nullable
     public static Uri stageSource(@NonNull Context context, @NonNull File source) {
-        File pending = tempFile(context);
+        return stageSource(source, tempFile(context));
+    }
+
+    /** {@link #stageSource(Context, File)} into {@code pending}: previews stage into their own file. */
+    @Nullable
+    public static Uri stageSource(@NonNull File source, @NonNull File pending) {
         try (InputStream in = new FileInputStream(source);
              FileOutputStream out = new FileOutputStream(pending, false)) {
             byte[] buffer = new byte[8192];
@@ -399,8 +404,17 @@ public final class ManagedWallpaper {
         return new File(directory, "system-wallpaper-pending.png");
     }
 
+    /** Where a preview stages its picture: never the file a set stages into. */
+    @NonNull
+    public static File previewTempFile(@NonNull Context context) {
+        return new File(tempFile(context).getParentFile(), "system-wallpaper-preview.png");
+    }
+
     private static void promoteTempFile(@NonNull Context context) {
-        File tempFile = tempFile(context);
+        promoteTempFile(context, tempFile(context));
+    }
+
+    private static void promoteTempFile(@NonNull Context context, @NonNull File tempFile) {
         if (!tempFile.isFile()) {
             return;
         }

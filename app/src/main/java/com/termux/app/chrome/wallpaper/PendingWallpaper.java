@@ -143,6 +143,15 @@ public final class PendingWallpaper {
          */
         default void onDropped(@NonNull Step step) {
         }
+
+        /**
+         * Called right after {@link #onDropped}: the oldest candidate left is now the first one
+         * after the committed picture, so its step is {@code from} null, {@code to} its picture.
+         * The journal replaces that candidate's recorded step with it, so an undo past the
+         * dropped picture lands on the committed one, as the screen does.
+         */
+        default void onRebased(@NonNull Step step) {
+        }
     }
 
     @NonNull private final Port mPort;
@@ -201,7 +210,11 @@ public final class PendingWallpaper {
             Candidate dropped = mCandidates.remove(0);
             mAt--;
             Listener listener = mListener;
-            if (listener != null) listener.onDropped(new Step(null, dropped.picture));
+            if (listener != null) {
+                listener.onDropped(new Step(null, dropped.picture));
+                // The step that showed the next picture named the dropped one as its inverse.
+                listener.onRebased(new Step(null, mCandidates.get(0).picture));
+            }
         }
         notifyStep(before, picture);
         return null;
@@ -335,7 +348,10 @@ public final class PendingWallpaper {
      */
     private boolean display(@NonNull File picture) {
         boolean fresh = !mHolding;
-        if (fresh) {
+        if (fresh && adoptSurvivingSnapshot()) {
+            // A record and its snapshot survived a failed recovery: they are this preview's hold.
+            fresh = false;
+        } else if (fresh) {
             if (!mPort.keepPrevious()) {
                 mPort.dropPrevious();
                 return false;
@@ -350,6 +366,21 @@ public final class PendingWallpaper {
         // Nothing is on screen from us: undo the hold, unless that fails too (it is then kept).
         if (fresh) releaseHold(true);
         return false;
+    }
+
+    /**
+     * An unresolved record whose recovery restores the previous picture (the screen may still wear
+     * a candidate) means the snapshot on disk is the only copy of the committed picture: a new
+     * preview keeps it as its hold instead of replacing it with a snapshot of the candidate.
+     * COMMITTED and ORIGINAL_KEPT records name a set that landed, so their snapshot is stale and a
+     * new one is taken. False when nothing was adopted.
+     */
+    private boolean adoptSurvivingSnapshot() {
+        Txn txn = mPort.txn();
+        if (txn == null || txn == Txn.COMMITTED || txn == Txn.ORIGINAL_KEPT) return false;
+        // COMMITTING and LOCK_SET recover as PREVIEWING does, so the record stays as it is.
+        mHolding = true;
+        return true;
     }
 
     /** Puts the previous picture back (when {@code restore}) and lets go of the record and the copy. */
