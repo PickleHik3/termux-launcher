@@ -25,8 +25,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.shape.MaterialShapeDrawable;
-import com.google.android.material.shape.ShapeAppearanceModel;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.termux.R;
@@ -77,26 +75,37 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     private boolean scrimCandidate;
     @Nullable private java.lang.ref.WeakReference<View> previousFocus;
 
+    private final float sheetRadiusPx;
+    @Nullable private com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass;
+
+    /**
+     * The sheets' glass the picker wears (EditSurfaceLook), asked again each time it opens so a
+     * glass the host only has later (Terl starting after the pane) is worn; null keeps the solid fill.
+     */
+    public void setSheetGlass(@Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
+        sheetGlass = glass;
+        // Worn only while open (a closed sheet holds no Live slot): the next open() dresses it.
+        if (open) dressSheet();
+    }
+
+    private void dressSheet() {
+        com.termux.app.surfaces.EditSurfaceLook.sheet(sheet, sheetGlass, sheetRadiusPx, true);
+    }
+
     public WidgetPickerSheetView(@NonNull Context context,
                                  @NonNull WidgetPickerAdapter.Listener listener) {
         super(context);
         setClipChildren(true); setClipToPadding(true); setFocusable(false);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
-        scrim = new View(context); scrim.setBackgroundColor(M3.scrim(context));
+        scrim = new View(context); scrim.setBackgroundColor(com.termux.app.surfaces.EditSurfaceLook.scrim(context));
         scrim.setContentDescription(context.getString(R.string.widget_picker_close));
         scrim.setOnTouchListener(this::onScrimTouch);
         addView(scrim, new CoordinatorLayout.LayoutParams(
             CoordinatorLayout.LayoutParams.MATCH_PARENT, CoordinatorLayout.LayoutParams.MATCH_PARENT));
         sheet = new LinearLayout(context); sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setFocusable(false); sheet.setClickable(true);
-        ShapeAppearanceModel topCorners = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(dp(ModalSheetMotion.TOP_CORNER_DP))
-            .setTopRightCornerSize(dp(ModalSheetMotion.TOP_CORNER_DP))
-            .setBottomLeftCornerSize(0f).setBottomRightCornerSize(0f).build();
-        MaterialShapeDrawable background = new MaterialShapeDrawable(topCorners);
-        background.initializeElevationOverlay(context);
-        background.setFillColor(ColorStateList.valueOf(M3.surfaceContainerLow(context)));
-        sheet.setBackground(background);
+        sheetRadiusPx = dp(ModalSheetMotion.TOP_CORNER_DP);
+        dressSheet();
         sheet.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout header = new LinearLayout(context); header.setGravity(Gravity.CENTER_VERTICAL);
@@ -302,6 +311,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     /** Opening takes no focus; it only remembers who had it so closing can hand it back. */
     public void open() {
         if (open) return;
+        dressSheet();
         View current = getRootView().findFocus();
         previousFocus = current != null && !isInside(current)
             ? new java.lang.ref.WeakReference<>(current) : null;
@@ -339,6 +349,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         slide.reset();
         behavior.setState(BottomSheetBehavior.STATE_HIDDEN);
         scrim.setAlpha(0f); setVisibility(GONE);
+        undressSheet();
     }
 
     /** The sheet has settled hidden, whether by {@link #close()} or by being dragged down. */
@@ -352,6 +363,11 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         }
         scrim.setAlpha(0f); setVisibility(GONE);
         slide.reset();
+        undressSheet();
+    }
+
+    private void undressSheet() {
+        com.termux.app.surfaces.EditSurfaceLook.closeSheet(sheet, sheetGlass, sheetRadiusPx, true);
     }
 
     private void onSlideFrame() { scrim.setAlpha(slide.scrimAlpha()); }
@@ -371,6 +387,9 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     @androidx.annotation.VisibleForTesting
     float cardTranslationYForTest() { return sheet.getTranslationY(); }
+
+    @androidx.annotation.VisibleForTesting
+    View cardForTest() { return sheet; }
 
     private boolean isInside(@NonNull View view) {
         for (android.view.ViewParent p = view.getParent(); p != null; p = p.getParent()) {

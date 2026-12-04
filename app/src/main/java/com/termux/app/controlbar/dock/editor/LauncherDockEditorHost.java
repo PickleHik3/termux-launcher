@@ -55,6 +55,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull private final BooleanSupplier mRail;
     @NonNull private final BooleanSupplier mOldStrip;
     @NonNull private final java.util.function.IntSupplier mDockInk;
+    @Nullable private final com.termux.app.surfaces.EditSurfaceLook.Glass mSheetGlass;
     /** Runs a job off the main thread; false when it cannot. */
     @NonNull private final Predicate<Runnable> mBackground;
     @NonNull private final DockLayoutStore mStore;
@@ -66,7 +67,9 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
                                   @NonNull Runnable systemIme, @NonNull BooleanSupplier systemImeOwned,
                                   @NonNull BooleanSupplier rail,
                                   @NonNull BooleanSupplier oldStrip, @NonNull Predicate<Runnable> background,
-                                  @NonNull java.util.function.IntSupplier dockInk) {
+                                  @NonNull java.util.function.IntSupplier dockInk,
+                                  @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass) {
+        mSheetGlass = sheetGlass;
         mDockInk = dockInk;
         mRail = rail;
         mOldStrip = oldStrip;
@@ -156,6 +159,12 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
             @NonNull @Override public String noRoom() { return res.getString(R.string.dock_editor_extra_no_room); }
             @NonNull @Override public String nothing() { return res.getString(R.string.dock_editor_extra_nothing); }
         };
+    }
+
+    @Nullable
+    @Override
+    public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+        return mSheetGlass;
     }
 
     @NonNull

@@ -17036,7 +17036,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mControlBar != null && mControlBar.form().isRail(),
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
-                () -> new ControlBarHost().ink()));
+                () -> new ControlBarHost().ink(),
+                editSheetGlass()));
         mDockEditor.setOnClosed(() -> {
             // The Dock as saved stands in Home's bar again: the A–Z column reads it.
             placeAzColumnOverBar();
@@ -17219,7 +17220,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.editmode.EditModeController.KeyboardHost,
             com.termux.app.editmode.EditModeController.LooksHost,
             com.termux.app.editmode.EditModeController.PlaceHost,
-            com.termux.app.editmode.EditModeController.PickerHost {
+            com.termux.app.editmode.EditModeController.PickerHost,
+            com.termux.app.editmode.EditModeController.GlassHost {
+        @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+            return editSheetGlass();
+        }
+
         // The wallpaper picker over the Wallpaper card (#8) takes Back before the card.
         @Override public boolean pickerBack() {
             return mEditModePicker.onBack();
@@ -32471,6 +32477,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setTerminalStops(mTerminalPages);
         page.setHost(new com.termux.app.wall.WidgetPaneFrame.Host() {
             @Override public void showHelpOverlay() { TermuxActivity.this.showHelpOverlay(); }
+            @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
+                return editSheetGlass();
+            }
             // Widgets take what the dock and the floats leave of Live blur's budget.
             @Override public boolean liveBlur() { return mLiveBlur; }
             @Override public void openSurfaceEditor() {
@@ -35407,6 +35416,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (!(view instanceof com.termux.app.launcher.widget.WidgetPaneView)
             || mWidgetHostController == null) return;
+        ((com.termux.app.launcher.widget.WidgetPaneView) view).picker().setSheetGlass(editSheetGlass());
         mWidgetPaneController = new com.termux.app.launcher.widget.WidgetPaneController(
             (com.termux.app.launcher.widget.WidgetPaneView) view, mWidgetHostController,
             new com.termux.app.launcher.widget.WidgetPaneController.Host() {
@@ -42354,6 +42364,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String id = com.termux.app.x11.X11Apps.desktopId(entry.appRef);
         com.termux.app.wayland.WaylandAppRunner runner = com.termux.app.wayland.WaylandAppRunner.shared(this);
         return hostId -> id.equals(runner.keyFor(hostId));
+    }
+
+    /**
+     * The sheets' glass every edit surface wears (edit mode's bar and cards, the Dock editor, the
+     * widget picker), asked per view as it is dressed (EditSurfaceLook): the SHEETS glass, with or
+     * without the Terl desktop (the glass service needs only the preferences and the chrome), or
+     * null (the solid sheet fill) while those are not up.
+     */
+    @NonNull
+    private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
+        return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+            }
+
+            @Override public void release(@NonNull View anchor) {
+                terlGlassWear().letGo(anchor);
+            }
+        };
     }
 
     /**

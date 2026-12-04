@@ -3,7 +3,7 @@ package com.termux.app.editmode;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
+
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.google.android.material.color.MaterialColors;
@@ -55,13 +56,34 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @NonNull private final EditGlyphButton mRevert;
     @NonNull private final EditGlyphButton mDone;
     private int mChanges = -1;
+    /** The strip wears the sheets' glass only while the bar is VISIBLE (it is kept GONE between sessions). */
+    @NonNull private final com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
+
+    /** Dresses or releases the strip's glass by the bar's visibility; the owner calls it after changing it. */
+    public void syncLook() {
+        mLook.sync(mStrip);
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (changed == this && mLook != null) mLook.sync(mStrip);
+    }
 
     public WidgetEditBar(@NonNull Context context, @NonNull Actions actions) {
+        this(context, actions, null);
+    }
+
+    /** {@code glass}: the sheets' glass the strip wears; null wears the solid sheet fill. */
+    public WidgetEditBar(@NonNull Context context, @NonNull Actions actions,
+                         @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
         super(context);
         float density = context.getResources().getDisplayMetrics().density;
         mStrip = new EditStripLayout(context);
         mStrip.setPadding(dp(density, 16), dp(density, 4), dp(density, 4), dp(density, 4));
-        mStrip.setBackground(panel(context, dp(density, EditModeController.TOUCH_DP)));
+        mLook = new com.termux.app.surfaces.EditSurfaceLook.Dresser(glass);
+        mLook.track(mStrip, dp(density, EditModeController.TOUCH_DP));
+        mLook.sync(mStrip);
         mStrip.setClickable(true);
         addView(mStrip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
@@ -233,34 +255,17 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             chip.setCompoundDrawablesRelative(icon, null, null, null);
             chip.setCompoundDrawablePadding(dp(density, 6));
         }
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(density, EditModeController.STRIP_PILL_DP) / 2f);
-        pill.setColor((ink & 0x00FFFFFF) | (EditModeController.STRIP_PILL_FILL_ALPHA << 24));
+        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
         int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
             - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
         int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
-        chip.setBackground(new RippleDrawable(ColorStateList.valueOf((ink & 0x00FFFFFF) | (0x33 << 24)),
-            new InsetDrawable(pill, gap, vertical, gap, vertical), null));
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            (ink & 0x00FFFFFF) | (0x33 << 24), gap, vertical));
         // A background with insets puts its own padding on the view: the text keeps the pill's room.
         int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
         chip.setPadding(pad, 0, pad, 0);
         return chip;
-    }
-
-    /** The edit bar's panel: the Appearance editor's sheet fill, outlined in dark themes. */
-    @NonNull
-    private static GradientDrawable panel(@NonNull Context context, float radius) {
-        boolean dark = com.termux.app.surfaces.EditorSheetFill.dark(context);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(MaterialColors.getColor(context,
-            com.termux.app.surfaces.EditorSheetFill.fill(dark), 0));
-        if (dark) {
-            fill.setStroke(Math.round(context.getResources().getDisplayMetrics().density),
-                MaterialColors.getColor(context,
-                    com.google.android.material.R.attr.colorOutlineVariant, 0));
-        }
-        return fill;
     }
 
     private static int dp(float density, int value) {
