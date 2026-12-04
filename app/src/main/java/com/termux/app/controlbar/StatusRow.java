@@ -21,6 +21,11 @@ import java.util.List;
  * ({@link #forDock}, {@link #topItems}) and which it may be offered ({@link #offered},
  * {@link #topAddable}); the views apply the answers.
  *
+ * <p>The row's items live in Home's editable layout under every place, stock or saved (the shipped
+ * Home always holds the row), so an edit saved while status is on top or hidden keeps them where the
+ * user put them. Placement is applied only when drawing: the live Dock drops them ({@link #forDock}),
+ * the editor's staged Dock shows their cells reserved, and the top bar draws them ({@link #topItems}).
+ *
  * <p>The status row is Home's. A Workspace's place block is that Workspace's own chip and capsule,
  * not status, and stays in its Dock under every place. The row is the first row of Home's layout
  * that holds a status block; status blocks on any other row are dormant while the row is on top
@@ -108,20 +113,18 @@ public final class StatusRow {
     /**
      * The items the top bar draws, left to right: the status blocks of the status row of
      * {@code home} (the first row holding one) with the spans they have there, so each stands where
-     * it does in the Dock. {@code stored} says the user holds a Home layout of their own: then a
-     * layout with no status blocks is the user's own answer and the bar draws none; a stock layout
-     * (nothing stored, or no layout) that holds no status row draws the shipped row's items.
+     * it does in the Dock. Home's layout always carries the row, stock or saved (the shipped Home
+     * holds it under every place), so a layout with no status blocks is the user's own answer and the
+     * bar draws none; only no layout at all (not read yet) draws the shipped row's items.
      */
     @NonNull
-    public static List<DockItem> topItems(@Nullable DockLayout home, boolean stored) {
-        if (home != null) {
-            for (DockRow row : home.rows()) {
-                List<DockItem> items = statusItems(row);
-                if (!items.isEmpty()) return items;
-            }
+    public static List<DockItem> topItems(@Nullable DockLayout home) {
+        if (home == null) return statusItems(DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS));
+        for (DockRow row : home.rows()) {
+            List<DockItem> items = statusItems(row);
+            if (!items.isEmpty()) return items;
         }
-        if (stored && home != null) return Collections.emptyList();
-        return statusItems(DockLayoutDefaults.statusRow(topCells(home)));
+        return Collections.emptyList();
     }
 
     /**
@@ -130,8 +133,8 @@ public final class StatusRow {
      * status bar's items".
      */
     @NonNull
-    public static List<DockBlock> topAddable(@Nullable DockLayout home, boolean stored) {
-        List<DockItem> drawn = topItems(home, stored);
+    public static List<DockBlock> topAddable(@Nullable DockLayout home) {
+        List<DockItem> drawn = topItems(home);
         List<DockBlock> out = new ArrayList<>();
         for (DockBlock block : DockBlock.values()) {
             if (!block.isStatus()) continue;

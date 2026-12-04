@@ -20,6 +20,9 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 
 import org.junit.Test;
@@ -93,7 +96,7 @@ public class TopStatusBarViewPlacementTest {
     @Test public void valuesFitInTheShippedRowAt412DpWithThreeMarks() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         TopStatusBarView bar = laidOut(activity);
-        bar.setItems(StatusRow.topItems(null, false), DockLayout.DEFAULT_CELLS);
+        bar.setItems(StatusRow.topItems(null), DockLayout.DEFAULT_CELLS);
         bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
         bar.setReadingDetail(true);
         ReadingGlyphs glyphs = new ReadingGlyphs();
@@ -101,6 +104,35 @@ public class TopStatusBarViewPlacementTest {
         bar.setReadingGlyphs(glyphs);
         bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
         assertTrue("the values stand beside the glyphs", bar.valuesShown());
+    }
+
+    /**
+     * A narrow custom Readings span: the readings give way as on the Dock's grid (ReadingFit, Calm
+     * by its own widths), so what is drawn stays inside the cell, in Expressive and in Calm.
+     */
+    @Test public void narrowReadingsStayInsideTheirCell() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        for (boolean calm : new boolean[] {false, true}) {
+            TopStatusBarView bar = laidOut(activity);
+            int cells = DockLayout.DEFAULT_CELLS;
+            DockItem readings = DockItem.block(DockBlock.READINGS, cells - 2, 2);
+            bar.setItems(java.util.Collections.singletonList(readings), cells);
+            bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+            bar.setStatusStyle(calm);
+            bar.setReadingDetail(true);
+            ReadingGlyphs glyphs = new ReadingGlyphs();
+            glyphs.update(100, 100, 100, true, "-12\u00b0");
+            bar.setReadingGlyphs(glyphs);
+            bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
+            float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+            DockGrid.Span span = new DockGrid(pad, BAR_W - pad, 0f, cells).span(readings);
+            android.graphics.RectF pill = bar.readingBounds();
+            String style = calm ? "Calm" : "Expressive";
+            assertFalse(style, pill.isEmpty());
+            assertTrue(style + " pill inside its cell", pill.left >= span.from - 0.5f && pill.right <= span.to + 0.5f);
+            assertTrue(style + " drawn line " + bar.readingContentPx() + " inside its pill " + pill.width(),
+                bar.readingContentPx() <= pill.width() + 0.5f);
+        }
     }
 
     /** The glass the dock's service grants is the bar's background; none grants the capsule's own fill. */

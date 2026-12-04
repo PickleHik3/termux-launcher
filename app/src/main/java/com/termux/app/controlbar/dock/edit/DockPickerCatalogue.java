@@ -135,13 +135,12 @@ public final class DockPickerCatalogue {
     /**
      * The status bar's own Add list while status stands on top: one entry per status block its bar
      * does not draw yet ({@link StatusRow#topAddable}), as {@link Group#BLOCKS} entries with the same
-     * ids. {@code home} is Home's layout and {@code stored} whether the user holds one of their own; no UI
-     * shows it yet.
+     * ids. {@code home} is Home's layout; no UI shows it yet.
      */
     @NonNull
-    public static List<Entry> statusBarEntries(@Nullable DockLayout home, boolean stored) {
+    public static List<Entry> statusBarEntries(@Nullable DockLayout home) {
         List<Entry> out = new ArrayList<>();
-        for (DockBlock block : StatusRow.topAddable(home, stored)) {
+        for (DockBlock block : StatusRow.topAddable(home)) {
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
         }
         return out;

@@ -276,8 +276,8 @@ public final class DockLayoutStore {
     }
 
     /**
-     * Rebuilds what is not stored from today's settings. The source runs it when the status place,
-     * the Drawer tool, the A-Z edge or a stored tool order changes; calling it again is harmless.
+     * Rebuilds what is not stored from today's settings. The source runs it when the Drawer
+     * tool, the A-Z edge or a stored tool order changes; calling it again is harmless.
      * Listeners are told only if the layouts changed.
      */
     public synchronized void refresh() {

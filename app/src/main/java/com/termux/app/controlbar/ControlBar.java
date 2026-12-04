@@ -1300,15 +1300,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setDockPage(page);
     }
 
-    /** Whether the user holds a Home layout of their own (the store's); null reads as stock. */
-    @Nullable private java.util.function.BooleanSupplier mHomeStored;
-
-    /** The source of {@link #mHomeStored}: a stock Home layout lets the top bar draw the shipped row. */
-    public void setHomeStoredSource(@Nullable java.util.function.BooleanSupplier stored) {
-        mHomeStored = stored;
-        syncTopItems();
-    }
-
     /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
     private void syncTopItems() {
         if (mTopBar == null) return;
@@ -1318,8 +1309,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } catch (RuntimeException e) {
             // A layout that cannot be read leaves the shipped row.
         }
-        boolean stored = mHomeStored != null && mHomeStored.getAsBoolean();
-        mTopBar.setItems(StatusRow.topItems(home, stored), StatusRow.topCells(home));
+        mTopBar.setItems(StatusRow.topItems(home), StatusRow.topCells(home));
+        // A row that lost or regained its readings stops or starts their sampling.
+        syncStatusOnScreen();
     }
 
     // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
@@ -1408,9 +1400,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
         DockLayout staged = dockLayout(kind);
-        // The staged Home Dock draws the status row only while the Dock holds it, as the live one does.
-        if (staged != null) staged = StatusRow.forDock(kind, staged, mStatusPlace);
         DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping);
+        // The staged layout is the one the editor edits, status items included, so a drop lands where
+        // the stage shows room. While the Dock does not hold the row, Home's status cells are drawn
+        // reserved rather than live; they keep their places for the row's return.
+        mView.setStatusReserved(kind == DockLayoutKind.HOME
+            && StatusRow.holder(mStatusPlace) != StatusRow.Bar.DOCK);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
@@ -2287,8 +2282,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTopBar != null) {
             mTopBar.show(TopStatusBar.shown(mStatusPlace, mRows != null && mRows.home, dockShown));
         }
+        // On top, the bar samples only while it stands and its row holds the readings.
         boolean onScreen = StatusPlacement.inDock(mStatusPlace) ? dockShown
-            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE;
+            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE && mTopBar.holdsReadings();
         if (mReadings != null) mReadings.setOnScreen(onScreen);
     }
 

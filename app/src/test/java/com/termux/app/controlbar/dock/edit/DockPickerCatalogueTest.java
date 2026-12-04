@@ -213,13 +213,13 @@ public class DockPickerCatalogueTest {
 
     @Test
     public void theStatusBarsOwnListHoldsTheStatusBlocksItDoesNotDraw() {
-        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null, false));
+        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null));
         assertEquals(java.util.Collections.<String>emptyList(), all);
         DockLayout partial = DockLayout.of(java.util.Collections.singletonList(
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
                 java.util.Collections.singletonList(
                     com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
         assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
-            blockIds(DockPickerCatalogue.statusBarEntries(partial, true)));
+            blockIds(DockPickerCatalogue.statusBarEntries(partial)));
     }
 }
