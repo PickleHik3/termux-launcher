@@ -1725,6 +1725,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         pane.widgetDragLayer().setStack(held.size(), behind[0], behind[1], arriving,
             !host.reducedMotion());
+        // While the targets are up the icon is carried in the window's overlay: it wears the stack.
+        if (liftOverlay != null) liftOverlay.setStack(held.size(), behind[0], behind[1]);
     }
 
     /**
@@ -1774,6 +1776,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (cell != null) cell.setVisibility(View.VISIBLE);
             }
             pane.widgetDragLayer().setStack(1, null, null, null, false);
+            if (liftOverlay != null) liftOverlay.setStack(1, null, null);
         }
         clearStackActions();
     }

@@ -37,7 +37,10 @@ public final class LiftOverlay {
     /** The window's root view, whose overlay holds the picture and the pills; null while neither is up. */
     @Nullable private View holder;
     private final int[] windowLocation = new int[2];
-    @Nullable private Drawable picture;
+    @Nullable private StackedPicture picture;
+    /** The multi-pick the picture wears: its count and the pictures fanned behind it. */
+    private int stackCount = 1;
+    @Nullable private android.graphics.Bitmap fanFirst, fanSecond;
     private int pictureWidth, pictureHeight;
     /** Where the picture's corner stands from the finger, on screen. */
     private float pictureDx, pictureDy;
@@ -73,14 +76,31 @@ public final class LiftOverlay {
         if (root == null || width <= 0 || height <= 0) return false;
         Drawable previous = picture;
         if (previous != null) root.getOverlay().remove(previous);
-        picture = drawable;
+        StackedPicture stacked = new StackedPicture(drawable,
+            anchor.getResources().getDisplayMetrics().density);
+        stacked.setStack(stackCount, fanFirst, fanSecond);
+        picture = stacked;
         pictureWidth = width;
         pictureHeight = height;
         pictureDx = dx;
         pictureDy = dy;
         moveTo(rawX, rawY);
-        root.getOverlay().add(drawable);
+        root.getOverlay().add(stacked);
         return true;
+    }
+
+    /**
+     * The stack a multi-pick carries ({@link HomeMultiPick}): {@code count} items, and the
+     * pictures fanned behind the carried one (null for none; the caller's, never recycled here).
+     * Kept for a picture carried later, and let go with {@code setStack(1, null, null)}.
+     */
+    public void setStack(int count, @Nullable android.graphics.Bitmap first,
+                         @Nullable android.graphics.Bitmap second) {
+        stackCount = Math.max(1, count);
+        fanFirst = first;
+        fanSecond = second;
+        StackedPicture drawn = picture;
+        if (drawn != null) drawn.setStack(stackCount, first, second);
     }
 
     /** Whether a picture is being carried. */
@@ -90,11 +110,11 @@ public final class LiftOverlay {
 
     /** Puts the picture under the finger. */
     public void moveTo(float rawX, float rawY) {
-        Drawable drawn = picture;
+        StackedPicture drawn = picture;
         if (drawn == null) return;
         int left = Math.round(rawX + pictureDx) - windowLocation[0];
         int top = Math.round(rawY + pictureDy) - windowLocation[1];
-        drawn.setBounds(left, top, left + pictureWidth, top + pictureHeight);
+        drawn.place(left, top, left + pictureWidth, top + pictureHeight);
         drawn.invalidateSelf();
     }
 
@@ -183,14 +203,15 @@ public final class LiftOverlay {
      */
     public void flyTo(@NonNull Rect toOnScreen, boolean animate, @NonNull Runnable landed) {
         hideTargets();
-        Drawable drawn = picture;
+        StackedPicture drawn = picture;
         View root = holder;
         if (!animate || drawn == null || root == null || toOnScreen.isEmpty()) {
             release();
             landed.run();
             return;
         }
-        Rect from = new Rect(drawn.getBounds());
+        Rect from = new Rect();
+        drawn.inner(from);
         Rect to = new Rect(toOnScreen);
         to.offset(-windowLocation[0], -windowLocation[1]);
         android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -198,7 +219,7 @@ public final class LiftOverlay {
         animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
         animator.addUpdateListener(animation -> {
             float f = (float) animation.getAnimatedValue();
-            drawn.setBounds(Math.round(from.left + (to.left - from.left) * f),
+            drawn.place(Math.round(from.left + (to.left - from.left) * f),
                 Math.round(from.top + (to.top - from.top) * f),
                 Math.round(from.right + (to.right - from.right) * f),
                 Math.round(from.bottom + (to.bottom - from.bottom) * f));
