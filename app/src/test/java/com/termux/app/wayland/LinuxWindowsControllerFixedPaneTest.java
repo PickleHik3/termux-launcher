@@ -402,6 +402,25 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertEquals(7L, lastFocus());
     }
 
+    /** A dialog already holding the keys is covered when its parent goes full screen, and gets them back on leaving. */
+    @Test
+    public void fullscreenParentWithFocusedDialog() throws Exception {
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        controller.bind(6L);
+        controller.setNearFront(true);
+        controller.setInFront(true);
+        idle();
+        openDialog();
+        assertEquals(7L, lastFocus());
+        controller.fullScreenWindow(6L);
+        idle();
+        assertEquals("keys go to the window in view", 6L, lastFocus());
+        assertTrue(controller.leaveFullscreen());
+        idle();
+        assertEquals("the dialog is shown again and takes the keys", 7L, lastFocus());
+    }
+
     /** A dialog opening in a split the Terminal page does not show, or in a hidden Float, takes no keys. */
     @Test
     public void dialogOpeningInHiddenPaneDoesNotTakeFocus() throws Exception {
