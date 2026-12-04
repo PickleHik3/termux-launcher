@@ -108,5 +108,6 @@
     <string name="live_lock_note">The lock screen shows a still of this wallpaper.</string>
     <string name="live_also_phone_hint">Sets a still on the home and lock screen.</string>
     <string name="wallpaper_motion_reverted">The shader stopped working, so the photo is back.</string>
+    <string name="wallpaper_motion_reverted_video">The video stopped working, so the photo is back.</string>
     <string name="live_still_failed">Could not draw the still. It plays in the app only.</string>
 </resources>

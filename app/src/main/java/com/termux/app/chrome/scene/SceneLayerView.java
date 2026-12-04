@@ -214,6 +214,16 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
     private volatile int mWallPanGen;
+    /** The {@link ShaderStore#proofKey} of what this layer was built from; null proves nothing (debug routes). */
+    @Nullable private volatile String mProofKey;
+
+    /**
+     * The content this layer plays, as {@link ShaderStore#proofKey} names it: after 3 s of drawing
+     * it is proven and its pending marker goes. Main thread, right after construction.
+     */
+    public void setProofKey(@Nullable String key) {
+        mProofKey = key;
+    }
 
     /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
     public boolean followsPan() {
@@ -543,8 +553,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
          */
         private final Runnable mWatch = this::watchSource;
         private boolean mWatching;
-        private long mFirstDrawMs = Long.MIN_VALUE;
-        private boolean mPendingCleared;
+        private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
         private boolean mGaveUp;
 
         Loop() {
@@ -759,10 +768,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */
         private void afterDrawn(long nowMs, long wallNs, long period, @NonNull ShaderSafety.Quality q) {
-            if (mFirstDrawMs == Long.MIN_VALUE) mFirstDrawMs = nowMs;
-            if (!mPendingCleared && ShaderSafety.pendingMayClear(mFirstDrawMs, nowMs)) {
-                mPendingCleared = true;
-                ShaderStore.clearPending(mAppContext);
+            if (mPendingClear.onDrawn(nowMs)) {
+                String key = mProofKey;
+                if (key != null) ShaderStore.proved(mAppContext, key);
             }
             if (mSpec.video != null) return;   // a video's cost is the decoder's, not the shader's
             // debug.tl.shader_guard=off: no step-down or hold (a CPU-rendered emulator is always heavy).

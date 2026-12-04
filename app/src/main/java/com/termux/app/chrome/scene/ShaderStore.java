@@ -31,7 +31,8 @@ import java.nio.charset.StandardCharsets;
  * files/wallpaper/shaders/&lt;id&gt;/meta.json     {"name", "quality": full|half|quarter, "rate": 15|30|60, "texture": file name or absent, "depth": file name or absent}
  * files/wallpaper/shaders/&lt;id&gt;/&lt;texture&gt;     the iChannel0 image (the photo), when one is picked
  * files/wallpaper/shaders/&lt;id&gt;/&lt;depth&gt;       the iChannel1 image (its depth image), when there is one
- * files/wallpaper/motion-pending            written on apply, cleared after 3 s of drawing
+ * files/wallpaper/motion-pending            the applied choice's proof key, cleared after 3 s of drawing it
+ * files/wallpaper/motion-proven             the last proof key that drew 3 s: applying it again writes no marker
  * </pre>
  *
  * <p>The choice itself is {@link TERMUX_APP#KEY_WALLPAPER_MOTION} ({@link WallpaperMotion}). The
@@ -460,14 +461,22 @@ public final class ShaderStore {
     }
 
     /**
-     * Makes {@code motion} the active choice. A moving choice writes the pending marker first, so a
-     * crash before it has drawn {@link ShaderSafety#PENDING_CLEAR_MS} reverts to photo at the next
-     * start; a photo clears it. A moving choice also ends a Layered photo: it is a photo's.
+     * Makes {@code motion} the active choice. A moving choice writes the pending marker first,
+     * holding its {@link #proofKey}, so a crash before it has drawn {@link ShaderSafety#PENDING_CLEAR_MS}
+     * reverts to photo at the next start; a choice whose content already drew that long (the proven
+     * key) writes none, as it is not on trial. A photo clears the marker and keeps the proven key:
+     * going back to that same content later needs no new trial. A moving choice also ends a Layered
+     * photo: it is a photo's.
      */
     public static void apply(@NonNull Context context, @NonNull SharedPreferences prefs,
                              @NonNull WallpaperMotion motion) {
         if (motion.moves()) {
-            writePending(context);
+            String key = proofKey(context, motion);
+            synchronized (PENDING_LOCK) {
+                // A marker left by another choice guards what is no longer active: it goes too.
+                if (key.equals(readSmall(provenFile(context)))) clearPending(context);
+                else writePending(context, key);
+            }
             LayeredPhotoWallpaper.forget(prefs);
         } else {
             clearPending(context);
@@ -476,20 +485,86 @@ public final class ShaderStore {
             .putLong(KEY_MOTION_APPLIED_AT, System.currentTimeMillis()).apply();
     }
 
+    /** Holds the last {@link #proofKey} a layer drew {@link ShaderSafety#PENDING_CLEAR_MS} with. */
+    static final String PROVEN_FILE = "motion-proven";
+    /** The marker and the proven key change together: an apply on main, a proof on the render thread. */
+    private static final Object PENDING_LOCK = new Object();
+
+    /**
+     * What a moving choice plays, as one line: its stored form plus the stamps of the files it reads
+     * (a shader's source with its length, photo and depth image; a video's import record, or the file
+     * itself for an import from before records). An edited source or a new import is a new key.
+     * A few stat calls; main thread or the render thread once per layer.
+     */
+    @NonNull
+    static String proofKey(@NonNull Context context, @NonNull WallpaperMotion motion) {
+        String format = motion.format();
+        if (motion.id == null) return proofKey(format);
+        if (motion.kind == WallpaperMotion.Kind.SHADER) {
+            Meta meta = readMeta(context, motion.id);
+            File source = sourceFile(context, motion.id);
+            File texture = textureFile(context, motion.id, meta);
+            File depth = depthFile(context, motion.id, meta);
+            return proofKey(format, source.lastModified(), source.length(),
+                texture == null ? 0L : texture.lastModified(), depth == null ? 0L : depth.lastModified());
+        }
+        if (motion.kind == WallpaperMotion.Kind.VIDEO) {
+            File record = new File(VideoImport.dir(context), VideoVariants.META_FILE);
+            File stamp = record.isFile() ? record : VideoImport.file(context, motion.id);
+            return proofKey(format, stamp.lastModified(), stamp.length());
+        }
+        return proofKey(format);
+    }
+
+    /** {@code format|fact,fact,...}: pure. */
+    @NonNull
+    static String proofKey(@NonNull String format, @NonNull long... facts) {
+        StringBuilder sb = new StringBuilder(format.length() + 16 * facts.length + 1).append(format).append('|');
+        for (int i = 0; i < facts.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(facts[i]);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * A layer built for {@code key} drew {@link ShaderSafety#PENDING_CLEAR_MS}: the key is proven,
+     * and the marker goes only when it is this apply's (or a marker from before keys, which is
+     * empty). A marker a newer apply wrote stays. Render thread, once per layer.
+     */
+    static void proved(@NonNull Context context, @NonNull String key) {
+        synchronized (PENDING_LOCK) {
+            File proven = provenFile(context);
+            // Proven first: a stop between the two leaves a marker naming a proven key, which is stale.
+            if (!key.equals(readSmall(proven))) writeSmall(proven, key);
+            File marker = pendingFile(context);
+            if (!marker.isFile()) return;
+            String held = readSmall(marker);
+            if (held == null || held.isEmpty() || held.equals(key)) clearPending(context);
+        }
+    }
+
+    /** True when a marker holds a key that has since been proven: it guards nothing. */
+    static boolean pendingIsStale(@NonNull Context context) {
+        synchronized (PENDING_LOCK) {
+            String held = readSmall(pendingFile(context));
+            return held != null && !held.isEmpty() && held.equals(readSmall(provenFile(context)));
+        }
+    }
+
     @NonNull
     static File pendingFile(@NonNull Context context) {
         return new File(new File(context.getFilesDir(), WALLPAPER_DIR), PENDING_FILE);
     }
 
-    static void writePending(@NonNull Context context) {
-        File file = pendingFile(context);
-        File dir = file.getParentFile();
-        if (dir != null) dir.mkdirs();
-        try (FileOutputStream out = new FileOutputStream(file, false)) {
-            out.write('1');
-        } catch (IOException ignored) {
-            // No marker: a crash would not revert, which is how it was before the guard.
-        }
+    @NonNull
+    static File provenFile(@NonNull Context context) {
+        return new File(new File(context.getFilesDir(), WALLPAPER_DIR), PROVEN_FILE);
+    }
+
+    static void writePending(@NonNull Context context, @NonNull String key) {
+        // No marker on failure: a crash would not revert, which is how it was before the guard.
+        writeSmall(pendingFile(context), key);
     }
 
     static boolean hasPending(@NonNull Context context) {
@@ -499,5 +574,26 @@ public final class ShaderStore {
     static void clearPending(@NonNull Context context) {
         //noinspection ResultOfMethodCallIgnored
         pendingFile(context).delete();
+    }
+
+    private static void writeSmall(@NonNull File file, @NonNull String text) {
+        File dir = file.getParentFile();
+        if (dir != null) dir.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(file, false)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException ignored) {
+            // Best effort: a missing marker or record only loses a guard or a skip.
+        }
+    }
+
+    /** The file's text, trimmed; null when it is missing, unreadable or longer than a key can be. */
+    @Nullable
+    private static String readSmall(@NonNull File file) {
+        if (!file.isFile() || file.length() > 4096L) return null;
+        try {
+            return new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).trim();
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 }

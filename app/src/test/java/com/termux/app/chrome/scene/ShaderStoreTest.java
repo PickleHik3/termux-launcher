@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -19,6 +20,7 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /** What a saved shader reads back as, and where its photo and depth image live. */
@@ -179,6 +181,165 @@ public class ShaderStoreTest {
     public void aPhotoWithNoRecordHasNoFramedHome() {
         assertNull(ShaderStore.photoHome(null));
         assertNull(ShaderStore.photoHome(new File(mContext.getCacheDir(), "nothing.png")));
+    }
+
+    // ---- The pending marker and the proven key --------------------------------------------------
+
+    private SharedPreferences prefs() {
+        return mContext.getSharedPreferences("pending-test", Context.MODE_PRIVATE);
+    }
+
+    private void freshMarkers() {
+        ShaderStore.clearPending(mContext);
+        //noinspection ResultOfMethodCallIgnored
+        ShaderStore.provenFile(mContext).delete();
+    }
+
+    private void writeShader(String id, String text, long mtime) throws IOException {
+        File source = ShaderStore.sourceFile(mContext, id);
+        assertTrue(source.getParentFile().mkdirs() || source.getParentFile().isDirectory());
+        Files.write(source.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        assertTrue(source.setLastModified(mtime));
+    }
+
+    private void importVideo(String name, byte[] bytes, long mtime) throws IOException {
+        File dir = VideoImport.dir(mContext);
+        assertTrue(dir.mkdirs() || dir.isDirectory());
+        File record = new File(dir, VideoVariants.META_FILE);
+        Files.write(record.toPath(), ("{\"name\":\"" + name + "\"}").getBytes(StandardCharsets.UTF_8));
+        assertTrue(record.setLastModified(mtime));
+        Files.write(VideoImport.file(mContext, name).toPath(), bytes);
+    }
+
+    private String marker() throws IOException {
+        return new String(Files.readAllBytes(ShaderStore.pendingFile(mContext).toPath()), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    public void proofKeyJoinsTheFormAndItsFacts() {
+        assertEquals("shader:a|", ShaderStore.proofKey("shader:a"));
+        assertEquals("shader:a|5,12,0,0", ShaderStore.proofKey("shader:a", 5L, 12L, 0L, 0L));
+        assertNotEquals(ShaderStore.proofKey("shader:a", 5L, 12L), ShaderStore.proofKey("shader:a", 6L, 12L));
+    }
+
+    @Test
+    public void applyWritesTheMarkerWithItsProofKey() throws IOException {
+        freshMarkers();
+        writeShader("p1", "void main(){}", 1_000_000L);
+        WallpaperMotion motion = WallpaperMotion.shader("p1");
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertEquals(ShaderStore.proofKey(mContext, motion), marker());
+    }
+
+    @Test
+    public void reapplyProvenWallpaperWhilePowerHeld() throws IOException {
+        freshMarkers();
+        importVideo("loop.mp4", new byte[] {1, 2, 3}, 2_000_000L);
+        WallpaperMotion motion = WallpaperMotion.video("loop.mp4");
+        ShaderStore.apply(mContext, prefs(), motion);
+        // Its layer drew 3 s once.
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, motion));
+        assertFalse(ShaderStore.hasPending(mContext));
+        // Done applies it again; with a power hold its kept layer may never draw again.
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertFalse("a proven, unchanged choice is not put on trial again", ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void reapplyProvenChoiceDropsAnotherChoicesMarker() throws IOException {
+        freshMarkers();
+        writeShader("p2", "a", 1_000_000L);
+        writeShader("p3", "b", 1_000_000L);
+        WallpaperMotion proven = WallpaperMotion.shader("p2");
+        ShaderStore.apply(mContext, prefs(), proven);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, proven));
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.shader("p3"));
+        assertTrue(ShaderStore.hasPending(mContext));
+        ShaderStore.apply(mContext, prefs(), proven);
+        assertFalse(ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void expiredClearCannotDeleteNewerApply() throws IOException {
+        freshMarkers();
+        writeShader("pa", "a", 1_000_000L);
+        writeShader("pb", "b", 1_000_000L);
+        String keyA = ShaderStore.proofKey(mContext, WallpaperMotion.shader("pa"));
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.shader("pa"));
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.shader("pb"));
+        String keyB = marker();
+        // A's layer finishes its 3 s after B was applied.
+        ShaderStore.proved(mContext, keyA);
+        assertTrue(ShaderStore.hasPending(mContext));
+        assertEquals(keyB, marker());
+        assertFalse("B is still on trial", ShaderStore.pendingIsStale(mContext));
+        ShaderStore.proved(mContext, keyB);
+        assertFalse(ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void editedShaderIsOnTrialAgain() throws IOException {
+        freshMarkers();
+        writeShader("pe", "void main(){}", 1_000_000L);
+        WallpaperMotion motion = WallpaperMotion.shader("pe");
+        ShaderStore.apply(mContext, prefs(), motion);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, motion));
+        writeShader("pe", "void main(){ }", 2_000_000L);
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertTrue("an edited source is unproven", ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void newVideoIsOnTrialAgain() throws IOException {
+        freshMarkers();
+        importVideo("loop.mp4", new byte[] {1, 2, 3}, 2_000_000L);
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.video("loop.mp4"));
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, WallpaperMotion.video("loop.mp4")));
+        // Another file imported over it, under the same name and then under another.
+        importVideo("loop.mp4", new byte[] {4, 5, 6, 7}, 3_000_000L);
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.video("loop.mp4"));
+        assertTrue("a replaced import is unproven", ShaderStore.hasPending(mContext));
+        ShaderStore.clearPending(mContext);
+        importVideo("other.mp4", new byte[] {4, 5, 6, 7}, 3_000_000L);
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.video("other.mp4"));
+        assertTrue("a different video is unproven", ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void legacyEmptyMarkerIsClearedByAProof() throws IOException {
+        freshMarkers();
+        File marker = ShaderStore.pendingFile(mContext);
+        assertTrue(marker.getParentFile().mkdirs() || marker.getParentFile().isDirectory());
+        Files.write(marker.toPath(), new byte[0]);
+        ShaderStore.proved(mContext, "shader:x|1,2,0,0");
+        assertFalse(ShaderStore.hasPending(mContext));
+        Files.write(marker.toPath(), new byte[] {'1'});
+        assertFalse("an old build's marker is not stale", ShaderStore.pendingIsStale(mContext));
+    }
+
+    @Test
+    public void markerNamingTheProvenKeyIsStale() throws IOException {
+        freshMarkers();
+        writeShader("ps", "a", 1_000_000L);
+        WallpaperMotion motion = WallpaperMotion.shader("ps");
+        String key = ShaderStore.proofKey(mContext, motion);
+        ShaderStore.proved(mContext, key);
+        ShaderStore.writePending(mContext, key);
+        assertTrue(ShaderStore.pendingIsStale(mContext));
+    }
+
+    @Test
+    public void photoClearsTheMarkerAndKeepsTheProvenKey() throws IOException {
+        freshMarkers();
+        writeShader("pp", "a", 1_000_000L);
+        WallpaperMotion motion = WallpaperMotion.shader("pp");
+        ShaderStore.apply(mContext, prefs(), motion);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, motion));
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.shader("pq"));
+        ShaderStore.apply(mContext, prefs(), WallpaperMotion.photo());
+        assertFalse(ShaderStore.hasPending(mContext));
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertFalse(ShaderStore.hasPending(mContext));
     }
 
     private static int countId(java.util.List<ShaderStore.Entry> entries, String id) {

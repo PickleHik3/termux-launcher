@@ -229,12 +229,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
         LiveWallpaperApplier.putBackRememberedPhoto(mActivity, null);
     }
 
-    /** Once per process: a marker means the last apply never drew 3 s, so go back to photo. */
+    /**
+     * Once per process: a marker means the last apply never drew 3 s, so go back to photo. A marker
+     * naming a proven key is left from a stop between a proof's two writes, and only goes.
+     */
     private void checkPending() {
         if (sPendingChecked) return;
         sPendingChecked = true;
         if (!ShaderStore.hasPending(mActivity)) return;
-        if (!mMotion.moves()) {
+        if (!mMotion.moves() || ShaderStore.pendingIsStale(mActivity)) {
             ShaderStore.clearPending(mActivity);
             return;
         }
@@ -525,6 +528,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         ViewGroup host = hostFor(mContainer, mBackdrop);
         int index = insertIndex(host, mBackdrop);
         mLayer = layer;
+        // A debug file is not the stored choice: it proves nothing.
+        if (!spec.debugFile) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
         watchPower();
         layer.setPowerHold(mPowerHold);
         pushLook(layer);
@@ -564,13 +569,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** Back to photo with a one-line notice; the preference listener removes the layer. */
     private void revertToPhoto() {
         TermuxAppSharedPreferences prefs = mHost.preferences();
+        int message = mMotion.kind == WallpaperMotion.Kind.VIDEO
+            ? R.string.wallpaper_motion_reverted_video : R.string.wallpaper_motion_reverted;
         if (prefs != null) ShaderStore.apply(mActivity, prefs.getSharedPreferences(), WallpaperMotion.photo());
         else ShaderStore.clearPending(mActivity);
         mMotion = WallpaperMotion.photo();
         mMeta = null;
         removeLayer();
         com.termux.app.notice.AppNotice.show(mActivity, com.termux.app.notice.AppNoticeItem.Kind.WARNING,
-            R.drawable.ic_rl_wallpaper, mActivity.getString(R.string.wallpaper_motion_reverted), null, false);
+            R.drawable.ic_rl_wallpaper, mActivity.getString(message), null, false);
     }
 
     @Nullable private java.util.List<android.view.ViewGroup.LayoutParams> mInvalTraceParams;
