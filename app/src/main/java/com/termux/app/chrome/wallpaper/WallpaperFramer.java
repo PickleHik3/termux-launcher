@@ -17,6 +17,7 @@ import com.termux.app.wall.WallFraming;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -25,7 +26,9 @@ import java.util.concurrent.Executors;
  * stands over the live screen in edit mode, the picture moves and zooms under two fingers, and
  * turning the glyph off cuts the framed part as a new picture, which the host takes as a pick (one
  * Undo step, set on Done). Nothing is cut when the picture was left where it was. The picture is
- * read and cut on one worker; the view holds one decoded preview while it is up.
+ * read on one worker; the cut is handed to the host ({@link Host#cut}), which makes it on the
+ * wallpaper's own worker within the visit it was asked in. The view holds one decoded preview
+ * while it is up.
  */
 public final class WallpaperFramer {
 
@@ -40,19 +43,43 @@ public final class WallpaperFramer {
         /** Whether a page sits left of Home page 1 now (the framing's left reach). */
         boolean pageLeftOfHome();
 
-        /** Where the cut picture is written; its record goes beside it. Called on the worker. */
-        @WorkerThread
-        @NonNull File output();
-
         /** Puts {@code view} over the live screen under edit mode's touch owner; null takes it away. */
         void mount(@Nullable View view);
 
-        /** The cut picture is written ({@code ok}) or could not be. */
-        void framed(boolean ok);
+        /**
+         * The framed part is to be cut: {@code cut} writes it (and its record beside it) when the
+         * host runs it, on a worker. The host takes the written picture as a pick.
+         */
+        void cut(@NonNull EditWallpaper.Cut cut);
 
         /** The framing ended on its own (no picture to frame): the glyph goes back to off. */
         void ended();
     }
+
+    /** How the picture is read, decoded and cut; {@link WallpaperFramingPictures} in the app. */
+    interface Pictures {
+        @Nullable WallpaperFramingPictures.Facts facts(@NonNull File photo);
+
+        @Nullable Bitmap decodePreview(@NonNull File photo, int sample);
+
+        boolean render(@NonNull File photo, @NonNull WallpaperFramingPictures.Facts facts,
+                       @NonNull WallFraming framing, @NonNull File out);
+    }
+
+    private static final Pictures FILES = new Pictures() {
+        @Nullable @Override public WallpaperFramingPictures.Facts facts(@NonNull File photo) {
+            return WallpaperFramingPictures.facts(photo);
+        }
+
+        @Nullable @Override public Bitmap decodePreview(@NonNull File photo, int sample) {
+            return WallpaperFramingPictures.decodePreview(photo, sample);
+        }
+
+        @Override public boolean render(@NonNull File photo, @NonNull WallpaperFramingPictures.Facts facts,
+                                        @NonNull WallFraming framing, @NonNull File out) {
+            return WallpaperFramingPictures.render(photo, facts, framing, out);
+        }
+    };
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "wallpaper-framer");
@@ -62,7 +89,9 @@ public final class WallpaperFramer {
 
     @NonNull private final Context mContext;
     @NonNull private final Host mHost;
-    @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
+    @NonNull private final Executor mWorker;
+    @NonNull private final Executor mMain;
+    @NonNull private final Pictures mPictures;
     @NonNull private final WallFraming mFraming = new WallFraming();
     @NonNull private final float[] mStart = new float[3];
 
@@ -78,8 +107,17 @@ public final class WallpaperFramer {
     private int mToken;
 
     public WallpaperFramer(@NonNull Context context, @NonNull Host host) {
+        this(context, host, null, null, null);
+    }
+
+    /** Null parts are the app's: the framer's worker, the main looper, the picture files. */
+    WallpaperFramer(@NonNull Context context, @NonNull Host host, @Nullable Executor worker,
+                    @Nullable Executor main, @Nullable Pictures pictures) {
         mContext = context.getApplicationContext();
         mHost = host;
+        mWorker = worker != null ? worker : WORKER;
+        mMain = main != null ? main : new Handler(Looper.getMainLooper())::post;
+        mPictures = pictures != null ? pictures : FILES;
     }
 
     /** Whether the framing is up (or on its way up). */
@@ -96,13 +134,13 @@ public final class WallpaperFramer {
         final boolean left = mHost.pageLeftOfHome();
         mScreen = ManagedWallpaper.portraitSize(mContext);
         final int[] screen = mScreen;
-        WORKER.execute(() -> {
+        mWorker.execute(() -> {
             File photo = mHost.picture();
-            WallpaperFramingPictures.Facts facts = photo == null ? null : WallpaperFramingPictures.facts(photo);
+            WallpaperFramingPictures.Facts facts = photo == null ? null : mPictures.facts(photo);
             int sample = facts == null ? 1 : WallpaperFramingPictures.previewSample(facts, screen[0], screen[1]);
-            Bitmap picture = facts == null ? null : WallpaperFramingPictures.decodePreview(photo, sample);
+            Bitmap picture = facts == null ? null : mPictures.decodePreview(photo, sample);
             final int usedSample = sample;
-            mMain.post(() -> onLoaded(token, photo, facts, picture, usedSample, left));
+            mMain.execute(() -> onLoaded(token, photo, facts, picture, usedSample, left));
         });
     }
 
@@ -110,7 +148,7 @@ public final class WallpaperFramer {
     private void onLoaded(int token, @Nullable File photo, @Nullable WallpaperFramingPictures.Facts facts,
                           @Nullable Bitmap picture, int sample, boolean pageLeft) {
         if (token != mToken || !mOn) {
-            if (picture != null) WORKER.execute(picture::recycle);
+            if (picture != null) mWorker.execute(picture::recycle);
             return;
         }
         if (photo == null || facts == null || picture == null) {
@@ -136,6 +174,12 @@ public final class WallpaperFramer {
         mHost.mount(view);
     }
 
+    /** The framing the view moves, for a test standing in for two fingers. */
+    @NonNull
+    WallFraming framing() {
+        return mFraming;
+    }
+
     /** Whether the picture was moved or zoomed since the framing came up. */
     boolean moved() {
         return mFraming.homeLeft() != mStart[0] || mFraming.homeTop() != mStart[1]
@@ -143,8 +187,9 @@ public final class WallpaperFramer {
     }
 
     /**
-     * Puts the framing down. {@code apply} cuts the framed part first when the picture moved, and
-     * the host takes it; otherwise (Back, Revert, edit mode closing) nothing is cut.
+     * Puts the framing down. {@code apply} hands the host the cut of the framed part when the
+     * picture moved; otherwise (Back, Revert, edit mode closing without Done) nothing is cut. The
+     * cut owns its own copy of the framing, so the next framing cannot change it.
      */
     @MainThread
     public void end(boolean apply) {
@@ -164,19 +209,15 @@ public final class WallpaperFramer {
         mPicture = null;
         mHost.mount(null);
         if (view != null) view.setPicture(null, 1, null, null);
-        WORKER.execute(() -> {
-            boolean ok = false;
-            if (framing != null) {
-                try {
-                    ok = WallpaperFramingPictures.render(photo, facts, framing, mHost.output());
-                } catch (RuntimeException e) {
-                    Logger.logStackTraceWithMessage(LOG_TAG, "Cutting the framed picture failed", e);
-                }
-            }
-            if (picture != null) picture.recycle();
-            if (framing != null) {
-                final boolean written = ok;
-                mMain.post(() -> mHost.framed(written));
+        if (picture != null) mWorker.execute(picture::recycle);
+        if (framing == null) return;
+        final Pictures pictures = mPictures;
+        mHost.cut(out -> {
+            try {
+                return pictures.render(photo, facts, framing, out);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Cutting the framed picture failed", e);
+                return false;
             }
         });
     }

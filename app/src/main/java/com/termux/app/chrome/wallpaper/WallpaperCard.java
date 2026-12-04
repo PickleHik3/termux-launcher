@@ -35,9 +35,11 @@ import java.util.function.Function;
  * row Depth effects hands over, and the card's looks (Dim, Drift, Theme, Colours from wallpaper).
  * The live screen is the preview: a pick is tried at once and is one Undo step, and Done sets it.
  *
- * <p>It is also a thing provider with no things, only for {@link #leaving}: Done commits a video
- * or shader the picker previewed (a photo is the wallpaper engine's), and leaving any other way
- * puts it back when the card lets go ({@link #released}).</p>
+ * <p>Done is the wallpaper's ({@link EditWallpaper#leaving}): the card hands it its part
+ * ({@link EditWallpaper.Motion}), a previewed video, shader or Back to Photo, which Done commits
+ * only when it is the last choice, and a crop still up, which Done cuts first. Leaving any other
+ * way puts the preview back when the card lets go ({@link #released}). It is also a thing provider
+ * with no things, only to hear the visit end.</p>
  */
 public final class WallpaperCard implements ThingCard, ThingProvider {
 
@@ -56,11 +58,8 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         /** A page sits left of Home page 1 now (the framing's left reach). */
         boolean pageLeftOfHome();
 
-        /** Where the framed picture is written; the host takes it with {@link #framed}. Worker thread. */
-        @NonNull File framedOutput();
-
-        /** The framed picture was written ({@code ok}) or not: the host takes it as a pick. */
-        void framed(boolean ok);
+        /** Whether a framed picture is for the launcher alone (the picker's launcher card, not set on the phone). */
+        boolean framedForLauncherAlone();
     }
 
     /** The picker's height in the card, dp: its tabs and one strip of pictures. */
@@ -78,11 +77,20 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @Nullable private ImageView mCrop;
     @Nullable private AppearanceSurfaceController.OverviewPage mPage;
     private boolean mLoading;
+    /** The card is on screen (shown and not hidden since): only then does Back reach its page. */
+    private boolean mShowing;
     /** Bumped on every release, so a late page of an older visit lets go at once. */
     private int mVisit;
 
     public WallpaperCard(@NonNull Context context, @NonNull Host host,
                          @NonNull EditWallpaper wallpaper, @NonNull Function<Context, View> looks) {
+        this(context, host, wallpaper, looks, null, null, null);
+    }
+
+    /** With the framer's worker, main thread and pictures a test stands in (null: the app's). */
+    WallpaperCard(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
+                  @NonNull Function<Context, View> looks, @Nullable java.util.concurrent.Executor worker,
+                  @Nullable java.util.concurrent.Executor main, @Nullable WallpaperFramer.Pictures pictures) {
         mHost = host;
         mWallpaper = wallpaper;
         mLooks = looks;
@@ -95,20 +103,34 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
                 return mHost.pageLeftOfHome();
             }
 
-            @NonNull @Override public File output() {
-                return mHost.framedOutput();
-            }
-
             @Override public void mount(@Nullable View view) {
                 mHost.mount(view);
             }
 
-            @Override public void framed(boolean ok) {
-                mHost.framed(ok);
+            // The cut is made on the wallpaper's worker within this visit: a pick like any other.
+            @Override public void cut(@NonNull EditWallpaper.Cut cut) {
+                mWallpaper.tryCut(cut, mHost.framedForLauncherAlone());
             }
 
             @Override public void ended() {
                 showCropOn(false);
+            }
+        }, worker, main, pictures);
+        mWallpaper.setMotion(new EditWallpaper.Motion() {
+            @Override public void beforeLeaving(boolean done) {
+                // Done keeps a crop still up: it is cut first and is the newest pick.
+                mFramer.end(done);
+                showCropOn(false);
+            }
+
+            @Override public boolean pending() {
+                AppearanceSurfaceController.OverviewPage page = mPage;
+                return page != null && page.hasPendingChanges();
+            }
+
+            @Override public void commit() {
+                AppearanceSurfaceController.OverviewPage page = mPage;
+                if (page != null) page.commit(() -> { }, () -> { });
             }
         });
     }
@@ -161,6 +183,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     }
 
     @Override public void shown(@NonNull Thing thing) {
+        mShowing = true;
         mountDepthRow();
         if (mPage != null || mLoading || mRoot == null) return;
         mLoading = true;
@@ -170,8 +193,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
                 return visit == mVisit;
             }
 
-            // The card has no frame of its own to close or finish: edit mode's bar does both.
+            // The card has no frame of its own to close or finish: edit mode's bar does both. A
+            // picker that could not load closes: the next show builds it again.
             @Override public void close() {
+                if (visit == mVisit && mPage == null) mLoading = false;
             }
 
             @Override public void done() {
@@ -200,6 +225,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     }
 
     @Override public void hidden() {
+        mShowing = false;
         // Another thing is selected: a framing in progress is cut as it stands.
         mFramer.end(true);
         showCropOn(false);
@@ -208,6 +234,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     }
 
     @Override public void released() {
+        mShowing = false;
         mFramer.end(false);
         mVisit++;
         mLoading = false;
@@ -269,9 +296,13 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         crop.setSelected(on);
     }
 
-    /** Back before the card: the framing off without cutting, else the picker's own page back. */
+    /**
+     * Back before the card: the framing off without cutting, else the picker's own page back;
+     * nothing while the card is not the one on screen.
+     */
     @MainThread
     public boolean back() {
+        if (!mShowing) return false;
         if (mFramer.isOn()) {
             mFramer.end(false);
             showCropOn(false);
@@ -312,12 +343,14 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @Override public void things(@NonNull List<Thing> out) {
     }
 
-    /** Done commits a previewed video or shader; any other leaving lets {@link #released} put it back. */
+    /**
+     * The visit ends. Done already ran through the wallpaper ({@link EditWallpaper#leaving} commits
+     * the last choice, this card's part included); any other leaving lets {@link #released} put a
+     * previewed video or shader back.
+     */
     @MainThread
     @Override public void leaving(boolean done) {
         mFramer.end(false);
-        AppearanceSurfaceController.OverviewPage page = mPage;
-        if (done && page != null && page.hasPendingChanges()) page.commit(() -> { }, () -> { });
     }
 
     private static int dp(@NonNull Context context, int dp) {
@@ -327,5 +360,11 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     /** For a test: whether the picker is on its way up. */
     boolean loading() {
         return mLoading;
+    }
+
+    /** For a test: the crop's framer. */
+    @NonNull
+    WallpaperFramer framer() {
+        return mFramer;
     }
 }

@@ -37,8 +37,11 @@ public final class WallpaperSteps {
         @NonNull Back forPhoto(@NonNull File photo);
     }
 
-    /** What kind of step, so the engine's events touch only photo steps. */
-    public enum Kind { PHOTO, OTHER }
+    /**
+     * What kind of step, so the engine's events touch only photo steps: a photo, a video, shader
+     * or Back to Photo ({@code MOTION}), or anything else (Depth effects, the clock).
+     */
+    public enum Kind { PHOTO, MOTION, OTHER }
 
     private static final class Step {
         @NonNull final Kind kind;
@@ -53,6 +56,8 @@ public final class WallpaperSteps {
     private final StepStack<Step> mSteps = new StepStack<>();
     /** The photo steps' tokens, oldest first, with the candidate each showed (null when not named). */
     private final LinkedHashMap<Long, File> mPhotos = new LinkedHashMap<>();
+    /** The motion steps' tokens. */
+    private final java.util.TreeSet<Long> mMotions = new java.util.TreeSet<>();
     @Nullable private EditJournal mJournal;
     /** Puts the committed picture back whatever photo steps are left; run by every Revert. */
     @Nullable private Runnable mRevertPhotos;
@@ -70,6 +75,7 @@ public final class WallpaperSteps {
             Step step = mSteps.peekLast();
             if (step == null || !step.back.undo()) return false;
             mPhotos.remove(mSteps.lastToken());
+            mMotions.remove(mSteps.lastToken());
             mSteps.removeLast();
             return true;
         }
@@ -87,6 +93,7 @@ public final class WallpaperSteps {
                     break;
                 }
                 mPhotos.remove(mSteps.lastToken());
+                mMotions.remove(mSteps.lastToken());
                 mSteps.removeLast();
             }
             if (photos != null) photos.run();
@@ -96,6 +103,7 @@ public final class WallpaperSteps {
         @Override public void forget(long token) {
             mSteps.forget(token);
             mPhotos.remove(token);
+            mMotions.remove(token);
         }
 
         @Override public boolean survivesRebuild() {
@@ -125,6 +133,7 @@ public final class WallpaperSteps {
     public void undone(long token) {
         mSteps.forget(token);
         mPhotos.remove(token);
+        mMotions.remove(token);
     }
 
     /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
@@ -133,6 +142,7 @@ public final class WallpaperSteps {
         if (journal == null) return 0L;
         long token = mSteps.push(new Step(kind, back));
         if (kind == Kind.PHOTO) mPhotos.put(token, null);
+        if (kind == Kind.MOTION) mMotions.add(token);
         journal.recorded(mDomain, token);
         return token;
     }
@@ -185,6 +195,20 @@ public final class WallpaperSteps {
     public void clear() {
         mSteps.clear();
         mPhotos.clear();
+        mMotions.clear();
+    }
+
+    /**
+     * The kind of the newest photo or motion step still standing ({@link Kind#PHOTO} or
+     * {@link Kind#MOTION}): the user's last wallpaper choice; null when there is none.
+     */
+    @Nullable
+    public Kind newestChoice() {
+        long photo = 0L;
+        for (Long token : mPhotos.keySet()) photo = Math.max(photo, token);
+        long motion = mMotions.isEmpty() ? 0L : mMotions.last();
+        if (photo == 0L && motion == 0L) return null;
+        return photo > motion ? Kind.PHOTO : Kind.MOTION;
     }
 
     public int size() {

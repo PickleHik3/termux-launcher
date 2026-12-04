@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -551,5 +552,87 @@ public class EditWallpaperTest {
         PendingWallpaper.Listener l = engine.listener();
         assertNotNull(l);
         return l;
+    }
+
+    @Test public void doneAfterFailedReleaseDoesNotCommitOldPreview() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        // The activity is torn down and putting the wallpaper back fails.
+        port.failRestore = true;
+        wallpaper.release();
+        env.drain();
+        assertTrue("the failed teardown left the preview", engine.isPending());
+        // The recreated activity opens edit mode and taps Done without picking anything; the
+        // put-back still fails on the way.
+        EditWallpaper next = new EditWallpaper(engine, env, () -> { });
+        next.attach(new EditJournal());
+        next.leaving(true);
+        env.drain();
+        assertEquals("nothing reaches the phone", 0, port.phoneSets);
+        assertEquals("committed", port.phone);
+        // Once the put-back works, the next visit settles it before anything else.
+        port.failRestore = false;
+        next.attach(new EditJournal());
+        next.leaving(true);
+        env.drain();
+        assertEquals(0, port.phoneSets);
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+    }
+
+    @Test public void failedReleaseKeepsRecoveryWithoutRetainingActivity() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        port.failRestore = true;
+        wallpaper.release();
+        env.drain();
+        // Recovery stays possible: the preview and its copy are kept...
+        assertTrue(engine.isPending());
+        assertEquals(1, engine.candidateFiles().size());
+        assertTrue(engine.candidateFiles().get(0).isFile());
+        // ...but the engine holds no part of the released controller.
+        assertNotNull(engine.owner());
+        assertNotSame(wallpaper, engine.owner());
+        assertFalse(engine.owner() instanceof EditWallpaper);
+        assertNull(engine.listener());
+        // The next activity's visit puts it back.
+        port.failRestore = false;
+        EditWallpaper next = new EditWallpaper(engine, env, () -> { });
+        next.attach(new EditJournal());
+        env.drain();
+        assertFalse(engine.isPending());
+        assertEquals("committed", port.onScreen);
+        assertNull(engine.owner());
+        assertEquals(0, copies());
+    }
+
+    @Test public void committedCopySurvivesAnotherPreviewBeforeCallback() throws IOException {
+        final File[] heard = {null};
+        final boolean[] existed = {false};
+        wallpaper.setPhotoWatcher(new EditWallpaper.PhotoWatcher() {
+            @Override public void shown(File tried) {
+            }
+
+            @Override public void committed(File photo) {
+                if (photo == null) return;
+                heard[0] = photo;
+                existed[0] = photo.isFile();
+            }
+        });
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        close(true);
+        // Done's commit ran; its callback waits on the main thread while the worker runs ahead
+        // with a preview of a new visit, which prunes the copies.
+        env.runWorkerOne();
+        wallpaper.attach(new EditJournal());
+        wallpaper.show(picked("b.png"), false, null);
+        while (!env.worker.isEmpty()) env.runWorkerOne();
+        env.drain();
+        assertNotNull(heard[0]);
+        assertTrue("the set copy exists while the watcher hears of it", existed[0]);
+        assertFalse("and goes afterwards", heard[0].isFile());
+        assertEquals(1, port.phoneSets);
+        assertTrue("the new preview stands", engine.isPending());
     }
 }

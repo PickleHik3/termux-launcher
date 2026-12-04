@@ -28222,16 +28222,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
         }
 
-        @NonNull @Override public File framedOutput() {
-            File output = getManagedWallpaperTempFile();
-            if (output.exists()) output.delete();
-            com.termux.app.chrome.WallCanvasRecord.fileFor(output).delete();
-            return output;
-        }
-
-        @Override public void framed(boolean ok) {
-            handleWallpaperFramingResult(ok ? RESULT_OK
-                : com.termux.app.chrome.wallpaper.WallpaperFramingActivity.RESULT_FAILED);
+        @Override public boolean framedForLauncherAlone() {
+            com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
+            return live != null && live.forLauncherAlone();
         }
     }
 
@@ -28381,7 +28374,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // video or shader preview is one Undo step.
                 if (bare) {
                     picker.forCard();
-                    if (mEditWallpaper != null) liveHost.setStepRecorder(mEditWallpaper::recordOther);
+                    if (mEditWallpaper != null) liveHost.setStepRecorder(mEditWallpaper::recordMotion);
                 }
                 final com.termux.app.surfaces.WallpaperSheet shell = bare ? null
                     : new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
@@ -28418,12 +28411,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void restoreSide(@NonNull String side, int scrollY) {
                         liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollY);
                     }
+                    // In the card a photo is tried at once and set by the wallpaper's Done, so only the
+                    // previewed video, shader or Back to Photo is the page's to commit.
                     @Override public boolean hasPendingChanges() {
-                        return picker.hasPendingChanges() || liveHost.hasPendingChanges();
+                        return (!bare && picker.hasPendingChanges()) || liveHost.hasPendingChanges();
                     }
                     // The Photo picker's choice first, then the previewed video or shader; both finish before done.
                     @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
-                        picker.commit(() -> liveHost.commit(done, failed), failed);
+                        if (bare) liveHost.commit(done, failed);
+                        else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
                     @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
                     @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }

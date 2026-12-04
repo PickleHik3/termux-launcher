@@ -384,6 +384,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     /** The page opens on Home: what the user does first goes to the home screen. */
     @NonNull private WallpaperSlots.Slot mCentred = WallpaperSlots.Slot.HOME;
     private boolean mBusy;
+    /** The page was built from a return state holding a picked photo (a photo trip came back). */
+    private boolean mRestored;
     /** The surface closed: nothing here may touch a view or a callback any more. */
     private boolean mReleased;
     /** On screen. False while another page shows. */
@@ -464,6 +466,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mLauncherOnly = !loaded.homeApp;
         mPending[WallpaperSlots.Slot.HOME.ordinal()] = mStored.home;
         mPending[WallpaperSlots.Slot.LOCK.ordinal()] = mStored.lock;
+        mRestored = restore != null && (WallpaperPickerLogic.photoWithPicture(restore.pendingHome)
+            || WallpaperPickerLogic.photoWithPicture(restore.pendingLock));
         if (restore != null) {
             mPending[WallpaperSlots.Slot.HOME.ordinal()] = restore.pendingHome;
             mPending[WallpaperSlots.Slot.LOCK.ordinal()] = restore.pendingLock;
@@ -673,10 +677,18 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mRoot.setBackground(null);
         View layered = mRoot.findViewById(R.id.wallpaper_picker_layered);
         if (layered != null) layered.setVisibility(View.GONE);
+        // Rebuilt while Android's picker or the framing was out: the photo it returned came back
+        // as this page's pending choice, and is tried now like one handed to takePhoto.
+        if (mRestored && hasPendingChanges()) applyNow();
     }
 
     /** A pick is tried at once (the page sits in edit mode's card). */
     private boolean mApplyAtOnce;
+
+    /** Whether a picture picked here now is for the launcher alone: its one card, not set on the phone. */
+    public boolean forLauncherAlone() {
+        return mLauncherOnly && !mAlsoPhone.isChecked();
+    }
 
     private void applyNow() {
         if (mApplyAtOnce && !mReleased) commitPending(() -> { }, () -> { });
