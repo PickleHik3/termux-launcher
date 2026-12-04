@@ -405,4 +405,47 @@ public class WallCanvasTest {
             previous = pan;
         }
     }
+
+    // ---- Workspaces beside Home: one row, the existing reach to the right -----------------------
+
+    @Test
+    public void besideAtRestOnHomeIsTheRowsOwnPan() {
+        // Two Home pages, Workspaces 1 and 2 with windows: a row of four stops.
+        assertEquals(0f, WallCanvas.besidePanPx(true, 0f, 2, 0, 0f, 0, 2, 0, 300), 0f);
+        assertEquals(100f, WallCanvas.besidePanPx(true, 1f, 2, 0, 0f, 0, 2, 0, 300), 0.01f);
+    }
+
+    @Test
+    public void besideTheStopsAfterHomeShareTheReachToTheRight() {
+        // Home page 2 is the last Home page; Workspace 1 is stop 2 and Workspace 2 the last, stop 3.
+        assertEquals(200f, WallCanvas.besidePanPx(true, 1f, 2, 0, 1f, 0, 2, 0, 300), 0.01f);
+        assertEquals(300f, WallCanvas.besidePanPx(true, 1f, 2, 0, 2f, 0, 2, 0, 300), 0.01f);
+        // No reach beyond the standard one: nothing is added for the Workspaces.
+        assertEquals(300f, WallCanvas.besidePanPx(true, 1f, 2, 0, 9f, 0, 2, 0, 300), 0.01f);
+    }
+
+    @Test
+    public void besideThePanIsContinuousFromAnyHomePageThroughTheStack() {
+        for (float row : new float[] {0f, 0.5f, 1f}) {
+            float previous = WallCanvas.besidePanPx(true, row, 2, 0, 0f, 0, 3, 0, 300);
+            for (float p = 0.001f; p <= 3f; p += 0.001f) {
+                float pan = WallCanvas.besidePanPx(true, row, 2, 0, p, 0, 3, 0, 300);
+                assertTrue("no jump at " + p + " from " + row, Math.abs(pan - previous) < 1f);
+                assertTrue("never back at " + p, pan >= previous - 0.001f);
+                previous = pan;
+            }
+        }
+    }
+
+    @Test
+    public void besideWithoutHomeTheRowIsTheWorkspacesAlone() {
+        assertEquals(0f, WallCanvas.besidePanPx(true, 0f, 0, 0, 1f, 1, 3, 0, 300), 0f);
+        assertEquals(300f, WallCanvas.besidePanPx(true, 0f, 0, 0, 3f, 1, 3, 0, 300), 0.01f);
+    }
+
+    @Test
+    public void besideWithNoWorkspacesWithWindowsAddsNoStops() {
+        assertEquals(WallCanvas.panPx(true, 1f, 2, 0, 0, 300),
+            WallCanvas.besidePanPx(true, 1f, 2, 0, 0f, 0, 0, 0, 300), 0f);
+    }
 }

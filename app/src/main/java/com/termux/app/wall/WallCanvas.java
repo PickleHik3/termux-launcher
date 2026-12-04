@@ -412,6 +412,32 @@ public final class WallCanvas {
     }
 
     /**
+     * The wallpaper's sideways pan with Terl's Workspaces beside Home ({@code StackAxis#BESIDE}):
+     * one row of Home's {@code rowCount} pages, then one stop per Workspace with windows up to
+     * {@code lastLevel}, panned by the one rule ({@link #panPx}): the stops right of Home page 1
+     * share the reach to the right (ADR 0047), so no reach is added and no memory either.
+     *
+     * <p>{@code stackPosition} is the stack's level (0 Home, n Workspace n). From Home the row
+     * position runs from {@code rowPosition} (the page in front) to the first stop after the last
+     * Home page as the stack slides to Workspace 1, then one stop per level, so the pan is
+     * continuous. Without Home ({@code firstLevel} 1) the row is the Workspaces alone. Pure.
+     */
+    public static float besidePanPx(boolean anchored, float rowPosition, int rowCount, int anchorIndex,
+                                    float stackPosition, int firstLevel, int lastLevel, int leftPx,
+                                    int rightPx) {
+        int workspaces = Math.max(0, lastLevel - Math.max(firstLevel, 1) + 1);
+        if (firstLevel >= 1) {
+            return panPx(anchored, stackPosition - firstLevel, workspaces, 0, leftPx, rightPx);
+        }
+        int homes = Math.max(1, rowCount);
+        float position;
+        if (stackPosition <= 0f) position = rowPosition;
+        else if (stackPosition <= 1f) position = rowPosition + stackPosition * (homes - rowPosition);
+        else position = homes - 1 + stackPosition;
+        return panPx(anchored, position, homes + workspaces, anchorIndex, leftPx, rightPx);
+    }
+
+    /**
      * The pan while a hold settles ({@link WallParallax#settlingOffsetPx}), held inside the reach
      * on both sides; with no left reach it is the old rule exactly.
      */

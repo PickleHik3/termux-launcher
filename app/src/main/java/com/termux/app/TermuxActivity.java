@@ -1699,6 +1699,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private float mStackPosition;
     private int mStackFirstLevel;
     private int mStackLastLevel;
+    /** Where Terl's Workspaces stand against Home ({@code workspaces.place}), read when Terl starts and when it changes. */
+    @NonNull private com.termux.app.tiling.StackAxis mStackAxis = com.termux.app.tiling.StackAxis.BELOW;
     /** True when the wallpaper has a home view record: the pan is anchored on Home page 1. */
     private boolean mWallpaperPanAnchored;
     /** The managed picture's home view record, read with the source facts; null when none. */
@@ -5732,7 +5734,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 record.home, frame.width(), frame.height(), wallCanvasMarginRule(),
                 mWallCanvasScratch, mWallCanvasLayout);
             int[] extents = mWallCanvasExtents;
-            boolean stacked = wallpaperStacks();
+            boolean stacked = wallpaperStacksDown();
             com.termux.app.wall.WallCanvas.frameExtentsInto(mWallCanvasLayout, panning, stacked,
                 extents);
             com.termux.app.wall.WallCanvas.frameSourceInto(record.home, frame.height(), extents,
@@ -5832,6 +5834,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Whether the stack drifts the wallpaper down, and its frame holds the reach below for it:
+     * {@link #wallpaperStacks} with the Workspaces below Home. Beside they pan it sideways by the
+     * reach to the right Home's pages already share, and no reach below is kept. A stored framing
+     * is never re-fitted for it ({@link #refitWallCanvasRecord} keeps asking {@link #wallpaperStacks}).
+     */
+    private boolean wallpaperStacksDown() {
+        return wallpaperStacks() && mStackAxis.wallpaperDriftsDown();
+    }
+
+    /**
+     * Terl's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
+     * again on it at once, and the wallpaper's frame and pan follow (its reach below goes or comes
+     * back; the picture itself is not re-fitted).
+     */
+    private void applyStackAxis(@NonNull com.termux.app.tiling.StackAxis axis) {
+        if (axis == mStackAxis) return;
+        mStackAxis = axis;
+        if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
+        if (mChrome != null) mChrome.onWallpaperChanged();
+        syncWallpaperParallax();
+    }
+
+    /**
      * Puts the wallpaper where Terl's stack is: the pan down is a function of the stack's one
      * position ({@link com.termux.app.wall.WallCanvas#stackPanPx}), which a drag and a settle both
      * write, so both move the picture on the same curve. Per frame of a move through the stack:
@@ -5840,12 +5865,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallpaperStackPan() {
         if (mWallpaperParallaxHeld) return;
-        float panPx = mTilingDesktop == null ? 0f : com.termux.app.wall.WallCanvas.stackPanPx(
+        // Beside there is no drift down: the sideways pan is the row's ({@link #liveWallpaperParallaxPx}).
+        boolean driftsDown = mStackAxis.wallpaperDriftsDown();
+        float panPx = mTilingDesktop == null || !driftsDown ? 0f : com.termux.app.wall.WallCanvas.stackPanPx(
             mStackPosition, mStackFirstLevel, mStackLastLevel, mWallpaperPanDownPx);
         // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
         // video has no still to read it from.
         if (mScene != null) {
-            mScene.setStackDrift(mTilingDesktop != null && mPreferences != null
+            mScene.setStackDrift(mTilingDesktop != null && driftsDown && mPreferences != null
                 && mPreferences.isWallpaperParallaxEnabled() && !isReducedMotionEnabled()
                 && getResources().getConfiguration().orientation
                     == Configuration.ORIENTATION_PORTRAIT,
@@ -5906,6 +5933,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The offset the wall's live position asks for; 0 while nothing pans. */
     private float liveWallpaperParallaxPx(int sparePx) {
         if ((sparePx <= 0 && mWallpaperPanLeftPx <= 0) || mPaneWallController == null) return 0f;
+        // Beside, the Workspaces are stops on the same row, after Home's pages.
+        if (mTilingDesktop != null && mStackAxis.sideways()) {
+            return com.termux.app.wall.WallCanvas.besidePanPx(mWallpaperPanAnchored,
+                mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
+                mPaneWallController.homeRowStop(0), mStackPosition, mStackFirstLevel,
+                mStackLastLevel, mWallpaperPanLeftPx, sparePx);
+        }
         return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
             mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
             mPaneWallController.homeRowStop(0), mWallpaperPanLeftPx, sparePx);
@@ -40801,8 +40835,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackPosition = position;
             mStackFirstLevel = firstLevel;
             mStackLastLevel = lastLevel;
-            syncWallpaperStackPan();
+            if (mStackAxis.sideways()) syncWallpaperParallax();
+            else syncWallpaperStackPan();
         });
+        applyStackAxis(com.termux.app.tiling.StackAxis.read(
+            mPreferences == null ? null : mPreferences.getTerlWorkspacesPlace()));
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's
@@ -41204,6 +41241,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // A write to the Drawer item's setting changes Home's row at once.
         mDrawerToolListener = (store, key) -> {
+            // Where the Workspaces stand against Home: the desktop is placed again at once.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE.equals(key)) {
+                mArrangementAutosaveHandler.post(() -> applyStackAxis(com.termux.app.tiling.StackAxis.read(
+                    mPreferences == null ? null : mPreferences.getTerlWorkspacesPlace())));
+            }
             // The shipped Dock layouts are derived from these: the store reads them again.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
@@ -42905,7 +42947,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // step; away, it is INVISIBLE too (no focus into a Home off the screen), set on change.
             View column = findViewById(R.id.terminal_content_column);
             if (column == null) return;
-            float y = -travel * column.getBottom();
+            // Below it goes up, Beside it goes left (the stack's axis owns which).
+            com.termux.app.tiling.StackAxis axis = mStackAxis;
+            float x = axis.homeShiftXPx(travel, column.getRight());
+            float y = axis.homeShiftYPx(travel, column.getBottom());
+            if (column.getTranslationX() != x) column.setTranslationX(x);
             if (column.getTranslationY() != y) column.setTranslationY(y);
             int visibility = travel >= 1f ? View.INVISIBLE : View.VISIBLE;
             if (column.getVisibility() != visibility) column.setVisibility(visibility);
