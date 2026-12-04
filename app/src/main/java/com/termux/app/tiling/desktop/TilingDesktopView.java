@@ -3025,11 +3025,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 float w = frame.haloWidth();
                 float h = frame.haloHeight();
                 if (!(w > 0f) || !(h > 0f)) continue;
+                frame.haloRoom(reach, mHaloRoom);
+                if (mHaloRoom.isEmpty()) continue;
                 int save = canvas.save();
                 canvas.translate(frame.getLeft(), frame.getTop());
                 android.graphics.Matrix matrix = frame.getMatrix();
                 if (!matrix.isIdentity()) canvas.concat(matrix);
-                frame.haloRoom(reach, mHaloRoom);
                 canvas.clipRect(mHaloRoom);
                 float corner = frame.haloCornerPx();
                 mHaloPaint.setStyle(Paint.Style.STROKE);
@@ -3494,6 +3495,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mRadiusPx = radius;
             if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), windowTint(this))) invalidate();
+            if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
             if (mGlass != null) mGlass.setCornerRadius(radius);
@@ -3596,6 +3598,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             wearGround();
             if (mTabBar != null) {
                 mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+                mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
             invalidate();
@@ -3667,6 +3670,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float h = shownHeight();
             out.set(-reachPx, -reachPx, w + reachPx, h + reachPx);
             if (!mClipped) return;
+            if (mClip.isEmpty()) {
+                // Nothing of the frame shows (a cover it does not meet): no halo either.
+                out.setEmpty();
+                return;
+            }
             if (mClip.left > 0) out.left = mClip.left;
             if (mClip.top > 0) out.top = mClip.top;
             if (mClip.right < w) out.right = mClip.right;
@@ -3802,6 +3810,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
             boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+            changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
@@ -4660,10 +4669,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Rect b = getBounds();
                 float bar = titleBarPx();
                 boolean atBottom = mBar != null && mBar.atBottom();
+                mPaint.setShader(null);
                 mPaint.setColor(mGroundColor);
                 if (atBottom) canvas.drawRect(b.left, b.top, b.right, b.bottom - bar, mPaint);
                 else canvas.drawRect(b.left, b.top + bar, b.right, b.bottom, mPaint);
+                // Under the bar's fade (TitleBar.seamFade) the ground eases in toward the content, so
+                // the bar meets the body with no see-through band and no step at the seam.
+                float fade = Math.min(TitleBar.SEAM_FADE_DP * mDensity, bar / 2f);
+                if (!(fade > 0f)) return;
+                float edge = atBottom ? b.bottom - bar : b.top + bar;
+                if (mFade == null || mFadePx != fade || mFadeBottom != atBottom || mFadeColour != mGroundColor) {
+                    mFadePx = fade;
+                    mFadeBottom = atBottom;
+                    mFadeColour = mGroundColor;
+                    int clear = mGroundColor & 0x00FFFFFF;
+                    // In the band's own px, 0 at its top: clear at the bar's side, whole at the content's.
+                    mFade = new android.graphics.LinearGradient(0f, 0f, 0f, fade,
+                        atBottom ? mGroundColor : clear, atBottom ? clear : mGroundColor,
+                        android.graphics.Shader.TileMode.CLAMP);
+                }
+                float top = atBottom ? edge : edge - fade;
+                int save = canvas.save();
+                canvas.translate(0f, top);
+                mPaint.setShader(mFade);
+                canvas.drawRect(b.left, 0f, b.right, fade, mPaint);
+                mPaint.setShader(null);
+                canvas.restoreToCount(save);
             }
+
+            // The fade's gradient, in the band's own px: built again only when the band's depth,
+            // the bar's side or the ground changes, never by a move or a resize.
+            @Nullable private android.graphics.Shader mFade;
+            private float mFadePx;
+            private boolean mFadeBottom;
+            private int mFadeColour;
 
             @Override public void setAlpha(int alpha) { }
             @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
@@ -4755,6 +4794,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setBounds(0, 0, w, h);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
+            if (mBar.setGround(mContent.dragGroundColour())) invalidate();
             mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
         }
@@ -4775,10 +4815,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setCornerRadius(floatRadiusPx());
             applyFloatRim();
             invalidateOutline();
+            mContent.restyle();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this));
+            mBar.setGround(mContent.dragGroundColour());
             mBar.prepare();
             invalidate();
-            mContent.restyle();
         }
 
         private void applyFloatRim() {

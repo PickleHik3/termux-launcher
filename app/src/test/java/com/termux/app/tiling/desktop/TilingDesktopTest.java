@@ -709,6 +709,125 @@ public class TilingDesktopTest {
         assertEquals("one halo at a time", 1, haloes);
     }
 
+    /** A solid look: Opacity 100, Blur 0, no glass; {@code cornerDp} and the bar's side as given. */
+    @NonNull private static WindowLook.Source solidLook(int cornerDp, boolean barAtBottom) {
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return cornerDp; }
+            @Override public boolean titleBarAtBottom() { return barAtBottom; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                    int tintPercent, long windowId, boolean floating) { return null; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
+    private static final int WALLPAPER_GREEN = 0xFF00FF00;
+
+    /** {@code view} drawn over a contrasting wallpaper. */
+    @NonNull private static android.graphics.Bitmap overWallpaper(@NonNull View view) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(view.getWidth(), view.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(WALLPAPER_GREEN);
+        view.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    /** The bar's row beside the content and the body's first row read alike, with no wallpaper through. */
+    private static void assertSeamless(@NonNull String what, @NonNull android.graphics.Bitmap bitmap,
+                                       @NonNull TitleBar.Box bar, boolean atBottom) {
+        int x = Math.round(bar.left + bar.width() * 0.75f);
+        int seamRow = atBottom ? Math.round(bar.top) : Math.round(bar.bottom) - 1;
+        int bodyRow = atBottom ? Math.round(bar.top) - 2 : Math.round(bar.bottom) + 1;
+        int seam = bitmap.getPixel(x, seamRow);
+        int body = bitmap.getPixel(x, bodyRow);
+        String at = what + ": seam " + Integer.toHexString(seam) + " body " + Integer.toHexString(body);
+        // Nothing more of the wallpaper through the bar's edge than through the body beside it.
+        assertTrue(at + ": no wallpaper through the bar", android.graphics.Color.green(seam)
+            - android.graphics.Color.red(seam) <= android.graphics.Color.green(body) - android.graphics.Color.red(body) + 0x10);
+        assertTrue(at + ": no step", Math.abs(android.graphics.Color.red(seam) - android.graphics.Color.red(body)) <= 0x20
+            && Math.abs(android.graphics.Color.green(seam) - android.graphics.Color.green(body)) <= 0x20
+            && Math.abs(android.graphics.Color.blue(seam) - android.graphics.Color.blue(body)) <= 0x20);
+    }
+
+    @Test public void titleBarFadeKeepsTheBodyGround() {
+        for (boolean atBottom : new boolean[] {false, true}) {
+            TilingDesktop desktop = start();
+            TilingDesktopView view = (TilingDesktopView) desktop.view();
+            view.setLook(solidLook(14, atBottom));
+            idle();
+            TilingDesktopView.WindowFrame tile = frame(desktop, 1);
+            assertNotNull(tile.mTabBar);
+            assertSeamless("an opaque shell tile, bar at " + (atBottom ? "bottom" : "top"),
+                overWallpaper(tile), tile.mTabBar.barBox(), atBottom);
+
+            desktop.run(TilingInput.Command.DOWN);
+            desktop.run(TilingInput.Command.NEW_TERMINAL);
+            desktop.toggleFrontFloat();
+            desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 400f, 400f));
+            idle();
+            TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+            assertSeamless("a Float, bar at " + (atBottom ? "bottom" : "top"),
+                overWallpaper(floating), floating.mBar.barBox(), atBottom);
+        }
+    }
+
+    @Test public void fullyClippedTileDrawsNoHalo() throws Exception {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(solidLook(0, false));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.haloNow() > 0f) focused = f;
+        }
+        assertNotNull("the focused tile wears the halo at Opacity 100", focused);
+        TilingDesktopView.Page page = pageOf(focused);
+        assertNotNull(page);
+        // The rest handles lie in the gap too: out of the count.
+        page.setHandlesShown(false);
+        assertTrue("a halo shows round the whole tile", haloPixels(page, focused) > 0);
+
+        java.lang.reflect.Constructor<com.termux.app.tiling.KeyboardRoom.Shown> make =
+            com.termux.app.tiling.KeyboardRoom.Shown.class.getDeclaredConstructor(long.class, float.class,
+                float.class, float.class, float.class, float.class, float.class, float.class, float.class,
+                float.class, float.class);
+        make.setAccessible(true);
+        focused.setCover(make.newInstance(focused.mWindowId, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f));
+        assertEquals("a cover that shows nothing of it leaves no halo", 0, haloPixels(page, focused));
+
+        focused.setCover(null);
+        assertTrue("and it comes back with the tile", haloPixels(page, focused) > 0);
+    }
+
+    /** Lit pixels in the band just outside {@code frame}'s laid-out box, as the strip draws them. */
+    private static int haloPixels(@NonNull TilingDesktopView.Page page, @NonNull TilingDesktopView.WindowFrame frame) {
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+            page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        int reach = (int) Math.ceil(FocusHalo.reachPx(frame.getResources().getDisplayMetrics().density));
+        int l = frame.getLeft();
+        int t = frame.getTop();
+        int r = frame.getRight();
+        int b = frame.getBottom();
+        int lit = 0;
+        for (int y = Math.max(0, t - reach); y < Math.min(bitmap.getHeight(), b + reach); y++) {
+            for (int x = Math.max(0, l - reach); x < Math.min(bitmap.getWidth(), r + reach); x++) {
+                boolean inside = x >= l && x < r && y >= t && y < b;
+                if (!inside && android.graphics.Color.alpha(bitmap.getPixel(x, y)) != 0) lit++;
+            }
+        }
+        return lit;
+    }
+
     /** A glass that lands lit, or is swapped to a plain one, changes the frame's cue with no re-dress. */
     @Test public void theRimFollowsTheGlassWhenItsPictureIsSwapped() {
         TilingDesktop desktop = start();

@@ -206,6 +206,9 @@ final class TilingTabStrip {
     // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
     @NonNull private TitleBar.Box mSeamBox = new TitleBar.Box(0f, 0f, 0f, 0f);
     private int mSeamColour;
+    private int mSeamGround;
+    /** The body's ground beside the bar ({@link #setGround}), 0 for none. */
+    private int mGround;
     @Nullable private Shader mSeamFade;
     @NonNull private final Paint mSeamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -463,12 +466,26 @@ final class TilingTabStrip {
             mSeamFade = null;
             return;
         }
-        int clear = mBarColour & 0x00FFFFFF;
-        // Whole tint at the bar's side of the band, clear at the content's.
+        mSeamGround = mGround;
+        // Whole tint at the bar's side of the band; at the content's, the body's own ground (a
+        // shell's tint lies on its terminal, not under the bar), or clear where the glass carries it.
+        int end = (mGround >>> 24) > 0 ? mGround : mBarColour & 0x00FFFFFF;
         float from = mAtBottom ? fade.bottom : fade.top;
         float to = mAtBottom ? fade.top : fade.bottom;
-        mSeamFade = new LinearGradient(0f, from, 0f, to, mBarColour, clear, Shader.TileMode.CLAMP);
+        mSeamFade = new LinearGradient(0f, from, 0f, to, mBarColour, end, Shader.TileMode.CLAMP);
         mSeamPaint.setShader(mSeamFade);
+    }
+
+    /**
+     * The ground the window's body lays over its glass beside the bar ({@code colour}, 0 for none):
+     * a shell's tint, which its terminal wears below the bar. The bar's fade ends on it, so only the
+     * bar's own step of tint eases out and nothing shows through at the seam. True when it changed.
+     */
+    boolean setGround(int colour) {
+        if (colour == mGround) return false;
+        mGround = colour;
+        mLaidWidth = -1;
+        return true;
     }
 
     /** The band the bar's tint eases out across, for tests. */
@@ -575,7 +592,7 @@ final class TilingTabStrip {
         // Beside the content it eases out (TitleBar.seamFade), so bar and body meet as one slab.
         TitleBar.Box fade = mSeamBox;
         mFill.setColor(mBarColour);
-        if (mSeamFade == null || mSeamColour != mBarColour) {
+        if (mSeamFade == null || mSeamColour != mBarColour || mSeamGround != mGround) {
             canvas.drawRect(bar.left, bar.top, bar.right, bar.bottom, mFill);
         } else {
             if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right, bar.bottom, mFill);
