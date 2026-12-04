@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -71,6 +72,12 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     private boolean searchFocused;
     private boolean catalogEmpty;
     private boolean loading;
+    /** The Add sheet drives the notice and the list itself; the widget catalogue's own rules stand down. */
+    private boolean addMode;
+    @Nullable private java.util.function.Consumer<String> queryListener;
+    /** While a widget is carried out of the sheet, every touch of the gesture goes here. */
+    @Nullable private View carryForward;
+    private final LinearLayout sectionBar;
     private float downX, downY;
     private boolean scrimCandidate;
     @Nullable private java.lang.ref.WeakReference<View> previousFocus;
@@ -83,8 +90,17 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
      * glass the host only has later (Terl starting after the pane) is worn; null keeps the solid fill.
      */
     public void setSheetGlass(@Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
+        if (glass == sheetGlass) return;
+        // The glass worn while open is let go by the glass that dressed it, not the new one: a
+        // null swapped in first would leave the old registration held until the view detaches.
+        if (open) undressSheet();
         sheetGlass = glass;
         // Worn only while open (a closed sheet holds no Live slot): the next open() dresses it.
+        if (open) dressSheet();
+    }
+
+    /** The Look changed while the sheet is open: it asks for its glass again at the new numbers. */
+    public void redress() {
         if (open) dressSheet();
     }
 
@@ -133,6 +149,12 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         searchParams.setMargins(pad, dp(4), pad, dp(4));
         sheet.addView(searchLayout, searchParams);
+        sectionBar = new LinearLayout(context);
+        sectionBar.setOrientation(LinearLayout.HORIZONTAL);
+        sectionBar.setPadding(pad, 0, pad, dp(4));
+        sectionBar.setVisibility(GONE);
+        sheet.addView(sectionBar, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         notice = new TextView(context); notice.setTag("notice");
         notice.setPadding(pad, dp(4), pad, dp(8));
         M3.textAppearance(notice, com.google.android.material.R.attr.textAppearanceBodyMedium);
@@ -204,6 +226,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
             @Override public void afterTextChanged(Editable value) {
                 adapter.setQuery(value.toString());
+                if (queryListener != null) queryListener.accept(value.toString());
                 updateNotice();
             }
         });
@@ -242,6 +265,47 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         if (getPaddingBottom() == wanted) return;
         setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), wanted);
     }
+    /**
+     * The Add sheet's use of this shell: a row of section chips under the search, its own title,
+     * and the notice and the list left to it. Off again, the sheet is the widget catalogue's.
+     */
+    public void setAddMode(boolean value) {
+        addMode = value;
+        sectionBar.setVisibility(value ? VISIBLE : GONE);
+        if (!value) sectionBar.removeAllViews();
+    }
+
+    @NonNull public ViewGroup sectionBar() { return sectionBar; }
+
+    public void setTitleText(@NonNull CharSequence text) {
+        if (!title.getText().toString().contentEquals(text)) title.setText(text);
+    }
+
+    /** Told each time the search text changes (the Add sheet filters its own entries). */
+    public void setQueryListener(@Nullable java.util.function.Consumer<String> listener) {
+        queryListener = listener;
+    }
+
+    /** Told when the sheet has closed, however it closed. */
+    public void setOnCloseListener(@Nullable Runnable listener) { onClose = listener; }
+    @Nullable private Runnable onClose;
+
+    public void hideNotice() { notice.removeCallbacks(expireHint); notice.setVisibility(GONE); }
+
+    /**
+     * A widget has been lifted out of the sheet into {@code pane}: this sheet keeps the finger's
+     * stream and hands it on, since the pane is not its parent. It hides at once and closes when
+     * the finger lets go.
+     */
+    public void forwardCarryTo(@NonNull View pane) {
+        carryForward = pane;
+        sheet.setAlpha(0f);
+        scrim.setAlpha(0f);
+        MotionEvent cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+        super.dispatchTouchEvent(cancel);
+        cancel.recycle();
+    }
+
     @NonNull public WidgetPickerAdapter adapter() { return adapter; }
     @NonNull public RecyclerView list() { return list; }
     @NonNull public EditText searchField() { return search; }
@@ -265,7 +329,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     private void updateNotice() {
         notice.removeCallbacks(expireHint);
-        if (loading) return;
+        if (addMode || loading) return;
         if (catalogEmpty) { title.setText(R.string.widget_picker_title); showNotice(getContext().getString(R.string.widget_picker_empty)); return; }
         if (adapter.searchFoundNothing()) {
             title.setText(R.string.widget_picker_title);
@@ -341,6 +405,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         slide.slideOut(this::finishClosing);
     }
     public void closeImmediate() {
+        carryForward = null; sheet.setAlpha(1f);
         boolean hadFocus = open && findFocus() != null;
         open = false;
         clearSearch();
@@ -350,6 +415,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         behavior.setState(BottomSheetBehavior.STATE_HIDDEN);
         scrim.setAlpha(0f); setVisibility(GONE);
         undressSheet();
+        if (onClose != null) onClose.run();
     }
 
     /** The sheet has settled hidden, whether by {@link #close()} or by being dragged down. */
@@ -364,6 +430,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         scrim.setAlpha(0f); setVisibility(GONE);
         slide.reset();
         undressSheet();
+        if (onClose != null) onClose.run();
     }
 
     private void undressSheet() {
@@ -374,6 +441,18 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     /** A touch that lands on the card while it slides stops the slide, so a drag starts from rest. */
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        View forward = carryForward;
+        if (forward != null) {
+            int action = event.getActionMasked();
+            boolean done = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+            forward.dispatchTouchEvent(event);
+            if (done) {
+                carryForward = null;
+                sheet.setAlpha(1f);
+                closeImmediate();
+            }
+            return true;
+        }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN && slide.isRunning()) {
             sheet.getHitRect(cardBounds);
             cardBounds.offset(0, Math.round(sheet.getTranslationY()));

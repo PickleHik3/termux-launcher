@@ -781,6 +781,7 @@ public final class EditModeController {
     public boolean onBack() {
         if (!isOpen()) return false;
         if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
+        if (mAddSheet != null && mAddSheet.back()) return true;
         if (closeCard()) return true;
         leave();
         return true;
@@ -790,6 +791,7 @@ public final class EditModeController {
     public void leave() {
         if (!isOpen()) return;
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
+        if (mAddSheet != null) mAddSheet.close();
         dismissCopyMenu();
         hideList();
         selectThing(null, false, false);
@@ -2233,6 +2235,15 @@ public final class EditModeController {
      */
     public interface AddSheet {
         void open(@Nullable Thing selected, @Nullable String replacing);
+
+        /** Back with the sheet up closes it and takes the press; false when it is not open. */
+        default boolean back() {
+            return false;
+        }
+
+        /** Edit mode is leaving: the sheet goes at once, whatever it held. */
+        default void close() {
+        }
     }
 
     /** Every surface's things; edit mode's own (the Global look, the Keyboard…) are always in it. */
@@ -2291,6 +2302,18 @@ public final class EditModeController {
     public void registerCard(@NonNull String idOrKind, @Nullable ThingCard card) {
         if (card == null) mThingCards.remove(idOrKind);
         else mThingCards.put(idOrKind, card);
+    }
+
+    /** Every provider registered now, in registration order: the Add sheet looks for the ones that take picks. */
+    @NonNull
+    public List<ThingProvider> providers() {
+        return mThings.providers();
+    }
+
+    /** The provider that owns the thing {@code id}, or null. */
+    @Nullable
+    public ThingProvider providerOf(@Nullable String id) {
+        return mThings.providerOf(id);
     }
 
     /** The one Add sheet; null goes back to the host's Add. */

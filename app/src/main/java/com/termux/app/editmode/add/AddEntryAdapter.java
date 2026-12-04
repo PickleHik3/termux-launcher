@@ -1,0 +1,110 @@
+package com.termux.app.editmode.add;
+
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.termux.app.material.M3;
+import com.termux.app.things.AddItem;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The Add sheet's rows for everything that is not a widget: one line each, an icon where the
+ * source has one. A tap picks; there is nothing to hold for here (the Dock's and the pages'
+ * placements apply at once).
+ */
+final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder> {
+
+    interface Listener {
+        void onPick(@NonNull AddItem item);
+    }
+
+    interface Icons {
+        @Nullable Drawable iconOf(@NonNull AddItem item);
+    }
+
+    private final Listener listener;
+    private final Icons icons;
+    private final List<AddItem> rows = new ArrayList<>();
+
+    AddEntryAdapter(@NonNull Listener listener, @NonNull Icons icons) {
+        this.listener = listener;
+        this.icons = icons;
+    }
+
+    void submit(@NonNull List<AddItem> items) {
+        rows.clear();
+        rows.addAll(items);
+        notifyDataSetChanged();
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        Context context = parent.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Math.round(16 * density);
+        row.setPadding(pad, 0, pad, 0);
+        row.setMinimumHeight(Math.round(48 * density));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(false);
+        ImageView icon = new ImageView(context);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int size = Math.round(32 * density);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(size, size);
+        iconParams.setMarginEnd(Math.round(12 * density));
+        row.addView(icon, iconParams);
+        TextView label = new TextView(context);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setTextColor(M3.onSurface(context));
+        M3.textAppearance(label, com.google.android.material.R.attr.textAppearanceBodyLarge);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        return new Holder(row, icon, label);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position) {
+        AddItem item = rows.get(position);
+        holder.label.setText(item.label);
+        Drawable drawable = icons.iconOf(item);
+        holder.icon.setImageDrawable(drawable);
+        holder.icon.setVisibility(drawable == null ? View.GONE : View.VISIBLE);
+        holder.itemView.setContentDescription(item.label);
+        holder.itemView.setOnClickListener(view -> listener.onPick(item));
+    }
+
+    @Override
+    public int getItemCount() {
+        return rows.size();
+    }
+
+    static final class Holder extends RecyclerView.ViewHolder {
+        final ImageView icon;
+        final TextView label;
+
+        Holder(@NonNull View itemView, @NonNull ImageView icon, @NonNull TextView label) {
+            super(itemView);
+            this.icon = icon;
+            this.label = label;
+        }
+    }
+}

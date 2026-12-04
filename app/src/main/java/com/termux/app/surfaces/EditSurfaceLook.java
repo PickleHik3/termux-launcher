@@ -259,6 +259,17 @@ public final class EditSurfaceLook {
         return PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED).fill;
     }
 
+    /** The Physical surface's rim, Raised: the line a size chip is outlined with. */
+    @ColorInt
+    public static int raisedRim(@NonNull Context context) {
+        return PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED).rim;
+    }
+
+    /** The rim's width in px: one {@code PhysicalSurface.RIM_DP}, at least a pixel. */
+    public static float raisedRimPx(@NonNull Context context) {
+        return Math.max(1f, PhysicalSurface.RIM_DP * context.getResources().getDisplayMetrics().density);
+    }
+
     /** A raised pill at {@code radiusPx}: the accent while {@code lit}, else the Physical surface. */
     @NonNull
     public static Drawable raisedPill(@NonNull Context context, boolean lit, float radiusPx) {
