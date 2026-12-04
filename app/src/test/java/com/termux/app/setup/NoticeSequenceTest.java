@@ -73,4 +73,18 @@ public class NoticeSequenceTest {
         assertFalse(sequence.extraKeysBlockedByDockEditor(false));
         assertFalse(sequence.onDockEditorClosed());
     }
+
+    @Test
+    public void dockWaitRetriesOnEditModeExit() {
+        NoticeSequence sequence = new NoticeSequence();
+        // The Dock is edited in edit mode: a notice that waited for it is asked again when edit mode is left.
+        assertTrue(sequence.extraKeysBlockedByDockEditor(true));
+        assertTrue(sequence.onEditModeLeft());
+        assertFalse(sequence.onEditModeLeft());
+        // Leaving with nothing held asks nothing; a reset card's hold is let go the same way.
+        sequence.resetCardOpened();
+        assertTrue(sequence.extraKeysBlocked(true));
+        assertTrue(sequence.onEditModeLeft());
+        assertFalse(sequence.extraKeysBlocked(false));
+    }
 }

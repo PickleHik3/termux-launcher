@@ -63,6 +63,16 @@ public final class NoticeSequence {
         return was;
     }
 
+    /**
+     * Edit mode was left: the Dock is edited there now, so a wait for the Dock editor ends with it,
+     * as a wait for the editor the reset card opened does. Whether the notice should be asked again.
+     */
+    public boolean onEditModeLeft() {
+        boolean dock = onDockEditorClosed();
+        boolean editor = onEditorClosed();
+        return dock || editor;
+    }
+
     /** The editor closed: whether the notice should be asked again now. */
     public boolean onEditorClosed() {
         boolean was = mHeldForEditor;
