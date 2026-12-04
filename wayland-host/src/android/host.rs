@@ -103,7 +103,7 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{announces, opening_count,waits_for_parent, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
+use crate::window_class::{announces, live_count, opening_after, waits_for_parent, Lifecycle, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -125,10 +125,11 @@ const MAX_NAME_CHARS: usize = 256;
 
 /// Window ids are unique for the life of the process, across stop and start, so a late call
 /// for a gone window can never reach a new one.
-/// Toplevels that exist and are not announced yet, for `WaylandHost.nativePendingWindows`. Written
-/// only by `State::publish_opening` on the compositor thread.
-pub static OPENING: AtomicUsize = AtomicUsize::new(0);
 static NEXT_ID: AtomicI64 = AtomicI64::new(1);
+/// Toplevels that are on the launcher's screen or on their way to it (announced, or opening),
+/// for `WaylandHost.nativeLiveWindows`. One number, so a window being announced never reads as
+/// neither. Written only by `State::publish_live` on the compositor thread.
+pub static LIVE: AtomicUsize = AtomicUsize::new(0);
 /// One line for the first refused dmabuf import; a client can retry in a loop.
 static DMABUF_REJECT_LOGGED: AtomicBool = AtomicBool::new(false);
 /// The per-toplevel copy-time log line (debug interface).
@@ -464,8 +465,8 @@ pub struct Toplevel {
     pub id: i64,
     pub shell: Shell,
     announced: bool,
-    /// Added and not yet announced or withdrawn: a client about to draw its first frame. Counted
-    /// in `OPENING`; an unmapped toplevel is not opening.
+    /// On its way to the launcher's screen (`window_class::opening_after`): created or given a
+    /// first configure, and not yet announced or withdrawn. Counted in `LIVE`.
     opening: bool,
     /// The launcher was told this window holds an idle inhibitor (`State::refresh_inhibit`).
     pub inhibiting: bool,
@@ -1038,7 +1039,7 @@ impl State {
             t.paced.take_all(&mut releases, &mut frames);
             releases.extend(t.parts.drain(..).map(|p| p.buffer));
         }
-        self.publish_opening();
+        self.publish_live();
         releases.append(&mut self.loose_releases);
         for b in releases {
             if b.is_alive() {
@@ -2394,13 +2395,13 @@ impl State {
         let t = &mut self.toplevels[i];
         t.id = id;
         t.announced = true;
-        t.opening = false;
+        t.opening = opening_after(Lifecycle::Announced);
         t.reported_size = (0, 0);
         if let Some(surface) = t.shell.wl_surface() {
             self.output.enter(&surface);
         }
         self.apply_scale(i);
-        self.publish_opening();
+        self.publish_live();
         self.events.window_created(id, &title, &app_id, pid, flags, parent);
         if layer {
             self.report_layer(i);
@@ -2468,6 +2469,11 @@ impl State {
     /// their own size. A window sized from the page takes the page's scale with it. The class is
     /// decided again at the first buffer, when the window is announced (`announces`).
     fn send_first_configure(&mut self, i: usize) {
+        // Also a withdrawn toplevel that starts to map again: it is opening once more.
+        if !self.toplevels[i].announced {
+            self.toplevels[i].opening = opening_after(Lifecycle::FirstConfigure);
+            self.publish_live();
+        }
         if matches!(self.toplevels[i].shell, Shell::Layer(..)) {
             self.send_layer_configure(i);
             return;
@@ -2569,10 +2575,11 @@ impl State {
         found.map(|t| t.id).unwrap_or(0)
     }
 
-    /// Publishes how many toplevels are opening. Called wherever the set or an `opening` flag
-    /// changes (never per frame), so the launcher's idle stop can wait for a first frame.
-    fn publish_opening(&self) {
-        OPENING.store(opening_count(self.toplevels.iter().map(|t| t.opening)), Ordering::Relaxed);
+    /// Publishes how many toplevels are announced or opening. Called wherever the set or one of
+    /// the two flags changes (never per frame), so an idle stop can tell that a client is using
+    /// the host or about to.
+    fn publish_live(&self) {
+        LIVE.store(live_count(self.toplevels.iter().map(|t| (t.announced, t.opening))), Ordering::Relaxed);
     }
 
     pub fn add_toplevel(&mut self, shell: Shell) {
@@ -2580,7 +2587,7 @@ impl State {
             id: 0,
             shell,
             announced: false,
-            opening: true,
+            opening: opening_after(Lifecycle::Created),
             parent_wait: None,
             inhibiting: false,
             urgent: false,
@@ -2621,7 +2628,7 @@ impl State {
             posts: 0,
             last_log: Instant::now(),
         });
-        self.publish_opening();
+        self.publish_live();
     }
 
     /// Takes the toplevel off the launcher's screen: its id ends, its window and view go. The
@@ -2633,7 +2640,7 @@ impl State {
         let id = t.id;
         let was_announced = t.announced;
         t.announced = false;
-        t.opening = false;
+        t.opening = opening_after(Lifecycle::Withdrawn);
         t.parent_wait = None;
         t.inhibiting = false;
         t.urgent = false;
@@ -2647,7 +2654,7 @@ impl State {
             self.release_all_keys();
             self.focused = None;
         }
-        self.publish_opening();
+        self.publish_live();
         if was_announced {
             self.events.window_destroyed(id);
         }
@@ -2658,7 +2665,7 @@ impl State {
         let mut t = self.toplevels.remove(i);
         t.paced.take_all(&mut self.loose_releases, &mut self.loose_frames);
         self.loose_releases.extend(t.parts.drain(..).map(|p| p.buffer));
-        self.publish_opening();
+        self.publish_live();
         self.schedule();
     }
 

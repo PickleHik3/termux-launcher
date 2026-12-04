@@ -560,7 +560,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
-        public void onPendingWindows(int count) {}
+        public void onIdleStopRefused() {}
 
         @Override
         public void onWindowOpaque(long id, boolean opaque) {

@@ -102,11 +102,32 @@ pub fn waits_for_parent(parent_pending: bool, waited: Duration) -> bool {
     parent_pending && waited < PARENT_WAIT
 }
 
-/// How many toplevels exist and are not yet announced to the launcher (`opening` per toplevel).
-/// The launcher reads it so it does not stop the host under a client that has connected but not
-/// drawn its first frame.
-pub fn opening_count(opening: impl Iterator<Item = bool>) -> usize {
-    opening.filter(|o| *o).count()
+/// The steps of a toplevel's way to the launcher's screen and off it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lifecycle {
+    /// The client created it.
+    Created,
+    /// It got a first configure: at its start, and again when it maps after an unmap.
+    FirstConfigure,
+    /// The launcher was told about it.
+    Announced,
+    /// It was unmapped, or it went.
+    Withdrawn,
+}
+
+/// Whether a toplevel is opening after `step`: its client is about to draw a first frame, and
+/// the launcher does not know the window yet. An unmapped toplevel is not opening until its
+/// client starts to map it again.
+pub fn opening_after(step: Lifecycle) -> bool {
+    matches!(step, Lifecycle::Created | Lifecycle::FirstConfigure)
+}
+
+/// How many toplevels are in use: announced to the launcher, or opening (`(announced, opening)`
+/// per toplevel). An idle stop reads it so the host is not stopped under a client that has a
+/// window open or has connected and not drawn its first frame. Both are in one number so that a
+/// window being announced is never counted as neither.
+pub fn live_count(toplevels: impl Iterator<Item = (bool, bool)>) -> usize {
+    toplevels.filter(|(announced, opening)| *announced || *opening).count()
 }
 
 #[cfg(test)]
@@ -276,9 +297,28 @@ mod tests {
     }
 
     #[test]
-    fn opening_counts_only_unannounced_toplevels() {
-        assert_eq!(opening_count([].into_iter()), 0);
-        assert_eq!(opening_count([true, false, true].into_iter()), 2);
-        assert_eq!(opening_count([false, false].into_iter()), 0);
+    fn live_counts_announced_and_opening_toplevels() {
+        assert_eq!(live_count([].into_iter()), 0);
+        assert_eq!(live_count([(false, true), (true, false), (false, false)].into_iter()), 2);
+        assert_eq!(live_count([(false, false), (false, false)].into_iter()), 0);
+    }
+
+    /// The host flips both flags of a toplevel before it publishes, so the count holds across
+    /// the first frame: an idle check that runs as a window is announced never reads 0.
+    #[test]
+    fn first_frame_keeps_the_toplevel_live() {
+        let opening = (false, opening_after(Lifecycle::Created));
+        let announced = (true, opening_after(Lifecycle::Announced));
+        assert_eq!(live_count([opening].into_iter()), 1);
+        assert_eq!(live_count([announced].into_iter()), 1);
+    }
+
+    #[test]
+    fn remapping_xdg_toplevel_counts_as_opening() {
+        let live = |announced: bool, step: Lifecycle| live_count([(announced, opening_after(step))].into_iter());
+        assert_eq!(live(false, Lifecycle::Withdrawn), 0);
+        assert_eq!(live(false, Lifecycle::FirstConfigure), 1);
+        assert_eq!(live(true, Lifecycle::Announced), 1);
+        assert_eq!(live(false, Lifecycle::Withdrawn), 0);
     }
 }

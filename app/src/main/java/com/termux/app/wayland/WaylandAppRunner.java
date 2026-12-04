@@ -347,8 +347,8 @@ public final class WaylandAppRunner {
         public void onWindowOpaque(long id, boolean opaque) {}
 
         @Override
-        public void onPendingWindows(int count) {
-            main.post(() -> pendingWindowsAnswered(count));
+        public void onIdleStopRefused() {
+            main.post(WaylandAppRunner.this::idleStopRefused);
         }
 
         @Override
@@ -902,7 +902,7 @@ public final class WaylandAppRunner {
     }
 
     private void armIdleStop() {
-        idleAsked = false;
+        idleRefusals = 0;
         armIdleTimer();
     }
 
@@ -912,53 +912,60 @@ public final class WaylandAppRunner {
     }
 
     /**
-     * Whether the idle timer stops the host: it is running, no window is open, none of the
-     * launcher's own launches waits, and no client holds a window the host has not announced yet
-     * (a program started by hand that has not drawn its first frame).
+     * How many times in a row the host may refuse an idle stop before it is stopped anyway: a
+     * program that created a window and never draws it holds the host for this many more
+     * periods of IDLE_STOP_MS, not for good, and the timer ends there.
      */
-    @VisibleForTesting
-    static boolean idleStops(boolean running, int windows, boolean pendingLaunches, int pendingWindows) {
-        return running && windows <= 0 && !pendingLaunches && pendingWindows <= 0;
-    }
+    @VisibleForTesting static final int IDLE_REFUSALS_MAX = 4;
 
-    /** The idle timer asked the host how many windows are opening and no answer came yet. */
-    private boolean idleAsked;
+    /** What the idle timer does when it fires. */
+    @VisibleForTesting
+    enum IdleAction {
+        /** A window is open or one of the launcher's own launches waits: nothing. */
+        NONE,
+        /** Ask the host to stop unless a client has a window open or opening. */
+        ASK,
+        /** Stop the host: it refused IDLE_REFUSALS_MAX times with no window to show for it. */
+        STOP
+    }
 
     /**
-     * The host is asked (its calls are oneway) before it is stopped. An answer above 0 gives it
-     * another IDLE_STOP_MS; with no answer by the next firing the host is stopped as before.
+     * {@code windows} is the launcher's count of announced windows, {@code refusals} how often
+     * the host refused in a row since that count last reached 0. The host has the last word on
+     * ASK: it knows of a window before the launcher does.
      */
+    @VisibleForTesting
+    static IdleAction idleAction(boolean running, int windows, boolean pendingLaunches, int refusals) {
+        if (!running || windows > 0 || pendingLaunches) return IdleAction.NONE;
+        return refusals >= IDLE_REFUSALS_MAX ? IdleAction.STOP : IdleAction.ASK;
+    }
+
+    /** Refusals in a row; see {@link #idleAction}. */
+    private int idleRefusals;
+
     private void stopIfIdle() {
-        if (!running || windows > 0 || !pending.isEmpty()) return;
-        if (idleAsked || service == null) {
-            idleAsked = false;
-            stopIdleHost();
-            return;
+        if (service == null) return;
+        switch (idleAction(running, windows, !pending.isEmpty(), idleRefusals)) {
+            case NONE:
+                return;
+            case STOP:
+                Log.i(LOG_TAG, "a Linux window never opened; stopping the host");
+                stopService();
+                return;
+            case ASK:
+                Log.i(LOG_TAG, "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host if no window is opening");
+                try {
+                    service.stopIfIdle();
+                } catch (RemoteException ignored) {
+                }
         }
-        try {
-            service.requestPendingWindows();
-        } catch (RemoteException e) {
-            stopIdleHost();
-            return;
-        }
-        idleAsked = true;
-        armIdleTimer();
     }
 
-    private void pendingWindowsAnswered(int count) {
-        if (!idleAsked) return;
-        idleAsked = false;
-        if (idleStops(running, windows, !pending.isEmpty(), count)) {
-            stopIdleHost();
-            return;
-        }
-        if (count > 0) Log.i(LOG_TAG, "a Linux window is still opening; not stopping the host");
-        armIdleStop();
-    }
-
-    private void stopIdleHost() {
-        Log.i(LOG_TAG, "no Linux window for " + IDLE_STOP_MS + " ms; stopping the host");
-        stopService();
+    /** The host kept running: a window is opening, or one was announced on the way here. */
+    private void idleStopRefused() {
+        idleRefusals++;
+        Log.i(LOG_TAG, "a Linux window is still opening; not stopping the host (" + idleRefusals + ")");
+        if (windows == 0 && pending.isEmpty()) armIdleTimer();
     }
 
     private void stopService() {

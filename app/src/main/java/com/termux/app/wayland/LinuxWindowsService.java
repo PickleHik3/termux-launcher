@@ -146,9 +146,14 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         }
 
         @Override
-        public void requestPendingWindows() {
-            int count = mLoaded && mRunning ? WaylandHost.nativePendingWindows() : 0;
-            mMain.post(() -> broadcast(cb -> cb.onPendingWindows(count)));
+        public void stopIfIdle() {
+            mMain.post(() -> {
+                if (mLoaded && mRunning && WaylandHost.nativeLiveWindows() > 0) {
+                    broadcast(ILinuxWindowsCallback::onIdleStopRefused);
+                } else {
+                    doStop();
+                }
+            });
         }
 
         @Override

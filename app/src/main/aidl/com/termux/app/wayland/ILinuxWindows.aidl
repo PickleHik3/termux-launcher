@@ -199,10 +199,10 @@ oneway interface ILinuxWindows {
     void setSurfaceTagged(long id, in Surface surface, int token);
 
     /**
-     * Asks how many windows a client has created that the host has not announced yet (since
-     * VERSION 15): a program that connected and has not drawn its first frame. Answered with
-     * onPendingWindows (0 when the host is not running). The launcher's idle stop waits while it
-     * is above 0.
+     * Stops the host like stop, unless a client has a window open or one it has not drawn yet (a
+     * program that connected and has not shown its first frame); since VERSION 15. The host
+     * decides at the moment the call arrives, so a window that appears while the launcher's
+     * count is still 0 is safe. Refused: onIdleStopRefused, and nothing changes.
      */
-    void requestPendingWindows();
+    void stopIfIdle();
 }

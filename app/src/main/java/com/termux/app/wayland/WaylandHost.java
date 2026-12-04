@@ -104,8 +104,11 @@ public final class WaylandHost {
     public static native void nativeSetPixelClient(int pid, boolean on);
     public static native void nativeSetVisible(long id, boolean visible);
     public static native void nativeSetFocus(long id);
-    /** Windows a client created that are not announced yet through {@link Listener#onWindowCreated}; 0 when no host runs. */
-    public static native int nativePendingWindows();
+    /**
+     * Windows that are announced ({@link Listener#onWindowCreated}) or that a client created and
+     * has not drawn yet; 0 when no host runs.
+     */
+    public static native int nativeLiveWindows();
     public static native void nativeSetFullscreen(long id, boolean fullscreen);
     public static native void nativeTouch(long id, int action, int actionIndex, long eventTimeMs, int count,
                                           int[] pointerIds, float[] xs, float[] ys);
