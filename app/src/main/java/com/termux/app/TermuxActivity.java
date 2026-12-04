@@ -36717,20 +36717,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) {
             for (com.termux.app.terminal.TerminalPaneController.Window window : chipFloats()) {
                 for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    if (shell.getPid() > 0 && !pids.contains(shell.getPid()))
-                        pids.add(shell.getPid());
+                    com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
+                }
+            }
+        }
+        // Terl's shells are hosted floats: alive too, so their marks and phases are kept, and the
+        // resolver reads their foreground, or a silent command is never seen working (no tick).
+        if (mPaneController != null) {
+            for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+                for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                    com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
                 }
             }
         }
         java.util.HashSet<Integer> live = new java.util.HashSet<>(pids);
-        // Terl's shells are hosted floats: alive too, so their marks and phases are kept.
-        if (mPaneController != null) {
-            for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
-                for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    if (shell.getPid() > 0) live.add(shell.getPid());
-                }
-            }
-        }
         mShellPhases.retain(live);
         mAgentStatuses.retain(live);
         if (mPaneController != null) mPaneController.retainPaneAttention(live);
