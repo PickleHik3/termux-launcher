@@ -3,8 +3,10 @@ package com.termux.app.tiling.desktop;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -146,10 +148,6 @@ final class TilingTabStrip {
     static final float MARKER_DP = 2f;
     /** The shown tab's accent tint over the bar. */
     static final int SELECTED_ALPHA = 0x66;
-    /** The hairline's alpha of the ink at a full ground; it thins with the ground. */
-    static final int EDGE_ALPHA = 0x40;
-    /** The ground the hairline's alpha is measured against. */
-    static final int EDGE_GROUND_ALPHA = 0xD9;
     /** How much more tint the bar wears than its window's ground, an alpha step (0..255). */
     static final int BAR_TINT_STEP = 0x40;
     /** Another tab's label, as an alpha of the ink. */
@@ -157,11 +155,6 @@ final class TilingTabStrip {
     /** The resting pill's glass: an alpha of the accent on the focused window, of the ink on the others. */
     static final int PILL_GLASS_ALPHA = 0x4D;
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
-
-    /** The hairline's alpha over a ground of {@code groundAlpha}: 0x40 at 0xD9 and over, thinner below. */
-    static int edgeAlpha(int groundAlpha) {
-        return Math.min(EDGE_ALPHA, Math.round(groundAlpha * (EDGE_ALPHA / (float) EDGE_GROUND_ALPHA)));
-    }
 
     /** The bar's alpha for a window glass of {@code windowsOpacityPercent}: a step more than the window's own. */
     static int barAlpha(int windowsOpacityPercent) {
@@ -210,6 +203,14 @@ final class TilingTabStrip {
     // The look: the window's corner, px, and the bar's tint with its alpha.
     private float mCornerPx;
     private int mBarColour = ColorUtils.setAlphaComponent(0xFF202124, barAlpha(100));
+    // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
+    @NonNull private TitleBar.Box mSeamBox = new TitleBar.Box(0f, 0f, 0f, 0f);
+    private int mSeamColour;
+    private int mSeamGround;
+    /** The body's ground beside the bar ({@link #setGround}), 0 for none. */
+    private int mGround;
+    @Nullable private Shader mSeamFade;
+    @NonNull private final Paint mSeamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // Laid out for one size; again when it, the look, the tabs or the shown one change.
     private int mLaidWidth = -1;
@@ -453,11 +454,53 @@ final class TilingTabStrip {
 
     private int mLayoutCount;
 
+    /**
+     * The tint's ease into the body: a gradient over {@link TitleBar#seamFade} from the bar's colour
+     * to the same colour clear, built here at a layout (a size, side or look change), never in a draw.
+     */
+    private void layOutSeam() {
+        TitleBar.Box fade = TitleBar.seamFade(mBar, mAtBottom, mDensity);
+        mSeamBox = fade;
+        mSeamColour = mBarColour;
+        if (!(fade.height() > 0f)) {
+            mSeamFade = null;
+            return;
+        }
+        mSeamGround = mGround;
+        // Whole tint at the bar's side of the band; at the content's, the body's own ground (a
+        // shell's tint lies on its terminal, not under the bar), or clear where the glass carries it.
+        int end = (mGround >>> 24) > 0 ? mGround : mBarColour & 0x00FFFFFF;
+        float from = mAtBottom ? fade.bottom : fade.top;
+        float to = mAtBottom ? fade.top : fade.bottom;
+        mSeamFade = new LinearGradient(0f, from, 0f, to, mBarColour, end, Shader.TileMode.CLAMP);
+        mSeamPaint.setShader(mSeamFade);
+    }
+
+    /**
+     * The ground the window's body lays over its glass beside the bar ({@code colour}, 0 for none):
+     * a shell's tint, which its terminal wears below the bar. The bar's fade ends on it, so only the
+     * bar's own step of tint eases out and nothing shows through at the seam. True when it changed.
+     */
+    boolean setGround(int colour) {
+        if (colour == mGround) return false;
+        mGround = colour;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /** The band the bar's tint eases out across, for tests. */
+    @NonNull
+    TitleBar.Box seamBox() {
+        ensureLaidOut();
+        return mSeamBox;
+    }
+
     private void layOut(int width, int height) {
         mLayoutCount++;
         mLaidWidth = width;
         mLaidHeight = height;
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom);
+        layOutSeam();
         mPill = TitleBar.pill(width, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(width, mBar, mPill, mDensity);
         mLead = TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
@@ -546,14 +589,16 @@ final class TilingTabStrip {
         if (mTabs.isEmpty()) return;
         TitleBar.Box bar = mBar;
         // The window's own glass is under it: the bar lays a step more tint over it.
+        // Beside the content it eases out (TitleBar.seamFade), so bar and body meet as one slab.
+        TitleBar.Box fade = mSeamBox;
         mFill.setColor(mBarColour);
-        canvas.drawRect(bar.left, bar.top, bar.right, bar.bottom, mFill);
-        // The edge facing the content: a straight hairline.
-        float hair = Math.max(1f, Math.round(mDensity * 0.5f));
-        float y = TitleBar.hairlineY(bar, mAtBottom);
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, edgeAlpha(mBarColour >>> 24)));
-        if (mAtBottom) canvas.drawRect(bar.left, y, bar.right, y + hair, mFill);
-        else canvas.drawRect(bar.left, y - hair, bar.right, y, mFill);
+        if (mSeamFade == null || mSeamColour != mBarColour || mSeamGround != mGround) {
+            canvas.drawRect(bar.left, bar.top, bar.right, bar.bottom, mFill);
+        } else {
+            if (mAtBottom) canvas.drawRect(bar.left, fade.bottom, bar.right, bar.bottom, mFill);
+            else canvas.drawRect(bar.left, bar.top, bar.right, fade.top, mFill);
+            canvas.drawRect(fade.left, fade.top, fade.right, fade.bottom, mSeamPaint);
+        }
         if (sole()) drawName(canvas);
         else drawTabs(canvas);
         drawPill(canvas);

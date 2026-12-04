@@ -18,14 +18,35 @@ public class TitleBarTest {
         assertEquals(36f, bar.bottom, 0f);
         assertEquals(0f, bar.left, 0f);
         assertEquals(400f, bar.right, 0f);
-        assertEquals("the hairline faces the content", 36f, TitleBar.hairlineY(bar, false), 0f);
+        assertEquals("the content edge", 36f, TitleBar.contentEdgeY(bar, false), 0f);
     }
 
     @Test public void atTheBottomTheBarIsFlushWithTheBottomEdge() {
         TitleBar.Box bar = TitleBar.bar(400f, 300f, TitleBar.barPx(D, 1f), true);
         assertEquals(264f, bar.top, 0f);
         assertEquals(300f, bar.bottom, 0f);
-        assertEquals(264f, TitleBar.hairlineY(bar, true), 0f);
+        assertEquals(264f, TitleBar.contentEdgeY(bar, true), 0f);
+    }
+
+    @Test public void theTintEasesOutAcrossTheBarsSideBesideTheContent() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, TitleBar.barPx(D, 1f), false);
+        TitleBar.Box fade = TitleBar.seamFade(bar, false, D);
+        assertEquals("ends at the content", 36f, fade.bottom, 0f);
+        assertEquals(36f - TitleBar.SEAM_FADE_DP * D, fade.top, 0f);
+        assertEquals(0f, fade.left, 0f);
+        assertEquals(400f, fade.right, 0f);
+
+        TitleBar.Box low = TitleBar.bar(400f, 300f, TitleBar.barPx(D, 1f), true);
+        TitleBar.Box lowFade = TitleBar.seamFade(low, true, D);
+        assertEquals("a bottom bar's begins at the content", 264f, lowFade.top, 0f);
+        assertEquals(264f + TitleBar.SEAM_FADE_DP * D, lowFade.bottom, 0f);
+    }
+
+    @Test public void theFadeNeverTakesMoreThanHalfTheBar() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 10f, false);
+        TitleBar.Box fade = TitleBar.seamFade(bar, false, D);
+        assertEquals(5f, fade.height(), 0f);
+        assertEquals(0f, TitleBar.seamFade(TitleBar.bar(400f, 0f, 36f, false), false, D).height(), 0f);
     }
 
     @Test public void theBarGrowsWithTheFontScaleUpToItsCap() {

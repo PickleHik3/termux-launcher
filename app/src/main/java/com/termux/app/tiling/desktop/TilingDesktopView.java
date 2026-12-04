@@ -2861,6 +2861,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mStrip = new com.termux.app.chrome.LiveBackdropFrameLayout(context) {
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
+                    drawHalos(canvas, this);
                     super.dispatchDraw(canvas);
                     drawRestHandles(canvas);
                 }
@@ -3003,6 +3004,49 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * by the strip in its own coordinates, so it moves with the strip's slide and the viewport
          * clips it as it clips the windows.
          */
+        // The focus halo's paint and room, reused by every draw (FocusHalo).
+        @NonNull private final Paint mHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @NonNull private final android.graphics.RectF mHaloRoom = new android.graphics.RectF();
+
+        /**
+         * The focus halo (FocusHalo) of each lit window in {@code strip}, beneath them all: rings
+         * hugging the outline where the frame stands now (its place, translation, scale and alpha),
+         * so a neighbour's glass stays over it. Drawn only when the strip records, which a lit frame
+         * asks for when it moves; nothing at rest.
+         */
+        private void drawHalos(@NonNull Canvas canvas, @NonNull ViewGroup strip) {
+            float ring = FocusHalo.ringPx(mDensity);
+            float reach = FocusHalo.reachPx(mDensity);
+            for (int i = 0, n = strip.getChildCount(); i < n; i++) {
+                View child = strip.getChildAt(i);
+                if (!(child instanceof WindowFrame)) continue;
+                WindowFrame frame = (WindowFrame) child;
+                if (!frame.drawsHalo()) continue;
+                float w = frame.haloWidth();
+                float h = frame.haloHeight();
+                if (!(w > 0f) || !(h > 0f)) continue;
+                frame.haloRoom(reach, mHaloRoom);
+                if (mHaloRoom.isEmpty()) continue;
+                int save = canvas.save();
+                canvas.translate(frame.getLeft(), frame.getTop());
+                android.graphics.Matrix matrix = frame.getMatrix();
+                if (!matrix.isIdentity()) canvas.concat(matrix);
+                canvas.clipRect(mHaloRoom);
+                float corner = frame.haloCornerPx();
+                mHaloPaint.setStyle(Paint.Style.STROKE);
+                mHaloPaint.setStrokeWidth(ring);
+                for (int r = 0; r < FocusHalo.RINGS; r++) {
+                    int colour = FocusHalo.ringColour(frame.haloColour(), r, frame.haloNow(), frame.getAlpha());
+                    if ((colour >>> 24) == 0) continue;
+                    mHaloPaint.setColor(colour);
+                    float out = FocusHalo.ringOutsetPx(r, ring);
+                    float radius = FocusHalo.ringRadiusPx(corner, r, ring);
+                    canvas.drawRoundRect(-out, -out, w + out, h + out, radius, radius, mHaloPaint);
+                }
+                canvas.restoreToCount(save);
+            }
+        }
+
         private void drawRestHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mEdges.isEmpty() || mFullScreen) return;
             float breadth = REST_HANDLE_BREADTH_DP * mDensity;
@@ -3451,6 +3495,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             mRadiusPx = radius;
             if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), windowTint(this))) invalidate();
+            if (mTabBar != null && mTabBar.setGround(dragGroundColour())) invalidate();
             if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
             if (mGlass != null) mGlass.setCornerRadius(radius);
@@ -3553,6 +3598,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             wearGround();
             if (mTabBar != null) {
                 mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+                mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
             invalidate();
@@ -3595,6 +3641,113 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mRim.strength();
         }
 
+        // The halo just outside the outline (FocusHalo): its strength and colour, set at a cue
+        // change; the page's strip draws it beneath the windows, where the outline cannot clip it.
+        private float mHalo;
+        private int mHaloColour;
+
+        /** The halo's strength now ({@link FocusHalo#strength}), 0 when it shows nothing. */
+        float haloNow() {
+            return mHalo;
+        }
+
+        int haloColour() {
+            return mHaloColour;
+        }
+
+        /** Whether the strip draws this frame's halo: lit and shown. */
+        boolean drawsHalo() {
+            return mHalo > 0f && getVisibility() == VISIBLE && getAlpha() > 0f;
+        }
+
+        /**
+         * Where the halo may show, in the frame's own px, into {@code out}: everywhere ({@code reachPx}
+         * past every side) for a whole frame; for one cut by its bay or a keyboard cover, only past
+         * the sides the cut leaves whole, so no halo rings what does not show.
+         */
+        void haloRoom(float reachPx, @NonNull android.graphics.RectF out) {
+            float w = shownWidth();
+            float h = shownHeight();
+            out.set(-reachPx, -reachPx, w + reachPx, h + reachPx);
+            if (!mClipped) return;
+            if (mClip.isEmpty()) {
+                // Nothing of the frame shows (a cover it does not meet): no halo either.
+                out.setEmpty();
+                return;
+            }
+            if (mClip.left > 0) out.left = mClip.left;
+            if (mClip.top > 0) out.top = mClip.top;
+            if (mClip.right < w) out.right = mClip.right;
+            if (mClip.bottom < h) out.bottom = mClip.bottom;
+        }
+
+        /** The corner the halo follows: the drag box's while a gap drags, else the frame's. */
+        float haloCornerPx() {
+            return mDragWidth >= 0f
+                ? WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(mDragWidth), Math.round(mDragHeight))
+                : radiusPx();
+        }
+
+        float haloWidth() {
+            return shownWidth();
+        }
+
+        float haloHeight() {
+            return shownHeight();
+        }
+
+        /** The strip draws the halo: it records again (a property of this frame alone would not). */
+        private void invalidateHalo() {
+            android.view.ViewParent parent = getParent();
+            if (parent instanceof View) ((View) parent).invalidate();
+        }
+
+        /** The frame moved, scaled, faded or was cut: a lit halo follows it. Nothing while unlit. */
+        private void haloMoved() {
+            if (mHalo > 0f) invalidateHalo();
+        }
+
+        @Override public void setTranslationX(float x) {
+            if (x == getTranslationX()) return;
+            super.setTranslationX(x);
+            haloMoved();
+        }
+
+        @Override public void setTranslationY(float y) {
+            if (y == getTranslationY()) return;
+            super.setTranslationY(y);
+            haloMoved();
+        }
+
+        @Override public void setScaleX(float scale) {
+            if (scale == getScaleX()) return;
+            super.setScaleX(scale);
+            haloMoved();
+        }
+
+        @Override public void setScaleY(float scale) {
+            if (scale == getScaleY()) return;
+            super.setScaleY(scale);
+            haloMoved();
+        }
+
+        @Override public void setAlpha(float alpha) {
+            if (alpha == getAlpha()) return;
+            super.setAlpha(alpha);
+            haloMoved();
+        }
+
+        @Override public void setVisibility(int visibility) {
+            boolean changed = visibility != getVisibility();
+            super.setVisibility(visibility);
+            if (changed) haloMoved();
+        }
+
+        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            if (changed) haloMoved();
+        }
+
         /**
          * The focus cue as it stands, in a step (nothing repaints at rest): the light beneath the
          * glass where the glass shows it, else the drawn rim ({@link FocusRim#rimStrength}). Whether
@@ -3611,6 +3764,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean draws = com.termux.app.chrome.UnderLight.apply(getBackground(), colour, light) && !mInFloat;
             float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers, draws);
             mRimLaid = true;
+            float halo = FocusHalo.strength(mInFloat, mFocused, mCrowded, mLook.rimOn());
+            if (halo != mHalo || (halo > 0f && colour != mHaloColour)) {
+                mHalo = halo;
+                mHaloColour = colour;
+                invalidateHalo();
+            }
             mRim.setCue(colour, rim);
             // A drag's preview wears its own rim (the laid-out one is hidden): it follows the cue too.
             if (mDragWidth >= 0f) mDragRim.setCue(colour, rim);
@@ -3651,6 +3810,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
             boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+            changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
@@ -3909,11 +4069,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mClipped) {
                     mClipped = false;
                     setClipBounds(null);
+                    haloMoved();
                 }
                 return;
             }
             mClipped = true;
             setClipBounds(mClip);
+            haloMoved();
         }
 
         @Override
@@ -4031,6 +4193,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mDragRim.setCornerRadius(dragRadius);
             invalidateOutline();
             invalidate();
+            haloMoved();
         }
 
         void clearDragBox() {
@@ -4050,6 +4213,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setAlpha(255);
             invalidateOutline();
             invalidate();
+            haloMoved();
         }
 
         /**
@@ -4505,10 +4669,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Rect b = getBounds();
                 float bar = titleBarPx();
                 boolean atBottom = mBar != null && mBar.atBottom();
+                mPaint.setShader(null);
                 mPaint.setColor(mGroundColor);
                 if (atBottom) canvas.drawRect(b.left, b.top, b.right, b.bottom - bar, mPaint);
                 else canvas.drawRect(b.left, b.top + bar, b.right, b.bottom, mPaint);
+                // Under the bar's fade (TitleBar.seamFade) the ground eases in toward the content, so
+                // the bar meets the body with no see-through band and no step at the seam.
+                float fade = Math.min(TitleBar.SEAM_FADE_DP * mDensity, bar / 2f);
+                if (!(fade > 0f)) return;
+                float edge = atBottom ? b.bottom - bar : b.top + bar;
+                if (mFade == null || mFadePx != fade || mFadeBottom != atBottom || mFadeColour != mGroundColor) {
+                    mFadePx = fade;
+                    mFadeBottom = atBottom;
+                    mFadeColour = mGroundColor;
+                    int clear = mGroundColor & 0x00FFFFFF;
+                    // In the band's own px, 0 at its top: clear at the bar's side, whole at the content's.
+                    mFade = new android.graphics.LinearGradient(0f, 0f, 0f, fade,
+                        atBottom ? mGroundColor : clear, atBottom ? clear : mGroundColor,
+                        android.graphics.Shader.TileMode.CLAMP);
+                }
+                float top = atBottom ? edge : edge - fade;
+                int save = canvas.save();
+                canvas.translate(0f, top);
+                mPaint.setShader(mFade);
+                canvas.drawRect(b.left, 0f, b.right, fade, mPaint);
+                mPaint.setShader(null);
+                canvas.restoreToCount(save);
             }
+
+            // The fade's gradient, in the band's own px: built again only when the band's depth,
+            // the bar's side or the ground changes, never by a move or a resize.
+            @Nullable private android.graphics.Shader mFade;
+            private float mFadePx;
+            private boolean mFadeBottom;
+            private int mFadeColour;
 
             @Override public void setAlpha(int alpha) { }
             @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
@@ -4600,6 +4794,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setBounds(0, 0, w, h);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
+            if (mBar.setGround(mContent.dragGroundColour())) invalidate();
             mRim.setCornerRadius(floatRadiusPx());
             mBar.prepare();
         }
@@ -4620,10 +4815,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setCornerRadius(floatRadiusPx());
             applyFloatRim();
             invalidateOutline();
+            mContent.restyle();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this));
+            mBar.setGround(mContent.dragGroundColour());
             mBar.prepare();
             invalidate();
-            mContent.restyle();
         }
 
         private void applyFloatRim() {

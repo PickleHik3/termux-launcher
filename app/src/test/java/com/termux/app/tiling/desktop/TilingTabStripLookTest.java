@@ -358,9 +358,27 @@ public class TilingTabStripLookTest {
         assertTrue("the bar draws again, the pill dim", drawn[0] > 0);
     }
 
-    @Test public void theHairlineReadsAsBeforeAtFullGroundAndThinsBelowIt() {
-        assertTrue(TilingTabStrip.edgeAlpha(0xD9) == 0x40);
-        assertTrue("full opacity draws 0x40", TilingTabStrip.edgeAlpha(255) == 0x40);
-        assertTrue(TilingTabStrip.edgeAlpha(0x6C) < 0x40);
+    @Test public void theBarMeetsTheBodyWithNoSeam() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabs("vim"), 1, false);
+        strip.prepare();
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(600, 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        strip.draw(new android.graphics.Canvas(bitmap));
+        TitleBar.Box bar = strip.barBox();
+        TitleBar.Box fade = strip.seamBox();
+        int x = 300;
+        int barAlpha = strip.barColour() >>> 24;
+        assertEquals("whole tint above the fade", barAlpha, bitmap.getPixel(x, Math.round(fade.top) - 2) >>> 24, 2);
+        int lastRow = Math.round(bar.bottom) - 1;
+        assertTrue("next to nothing at the bar's edge", (bitmap.getPixel(x, lastRow) >>> 24) < barAlpha / 4);
+        assertEquals("no line past it", 0, bitmap.getPixel(x, lastRow + 1) >>> 24);
+        int previous = 256;
+        for (int y = Math.round(fade.top); y <= lastRow; y++) {
+            int a = bitmap.getPixel(x, y) >>> 24;
+            assertTrue("eases out, never a darker line: row " + y, a <= previous);
+            previous = a;
+        }
     }
 }

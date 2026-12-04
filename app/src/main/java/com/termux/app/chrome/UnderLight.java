@@ -22,15 +22,20 @@ public final class UnderLight {
 
     private UnderLight() {}
 
-    /** The power of the lean the lamp's seen share follows: the program's {@code kUnderPow}. */
-    public static final float LEAN_POWER = 1f;
+    /**
+     * The power of the lean the lamp's seen share follows: the program's {@code kUnderPow}. The
+     * lamp runs so flat that only a ray leaning nearly as far as the index allows meets much of
+     * it: the bevel standing up in the outermost dp or two of the lens zone, not the zone's
+     * gentle inner part (pong 2026-12-04: at 1 the light reached about 40 px in).
+     */
+    public static final float LEAN_POWER = 3f;
 
     /**
-     * The lamp's radiance against the ground it replaces: an emitter is brighter than the surface
-     * a ray would otherwise have reached, so the seen share takes the light toward the lamp's
-     * colour times this, in linear light: the program's {@code kUnderRadiance}.
+     * The lamp's radiance against the ground it replaces, in linear light: the program's
+     * {@code kUnderRadiance}. 1 is the accent's own colour where the ray meets the whole lamp,
+     * still brighter than a dark ground; a quiet light, not a neon one (pong 2026-12-04: 1.6).
      */
-    public static final float LAMP_RADIANCE = 1.6f;
+    public static final float LAMP_RADIANCE = 1f;
 
     /** A glass that can be lit from beneath; it keeps the light across a re-dress. */
     public interface Lit {
@@ -84,6 +89,18 @@ public final class UnderLight {
     public static float seenLevel(float ground, float lamp, float lean, float strength) {
         float share = seenShare(lean, strength);
         return ground + (lamp * LAMP_RADIANCE - ground) * share;
+    }
+
+    /**
+     * The lean of the ray seen {@code insidePx} in from the outline through {@code slab}'s lens
+     * zone {@code wPx} wide and {@code tPx} thick, at its own index: the bend's travel as a share
+     * of the steepest the index allows ({@code T sqrt(n² - 1)}), 0 on the face. The program's
+     * {@code lean} (green, the slab's own index).
+     */
+    static float leanAt(@NonNull GlassSlab slab, float insidePx, float wPx, float tPx) {
+        if (!(tPx > 0f)) return 0f;
+        float bound = tPx * (float) Math.sqrt(slab.ior * slab.ior - 1f);
+        return Math.min(1f, slab.shiftPx(insidePx, wPx, tPx, slab.ior) / bound);
     }
 
     /** An sRGB channel 0..255 in linear light, 0..1. */
