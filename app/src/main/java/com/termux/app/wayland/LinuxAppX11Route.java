@@ -54,14 +54,29 @@ public final class LinuxAppX11Route {
     }
 
     /**
-     * Programs known to need Xwayland, by executable name (lower case, basename). Electron-based
-     * programs only. Chromium is left off on purpose: since the smithay patch it opens natively, and
-     * whether it belongs here is a speed question (natively about half the posts a second of
-     * Xwayland on pong, in different sizes) that has not been decided.
+     * Chromium-family browsers, by executable name (lower case, basename). They take
+     * {@code --ozone-platform=} like Electron does, so every route reaches them through the
+     * command ({@link #withOzoneFlag}).
      */
-    static final List<String> BUILT_IN_LIST = Collections.unmodifiableList(Arrays.asList(
-        "electron", "code", "code-oss", "codium", "vscodium", "discord", "obsidian",
-        "signal-desktop", "element-desktop", "slack"));
+    static final List<String> OZONE_FLAG_BROWSERS = Collections.unmodifiableList(Arrays.asList(
+        "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
+        "brave-browser", "vivaldi", "vivaldi-stable", "microsoft-edge"));
+
+    /**
+     * Programs Automatic sends through Xwayland, by executable name (lower case, basename):
+     * Electron-based programs, and the Chromium family. Chromium opens natively too (since the
+     * smithay patch), but is faster through Xwayland: on a phone, in the same tile, 52 frames a
+     * second at 2.6 cores against 37 at 3.0 natively (2026-12-04, two rounds). Off still opens
+     * either natively.
+     */
+    static final List<String> BUILT_IN_LIST;
+    static {
+        List<String> list = new ArrayList<>(Arrays.asList(
+            "electron", "code", "code-oss", "codium", "vscodium", "discord", "obsidian",
+            "signal-desktop", "element-desktop", "slack"));
+        list.addAll(OZONE_FLAG_BROWSERS);
+        BUILT_IN_LIST = Collections.unmodifiableList(list);
+    }
 
     private LinuxAppX11Route() {}
 
@@ -80,15 +95,6 @@ public final class LinuxAppX11Route {
     public static Route resolve(@NonNull Stored stored, @Nullable String exec) {
         return resolve(stored, onBuiltInList(exec));
     }
-
-    /**
-     * Chromium-family browsers, by executable name. They take {@code --ozone-platform=} like
-     * Electron does, so On and Off reach them through the command ({@link #withOzoneFlag}); they
-     * are not on {@link #BUILT_IN_LIST}, so Automatic never sends them through X11.
-     */
-    static final List<String> OZONE_FLAG_BROWSERS = Collections.unmodifiableList(Arrays.asList(
-        "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave",
-        "brave-browser", "vivaldi", "vivaldi-stable", "microsoft-edge"));
 
     /**
      * Whether the program an {@code Exec} line runs is on the list: see {@link #programName}.

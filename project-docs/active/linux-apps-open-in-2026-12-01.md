@@ -51,11 +51,12 @@ connection natively before the smithay patch).
   the program word and drop any `--ozone-platform=` or `--ozone-platform-hint=` the Exec holds
   (newer Electron ignores the environment hint and an explicit flag beats it). Automatic, and an
   On that fell back for lack of Xwayland, leave the command as it is. So Chromium with Off opens
-  natively and with On through X11, while Automatic never sends it through X11.
+  natively, and with On or Automatic through X11.
 - The built-in list (by executable name, basename, case-insensitive, after any `env` wrapper, absolute or not, and its options): electron, code, code-oss,
-  codium, vscodium, discord, obsidian, signal-desktop, element-desktop, slack. Chromium is left
-  off: since the smithay patch it opens natively, and whether it belongs on the list is a speed
-  question the developer has not decided.
+  codium, vscodium, discord, obsidian, signal-desktop, element-desktop, slack, and the Chromium
+  family named above. Chromium opens natively since the smithay patch, but the developer put it on
+  the list on 2026-12-04 for speed: on pong, in the same tile, two rounds of 20 s each, it showed
+  52 frames a second at 2.6 cores through Xwayland against 37 at 3.0 natively.
 
 ## Performance decisions of the same day
 
