@@ -297,7 +297,7 @@ public final class WallpaperSlots {
         try {
             String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
             if (error == null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
-                WallpaperMutationLock.homeSetLanded();
+                WallpaperMutationLock.homeSetLanded(ctx);
             }
             return error;
         } finally {
@@ -395,7 +395,7 @@ public final class WallpaperSlots {
         WallpaperMutationLock.lock();
         try {
             String error = applyAppOnlyLocked(ctx, picture);
-            if (error == null) WallpaperMutationLock.homeSetLanded();
+            if (error == null) WallpaperMutationLock.homeSetLanded(ctx);
             return error;
         } finally {
             WallpaperMutationLock.unlock();

@@ -144,7 +144,7 @@ public final class LiveWallpaperApplier {
                     if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
                     return Result.FAILED;
                 }
-                WallpaperMutationLock.homeSetLanded();
+                WallpaperMutationLock.homeSetLanded(app);
             } finally {
                 WallpaperMutationLock.unlock();
             }

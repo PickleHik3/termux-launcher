@@ -1,5 +1,9 @@
 package com.termux.app.chrome.wallpaper;
 
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -39,6 +43,21 @@ public final class WallpaperMutationLock {
         LOCK.lock();
         try {
             sHomeSets++;
+        } finally {
+            LOCK.unlock();
+        }
+    }
+
+    /**
+     * {@link #homeSetLanded()}, and the newer picture is made to outlive the process: a pending
+     * preview's record and snapshot on disk go (unless this is the preview's own commit), so a
+     * process death before the preview ends cannot put the older snapshot back over it.
+     */
+    public static void homeSetLanded(@NonNull Context context) {
+        LOCK.lock();
+        try {
+            sHomeSets++;
+            if (!PendingWallpaperPort.ownSetRunning()) PendingWallpaperPort.dropForNewerHomeSet(context);
         } finally {
             LOCK.unlock();
         }

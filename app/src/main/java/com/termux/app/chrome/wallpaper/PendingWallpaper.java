@@ -97,6 +97,14 @@ public final class PendingWallpaper {
          */
         @WorkerThread @Nullable String commitOnPhone(@NonNull File picture, int flags, @Nullable String recordLock);
 
+        /**
+         * The launcher-only set of {@code picture} (the launcher is not the phone's home app and the
+         * phone keeps its wallpapers), as the picker's launcher-only Apply did; null on success.
+         */
+        @WorkerThread @Nullable default String commitAppOnly(@NonNull File picture) {
+            return "unsupported";
+        }
+
         /** Keeps {@code original} as the current photo's original, replacing the old one. False when it could not. */
         @WorkerThread boolean keepOriginal(@NonNull File original);
 
@@ -221,14 +229,39 @@ public final class PendingWallpaper {
      * other step runs; a commit asking the same again only restores Home, a changed one sets again.
      */
     @Nullable private LockLanded mLockLanded;
-    @Nullable private Listener mListener;
+    /** Read without the monitor, so installing or removing it never waits for a running step. */
+    @Nullable private volatile Listener mListener;
+    private final Object mListenerSwap = new Object();
 
     public PendingWallpaper(@NonNull Port port) {
         mPort = port;
     }
 
-    public synchronized void setListener(@Nullable Listener listener) {
-        mListener = listener;
+    /** Not on the engine's monitor: the main thread may install it while a step holds the engine. */
+    public void setListener(@Nullable Listener listener) {
+        synchronized (mListenerSwap) {
+            mListener = listener;
+        }
+    }
+
+    /** Removes {@code listener} when it is still the one installed (another may have replaced it). */
+    public void clearListener(@NonNull Listener listener) {
+        synchronized (mListenerSwap) {
+            if (mListener == listener) mListener = null;
+        }
+    }
+
+    @Nullable
+    Listener listener() {
+        return mListener;
+    }
+
+    /** Every candidate the engine still holds (for undo, redo and the one on screen), oldest first. */
+    @NonNull
+    public synchronized List<File> candidateFiles() {
+        List<File> out = new ArrayList<>(mCandidates.size());
+        for (Candidate c : mCandidates) out.add(c.picture);
+        return out;
     }
 
     /** Whether a candidate is on the live screen and not committed. */
@@ -334,14 +367,28 @@ public final class PendingWallpaper {
     public synchronized String commit(int flags, @Nullable String recordLock) {
         mPort.begin();
         try {
-            return commitLocked(flags, recordLock);
+            return commitLocked(flags, recordLock, false);
+        } finally {
+            mPort.end();
+        }
+    }
+
+    /**
+     * Sets the candidate on screen as the launcher's own picture only ({@link Port#commitAppOnly}):
+     * a Home commit for the launcher, the phone's wallpapers untouched. As {@link #commit} otherwise.
+     */
+    @Nullable
+    public synchronized String commitAppOnly() {
+        mPort.begin();
+        try {
+            return commitLocked(FLAG_SYSTEM, null, true);
         } finally {
             mPort.end();
         }
     }
 
     @Nullable
-    private String commitLocked(int flags, @Nullable String recordLock) {
+    private String commitLocked(int flags, @Nullable String recordLock, boolean appOnly) {
         dropStaleHold();
         if (mAt == 0) return null;
         Candidate shown = mCandidates.get(mAt - 1);
@@ -349,7 +396,8 @@ public final class PendingWallpaper {
         if (home && !mPort.writeTxn(Txn.COMMITTING)) return "wallpaper_failed";
         boolean landedAlready = mLockLanded != null && mLockLanded.sameRequest(shown, flags, recordLock);
         if (!landedAlready) {
-            String error = mPort.commitOnPhone(shown.picture, flags, recordLock);
+            String error = appOnly ? mPort.commitAppOnly(shown.picture)
+                : mPort.commitOnPhone(shown.picture, flags, recordLock);
             if (error != null) {
                 // Failing to write this back is harmless: COMMITTING recovers as PREVIEWING does.
                 if (home) mPort.writeTxn(Txn.PREVIEWING);

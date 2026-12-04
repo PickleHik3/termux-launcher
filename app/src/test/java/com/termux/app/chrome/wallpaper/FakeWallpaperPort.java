@@ -37,6 +37,12 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
     String lastRecordLock;
     int calls;
     int crashAt = -1;
+    /** The flags of the last phone set. */
+    int lastFlags;
+    /** Launcher-only sets that landed. */
+    int appOnlySets;
+    /** Shows and sets fail for a picture whose file is gone, as the Android port's do. */
+    boolean requireFiles;
 
     private void step() {
         if (depth == 0) stepsOutsideTxn++;
@@ -55,7 +61,7 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
 
     @Override public boolean showInApp(File picture) {
         step();
-        if (failShow) return false;
+        if (failShow || (requireFiles && !picture.isFile())) return false;
         onScreen = picture.getName();
         return true;
     }
@@ -81,12 +87,25 @@ final class FakeWallpaperPort implements PendingWallpaper.Port {
     @Override public String commitOnPhone(File picture, int flags, String recordLock) {
         step();
         if (commitError != null) return commitError;
+        if (requireFiles && !picture.isFile()) return "not_found";
+        lastFlags = flags;
         phone = picture.getName();
         if ((flags & 1) != 0) homeSets++;
         lastRecordLock = recordLock;
         // A Home set replaces the exact copy; a lock-only set leaves the screen alone.
         if ((flags & 1) != 0) onScreen = phone;
         phoneSets++;
+        return null;
+    }
+
+    @Override public String commitAppOnly(File picture) {
+        step();
+        if (commitError != null) return commitError;
+        if (requireFiles && !picture.isFile()) return "not_found";
+        // The launcher's own picture: the exact copy, not the phone.
+        onScreen = picture.getName();
+        homeSets++;
+        appOnlySets++;
         return null;
     }
 

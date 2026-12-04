@@ -244,6 +244,25 @@ public class PendingWallpaperPortTest {
         assertTrue(port.holdCurrent());
     }
 
+    @Test public void recoveryKeepsNewerHomeSet() throws IOException {
+        Context app = RuntimeEnvironment.getApplication();
+        File exact = com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(app);
+        assertTrue(exact.getParentFile().isDirectory() || exact.getParentFile().mkdirs());
+        Files.write(exact.toPath(), "committed".getBytes());
+        PendingWallpaperPort port = new PendingWallpaperPort(app);
+        // A preview is pending: the committed picture is kept aside and the record is on disk...
+        assertTrue(port.keepPrevious());
+        assertTrue(port.writeTxn(PendingWallpaper.Txn.PREVIEWING));
+        Files.write(exact.toPath(), "preview".getBytes());
+        // ...when another set (launcherctl, a live scene) lands a newer Home picture.
+        Files.write(exact.toPath(), "newer".getBytes());
+        WallpaperMutationLock.homeSetLanded(app);
+        assertNull(port.txn());
+        // The process dies before the preview ends: the next start keeps the newer picture.
+        assertFalse(PendingWallpaper.recoverAfterProcessDeath(new PendingWallpaperPort(app)));
+        assertEquals("newer", new String(Files.readAllBytes(exact.toPath())));
+    }
+
     @Test public void liveStillAndPhotoApplySerialize() throws Exception {
         // The live still's stage and set run under the one lock: another writer waits for it.
         WallpaperMutationLock.lock();
