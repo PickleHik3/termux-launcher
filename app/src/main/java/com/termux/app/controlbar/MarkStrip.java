@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 /**
  * The marks' cells along the control bar's row (#424), pure: packed from the row's start at their
- * own width with a fixed gap between, all narrowed alike when they would run past the length.
+ * own width with a fixed gap between, all narrowed alike when they would run past the length (the gaps too, once the cells are gone).
  * Home's page numbers and a Workspace's window pips ({@link WindowPips}) stand in these cells.
  * Positions run from the strip's start along it, x on a row and y down the rail. Built only when
  * the marks or the length change, never per draw.
@@ -24,12 +24,19 @@ public final class MarkStrip {
      */
     public MarkStrip(int count, float cellPx, float gapPx, float lengthPx) {
         mCount = Math.max(0, count);
-        mGap = Math.max(0f, gapPx);
+        float gap = Math.max(0f, gapPx);
         float cell = Math.max(0f, cellPx);
         if (mCount > 0) {
-            float fit = (Math.max(0f, lengthPx) - mGap * (mCount - 1)) / mCount;
+            float length = Math.max(0f, lengthPx);
+            float fit = (length - gap * (mCount - 1)) / mCount;
+            if (fit < 0f && mCount > 1) {
+                // Even zero-width cells and the gaps do not fit: the gaps shrink too, so the strip
+                // never reaches past its length (its taps stay in its own span).
+                gap = length / (mCount - 1);
+            }
             cell = Math.max(0f, Math.min(cell, fit));
         }
+        mGap = gap;
         mCell = cell;
     }
 

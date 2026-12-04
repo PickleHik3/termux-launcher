@@ -17038,6 +17038,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink(),
                 editSheetGlass()));
+        mDockEditor.setStatusPlaceSource(this::barStatusPlace);
         mDockEditor.setOnClosed(() -> {
             // The Dock as saved stands in Home's bar again: the A–Z column reads it.
             placeAzColumnOverBar();

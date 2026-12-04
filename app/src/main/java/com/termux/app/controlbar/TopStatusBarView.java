@@ -24,16 +24,24 @@ import com.termux.R;
 import com.termux.app.tiling.WindowKind;
 import com.termux.app.ReducedMotion;
 
+import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * The top status bar (#492): one capsule under Android's status bar with Home's pages pill at its
- * start and the indicators and weather at its end; no clock, media or notification icons. It draws
- * with its own kit, strip and thumb and the dock's drawers ({@link PagePill} through
- * {@link MarkDrawer}, {@link ReadingDrawer}); what it shows comes from {@link ControlBar}, which
- * hands it the dock's rows and the one reading slot's answers. Its place is {@link TopStatusBar}'s.
+ * The top status bar (#492): one capsule under Android's status bar that holds the status row
+ * while it stands on top ({@link StatusRow}). Its items are the status row's: the place chip, Home's
+ * pages pill and the indicators and weather, each in the span it has in the Dock's row
+ * ({@link #setItems}); no clock, media or notification icons. It draws with its own kit, strip and
+ * thumb and the dock's drawers ({@link PlaceDrawer}, {@link PagePill} through {@link MarkDrawer},
+ * {@link ReadingDrawer}), so an item looks the same here as in the Dock; what it shows comes from
+ * {@link ControlBar}, which hands it the dock's rows and the one reading slot's answers. Its place
+ * is {@link TopStatusBar}'s.
  * Nothing repaints at rest; setters place rects only and never ask for a layout.
  */
 @SuppressLint("ViewConstructor")
@@ -44,14 +52,37 @@ final class TopStatusBarView extends View {
         /** Pip {@code index} of Home's pages pill was tapped. */
         void onTopPage(int index);
 
+        /** The place chip was tapped. */
+        void onTopPlace();
+
         /** The indicators were tapped, on {@code glyph} (null between them), in {@code cell}. */
         void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph);
     }
 
+    /**
+     * Where the bar's glass comes from: the dock's own (the glass service wears one entry for the
+     * bar as it does for the dock) and where it is let go. Null source: the capsule's own fill.
+     */
+    interface GlassSource {
+        /** The glass for a capsule {@code radiusPx} round on {@code anchor}; null for none. */
+        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
+
+        /** The bar is away: its glass lets its entry go. */
+        void letGo(@NonNull View anchor);
+    }
+
     @NonNull private final Listener mListener;
+    @Nullable private GlassSource mGlassSource;
+    private boolean mGlassWorn;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final PillThumb mThumb = new PillThumb();
     @NonNull private final MarkDrawer mMarks;
+    @NonNull private final PlaceDrawer mPlace;
+    @NonNull private final RectF mBadge = new RectF();
+    private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, ControlBarView.PLACE_TARGET);
+    /** The status row's items and the cells they are laid across ({@link #setItems}). */
+    @NonNull private List<DockItem> mItems = StatusRow.topItems(null);
+    private int mCells = DockLayout.DEFAULT_CELLS;
     @NonNull private final ReadingDrawer mReadingDrawer;
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     @NonNull private final RectF mBar = new RectF();
@@ -73,10 +104,12 @@ final class TopStatusBarView extends View {
     private boolean mDownOn;
     private final float mSlop;
 
+    /** The icon reading's text as fitted to its pill by {@link #placeReading}, drawn as it is. */
+    @NonNull private String mReadingTitle = "";
+
     @NonNull private final ReadingDrawer.Text mText = new ReadingDrawer.Text() {
         @NonNull @Override public String shown() {
-            ReadingValue value = mValue;
-            return value == null ? "" : value.full();
+            return mReadingTitle;
         }
 
         @Override public float scale(@NonNull String text) {
@@ -107,6 +140,7 @@ final class TopStatusBarView extends View {
         ToolDrawer tools = new ToolDrawer(mKit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>());
         mMarks = new MarkDrawer(mKit, kindIcons, tools, mThumb);
+        mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), kindIcons, tools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mText, tools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
@@ -126,6 +160,33 @@ final class TopStatusBarView extends View {
     }
 
     // ---- what the controller sets ----------------------------------------------------------------
+
+    /**
+     * The status row's items to draw ({@link StatusRow#topItems}), across {@code cells} cells; nothing
+     * happens when they are the ones shown.
+     */
+    void setItems(@NonNull List<DockItem> items, int cells) {
+        if (cells == mCells && items.equals(mItems)) return;
+        mItems = items;
+        mCells = cells;
+        place();
+        invalidate();
+    }
+
+    /** The status row's items as last set. */
+    @NonNull
+    List<DockItem> items() {
+        return mItems;
+    }
+
+    /** Whether the row drawn holds the readings: only then do they want sampling. */
+    boolean holdsReadings() {
+        for (int i = 0; i < mItems.size(); i++) {
+            DockItem item = mItems.get(i);
+            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.READINGS) return true;
+        }
+        return false;
+    }
 
     /** Home's rows, for its pages pill; nothing happens when they are the ones shown. */
     void setRows(@NonNull ControlBarRows rows) {
@@ -190,6 +251,7 @@ final class TopStatusBarView extends View {
         mKit.ink = ink;
         mKit.accent = accent;
         mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        mPlaceBacking = PlacePill.backingColor(ink, accent, ControlBarView.PLACE_TARGET);
         invalidate();
     }
 
@@ -198,13 +260,55 @@ final class TopStatusBarView extends View {
         if (mKit.ink == ink) return;
         mKit.ink = ink;
         mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        mPlaceBacking = PlacePill.backingColor(ink, mKit.accent, ControlBarView.PLACE_TARGET);
         invalidate();
+    }
+
+    /** The source of the bar's glass; null leaves the capsule's own fill. */
+    void setGlassSource(@Nullable GlassSource source) {
+        if (source == mGlassSource) return;
+        letGlassGo();
+        mGlassSource = source;
+        dressGlass();
+    }
+
+    /** The look moved: the glass is asked for again while the bar is on screen. */
+    void redressGlass() {
+        dressGlass();
+    }
+
+    /** Whether the bar wears the glass service's glass (else the capsule's own fill). */
+    boolean wearsGlass() {
+        return mGlassWorn;
+    }
+
+    /**
+     * Wears the dock's glass while the bar stands and is sized (a capsule, round at half its
+     * height); the capsule's own fill is the fallback when none is granted. Hidden, the glass goes.
+     */
+    private void dressGlass() {
+        GlassSource source = mGlassSource;
+        if (source == null || getVisibility() != VISIBLE || getWidth() <= 0 || getHeight() <= 0) return;
+        Drawable glass = source.glass(getHeight() / 2f, this);
+        mGlassWorn = glass != null;
+        setBackground(glass);
+    }
+
+    /** Lets the glass go: its entry, and the background back to none. */
+    private void letGlassGo() {
+        GlassSource source = mGlassSource;
+        if (source != null) source.letGo(this);
+        mGlassWorn = false;
+        if (getBackground() != null) setBackground(null);
     }
 
     /** Shows or hides the bar; nothing happens when it already is. */
     void show(boolean shown) {
         int visibility = shown ? VISIBLE : GONE;
-        if (getVisibility() != visibility) setVisibility(visibility);
+        if (getVisibility() == visibility) return;
+        setVisibility(visibility);
+        if (shown) dressGlass();
+        else letGlassGo();
     }
 
     boolean valuesShown() {
@@ -283,56 +387,163 @@ final class TopStatusBarView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         place();
+        dressGlass();
     }
 
-    /** The bar's rects: the pages pill from the start, the indicators' pill at the end. */
+    /**
+     * The bar's rects: each of the status row's items in the span it has in the Dock's row, laid
+     * across the bar's cells from one end pad to the other.
+     */
     private void place() {
         int width = getWidth();
         int height = getHeight();
         mBar.set(0f, 0f, width, height);
         float pad = TopStatusBar.endPadPx(height, mKit.density);
         ControlBarRows rows = mRows;
-        int shown = rows == null || !rows.home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
-        float cell = rows == null ? 0f : mMarks.segmentCellPx(rows.homePageMarks());
-        float gap = dp(ControlBarView.MARK_GAP_DP);
-        float pages = WindowPips.packedPx(shown, cell, gap);
+        boolean home = rows != null && rows.home;
+        DockGrid grid = new DockGrid(pad, width - pad, 0f, mCells);
+        float pillHeight = PageSegments.heightPx(height, mKit.density);
+        float top = PageSegments.top(height / 2f, pillHeight);
         mValuesShown = false;
+        mBadge.setEmpty();
+        mReading.setEmpty();
+        mStrip = new MarkStrip(0, 0f, 0f, 0f);
+        mStripLeft = pad;
+        // Where the items placed so far end: the indicators' pill takes the room they leave in
+        // front of its own span, as the one pill had the whole bar less the pages before.
+        float used = -1f;
+        for (DockItem item : mItems) {
+            if (!item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
+            DockGrid.Span span = grid.span(item);
+            switch (item.block()) {
+                case PLACE:
+                    if (home) {
+                        float length = Math.min(span.length(), mPlace.badgeRowWidth(rows));
+                        mBadge.set(span.from, top, span.from + length, top + pillHeight);
+                        used = Math.max(used, mBadge.right);
+                    }
+                    break;
+                case MARKS: {
+                    int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+                    float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
+                    mStripLeft = span.from;
+                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), span.length());
+                    if (shown > 0) used = Math.max(used, span.from + mStrip.packedLength());
+                    break;
+                }
+                case READINGS:
+                    placeReading(used < 0f ? span.from : Math.min(span.from, used + dp(TopStatusBar.GAP_DP)),
+                        span.to, top, pillHeight);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    /**
+     * The indicators' pill in the span {@code from} to {@code to}, at the end of it. The span is the
+     * readings' whole room, as on the Dock's grid: what does not fit it whole gives way
+     * ({@link ReadingFit}; Calm by its own widths, {@link ReadingDrawer#fitCalm}), so a narrow span
+     * or a large font never draws past its cell.
+     */
+    private void placeReading(float from, float to, float top, float pillHeight) {
+        float room = Math.max(0f, to - from);
         float pill = 0f;
+        mFit.reset();
+        mReadingTitle = "";
+        mReadingDrawer.setFit(true, true, true);
+        mReadingContentPx = 0f;
         if (mReadingShown && mValue != null) {
             float density = dp(1f);
             float design = dp(ControlBarView.READING_COMPACT_DP);
-            if (ReadingDrawer.glyphsShown(mValue, mGlyphs) && mReadingDrawer.calm()) {
-                mCalmPlacedPx = mReadingDrawer.calmWidthPx(mGlyphs, mWeatherTextPx);
-                pill = Math.max(design, mCalmPlacedPx + 2f * dp(ReadingPill.END_PAD_DP));
-                mReadingDrawer.setValuePx(0f);
-                mGlyphs.setValues(true);
-            } else if (ReadingDrawer.glyphsShown(mValue, mGlyphs)) {
-                mValueTextPx = valueTextWidth();
-                float weather = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
-                float valuesPill = ReadingSpread.pillWidthPx(design, density, weather, 1f,
-                    dp(ReadingPill.END_PAD_DP), ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-                mValuesShown = TopStatusBar.showValues(mValuesWanted, valuesPill, width, height, pages,
-                    density);
-                float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
-                pill = ReadingSpread.pillWidthPx(design, density, weather, 1f, dp(ReadingPill.END_PAD_DP), valuePx,
-                    mGlyphs);
-                mReadingDrawer.setValuePx(valuePx);
-                if (mGlyphs != null) mGlyphs.setValues(mValuesShown);
+            float pad = dp(ReadingPill.END_PAD_DP);
+            ReadingGlyphs glyphs = mGlyphs;
+            if (ReadingDrawer.glyphsShown(mValue, glyphs) && glyphs != null) {
+                boolean calm = mReadingDrawer.calm();
+                boolean wantValues = mValuesWanted && !calm;
+                if (wantValues) mValueTextPx = valueTextWidth();
+                mFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
+                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f, pad,
+                    glyphs.cpuOn(), glyphs.ramOn(), glyphs.batteryOn());
+                mReadingDrawer.setFit(mFit.cpu, mFit.ram, mFit.battery);
+                if (calm) {
+                    mReadingDrawer.fitCalm(glyphs, mWeatherTextPx, room, pad);
+                    mCalmPlacedPx = mReadingDrawer.calmWidthPx(glyphs, mWeatherTextPx);
+                    mReadingContentPx = mCalmPlacedPx + 2f * pad;
+                    pill = Math.max(design, mReadingContentPx);
+                    mReadingDrawer.setValuePx(0f);
+                    glyphs.setValues(true);
+                } else {
+                    mValuesShown = wantValues && mFit.values;
+                    float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
+                    mReadingContentPx = ReadingSpread.lineWidthPx(density,
+                        ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), 1f, valuePx,
+                        glyphs.cpuOn() && mFit.cpu, glyphs.ramOn() && mFit.ram,
+                        glyphs.batteryOn() && mFit.battery) + 2f * pad;
+                    pill = Math.max(design, mReadingContentPx);
+                    mReadingDrawer.setValuePx(valuePx);
+                    glyphs.setValues(mValuesShown);
+                }
             } else {
-                String text = mValue.full();
-                pill = ReadingPill.rowLengthPx(design, dp(ControlBarView.READING_ICON_DP), dp(3f),
-                    text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
+                // A title longer than the room is cut with an ellipsis, so the pill holds all it draws.
+                float icon = dp(ControlBarView.READING_ICON_DP);
+                float gap = dp(3f);
+                String text = fitReadingText(mValue.full(), room - 2f * pad - icon - gap);
+                mReadingTitle = text;
+                pill = ReadingPill.rowLengthPx(design, icon, gap,
+                    text.isEmpty() ? 0f : readingTextWidth(text), pad);
+                mReadingContentPx = pill;
             }
         }
-        float pillHeight = PageSegments.heightPx(height, mKit.density);
-        float top = PageSegments.top(height / 2f, pillHeight);
-        float readingRight = width - pad;
-        float readingLeft = Math.max(pad, readingRight - pill);
-        mReading.set(readingLeft, top, pill > 0f ? readingRight : readingLeft, top + pillHeight);
+        // Never longer than its room: what it holds was fitted to it above.
+        pill = Math.min(pill, room);
+        float readingLeft = Math.max(from, to - pill);
+        mReading.set(readingLeft, top, pill > 0f ? to : readingLeft, top + pillHeight);
         if (pill <= 0f) mReading.setEmpty();
-        mStripLeft = pad;
-        float room = Math.max(0f, (pill > 0f ? readingLeft - dp(TopStatusBar.GAP_DP) : width - pad) - pad);
-        mStrip = new MarkStrip(shown, cell, gap, room);
+    }
+
+    /** Which readings stand whole in the span (the Dock grid's rule). */
+    @NonNull private final ReadingFit mFit = new ReadingFit();
+    /** The width the drawn readings take with their pads, as last placed, px (0: none). */
+    private float mReadingContentPx;
+
+    /** The weather text's width as the span shows it: 0 when the span has no room for it. */
+    private float fitWeatherPx() {
+        return mFit.weather ? mWeatherTextPx : 0f;
+    }
+
+    /** The indicators' pill as placed, in the bar's coordinates, for tests. */
+    @NonNull
+    RectF readingBounds() {
+        return new RectF(mReading);
+    }
+
+    /** The width of the icon reading's title as drawn, px, for tests. */
+    float readingTitleWidthPx() {
+        return mReadingTitle.isEmpty() ? 0f : readingTextWidth(mReadingTitle);
+    }
+
+    /** The width the drawn readings take with their pads, px, for tests. */
+    float readingContentPx() {
+        return mReadingContentPx;
+    }
+
+    /** {@code text} cut with an ellipsis to {@code roomPx} at the reading's size and face; empty when no room. */
+    @NonNull
+    private String fitReadingText(@NonNull String text, float roomPx) {
+        if (text.isEmpty() || roomPx <= 0f) return "";
+        if (readingTextWidth(text) <= roomPx) return text;
+        Paint paint = mKit.text;
+        float size = paint.getTextSize();
+        Typeface face = paint.getTypeface();
+        paint.setTypeface(mKit.readingFace);
+        paint.setTextSize(mKit.sp(BarType.READING_SP));
+        String fitted = android.text.TextUtils.ellipsize(text, new android.text.TextPaint(paint), roomPx,
+            android.text.TextUtils.TruncateAt.END).toString();
+        paint.setTypeface(face);
+        paint.setTextSize(size);
+        return fitted;
     }
 
     /** {@code text}'s width at the reading's size and face. */
@@ -382,17 +593,21 @@ final class TopStatusBarView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         if (mBar.isEmpty()) return;
-        // The same capsule as the dock's track, one unbroken bar.
-        mKit.capsule.draw(canvas, mBar, mBar.height() / 2f, mKit.capsuleBacking, mKit.ink,
-            CapsuleLook.Role.TOOLS);
+        // The dock's glass is the background while granted; else the same capsule as the dock's
+        // track, one unbroken bar.
+        if (!mGlassWorn) {
+            mKit.capsule.draw(canvas, mBar, mBar.height() / 2f, mKit.capsuleBacking, mKit.ink,
+                CapsuleLook.Role.TOOLS);
+        }
         ControlBarRows rows = mRows;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows != null && rows.home && !mBadge.isEmpty()) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         if (rows != null && mStrip.count() > 0) {
             mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, 0f, getHeight(), now, true, 0f);
             if (mThumb.movingAt(now)) postInvalidateOnAnimation();
         }
         if (!mReading.isEmpty()) {
-            mReadingDrawer.drawReading(canvas, mValue, mGlyphs, mWeatherTextPx, mReading, 1f);
+            mReadingDrawer.drawReading(canvas, mValue, mGlyphs, fitWeatherPx(), mReading, 1f);
         }
     }
 
@@ -407,7 +622,7 @@ final class TopStatusBarView extends View {
             case MotionEvent.ACTION_DOWN:
                 mDownX = x;
                 mDownY = y;
-                mDownOn = pageAt(x) != MarkStrip.NONE || mReading.contains(x, y);
+                mDownOn = pageAt(x) != MarkStrip.NONE || mReading.contains(x, y) || mBadge.contains(x, y);
                 return mDownOn;
             case MotionEvent.ACTION_MOVE:
                 if (Math.abs(x - mDownX) > mSlop || Math.abs(y - mDownY) > mSlop) mDownOn = false;
@@ -420,6 +635,8 @@ final class TopStatusBarView extends View {
                     mListener.onTopPage(page);
                 } else if (mReading.contains(x, y)) {
                     mListener.onTopStatus(readingCell(), mReadingDrawer.glyphAt(x, y));
+                } else if (mBadge.contains(x, y)) {
+                    mListener.onTopPlace();
                 }
                 performClick();
                 return true;

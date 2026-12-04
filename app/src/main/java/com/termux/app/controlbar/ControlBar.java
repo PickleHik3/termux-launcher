@@ -1275,6 +1275,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
+        syncTopItems();
         if (mStageKind != null) {
             syncStage();
             return;
@@ -1290,6 +1291,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // A layout that cannot be read leaves the shipped Dock.
             layout = null;
         }
+        // The status row stands in one bar only: the Dock draws it while it holds it (StatusRow).
+        if (layout != null) layout = StatusRow.forDock(mDockKind, layout, mStatusPlace);
+        if (shipped != null) shipped = StatusRow.forDock(mDockKind, shipped, mStatusPlace);
         DockButtonRows rows = DockButtonRows.of(layout, shipped);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
@@ -1300,6 +1304,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             syncAzRow();
         }
         mView.setDockPage(page);
+    }
+
+    /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
+    private void syncTopItems() {
+        if (mTopBar == null) return;
+        DockLayout home = null;
+        try {
+            if (mDockLayouts != null) home = mDockLayouts.of(DockLayoutKind.HOME);
+        } catch (RuntimeException e) {
+            // A layout that cannot be read leaves the shipped row.
+        }
+        mTopBar.setItems(StatusRow.topItems(home), StatusRow.topCells(home));
+        // A row that lost or regained its readings stops or starts their sampling.
+        syncStatusOnScreen();
     }
 
     // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
@@ -1387,7 +1405,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStage() {
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
-        DockButtonRows rows = DockButtonRows.staged(dockLayout(kind), mStageTyping);
+        DockLayout staged = dockLayout(kind);
+        DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping);
+        // The staged layout is the one the editor edits, status items included, so a drop lands where
+        // the stage shows room. While the Dock does not hold the row, Home's status cells are drawn
+        // reserved rather than live; they keep their places for the row's return.
+        mView.setStatusReserved(kind == DockLayoutKind.HOME
+            && StatusRow.holder(mStatusPlace) != StatusRow.Bar.DOCK);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
@@ -1938,7 +1962,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
         mView.setTint(mTintSource.getAsInt());
-        if (mTopBar != null) mTopBar.setInks(mHost.ink(), mHost.accent());
+        if (mTopBar != null) {
+            mTopBar.setInks(mHost.ink(), mHost.accent());
+            mTopBar.redressGlass();
+        }
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -2261,8 +2288,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTopBar != null) {
             mTopBar.show(TopStatusBar.shown(mStatusPlace, mRows != null && mRows.home, dockShown));
         }
+        // On top, the bar samples only while it stands and its row holds the readings.
         boolean onScreen = StatusPlacement.inDock(mStatusPlace) ? dockShown
-            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE;
+            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE && mTopBar.holdsReadings();
         if (mReadings != null) mReadings.setOnScreen(onScreen);
     }
 
@@ -2275,6 +2303,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         TopStatusBarView bar = new TopStatusBarView(mView.getContext(), new TopStatusBarView.Listener() {
             @Override public void onTopPage(int index) {
                 onMark(index);
+            }
+
+            @Override public void onTopPlace() {
+                onListHeldOpen();
             }
 
             @Override public void onTopStatus(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
@@ -2293,6 +2325,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        // The top bar wears the dock's glass through the same service, one entry while it stands.
+        bar.setGlassSource(new TopStatusBarView.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return mHost.glass(radiusPx, anchor);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                mHost.keyboardHandle().letGlassGo(anchor);
+            }
+        });
+        syncTopItems();
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);
@@ -2311,6 +2354,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mStatusPlace = next;
         setStatusInDock(StatusPlacement.inDock(next));
         if (!moved) return;
+        // The Dock draws the status row only while it holds it.
+        syncButtonRows();
         pushReading();
         syncStatusOnScreen();
         if (!StatusPlacement.shown(next)) closeReadingCard();
