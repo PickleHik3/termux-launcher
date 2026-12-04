@@ -56,6 +56,19 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @NonNull private final EditGlyphButton mRevert;
     @NonNull private final EditGlyphButton mDone;
     private int mChanges = -1;
+    /** The strip wears the sheets' glass only while the bar is VISIBLE (it is kept GONE between sessions). */
+    @NonNull private final com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
+
+    /** Dresses or releases the strip's glass by the bar's visibility; the owner calls it after changing it. */
+    public void syncLook() {
+        mLook.sync(mStrip);
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (changed == this && mLook != null) mLook.sync(mStrip);
+    }
 
     public WidgetEditBar(@NonNull Context context, @NonNull Actions actions) {
         this(context, actions, null);
@@ -68,7 +81,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         float density = context.getResources().getDisplayMetrics().density;
         mStrip = new EditStripLayout(context);
         mStrip.setPadding(dp(density, 16), dp(density, 4), dp(density, 4), dp(density, 4));
-        com.termux.app.surfaces.EditSurfaceLook.sheet(mStrip, glass, dp(density, EditModeController.TOUCH_DP));
+        mLook = new com.termux.app.surfaces.EditSurfaceLook.Dresser(glass);
+        mLook.track(mStrip, dp(density, EditModeController.TOUCH_DP));
+        mLook.sync(mStrip);
         mStrip.setClickable(true);
         addView(mStrip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);

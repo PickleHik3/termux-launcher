@@ -121,6 +121,111 @@ public final class EditSurfaceLook {
         view.setBackground(solidSheet(view.getContext(), radiusPx, topOnly));
     }
 
+    /**
+     * The visibility rule for sheets: a surface wears the host's glass only while its view is
+     * VISIBLE (a Live slot is a budget, about eight, and a hidden panel must not hold one), and is
+     * let go as it goes GONE or INVISIBLE. An owner {@link #track}s each sheet view once and calls
+     * {@link #sync(View)} wherever it changes that view's visibility, and {@link #redress()} when
+     * the Look changed (the glass captured its Opacity and Blur when asked, so an open surface asks
+     * again). Views that detach release their glass on their own.
+     */
+    public static final class Dresser {
+        private static final class Entry {
+            final View view;
+            final float radiusPx;
+            final boolean topOnly;
+            boolean worn;
+
+            Entry(View view, float radiusPx, boolean topOnly) {
+                this.view = view;
+                this.radiusPx = radiusPx;
+                this.topOnly = topOnly;
+            }
+        }
+
+        @Nullable private final Glass mGlass;
+        @NonNull private final java.util.ArrayList<Entry> mEntries = new java.util.ArrayList<>();
+
+        public Dresser(@Nullable Glass glass) {
+            mGlass = glass;
+        }
+
+        /** Adds {@code view} as a sheet at {@code radiusPx}; it is dressed by the next {@link #sync}. */
+        public void track(@NonNull View view, float radiusPx) {
+            track(view, radiusPx, false);
+        }
+
+        public void track(@NonNull View view, float radiusPx, boolean topOnly) {
+            forget(view);
+            mEntries.add(new Entry(view, radiusPx, topOnly));
+        }
+
+        /** Drops {@code view}: its glass is let go and it is no longer followed. */
+        public void forget(@NonNull View view) {
+            for (int i = mEntries.size() - 1; i >= 0; i--) {
+                Entry e = mEntries.get(i);
+                if (e.view != view) continue;
+                if (e.worn) closeSheet(e.view, mGlass, e.radiusPx, e.topOnly);
+                mEntries.remove(i);
+            }
+        }
+
+        /** Dresses {@code view} if it is VISIBLE and bare, lets its glass go if it is not. */
+        public void sync(@NonNull View view) {
+            for (int i = 0; i < mEntries.size(); i++) {
+                if (mEntries.get(i).view == view) sync(mEntries.get(i));
+            }
+        }
+
+        public void syncAll() {
+            for (int i = 0; i < mEntries.size(); i++) sync(mEntries.get(i));
+        }
+
+        /** The Look changed: every visible surface asks for its glass again, at the new numbers. */
+        public void redress() {
+            for (int i = 0; i < mEntries.size(); i++) {
+                Entry e = mEntries.get(i);
+                if (e.worn) EditSurfaceLook.sheet(e.view, mGlass, e.radiusPx, e.topOnly);
+            }
+        }
+
+        /** Lets every glass go (the surfaces close). */
+        public void releaseAll() {
+            for (int i = 0; i < mEntries.size(); i++) {
+                Entry e = mEntries.get(i);
+                if (!e.worn) continue;
+                e.worn = false;
+                closeSheet(e.view, mGlass, e.radiusPx, e.topOnly);
+            }
+        }
+
+        /** Whether {@code view} is tracked and wearing the host's glass now. */
+        public boolean wears(@NonNull View view) {
+            for (int i = 0; i < mEntries.size(); i++) {
+                if (mEntries.get(i).view == view) return mEntries.get(i).worn;
+            }
+            return false;
+        }
+
+        /** VISIBLE itself and in every ancestor (a bar kept GONE hides the strip inside it). */
+        private static boolean shown(@NonNull View view) {
+            View v = view;
+            while (true) {
+                if (v.getVisibility() != View.VISIBLE) return false;
+                if (!(v.getParent() instanceof View)) return true;
+                v = (View) v.getParent();
+            }
+        }
+
+        private void sync(@NonNull Entry e) {
+            boolean visible = shown(e.view);
+            if (visible == e.worn) return;
+            e.worn = visible;
+            if (visible) EditSurfaceLook.sheet(e.view, mGlass, e.radiusPx, e.topOnly);
+            else closeSheet(e.view, mGlass, e.radiusPx, e.topOnly);
+        }
+    }
+
     /** The solid sheet fill: the Appearance editor's, from the theme's roles. */
     @NonNull
     public static Drawable solidSheet(@NonNull Context context, float radiusPx, boolean topOnly) {

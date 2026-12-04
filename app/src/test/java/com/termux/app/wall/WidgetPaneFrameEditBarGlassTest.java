@@ -66,4 +66,29 @@ public class WidgetPaneFrameEditBarGlassTest {
         assertNotNull(solid.editBar());
         assertNotNull(((android.view.ViewGroup) solid.editBar()).getChildAt(0).getBackground());
     }
+
+    @Test
+    public void endingASessionReleasesTheGlassAndReopeningAsksAgain() {
+        List<View> asked = new ArrayList<>();
+        List<View> released = new ArrayList<>();
+        WidgetPaneFrame page = page(host(new EditSurfaceLook.Glass() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                asked.add(anchor);
+                return null;
+            }
+
+            @Override public void release(@NonNull View anchor) {
+                released.add(anchor);
+            }
+        }));
+        assertEquals(1, asked.size());
+        assertEquals(0, released.size());
+
+        page.applyWidgetEditing(false);
+        assertEquals("Done or Back hides the bar: its glass goes", 1, released.size());
+        assertEquals(asked.get(0), released.get(0));
+
+        page.applyWidgetEditing(true);
+        assertEquals("a new session asks again", 2, asked.size());
+    }
 }

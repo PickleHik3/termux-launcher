@@ -342,7 +342,10 @@ public final class WidgetPaneFrame extends PaneContentFrame
         dismissGridSizePopup();
         if (mControls != null) mControls.dismiss();
         if (editing) showEditBar();
-        else if (mEditBar != null) mEditBar.setVisibility(GONE);
+        else if (mEditBar != null) {
+            mEditBar.setVisibility(GONE);
+            mEditBar.syncLook();
+        }
     }
 
     /** The edit bar, for a test that taps its chips and glyphs; null before the first session. */
@@ -408,6 +411,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         }
         refreshEditBar();
         mEditBar.setVisibility(VISIBLE);
+        mEditBar.syncLook();
         // Not left to a dispatch: a sibling that consumed the insets would leave the bar under the
         // navigation bar.
         fitEditBar(null);

@@ -555,7 +555,11 @@ public final class EditModeController {
     private final java.util.function.IntPredicate mHoldsWindow = number -> workspaceHolds(number, false);
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
-    private final TerlLookStore.Listener mLookListener = this::refresh;
+    private final TerlLookStore.Listener mLookListener = () -> {
+        // The glass took the Look's Opacity and Blur when it was asked: ask again.
+        if (this.mLook != null) this.mLook.redress();
+        refresh();
+    };
     /**
      * Keeps the outline on the keyboard and the card above it after any layout of the window (the
      * keyboard coming up or going down). Only compares positions; it moves a view only when the
@@ -857,6 +861,10 @@ public final class EditModeController {
         mRevert = null;
         mDone = null;
         mStrip = null;
+        if (mLook != null) {
+            mLook.releaseAll();
+            mLook = null;
+        }
         mMain.removeCallbacks(mMeterMeasure);
         mMeter = null;
         mMeterText = null;
@@ -1005,6 +1013,7 @@ public final class EditModeController {
         mOverlay = overlay;
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
         ViewCompat.requestApplyInsets(overlay);
+        look().syncAll();
         mHost.looks().addListener(mLookListener);
         mHost.onWallpaperTap(() -> openCard(Card.WALLPAPER));
         // On Home the wallpaper and Home are one place: a tap on empty Home opens the Home card.
@@ -1519,7 +1528,7 @@ public final class EditModeController {
                     Math.max(0, Math.min(maxHeight, room)), MeasureSpec.AT_MOST));
             }
         };
-        com.termux.app.surfaces.EditSurfaceLook.sheet(scroll, sheetGlass(), dp(CARD_RADIUS_DP));
+        look().track(scroll, dp(CARD_RADIUS_DP));
         scroll.setClipToOutline(true);
         scroll.setClickable(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -1808,6 +1817,7 @@ public final class EditModeController {
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) old.getLayoutParams();
+        if (mLook != null) mLook.forget(old);
         overlay.removeView(old);
         mHomeCard = buildHomeCard(mHost.context());
         overlay.addView(mHomeCard, params);
@@ -2128,7 +2138,8 @@ public final class EditModeController {
     private View buildStrip(@NonNull Context context) {
         EditStripLayout strip = new EditStripLayout(context);
         strip.setPadding(dp(16), dp(4), dp(4), dp(4));
-        com.termux.app.surfaces.EditSurfaceLook.sheet(strip, sheetGlass(), dp(TOUCH_DP));
+        look().track(strip, dp(TOUCH_DP));
+        look().sync(strip);
         strip.setClickable(true);
 
         // Every card has its chip, whole, in two rows (Global, Wallpaper, Home, Dock / Workspace,
@@ -2204,7 +2215,7 @@ public final class EditModeController {
         meter.setOrientation(LinearLayout.HORIZONTAL);
         meter.setGravity(Gravity.CENTER_VERTICAL);
         meter.setPadding(dp(16), dp(4), dp(4), dp(4));
-        com.termux.app.surfaces.EditSurfaceLook.sheet(meter, sheetGlass(), dp(TOUCH_DP));
+        look().track(meter, dp(TOUCH_DP));
         // A tap on the meter stays on the meter.
         meter.setClickable(true);
         mMeterText = new TextView(context);
@@ -3438,6 +3449,15 @@ public final class EditModeController {
     static final int STRIP_CHIP_GAP_DP = 3;
     static final int STRIP_CHIP_PAD_DP = 10;
 
+    /** Edit mode's bar, meter and cards, dressed while visible; made with the first one built. */
+    @Nullable private com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
+
+    @NonNull
+    private com.termux.app.surfaces.EditSurfaceLook.Dresser look() {
+        if (mLook == null) mLook = new com.termux.app.surfaces.EditSurfaceLook.Dresser(sheetGlass());
+        return mLook;
+    }
+
     /** The sheets' glass the host gives edit mode's bar and cards; null wears the solid sheet fill. */
     @Nullable
     private com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
@@ -3455,9 +3475,11 @@ public final class EditModeController {
         if (!text.toString().contentEquals(view.getText())) view.setText(text);
     }
 
-    private static void setVisible(@NonNull View view, boolean visible) {
+    /** A view's visibility, and with it the glass a tracked sheet wears (only while VISIBLE). */
+    private void setVisible(@NonNull View view, boolean visible) {
         int wanted = visible ? View.VISIBLE : View.GONE;
         if (view.getVisibility() != wanted) view.setVisibility(wanted);
+        if (mLook != null) mLook.sync(view);
     }
 
     private static void setEnabled(@NonNull View view, boolean enabled) {

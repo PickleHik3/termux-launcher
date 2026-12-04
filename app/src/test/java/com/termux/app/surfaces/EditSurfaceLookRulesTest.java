@@ -40,10 +40,12 @@ public class EditSurfaceLookRulesTest {
         // The Dock editor's glyph button takes the theme's borderless ripple (interaction only),
         // resolved inline from the attribute.
         ALLOWED.put("app/controlbar/dock/editor/DockEditorLook.java", 1);
+        // The picker's rows show keyboard focus with a wash: a state of the row, not a surface.
+        ALLOWED.put("app/launcher/widget/WidgetPickerAdapter.java", 2);
     }
 
     private static final Pattern BACKGROUND = Pattern.compile(
-        "\\.setBackground(Color|Resource|Drawable)?\\s*\\(");
+        "(?<![\\w$])setBackground(Color|Resource|Drawable)?\\s*\\(");
     /** A resource background that is only a touch ripple (EditModeController.selectableBorderless). */
     private static final String RIPPLE_ONLY = "selectableBorderless(";
     private static final Pattern OWN_FILL = Pattern.compile(
@@ -75,6 +77,17 @@ public class EditSurfaceLookRulesTest {
         ripple.put("app/editmode/X.java",
             "class X { void f(View v) { v.setBackgroundResource(selectableBorderless(c)); } }");
         assertEquals(new ArrayList<String>(), offenders(ripple));
+    }
+
+    @Test
+    public void rejectsAnUnqualifiedSetterInAViewSubclass() {
+        Map<String, String> bad = new TreeMap<>();
+        bad.put("app/editmode/X.java",
+            "class X extends View { void f() { setBackgroundColor(0xFF000000); } }");
+        assertEquals(1, offenders(bad).size());
+        bad.put("app/editmode/X.java",
+            "class X extends View { void f() { setBackground(EditSurfaceLook.solidSheet(c, 1f, false)); } }");
+        assertEquals(0, offenders(bad).size());
     }
 
     @Test
@@ -130,7 +143,8 @@ public class EditSurfaceLookRulesTest {
             files.addAll(s.filter(p -> {
                 String name = p.getFileName().toString();
                 return name.endsWith(".java")
-                    && (name.startsWith("WidgetEdit") || name.equals("WidgetPickerSheetView.java"));
+                    && (name.startsWith("WidgetEdit") || name.equals("WidgetPickerSheetView.java")
+                        || name.equals("WidgetPickerAdapter.java"));
             }).collect(Collectors.toList()));
         }
         return files;
