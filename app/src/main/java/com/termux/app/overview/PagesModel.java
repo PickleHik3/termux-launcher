@@ -52,7 +52,7 @@ public final class PagesModel {
     @NonNull private final List<Item> mHome;
     @NonNull private final List<Item> mWorkspaces;
 
-    private PagesModel(@NonNull List<Item> home, @NonNull List<Item> workspaces) {
+    PagesModel(@NonNull List<Item> home, @NonNull List<Item> workspaces) {
         mHome = Collections.unmodifiableList(home);
         mWorkspaces = Collections.unmodifiableList(workspaces);
     }
@@ -101,6 +101,26 @@ public final class PagesModel {
         float nearest = Float.MAX_VALUE;
         for (int i = 0; i < count; i++) {
             float distance = Math.abs(centres[i] - along);
+            if (distance < nearest) {
+                nearest = distance;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * As {@link #slotAt(float[], int, float)} on a row that wraps: the slot whose centre
+     * ({@code xs}, {@code ys}) is nearest the point; a NaN {@code y} weighs only {@code x}.
+     */
+    public static int slotAt(@NonNull float[] xs, @NonNull float[] ys, int count, float x, float y) {
+        if (Float.isNaN(y)) return slotAt(xs, count, x);
+        int best = -1;
+        float nearest = Float.MAX_VALUE;
+        for (int i = 0; i < count; i++) {
+            float dx = xs[i] - x;
+            float dy = ys[i] - y;
+            float distance = dx * dx + dy * dy;
             if (distance < nearest) {
                 nearest = distance;
                 best = i;

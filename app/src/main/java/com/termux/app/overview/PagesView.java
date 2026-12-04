@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.view.HapticFeedbackConstants;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -27,8 +28,9 @@ import java.util.List;
  * The pinch pages view: the stack's pages as cards on one sheet over the scrim, Home's pages in a
  * row and the Workspaces in a row below it (one row beside it when the Workspaces stand Beside
  * Home). Drag a card along its row to reorder, tap + to add, tap a card to go in, hold it for its
- * kind, name and removal. It only draws and reads touches; {@link PagesSheet} carries the answers
- * out. The sheet wears the edit surfaces' glass through the shared {@link EditSurfaceLook.Dresser}.
+ * kind, name and removal. A row longer than the sheet wraps onto the next line, and the sheet scrolls
+ * up and down when it is taller than the window, so the last card and the + stay in reach. It only
+ * draws and reads touches; {@link PagesSheet} carries the answers out. The sheet wears the edit surfaces' glass through the shared {@link EditSurfaceLook.Dresser}.
  */
 @SuppressLint("ViewConstructor")
 final class PagesView extends FrameLayout {
@@ -64,6 +66,7 @@ final class PagesView extends FrameLayout {
     @NonNull private final int[] mAt = new int[2];
     @NonNull private final List<List<View>> mCards = new ArrayList<>();
     @NonNull private float[] mCentres = new float[8];
+    @NonNull private float[] mMiddles = new float[8];
     @Nullable private PagesModel mModel;
     private boolean mOneRow;
     private boolean mHomeAdd = true;
@@ -77,8 +80,17 @@ final class PagesView extends FrameLayout {
         mDensity = context.getResources().getDisplayMetrics().density;
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setBackgroundColor(EditSurfaceLook.scrim(context));
-        setClickable(true);
-        setOnClickListener(v -> mListener.onDismiss());
+        // The scroller fills the view; the space around the sheet inside it is the scrim's tap.
+        ScrollView scroller = new ScrollView(context);
+        scroller.setFillViewport(true);
+        scroller.setVerticalScrollBarEnabled(false);
+        FrameLayout space = new FrameLayout(context);
+        space.setClickable(true);
+        space.setOnClickListener(v -> mListener.onDismiss());
+        scroller.addView(space, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        addView(scroller, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
         mSheet = new LinearLayout(context);
         mSheet.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(SHEET_PAD_DP);
@@ -89,7 +101,7 @@ final class PagesView extends FrameLayout {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         int margin = dp(SHEET_PAD_DP);
         params.setMargins(margin, margin, margin, margin);
-        addView(mSheet, params);
+        space.addView(mSheet, params);
         mDresser.track(mSheet, dp(SHEET_RADIUS_DP));
         setFocusable(false);
     }
@@ -130,7 +142,7 @@ final class PagesView extends FrameLayout {
         if (mOneRow) {
             int cells = model.homePages().size() + model.workspaces().size() + (mHomeAdd ? 1 : 0) + 1;
             int width = cardWidth(inner, cells, 1);
-            LinearLayout row = newRow(context);
+            WrapRow row = new WrapRow(context);
             addGroup(row, model, model.homePages(), mHomeAdd, true, width);
             addDivider(row);
             addGroup(row, model, model.workspaces(), true, false, width);
@@ -150,42 +162,38 @@ final class PagesView extends FrameLayout {
             mSheet.addView(new View(context), new LinearLayout.LayoutParams(1, dp(GAP_DP * 2)));
         }
         mSheet.addView(label(context, heading));
-        LinearLayout row = newRow(context);
+        WrapRow row = new WrapRow(context);
         int cells = items.size() + (add ? 1 : 0);
         addGroup(row, model, items, add, home, cardWidth(inner, cells, 0));
         mSheet.addView(row);
     }
 
-    @NonNull
-    private LinearLayout newRow(@NonNull Context context) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        return row;
-    }
-
-    private void addGroup(@NonNull LinearLayout row, @NonNull PagesModel model,
+    private void addGroup(@NonNull WrapRow row, @NonNull PagesModel model,
                           @NonNull List<PagesModel.Item> items, boolean add, boolean home, int width) {
         Context context = getContext();
         List<View> views = new ArrayList<>(items.size());
         for (PagesModel.Item item : items) {
             View card = buildCard(context, model, item, width);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, dp(CARD_HEIGHT_DP));
-            params.setMarginEnd(dp(GAP_DP));
-            row.addView(card, params);
+            row.addView(card, cell(width));
             views.add(card);
         }
         mCards.add(views);
         if (add) {
             View plus = buildAdd(context, home);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, dp(CARD_HEIGHT_DP));
-            params.setMarginEnd(dp(GAP_DP));
-            row.addView(plus, params);
+            row.addView(plus, cell(width));
         }
     }
 
-    private void addDivider(@NonNull LinearLayout row) {
-        row.addView(new View(getContext()), new LinearLayout.LayoutParams(dp(GAP_DP), 1));
+    @NonNull
+    private MarginLayoutParams cell(int width) {
+        MarginLayoutParams params = new MarginLayoutParams(width, dp(CARD_HEIGHT_DP));
+        params.setMarginEnd(dp(GAP_DP));
+        params.bottomMargin = dp(GAP_DP);
+        return params;
+    }
+
+    private void addDivider(@NonNull WrapRow row) {
+        row.addView(new View(getContext()), cell(0));
     }
 
     /** One card's width: the cells share the row, within the least and the most a card can be. */
@@ -251,6 +259,12 @@ final class PagesView extends FrameLayout {
         card.addView(text, textParams);
         card.setContentDescription(text.getText());
         card.setOnTouchListener(new CardTouch(item, model.canMove(item)));
+        // A tap and a hold are the card's click and long click, so accessibility services offer both.
+        card.setOnClickListener(v -> mListener.onGo(item));
+        card.setOnLongClickListener(v -> {
+            mListener.onHold(item, v);
+            return true;
+        });
         return card;
     }
 
@@ -266,14 +280,18 @@ final class PagesView extends FrameLayout {
             : context.getString(R.string.overview_stack_workspace, item.index);
     }
 
-    /** The row's slot centres along x, in screen px, for the cards of row {@code rowIndex}. */
+    /** The slot centres, in screen px, of the cards of row {@code rowIndex} (x and y; a row wraps). */
     private int fillCentres(int rowIndex) {
         List<View> views = mCards.get(rowIndex);
-        if (mCentres.length < views.size()) mCentres = new float[views.size()];
+        if (mCentres.length < views.size()) {
+            mCentres = new float[views.size()];
+            mMiddles = new float[views.size()];
+        }
         for (int i = 0; i < views.size(); i++) {
             View v = views.get(i);
             v.getLocationOnScreen(mAt);
             mCentres[i] = mAt[0] - v.getTranslationX() + v.getWidth() / 2f;
+            mMiddles[i] = mAt[1] - v.getTranslationY() + v.getHeight() / 2f;
         }
         return views.size();
     }
@@ -317,6 +335,9 @@ final class PagesView extends FrameLayout {
                     mTarget = -1;
                     mRow = rowOf(v);
                     mFrom = mRow < 0 ? -1 : mCards.get(mRow).indexOf(v);
+                    // A card that can move keeps its drag from the scrolling sheet; the space around
+                    // the cards still scrolls it.
+                    if (mMovable) v.getParent().requestDisallowInterceptTouchEvent(true);
                     v.postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     return true;
                 case MotionEvent.ACTION_MOVE: {
@@ -337,9 +358,12 @@ final class PagesView extends FrameLayout {
                         Haptics.tick(v, HapticFeedbackConstants.CLOCK_TICK);
                     }
                     v.setTranslationX(dx);
-                    v.setTranslationY(Math.max(-dp(LIFT_DP), Math.min(dp(LIFT_DP), dy)));
+                    // A wrapped row lets the card follow the finger to another line.
+                    boolean wrapped = v.getParent() instanceof WrapRow && ((WrapRow) v.getParent()).lines() > 1;
+                    v.setTranslationY(wrapped ? dy : Math.max(-dp(LIFT_DP), Math.min(dp(LIFT_DP), dy)));
                     int count = fillCentres(mRow);
-                    int target = PagesModel.slotAt(mCentres, count, event.getRawX());
+                    int target = PagesModel.slotAt(mCentres, mMiddles, count, event.getRawX(),
+                        wrapped ? event.getRawY() : Float.NaN);
                     if (target != mTarget) {
                         mTarget = target;
                         ringTarget(mRow, mFrom, target);
@@ -354,7 +378,7 @@ final class PagesView extends FrameLayout {
                     if (dragged) {
                         if (target >= 0 && target != mFrom) mListener.onMove(mItem, slotIndex(target));
                     } else if (!mHeld) {
-                        mListener.onGo(mItem);
+                        v.performClick();
                     }
                     return true;
                 }
@@ -399,6 +423,81 @@ final class PagesView extends FrameLayout {
             boolean ringed = (i == target && i != from)
                 || (v.getTag() instanceof PagesModel.Item && ((PagesModel.Item) v.getTag()).front);
             ((FrameLayout) v).setForeground(ringed ? EditSurfaceLook.ring(getContext(), true, radius) : null);
+        }
+    }
+
+    /**
+     * A row of cards that goes on to the next line when the next card would pass its width; each
+     * child keeps the size its {@link MarginLayoutParams} ask, its end and bottom margins the gaps.
+     */
+    static final class WrapRow extends ViewGroup {
+        private int mLines;
+
+        WrapRow(@NonNull Context context) {
+            super(context);
+        }
+
+        /** How many lines the last layout took. */
+        int lines() {
+            return mLines;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int mode = MeasureSpec.getMode(widthMeasureSpec);
+            int available = mode == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE
+                : MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int x = 0;
+            int y = 0;
+            int lineHeight = 0;
+            int widest = 0;
+            int lines = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                MarginLayoutParams p = (MarginLayoutParams) child.getLayoutParams();
+                child.measure(MeasureSpec.makeMeasureSpec(p.width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY));
+                int w = p.width + p.getMarginStart() + p.getMarginEnd();
+                int h = p.height + p.topMargin + p.bottomMargin;
+                if (x > 0 && x + p.width + p.getMarginStart() > available) {
+                    y += lineHeight;
+                    x = 0;
+                    lineHeight = 0;
+                }
+                if (x == 0) lines++;
+                x += w;
+                lineHeight = Math.max(lineHeight, h);
+                widest = Math.max(widest, x);
+            }
+            mLines = lines;
+            int width = mode == MeasureSpec.EXACTLY ? MeasureSpec.getSize(widthMeasureSpec)
+                : Math.min(widest, available) + getPaddingLeft() + getPaddingRight();
+            setMeasuredDimension(width, y + lineHeight + getPaddingTop() + getPaddingBottom());
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int available = r - l - getPaddingLeft() - getPaddingRight();
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            int x = 0;
+            int y = getPaddingTop();
+            int lineHeight = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                MarginLayoutParams p = (MarginLayoutParams) child.getLayoutParams();
+                int w = p.width + p.getMarginStart() + p.getMarginEnd();
+                if (x > 0 && x + p.width + p.getMarginStart() > available) {
+                    y += lineHeight;
+                    x = 0;
+                    lineHeight = 0;
+                }
+                int start = x + p.getMarginStart();
+                int left = rtl ? r - l - getPaddingRight() - start - p.width : getPaddingLeft() + start;
+                int top = y + p.topMargin;
+                child.layout(left, top, left + p.width, top + p.height);
+                x += w;
+                lineHeight = Math.max(lineHeight, p.height + p.topMargin + p.bottomMargin);
+            }
         }
     }
 }
