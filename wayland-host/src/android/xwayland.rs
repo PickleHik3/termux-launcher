@@ -76,19 +76,39 @@ pub fn start(state: &mut State, config: XwaylandConfig) {
     let _ = std::fs::create_dir_all(tmp_dir.join(".X11-unix"));
     remove_stale_locks(tmp_dir);
     let log_path = config.runtime_dir.join("tl-xwayland.log");
-    let stderr = File::create(&log_path).map(Stdio::from).unwrap_or_else(|_| Stdio::null());
+    let stderr = File::create(&log_path).ok();
     let envs: Vec<(&str, &Path)> = vec![
         // Command looks the binary up in the child's PATH.
         ("PATH", bin_dir),
         ("TMPDIR", tmp_dir),
         ("XDG_RUNTIME_DIR", &config.runtime_dir),
     ];
-    let (xwayland, client) = match XWayland::spawn(&state.display_handle, None, envs, false, Stdio::null(), stderr, |_| {}) {
-        Ok(v) => v,
-        Err(e) => {
-            lerror!("cannot spawn Xwayland: {e}");
+    // Display 0 is the launcher's own X server (the Display); Xwayland starts from 1 upward, on
+    // the first number with no lock or socket, and on the next one if a spawn is refused.
+    let taken = |n: u32| {
+        tmp_dir.join(format!(".X{n}-lock")).exists() || tmp_dir.join(".X11-unix").join(format!("X{n}")).exists()
+    };
+    let mut from = 1;
+    let (xwayland, client) = loop {
+        let Some(number) = xlock::next_free_display(from, taken) else {
+            lerror!("cannot spawn Xwayland: no free X display");
             return;
-        }
+        };
+        let stderr_out = stderr.as_ref().and_then(|f| f.try_clone().ok()).map(Stdio::from).unwrap_or_else(Stdio::null);
+        let err = match XWayland::spawn(
+            &state.display_handle,
+            Some(number),
+            envs.iter().copied(),
+            false,
+            Stdio::null(),
+            stderr_out,
+            |_| {},
+        ) {
+            Ok(v) => break v,
+            Err(e) => e.to_string(),
+        };
+        lwarn!("Xwayland cannot take display :{number}: {err}");
+        from = number + 1;
     };
     let wm_client = client.clone();
     let socket_dir = tmp_dir.join(".X11-unix");
