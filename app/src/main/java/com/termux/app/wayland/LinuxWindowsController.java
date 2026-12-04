@@ -1577,8 +1577,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         if (v.getScaleX() != scale) v.setScaleX(scale);
         if (v.getScaleY() != scale) v.setScaleY(scale);
-        // A whole-shown Main window's view does not follow its slot, so a slot change is told here.
-        if (w.fitting) reconfigure(w);
+        // A view at its drawn size does not follow its slot, so a slot change is told here: the size
+        // a whole-shown Main window is told, and the scale a drawn Fixed one is told (at the size
+        // its view is being laid out at, not the one it still has). Both compare first.
+        if (w.fitting) {
+            reconfigure(w);
+        } else if (drawn && w.scales()) {
+            try {
+                sendConfigure(w, lw, lh);
+            } catch (RemoteException ignored) {
+            }
+        }
     }
 
     // ---- windows over the page in front -------------------------------------------------------
@@ -2408,7 +2417,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
         }
         if (service == null || width <= 0 || height <= 0) return;
-        float scale = scale(w, width);
+        // A window laid out at its drawn size takes the scale its slot would give it, not one
+        // chosen for its own narrower width (which would shrink its text, and its width again).
+        int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
+            ? ((FrameLayout) w.view.getParent()).getWidth() : 0;
+        float scale = scale(w, LinuxWindowRow.scaleWidth(w.placedAtDrawn(), width, slotWidth));
         // A desktop draws at a whole factor and its view shows it scaled down to the stop.
         if (WaylandDesktopServer.isRootfulTitle(w.title)) scale = WaylandDesktopServer.hostScale(scale);
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window

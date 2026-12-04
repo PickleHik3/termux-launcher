@@ -193,6 +193,15 @@ public final class LinuxWindowRow {
     }
 
     /**
+     * The width a window's scale is chosen for ({@link LinuxDisplayScale#windowScale}): its slot's
+     * when its view is laid out at its drawn size (a Fixed window, a Main one shown whole), else its
+     * view's. A slot not laid out yet ({@code slotPx <= 0}) leaves the view's.
+     */
+    public static int scaleWidth(boolean atDrawn, int viewPx, int slotPx) {
+        return atDrawn && slotPx > 0 ? slotPx : viewPx;
+    }
+
+    /**
      * A touch at {@code v} px along an axis of a view {@code viewPx} long, in the units of the size
      * the host was told ({@code sentPx}), which it maps onto the app. They differ for a Main window
      * shown whole at its drawn size while it is told its slot's ({@link #fixedFrame}); otherwise
