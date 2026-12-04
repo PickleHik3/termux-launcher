@@ -274,6 +274,51 @@ public class DockThingsIntegrationTest {
         assertEquals(before, DockLayoutStore.shared(activity).current());
     }
 
+    // ------------------------------------------------------------------------------ pages
+
+    @Test
+    public void aSidewaysSwipeTurnsTheDocksPagesAndAKeyStillMoves() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        List<List<DockItem>> pages = Arrays.asList(
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.button(DockButton.of(DockAct.key("b")), 1)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), turning));
+        openAsStored();
+        assertEquals(2, controller().pageCount());
+        Thing a = thing(id(0, 0, 0));
+        // Up or down is a move, not a page.
+        assertFalse(things.beginSwipe(a, cellX(0), rowY(), cellX(0) + 2, rowY() - 30));
+        // Sideways, the finger going left: the next page comes in front; nothing is selected or moved.
+        assertTrue(things.beginSwipe(a, cellX(0), rowY(), cellX(0) - 20, rowY()));
+        things.swipe(cellX(0) - 120, rowY());
+        things.endSwipe(false);
+        assertEquals(1, controller().page());
+        assertTrue(controller().selection().isEmpty());
+        assertEquals(turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        stage.land();
+        // A canceled swipe turns nothing.
+        Thing x = thing(id(0, 1, 0));
+        assertTrue(things.beginSwipe(x, cellX(0), rowY(), cellX(0) + 20, rowY()));
+        things.endSwipe(true);
+        assertEquals(1, controller().page());
+        // A drag on the selected key still moves it.
+        editMode.select(x.id);
+        assertTrue(things.beginMove(x, cellX(0), rowY()));
+        things.move(cellX(2), rowY());
+        things.endMove(false);
+        assertNotNull(DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0));
+        assertEquals(2, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL)
+            .rows().get(0).itemsOf(1).get(0).first());
+    }
+
+    @Test
+    public void aDockWithOnePageDoesNotTurn() {
+        open();
+        assertFalse(things.beginSwipe(thing(id(0, 0, 0)), cellX(0), rowY(), cellX(0) - 40, rowY()));
+    }
+
     // ------------------------------------------------------------------------------ cards
 
     /** The view in {@code root} whose text is {@code words}, or null. */

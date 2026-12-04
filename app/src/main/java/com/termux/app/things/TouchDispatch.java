@@ -11,8 +11,10 @@ import androidx.annotation.Nullable;
  * <li>A press on a handle of a selected thing sizes it at once.</li>
  * <li>A press on a selected thing moves it at once (as widget editing always has).</li>
  * <li>A press on another thing: let go before the hold and it is a <b>tap</b> (select it alone);
- * travel before the hold and it is selected and moved; <b>hold</b> and let go adds it to what is
- * selected (selects it when nothing is); hold and travel selects it and moves it.</li>
+ * travel before the hold and it is selected and moved, unless its provider reads the travel as a
+ * swipe of its own ({@link ThingProvider#beginSwipe}: the Dock's pages turn); <b>hold</b> and let
+ * go adds it to what is selected (selects it when nothing is); hold and travel selects it and moves
+ * it.</li>
  * <li>A second finger before the gesture moved anything watches for a <b>pinch in</b> (the fingers
  * closing to {@link #PINCH_IN_RATIO} of their start apart), the pages view's door.</li>
  * <li>A press on no thing is not claimed ({@link #down} false): it belongs to the screen under edit
@@ -51,12 +53,25 @@ public final class TouchDispatch {
 
         /** Two fingers closed: the pages view's door. */
         void pinchIn();
+
+        /** A press on {@code hit} travelled before the hold: true when its provider swipes instead. */
+        default boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float downX, float downY, float x, float y) {
+            return hit.provider.beginSwipe(hit.thing, downX, downY, x, y);
+        }
+
+        default void swipe(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.swipe(x, y);
+        }
+
+        default void endSwipe(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+            hit.provider.endSwipe(canceled);
+        }
     }
 
     /** The share of their starting distance two fingers close to for a pinch in. */
     public static final float PINCH_IN_RATIO = 0.75f;
 
-    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, PINCHING, SPENT }
+    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, PINCHING, SPENT }
 
     @NonNull private final Target mTarget;
     private final float mSlopPx;
@@ -108,6 +123,11 @@ public final class TouchDispatch {
             case PRESSED:
             case HELD:
                 if (!travelled(x, y)) return;
+                // Quick travel its provider reads as its own swipe: nothing is selected or moved.
+                if (mState == State.PRESSED && mTarget.beginSwipe(hit, mDownX, mDownY, x, y)) {
+                    mState = State.SWIPING;
+                    return;
+                }
                 // Travel on a thing: it is selected alone and the same finger moves it.
                 mTarget.select(hit);
                 mState = mTarget.beginMove(hit, mDownX, mDownY) ? State.MOVING : State.SPENT;
@@ -118,6 +138,9 @@ public final class TouchDispatch {
                 return;
             case SIZING:
                 mTarget.size(hit, x, y);
+                return;
+            case SWIPING:
+                mTarget.swipe(hit, x, y);
                 return;
             default:
         }
@@ -173,6 +196,9 @@ public final class TouchDispatch {
                 return;
             case SIZING:
                 mTarget.endSize(hit, canceled);
+                return;
+            case SWIPING:
+                mTarget.endSwipe(hit, canceled);
                 return;
             case PINCHING:
                 if (!canceled && pinchStart > 0f && pinchNow <= pinchStart * PINCH_IN_RATIO) {

@@ -78,6 +78,22 @@ public interface ThingProvider {
     default void endMove(boolean canceled) {
     }
 
+    /**
+     * A press on {@code thing}, neither selected nor held, travelled from ({@code downX},
+     * {@code downY}) to ({@code x}, {@code y}): true when the provider reads it as a swipe of its own
+     * (the Dock turning its pages) rather than a move; false lets it select and move the thing.
+     */
+    default boolean beginSwipe(@NonNull Thing thing, float downX, float downY, float x, float y) {
+        return false;
+    }
+
+    default void swipe(float x, float y) {
+    }
+
+    /** The swipe ended: the finger let go, or the gesture was taken away ({@code canceled}). */
+    default void endSwipe(boolean canceled) {
+    }
+
     /** A drag of {@code handle} begins; false refuses it. */
     default boolean beginSize(@NonNull Handle handle, float x, float y) {
         return false;

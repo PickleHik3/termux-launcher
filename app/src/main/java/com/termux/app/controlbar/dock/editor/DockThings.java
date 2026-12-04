@@ -121,6 +121,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
      * Dock's next geometry lands, so it is not cleared for a thing that is not drawn yet.
      */
     @Nullable private Geometry mSelectionWaitsOn;
+    /** When the last press on the Dock came down (a swipe's speed), and a sideways swipe under way. */
+    private long mPressAt;
+    private boolean mSwiping;
+    private float mSwipeDownX;
+    private float mSwipeX;
+    private float mSwipeSpan;
 
     public DockThings(@NonNull Hosts hosts, @NonNull EditMode editMode) {
         mHosts = hosts;
@@ -268,6 +274,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (front == DockLayoutKind.LINUX_APPS && mFollowedLinked) front = DockLayoutKind.TERMINAL;
         if (front == controller.kind()) return false;
         if (mOverlay != null) mOverlay.endDriven(true);
+        mSwiping = false;
         controller.chooseKind(front);
         return true;
     }
@@ -327,6 +334,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
         if (controller == null || gestures == null || !controller.isOpen()) return null;
+        mPressAt = android.os.SystemClock.uptimeMillis();
         origin();
         Target target = gestures.hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.ROW_HANDLE) return rowThing(target.row);
@@ -449,6 +457,44 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void endMove(boolean canceled) {
         endDrag(canceled);
+    }
+
+    /**
+     * A quick sideways travel on a key of a row that turns: the Dock's pages turn, as they do
+     * outside edit mode. Up or down, a held key, or a selected one moves instead.
+     */
+    @Override
+    public boolean beginSwipe(@NonNull Thing thing, float downX, float downY, float x, float y) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.pageCount() < 2) return false;
+        if (Math.abs(x - downX) <= Math.abs(y - downY)) return false;
+        DockEdit.Spot spot = spotOf(thing.id);
+        DockEditorStage.Row row = spot == null ? null : geometry().row(spot.row);
+        if (row == null || row.pageCount < 2) return false;
+        mSwiping = true;
+        mSwipeDownX = downX;
+        mSwipeX = x;
+        mSwipeSpan = row.bounds.width();
+        return true;
+    }
+
+    @Override
+    public void swipe(float x, float y) {
+        if (mSwiping) mSwipeX = x;
+    }
+
+    /** The swipe let go: the page it settles on, by the app deck's thresholds as the Dock's own swipe. */
+    @Override
+    public void endSwipe(boolean canceled) {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        boolean swiping = mSwiping;
+        mSwiping = false;
+        if (!swiping || canceled || controller == null || host == null || !controller.isOpen()) return;
+        float slop = android.view.ViewConfiguration.get(host.activity()).getScaledTouchSlop();
+        int page = com.termux.app.controlbar.AppDeckLayout.settlePage(controller.page(), mSwipeX - mSwipeDownX,
+            mSwipeSpan, android.os.SystemClock.uptimeMillis() - mPressAt, slop, controller.pageCount());
+        controller.turnTo(page);
     }
 
     @Override

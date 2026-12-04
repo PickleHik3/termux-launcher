@@ -14,6 +14,8 @@ final class FakeProvider implements ThingProvider {
     final List<Object[]> handles = new ArrayList<>();
     final List<String> calls = new ArrayList<>();
     boolean refuseMove;
+    /** Reads sideways travel as its own swipe. */
+    boolean swipesSideways;
 
     FakeProvider add(@NonNull String id, @Nullable String parent, @NonNull String label,
                      @Nullable Thing.Box box) {
@@ -51,6 +53,20 @@ final class FakeProvider implements ThingProvider {
 
     @Override public void selectionChanged(@NonNull Selection selection) {
         calls.add("selection " + selection.ids());
+    }
+
+    @Override public boolean beginSwipe(@NonNull Thing thing, float downX, float downY, float x, float y) {
+        if (!swipesSideways || Math.abs(x - downX) <= Math.abs(y - downY)) return false;
+        calls.add("beginSwipe " + thing.id);
+        return true;
+    }
+
+    @Override public void swipe(float x, float y) {
+        calls.add("swipe " + (int) x + "," + (int) y);
+    }
+
+    @Override public void endSwipe(boolean canceled) {
+        calls.add("endSwipe " + canceled);
     }
 
     @Override public boolean beginMove(@NonNull Thing thing, float x, float y) {
