@@ -509,7 +509,11 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     private AddResult abandon(@NonNull WidgetAddTransaction transaction, @NonNull AddResult result) {
         AddObserver observer = addObserver;
         if (observer != null) observer.onAddAbandoned(transaction.appWidgetId);
-        if (!repository.beginPendingDeletion(transaction)) {
+        // A replacement's tombstone would sit on the widget it stands in for, which is still there:
+        // the pending reservation, cleared only below, already names the ID durably.
+        boolean replacing = transaction.replacesId != 0
+            && repository.get(transaction.replacesId) != null;
+        if (!replacing && !repository.beginPendingDeletion(transaction)) {
             // Storage is already failing, so retaining the system allocation would create an
             // untrackable leak. Delete the one known ID immediately; the older durable pending
             // record, if any, is harmless and can be cleared by a later reconciliation.
