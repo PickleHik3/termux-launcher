@@ -342,6 +342,74 @@ public class ShaderStoreTest {
         assertFalse(ShaderStore.hasPending(mContext));
     }
 
+    @Test
+    public void provenAThenBThenReapplyingAWritesNoMarker() throws IOException {
+        freshMarkers();
+        writeShader("qa", "a", 1_000_000L);
+        writeShader("qb", "b", 1_000_000L);
+        WallpaperMotion a = WallpaperMotion.shader("qa");
+        WallpaperMotion b = WallpaperMotion.shader("qb");
+        ShaderStore.apply(mContext, prefs(), a);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, a));
+        ShaderStore.apply(mContext, prefs(), b);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, b));
+        ShaderStore.apply(mContext, prefs(), a);
+        assertFalse("A is still proven after B", ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void provenSetIsBoundedAtEightAndDropsTheOldest() {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) keys = ShaderStore.provenWith(keys, "k" + i, 8);
+        assertEquals(java.util.Arrays.asList("k9", "k8", "k7", "k6", "k5", "k4", "k3", "k2"), keys);
+        assertEquals(java.util.Arrays.asList("k5", "k9", "k8", "k7", "k6", "k4", "k3", "k2"),
+            ShaderStore.provenWith(keys, "k5", 8));
+    }
+
+    @Test
+    public void provenFileFromBeforeReadsAsOneKey() throws IOException {
+        freshMarkers();
+        writeShader("qo", "a", 1_000_000L);
+        WallpaperMotion motion = WallpaperMotion.shader("qo");
+        File proven = ShaderStore.provenFile(mContext);
+        assertTrue(proven.getParentFile().mkdirs() || proven.getParentFile().isDirectory());
+        Files.write(proven.toPath(), ShaderStore.proofKey(mContext, motion).getBytes(StandardCharsets.UTF_8));
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertFalse(ShaderStore.hasPending(mContext));
+        ShaderStore.proved(mContext, "shader:z|1");
+        assertEquals(2, new String(Files.readAllBytes(proven.toPath()), StandardCharsets.UTF_8).split("\n").length);
+    }
+
+    @Test
+    public void shaderWhosePhotoNameChangesIsOnTrialAgain() throws IOException {
+        freshMarkers();
+        writeShader("qn", "a", 1_000_000L);
+        File dir = ShaderStore.sourceFile(mContext, "qn").getParentFile();
+        File one = new File(dir, "one.png");
+        File two = new File(dir, "two.png");
+        Files.write(one.toPath(), new byte[] {1});
+        Files.write(two.toPath(), new byte[] {1});
+        assertTrue(one.setLastModified(5_000_000L));
+        assertTrue(two.setLastModified(5_000_000L));
+        ShaderStore.writeMeta(mContext, "qn", new ShaderStore.Meta("S", ShaderSafety.Quality.HALF, 30, "one.png", null));
+        WallpaperMotion motion = WallpaperMotion.shader("qn");
+        ShaderStore.apply(mContext, prefs(), motion);
+        ShaderStore.proved(mContext, ShaderStore.proofKey(mContext, motion));
+        ShaderStore.writeMeta(mContext, "qn", new ShaderStore.Meta("S", ShaderSafety.Quality.HALF, 30, "two.png", null));
+        ShaderStore.apply(mContext, prefs(), motion);
+        assertTrue("another photo with the same time is unproven", ShaderStore.hasPending(mContext));
+    }
+
+    @Test
+    public void keyTextCannotCarryANewlineOrTheSeparator() {
+        assertEquals("", ShaderStore.keyText(null));
+        assertEquals("a%0ab%7cc%2cd", ShaderStore.keyText("a\nb|c,d"));
+        // Distinct names stay distinct, so a second photo never inherits the first one's proof.
+        org.junit.Assert.assertNotEquals(ShaderStore.keyText("wall,day.png"),
+            ShaderStore.keyText("wall_day.png"));
+        org.junit.Assert.assertNotEquals(ShaderStore.keyText("a%2cb"), ShaderStore.keyText("a,b"));
+    }
+
     private static int countId(java.util.List<ShaderStore.Entry> entries, String id) {
         int n = 0;
         for (ShaderStore.Entry e : entries) if (e.id.equals(id)) n++;
