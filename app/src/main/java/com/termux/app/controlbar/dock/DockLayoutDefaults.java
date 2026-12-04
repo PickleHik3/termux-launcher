@@ -90,8 +90,10 @@ public final class DockLayoutDefaults {
     public static DockRow statusRow(int cells) {
         List<DockItem> status = new ArrayList<>();
         status.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
-        status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - READINGS_CELLS));
-        status.add(DockItem.block(DockBlock.READINGS, cells - READINGS_CELLS, READINGS_CELLS));
+        // The readings give up cells before the marks do, so the three blocks hold at every cell count.
+        int readings = Math.min(READINGS_CELLS, cells - CHIP_CELLS - DockBlock.MARKS.minCells());
+        status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - readings));
+        status.add(DockItem.block(DockBlock.READINGS, cells - readings, readings));
         return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status);
     }
 

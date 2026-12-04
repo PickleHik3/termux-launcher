@@ -212,6 +212,20 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
+    public void workspaceDoesNotOfferInactiveReadings() {
+        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
+            for (String place : new String[] {"top", "hidden"}) {
+                List<String> ids = blockIds(DockPickerCatalogue.entries(DockLayout.empty(), null, kind, place));
+                assertFalse(kind + " " + place, ids.contains("block:readings"));
+                assertFalse(kind + " " + place, ids.contains("block:marks"));
+                assertTrue(kind + " " + place, ids.contains("block:chip"));
+            }
+            assertTrue(blockIds(DockPickerCatalogue.entries(DockLayout.empty(), null, kind, "dock"))
+                .contains("block:readings"));
+        }
+    }
+
+    @Test
     public void theStatusBarsOwnListHoldsTheStatusBlocksItDoesNotDraw() {
         List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null));
         assertEquals(java.util.Collections.<String>emptyList(), all);

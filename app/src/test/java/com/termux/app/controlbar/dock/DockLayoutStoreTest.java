@@ -51,6 +51,10 @@ public class DockLayoutStoreTest {
 
     /** The Home layout a Dock edit saved before the format line: status Top, so no status blocks. */
     private DockLayoutStore storeOverLegacyHome(DockLayout home) {
+        return storeOverLegacyHome(home, StatusPlacement.TOP);
+    }
+
+    private DockLayoutStore storeOverLegacyHome(DockLayout home, String place) {
         DockLayouts layouts = DockLayoutDefaults.shipped(false, false, false)
             .with(DockLayoutKind.HOME, home);
         Map<String, String> lines = new LinkedHashMap<>();
@@ -61,7 +65,59 @@ public class DockLayoutStoreTest {
         }
         file.clear();
         file.putAll(lines);
-        return store();
+        return new DockLayoutStore(storage, placed(place), Runnable::run);
+    }
+
+    private static DockShippedLayouts.Source placed(String place) {
+        return new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
+            @Override public String statusPlace() { return place; }
+        };
+    }
+
+    private static DockLayout sixCells(DockLayout layout) {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
+            DockItem.block(DockBlock.PINNED_APPS, 0, 6))));
+        rows.addAll(layout.rows().subList(layout.rows().size() - 1, layout.rows().size()));
+        return DockLayout.of(rows).withCells(6);
+    }
+
+    @Test
+    public void migratesSixCellHome() {
+        DockLayout edited = sixCells(withSecondRow(DockLayoutDefaults.home(false, false, false)));
+        assertEquals(6, edited.cells());
+        DockLayoutStore store = storeOverLegacyHome(edited);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        assertFalse(DockLimits.check(store.current()).isProblem());
+        assertEquals(DockLayoutDefaults.statusRow(6), home.rows().get(0));
+        assertEquals(edited.rows(), home.rows().subList(1, home.rows().size()));
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        DockLayout again = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
+            .current().of(DockLayoutKind.HOME);
+        assertEquals(home, again);
+    }
+
+    @Test
+    public void statusRowValidatesAtEveryAllowedCellCount() {
+        for (int cells = DockLayout.MIN_CELLS; cells <= DockLayout.MAX_CELLS; cells++) {
+            DockLayout home = DockLayout.of(Collections.singletonList(DockLayoutDefaults.statusRow(cells)))
+                .withCells(cells);
+            assertFalse("cells " + cells, DockLimits.check(
+                DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
+            assertEquals(3, DockLayoutDefaults.statusRow(cells).itemsOf(0).size());
+        }
+    }
+
+    @Test
+    public void preservesLegacyEmptyDock() {
+        DockLayout empty = withSecondRow(DockLayoutDefaults.home(false, false, false));
+        DockLayoutStore store = storeOverLegacyHome(empty, StatusPlacement.DOCK);
+        assertFalse(holdsStatus(store.current().of(DockLayoutKind.HOME)));
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        DockLayoutStore unknown = storeOverLegacyHome(empty, null);
+        assertFalse(holdsStatus(unknown.current().of(DockLayoutKind.HOME)));
+        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
     }
 
     private static boolean holdsStatus(DockLayout home) {

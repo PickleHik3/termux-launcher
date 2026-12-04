@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.StatusRow;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
@@ -165,19 +166,26 @@ public final class DockLayoutStore {
     }
 
     /**
-     * The one-time step for lines saved before {@link #FORMAT_KEY}: a stored Home layout with no
-     * status block gets the shipped status row back as a new first row (every custom button and
-     * row stays); unchanged when the rows are at their limit. The lines are then saved marked.
-     * A failure leaves the lines as they were, to be tried at the next start.
+     * The one-time step for lines saved before {@link #FORMAT_KEY}. The old model dropped the status
+     * row from a Home layout saved while status stood on top or hidden; such a layout (stored, no
+     * status block) gets the shipped row back as a new first row, every custom button and row
+     * staying. Under the Dock place the old layout kept the blocks, so their absence was the user's
+     * choice and stays. The lines are then saved marked. Nothing is marked when the place cannot be
+     * told or the row cannot fit the rows' limits, and a failure leaves the lines as they were: it
+     * is tried again at the next start.
      */
     private void migrate() {
         try {
+            String place = mShipped.statusPlace();
+            if (place == null) return;
             DockLayouts layouts = mCurrent;
-            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)) {
+            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)
+                && StatusRow.holder(place) != StatusRow.Bar.DOCK) {
                 DockLayout home = layouts.of(DockLayoutKind.HOME);
                 DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
-                DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
-                if (fixed != home && !DockLimits.check(next).isProblem()) {
+                if (fixed != home) {
+                    DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
+                    if (DockLimits.check(next).isProblem()) return;
                     store(next);
                     return;
                 }

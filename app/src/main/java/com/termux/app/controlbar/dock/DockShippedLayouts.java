@@ -43,6 +43,15 @@ public final class DockShippedLayouts {
          * changes, for as long as this source lives. The default watches nothing.
          */
         default void watch(@NonNull Runnable changed) {}
+
+        /**
+         * Where status stands now ({@code StatusPlacement}); null when it cannot be told, which
+         * leaves the saved layouts as they are (the store's one-time step waits for the next start).
+         */
+        @Nullable
+        default String statusPlace() {
+            return null;
+        }
     }
 
     /** The settings the shipped layouts derive from: a change of any of them derives them again. */
@@ -113,6 +122,13 @@ public final class DockShippedLayouts {
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX));
+        }
+
+        @Nullable
+        @Override
+        public String statusPlace() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            return preferences == null ? null : preferences.getTerlBarStatusPlace();
         }
 
         @Override
