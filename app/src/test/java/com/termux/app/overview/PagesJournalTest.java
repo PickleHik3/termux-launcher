@@ -6,7 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.journal.EditJournal;
 import com.termux.app.tiling.StackAxis;
+import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.WindowSpec;
 
 import org.junit.Test;
 
@@ -211,6 +213,65 @@ public class PagesJournalTest {
         assertTrue(journal.undo());
         assertEquals("z goes back below y, not whatever now stands at 2",
             Arrays.asList("y", "z"), pages.workspaces);
+    }
+
+    /** Workspaces as a real stack does it: identity of its own, the empty one waiting at the end. */
+    private static final class StackPages extends Pages {
+        final TilingStack stack = TilingStack.empty(0);
+
+        long open(int workspace) {
+            return stack.openIn(Place.workspace(workspace), WindowSpec.shell("/"), false);
+        }
+
+        @Override public int workspaceCount() { return stack.movableWorkspaceCount(); }
+        @Override public long workspaceKey(int number) {
+            return stack.workspace(number) == null || stack.workspace(number).isEmpty() ? 0
+                : stack.workspace(number).uid();
+        }
+        @Override public int workspaceNumber(long key) { return stack.numberOfUid(key); }
+        @Override public boolean moveWorkspace(int from, int to) { return stack.moveWorkspace(from, to); }
+    }
+
+    @Test public void undoMoveAfterAnchorCloses() {
+        StackPages pages = new StackPages();
+        long a = pages.open(1);
+        long b1 = pages.open(2);
+        long b2 = pages.open(2);
+        long c = pages.open(3);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        assertTrue(pages.moveWorkspace(2, 1));
+        domain.movedWorkspace(2, 1);
+        assertEquals(Place.workspace(1), pages.stack.placeOf(b1));
+        // The window that stood for Workspace B closes; B goes on by its other.
+        pages.stack.close(b1);
+
+        assertTrue(journal.undo());
+
+        assertEquals("B is back at 2", Place.workspace(2), pages.stack.placeOf(b2));
+        assertEquals(Place.workspace(1), pages.stack.placeOf(a));
+        assertEquals(Place.workspace(3), pages.stack.placeOf(c));
+        assertFalse(journal.canUndo());
+    }
+
+    @Test public void undoMoveToTheFrontNeverTargetsTheWaitingWorkspace() {
+        StackPages pages = new StackPages();
+        long a = pages.open(1);
+        long b = pages.open(2);
+        long c = pages.open(3);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        assertEquals("A, B, C and the one waiting", 4, pages.stack.workspaceCount());
+        assertTrue(pages.moveWorkspace(3, 1));
+        domain.movedWorkspace(3, 1);
+        // A closes on its own: C, B and the waiting one remain.
+        pages.stack.close(a);
+
+        assertTrue(journal.undo());
+
+        assertEquals(Place.workspace(1), pages.stack.placeOf(b));
+        assertEquals("C goes back below B, not into the waiting slot", Place.workspace(2), pages.stack.placeOf(c));
+        assertFalse("the step is consumed", journal.canUndo());
     }
 
     @Test public void undoRemoveRestoresNamedHomePage() {

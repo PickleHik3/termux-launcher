@@ -17,7 +17,7 @@ import java.util.Map;
  * step: its shells or widget ids are gone for good, and the question before it says so.
  *
  * <p>A step names its page by identity, never by position: a Home page by its wall id, a Workspace
- * by a window it holds. Positions change under a step (another page went, Workspaces renumbered),
+ * by its own id (not by a window it holds: windows move between Workspaces). Positions change under a step (another page went, Workspaces renumbered),
  * identities do not; a step whose page has gone since is spent and Undo passes over it. A Home page
  * put back gets a new wall id, and the older steps that named it follow it.
  *
@@ -34,10 +34,11 @@ public final class PagesJournal implements EditJournal.Domain {
         int homePageId(int index);
         /** The index of the Home page with wall id {@code id}; -1 when it is gone. */
         int homePageIndex(int id);
+        /** How many Workspaces can be moved or be a move's destination: not the empty one waiting at the end. */
         int workspaceCount();
-        /** Who Workspace {@code number} is: a window it holds; 0 for none. */
+        /** Who Workspace {@code number} is, whatever it holds or whatever number it takes later; 0 for none. */
         long workspaceKey(int number);
-        /** The number of the Workspace holding window {@code key}; 0 when it is gone. */
+        /** The number of the Workspace {@code key} names; 0 when it is gone. */
         int workspaceNumber(long key);
         /** Home page {@code from} goes to index {@code to}; false when it stayed. */
         boolean moveHomePage(int from, int to);
@@ -67,7 +68,7 @@ public final class PagesJournal implements EditJournal.Domain {
         final Kind kind;
         /** A Home page's wall id when the step was made ({@link #mPutBack} follows it); -1 for a Workspace. */
         final int id;
-        /** A Workspace's window; 0 for a Home page. */
+        /** A Workspace's key ({@link Ops#workspaceKey}); 0 for a Home page. */
         final long key;
         /** The index or number it stood at before the step. */
         final int was;
