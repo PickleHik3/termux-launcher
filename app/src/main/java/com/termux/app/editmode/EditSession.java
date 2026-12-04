@@ -3,6 +3,7 @@ package com.termux.app.editmode;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.journal.EditJournal;
 import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlProperty;
 import com.termux.app.look.TerlSurface;
@@ -617,6 +618,8 @@ public final class EditSession {
     /** One Undo step: each setting it moved, from (index 0) and to (index 1). */
     private static final class Step {
         final Map<Setting, Object[]> rows = new LinkedHashMap<>();
+        /** The handle {@link EditJournal} knows this step by; 0 until it is pushed. */
+        long token;
     }
 
     @NonNull private final TerlLookStore mStore;
@@ -635,6 +638,10 @@ public final class EditSession {
     /** Settings the session changed that were written from outside since. */
     private final Set<Setting> mKeptElsewhere = new HashSet<>();
     private final Deque<Step> mUndo = new ArrayDeque<>();
+    @Nullable private EditJournal mJournal;
+    private long mNextToken = 1;
+    /** The journal's order as {@link #save()} left it, until {@link #attachJournal} takes it. */
+    @Nullable private String mCarriedJournal;
     /** Drags in progress: where each started. */
     private final Map<Setting, Object> mDragStart = new HashMap<>();
     private boolean mEnded;
@@ -942,11 +949,70 @@ public final class EditSession {
             mLastWritten.put(move.getKey(), to);
             step.rows.put(move.getKey(), new Object[] {move.getValue()[0], to});
         }
-        if (!step.rows.isEmpty()) mUndo.push(step);
+        if (!step.rows.isEmpty()) pushStep(step);
         return pick;
     }
 
     // ---------------------------------------------------------------- history
+
+    /** Keeps a step as the next Undo and tells the journal, which orders it among the other domains'. */
+    private void pushStep(@NonNull Step step) {
+        step.token = mNextToken++;
+        mUndo.push(step);
+        if (mJournal != null) mJournal.recorded(mDomain, step.token);
+    }
+
+    /**
+     * Reports every step to {@code journal} from now on (the "looks" domain), and takes its order
+     * back from the carry string this session was restored from. This session's own {@link #undo}
+     * and {@link #revert} keep working; the journal skips what they took. Null detaches.
+     */
+    public void attachJournal(@Nullable EditJournal journal) {
+        mJournal = journal;
+        if (journal == null) return;
+        String carried = mCarriedJournal;
+        mCarriedJournal = null;
+        if (carried != null) journal.restore(carried);
+        journal.register(mDomain);
+    }
+
+    private final EditJournal.Domain mDomain = new EditJournal.Domain() {
+        @NonNull @Override public String id() {
+            return EditJournal.DOMAIN_LOOKS;
+        }
+
+        @Override public boolean hasStep(long token) {
+            if (mEnded) return false;
+            // A step whose settings were all written from outside since is gone (and stays there).
+            reconcile();
+            for (Step step : mUndo) if (step.token == token) return true;
+            return false;
+        }
+
+        @Override public boolean undoLast() {
+            if (!canUndo()) return false;
+            undo();
+            return true;
+        }
+
+        @Override public void revertAll() {
+            revert();
+        }
+
+        @Override public void forget(long token) {
+            Iterator<Step> steps = mUndo.iterator();
+            while (steps.hasNext()) {
+                if (steps.next().token == token) {
+                    steps.remove();
+                    return;
+                }
+            }
+        }
+
+        @Override public boolean survivesRebuild() {
+            return true;
+        }
+    };
 
     public boolean canUndo() {
         if (mEnded) return false;
@@ -982,7 +1048,7 @@ public final class EditSession {
             step.rows.put(setting, new Object[] {now, base});
             write(setting, base);
         }
-        if (!step.rows.isEmpty()) mUndo.push(step);
+        if (!step.rows.isEmpty()) pushStep(step);
     }
 
     /**
@@ -1062,6 +1128,11 @@ public final class EditSession {
                 steps.put(rows);
             }
             out.put("undo", steps);
+            JSONArray tokens = new JSONArray();
+            for (Step step : mUndo) tokens.put(step.token);
+            out.put("tokens", tokens);
+            out.put("nextToken", mNextToken);
+            if (mJournal != null) out.put("journal", mJournal.save());
             return out.toString();
         } catch (JSONException e) {
             return null;
@@ -1123,6 +1194,20 @@ public final class EditSession {
                 }
                 session.mUndo.addLast(step);
             }
+            // Steps carried before the journal existed get fresh tokens.
+            JSONArray tokens = in.optJSONArray("tokens");
+            long next = in.optLong("nextToken", 1);
+            int index = 0;
+            for (Step step : session.mUndo) {
+                step.token = tokens != null && index < tokens.length()
+                    ? tokens.getLong(index) : next++;
+                index++;
+            }
+            session.mNextToken = Math.max(next, 1);
+            for (Step step : session.mUndo) {
+                session.mNextToken = Math.max(session.mNextToken, step.token + 1);
+            }
+            session.mCarriedJournal = in.optString("journal", null);
         } catch (JSONException e) {
             return null;
         }
@@ -1353,7 +1438,7 @@ public final class EditSession {
     private void push(@NonNull Setting setting, @Nullable Object from, @Nullable Object to) {
         Step step = new Step();
         step.rows.put(setting, new Object[] {from, to});
-        mUndo.push(step);
+        pushStep(step);
     }
 
     /**

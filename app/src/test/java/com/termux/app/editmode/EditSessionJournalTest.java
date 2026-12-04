@@ -1,0 +1,213 @@
+package com.termux.app.editmode;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.edit.DockEditSession;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.TerlProperty;
+import com.termux.app.look.TerlSurface;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Test;
+
+/** EditSession and DockEditSession report to one journal, which orders their Undo. */
+public class EditSessionJournalTest {
+
+    private static final TerlSurface KEYBOARD = TerlSurface.KEYBOARD;
+    private static final TerlProperty OPACITY = TerlProperty.OPACITY;
+    private static final TerlProperty BLUR = TerlProperty.BLUR;
+    private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
+
+    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final EditJournal journal = new EditJournal();
+
+    private void drag(EditSession session, TerlProperty property, int value) {
+        session.dragStarted(KEYBOARD, property);
+        session.set(KEYBOARD, property, value);
+        session.dragEnded(KEYBOARD, property);
+    }
+
+    private static final class Dock {
+        final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts live = shipped;
+        final DockEditSession session = new DockEditSession(shipped, shipped,
+            new DockEditSession.Sink() {
+                @Override public boolean save(@NonNull DockLayouts layouts) {
+                    live = layouts;
+                    return true;
+                }
+
+                @NonNull @Override public DockLayouts live() {
+                    return live;
+                }
+            });
+
+        void addKey(String name) {
+            assertEquals(null, session.apply(
+                DockEdit.add(session.current(), T, 0, 0, DockButton.of(DockAct.key(name)))));
+        }
+    }
+
+    @Test
+    public void looksAndDockStepsUndoInTheOrderTheyWereMade() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+
+        drag(looks, OPACITY, 40);
+        dock.addKey("esc");
+        drag(looks, BLUR, 7);
+        dock.addKey("tab");
+        assertEquals(4, journal.size());
+
+        assertTrue(journal.undo());   // the second Dock key
+        assertEquals(1, dock.session.changes());
+        assertEquals(7, store.value(KEYBOARD, BLUR));
+        assertTrue(journal.undo());   // the Blur drag
+        assertFalse(store.holdsOwn(KEYBOARD, BLUR));
+        assertEquals(40, store.value(KEYBOARD, OPACITY));
+        assertTrue(journal.undo());   // the first Dock key
+        assertEquals(0, dock.session.changes());
+        assertTrue(journal.undo());   // the Opacity drag
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+        assertFalse(journal.undo());
+    }
+
+    @Test
+    public void aSettingWrittenFromOutsideStaysAndItsStepIsSkipped() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+
+        drag(looks, OPACITY, 40);
+        dock.addKey("esc");
+        store.setOwn(KEYBOARD, OPACITY, 20);   // launcherctl, terl.conf, Settings...
+
+        assertEquals(1, journal.size());
+        assertTrue(journal.undo());
+        assertEquals(0, dock.session.changes());
+        assertFalse(journal.undo());
+        assertEquals(20, store.value(KEYBOARD, OPACITY));
+    }
+
+    @Test
+    public void theSessionsOwnButtonsStillWorkAndTheJournalSkipsWhatTheyTook() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        drag(looks, OPACITY, 40);
+        drag(looks, BLUR, 7);
+
+        looks.undo();
+
+        assertEquals(1, journal.size());
+        assertTrue(journal.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+    }
+
+    @Test
+    public void revertPutsEveryDomainBackAndLooksKeepsItsRevertAsAStep() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        drag(looks, OPACITY, 40);
+        dock.addKey("esc");
+
+        assertTrue(journal.revert());
+
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+        assertFalse(dock.session.dirty());
+        // Each domain's revert is its own step, so Undo right after Revert brings the change back.
+        assertEquals(2, journal.size());
+        assertTrue(journal.undo());
+        assertTrue(journal.undo());
+        assertEquals(40, store.value(KEYBOARD, OPACITY));
+        assertTrue(dock.session.dirty());
+    }
+
+    @Test
+    public void theJournalIsBoundedAcrossDomains() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        for (int i = 0; i < EditJournal.MAX_ENTRIES + 3; i++) drag(looks, OPACITY, 10 + i);
+
+        assertEquals(EditJournal.MAX_ENTRIES, journal.size());
+        int undone = 0;
+        while (journal.undo()) undone++;
+        assertEquals(EditJournal.MAX_ENTRIES, undone);
+    }
+
+    @Test
+    public void theOrderOfLooksStepsSurvivesARebuildThroughTheSessionCarry() {
+        EditSession looks = EditSession.begin(store);
+        looks.attachJournal(journal);
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        drag(looks, OPACITY, 40);
+        dock.addKey("esc");
+        drag(looks, BLUR, 7);
+
+        String carry = looks.save();
+        assertNotNull(carry);
+
+        EditJournal rebuiltJournal = new EditJournal();
+        EditSession rebuilt = EditSession.restore(carry, store, null, null);
+        assertNotNull(rebuilt);
+        rebuilt.attachJournal(rebuiltJournal);
+
+        // The Dock's in-memory step is gone with the window; the looks' two stay, in order.
+        assertEquals(2, rebuiltJournal.size());
+        assertTrue(rebuiltJournal.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, BLUR));
+        assertEquals(40, store.value(KEYBOARD, OPACITY));
+        assertTrue(rebuiltJournal.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+
+        // A step made after the rebuild gets a token that never collides with a carried one.
+        drag(rebuilt, OPACITY, 55);
+        drag(rebuilt, BLUR, 9);
+        assertEquals(2, rebuiltJournal.size());
+    }
+
+    @Test
+    public void aCarryWithoutAJournalLeavesAnAttachedJournalEmpty() {
+        EditSession looks = EditSession.begin(store);
+        drag(looks, OPACITY, 40);
+        String carry = looks.save();
+
+        EditSession rebuilt = EditSession.restore(carry, store, null, null);
+        rebuilt.attachJournal(journal);
+
+        assertEquals(0, journal.size());
+        assertTrue(rebuilt.canUndo());
+    }
+
+    @Test
+    public void theDocksOwnBoundIsKeptAndItsOldestStepIsForgottenByTheJournal() {
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS + 3; i++) {
+            int height = DockLayout.MIN_ROW_HEIGHT_DP
+                + i % (DockLayout.MAX_ROW_HEIGHT_DP - DockLayout.MIN_ROW_HEIGHT_DP + 1);
+            dock.session.apply(DockEdit.setRowHeight(dock.session.current(), T, height));
+        }
+        assertTrue(journal.size() <= DockEditSession.MAX_UNDO_STEPS);
+        assertEquals(dock.session.changes(), journal.size());
+    }
+}
