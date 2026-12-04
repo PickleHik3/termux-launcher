@@ -394,8 +394,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
                 pane.setWidgetEditWatcher(() -> {
                     if (mEditBar == null) return;
                     mEditBar.setChanges(pane.widgetEditChanges());
-                    mEditBar.setWidgetActions(pane.widgetEditSelected(),
-                        pane.widgetEditSelectionHasSettings());
+                    syncEditBarSelection(pane);
                 });
             }
         }
@@ -437,6 +436,22 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mHost != null) mEditBar.setGrid(mHost.widgetGridColumns(), mHost.widgetGridRows());
         com.termux.app.launcher.widget.WidgetPaneView pane = pane();
         mEditBar.setChanges(pane == null ? 0 : pane.widgetEditChanges());
+        syncEditBarSelection(pane);
+    }
+
+    /** The selection the bar's bin and gear were last shown for; a change cancels a held press. */
+    private int mEditBarSelection = com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION;
+
+    /** The bar's bin and gear follow the pane's selection, a press held across a change cancelled. */
+    private void syncEditBarSelection(
+            @Nullable com.termux.app.launcher.widget.WidgetPaneView pane) {
+        if (mEditBar == null) return;
+        int selection = pane == null ? com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION
+            : pane.widgetEditSelection();
+        if (selection != mEditBarSelection) {
+            mEditBarSelection = selection;
+            mEditBar.cancelWidgetPresses();
+        }
         mEditBar.setWidgetActions(pane != null && pane.widgetEditSelected(),
             pane != null && pane.widgetEditSelectionHasSettings());
     }

@@ -462,20 +462,50 @@ public class WidgetPaneFrameTapTest {
         assertEquals("no selection, no bin", View.GONE, bar.binButton().getVisibility());
         assertEquals(View.GONE, bar.settingsButton().getVisibility());
 
-        pane.setWidgetEditSelection(true, false);
+        pane.setWidgetEditSelection(7, false);
         assertEquals(View.VISIBLE, bar.binButton().getVisibility());
         assertEquals("no settings, no gear", View.GONE, bar.settingsButton().getVisibility());
         bar.binButton().performClick();
         assertEquals(Collections.singletonList("remove"), asked);
 
-        pane.setWidgetEditSelection(true, true);
+        pane.setWidgetEditSelection(7, true);
         assertEquals(View.VISIBLE, bar.settingsButton().getVisibility());
         bar.settingsButton().performClick();
         assertEquals(Arrays.asList("remove", "settings"), asked);
 
-        pane.setWidgetEditSelection(false, false);
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         assertEquals(View.GONE, bar.binButton().getVisibility());
         assertEquals(View.GONE, bar.settingsButton().getVisibility());
+    }
+
+    /** A bin press held while another widget is selected does nothing when the finger lifts. */
+    @Test
+    public void binPressDoesNotFollowSelectionChange() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = attachedPage(activity);
+        page.setHost(new Calls());
+        List<String> asked = new ArrayList<>();
+        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        pane.setListener(new WidgetPaneView.Listener() {
+            @Override public void onPageChangeRequested(int page) { }
+            @Override public void onWidgetEditRemove() { asked.add("remove"); }
+        }, item -> { });
+        page.applyWidgetEditing(true);
+        pane.setWidgetEditSelection(7, false);
+        View bin = page.editBar().binButton();
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1f, 1f, 0);
+        bin.onTouchEvent(down);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS);
+
+        pane.setWidgetEditSelection(8, false);
+        MotionEvent up = MotionEvent.obtain(now, now + 300, MotionEvent.ACTION_UP, 1f, 1f, 0);
+        bin.onTouchEvent(up);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("the press began on another widget: nothing removed", asked.isEmpty());
+        down.recycle();
+        up.recycle();
     }
 
     /** On a narrow window the gear and bin wrap with the chips: every glyph stays inside the bar. */

@@ -120,6 +120,23 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         show(mSettings, selected && hasSettings);
     }
 
+    /**
+     * Cancels a bin or gear press under way: the selection moved to another widget, and the
+     * press must not act on that one when the finger lifts.
+     */
+    public void cancelWidgetPresses() {
+        cancelPress(mBin);
+        cancelPress(mSettings);
+    }
+
+    private static void cancelPress(@NonNull View view) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent cancel = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+        view.onTouchEvent(cancel);
+        cancel.recycle();
+    }
+
     private static void show(@NonNull View view, boolean visible) {
         int want = visible ? VISIBLE : GONE;
         if (view.getVisibility() != want) view.setVisibility(want);

@@ -1388,7 +1388,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         // The chrome a crossing widget has: nothing selected on the page, the drag under way.
         overlay.show(new Rect(), false, false, editableOutlines(record.appWidgetId));
-        pane.setWidgetEditSelection(false, false);
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         overlay.setSpan(1, 1);
         WidgetGridDefinition definition = pane.grid().metrics().definition();
         overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
@@ -2892,7 +2892,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
-        pane.setWidgetEditSelection(true,
+        pane.setWidgetEditSelection(appWidgetId,
             record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
         WidgetGridDefinition definition = metrics.definition();
@@ -2979,7 +2979,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         folderCarrySource = null;
         folderReturn = null;
         pane.hideWidgetEditOverlay();
-        pane.setWidgetEditSelection(false, false);
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         syncEditSession();
     }
 
@@ -4984,7 +4984,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(new Rect(), false, false, editableOutlines(edit.appWidgetId));
-        pane.setWidgetEditSelection(false, false);
+        pane.setWidgetEditSelection(WidgetPaneView.NO_SELECTION, false);
         overlay.resumeMoveDrag();
     }
 

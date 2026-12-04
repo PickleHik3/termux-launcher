@@ -1025,22 +1025,31 @@ public final class WidgetPaneView extends FrameLayout
         if (listener != null) listener.onWidgetEditSettings();
     }
 
+    /** {@link #widgetEditSelection()} while no widget is selected. */
+    public static final int NO_SELECTION = Integer.MIN_VALUE;
+
     /** Whether the session has a widget selected, which is when the bar offers its bin. */
-    public boolean widgetEditSelected() { return widgetEditSelected; }
+    public boolean widgetEditSelected() { return widgetEditSelection != NO_SELECTION; }
+
+    /**
+     * The selected widget's id, or {@link #NO_SELECTION}: the bar cancels a bin or gear press
+     * held while it changes, so a press never acts on a widget selected after it began.
+     */
+    public int widgetEditSelection() { return widgetEditSelection; }
 
     /** Whether the selected widget has a settings screen of its own. */
     public boolean widgetEditSelectionHasSettings() { return widgetEditSelectionHasSettings; }
 
     /** The coordinator's selection; the edit bar's watcher hears it when it changes. */
-    public void setWidgetEditSelection(boolean selected, boolean hasSettings) {
-        hasSettings &= selected;
-        if (widgetEditSelected == selected && widgetEditSelectionHasSettings == hasSettings) return;
-        widgetEditSelected = selected;
+    public void setWidgetEditSelection(int appWidgetId, boolean hasSettings) {
+        hasSettings &= appWidgetId != NO_SELECTION;
+        if (widgetEditSelection == appWidgetId && widgetEditSelectionHasSettings == hasSettings) return;
+        widgetEditSelection = appWidgetId;
         widgetEditSelectionHasSettings = hasSettings;
         if (widgetEditWatcher != null) widgetEditWatcher.run();
     }
 
-    private boolean widgetEditSelected;
+    private int widgetEditSelection = NO_SELECTION;
     private boolean widgetEditSelectionHasSettings;
 
     /** How many changes the open session holds; what Undo, Revert and Done count. */
