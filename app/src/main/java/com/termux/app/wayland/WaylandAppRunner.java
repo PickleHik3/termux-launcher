@@ -650,6 +650,8 @@ public final class WaylandAppRunner {
      * finds a display and the host starts on its first connection. Main thread; never throws.
      */
     public void setWaylandChosen(boolean chosen) {
+        Log.i("TLWayland", "shellenv-dbg: t=" + SystemClock.uptimeMillis() + " setWaylandChosen "
+            + waylandChosen + " -> " + chosen);
         waylandChosen = chosen;
         if (WaylandSocketPolicy.ownsSocket(com.termux.BuildConfig.WAYLAND_DISPLAY)) {
             // A host an earlier launcher process left running holds its Linux apps: listen to it
@@ -710,6 +712,14 @@ public final class WaylandAppRunner {
      * socket's path.
      */
     private void publishToSessions() {
+        boolean dbgListening = socketOwner != null && socketOwner.isListening();
+        Log.i("TLWayland", "shellenv-dbg: t=" + SystemClock.uptimeMillis() + " publish waylandChosen="
+            + waylandChosen + " running=" + running + " owner=" + (socketOwner != null)
+            + " listening=" + dbgListening + " xDisplay=" + xDisplay + " bound=" + bound
+            + " service=" + (service != null) + " startAsked=" + startAsked + " stateKnown=" + stateKnown
+            + " idleStopAsked=" + idleStopAsked + " windows=" + windows
+            + " -> publishes=" + WaylandSocketPolicy.publishesToShells(waylandChosen, running, dbgListening)
+            + " at " + X11DisplayServerState.dbgFrames());
         X11DisplayServerState.setWaylandDisplays(
             WaylandSocketPolicy.publishesToShells(waylandChosen, running,
                 socketOwner != null && socketOwner.isListening())
@@ -735,6 +745,8 @@ public final class WaylandAppRunner {
     }
 
     private void hostState(int state, @Nullable String message) {
+        Log.i("TLWayland", "shellenv-dbg: t=" + SystemClock.uptimeMillis() + " hostState " + state
+            + " service=" + (service != null) + " running=" + running + " msg=" + message);
         if (service == null) return;
         stateKnown = true;
         switch (state) {
