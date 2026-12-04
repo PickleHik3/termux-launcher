@@ -128,6 +128,31 @@ public class DockLayoutStoreTest {
     }
 
     @Test
+    public void unrelatedSavePreservesWaitingStatusRow() {
+        // A legacy Home with every keyboard-down row taken: no room to give the status row back.
+        List<DockRow> rows = new ArrayList<>();
+        for (int i = 0; i < DockLimits.MAX_ROWS_KEYBOARD_DOWN; i++) {
+            rows.add(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0)));
+        }
+        DockLayoutStore store = storeOverLegacyHome(DockLayout.of(rows));
+        assertTrue(store.statusRowWaiting());
+        DockLayout terminal = DockLayout.of(Collections.singletonList(
+            DockTestKit.row(DockRow.Show.ALWAYS, false, DockTestKit.key("tab", 0))));
+        assertNull(store.update(store.current().with(DockLayoutKind.TERMINAL, terminal)));
+        // Still waiting, and unmarked: the next start tries to give the row back again.
+        assertTrue(store.statusRowWaiting());
+        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
+        assertTrue(new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run).statusRowWaiting());
+        // Home taking a status block back ends the wait and marks the lines.
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        List<DockRow> fewer = new ArrayList<>(home.rows().subList(1, home.rows().size()));
+        assertNull(store.update(store.current().with(DockLayoutKind.HOME,
+            DockLayoutDefaults.withStatusRow(home.withRows(fewer)))));
+        assertFalse(store.statusRowWaiting());
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+    }
+
+    @Test
     public void legacyHomeEditUnderTopKeepsStatusRow() {
         DockLayout edited = withSecondRow(DockLayoutDefaults.home(false, false, false));
         DockLayoutStore store = storeOverLegacyHome(edited);
