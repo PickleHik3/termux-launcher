@@ -217,6 +217,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** Bumped by {@link #rearmPendingClear}; the render thread restarts the marker's 3 s on seeing it. */
     private volatile int mRearmGen;
 
+    /**
+     * The choice was applied again while this layer runs, which wrote the pending marker anew:
+     * the next drawn frame counts as the first, and the marker clears 3 s after it. Main thread.
+     */
+    public void rearmPendingClear() {
+        mRearmGen++;
+    }
+
     /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
     public boolean followsPan() {
         return mWantsPan;
@@ -318,10 +326,6 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      * Per frame of a slide: stores a number and, when it moved, asks for one draw, for a framed
      * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
      */
-    public void rearmPendingClear() {
-        mRearmGen++;
-    }
-
     public void setWallPan(float screens) {
         if (screens == mWallPan) return;
         mWallPan = screens;
