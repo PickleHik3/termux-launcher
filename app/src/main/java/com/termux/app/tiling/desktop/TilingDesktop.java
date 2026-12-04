@@ -312,6 +312,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private long mContentFocus = TilingStack.NO_WINDOW;
     /** Each Workspace's bays as last laid out, by the Workspace itself (numbers move; ADR 0048). */
     @NonNull private final Map<TilingWorkspace, Bays.State> mBays = new IdentityHashMap<>();
+    /** Where a tile stood when it became a Float, by window; it goes back there when it tiles again. */
+    @NonNull private final Map<Long, Bays.Slot> mFloatSlots = new HashMap<>();
     /** The Workspace's bays as an edge drag began; the release pushes from them. */
     @Nullable private Bays.State mGapBase;
     /** The edge the running drag began on, and the drag once its first movement chose its window. */
@@ -1309,7 +1311,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
         if (window == null) return false;
         if (mView.isResizingGap()) endDragOnChange();
+        TilingWorkspace workspace = mStack.workspace(currentLevel());
+        boolean toTile = window.isFloat();
+        if (!toTile && workspace != null) {
+            Bays.Metrics metrics = metrics();
+            Bays.Slot slot = Bays.slotOf(baysOf(workspace, metrics), id, metrics);
+            if (slot != null) mFloatSlots.put(id, slot);
+        }
         if (!mStack.setFloat(id, !window.isFloat())) return false;
+        if (toTile && workspace != null) {
+            // It comes back to the place it left, unless the layout changed meanwhile.
+            Bays.Slot slot = mFloatSlots.remove(id);
+            if (slot != null) {
+                Bays.Metrics metrics = metrics();
+                mBays.put(workspace, Bays.restore(baysOf(workspace, metrics), id, slot, metrics));
+            }
+        }
         focusChanged();
         return true;
     }
@@ -3433,6 +3450,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         mBays.clear();
+        mFloatSlots.clear();
         mBays.putAll(states);
         mView.keepPages(liveLevels);
         mNavRenderedCentre = liveCentre;
