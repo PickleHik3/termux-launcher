@@ -252,6 +252,15 @@ fn floor_boundary(text: &str, at: usize) -> usize {
     at
 }
 
+/// Whether an entered text input is sent `leave` for the surface that lost the keyboard focus:
+/// only when that surface is still alive and belongs to the text input's own client. An event
+/// that names another client's surface is a protocol error on the compositor's side (the
+/// library panics), and a destroyed surface cannot be named at all. The text input stops being
+/// entered either way.
+pub fn sends_leave(old_alive: bool, same_client: bool) -> bool {
+    old_alive && same_client
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -387,6 +396,16 @@ mod tests {
     /// What the launcher hears for one window after a commit, as `text_input_changed` works it out.
     fn hear(t: &mut FieldTracker, input: &InputState, renewed: bool) -> (Option<i64>, Option<Field>) {
         t.update(input.field(5), renewed)
+    }
+
+    /// A window destroyed while it had the focus leaves its text input entered with no surface
+    /// to name; the next focus is another client's. Neither may be named in a leave.
+    #[test]
+    fn leave_names_only_a_live_surface_of_the_same_client() {
+        assert!(sends_leave(true, true));
+        assert!(!sends_leave(true, false));
+        assert!(!sends_leave(false, false));
+        assert!(!sends_leave(false, true));
     }
 
     #[test]
