@@ -165,25 +165,27 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void stayInPlaceIsTheCoverAsToday() {
+    public void shorteningScalesEveryWindowAndCoversNone() {
         ScrollingLayoutPolicy.Layout given = three();
-        KeyboardFold.Arranged stay = KeyboardFold.arrange(KeyboardFold.Mode.STAY, given, 1, 0f, W, H, V, GAP, 1f);
-        KeyboardRoom.Covered today = KeyboardRoom.over(given, 1, 0f, W, V, GAP, 1f);
-        assertNotNull(stay);
-        assertNotNull(today);
-        assertFalse(stay.folded());
-        assertTrue(stay.tabs.isEmpty());
-        assertEquals(today.layout.placements.size(), stay.layout.placements.size());
-        for (int i = 0; i < today.layout.placements.size(); i++) {
-            ScrollingLayoutPolicy.Placement t = today.layout.placements.get(i);
-            assertBounds(stay.layout.placements.get(i), t.left, t.top, t.right, t.bottom);
-        }
-        assertEquals(today.covers.keySet(), stay.covers.keySet());
-        for (Map.Entry<Long, KeyboardRoom.Shown> e : today.covers.entrySet()) {
-            KeyboardRoom.Shown s = stay.covers.get(e.getKey());
-            assertEquals(e.getValue().dy, s.dy, EPS);
-            assertEquals(e.getValue().clipBottom, s.clipBottom, EPS);
-        }
+        KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, given, 1, 0f, W, H, V, GAP, 1f);
+        assertNotNull(off);
+        assertFalse(off.folded());
+        assertTrue(off.tabs.isEmpty());
+        assertTrue(off.covers.isEmpty());
+        float k = V / H;
+        assertBounds(off.layout.placements.get(0), 0, 0, W, 496 * k);
+        assertBounds(off.layout.placements.get(1), 0, 504 * k, 196, V);
+        assertBounds(off.layout.placements.get(2), 204, 504 * k, W, V);
+        // The layout it was given is untouched, so closing the keyboard gives it back.
+        assertBounds(given.placements.get(1), 0, 504, 196, H);
+    }
+
+    @Test
+    public void shorteningDoesNotDependOnTheFocusOrTheWindowCount() {
+        ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
+        KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, one, 9, 0f, W, H, V, GAP, 1f);
+        assertNotNull(off);
+        assertBounds(off.layout.placements.get(0), 0, 0, W, V);
     }
 
     @Test
@@ -192,15 +194,12 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void theStoredChoiceReadsAsAMode() {
-        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of("fold"));
-        assertSame(KeyboardFold.Mode.STAY, KeyboardFold.Mode.of("stay"));
-        // Fold into tabs is the default: unset or unknown folds.
-        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(null));
-        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of("sideways"));
+    public void theSwitchReadsAsAMode() {
+        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(true));
+        assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(false));
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                .DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD));
+                .DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS));
         assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.WindowLook.DEFAULT.keyboardMode());
     }
 }

@@ -68,7 +68,7 @@ windows.title_bar	Title bar. Whether each window's title bar sits at its top or 
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
 windows.rim_colour	Rim colour. The colour of the focused window's rim. Accent follows the Tint. People say: change the window border colour; the focused window outline colour
 windows.unfocused_dim	Unfocused dim. How much the windows without the keys are darkened, in percent. People say: dim the windows I'm not typing in
-windows.keyboard	When the keyboard opens. Whether the other windows stay where they are or fold into tabs, giving the window you type in the room. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
+windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through
 keys.leader	Leader. What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
 keyboard.layout	Keyboard layout. The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. People say: I use a different keyboard layout; switch to dvorak; use azerty; the keys are in the wrong place

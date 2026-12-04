@@ -832,18 +832,16 @@ public final class SettingDeclarations {
         .saidAs("make Linux windows see-through").notOffered();
 
     /**
-     * What the other windows of a tiled Workspace do when the keyboard opens (#487): fold into
-     * tabs above the dock while it is up (the default), or stay in place. Not offered until the
-     * switch-over.
+     * Whether the other windows of a tiled Workspace fold into tabs while the keyboard is up
+     * (#487); off keeps every window and shortens the tiling to end above the keyboard. Not offered
+     * until the switch-over.
      */
     @NonNull
-    public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.choice(
-        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
-        Arrays.asList("stay", "fold"),
-        Arrays.asList(TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY, TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD),
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, false, SettingRefresh.RESTYLE)
-        .described("When the keyboard opens",
-            "Whether the other windows stay where they are or fold into tabs, giving the window you type in the room.")
+    public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
+        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
+        .described("Fold windows into tabs",
+            "With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
             "fold the other windows when typing").notOffered();
 

@@ -1036,14 +1036,22 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_KEYBOARD}: {@code stay} or {@code fold}. */
-    @NonNull
-    public String getTerlWindowsKeyboard() {
-        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(v)
-            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY
-            : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD;
+    /**
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_FOLD_TABS}. An install whose
+     * old {@code terl_windows_keyboard} held {@code stay} reads as off, and the answer is written
+     * once; anything else reads as on.
+     */
+    public boolean isTerlWindowsFoldTabs() {
+        if (mSharedPreferences != null && !reads().contains(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS)) {
+            String legacy = SharedPreferenceUtils.getString(mSharedPreferences,
+                TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD_LEGACY, "", false);
+            if (TERMUX_APP.TERL_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
+                SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
+                    false, false);
+            }
+        }
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
+            TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS);
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */
