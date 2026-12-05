@@ -146,6 +146,7 @@ public final class PagesSheet {
     }
 
     private void rebuild() {
+        mJournal.learn();
         PagesView view = mView;
         if (view == null) return;
         StackOverviewModel stack = StackOverviewModel.of(mHost.stack(), StackOverviewModel.NO_TITLES,

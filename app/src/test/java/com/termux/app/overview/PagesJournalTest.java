@@ -3,6 +3,7 @@ package com.termux.app.overview;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.journal.EditJournal;
@@ -457,5 +458,21 @@ public class PagesJournalTest {
         assertTrue(journal.undo());
 
         assertNotNull("the window the user moved in survives", pages.stack.window(other));
+    }
+
+    @Test public void undoAddWithLateFirstWindowRemovesWorkspace() {
+        StackPages pages = new StackPages();
+        pages.open(1);
+        pages.open(2);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        // The step is made before the new Workspace's shell exists.
+        domain.addedWorkspace(3);
+        long fresh = pages.open(3);
+
+        assertTrue(journal.undo());
+
+        assertNull("the fresh shell is closed with its Workspace", pages.stack.window(fresh));
+        assertEquals(2, pages.workspaceCount());
     }
 }

@@ -72,9 +72,9 @@ public final class PagesJournal implements EditJournal.Domain {
         /** A Home page's wall id when the step was made ({@link #mPutBack} follows it); -1 for a Workspace. */
         final int id;
         /** A Workspace's key ({@link Ops#workspaceKey}); 0 for a Home page. */
-        final long key;
-        /** The fresh window an added Workspace was made with; 0 otherwise. */
-        final long window;
+        long key;
+        /** The fresh window an added Workspace was made with; 0 otherwise or until it arrives. */
+        long window;
         /** The index or number it stood at before the step. */
         final int was;
         /** What a removed Home page held. */
@@ -112,6 +112,8 @@ public final class PagesJournal implements EditJournal.Domain {
     @NonNull private final StepStack<Step> mSteps = new StepStack<>();
     /** A Home page put back by Undo: its wall id before it went, to the one it has now. */
     @NonNull private final Map<Integer, Integer> mPutBack = new HashMap<>();
+    /** Added Workspaces whose first window had not arrived when the step was made. */
+    @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
     @Nullable private EditJournal mJournal;
 
     public PagesJournal(@NonNull Ops ops) {
@@ -128,6 +130,7 @@ public final class PagesJournal implements EditJournal.Domain {
         mJournal = journal;
         mSteps.clear();
         mPutBack.clear();
+        mPending.clear();
         // Edit mode leaving for a rebuild detaches after parking: the parked steps stay for the
         // rebuilt window's attach, which takes them or lets them go.
         if (journal == null) return;
@@ -164,9 +167,31 @@ public final class PagesJournal implements EditJournal.Domain {
     }
 
     public void addedWorkspace(int number) {
-        long key = mOps.workspaceKey(number);
-        long window = mOps.freshWindow(number);
-        if (key != 0 && window != 0) record(new Step(Kind.ADD_WORKSPACE, -1, key, window, number, null));
+        // The new Workspace's shell can arrive after this call: the step then learns who it is
+        // (learn, or Undo) instead of being dropped.
+        Step step = new Step(Kind.ADD_WORKSPACE, -1, 0, 0, number, null);
+        resolve(step);
+        if (step.window == 0) mPending.add(step);
+        record(step);
+    }
+
+    /** The first window of an added Workspace has arrived since its step was made: the step takes it. */
+    public void learn() {
+        for (int i = mPending.size() - 1; i >= 0; i--) {
+            Step step = mPending.get(i);
+            resolve(step);
+            if (step.window != 0) mPending.remove(i);
+        }
+    }
+
+    /** Names the Workspace and window of an added Workspace's step once the Workspace holds one window. */
+    private void resolve(@NonNull Step step) {
+        if (step.window != 0) return;
+        long window = mOps.freshWindow(step.was);
+        long key = window == 0 ? 0 : mOps.workspaceKey(step.was);
+        if (key == 0) return;
+        step.key = key;
+        step.window = window;
     }
 
     /**
@@ -180,6 +205,7 @@ public final class PagesJournal implements EditJournal.Domain {
     private void record(@NonNull Step step) {
         EditJournal journal = mJournal;
         if (journal == null) return;
+        learn();
         journal.recorded(this, mSteps.push(step));
     }
 
@@ -228,6 +254,9 @@ public final class PagesJournal implements EditJournal.Domain {
                 return now < 0 || mOps.removeEmptyHomePage(now);
             }
             case ADD_WORKSPACE: {
+                resolve(step);
+                // No window ever arrived: there is nothing this step made to take back.
+                if (step.window == 0) return true;
                 int now = mOps.workspaceNumber(step.key);
                 return now <= 0 || mOps.removeFreshWorkspace(now, step.window);
             }
