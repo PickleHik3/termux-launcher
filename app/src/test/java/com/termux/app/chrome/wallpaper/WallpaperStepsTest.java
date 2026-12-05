@@ -36,6 +36,9 @@ public class WallpaperStepsTest {
         assertEquals(2, log.size());
         assertEquals("a", log.get(1));
         assertEquals(0, steps.size());
+        assertEquals("Revert is no step of its own", 0, journal.size());
+        assertFalse(journal.canUndo());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
     }
 
     @Test public void noJournalKeepsNothing() {

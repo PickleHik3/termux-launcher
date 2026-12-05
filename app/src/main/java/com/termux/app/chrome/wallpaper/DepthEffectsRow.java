@@ -81,10 +81,7 @@ public final class DepthEffectsRow extends LinearLayout {
                 TypedValue.COMPLEX_UNIT_DIP, 12, context.getResources().getDisplayMetrics())));
             toggle.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
         }
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, ink}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {
-            ColorUtils.setAlphaComponent(accent, 120), ColorUtils.setAlphaComponent(ink, 70)}));
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (mSetting || mActions == null) return;
             mActions.onSwitch(checked);

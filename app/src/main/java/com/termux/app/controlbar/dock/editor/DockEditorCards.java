@@ -121,7 +121,7 @@ public final class DockEditorCards {
             button.up() != null, v -> controller.pickFor(Slot.UP), v -> controller.clearUp());
         column.addView(DockEditorLook.text(context, context.getString(R.string.dock_editor_label), 15),
             new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        EditText field = DockEditorLook.field(context, button.label(), buttonName(context, button));
+        EditText field = DockEditorLook.field(context, button.label(), labelHint(context, button));
         // Committed to the button this card was built for, whatever is selected by then.
         DockEdit.Spot spot = controller.selection().single();
         // One editing session: the label shows on the Dock as it is typed, and Undo takes it back whole.
@@ -549,6 +549,12 @@ public final class DockEditorCards {
             default: return context.getString(R.string.dock_editor_act_field);
         }
         return context.getString(R.string.dock_editor_act, context.getString(kind), what);
+    }
+
+    /** The Label field's hint: the key's default face, never a label typed in this session. */
+    @NonNull
+    static String labelHint(@NonNull Context context, @NonNull DockButton button) {
+        return buttonName(context, button.withLabel(null));
     }
 
     /** A button's own name on a chip: its label, else what its tap does. */

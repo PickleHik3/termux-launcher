@@ -1,6 +1,7 @@
 package com.termux.app;
 
 import android.annotation.SuppressLint;
+import com.termux.app.network.AndroidDnsMirror;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -150,6 +151,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
         openWaylandSocket();
+        // Linux programs' resolver file follows Android's active network; fails soft.
+        AndroidDnsMirror.get(this).start();
     }
 
     /**
@@ -228,6 +231,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Logger.logVerbose(LOG_TAG, "onDestroy");
         // The bus socket lives in the tmp that is emptied next; the server's own does not.
         com.termux.app.sound.LauncherSound.get(this).onServiceStopping();
+        AndroidDnsMirror.get(this).stop();
         TermuxShellUtils.clearTermuxTMPDIR(true);
         actionReleaseWakeLock(false);
         if (!mWantsToStop)

@@ -144,6 +144,8 @@ public class PagesJournalTest {
         assertEquals(Arrays.asList("a", "b", "c"), pages.home);
         assertEquals(Arrays.asList("x", "y"), pages.workspaces);
         assertEquals(0, journal.size());
+        assertFalse("Revert is no step of its own", journal.canUndo());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
     }
 
     @Test public void aRemovedEmptyPageComesBackAtItsPlaceOnUndo() {
