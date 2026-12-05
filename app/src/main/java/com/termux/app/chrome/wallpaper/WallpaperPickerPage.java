@@ -865,6 +865,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 WallpaperPickerLogic.showsSameAsHome(mCentred) ? View.VISIBLE : View.GONE);
         }
         refreshSelection();
+        stripChanged();
     }
 
     private void setBusy(boolean busy) {
@@ -1231,6 +1232,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 if (key.equals(image.getTag())) image.setImageBitmap(bmp);
             });
         }
+        stripChanged();
     }
 
     /**
@@ -1347,6 +1349,36 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     @VisibleForTesting
     int tileCount() {
         return mTiles.size();
+    }
+
+    /**
+     * The page's height at {@code widthPx} as the card holds it (no pager): what its strip card and
+     * the phone-wallpaper row ask for, measured, so no band stands empty and nothing is clipped.
+     */
+    public int contentHeightPx(int widthPx) {
+        int total = 0;
+        for (int id : new int[] {R.id.wallpaper_picker_app_only_row, R.id.wallpaper_picker_strip_card}) {
+            View view = mRoot.findViewById(id);
+            if (view == null || view.getVisibility() == View.GONE) continue;
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+            int inner = Math.max(0, widthPx - lp.leftMargin - lp.rightMargin);
+            view.measure(View.MeasureSpec.makeMeasureSpec(inner, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            total += view.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+        }
+        return total;
+    }
+
+    @Nullable private Runnable mStripChanged;
+
+    /** Runs when the strip's tiles were rebuilt or shown or hidden (the card's height may change). */
+    void setStripChangedListener(@Nullable Runnable listener) {
+        mStripChanged = listener;
+    }
+
+    private void stripChanged() {
+        Runnable changed = mStripChanged;
+        if (changed != null && !mReleased) changed.run();
     }
 
     @VisibleForTesting

@@ -191,6 +191,11 @@ public final class TilingStack {
     }
 
     @Nullable
+    /** The highest window id handed out so far (ids only grow); 0 before any. */
+    public long newestWindowId() {
+        return nextId - 1;
+    }
+
     public TilingWindow window(long id) {
         for (TilingWorkspace workspace : workspaces)
             for (TilingWindow window : workspace.windows()) if (window.id() == id) return window;

@@ -3,6 +3,7 @@ package com.termux.app.overview;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.journal.EditJournal;
@@ -70,6 +71,7 @@ public class PagesJournalTest {
             ids.remove(index);
             return true;
         }
+        @Override public long newestWindowId() { return 0; }
         @Override public long freshWindow(int number) { return workspaceKey(number); }
         @Override public boolean removeFreshWorkspace(int number, long windowId) {
             if (refuseClose) return false;
@@ -226,6 +228,7 @@ public class PagesJournalTest {
         }
 
         @Override public int workspaceCount() { return stack.movableWorkspaceCount(); }
+        @Override public long newestWindowId() { return stack.newestWindowId(); }
         @Override public long freshWindow(int number) {
             return stack.workspace(number) == null || stack.workspace(number).windows().size() != 1 ? 0
                 : stack.workspace(number).windows().get(0).id();
@@ -457,5 +460,38 @@ public class PagesJournalTest {
         assertTrue(journal.undo());
 
         assertNotNull("the window the user moved in survives", pages.stack.window(other));
+    }
+
+    @Test public void undoAddWithLateFirstWindowRemovesWorkspace() {
+        StackPages pages = new StackPages();
+        pages.open(1);
+        pages.open(2);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        // The step is made before the new Workspace's shell exists.
+        domain.addedWorkspace(3);
+        long fresh = pages.open(3);
+
+        assertTrue(journal.undo());
+
+        assertNull("the fresh shell is closed with its Workspace", pages.stack.window(fresh));
+        assertEquals(2, pages.workspaceCount());
+    }
+
+    @Test public void undoAddDoesNotCloseAnOlderWindowMovedInBeforeTheShell() {
+        StackPages pages = new StackPages();
+        pages.open(1);
+        long older = pages.open(1);
+        pages.open(2);
+        PagesJournal domain = new PagesJournal(pages);
+        domain.attach(journal);
+        domain.addedWorkspace(3, domain.windowMark());
+        // The user moves an existing window into the new Workspace; no shell ever arrives.
+        assertTrue(pages.stack.moveWindow(older, Place.workspace(3)));
+        domain.learn();
+
+        assertTrue(journal.undo());
+
+        assertNotNull("the user's window survives", pages.stack.window(older));
     }
 }

@@ -146,6 +146,7 @@ public final class PagesSheet {
     }
 
     private void rebuild() {
+        mJournal.learn();
         PagesView view = mView;
         if (view == null) return;
         StackOverviewModel stack = StackOverviewModel.of(mHost.stack(), StackOverviewModel.NO_TITLES,
@@ -194,9 +195,10 @@ public final class PagesSheet {
             added = at >= 0;
             if (added) mJournal.addedHomePage(at);
         } else {
+            long mark = mJournal.windowMark();
             int number = mHost.addWorkspace();
             added = number > 0;
-            if (added) mJournal.addedWorkspace(number);
+            if (added) mJournal.addedWorkspace(number, mark);
         }
         rebuild();
         return added;

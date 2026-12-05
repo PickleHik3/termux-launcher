@@ -62,9 +62,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         boolean framedForLauncherAlone();
     }
 
-    /** The picker's height in the card, dp: its tabs and one strip of pictures. */
+    /** The picker's height in the card, dp, on Video and Shader (Photo measures its own). */
     static final int PICKER_HEIGHT_DP = 280;
     private static final int CRIMP_DP = 8;
+    private static final int CARD_PAD_DP = 16;
 
     @NonNull private final Host mHost;
     @NonNull private final EditWallpaper mWallpaper;
@@ -140,7 +141,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(context, 16);
+        int pad = dp(context, CARD_PAD_DP);
         root.setPadding(pad, pad, pad, dp(context, CRIMP_DP));
         mRoot = root;
 
@@ -168,6 +169,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
 
         FrameLayout frame = new FrameLayout(context);
         mPickerFrame = frame;
+        // A width that arrives after the card opens refits the height (posted: no layout from layout).
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol) v.post(this::fitPickerHeight);
+        });
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             dp(context, PICKER_HEIGHT_DP)));
 
@@ -217,11 +222,30 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         }
         mLoading = false;
         mPage = page;
+        page.setContentChangedListener(this::fitPickerHeight);
         View root = page.root();
         if (root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
         frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        fitPickerHeight();
         page.onShown();
+    }
+
+    /** Sets the picker frame's height for what Photo shows; compared first, so nothing relays out for the same one. */
+    private void fitPickerHeight() {
+        FrameLayout frame = mPickerFrame;
+        AppearanceSurfaceController.OverviewPage page = mPage;
+        if (frame == null || page == null) return;
+        Context context = frame.getContext();
+        // Photo is as tall as its own controls need; Video and Shader fill the fixed height.
+        int width = frame.getWidth() > 0 ? frame.getWidth()
+            : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
+        int content = page.contentHeightPx(width);
+        int height = content >= 0 ? content : dp(context, PICKER_HEIGHT_DP);
+        ViewGroup.LayoutParams params = frame.getLayoutParams();
+        if (params == null || params.height == height) return;
+        params.height = height;
+        frame.setLayoutParams(params);
     }
 
     @Override public void hidden() {
@@ -241,6 +265,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         AppearanceSurfaceController.OverviewPage page = mPage;
         mPage = null;
         if (page != null) {
+            page.setContentChangedListener(null);
             View root = page.root();
             if (root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
             page.onHidden();

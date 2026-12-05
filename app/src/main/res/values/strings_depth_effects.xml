@@ -3,6 +3,7 @@
     <!-- Edit mode: Depth effects on the wallpaper photo, and the wallpaper clock as a thing. -->
     <string name="depth_effects">Depth effects</string>
     <string name="depth_effects_download_text">Needs a one-time download of %1$s.</string>
+    <string name="depth_effects_needs_photo">Choose a photo wallpaper to use this.</string>
     <string name="depth_effects_step">%1$d of %2$d</string>
     <string name="depth_effects_in_front">In front</string>
     <string name="depth_effects_tap_hint">Tap to put something in front</string>
