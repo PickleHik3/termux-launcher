@@ -76,6 +76,15 @@ public final class AzRail {
      * side. On a rail-form bar it stands against the bar's inner edge instead of over it. False
      * when it cannot be raised (nothing to list, no layer).
      */
+    /** Whether {@link #raise} would succeed now, raising nothing (read at press). */
+    public boolean canRaise() {
+        if (mView != null) return true;
+        ViewGroup layer = WindowLayers.host(mActivity, WindowLayer.SHEETS);
+        return layer != null && layer.getWidth() > 0 && layer.getHeight() > 0
+            && new AzRailModel(mHost.catalogue()).letterCount() > 0;
+    }
+
+    /** See {@link #canRaise()}; raises the rail. */
     public boolean raise(@NonNull View bar, boolean rail, float downRawX) {
         if (mView != null) return true;
         mHost.closeSearch();

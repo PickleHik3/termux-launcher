@@ -13,7 +13,7 @@ import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
  * <p>The rules: a swipe from anywhere on the Dock moves between places, except from the apps row
  * (quick reply on swipe-up, page flips sideways) and from the bar's own touches (the marks, the
  * Workspaces capsule, folded tabs, the four-arrow button itself), which keep theirs. A key that
- * has a secondary action keeps swipe-up for it; Search keeps swipe-up for the A-Z rail; every other
+ * has a secondary action keeps swipe-up for it; Search keeps swipe-up only while the A-Z rail can rise; every other
  * direction, and a key with only a primary action, navigates. A Dock whose rows turn pages keeps
  * its sideways swipe for turning them. Edit mode never navigates.
  */
@@ -34,7 +34,7 @@ final class DockSwipePolicy {
         APPS_ROW,
         /** The marks, the Workspaces capsule, a folded tab or the four-arrow button: their own touch. */
         OWN_TOUCH,
-        /** The Search tool: swipe-up is the A-Z rail. */
+        /** The Search tool: swipe-up is the A-Z rail, when it can rise. */
         SEARCH,
         /** A Dock button; whether it has a secondary action is {@code keyHasSwipeUp}. */
         KEY,
@@ -77,7 +77,7 @@ final class DockSwipePolicy {
      * @param on            the setting
      * @param editing       edit mode is open
      * @param start         where the finger went down
-     * @param keyHasSwipeUp the key it went down on has a secondary action (only for {@link Start#KEY})
+     * @param keyHasSwipeUp the key it went down on has a secondary action (for {@link Start#KEY}), or the A-Z rail can rise (for {@link Start#SEARCH})
      * @param pagedRow      it went down on a Dock row that turns pages
      */
     @NonNull
@@ -86,7 +86,7 @@ final class DockSwipePolicy {
         if (!on || editing || way == JoystickSteps.Dir.NONE) return Answer.TODAY;
         if (start == Start.APPS_ROW || start == Start.OWN_TOUCH) return Answer.TODAY;
         boolean up = way == JoystickSteps.Dir.UP;
-        if (up && (start == Start.SEARCH || start == Start.KEY && keyHasSwipeUp)) return Answer.KEY_SWIPE;
+        if (up && (start == Start.SEARCH || start == Start.KEY) && keyHasSwipeUp) return Answer.KEY_SWIPE;
         boolean sideways = way == JoystickSteps.Dir.LEFT || way == JoystickSteps.Dir.RIGHT;
         if (pagedRow && sideways) return Answer.TODAY;
         return Answer.NAVIGATE;
