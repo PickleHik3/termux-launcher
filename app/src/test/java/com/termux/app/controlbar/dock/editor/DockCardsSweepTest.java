@@ -1,0 +1,375 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.app.Application;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.DockPages;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutExport;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayoutStore;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.editmode.EditModeController;
+import com.termux.app.editmode.EditSession;
+import com.termux.app.editmode.SweepBase;
+import com.termux.app.things.ThingIds;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The control sweep over the Dock's cards with the Dock editor wired in as the activity wires it: the
+ * Dock card's own section (Cells across, Row height, Form, link and keyboard glyphs, Reset), a
+ * button's card (Tap, Swipe up, Label), a row's card, a block's card. Dock layouts are part of the
+ * state map; the Dock stands in front on Home, or on a Workspace page (Terminal, Linux apps).
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h740dp")
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+public class DockCardsSweepTest extends SweepBase {
+
+    private static final int CELL = 40;
+    private static final int ROW = 48;
+    private static final int LEFT = 80;
+    private static final int TOP = 400;
+
+    /** The Dock's stand-in: the layout of the rig's front page; its geometry lands when {@link #land} says. */
+    private final class Stage implements DockEditorStage {
+        @Nullable private Listener mListener;
+        @NonNull private Geometry mGeometry = Geometry.EMPTY;
+        @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
+        private boolean mTyping;
+        private int mPage;
+        private DockThings things;
+
+        @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
+            mKind = kind;
+            mTyping = typing;
+            mPage = page;
+        }
+        @Override public void clear() { mGeometry = Geometry.EMPTY; }
+        @NonNull @Override public Geometry geometry() { return mGeometry; }
+        @Override public void setListener(@Nullable Listener listener) { mListener = listener; }
+
+        void land(@NonNull android.app.Activity activity) {
+            DockEditorController controller = things.controller();
+            DockLayout layout = controller == null ? DockLayoutStore.shared(activity).current().of(mKind)
+                : controller.layouts().of(mKind);
+            List<Row> rows = new ArrayList<>();
+            int top = TOP;
+            List<DockRow> all = layout.rows();
+            for (int index = 0; index < all.size(); index++) {
+                DockRow row = all.get(index);
+                if (!row.shows(mTyping)) continue;
+                int page = DockPages.rowPage(row, mPage);
+                List<Box> cells = new ArrayList<>();
+                for (int c = 0; c < layout.cells(); c++) {
+                    cells.add(new Box(LEFT + c * CELL, top, LEFT + (c + 1) * CELL, top + ROW));
+                }
+                List<Item> items = new ArrayList<>();
+                for (DockItem item : row.itemsOf(page)) {
+                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()),
+                        new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL, top + ROW), item.width()));
+                }
+                rows.add(new Row(index, new Box(LEFT, top, LEFT + layout.cells() * CELL, top + ROW), page,
+                    row.pageCount(), cells, items));
+                top += ROW;
+            }
+            mGeometry = new Geometry(new Box(0, TOP, LEFT + layout.cells() * CELL, top + 28), rows);
+            if (mListener != null) mListener.onGeometryChanged();
+        }
+    }
+
+    /** A rig with the Dock editor registered; Home shows the Home layout, Workspace 1 Terminal, 2 Linux apps. */
+    private final class DockRig extends Rig {
+        final Stage stage = new Stage();
+        final DockThings things;
+        DockLayoutKind kind;
+
+        DockRig(int front) {
+            super(front);
+            this.front = front;
+            kind = front == 0 ? DockLayoutKind.HOME : front == 1 ? DockLayoutKind.TERMINAL : DockLayoutKind.LINUX_APPS;
+            DockLayoutStore.shared(activity).resetAll();
+            store(testLayout());
+            things = new DockThings(() -> new LauncherDockEditorHost(activity, stage, () -> kind, () -> false,
+                () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, null),
+                new DockThings.EditMode() {
+                    @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
+                    @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
+                    @Nullable @Override public String readings() { return controller.barReadings(); }
+                    @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
+                    @Nullable @Override public String form() {
+                        return controller.keyedChoice(EditSession.Keyed.DOCK_FORM);
+                    }
+                    @Override public void setForm(@NonNull String form) {
+                        controller.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form);
+                    }
+                    @Nullable @Override public android.view.View lookRows() { return controller.dockLookRows(); }
+                });
+            stage.things = things;
+            controller.registerProvider(things);
+            controller.registerCard(DockThings.KIND_ITEM, things.itemCard());
+            controller.registerCard(DockThings.KIND_ROW, things.rowCard());
+            controller.setDockSection(things.dockSection());
+            controller.setAddSheet((selected, replacing) -> opened.add("addSheet replacing=" + replacing));
+        }
+
+        /** Stores {@code layout} for every page before the Dock editor opens. */
+        void store(@NonNull DockLayout layout) {
+            DockLayoutStore.shared(activity).update(DockLayouts.linked(layout, layout));
+        }
+
+        @Override public void open(@NonNull String token) {
+            controller.openOn(token.startsWith("item-") ? null : token.equals("dock-card") ? ThingIds.DOCK : token);
+            idle();
+            stage.land(activity);
+            if (token.startsWith("item-")) {
+                String id = idFor(token);
+                if (id == null) throw new AssertionError("no " + token + " in " + kind);
+                controller.select(id);
+                idle();
+                stage.land(activity);
+            }
+            idle();
+        }
+
+        @Nullable
+        private String idFor(@NonNull String token) {
+            DockLayout layout = DockLayoutStore.shared(activity).current().of(kind);
+            if (token.equals("item-row")) return DockThings.rowId(0);
+            List<DockRow> rows = layout.rows();
+            for (int r = 0; r < rows.size(); r++) {
+                for (DockItem item : rows.get(r).itemsOf(0)) {
+                    boolean wantBlock = token.equals("item-block");
+                    if (item.isBlock() == wantBlock && (!wantBlock || r == 1)) return DockThings.itemId(DockEdit.Spot.of(r, 0, item.first()));
+                }
+            }
+            return null;
+        }
+
+        @Override protected void extraSnapshot(@NonNull Map<String, String> m) {
+            DockEditorController editor = things.controller();
+            com.termux.app.controlbar.dock.DockLayouts layouts = editor == null
+                ? DockLayoutStore.shared(activity).current() : editor.layouts();
+            for (DockLayoutKind each : DockLayoutKind.values()) {
+                m.put("dock.layout." + each, DockLayoutExport.lines(layouts, each));
+            }
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            android.content.ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            m.put("ui.clipboard", clip == null || clip.getItemCount() == 0 ? "-" : String.valueOf(clip.getItemAt(0).getText()));
+            m.put("ui.dock.card", editor == null ? "-" : String.valueOf(editor.card()));
+            m.put("ui.dock.sheet", editor == null ? "-" : String.valueOf(editor.sheetOpen()));
+            m.put("ui.dock.picking", editor == null ? "-" : String.valueOf(editor.picking()));
+            m.put("ui.dock.typing", editor == null ? "-" : String.valueOf(editor.typing()));
+            m.put("ui.dock.selection", editor == null ? "-" : String.valueOf(editor.selection().single()));
+        }
+    }
+
+    /** Terminal and Home alike: a, b at cells 0 and 1, free cell 2, c at cell 3, and a Readings block row below. */
+    static DockLayout testLayout() {
+        return DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.button(DockButton.of(DockAct.key("b")), 1),
+                DockItem.button(DockButton.of(DockAct.key("c")), 3))),
+            DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
+                DockItem.block(com.termux.app.controlbar.dock.DockBlock.READINGS, 0, 2),
+                DockItem.button(DockButton.of(DockAct.key("d")), 4)))));
+    }
+
+    @Override protected Rig newRig(int front) {
+        return new DockRig(front);
+    }
+
+    @Test public void dockCardOnHome() { card("Dock (Home page)", "dock-card", 0); }
+
+    @Test public void dockCardOnTerminalPage() { card("WS: Dock (Terminal page)", "dock-card", 1); }
+
+    @Test public void dockCardOnLinuxAppsPage() { card("WS: Dock (Linux apps page)", "dock-card", 2); }
+
+    @Test public void dockButtonCard() { card("WS: Dock button card", "item-button", 1); }
+
+    @Test public void dockRowCard() { card("WS: Dock row card", "item-row", 1); }
+
+    @Test public void dockBlockCard() { card("WS: Dock block card", "item-block", 1); }
+
+    @Test public void dockButtonCardOnHome() { card("Dock button card (Home page)", "item-button", 0); }
+
+    // ------------------------------------------------------------------------------ gestures on the live Dock
+
+    private void gesture(@NonNull String section, @NonNull String name, @NonNull String result, boolean ok) {
+        TABLE.add(new String[] {section, name, "gesture", result, "-", "-", ok ? "ok" : "RED"});
+        if (!ok) {
+            String line = section + " / " + name + ": " + result;
+            RED.add(line);
+            collector.addError(new AssertionError(line));
+        }
+    }
+
+    private interface Scenario {
+        void run(DockRig rig) throws Exception;
+    }
+
+    private void scenario(@NonNull String section, @NonNull String name, int front, @NonNull Scenario scenario) {
+        DockRig rig = (DockRig) newRig(front);
+        try {
+            rig.open("dock-card");
+            scenario.run(rig);
+        } catch (Throwable e) {
+            gesture(section, name, "NOT HOSTED here: " + e, false);
+        }
+    }
+
+    @Nullable
+    private static DockItem itemAt(@NonNull DockRig rig, int row, int first) {
+        for (DockItem item : rig.things.controller().layout().rows().get(row).itemsOf(0)) {
+            if (item.first() == first) return item;
+        }
+        return null;
+    }
+
+    private static float cx(@NonNull DockEditorStage.Box box) { return box.centerX(); }
+
+    @NonNull
+    private static DockEditorStage.Box cell(@NonNull DockRig rig, int row, int cell) {
+        return rig.stage.geometry().row(row).cells.get(cell);
+    }
+
+    private static void sendTo(@NonNull android.view.View view, int action, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    @Test public void gestureSelectMoveResize() {
+        String section = "WS: Dock gestures (Terminal page)";
+        scenario(section, "select a key (tap)", 1, rig -> {
+            DockEditorStage.Box box = cell(rig, 0, 1);
+            com.termux.app.things.Thing hit = rig.things.hitTest(cx(box), box.centerY());
+            boolean ok = hit != null && hit.id.equals(DockThings.itemId(DockEdit.Spot.of(0, 0, 1)));
+            if (ok) {
+                rig.controller.select(hit.id);
+                rig.idle();
+            }
+            gesture(section, "select a key (tap)", "hit " + (hit == null ? null : hit.id) + ", selected "
+                + rig.controller.selectedThing(), ok && hit.id.equals(rig.controller.selectedThing()));
+        });
+        scenario(section, "move a key to a free cell (drag)", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            DockEditorStage.Box from = cell(rig, 0, 1);
+            DockEditorStage.Box to = cell(rig, 0, 2);
+            com.termux.app.things.Thing thing = rig.things.hitTest(cx(from), from.centerY());
+            if (thing == null) throw new AssertionError("no thing at b");
+            if (!rig.things.beginMove(thing, cx(from), from.centerY())) throw new AssertionError("beginMove refused");
+            rig.things.move(cx(to), to.centerY());
+            rig.things.endMove(false);
+            rig.stage.land(rig.activity);
+            rig.idle();
+            DockItem moved = itemAt(rig, 0, 2);
+            boolean ok = moved != null && itemAt(rig, 0, 1) == null
+                && moved.button().equals(DockButton.of(DockAct.key("b")));
+            Map<String, String> s1 = rig.snapshot();
+            int undos = undoTo(rig, s0);
+            gesture(section, "move a key to a free cell (drag)", "b now at cell 2: " + ok + " ("
+                + describe(diff(s0, s1)).substring(0, Math.min(120, describe(diff(s0, s1)).length()))
+                + "); Undo restored in " + undos, ok && undos >= 0);
+        });
+        scenario(section, "grow a key by its right handle (drag)", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            rig.controller.select(DockThings.itemId(DockEdit.Spot.of(0, 0, 3)));
+            rig.idle();
+            rig.stage.land(rig.activity);
+            DockEditorStage.Box c = cell(rig, 0, 3);
+            DockEditorStage.Box next = cell(rig, 0, 4);
+            float x = c.right - 2;
+            com.termux.app.things.ThingProvider.Handle handle = rig.things.handleAt(x, c.centerY(), rig.controller.selection());
+            if (handle == null) throw new AssertionError("no handle at the key's right edge");
+            if (!rig.things.beginSize(handle, x, c.centerY())) throw new AssertionError("beginSize refused");
+            rig.things.size(c.right + 4, c.centerY());
+            rig.things.size(next.centerX(), c.centerY());
+            rig.things.size(next.centerX() + 2, c.centerY());
+            rig.things.endSize(false);
+            rig.stage.land(rig.activity);
+            DockItem grown = itemAt(rig, 0, 3);
+            boolean ok = grown != null && grown.width() == 2;
+            int undos = undoTo(rig, s0);
+            gesture(section, "grow a key by its right handle (drag)", "c width " + (grown == null ? null : grown.width())
+                + "; Undo restored in " + undos, ok && undos >= 0);
+        });
+        scenario(section, "move a row by its handle (drag)", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            DockEditorStage.Row row0 = rig.stage.geometry().row(0);
+            float x = row0.bounds.left - 10;
+            com.termux.app.things.Thing hit = rig.things.hitTest(x, row0.bounds.centerY());
+            if (hit == null || !hit.id.equals(DockThings.rowId(0))) {
+                throw new AssertionError("no row handle thing at " + x + ": " + (hit == null ? null : hit.id));
+            }
+            if (!rig.things.beginMove(hit, x, row0.bounds.centerY())) throw new AssertionError("beginMove refused");
+            rig.things.move(x, row0.bounds.centerY() + ROW + 8);
+            rig.things.endMove(false);
+            rig.stage.land(rig.activity);
+            boolean ok = rig.things.controller().layout().rows().get(1).itemsOf(0).get(0).button() != null
+                && itemAt(rig, 1, 0) != null && !itemAt(rig, 1, 0).isBlock();
+            int undos = undoTo(rig, s0);
+            gesture(section, "move a row by its handle (drag)", "row 0 now second: " + ok + "; Undo restored in "
+                + undos, ok && undos >= 0);
+        });
+        scenario(section, "+ Add row (tap)", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            rig.controller.select(DockThings.rowId(0));
+            rig.idle();
+            rig.stage.land(rig.activity);
+            DockEditorOverlay overlay = rig.things.overlay();
+            if (overlay == null) throw new AssertionError("no overlay");
+            overlay.layout(0, 0, 1000, 2000);
+            overlay.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10,
+                android.graphics.Bitmap.Config.ARGB_8888)));
+            android.graphics.RectF rect = overlay.addRowRect();
+            if (rect.isEmpty()) throw new AssertionError("the overlay has no + Add row rect (not drawn here)");
+            int before = rig.things.controller().layout().rows().size();
+            sendTo(overlay, android.view.MotionEvent.ACTION_DOWN, rect.centerX(), rect.centerY());
+            sendTo(overlay, android.view.MotionEvent.ACTION_UP, rect.centerX(), rect.centerY());
+            int after = rig.things.controller().layout().rows().size();
+            int undos = undoTo(rig, s0);
+            gesture(section, "+ Add row (tap)", "rows " + before + " -> " + after + "; Undo restored in " + undos,
+                after == before + 1 && undos >= 0);
+        });
+        scenario(section, "add a page to a row, turn to it (controller)", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            rig.controller.select(DockThings.rowId(0));
+            rig.idle();
+            int before = rig.things.controller().pageCount();
+            rig.things.controller().addPageToRow();
+            int mid = rig.things.controller().pageCount();
+            rig.things.controller().turnTo(1);
+            int page = rig.things.controller().page();
+            int undos = undoTo(rig, s0);
+            gesture(section, "add a page to a row, turn to it (controller)", "pages " + before + " -> " + mid
+                + ", page now " + page + "; Undo restored in " + undos, mid == before + 1 && page == 1 && undos >= 0);
+        });
+        scenario(section, "link glyph and keyboard glyph (controller)", 1, rig -> {
+            boolean typing = rig.things.controller().typing();
+            rig.things.controller().toggleTyping();
+            boolean flipped = rig.things.controller().typing() != typing;
+            gesture(section, "keyboard glyph (toggle typing preview)", "typing " + typing + " -> "
+                + rig.things.controller().typing(), flipped);
+        });
+    }
+}

@@ -1,0 +1,198 @@
+package com.termux.app.editmode;
+
+import android.app.Application;
+import android.os.Build;
+
+import com.termux.app.things.ThingIds;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+/** The control sweep over edit mode's cards (see {@link SweepBase}). */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h740dp")
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+public class EditCardsSweepTest extends SweepBase {
+
+    @Test public void globalCard() { card("Global", ThingIds.GLOBAL); }
+
+    @Test public void keyboardCard() { card("Keyboard", ThingIds.KEYBOARD); }
+
+    @Test public void homeCard() { card("Home", ThingIds.HOME); }
+
+    @Test public void windowsCard() { card("Workspace", ThingIds.WORKSPACE); }
+
+    @Test public void wallpaperCard() { card("Wallpaper (built-in)", ThingIds.WALLPAPER); }
+
+    @Test public void dockCard() { card("Dock card", ThingIds.DOCK); }
+
+    @Test public void statusCard() { card("Status bar", ThingIds.STATUS); }
+
+    // ------------------------------------------------------------------------------ Workspace in front
+
+    @Test public void workspaceFrontWorkspaceCard() { card("WS: Workspace", ThingIds.WORKSPACE, 1); }
+
+    @Test public void workspaceFrontKeyboardCard() { card("WS: Keyboard", ThingIds.KEYBOARD, 1); }
+
+    @Test public void workspaceFrontGlobalCard() { card("WS: Global", ThingIds.GLOBAL, 1); }
+
+    @Test public void workspaceFrontDockCard() { card("WS: Dock card", ThingIds.DOCK, 1); }
+
+    @Test public void workspaceFrontStatusCard() { card("WS: Status bar", ThingIds.STATUS, 1); }
+
+    /** From a Workspace, the Home and Wallpaper chips bring Home back: the card still drives its values. */
+    @Test public void workspaceFrontHomeCard() { card("WS: Home", ThingIds.HOME, 1); }
+
+    @Test public void workspaceFrontWallpaperCard() { card("WS: Wallpaper (built-in)", ThingIds.WALLPAPER, 1); }
+
+    // ------------------------------------------------------------------------------ Workspace taps and list
+
+    /** What a tap the desktop reports does: the selection and the card that follows. */
+    private void tapCase(@NonNull String what, int front, @NonNull Function<Rig, Runnable> tap,
+                         @Nullable String expectThing, @Nullable EditModeController.Card expectCard) {
+        Rig rig = newRig(front);
+        rig.controller.openOn(null);
+        rig.idle();
+        Runnable hook = tap.apply(rig);
+        if (hook == null) {
+            String line = "Workspace taps / " + what + ": the host was never given the tap hook";
+            RED.add(line);
+            collector.addError(new AssertionError(line));
+            TABLE.add(new String[] {"Workspace taps", what, "tap", "-", "no hook", "-", "RED"});
+            return;
+        }
+        hook.run();
+        rig.idle();
+        String thing = rig.controller.selectedThing();
+        EditModeController.Card card = rig.controller.openCard();
+        boolean ok = java.util.Objects.equals(expectThing, thing) && expectCard == card;
+        TABLE.add(new String[] {"Workspace taps", what, "tap", "selection -> " + thing,
+            "card " + card, "-", ok ? "ok" : "RED"});
+        if (!ok) {
+            String line = "Workspace taps / " + what + ": expected " + expectThing + " with card " + expectCard
+                + ", got " + thing + " with card " + card;
+            RED.add(line);
+            collector.addError(new AssertionError(line));
+        }
+    }
+
+    @Test public void workspaceTaps() {
+        // A window's tap selects the Workspace; the Dock's the Dock; empty air with nothing selected the wallpaper.
+        tapCase("tap a window", 1, r -> r.windowTap, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
+        tapCase("tap the Dock", 1, r -> r.barTap, ThingIds.DOCK, EditModeController.Card.BAR);
+        tapCase("tap empty air, nothing selected", 1, r -> r.wallpaperTap, ThingIds.WALLPAPER,
+            EditModeController.Card.WALLPAPER);
+        // With a window selected, empty air clears it.
+        Rig rig = newRig(1);
+        rig.controller.openOn(ThingIds.WORKSPACE);
+        rig.idle();
+        Runnable air = rig.wallpaperTap;
+        boolean cleared = false;
+        if (air != null) {
+            air.run();
+            rig.idle();
+            cleared = rig.controller.selectedThing() == null && rig.controller.openCard() == null;
+        }
+        TABLE.add(new String[] {"Workspace taps", "tap empty air, Workspace selected", "tap",
+            "selection -> " + rig.controller.selectedThing(), "card " + rig.controller.openCard(), "-",
+            cleared ? "ok" : "RED"});
+        if (!cleared) {
+            String line = "Workspace taps / tap empty air with the Workspace selected did not clear the selection";
+            RED.add(line);
+            collector.addError(new AssertionError(line));
+        }
+        SWEPT.put("Workspace taps", 4);
+    }
+
+    @NonNull
+    private static List<View> listEntries(@NonNull Rig rig) throws Exception {
+        java.lang.reflect.Field field = EditModeController.class.getDeclaredField("mListRows");
+        field.setAccessible(true);
+        LinearLayout rows = (LinearLayout) field.get(rig.controller);
+        List<View> out = new ArrayList<>();
+        if (rows == null) return out;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            if (rows.getChildAt(i).hasOnClickListeners()) out.add(rows.getChildAt(i));
+        }
+        return out;
+    }
+
+    @NonNull
+    private static String entryName(@NonNull View entry) {
+        if (entry instanceof TextView) return ((TextView) entry).getText().toString();
+        String text = labelOf(entry);
+        return text == null ? String.valueOf(entry.getContentDescription()) : text;
+    }
+
+    @Nullable
+    private static String labelOf(@NonNull View view) {
+        if (view instanceof TextView) return ((TextView) view).getText().toString();
+        if (view instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+                String text = labelOf(((ViewGroup) view).getChildAt(i));
+                if (text != null && !text.isEmpty()) return text;
+            }
+        }
+        return null;
+    }
+
+    private void openList(@NonNull Rig rig) throws Exception {
+        java.lang.reflect.Method open = EditModeController.class.getDeclaredMethod("openList");
+        open.setAccessible(true);
+        open.invoke(rig.controller);
+        rig.idle();
+    }
+
+    /** The selection list: every entry, with a Workspace in front and with Home, selects its thing and raises its card. */
+    @Test public void selectionList() throws Exception {
+        for (int front = 1; front >= 0; front--) {
+            String section = front == 1 ? "WS: Selection list" : "Selection list";
+            Rig probe = newRig(front);
+            probe.controller.openOn(null);
+            openList(probe);
+            List<String> names = new ArrayList<>();
+            for (View entry : listEntries(probe)) names.add(entryName(entry));
+            NOTES.add(section + " entries: " + names);
+            for (int i = 0; i < names.size(); i++) {
+                Rig rig = newRig(front);
+                rig.controller.openOn(null);
+                openList(rig);
+                List<View> entries = listEntries(rig);
+                if (i >= entries.size()) continue;
+                View entry = entries.get(i);
+                String name = entryName(entry);
+                Map<String, String> before = rig.snapshot();
+                entry.performClick();
+                rig.idle();
+                String thing = rig.controller.selectedThing();
+                EditModeController.Card card = rig.controller.openCard();
+                boolean moved = !diff(before, rig.snapshot()).isEmpty();
+                boolean ok = thing != null;
+                TABLE.add(new String[] {section, name, "tap entry", "selection -> " + thing
+                    + (moved ? "; " + describe(diff(before, rig.snapshot())) : ""), "card " + card, "-",
+                    ok ? "ok" : "RED"});
+                if (!ok) {
+                    String line = section + " / " + name + ": tapping the entry selected nothing";
+                    RED.add(line);
+                    collector.addError(new AssertionError(line));
+                }
+            }
+            SWEPT.put(section, names.size());
+        }
+    }
+}
