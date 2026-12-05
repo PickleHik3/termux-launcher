@@ -292,6 +292,9 @@ public final class DockEditorCards {
         TextView name = DockEditorLook.text(context, context.getString(label), 15);
         name.setMinWidth(DockEditorLook.dp(context, SLIDER_LABEL_DP));
         name.setMaxWidth(DockEditorLook.dp(context, SLIDER_LABEL_DP + 24));
+        // A long name takes a second line (the row grows), never "…" at a large font.
+        name.setSingleLine(false);
+        name.setMaxLines(2);
         row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.SeekBar bar = new android.widget.SeekBar(context);

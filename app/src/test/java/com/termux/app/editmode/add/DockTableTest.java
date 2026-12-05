@@ -69,4 +69,12 @@ public class DockTableTest {
     @Test public void noMatchLeavesNoCells() {
         assertTrue(DockTable.cells(catalogue(), "zzzz").isEmpty());
     }
+
+    @Test public void namedCapsAreTallEnoughForTwoNameLinesAtEveryFontScale() {
+        // Glyph 18 + gap 2 + two 11 sp lines + 2 x 6 room.
+        assertEquals(60, DockTableAdapter.namedCapHeightDp(1.0f));
+        assertEquals("a smaller font keeps the base", 60, DockTableAdapter.namedCapHeightDp(0.85f));
+        assertTrue("a larger font grows the one height", DockTableAdapter.namedCapHeightDp(1.3f)
+            > DockTableAdapter.namedCapHeightDp(1.0f));
+    }
 }

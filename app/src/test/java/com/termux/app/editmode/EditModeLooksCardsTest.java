@@ -99,6 +99,7 @@ public class EditModeLooksCardsTest {
     };
 
     private String theme = "system";
+    private boolean drift = false;
 
     private final EditSession.Wallpaper wallpaper = new EditSession.Wallpaper() {
         @Override public void changePicture() { }
@@ -106,8 +107,8 @@ public class EditModeLooksCardsTest {
         @Override public void setTheme(@NonNull String to) { theme = to; }
         @Override public int dim() { return 0; }
         @Override public void setDim(int percent) { }
-        @Override public boolean drift() { return false; }
-        @Override public void setDrift(boolean on) { }
+        @Override public boolean drift() { return drift; }
+        @Override public void setDrift(boolean on) { drift = on; }
         @Override public boolean coloursFromWallpaper() { return true; }
         @Override public void setColoursFromWallpaper(boolean on) { }
     };
@@ -236,6 +237,59 @@ public class EditModeLooksCardsTest {
         int[] at = new int[2];
         view.getLocationOnScreen(at);
         return at[1];
+    }
+
+    /** The Wallpaper thing's card (a registered card, not edit mode's own slot) shows the stored Theme and Drift as built. */
+    @Test public void theWallpaperCardShowsTheStoredThemeAndDriftWhenBuilt() {
+        theme = "true";
+        drift = true;
+        controller.registerCard(com.termux.app.things.ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @NonNull @Override public View build(@NonNull Context context, @NonNull com.termux.app.things.Thing thing) {
+                android.widget.LinearLayout card = new android.widget.LinearLayout(context);
+                card.setOrientation(android.widget.LinearLayout.VERTICAL);
+                card.addView(controller.wallpaperLooks(context));
+                card.addView(controller.wallpaperTheme(context));
+                return card;
+            }
+        });
+        controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
+        idle();
+        Switch driftSwitch = findByDescription(layer, Switch.class, label(R.string.edit_mode_drift));
+        assertNotNull(driftSwitch);
+        assertTrue("Drift shows on while it is stored on", driftSwitch.isChecked());
+        View dark = find(layer, label(R.string.appearance_theme_dark));
+        View light = find(layer, label(R.string.appearance_theme_light));
+        assertNotNull(dark);
+        assertNotNull(light);
+        assertTrue("the stored theme's segment is the selected one", dark.isSelected());
+        assertFalse(light.isSelected());
+        // After a change the segment follows.
+        light.performClick();
+        assertEquals("false", theme);
+        assertTrue(light.isSelected());
+        assertFalse(dark.isSelected());
+    }
+
+    @Test public void theAddSheetOpensForTheSelectionElseForTheCardThatIsUp() {
+        assertEquals("dock:row:1", EditModeController.addContextId("dock:row:1", Card.HOME));
+        String dock = EditModeController.addContextId(null, Card.BAR);
+        assertEquals(com.termux.app.editmode.add.AddSheetPolicy.Section.DOCK,
+            com.termux.app.editmode.add.AddSheetPolicy.opening(dock, null));
+        assertNull(EditModeController.addContextId(null, null));
+    }
+
+    @Test public void anInlineSliderLabelWrapsToTwoLinesInsteadOfEllipsizing() {
+        android.widget.LinearLayout rows = (android.widget.LinearLayout) controller.wallpaperLooks(layer.getContext());
+        TextView dim = null;
+        for (int i = 0; i < rows.getChildCount() && dim == null; i++) {
+            View head = rows.getChildAt(i);
+            if (head instanceof ViewGroup && ((ViewGroup) head).getChildAt(0) instanceof TextView) {
+                dim = (TextView) ((ViewGroup) head).getChildAt(0);
+            }
+        }
+        assertNotNull(dim);
+        assertEquals(label(R.string.edit_mode_dim), dim.getText().toString());
+        assertEquals("two lines at most", 2, dim.getMaxLines());
     }
 
     @Test public void theFilmstripIsTheShippedLooksAndCustomInOneRowThatNeverScrolls() {

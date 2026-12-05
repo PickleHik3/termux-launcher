@@ -38,6 +38,13 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private static final int CAP_HEIGHT_DP = 40;
     private static final int NAMED_CAP_HEIGHT_DP = 56;
     private static final int NAME_SP = 11;
+    /** A name takes two lines at most. */
+    private static final int NAME_LINES = 2;
+    /** A line of the name is this many times its size tall (11 sp reads about 13). */
+    private static final float NAME_LINE_FACTOR = 1.25f;
+    /** The gap between the glyph and its name, and the room above and below the pair, dp. */
+    private static final int GLYPH_GAP_DP = 2;
+    private static final int NAMED_VERTICAL_PAD_DP = 6;
     private static final int CAP_GAP_DP = 3;
     private static final int CAP_RADIUS_DP = 12;
     private static final int GLYPH_DP = 18;
@@ -50,6 +57,15 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons) {
         this.listener = listener;
         this.icons = icons;
+    }
+
+    /**
+     * The one height of every named cap, dp: a glyph over two lines of the name at {@code fontScale},
+     * never less than the base height, so the Actions rows stay even.
+     */
+    static int namedCapHeightDp(float fontScale) {
+        int lines = (int) Math.ceil(NAME_LINES * NAME_SP * Math.max(1f, fontScale) * NAME_LINE_FACTOR);
+        return Math.max(NAMED_CAP_HEIGHT_DP, GLYPH_DP + GLYPH_GAP_DP + lines + 2 * NAMED_VERTICAL_PAD_DP);
     }
 
     void submit(@NonNull List<DockTable.Cell> next) {
@@ -119,7 +135,13 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             (ink & 0x00FFFFFF) | (0x33 << 24), gap, 0));
         boolean named = viewType == TYPE_NAMED_CAP;
         TextView face = new TextView(context);
-        face.setSingleLine(true);
+        if (named) {
+            // A long name takes a second line, then ends in an ellipsis.
+            face.setSingleLine(false);
+            face.setMaxLines(NAME_LINES);
+        } else {
+            face.setSingleLine(true);
+        }
         face.setEllipsize(TextUtils.TruncateAt.END);
         face.setGravity(Gravity.CENTER);
         face.setTextColor(ink);
@@ -137,7 +159,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             android.widget.LinearLayout.LayoutParams glyphParams =
                 new android.widget.LinearLayout.LayoutParams(size, size);
             glyphParams.gravity = Gravity.CENTER_HORIZONTAL;
-            glyphParams.bottomMargin = Math.round(2 * density);
+            glyphParams.bottomMargin = Math.round(GLYPH_GAP_DP * density);
             column.addView(glyph, glyphParams);
             column.addView(face, new android.widget.LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -149,7 +171,8 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             cap.addView(glyph, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
         }
         cap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            Math.round((named ? NAMED_CAP_HEIGHT_DP : CAP_HEIGHT_DP) * density)));
+            Math.round((named ? namedCapHeightDp(context.getResources().getConfiguration().fontScale)
+                : CAP_HEIGHT_DP) * density)));
         cap.setTag(named);
         return new CapHolder(cap, face, glyph);
     }

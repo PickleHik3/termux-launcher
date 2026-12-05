@@ -108,6 +108,17 @@ public class WallpaperPickerGridTest {
     }
 
     @Test
+    public void theGridsPanelHasNoSideMargin() {
+        View panel = page(5, true).root().findViewById(R.id.wallpaper_picker_strip_card);
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) panel.getLayoutParams();
+        lp.resolveLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        assertEquals(0, lp.leftMargin);
+        assertEquals(0, lp.rightMargin);
+        assertEquals(0, lp.getMarginStart());
+        assertEquals(0, lp.getMarginEnd());
+    }
+
+    @Test
     public void cardDropsTheChooseButtonHintAndProgress() {
         WallpaperPickerPage page = page(2, false);
         View root = page.root();
