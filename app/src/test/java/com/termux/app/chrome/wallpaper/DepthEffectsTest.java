@@ -1236,6 +1236,79 @@ public class DepthEffectsTest {
         assertTrue(host.layered.previewing());
     }
 
+    @Test public void failedJobBeforeWritesCarriesNothing() throws IOException {
+        open();
+        triedAndMade("m1");
+        SpyWatcher spy = new SpyWatcher();
+        wallpaper.setPhotoWatcher(spy);
+        port.crashAt = port.calls;
+        close(true);
+        drain();
+        assertEquals(1, spy.heard.size());
+        assertEquals(EditWallpaper.Outcome.Kind.FAILED, spy.heard.get(0).kind);
+        assertTrue("the writes never ran", writes.calls.isEmpty());
+        assertEquals("so none is reported carried", 0, spy.heard.get(0).carriedCount());
+    }
+
+    @Test public void sliderCutsAgainAfterTheDepthMapWasLetGo() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[64 * 64];
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, 64, 64);
+        visitBytesAfterCut(6375L + 8000L);
+        assertFalse("the map was let go", depth.depthMapHeld());
+        LayeredPhotoPictures.Front before = host.layered.previewFront();
+        depth.change(depth.values().withLevel(0.9f));
+        drain();
+        assertNotNull(host.layered.previewFront());
+        assertTrue("the slider cut a new front", host.layered.previewFront() != before);
+    }
+
+    @Test public void newestUnsentFrontIsNeverShed() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[64 * 64];
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) ramp[y * 64 + x] = (byte) (x * 4);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, 64, 64);
+        host = new FakeHost(100L);
+        depth = new DepthEffects(app, host, wallpaper, maker, planes, Runnable::run, writes);
+        host.layered.setFrontLoader((id, dir, placement, b, front) ->
+            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.MADE,
+                frontPictures(id, front, placement.frameWidth, placement.frameHeight)));
+        wallpaper.attach(null);
+        wallpaper.attach(journal);
+        depth.attach(journal);
+        drain();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        // Off, the cut has no live screen to draw on: the front waits, and nothing fits beside it.
+        depth.change(depth.values().withOn(false).withLevel(0.5f));
+        drain();
+        depth.change(depth.values().withOn(true));
+        drain();
+        assertNotNull("the waiting front was not shed to make room", host.layered.previewFront());
+    }
+
+    @Test public void doneTakenPreviewSurvivesANotEngagedScreen() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        DepthDraft.Values saved = depth.values();
+        depth.change(saved.withLevel(0.3f));
+        drain();
+        assertTrue(host.layered.previewing());
+        assertNotNull(depth.doneWrite());
+        // The draft goes back to what is saved: nothing is engaged, but the commit job owns the preview's end.
+        depth.change(saved);
+        drain();
+        assertTrue("the job, not the screen, ends the preview", host.layered.previewing());
+    }
+
     @Test public void visitPlanesChargedAgainstBudget() throws IOException {
         made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();

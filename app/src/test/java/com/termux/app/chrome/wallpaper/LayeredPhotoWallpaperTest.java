@@ -383,6 +383,23 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
+    public void sameIdAskedAgainKeepsTheEpochAndLeavingClearsVisitBytes() throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, DIRECT, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore());
+        module.setPreview(ID, false);
+        int epoch = LayeredPhotoWallpaper.previewEpoch();
+        module.setPreview(ID, true);
+        assertEquals("a re-assert is not a new preview", epoch, LayeredPhotoWallpaper.previewEpoch());
+        module.setPreview("other", false);
+        assertTrue("another photo is", LayeredPhotoWallpaper.previewEpoch() != epoch);
+        module.setVisitBytes(1000L);
+        assertEquals(1000L, module.frontBytes());
+        module.setPreview(null, false);
+        assertEquals("a visit that is over holds nothing", 0L, module.frontBytes());
+    }
+
+    @Test
     public void staleSyncDoesNotSetDrawnFront() throws IOException {
         madeFolder(ID);
         LayeredPhotoWallpaper.remember(prefs, ID);

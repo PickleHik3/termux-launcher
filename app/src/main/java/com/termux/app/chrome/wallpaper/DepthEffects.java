@@ -1120,7 +1120,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         boolean parked = !sameFile(now.photo, mShown);
         boolean engaged = mDraft.changed() || mMadeId != null || (parked && !mActiveId.isEmpty());
         if (!engaged) {
-            if (mPreviewId != null) endPreview(true);
+            // A Done that took the preview ends it in its own job.
+            if (mPreviewId != null && !mDoneTaken) endPreview(true);
             return;
         }
         String id = live(now) ? now.id : "";
@@ -1283,7 +1284,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private void cutFront() {
         final LayeredPhotoActivity.Gray depth = mDepthMap;
         DepthDraft.Values now = mDraft.now();
-        if (depth == null || now == null || !depthCut() || !now.id.equals(mFrontId)) return;
+        if (now == null || !depthCut() || !now.id.equals(mFrontId)) return;
+        if (depth == null) {
+            // Charging let the map go: read it again, and the load cuts when it lands.
+            loadDepth();
+            return;
+        }
         float wanted = now.level;
         final float level = Float.isNaN(wanted) || now.defaultLevel() ? mDefaultLevel : wanted;
         if (Float.isNaN(level)) return;
@@ -1435,8 +1441,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
      * Every plane this visit holds beside the pictures (the unsent front, the tap session's planes,
      * the depth map, the outline's edge and picture) is charged against the pictures' budget
      * ({@link LayeredPhotoWallpaper#setVisitBytes}). When the pictures no longer fit beside them,
-     * what can be read again goes first, the depth map and then the unsent front, so the subject on
-     * screen is not the one the next offer drops; the next cut reads the depth map again.
+     * what can be read again goes first: the depth map, which the next cut reads again. The unsent
+     * front is the newest cut and is never let go here.
      */
     @MainThread
     private void chargeVisit() {
@@ -1445,13 +1451,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (layered.setVisitBytes(visitBytes())) return;
         if (mDepthMap != null) {
             mDepthMap = null;
-            mDepthLoading = false;
             mDefaultLevel = Float.NaN;
-            if (layered.setVisitBytes(visitBytes())) return;
+            layered.setVisitBytes(visitBytes());
         }
-        mFrontUnsent = false;
-        mUnsentFront = null;
-        layered.setVisitBytes(visitBytes());
     }
 
     /** Whether the depth map is held now. For tests. */

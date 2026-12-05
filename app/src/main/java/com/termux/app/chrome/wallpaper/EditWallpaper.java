@@ -533,7 +533,8 @@ public final class EditWallpaper implements ThingProvider {
             boolean wasPending = false;
             File now = null;
             File committed = null;
-            Outcome result = Outcome.of(Outcome.Kind.FAILED).after(writes, Collections.<DoneWrite>emptyList());
+            // The writes have not run: nothing carried until runWrites says so.
+            Outcome result = Outcome.of(Outcome.Kind.FAILED);
             try {
                 wasPending = mEngine.isPending();
                 Object owner = mEngine.owner();
@@ -544,6 +545,9 @@ public final class EditWallpaper implements ThingProvider {
                 if (commit && ours) {
                     PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
                     set = outcome.photo;
+                    // The set landed: heard and pinned whatever the clean-up below does.
+                    committed = set;
+                    if (committed != null) sPinned.add(committed.getAbsolutePath());
                     failed = outcome.error != null;
                     if (outcome.error != null) {
                         // The phone keeps its wallpaper; the screen goes back to it (below).
@@ -555,9 +559,6 @@ public final class EditWallpaper implements ThingProvider {
                 if (set == null && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
                 now = mEngine.candidate();
                 if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
-                committed = set;
-                // The set photo's copy stays until the watcher has heard of it.
-                if (committed != null) sPinned.add(committed.getAbsolutePath());
                 result = runWrites(writes, committed != null ? Outcome.set(committed)
                     : Outcome.of(motionWon ? Outcome.Kind.MOTION
                         : commit && !ours ? Outcome.Kind.NOT_OURS
@@ -566,8 +567,7 @@ public final class EditWallpaper implements ThingProvider {
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "The commit job failed", t);
                 // A set that went through is still the phone's photo; the rest reads as failed.
-                result = committed != null ? Outcome.set(committed).after(writes, Collections.<DoneWrite>emptyList())
-                    : result;
+                if (committed != null && result.kind != Outcome.Kind.SET) result = Outcome.set(committed);
             }
             finish(done, writes, wasPending, committed, now, result);
         });

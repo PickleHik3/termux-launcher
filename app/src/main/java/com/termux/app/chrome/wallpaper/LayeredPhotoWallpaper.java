@@ -871,15 +871,17 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
         if (id != null) {
-            // A preview is asked for: a Done that began before this one does not end it.
-            sPreviewEpoch++;
+            // Another preview is asked for: a Done that began before it does not end it. The same
+            // id asked again (a re-assert) is the preview the Done took, and keeps its epoch.
+            if (mPreview == null || !id.equals(mPreview)) sPreviewEpoch++;
             sPreviewOwner = new java.lang.ref.WeakReference<>(this);
         }
         if (id == null || !id.equals(mPreview)) {
             // Another photo, or none: a front chosen for the last one is not its.
             mPreviewFront = null;
             mDrawnFront = null;
-            // Only the fronts go: the visit's own planes stay charged until it lets go of them.
+            // The fronts go; a visit that is over holds nothing, and an open one charges again.
+            if (id == null) mVisitBytes = 0L;
             mStore.reserve(mVisitBytes);
             mFrontRevision++;
         }
