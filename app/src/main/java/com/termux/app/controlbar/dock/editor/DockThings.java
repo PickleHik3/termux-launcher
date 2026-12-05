@@ -85,6 +85,15 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Gives the Dock {@code form}, as one step of the visit (the Dock card's Form row). */
         default void setForm(@NonNull String form) {
         }
+
+        /**
+         * The Dock's own look rows (Opacity, Blur) edit mode keeps, or null: the Dock card stands
+         * them under its title line. They are one view, moved into each rebuild of the card.
+         */
+        @Nullable
+        default android.view.View lookRows() {
+            return null;
+        }
     }
 
     /** Makes the editor's host for one visit, or null when there is no Dock to arrange. */

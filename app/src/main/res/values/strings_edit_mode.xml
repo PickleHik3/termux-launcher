@@ -122,6 +122,8 @@
     <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
     <string name="edit_mode_status">Status</string>
+    <string name="edit_mode_status_stands">Stands</string>
+    <string name="edit_mode_card_status">Status bar</string>
     <string name="edit_mode_status_dock">In the dock</string>
     <string name="edit_mode_status_top">Top</string>
     <string name="edit_mode_status_hidden">Hidden</string>
