@@ -181,36 +181,45 @@ public class DockEditSessionTest {
     public void aStoreChangedElsewhereIsTakenNotOverwritten() {
         DockEditSession session = session();
         assertNull(session.apply(addKey(session, "esc")));
-        int writes = saved.size();
+        DockLayouts edited = session.current();
         // The shipped Home changes (a setting moved) while the editor is open.
         live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
-        DockLayouts changed = live;
-        String message = session.undo();
-        assertEquals("The Dock was changed elsewhere. The editor now shows it.", message);
-        assertEquals(changed, session.current());
-        assertEquals(writes, saved.size());
-        assertEquals(0, session.changes());
+        DockLayout home = live.of(DockLayoutKind.HOME);
+        // Undo takes back this session's step and keeps the Home changed elsewhere.
+        assertNull(session.undo());
+        assertEquals(home, session.current().of(DockLayoutKind.HOME));
+        assertEquals(shipped.of(T), session.current().of(T));
         assertFalse(session.canUndo());
+        assertEquals(home, session.start().of(DockLayoutKind.HOME));
         assertFalse(session.dirty());
-        assertEquals(changed, session.start());
-        // An ordinary edit after that works and keeps the live Home.
-        assertNull(session.apply(addKey(session, "tab")));
-        assertEquals(1, session.changes());
-        assertEquals(changed.of(DockLayoutKind.HOME), saved.get(saved.size() - 1).of(DockLayoutKind.HOME));
+        assertEquals(session.current(), saved.get(saved.size() - 1));
+        assertEquals(edited.of(T), saved.get(saved.size() - 2).of(T));
     }
 
+    /**
+     * A setting re-derives one layout mid-visit: a step worked out before it is refused (it would
+     * put the old layout back), and Revert still takes this session's edits back over it.
+     */
     @Test
-    public void applyAndRevertAlsoNoticeAChangedStore() {
+    public void applyIsRefusedAndRevertKeepsTheVisitsStartWhenTheStoreMoved() {
         DockEditSession session = session();
-        session.apply(addKey(session, "esc"));
+        assertNull(session.apply(addKey(session, "esc")));
+        DockEdit.Result stale = addKey(session, "tab");
         live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        DockLayout home = live.of(DockLayoutKind.HOME);
         int writes = saved.size();
-        assertNotNull(session.apply(addKey(session, "tab")));
-        assertEquals(writes, saved.size());
-        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(51));
-        assertNotNull(session.revert());
+        assertEquals("The Dock was changed elsewhere. The editor now shows it.", session.apply(stale));
         assertEquals(writes, saved.size());
         assertEquals(live, session.current());
+        assertEquals(1, session.changes());
+        assertNull(session.revert());
+        assertEquals(shipped.of(T), live.of(T));
+        assertEquals(home, live.of(DockLayoutKind.HOME));
+        assertFalse(session.dirty());
+        // The revert is a step: Undo brings the key back, still over the Home changed elsewhere.
+        assertNull(session.undo());
+        assertEquals(home, live.of(DockLayoutKind.HOME));
+        assertTrue(session.dirty());
     }
 
     @Test

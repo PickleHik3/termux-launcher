@@ -164,6 +164,7 @@ public final class DockEditorController {
     public void open() {
         if (isOpen()) return;
         mSession = new DockEditSession(mHost.layouts(), mHost.shipped(), mHost.sink());
+        mSession.setJournalSteps(mJournalSteps);
         mKind = mHost.frontKind();
         mTyping = mHost.typing();
         mPage = 0;
@@ -611,17 +612,43 @@ public final class DockEditorController {
         if (mSession == null || railed()) return;
         endLabelSession();
         String message = mSession.undo();
-        afterSessionStep(message);
+        afterSessionStep(message, false);
     }
 
     public void revert() {
         if (mSession == null || railed()) return;
         endLabelSession();
         String message = mSession.revert();
-        afterSessionStep(message);
+        afterSessionStep(message, false);
     }
 
-    private void afterSessionStep(@Nullable String message) {
+    /**
+     * Edit mode's Undo and Revert reach the session through here: a label being typed ends (its
+     * field's late commit is dropped), and the cards are built again from what the step restored.
+     * The selection stays while it still stands.
+     */
+    private final DockEditSession.JournalSteps mJournalSteps = new DockEditSession.JournalSteps() {
+        @Nullable @Override public String undo() {
+            return journalStep(false);
+        }
+
+        @Nullable @Override public String revert() {
+            return journalStep(true);
+        }
+    };
+
+    @Nullable
+    private String journalStep(boolean revert) {
+        DockEditSession session = mSession;
+        if (session == null) return null;
+        endLabelSession();
+        String message = revert ? session.revert() : session.undo();
+        afterSessionStep(message, true);
+        return message;
+    }
+
+    /** {@code keepSelection}: what was selected stays selected where it still stands. */
+    private void afterSessionStep(@Nullable String message, boolean keepSelection) {
         // The layout a replacement was taken from is gone or rolled back.
         cancelPick();
         if (message != null) notice(message);
@@ -635,7 +662,7 @@ public final class DockEditorController {
             mHost.rememberExtraKeys(null);
         }
         closeCardQuietly();
-        mSelection = Selection.NONE;
+        mSelection = keepSelection ? stillStanding(mSelection) : Selection.NONE;
         clampPage();
         refresh();
     }
@@ -1101,12 +1128,17 @@ public final class DockEditorController {
         String trimmed = label == null ? "" : label.trim();
         String next = trimmed.isEmpty() ? null : trimmed;
         if (next == null ? current.label() == null : next.equals(current.label())) return;
-        DockLayouts base = layouts();
-        if (session != null && session != mLabelSession) {
+        DockLayouts now = layouts();
+        boolean continuing = session != null && session == mLabelSession && mLabelBase != null
+            && now.equals(mLabelResult);
+        if (session != null && !continuing) {
             mLabelSession = session;
-            mLabelBase = base;
+            mLabelBase = now;
         }
-        DockEdit.Result result = DockEdit.setButton(layouts(), mKind, spot, current.withLabel(next));
+        // Each letter is applied to the layouts from before the typing, so the name an earlier
+        // prefix took ("j", "ju") is not left behind as a spare definition.
+        DockLayouts from = continuing ? mLabelBase : now;
+        DockEdit.Result result = DockEdit.setButton(from, mKind, spot, current.withLabel(next));
         // Known before the step refreshes the screen, so the card under the field is not built again.
         mLabelResult = session != null ? result.layouts() : null;
         mJoinKey = session;
