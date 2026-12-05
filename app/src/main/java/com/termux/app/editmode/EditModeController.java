@@ -985,7 +985,15 @@ public final class EditModeController {
             }
             // The root insets, not the dispatched ones: a host above the overlay may have used the top.
             WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
-            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(root != null ? root : insets));
+            WindowInsetsCompat all = root != null ? root : insets;
+            if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(all));
+            // A system keyboard over the cards (a text field on one has focus): they stand above it.
+            int ime = all.isVisible(WindowInsetsCompat.Type.ime())
+                ? all.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+            if (ime != mImeBottomPx) {
+                mImeBottomPx = ime;
+                view.post(this::place);
+            }
             return insets;
         });
 
@@ -2157,6 +2165,9 @@ public final class EditModeController {
         if (inline) {
             label.setMinWidth(dp(INLINE_LABEL_DP));
             label.setMaxWidth(dp(INLINE_LABEL_DP + 24));
+            // A long name takes a second line (the row grows), never "…" at a large font.
+            label.setSingleLine(false);
+            label.setMaxLines(2);
             head.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
@@ -2609,9 +2620,31 @@ public final class EditModeController {
         selectThing(id, false, false);
     }
 
+    /**
+     * What the Add sheet opens for: the selected thing, else the thing of the card that is up. A
+     * selected thing no provider lists now (a Dock row or item the Dock has since redrawn) still
+     * says which section fits, by its id.
+     */
+    @Nullable
+    private Thing addContext() {
+        String id = addContextId(mSelection.primary(), mOpenCard);
+        if (id == null) return null;
+        Thing found = mThings.find(id);
+        return found != null ? found : new Thing(id, id, null, id, null);
+    }
+
+    /** The thing id the Add sheet opens for: the selection's, else that of the card up; null for neither. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    static String addContextId(@Nullable String primary, @Nullable Card open) {
+        if (primary != null) return primary;
+        return open == null ? null : EditModeDoor.thingOf(open);
+    }
+
     /** The Add sheet, or the host's Add until it registers. */
-    private void openAdd() {
-        Thing selected = mThings.find(mSelection.primary());
+    @androidx.annotation.VisibleForTesting
+    void openAdd() {
+        Thing selected = addContext();
         if (mAddSheet != null) mAddSheet.open(selected, null);
         else if (mHost instanceof ThingHost) ((ThingHost) mHost).openAdd(selected);
     }
@@ -2681,6 +2714,8 @@ public final class EditModeController {
         mThingCardView = view;
         setVisible(view, true);
         card.shown(thing);
+        // A card built just now shows the store's values, not the controls' blank state.
+        refresh();
         place();
     }
 
@@ -3229,6 +3264,13 @@ public final class EditModeController {
             int margin = EditModePlacement.cardBottomMarginPx(contentBottom,
                 EditModePlacement.highest(top, barTop),
                 mStrip.getHeight() + stripParams.bottomMargin, dp(GAP_DP));
+            if (mImeBottomPx > 0) {
+                overlay.getLocationInWindow(mAtWindow);
+                margin = EditModePlacement.cardMarginAboveImePx(margin,
+                    EditModePlacement.imeOverlapPx(true, mImeBottomPx, overlay.getRootView().getHeight(),
+                        mAtWindow[1] + overlay.getHeight()),
+                    overlay.getPaddingBottom(), dp(GAP_DP));
+            }
             FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
             if (cardParams.bottomMargin != margin) {
                 cardParams.bottomMargin = margin;
@@ -3246,6 +3288,10 @@ public final class EditModeController {
             }
         }
     }
+
+    /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
+    private int mImeBottomPx;
+    private final int[] mAtWindow = new int[2];
 
     /** How far the bar stands lifted above its strip now ({@link EditModePlacement#barLiftPx}). */
     private int mBarLift;
@@ -3997,7 +4043,9 @@ public final class EditModeController {
     /** The Wallpaper and colours card as the settings hold it: the switches and the theme chosen. */
     private void refreshWallpaper(int accent) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
-        if (wallpaper == null || mOpenCard != Card.WALLPAPER) return;
+        // The rows live in the Wallpaper thing's card (a slice of it), not edit mode's own card
+        // slot: they show the store whenever they were built.
+        if (wallpaper == null || (mDriftSwitch == null && mColoursSwitch == null && mThemeChips.isEmpty())) return;
         mSettingSwitch = true;
         try {
             if (mDriftSwitch != null && mDriftSwitch.isChecked() != wallpaper.drift()) {

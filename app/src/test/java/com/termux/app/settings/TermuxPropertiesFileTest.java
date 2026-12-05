@@ -81,4 +81,17 @@ public class TermuxPropertiesFileTest {
         assertEquals(Arrays.asList("a=1 \\", "k=2"),
             TermuxPropertiesFile.withoutProperty(lines, "k"));
     }
+
+    /** The Wallpaper card's Theme chips (system, false, true, black) survive a write and a relaunch's read. */
+    @Test
+    public void everyThemeTheWallpaperCardWritesIsReadBackAfterARelaunch() throws Exception {
+        for (String theme : new String[] {"system", "false", "true", "black"}) {
+            List<String> lines = TermuxPropertiesFile.withProperty(
+                Arrays.asList("bell-character=beep", "night-mode=dark"), "night-mode", theme);
+            java.util.Properties read = new java.util.Properties();
+            read.load(new java.io.StringReader(String.join("\n", lines)));
+            assertEquals(theme, com.termux.shared.termux.settings.properties.TermuxSharedProperties
+                .getNightModeInternalPropertyValueFromValue(read.getProperty("night-mode")));
+        }
+    }
 }

@@ -28,6 +28,28 @@ public final class EditModePlacement {
     }
 
     /**
+     * How much of the overlay's foot the system keyboard covers: its reach up from the window's
+     * bottom less the band of the window below the overlay's own bottom. 0 while it is not up, or
+     * when the window was already resized for it.
+     */
+    public static int imeOverlapPx(boolean imeVisible, int imeBottomPx, int windowHeightPx,
+                                   int overlayBottomInWindowPx) {
+        if (!imeVisible || imeBottomPx <= 0) return 0;
+        return Math.max(0, imeBottomPx - Math.max(0, windowHeightPx - overlayBottomInWindowPx));
+    }
+
+    /**
+     * A card's bottom margin lifted clear of the system keyboard: {@code marginPx} as it is, or
+     * higher when the keyboard (covering {@code imeOverlapPx} of the overlay's foot, whose own
+     * bottom padding is {@code paddingBottomPx}) would cover the card's foot.
+     */
+    public static int cardMarginAboveImePx(int marginPx, int imeOverlapPx, int paddingBottomPx,
+                                           int gapPx) {
+        if (imeOverlapPx <= 0) return marginPx;
+        return Math.max(marginPx, imeOverlapPx - paddingBottomPx + gapPx);
+    }
+
+    /**
      * How far edit mode lifts the control bar so it stands {@code gapPx} above the strip (as the
      * prototype: the strip keeps the very bottom, the bar stays in sight and in reach above it):
      * 0 when the bar's bottom ({@code barBottomPx}, where it is laid out) is above that already,

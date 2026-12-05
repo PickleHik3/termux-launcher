@@ -135,6 +135,35 @@ public class AddSheetControllerTest {
         assertEquals(1, dock.dropped);
     }
 
+    /** A long press on a cap of the Dock table starts the same carry a list row's hold does, from where the finger went down. */
+    @Test public void aHoldOnADockTableCapStartsTheCarryAtTheFinger() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.reach = 10_000f;
+        f.providers.add(dock);
+        f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
+        androidx.recyclerview.widget.RecyclerView list = f.view().list();
+        int width = 1000;
+        int height = 1600;
+        list.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, width, height);
+        View cap = null;
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            if ("Esc".contentEquals(String.valueOf(child.getContentDescription()))) cap = child;
+        }
+        assertNotNull("the Esc cap is in the table", cap);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 40f, 30f, 0);
+        cap.dispatchTouchEvent(down);
+        down.recycle();
+        assertTrue("a long press on the cap is handled", cap.performLongClick());
+        assertEquals("the carry holds the cap's entry", ESC, f.sheet.carriedForTest());
+        assertTrue("the Dock is offered the carry", dock.lastX >= 0f);
+        assertTrue("from where the finger went down, not from nowhere", dock.lastX > 0f || dock.lastY > 0f);
+    }
+
     @Test public void dockSectionIsEmptyWithoutATargetThatTakesIt() {
         Fixture f = new Fixture();
         f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
@@ -276,7 +305,12 @@ public class AddSheetControllerTest {
             return prefix + item.key;
         }
 
+        float lastX = -1f;
+        float lastY = -1f;
+
         @Override public boolean carryOver(@NonNull AddItem item, float rawX, float rawY) {
+            lastX = rawX;
+            lastY = rawY;
             over = rawX < reach && rawY < reach;
             return over;
         }

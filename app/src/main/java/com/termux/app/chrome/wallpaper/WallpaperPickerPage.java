@@ -698,6 +698,9 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         }
         ViewGroup.MarginLayoutParams panelMargins = (ViewGroup.MarginLayoutParams) mStripCard.getLayoutParams();
         panelMargins.setMargins(0, dp(8), 0, 0);
+        // The layout's 16dp side margins are relative (start/end) and would win over setMargins.
+        panelMargins.setMarginStart(0);
+        panelMargins.setMarginEnd(0);
         mStripCard.setLayoutParams(panelMargins);
         if (mStripCard instanceof ViewGroup && ((ViewGroup) mStripCard).getChildCount() > 0) {
             ((ViewGroup) mStripCard).getChildAt(0).setPadding(0, 0, 0, 0);
