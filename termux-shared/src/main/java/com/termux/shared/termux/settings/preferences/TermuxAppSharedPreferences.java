@@ -958,6 +958,13 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_SHOW_READING);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_DOCK_SWIPE_NAVIGATES}. */
+    public boolean isTerlDockSwipeNavigates() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES);
+    }
+
     /** Writes {@link #isTerlBarReadingOn}. */
     public void setTerlBarReadingOn(@NonNull String key, boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);

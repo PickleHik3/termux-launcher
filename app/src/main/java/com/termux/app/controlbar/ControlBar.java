@@ -2437,6 +2437,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAppsPerPage(apps);
     }
 
+    /** Swipe on the Dock to move: a swipe on the Dock steps between places, as the joystick's flick. */
+    public void setSwipeNavigates(boolean on) {
+        mView.setSwipeNavigates(on);
+    }
+
     /** The reflections under the deck's apps, 0 (off) to 100 (#501). */
     public void setReflection(int strength) {
         mView.setReflection(strength);

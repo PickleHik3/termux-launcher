@@ -1,0 +1,110 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+
+import com.termux.app.controlbar.DockSwipePolicy.Answer;
+import com.termux.app.controlbar.DockSwipePolicy.Start;
+import com.termux.app.controlbar.JoystickSteps.Dir;
+import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
+
+import org.junit.Test;
+
+/** "Swipe on the Dock to move": every row of the rules. */
+public class DockSwipePolicyTest {
+
+    private static final Dir[] FOUR = {Dir.UP, Dir.DOWN, Dir.LEFT, Dir.RIGHT};
+
+    private static Answer on(Start start, boolean keyUp, boolean paged, Dir way) {
+        return DockSwipePolicy.decide(true, false, start, keyUp, paged, way);
+    }
+
+    @Test
+    public void offIsTodayEverywhere() {
+        for (Start start : Start.values()) {
+            for (Dir way : FOUR) {
+                assertEquals(start + " " + way, Answer.TODAY,
+                    DockSwipePolicy.decide(false, false, start, true, false, way));
+            }
+        }
+    }
+
+    @Test
+    public void editModeNeverNavigates() {
+        for (Start start : Start.values()) {
+            for (Dir way : FOUR) {
+                assertEquals(start + " " + way, Answer.TODAY,
+                    DockSwipePolicy.decide(true, true, start, false, false, way));
+            }
+        }
+    }
+
+    @Test
+    public void theAppsRowAndTheBarsOwnTouchesKeepTheirs() {
+        for (Dir way : FOUR) {
+            assertEquals(Answer.TODAY, on(Start.APPS_ROW, false, false, way));
+            assertEquals(Answer.TODAY, on(Start.OWN_TOUCH, false, false, way));
+        }
+    }
+
+    @Test
+    public void aKeyWithASecondaryActionKeepsSwipeUpAndNavigatesTheRest() {
+        assertEquals(Answer.KEY_SWIPE, on(Start.KEY, true, false, Dir.UP));
+        assertEquals(Answer.NAVIGATE, on(Start.KEY, true, false, Dir.DOWN));
+        assertEquals(Answer.NAVIGATE, on(Start.KEY, true, false, Dir.LEFT));
+        assertEquals(Answer.NAVIGATE, on(Start.KEY, true, false, Dir.RIGHT));
+    }
+
+    @Test
+    public void aKeyWithOnlyAPrimaryActionNavigatesEveryWay() {
+        for (Dir way : FOUR) assertEquals(way.name(), Answer.NAVIGATE, on(Start.KEY, false, false, way));
+    }
+
+    @Test
+    public void searchKeepsItsAzRailSlideAndNavigatesTheRest() {
+        assertEquals(Answer.KEY_SWIPE, on(Start.SEARCH, false, false, Dir.UP));
+        assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.DOWN));
+        assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.LEFT));
+        assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.RIGHT));
+    }
+
+    @Test
+    public void emptyCellsGapsAndTheStatusRowNavigateEveryWay() {
+        for (Dir way : FOUR) {
+            // Whatever the key flag says: nothing is under the finger.
+            assertEquals(way.name(), Answer.NAVIGATE, on(Start.OPEN, true, false, way));
+            assertEquals(way.name(), Answer.NAVIGATE, on(Start.OPEN, false, false, way));
+        }
+    }
+
+    @Test
+    public void aPagedRowKeepsSidewaysForTurningPagesAndNavigatesUpAndDown() {
+        for (Start start : new Start[] {Start.KEY, Start.OPEN}) {
+            assertEquals(Answer.TODAY, on(start, false, true, Dir.LEFT));
+            assertEquals(Answer.TODAY, on(start, false, true, Dir.RIGHT));
+            assertEquals(Answer.NAVIGATE, on(start, false, true, Dir.DOWN));
+        }
+        assertEquals(Answer.NAVIGATE, on(Start.OPEN, false, true, Dir.UP));
+        assertEquals(Answer.NAVIGATE, on(Start.KEY, false, true, Dir.UP));
+        assertEquals(Answer.KEY_SWIPE, on(Start.KEY, true, true, Dir.UP));
+    }
+
+    @Test
+    public void noWayIsToday() {
+        for (Start start : Start.values()) {
+            assertEquals(Answer.TODAY, on(start, false, false, Dir.NONE));
+        }
+    }
+
+    @Test
+    public void aSwipeIsDecidedAtTheKeysOwnSwipeDistance() {
+        assertEquals(ExtraKeyPressPolicy.SWIPE_FIRE_DP, DockSwipePolicy.FIRE_DP, 0f);
+        float fire = 60f;
+        assertEquals(Dir.NONE, DockSwipePolicy.wayOf(0f, -59f, fire));
+        assertEquals(Dir.UP, DockSwipePolicy.wayOf(10f, -60f, fire));
+        assertEquals(Dir.DOWN, DockSwipePolicy.wayOf(-10f, 61f, fire));
+        assertEquals(Dir.LEFT, DockSwipePolicy.wayOf(-60f, 20f, fire));
+        assertEquals(Dir.RIGHT, DockSwipePolicy.wayOf(60f, -20f, fire));
+        // The longer axis names the way, as the joystick's does.
+        assertEquals(JoystickSteps.dirOf(-61f, 62f), DockSwipePolicy.wayOf(-61f, 62f, fire));
+    }
+}

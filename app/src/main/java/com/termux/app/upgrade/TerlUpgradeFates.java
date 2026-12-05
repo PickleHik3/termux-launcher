@@ -148,6 +148,7 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_SHOW_WEATHER.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_MEDIA.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
         // The reflection's strength is a look value: fresh with the Terl look.
         m.put(SettingDeclarations.DOCK_REFLECTION.id, Fate.FRESH);
