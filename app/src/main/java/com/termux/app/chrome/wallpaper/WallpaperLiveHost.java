@@ -14,12 +14,15 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.view.Gravity;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -416,6 +419,12 @@ public final class WallpaperLiveHost {
         return mRoot;
     }
 
+    /** The row the card keeps after its looks ("Also set as phone wallpaper" as a switch); null when none. */
+    @Nullable
+    public View trailingRow() {
+        return mPicker.alsoPhoneRow();
+    }
+
     /** The picker page under the host. */
     @NonNull
     public WallpaperPickerPage picker() {
@@ -786,10 +795,89 @@ public final class WallpaperLiveHost {
         }
     }
 
+    /** The card's own Photo | Video | Shader chips, once {@link #forCard} made them. */
+    @Nullable private TextView[] mKindChips;
+
+    /**
+     * The host as edit mode's Wallpaper card holds it: Photo | Video | Shader as the same outlined
+     * segments the other cards use (the chosen one tinted and ringed) in place of the settings
+     * row's pill, no header gap.
+     */
+    @MainThread
+    public void forCard() {
+        View row = mKindRow;
+        MaterialButtonToggleGroup group = mKindGroup;
+        if (row == null || group == null || mKindChips != null) return;
+        Context context = mContext;
+        float density = context.getResources().getDisplayMetrics().density;
+        row.setPadding(0, Math.round(8 * density), 0, Math.round(4 * density));
+        group.setVisibility(View.GONE);
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        int[] names = {R.string.wallpaper_kind_photo, R.string.wallpaper_kind_video, R.string.wallpaper_kind_shader};
+        int[] glyphs = {R.drawable.ic_wallpaper_kind_photo, R.drawable.ic_wallpaper_kind_video,
+            R.drawable.ic_wallpaper_kind_shader};
+        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
+            WallpaperMotion.Kind.SHADER};
+        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(context);
+        TextView[] made = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            TextView chip = new TextView(context);
+            chip.setText(names[i]);
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            chip.setTextColor(ink);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(Math.round(40 * density));
+            chip.setMinWidth(0);
+            chip.setPadding(Math.round(8 * density), 0, Math.round(8 * density), 0);
+            android.graphics.drawable.Drawable glyph = androidx.core.content.ContextCompat
+                .getDrawable(context, glyphs[i]);
+            if (glyph != null) {
+                glyph = glyph.mutate();
+                int size = Math.round(18 * density);
+                glyph.setBounds(0, 0, size, size);
+                chip.setCompoundDrawablesRelative(glyph, null, null, null);
+                chip.setCompoundDrawablePadding(Math.round(4 * density));
+                chip.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
+            }
+            final WallpaperMotion.Kind kind = order[i];
+            chip.setOnClickListener(v -> {
+                if (!mReleased && mKind != kind) showKind(kind);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                Math.round(40 * density), 1f);
+            if (i > 0) params.setMarginStart(Math.round(8 * density));
+            chips.addView(chip, params);
+            made[i] = chip;
+        }
+        ((ViewGroup) row).addView(chips, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mKindChips = made;
+        syncKindChips();
+    }
+
+    /** The chosen chip is ringed in the accent and tinted; the others keep a faint line. Only a changed one is redrawn. */
+    private void syncKindChips() {
+        TextView[] chips = mKindChips;
+        if (chips == null) return;
+        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
+            WallpaperMotion.Kind.SHADER};
+        for (int i = 0; i < chips.length; i++) {
+            boolean chosen = order[i] == mKind;
+            if (chips[i].getBackground() != null && chips[i].isSelected() == chosen) continue;
+            chips[i].setSelected(chosen);
+            chips[i].setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(mContext, chosen,
+                20 * mContext.getResources().getDisplayMetrics().density));
+        }
+    }
+
     private void showKind(@NonNull WallpaperMotion.Kind kind) {
         if (mPage == Page.EDITOR) discardEditor();
         mSwap.cancel();
         mKind = kind;
+        syncKindChips();
         MaterialButtonToggleGroup group = mKindGroup;
         if (group != null) {
             int id = kind == WallpaperMotion.Kind.PHOTO ? R.id.segmented_pill_default

@@ -75,6 +75,8 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @Nullable private LinearLayout mRoot;
     @Nullable private FrameLayout mPickerFrame;
     @Nullable private LinearLayout mDepthHolder;
+    /** Where the picker's own last row (Also set as phone wallpaper) goes: after the looks. */
+    @Nullable private LinearLayout mTrailHolder;
     @Nullable private ImageView mCrop;
     @Nullable private AppearanceSurfaceController.OverviewPage mPage;
     private boolean mLoading;
@@ -189,6 +191,11 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mountDepthRow();
 
         root.addView(mLooks.apply(context));
+        LinearLayout trail = new LinearLayout(context);
+        trail.setOrientation(LinearLayout.VERTICAL);
+        mTrailHolder = trail;
+        root.addView(trail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         return root;
     }
 
@@ -233,6 +240,14 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         fitPickerHeight();
+        LinearLayout trail = mTrailHolder;
+        View row = page.trailingRow();
+        if (trail != null && row != null) {
+            if (row.getParent() instanceof ViewGroup) ((ViewGroup) row.getParent()).removeView(row);
+            trail.removeAllViews();
+            trail.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         page.onShown();
     }
 
@@ -279,6 +294,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mRoot = null;
         mPickerFrame = null;
         mDepthHolder = null;
+        mTrailHolder = null;
         mCrop = null;
     }
 
