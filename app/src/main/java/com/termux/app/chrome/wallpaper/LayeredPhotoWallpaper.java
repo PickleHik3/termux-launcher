@@ -652,11 +652,8 @@ public final class LayeredPhotoWallpaper {
                     onLoaded(generation, landed, landedClock);
                     if (generation == mGeneration) {
                         setTilt(landedTilt);
-                        // The pictures are made from the plane: it is not held for the visit.
-                        if (front != null && front == mPreviewFront) {
-                            mPreviewFront = null;
-                            mFrontActive = true;
-                        }
+                        // What is drawn now stands on this front (null: the stored subject).
+                        if (wantPreview) setDrawnFront(front);
                     }
                 });
             });
@@ -868,7 +865,8 @@ public final class LayeredPhotoWallpaper {
         if (id == null || !id.equals(mPreview)) {
             // Another photo, or none: a front chosen for the last one is not its.
             mPreviewFront = null;
-            mFrontActive = false;
+            mDrawnFront = null;
+            mStore.reserve(0L);
             mFrontRevision++;
         }
         mPreview = id;
@@ -878,27 +876,45 @@ public final class LayeredPhotoWallpaper {
     }
 
     /**
-     * Edit mode's front for the previewed photo until its pictures are made; null draws its stored
-     * one, or (see {@link #mFrontActive}) the plane was let go once the pictures stood on it.
+     * Edit mode's front for the previewed photo, held for the whole preview so any later sync (a
+     * rotation, the keyboard, insets) makes the pictures from it again; null draws its stored one.
+     * Kept small ({@link LayeredPhotoPictures.Front#of}) and charged against the pictures' budget
+     * ({@link LayeredPhotoPictureStore#reserve}) with {@link #mDrawnFront}.
      */
     @Nullable private LayeredPhotoPictures.Front mPreviewFront;
-    /** The drawn pictures stand on a front edit mode chose, not on the stored subject. */
-    private boolean mFrontActive;
+    /** The front the drawn pictures stand on; null for the stored subject. */
+    @Nullable private LayeredPhotoPictures.Front mDrawnFront;
     /** Bumped on each front asked for (main thread), so only the newest one's pictures are made and held. */
     private volatile int mFrontRevision;
+
+    /** The pictures drawn now stand on {@code front}; the store is charged for the fronts held. */
+    @MainThread
+    private void setDrawnFront(@Nullable LayeredPhotoPictures.Front front) {
+        mDrawnFront = front;
+        reserveFronts();
+    }
+
+    @MainThread
+    private void reserveFronts() {
+        LayeredPhotoPictures.Front wanted = mPreviewFront;
+        LayeredPhotoPictures.Front drawn = mDrawnFront;
+        long bytes = (wanted == null ? 0L : wanted.bytes())
+            + (drawn == null || drawn == wanted ? 0L : drawn.bytes());
+        mStore.reserve(bytes);
+    }
 
     /**
      * Draws the previewed Layered photo with {@code front} as its subject (null: its stored
      * subject again), nothing written: the pictures are made again on the worker, through the
      * same store and budget, and swapped in when they land; the newest front wins. Only while
-     * previewing; a sync of another photo or {@link #setPreview} of another id drops it.
+     * previewing; {@link #setPreview} of another id, or none, drops it.
      */
     @MainThread
     public void setPreviewFront(@Nullable LayeredPhotoPictures.Front front) {
         if (mPreview == null) return;
-        if (front == null ? mPreviewFront == null && !mFrontActive : front == mPreviewFront) return;
+        if (front == null ? mPreviewFront == null && mDrawnFront == null : front == mPreviewFront) return;
         mPreviewFront = front;
-        mFrontActive = front != null;
+        reserveFronts();
         final int revision = ++mFrontRevision;
         final int generation = mGeneration;
         final String id = mWantId;
@@ -925,7 +941,7 @@ public final class LayeredPhotoWallpaper {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
                 final LayeredPhotoPictures.Load landed = load;
-                mMainThread.execute(() -> onFrontLoaded(generation, revision, landed));
+                mMainThread.execute(() -> onFrontLoaded(generation, revision, front, landed));
             });
         } catch (RejectedExecutionException ignored) {
         }
@@ -933,20 +949,22 @@ public final class LayeredPhotoWallpaper {
 
     /** A front's pictures landed: they take the held ones' place (none when it has no subject). */
     @MainThread
-    private void onFrontLoaded(int generation, int revision, @NonNull LayeredPhotoPictures.Load load) {
+    private void onFrontLoaded(int generation, int revision, @Nullable LayeredPhotoPictures.Front front,
+                               @NonNull LayeredPhotoPictures.Load load) {
         if (generation != mGeneration || revision != mFrontRevision) {
             if (load.pictures != null) load.pictures.recycle();
             return;
         }
         if (load.status == LayeredPhotoPictures.Status.FAILED) {
-            // A decode or allocation that failed leaves the pictures the preview already has:
-            // the subject is not lost to a failed remake.
-            mPreviewFront = null;
+            // A decode or allocation that failed leaves the pictures the preview already has: the
+            // subject is not lost to a failed remake, and the front wanted is the one drawn again,
+            // so a later sync makes what shows.
+            mPreviewFront = mDrawnFront;
+            reserveFronts();
             return;
         }
-        // The pictures stand on the plane now; it is not held for the rest of the visit.
-        mPreviewFront = null;
         LayeredPhotoPictures old = mStore.take();
+        setDrawnFront(front);
         mComposePictures = null;
         if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
         // Every view lets go of the old pictures before their pixels go.
@@ -965,7 +983,13 @@ public final class LayeredPhotoWallpaper {
     /** Whether the drawn pictures stand on an edit-mode front. For tests. */
     @VisibleForTesting
     boolean frontActive() {
-        return mFrontActive;
+        return mDrawnFront != null;
+    }
+
+    /** The bytes the held fronts take, charged against the pictures' budget. For tests. */
+    @VisibleForTesting
+    long frontBytes() {
+        return mStore.reservedBytes();
     }
 
     @VisibleForTesting

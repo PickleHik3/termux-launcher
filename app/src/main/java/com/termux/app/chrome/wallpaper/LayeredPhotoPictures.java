@@ -308,22 +308,112 @@ public final class LayeredPhotoPictures {
 
     /**
      * A front edit mode chose and has not written yet (a depth cut at another level, the taps):
-     * a mask over the whole photo, {@code width x height}, 0..255 a pixel, row by row. Immutable;
-     * the plane is not copied, so its owner never writes to it again.
+     * a mask over the whole photo, {@code width x height}, 0..255 a pixel, of which only the part
+     * at ({@link #left}, {@link #top}), {@link #cropWidth} x {@link #cropHeight}, is held
+     * ({@link #plane}, row by row); the rest is zero. Immutable; the plane is not copied, so its
+     * owner never writes to it again. {@link #of} keeps only where something is in front, within
+     * {@link LayeredPhotoPictureStore#FRONT_BYTES}, so it can be held for a whole visit.
      */
     public static final class Front {
         @NonNull public final byte[] plane;
         public final int width;
         public final int height;
+        public final int left;
+        public final int top;
+        public final int cropWidth;
+        public final int cropHeight;
 
+        /** A front held whole: {@code plane} is {@code width x height}. */
         public Front(@NonNull byte[] plane, int width, int height) {
+            this(plane, width, height, 0, 0, width, height);
+        }
+
+        Front(@NonNull byte[] plane, int width, int height, int left, int top, int cropWidth,
+              int cropHeight) {
             this.plane = plane;
             this.width = width;
             this.height = height;
+            this.left = left;
+            this.top = top;
+            this.cropWidth = cropWidth;
+            this.cropHeight = cropHeight;
+        }
+
+        /**
+         * {@code plane} ({@code width x height}) kept only where it is not zero; one larger than
+         * {@link LayeredPhotoPictureStore#FRONT_BYTES} is kept at a smaller size (each pixel the
+         * largest of its block), which still registers with the photo. Copies; never the whole
+         * plane unless all of it is in front and it fits.
+         */
+        @NonNull
+        public static Front of(@NonNull byte[] plane, int width, int height) {
+            return of(plane, width, height, LayeredPhotoPictureStore.FRONT_BYTES);
+        }
+
+        @VisibleForTesting
+        @NonNull
+        static Front of(@NonNull byte[] plane, int width, int height, long maxBytes) {
+            Rect bounds = boundsOf(plane, width, height);
+            int step = 1;
+            while ((long) ceilDiv(bounds.width(), step) * ceilDiv(bounds.height(), step) > maxBytes) step++;
+            byte[] source = plane;
+            int w = width;
+            int h = height;
+            if (step > 1) {
+                source = SubjectOutline.shrink(plane, width, height, step);
+                w = ceilDiv(width, step);
+                h = ceilDiv(height, step);
+                bounds = boundsOf(source, w, h);
+            }
+            byte[] crop = new byte[bounds.width() * bounds.height()];
+            for (int y = 0; y < bounds.height(); y++) {
+                System.arraycopy(source, (bounds.top + y) * w + bounds.left, crop, y * bounds.width(),
+                    bounds.width());
+            }
+            return new Front(crop, w, h, bounds.left, bounds.top, bounds.width(), bounds.height());
+        }
+
+        /** The bytes this front holds. */
+        public long bytes() {
+            return plane.length;
+        }
+
+        /** The whole mask, {@code width x height}. For tests. */
+        @VisibleForTesting
+        @NonNull
+        public byte[] expanded() {
+            byte[] out = new byte[width * height];
+            for (int y = 0; y < cropHeight; y++) {
+                System.arraycopy(plane, y * cropWidth, out, (top + y) * width + left, cropWidth);
+            }
+            return out;
         }
 
         boolean whole() {
-            return width > 0 && height > 0 && plane.length >= width * height;
+            return width > 0 && height > 0 && left >= 0 && top >= 0 && cropWidth >= 0 && cropHeight >= 0
+                && left + cropWidth <= width && top + cropHeight <= height
+                && plane.length >= cropWidth * cropHeight;
+        }
+
+        /** Where {@code plane} is not zero; empty when nowhere. */
+        @NonNull
+        private static Rect boundsOf(@NonNull byte[] plane, int width, int height) {
+            int left = width, top = height, right = 0, bottom = 0;
+            for (int y = 0; y < height; y++) {
+                int base = y * width;
+                for (int x = 0; x < width; x++) {
+                    if ((plane[base + x] & 0xFF) < SUBJECT_THRESHOLD) continue;
+                    if (x < left) left = x;
+                    if (x >= right) right = x + 1;
+                    if (y < top) top = y;
+                    if (y >= bottom) bottom = y + 1;
+                }
+            }
+            return right > left && bottom > top ? new Rect(left, top, right, bottom) : new Rect();
+        }
+
+        private static int ceilDiv(int value, int by) {
+            return (value + by - 1) / by;
         }
     }
 
@@ -505,11 +595,14 @@ public final class LayeredPhotoPictures {
         int rowBytes = alpha.getRowBytes();
         byte[] bytes = new byte[rowBytes * height];
         int left = width, top = height, right = 0, bottom = 0;
-        for (int y = 0; y < height; y++) {
-            int from = y * width;
-            System.arraycopy(front.plane, from, bytes, y * rowBytes, width);
-            for (int x = 0; x < width; x++) {
-                if ((front.plane[from + x] & 0xFF) < SUBJECT_THRESHOLD) continue;
+        int cropWidth = front.cropWidth;
+        for (int cy = 0; cy < front.cropHeight; cy++) {
+            int y = front.top + cy;
+            int from = cy * cropWidth;
+            System.arraycopy(front.plane, from, bytes, y * rowBytes + front.left, cropWidth);
+            for (int cx = 0; cx < cropWidth; cx++) {
+                if ((front.plane[from + cx] & 0xFF) < SUBJECT_THRESHOLD) continue;
+                int x = front.left + cx;
                 if (x < left) left = x;
                 if (x >= right) right = x + 1;
                 if (y < top) top = y;
