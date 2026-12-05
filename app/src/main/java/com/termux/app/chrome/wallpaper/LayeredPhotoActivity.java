@@ -754,7 +754,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     // ---- The pictures -------------------------------------------------------------------------
 
     /** What one load read, handed to the main thread. */
-    private static final class Loaded {
+    static final class Loaded {
         @Nullable Bitmap photo;
         @Nullable RectF home;
         @Nullable Bitmap depth;
@@ -866,7 +866,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
 
     /** The automatic subject and every tap's object the folder holds, for the tap tool. */
     @WorkerThread
-    private static void readTaps(@NonNull File dir, @NonNull LayeredStore.Choices choices, @NonNull Loaded out) {
+    static void readTaps(@NonNull File dir, @NonNull LayeredStore.Choices choices, @NonNull Loaded out) {
         File auto = new File(dir, LayeredStore.SUBJECT_AUTO_FILE);
         if (!auto.isFile()) auto = new File(dir, LayeredStore.SUBJECT_FILE);
         Gray gray = auto.isFile() ? gray(auto) : null;
@@ -1188,7 +1188,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         });
     }
 
-    private static final class Gray {
+    static final class Gray {
         final byte[] pixels;
         final int width;
         final int height;
@@ -1203,7 +1203,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     /** A grey picture's levels, no more than {@link #OVERLAY_MAX_SIDE} on its longer side. */
     @WorkerThread
     @Nullable
-    private static Gray gray(@NonNull File file) {
+    static Gray gray(@NonNull File file) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), bounds);

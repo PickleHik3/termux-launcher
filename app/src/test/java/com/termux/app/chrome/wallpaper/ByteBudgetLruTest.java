@@ -79,4 +79,17 @@ public class ByteBudgetLruTest {
         assertEquals(Collections.singletonList(20), seen);
         assertTrue(gone.isEmpty());
     }
+
+    @Test public void sharedValueUnderTwoKeysStillFitsBudget() {
+        List<String> gone = new ArrayList<>();
+        ByteBudgetLru<byte[]> c = lru(60, gone);
+        byte[] shared = new byte[40];
+        c.put("a", shared);
+        c.put("b", shared);
+        // Each key counts its bytes, so the older key goes even though it holds the same value.
+        assertEquals(Collections.singletonList("a"), gone);
+        assertNull(c.get("a"));
+        assertNotNull(c.get("b"));
+        assertTrue(c.bytes() <= 60);
+    }
 }

@@ -1,0 +1,1627 @@
+package com.termux.app.chrome.wallpaper;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.MainThread;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.annotation.WorkerThread;
+
+import com.termux.ai.LayeredMaker;
+import com.termux.ai.LayeredRecut;
+import com.termux.ai.LayeredStore;
+import com.termux.ai.LayeredTapping;
+import com.termux.ai.LayeredTaps;
+import com.termux.ai.TaiLayeredPhoto;
+import com.termux.R;
+import com.termux.app.chrome.WallpaperBackdropView;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.Selection;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingCard;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingProvider;
+import com.termux.shared.logger.Logger;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Depth effects and the wallpaper clock in edit mode: the Wallpaper card's switch row
+ * ({@link DepthEffectsRow}, handed over through {@link EditWallpaper#setDepthRow}), the make it
+ * starts (download gate, six steps, failure and Try again, all in the row), and two things:
+ * {@link ThingIds#DEPTH} (its card; while it is selected the subject is outlined on the live
+ * screen and a tap on the picture puts something in front or takes it out) and
+ * {@link ThingIds#CLOCK} (the clock drawn on the wallpaper: a ring, height by drag, its card).
+ *
+ * <p>Nothing is written while edit mode is open: each change is a {@link DepthDraft} step in the
+ * wallpaper's Undo domain and previews on the live screen (the made layers, the clock, tilt, the
+ * subject's outline). On Done the wallpaper takes the draft as a {@link LayersWrite}
+ * ({@link #doneWrite}) and runs it in its own commit job, right after the photo is set or kept;
+ * the outcome then reaches {@link #committed} only to end the preview. Back and Revert put the
+ * live screen back.</p>
+ *
+ * <p>A draft is for one photo ({@link DepthDraft.Values#photo}). The wallpaper tells which photo
+ * the live screen shows ({@link #shown}): a draft for another photo shows nothing, and its write
+ * runs only when Done set the draft's photo, or kept the committed picture it was made for.</p>
+ */
+public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWatcher,
+    EditWallpaper.DoneParticipant {
+
+    private static final String LOG_TAG = "DepthEffects";
+
+    /** The Intent extra a make's notice carries to reopen its Depth card in edit mode. */
+    public static final String EXTRA_MAKE = "com.termux.app.extra.DEPTH_MAKE";
+
+    /** What Depth effects needs from the launcher. */
+    public interface Host {
+        @Nullable WallpaperBackdropView backdrop();
+
+        /** The active Layered photo's pictures and clock; null while there is none. */
+        @Nullable LayeredPhotoWallpaper layered();
+
+        @Nullable SharedPreferences prefs();
+
+        /** Selects {@code thingId} in edit mode. */
+        void select(@NonNull String thingId);
+
+        /** A Layered photo became the wallpaper (or stopped being one) on Done. */
+        void landed();
+
+        /** The wallpaper's own view is dressed again: the preview {@link LayeredPhotoWallpaper#setPreview} names shows. */
+        void syncLayered();
+    }
+
+    /** What the maker says about one make. */
+    interface MakerListener {
+        void onMake(@NonNull String id, @NonNull LayeredMaking.Make make);
+    }
+
+    /** What a start answers. */
+    static final class Started {
+        final boolean accepted;
+        @NonNull final String id;
+        @NonNull final String code;
+
+        Started(boolean accepted, @NonNull String id, @NonNull String code) {
+            this.accepted = accepted;
+            this.id = id;
+            this.code = code;
+        }
+    }
+
+    /** {@link LayeredMaker} as Depth effects uses it; a fake in tests. */
+    interface Maker {
+        /** Starts a make (a retry of {@code retryId} when given). Does file work: not on the main thread. */
+        @NonNull @WorkerThread Started start(@Nullable File photo, @Nullable String retryId);
+
+        boolean cancel();
+
+        boolean isMaking(@NonNull String id);
+
+        /** A make is running, whichever one. */
+        boolean isMakingAnything();
+
+        /** The make {@code id} as it is now, or null when it is not the one the maker holds. */
+        @Nullable LayeredMaking.Make current(@NonNull String id);
+
+        /** Hears every make (main thread) until {@code null}; a newly attached one is told the current state at once. */
+        void listen(@Nullable MakerListener listener);
+    }
+
+    /** The planes the front is drawn from; the real files in the app, fakes in tests. Worker thread. */
+    interface Planes {
+        /** The automatic subject and every tap's object. */
+        @Nullable @WorkerThread LayeredPhotoActivity.Loaded taps(@NonNull File dir,
+                                                                 @NonNull LayeredStore.Choices choices);
+
+        /** The depth map; null when the folder has none. */
+        @Nullable @WorkerThread LayeredPhotoActivity.Gray depth(@NonNull File dir);
+    }
+
+    /** Done's writes to a made Layered photo and the wallpaper; the real ones in the app, fakes in tests. Worker thread. */
+    interface Writes {
+        /** {@link LayeredRecut#commit}: the front cut again at {@code level}, the background filled behind it. */
+        @WorkerThread boolean recut(@NonNull Context app, @NonNull String id, float level);
+
+        /** {@link LayeredTapping#commit}: the taps' front and its background. */
+        @WorkerThread boolean taps(@NonNull Context app, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps);
+
+        /** {@link LayeredPhotoWallpaper#applyNow}: null when it is the wallpaper now, else why not. */
+        @WorkerThread @Nullable String apply(@NonNull Context app, @NonNull String id);
+
+        /** {@link LayeredPhotoWallpaper#clearNow}. */
+        @WorkerThread void clear(@NonNull Context app);
+    }
+
+    /**
+     * Which photo a make was made from: the tried copy (each has a name of its own), or (null) the
+     * committed picture by its kept original's identity then ({@link PhotoOriginals#identity},
+     * which survives a restart). A make is taken only for the photo it was made from.
+     */
+    static final class Source {
+        @Nullable final File tried;
+        @NonNull final String identity;
+
+        Source(@Nullable File tried, @NonNull String identity) {
+            this.tried = tried;
+            this.identity = identity;
+        }
+    }
+
+    /** The makes' sources, by id, for the notice's way back; the newest few. */
+    private static final java.util.Map<String, Source> SOURCES = java.util.Collections.synchronizedMap(
+        new java.util.LinkedHashMap<String, Source>() {
+            @Override protected boolean removeEldestEntry(Map.Entry<String, Source> eldest) {
+                return size() > 4;
+            }
+        });
+
+    /** The tap model and the depth cuts run here, one at a time, never on the main thread. */
+    private static final ExecutorService TAPS = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "depth-taps");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** A make's id the notice should send back to edit mode; set by the intent, taken by the next visit. */
+    @Nullable private static volatile String sResume;
+
+    /** Edit mode opens next on the finished make {@code id}: its Depth card, without making again. */
+    public static void offerResume(@Nullable String id) {
+        sResume = id == null || id.isEmpty() ? null : id;
+    }
+
+    @NonNull private final Context mApp;
+    @NonNull private final Host mHost;
+    @NonNull private final EditWallpaper mWallpaper;
+    @NonNull private final Maker mMaker;
+    @NonNull private final Planes mPlanes;
+    @NonNull private final Executor mTaps;
+    @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
+    @NonNull private final DepthDraft mDraft;
+    @NonNull private final DepthDraft.Steps mSteps;
+    @NonNull private final DepthEffectsRow mRow;
+    @NonNull private final DepthCards.Depth mDepthCard;
+    @NonNull private final DepthCards.Clock mClockCard;
+    @NonNull private final MakerListener mMakerListener = this::onMake;
+    private final int mTouchSlop;
+
+    @Nullable private EditJournal mJournal;
+    @Nullable private Runnable mChanged;
+    /** Bumped on every attach, so a worker's answer for an older visit is dropped. */
+    private int mVisit;
+    /** Bumped when the switch is turned off or a make is asked again: an answer for an older ask is dropped. */
+    private int mRequest;
+
+    /** The tried photo the live screen shows, or null for the committed picture. */
+    @Nullable private File mShown;
+    private int mPhotoSeq;
+    /** The Layered photo on the phone when edit mode opened; empty for none. */
+    @NonNull private String mActiveId = "";
+    /**
+     * Each Layered photo of this visit as its folder holds it (its kind of front, its level and
+     * taps): the draft can move between them (a make, its Undo), and each keeps its own.
+     */
+    @NonNull private final java.util.Map<String, LayeredStore.Choices> mFolders = new java.util.HashMap<>();
+    /** There is a photo to make Depth effects from. */
+    private boolean mHasPhoto;
+
+    // The make started in this visit.
+    @Nullable private String mMakeId;
+    /** The tried photo the switch asked a make for (null: the committed picture); the make reads this one. */
+    @Nullable private File mMakeFor;
+    /** What the running make was made from, as the worker read it when it started. */
+    @Nullable private Source mMakeSource;
+    @Nullable private LayeredMaking.Make mMake;
+    @Nullable private String mStartFailure;
+    /** Bytes the first download fetches; negative while not known. */
+    private long mMissing = -1L;
+    private boolean mAgreed;
+    /** The switch asked for a make: the row follows it until it ends. */
+    private boolean mMaking;
+    /** The Layered photo made in this visit; the draft's id once adopted. */
+    @Nullable private String mMadeId;
+    @Nullable private File mSourceCopy;
+
+    // Selection and gestures.
+    private boolean mDepthSelected;
+    private boolean mClockSelected;
+    @Nullable private Thing mMoving;
+    private float mDownX, mDownY;
+    private boolean mTravelled;
+    private float mStartHeight;
+    @NonNull private final Rect mBox = new Rect();
+    @NonNull private final float[] mPoint = new float[2];
+    @NonNull private final float[] mPhotoPoint = new float[2];
+
+    // The live screen.
+    /** The id {@link LayeredPhotoWallpaper#setPreview} holds for this visit; null while not previewing. */
+    @Nullable private String mPreviewId;
+
+    // The front: the tap tool's state, or the depth map to cut, for one Layered photo.
+    /** The Layered photo the front below was loaded for; empty while none. */
+    @NonNull private String mFrontId = "";
+    /** Bumped whenever the front is let go: a load or cut asked for before is dropped. */
+    private int mFrontGen;
+    @Nullable private LayeredTapSession mTapSession;
+    private boolean mTapsLoading;
+    /** A plain reason for the last tap that found nothing, or 0. */
+    private int mTapFailure;
+    private boolean mTapRunning;
+    @Nullable private LayeredPhotoActivity.Gray mDepthMap;
+    private boolean mDepthLoading;
+    private float mDefaultLevel = Float.NaN;
+    private int mFrontSeq;
+    /** The front now shown as an outline: its pixels' edge, drawn over the photo. */
+    @Nullable private Edge mOutline;
+    /** {@link #mOutline} as the picture the view draws; made when it is first drawn. */
+    @Nullable private Bitmap mOutlineBitmap;
+    /** The picture of this edge could not be made; it is not tried again. */
+    private boolean mOutlineFailed;
+
+    /** The edge of a front (255 on the line) at the front's own resolution. */
+    static final class Edge {
+        @NonNull final byte[] pixels;
+        final int width;
+        final int height;
+
+        Edge(@NonNull byte[] pixels, int width, int height) {
+            this.pixels = pixels;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    /**
+     * The most pixels the outline keeps (its edge, and the same again as its picture): a front
+     * larger than this is outlined at a smaller size, which the view scales up.
+     */
+    @VisibleForTesting
+    static final int OUTLINE_PIXEL_BUDGET = 1024 * 1024;
+
+    /**
+     * Done took this visit's write: the preview it leaves up is ended by the commit job
+     * ({@link LayersWrite#finished}), not by this object, so Home never flashes the old picture and
+     * nothing here can keep it up.
+     */
+    private boolean mDoneTaken;
+    @NonNull private final Writes mWrites;
+    /** A front is held for the draft's live moment: cut while not previewing or not live, pushed then. */
+    private boolean mFrontUnsent;
+    @Nullable private LayeredPhotoPictures.Front mUnsentFront;
+
+    private static final Writes REAL_WRITES = new Writes() {
+        @Override public boolean recut(@NonNull Context app, @NonNull String id, float level) {
+            return LayeredRecut.commit(app, id, level);
+        }
+
+        @Override public boolean taps(@NonNull Context app, @NonNull String id,
+                                      @NonNull List<LayeredTaps.Tap> taps) {
+            return LayeredTapping.commit(app, id, taps);
+        }
+
+        @Nullable @Override public String apply(@NonNull Context app, @NonNull String id) {
+            return LayeredPhotoWallpaper.applyNow(app, id);
+        }
+
+        @Override public void clear(@NonNull Context app) {
+            LayeredPhotoWallpaper.clearNow(app);
+        }
+    };
+
+    public DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper) {
+        this(context, host, wallpaper, realMaker(context.getApplicationContext()), realPlanes(), TAPS, REAL_WRITES);
+    }
+
+    @VisibleForTesting
+    DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
+                 @NonNull Maker maker, @NonNull Planes planes, @NonNull Executor taps) {
+        this(context, host, wallpaper, maker, planes, taps, REAL_WRITES);
+    }
+
+    @VisibleForTesting
+    DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
+                 @NonNull Maker maker, @NonNull Planes planes, @NonNull Executor taps,
+                 @NonNull Writes writes) {
+        mWrites = writes;
+        mApp = context.getApplicationContext();
+        mHost = host;
+        mWallpaper = wallpaper;
+        mMaker = maker;
+        mPlanes = planes;
+        mTaps = taps;
+        mDraft = new DepthDraft(this::onDraftChanged);
+        mSteps = back -> mWallpaper.recordOther(back);
+        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mRow = new DepthEffectsRow(context);
+        mRow.setActions(new DepthEffectsRow.Actions() {
+            @Override public void onSwitch(boolean on) {
+                switchTurned(on);
+            }
+
+            @Override public void onDownload() {
+                mAgreed = true;
+                startMake();
+            }
+
+            @Override public void onRetry() {
+                retry();
+            }
+        });
+        mDepthCard = new DepthCards.Depth(this);
+        mClockCard = new DepthCards.Clock(this);
+        wallpaper.setDepthRow(mRow);
+        wallpaper.setPhotoWatcher(this);
+        wallpaper.addDoneParticipant(this);
+        renderRow();
+    }
+
+    // ---- What the cards read and change -----------------------------------------------------
+
+    @Nullable
+    DepthDraft.Values values() {
+        return mDraft.now();
+    }
+
+    boolean depthCut() {
+        return frontIs(LayeredStore.Front.DEPTH);
+    }
+
+    /** The draft's Layered photo's front is of {@code kind} (a depth cut, or the subject model's taps). */
+    private boolean frontIs(@NonNull LayeredStore.Front kind) {
+        DepthDraft.Values now = mDraft.now();
+        LayeredStore.Choices folder = now == null ? null : mFolders.get(now.id);
+        return folder != null && folder.front == kind;
+    }
+
+    /** The level the slider shows: the draft's, or what the depth map gives when it has none; NaN until known. */
+    float shownLevel() {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null || Float.isNaN(now.level) || now.defaultLevel()) return mDefaultLevel;
+        return now.level;
+    }
+
+    boolean tappable() {
+        return frontIs(LayeredStore.Front.SUBJECT) && mTapSession != null;
+    }
+
+    int tapFailure() {
+        return mTapFailure;
+    }
+
+    boolean tapRunning() {
+        return mTapRunning;
+    }
+
+    /** One change, one Undo step. */
+    @MainThread
+    void change(@NonNull DepthDraft.Values next) {
+        mDraft.change(next, mSteps);
+    }
+
+    /** A slider moving: shows {@code next}; {@link #settle} makes the step. */
+    @MainThread
+    void preview(@NonNull DepthDraft.Values next) {
+        mDraft.preview(next);
+    }
+
+    @MainThread
+    void settle() {
+        mDraft.settle(mSteps);
+    }
+
+    /** The reset arrow: back to the subject the make found, at the level it was made with. */
+    @MainThread
+    void reset() {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null) return;
+        change(now.withTaps(Collections.<LayeredTaps.Tap>emptyList())
+            .withLevel(depthCut() ? DepthDraft.Values.DEFAULT_LEVEL : now.level));
+    }
+
+    // ---- Which photo ---------------------------------------------------------------------------
+
+    private static boolean sameFile(@Nullable File a, @Nullable File b) {
+        return a == null ? b == null : b != null && a.getPath().equals(b.getPath());
+    }
+
+    /** The draft's Depth effects is on, made, and for the photo the live screen shows. */
+    private boolean live(@Nullable DepthDraft.Values now) {
+        return now != null && now.on && !now.id.isEmpty() && sameFile(now.photo, mShown);
+    }
+
+    @MainThread
+    @Override
+    public void shown(@Nullable File tried) {
+        if (mDraft.now() == null) return;
+        mShown = tried;
+        mPhotoSeq++;
+        if (tried != null) {
+            mHasPhoto = true;
+        } else {
+            final int visit = mVisit;
+            final int seq = mPhotoSeq;
+            mWallpaper.queue(() -> {
+                boolean has = mWallpaper.depthPhoto() != null;
+                mMain.post(() -> {
+                    if (visit != mVisit || seq != mPhotoSeq) return;
+                    mHasPhoto = has;
+                    renderRow();
+                });
+            });
+        }
+        updateScreen();
+        renderRow();
+        mDepthCard.refresh();
+        mClockCard.refresh();
+        notifyChanged();
+    }
+
+    @MainThread
+    @Override
+    public void committed(@NonNull EditWallpaper.Outcome outcome) {
+        // Only this object's own state: the preview's end belongs to the commit job.
+        if (outcome.wroteAny()) mHost.landed();
+        if (mDraft.now() != null) updateScreen();
+    }
+
+    /**
+     * Done was pressed: the draft as a write the wallpaper runs in its commit job, or null when
+     * there is nothing to write (no change, or a draft for another photo than the one shown).
+     */
+    @MainThread
+    @Nullable
+    @Override
+    public EditWallpaper.DoneWrite doneWrite() {
+        DepthDraft.Values now = mDraft.now();
+        DepthDraft.Values saved = mDraft.saved();
+        if (now == null || saved == null) return null;
+        boolean bound = sameFile(now.photo, mShown);
+        if (!bound || !(mDraft.changed() || (mMadeId != null && now.on))) return null;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        List<LayeredTaps.Tap> folderTaps = folder != null
+            ? folder.taps : Collections.<LayeredTaps.Tap>emptyList();
+        LayeredPhotoWallpaper layered = mHost.layered();
+        int epoch = layered != null && layered.previewing()
+            ? LayeredPhotoWallpaper.previewEpoch() : LayersWrite.NO_PREVIEW;
+        mDoneTaken = true;
+        return new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, depthCut(), folderTaps, epoch);
+    }
+
+    /**
+     * Done's Depth effects write, made on the main thread from the draft and run in the
+     * wallpaper's commit job: plain data only (the application context, the draft, the photo it is
+     * for), never a view or the activity, so it lands whatever happens to the visit or activity.
+     */
+    static final class LayersWrite implements EditWallpaper.DoneWrite {
+        @NonNull private final Context mApp;
+        @NonNull private final Writes mWrites;
+        @NonNull private final Planes mPlanes;
+        @NonNull private final DepthDraft.Values mNow;
+        private final boolean mWasOn;
+        private final boolean mDepthCut;
+        @NonNull private final List<LayeredTaps.Tap> mFolderTaps;
+        /** The preview count when Done began; {@link #NO_PREVIEW} when none was up. */
+        private final int mEpoch;
+        static final int NO_PREVIEW = -1;
+
+        LayersWrite(@NonNull Context app, @NonNull Writes writes, @NonNull Planes planes,
+                    @NonNull DepthDraft.Values now, boolean wasOn, boolean depthCut,
+                    @NonNull List<LayeredTaps.Tap> folderTaps, int epoch) {
+            mApp = app;
+            mWrites = writes;
+            mPlanes = planes;
+            mNow = now;
+            mWasOn = wasOn;
+            mDepthCut = depthCut;
+            mFolderTaps = folderTaps;
+            mEpoch = epoch;
+        }
+
+        /** The job is over: the preview Done left up ends, unless a newer one was asked for since. */
+        @MainThread
+        @Override
+        public void finished(@NonNull EditWallpaper.Outcome outcome) {
+            if (mEpoch != NO_PREVIEW) LayeredPhotoWallpaper.endPreviewAfter(mEpoch);
+        }
+
+        /**
+         * Whether the layers belong on Home after {@code outcome}: Done set the draft's own photo,
+         * or kept the committed picture the draft is for. Not when a video or shader won, the set
+         * failed, the preview was not ours, or another photo was set.
+         */
+        boolean isFor(@NonNull EditWallpaper.Outcome outcome) {
+            switch (outcome.kind) {
+                case SET:
+                    return mNow.photo != null && sameFile(outcome.photo, mNow.photo);
+                case KEPT:
+                    return mNow.photo == null;
+                default:
+                    return false;
+            }
+        }
+
+        @WorkerThread
+        @Override
+        public boolean runIf(@NonNull EditWallpaper.Outcome outcome) {
+            if (!isFor(outcome)) return false;
+            String id = mNow.on ? mNow.id : "";
+            boolean ok = true;
+            if (!id.isEmpty()) {
+                ok = writeChoices(id);
+                String error = ok ? mWrites.apply(mApp, id) : "write_failed";
+                if (error != null) Logger.logError(LOG_TAG, "Setting Depth effects failed: " + error);
+                ok = error == null;
+            } else if (mWasOn) {
+                mWrites.clear(mApp);
+            }
+            return ok || mWasOn;
+        }
+
+        @WorkerThread
+        private boolean writeChoices(@NonNull String id) {
+            File dir;
+            try {
+                dir = LayeredStore.dir(mApp, id);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+            boolean ok = true;
+            if (mDepthCut && !Float.isNaN(mNow.level)) {
+                float level = levelToWrite(mNow, mNow.defaultLevel() ? mPlanes.depth(dir) : null);
+                if (!Float.isNaN(level)) ok = mWrites.recut(mApp, id, level);
+            }
+            if (ok && !mNow.taps.equals(mFolderTaps)) ok = mWrites.taps(mApp, id, mNow.taps);
+            if (ok) ok = LayeredStore.writeClock(dir, mNow.clock);
+            if (ok) ok = LayeredStore.writeTilt(dir, mNow.tilt);
+            if (ok) ok = LayeredStore.writeLock(dir, mNow.lock);
+            return ok;
+        }
+    }
+
+    // ---- ThingProvider ------------------------------------------------------------------------
+
+    @Nullable
+    @Override
+    public Thing hitTest(float x, float y) {
+        if (!live(mDraft.now())) return null;
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (backdrop == null) return null;
+        if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return clockThing();
+        // While Depth effects is selected the picture is its: a tap there chooses the subject.
+        if (mDepthSelected && backdrop.frameAt(x, y, mPoint)) return depthThing();
+        return null;
+    }
+
+    @Override
+    public void things(@NonNull List<Thing> out) {
+        if (!live(mDraft.now())) return;
+        out.add(depthThing());
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (backdrop != null && backdrop.clockBoxOnScreen(mBox)) out.add(clockThing());
+    }
+
+    @NonNull
+    private Thing depthThing() {
+        return new Thing(ThingIds.DEPTH, ThingIds.DEPTH, ThingIds.WALLPAPER,
+            mApp.getString(R.string.depth_effects), () -> {
+                WallpaperBackdropView backdrop = mHost.backdrop();
+                if (!mDepthSelected || backdrop == null || !backdrop.isShown()) return null;
+                int[] at = new int[2];
+                backdrop.getLocationOnScreen(at);
+                return new Thing.Box(at[0], at[1], at[0] + backdrop.getWidth(), at[1] + backdrop.getHeight());
+            });
+    }
+
+    @NonNull
+    private Thing clockThing() {
+        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.WALLPAPER,
+            mApp.getString(R.string.wallpaper_clock), () -> {
+                WallpaperBackdropView backdrop = mHost.backdrop();
+                Rect box = new Rect();
+                if (backdrop == null || !backdrop.clockBoxOnScreen(box)) return null;
+                return new Thing.Box(box.left, box.top, box.right, box.bottom);
+            });
+    }
+
+    @Override
+    public void selectionChanged(@NonNull Selection selection) {
+        boolean depth = selection.contains(ThingIds.DEPTH);
+        boolean clock = selection.contains(ThingIds.CLOCK);
+        if (clock != mClockSelected) {
+            mClockSelected = clock;
+            WallpaperBackdropView backdrop = mHost.backdrop();
+            if (backdrop != null) {
+                backdrop.setClockRing(clock ? EditSurfaceLook.ring(backdrop.getContext(), true,
+                    backdrop.getResources().getDisplayMetrics().density * 12f) : null);
+            }
+        }
+        if (depth != mDepthSelected) {
+            mDepthSelected = depth;
+            // Deselected: the outline's pixels go; selected again: it is drawn again.
+            applyOutline();
+            if (depth) loadFront();
+        } else if (depth && mOutline == null) {
+            loadFront();
+        }
+    }
+
+    @Override
+    public boolean beginMove(@NonNull Thing thing, float x, float y) {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null) return false;
+        mMoving = thing;
+        mDownX = x;
+        mDownY = y;
+        mTravelled = false;
+        mStartHeight = now.clock.height;
+        return ThingIds.DEPTH.equals(thing.id) || ThingIds.CLOCK.equals(thing.id);
+    }
+
+    @Override
+    public void move(float x, float y) {
+        Thing thing = mMoving;
+        if (thing == null) return;
+        if (Math.abs(x - mDownX) > mTouchSlop || Math.abs(y - mDownY) > mTouchSlop) mTravelled = true;
+        if (!ThingIds.CLOCK.equals(thing.id)) return;
+        DepthDraft.Values now = mDraft.now();
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (now == null || backdrop == null) return;
+        // The height is a share of the home view's, not of the whole window.
+        WallpaperClockScene scene = backdrop.wallpaperClock();
+        float home = scene != null && scene.homeHeight() > 0f ? scene.homeHeight() : backdrop.getHeight();
+        if (home <= 0f) return;
+        float height = Math.max(0f, Math.min(1f, mStartHeight + (y - mDownY) / home));
+        LayeredStore.Clock c = now.clock;
+        mDraft.preview(now.withClock(new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour, c.measured,
+            c.date)));
+    }
+
+    @Override
+    public void endMove(boolean canceled) {
+        Thing thing = mMoving;
+        mMoving = null;
+        if (thing == null) return;
+        if (ThingIds.CLOCK.equals(thing.id)) {
+            if (canceled) mDraft.cancelDrag();
+            else mDraft.settle(mSteps);
+        } else if (!canceled && !mTravelled) {
+            subjectTap(mDownX, mDownY);
+        }
+    }
+
+    @Nullable
+    @Override
+    public ThingCard card(@NonNull Thing thing) {
+        if (ThingIds.DEPTH.equals(thing.id)) return mDepthCard;
+        if (ThingIds.CLOCK.equals(thing.id)) return mClockCard;
+        return null;
+    }
+
+    @Override
+    public void listen(@Nullable Runnable changed) {
+        mChanged = changed;
+    }
+
+    @MainThread
+    @Override
+    public void attach(@Nullable EditJournal journal) {
+        mJournal = journal;
+        mVisit++;
+        if (journal == null) {
+            mMaker.listen(null);
+            LayeredPhotoNotice.showing(mApp, null);
+            endVisit();
+            return;
+        }
+        // A preview a Done left up is the job's to end, not this visit's.
+        if (mDoneTaken) {
+            mDoneTaken = false;
+            mPreviewId = null;
+        }
+        mShown = null;
+        mPhotoSeq++;
+        mActiveId = LayeredPhotoWallpaper.activeId(mHost.prefs());
+        mDraft.open(DepthDraft.Values.off());
+        mMaker.listen(mMakerListener);
+        final int visit = mVisit;
+        final SharedPreferences prefs = mHost.prefs();
+        final String resume = sResume;
+        sResume = null;
+        final Source resumeSource = resume == null ? null : SOURCES.get(resume);
+        mWallpaper.queue(() -> {
+            boolean hasPhoto = mWallpaper.depthPhoto() != null;
+            // Read behind any Done still on the worker: the Layered photo it set is the one open.
+            String active = LayeredPhotoWallpaper.activeId(prefs);
+            LayeredStore.Choices choices = active.isEmpty() ? null : choicesOf(active);
+            // Only a make of the committed picture as it is now comes back: one of a photo that
+            // was tried and let go, or of a picture Home has since replaced, is not this photo's.
+            boolean ours = resumeSource != null && resumeSource.tried == null
+                && !resumeSource.identity.isEmpty()
+                && resumeSource.identity.equals(mWallpaper.keptIdentity());
+            LayeredStore.Choices resumed = resume == null || !ours ? null : choicesOf(resume);
+            mMain.post(() -> {
+                if (visit != mVisit) return;
+                mHasPhoto = hasPhoto;
+                mActiveId = active;
+                if (choices != null && choices.made) {
+                    mFolders.put(active, choices);
+                    mDraft.open(DepthDraft.Values.of(true, active, null, choices));
+                } else {
+                    mActiveId = "";
+                }
+                if (resumed != null && resumed.made) {
+                    // A make the user left finished: its Depth card, set on Done, nothing made again.
+                    mFolders.put(resume, resumed);
+                    mHasPhoto = true;
+                    mMadeId = resume;
+                    DepthDraft.Values now = mDraft.now();
+                    if (now != null) change(DepthDraft.Values.of(true, resume, null, resumed));
+                    mHost.select(ThingIds.DEPTH);
+                }
+                renderRow();
+                notifyChanged();
+            });
+        });
+        renderRow();
+    }
+
+    /**
+     * Edit mode closes. Done's write was taken by the wallpaper already ({@link #doneWrite}) and
+     * runs in its commit job, which also ends the preview once it is over. Any other way out puts
+     * the live screen back as it was.
+     */
+    @MainThread
+    @Override
+    public void leaving(boolean done) {
+        if (!mDoneTaken) endPreview(true);
+    }
+
+    /** The visit is over: a preview a Done took is the job's to end; any other ends here. */
+    @MainThread
+    private void endVisitPreview() {
+        if (mDoneTaken) {
+            mDoneTaken = false;
+            mPreviewId = null;
+        } else {
+            endPreview(true);
+        }
+    }
+
+    /**
+     * The depth-cut level Done writes for {@code now}: its own; the one the depth map gives when the
+     * reset arrow asked for the default ({@code depth} is that map); NaN when there is nothing to cut.
+     */
+    @VisibleForTesting
+    static float levelToWrite(@NonNull DepthDraft.Values now, @Nullable LayeredPhotoActivity.Gray depth) {
+        if (!now.defaultLevel()) return now.level;
+        return depth == null ? Float.NaN : LayeredRecut.defaultLevel(depth.pixels);
+    }
+
+    private void endVisit() {
+        mDraft.close();
+        dropFront();
+        mFolders.clear();
+        mMaking = false;
+        mRequest++;
+        mMake = null;
+        mMakeId = null;
+        mMakeFor = null;
+        mMakeSource = null;
+        mMadeId = null;
+        mStartFailure = null;
+        mAgreed = false;
+        mMissing = -1L;
+        mDepthSelected = false;
+        mShown = null;
+        mMoving = null;
+        endVisitPreview();
+        applyOutline();
+        if (mClockSelected) {
+            mClockSelected = false;
+            WallpaperBackdropView backdrop = mHost.backdrop();
+            if (backdrop != null) backdrop.setClockRing(null);
+        }
+        renderRow();
+    }
+
+    // ---- The switch and the make --------------------------------------------------------------
+
+    @MainThread
+    private void switchTurned(boolean on) {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null) {
+            renderRow();
+            return;
+        }
+        if (!on) {
+            // Whatever was asked of the maker is let go: a completion in flight no longer counts.
+            mRequest++;
+            if (mMaking && mMakeId != null && mMaker.isMaking(mMakeId)) mMaker.cancel();
+            mMaking = false;
+            mMake = null;
+            mMakeId = null;
+            mStartFailure = null;
+            if (live(now)) change(now.withOn(false));
+            renderRow();
+            return;
+        }
+        if (!now.id.isEmpty() && sameFile(now.photo, mShown)) {
+            change(now.withOn(true));
+            renderRow();
+            mHost.select(ThingIds.DEPTH);
+            return;
+        }
+        mRequest++;
+        mMaking = true;
+        mMakeFor = mShown;
+        mStartFailure = null;
+        mMake = null;
+        mMakeId = null;
+        renderRow();
+        final int visit = mVisit;
+        final int request = mRequest;
+        mWallpaper.queue(() -> {
+            long missing = Math.max(0L, TaiLayeredPhoto.status(mApp).optLong("missingBytes", 0L));
+            mMain.post(() -> {
+                if (visit != mVisit || request != mRequest || !mMaking) return;
+                mMissing = missing;
+                if (missing <= 0L || mAgreed) startMake();
+                else renderRow();
+            });
+        });
+    }
+
+    /** Copies the photo and starts the make on the wallpaper's worker; the answer comes back to main. */
+    @MainThread
+    private void startMake() {
+        if (!mMaking) return;
+        final int visit = mVisit;
+        final int request = mRequest;
+        // The photo the switch was turned on for, whatever shows by the time the worker runs.
+        final File tried = mMakeFor;
+        mWallpaper.queue(() -> {
+            File photo = tried != null ? tried : mWallpaper.keptOriginal();
+            Source source = new Source(tried, tried != null ? tried.getAbsolutePath() : mWallpaper.keptIdentity());
+            // The tried copy can go when its step is dropped: the make reads its own copy of it.
+            File own = copyForMake(photo);
+            Started started = own == null ? new Started(false, "", "not_found") : mMaker.start(own, null);
+            if (started.accepted) SOURCES.put(started.id, source);
+            mMain.post(() -> madeStarted(visit, request, own, started, source));
+        });
+    }
+
+    @MainThread
+    private void madeStarted(int visit, int request, @Nullable File own, @NonNull Started started,
+                             @NonNull Source source) {
+        if (started.accepted) {
+            mSourceCopy = own;
+            LayeredPhotoNotice.watch(mApp);
+            LayeredPhotoNotice.editModeMake(started.id);
+        } else if (own != null) {
+            //noinspection ResultOfMethodCallIgnored
+            own.delete();
+        }
+        if (visit != mVisit || request != mRequest || !mMaking) {
+            // The switch went off while it was starting: that make is not wanted.
+            if (started.accepted && visit == mVisit && mMaker.isMaking(started.id)) mMaker.cancel();
+            return;
+        }
+        if (!started.accepted) {
+            mStartFailure = started.code;
+        } else {
+            mMakeId = started.id;
+            mMakeSource = source;
+            mStartFailure = null;
+            // The notice stays quiet while this screen shows the make.
+            LayeredPhotoNotice.showing(mApp, started.id);
+        }
+        renderRow();
+        // A make quick enough to have ended before this ran: its end is read from the maker.
+        if (started.accepted) {
+            LayeredMaking.Make current = mMaker.current(started.id);
+            if (current != null) onMake(started.id, current);
+        }
+    }
+
+    @WorkerThread
+    @Nullable
+    private File copyForMake(@Nullable File photo) {
+        if (photo == null || !photo.isFile()) return null;
+        File cache = mApp.getCacheDir();
+        File[] old = cache.listFiles((d, name) -> name.startsWith("depth-source-"));
+        if (old != null && !mMaker.isMakingAnything()) {
+            for (File file : old) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
+        String name = photo.getName();
+        int dot = name.lastIndexOf('.');
+        String extension = dot >= 0 && name.length() - dot <= 6 ? name.substring(dot) : "";
+        File out = new File(cache, "depth-source-" + System.nanoTime() + extension);
+        try (InputStream in = new FileInputStream(photo); OutputStream sink = new FileOutputStream(out)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+            return null;
+        }
+        return out;
+    }
+
+    @MainThread
+    private void retry() {
+        mStartFailure = null;
+        String id = mMakeId;
+        LayeredMaking.Make make = mMake;
+        if (id != null && make != null && make.phase == LayeredMaker.Phase.FAILED) {
+            final int visit = mVisit;
+            final int request = mRequest;
+            mWallpaper.queue(() -> {
+                Started started = mMaker.start(null, id);
+                mMain.post(() -> {
+                    if (visit != mVisit || request != mRequest || !mMaking) return;
+                    if (!started.accepted) mStartFailure = started.code;
+                    renderRow();
+                });
+            });
+            renderRow();
+            return;
+        }
+        mRequest++;
+        mMaking = true;
+        mMake = null;
+        mMakeId = null;
+        mMakeFor = mShown;
+        startMake();
+    }
+
+    @MainThread
+    private void onMake(@NonNull String id, @NonNull LayeredMaking.Make make) {
+        if (!mMaking || mMakeId == null || !id.equals(mMakeId)) return;
+        LayeredMaking.Make before = mMake;
+        mMake = make;
+        if (make.phase == LayeredMaker.Phase.CANCELLED) {
+            mMaking = false;
+            mMake = null;
+        } else if (make.phase == LayeredMaker.Phase.DONE
+            && (before == null || before.phase != LayeredMaker.Phase.DONE)) {
+            final int visit = mVisit;
+            final int request = mRequest;
+            final Source source = mMakeSource;
+            mWallpaper.queue(() -> {
+                // A make of the committed picture is its only while Home still holds that picture.
+                boolean same = source != null && (source.tried != null
+                    || (!source.identity.isEmpty() && source.identity.equals(mWallpaper.keptIdentity())));
+                LayeredStore.Choices choices = choicesOf(id);
+                mMain.post(() -> adopt(visit, request, id, same ? choices : null, same));
+            });
+        }
+        if (make.phase != LayeredMaker.Phase.RUNNING && make.phase != LayeredMaker.Phase.DONE) dropSourceCopy();
+        renderRow();
+    }
+
+    /** The make finished and its choices are read: they become the draft, shown on the live screen. */
+    @MainThread
+    private void adopt(int visit, int request, @NonNull String id, @Nullable LayeredStore.Choices choices,
+                       boolean sameSource) {
+        // A switch that went off since, or another visit, answers nothing.
+        if (visit != mVisit || request != mRequest || !mMaking || !id.equals(mMakeId)) return;
+        mMaking = false;
+        mMake = null;
+        dropSourceCopy();
+        if (!sameSource) {
+            // Home changed while it was made: it is not this photo's.
+            renderRow();
+            return;
+        }
+        mMadeId = id;
+        if (choices != null) mFolders.put(id, choices);
+        if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices));
+        renderRow();
+        notifyChanged();
+        if (live(mDraft.now())) mHost.select(ThingIds.DEPTH);
+    }
+
+    private void dropSourceCopy() {
+        File copy = mSourceCopy;
+        mSourceCopy = null;
+        if (copy != null) {
+            //noinspection ResultOfMethodCallIgnored
+            copy.delete();
+        }
+    }
+
+    @Nullable
+    private LayeredStore.Choices choicesOf(@NonNull String id) {
+        try {
+            return LayeredStore.readChoices(LayeredStore.dir(mApp, id));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    @MainThread
+    private void renderRow() {
+        DepthDraft.Values now = mDraft.now();
+        boolean showsMake = mMaking && sameFile(mMakeFor, mShown);
+        // The switch stays on from the ask until the make is adopted or turned off.
+        boolean on = live(now) || showsMake;
+        LayeredMaking.Shown making = null;
+        if (showsMake) {
+            LayeredMaking.Make make = mMake;
+            if (mStartFailure != null) {
+                make = new LayeredMaking.Make(LayeredMaker.Phase.FAILED, "", 0, 0, mStartFailure, "", false);
+            }
+            making = LayeredMaking.of(make, null, true, mMissing < 0L ? 0L : mMissing, mAgreed);
+        }
+        mRow.show(DepthRow.of(on, mHasPhoto && now != null, making));
+    }
+
+    // ---- The live screen ----------------------------------------------------------------------
+
+    /** A change or its undo: the live screen shows it, and the cards follow. */
+    @MainThread
+    private void onDraftChanged(@NonNull DepthDraft.Values now, @NonNull DepthDraft.Values was) {
+        // Another Layered photo (a make, its Undo): the front loaded for the last one is not its.
+        boolean other = !now.id.equals(was.id);
+        if (other) dropFront();
+        updateScreen();
+        if (other) {
+            if (mDepthSelected) loadFront();
+        } else {
+            if (!now.taps.equals(was.taps)) {
+                LayeredTapSession session = mTapSession;
+                if (session != null && !session.draft().taps().equals(now.taps)) session.draft().restore(now.taps);
+                combine();
+            }
+            if (Float.compare(now.level, was.level) != 0) cutFront();
+        }
+        renderRow();
+        mDepthCard.refresh();
+        mClockCard.refresh();
+        notifyChanged();
+    }
+
+    /**
+     * Puts on the live screen what the draft says: the made layers (or the plain photo), the clock,
+     * tilt, and the subject's outline. A Layered photo the phone has but this draft is not for (a
+     * photo was tried over it) is not drawn either; the layers load again only when the preview's
+     * photo changes.
+     */
+    @MainThread
+    private void updateScreen() {
+        DepthDraft.Values now = mDraft.now();
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (now == null || layered == null) return;
+        boolean parked = !sameFile(now.photo, mShown);
+        boolean engaged = mDraft.changed() || mMadeId != null || (parked && !mActiveId.isEmpty());
+        if (!engaged) {
+            // A Done that took the preview ends it in its own job.
+            if (mPreviewId != null && !mDoneTaken) endPreview(true);
+            return;
+        }
+        String id = live(now) ? now.id : "";
+        boolean tilt = live(now) && now.tilt;
+        boolean changed = !id.equals(mPreviewId);
+        mPreviewId = id;
+        layered.setPreviewLoaded(this::previewLoaded);
+        layered.setPreview(id, tilt);
+        if (changed) mHost.syncLayered();
+        pushHeldFront();
+        applyClock();
+        applyOutline();
+    }
+
+    /** The previewed photo's pictures landed: its clock and the line round its subject can go on. */
+    @MainThread
+    private void previewLoaded() {
+        applyClock();
+        applyOutline();
+    }
+
+    /** The clock the draft shows on the live screen, built over the previewed photo's own place for it. */
+    private void applyClock() {
+        DepthDraft.Values now = mDraft.now();
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (now == null || layered == null || !layered.previewing()) return;
+        WallpaperClockScene base = layered.clockBase();
+        layered.setClockPreview(base != null && live(now) && now.clock.on ? base.withClock(now.clock) : null);
+    }
+
+    /** Back or Revert, or the write is over: the live screen as the phone has it. */
+    @MainThread
+    private void endPreview(boolean sync) {
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered == null || (mPreviewId == null && !layered.previewing())) {
+            mPreviewId = null;
+            return;
+        }
+        mPreviewId = null;
+        layered.setPreviewLoaded(null);
+        layered.setPreview(null, false);
+        layered.setClockPreview(null);
+        if (sync) mHost.syncLayered();
+    }
+
+    private void notifyChanged() {
+        Runnable changed = mChanged;
+        if (changed != null) changed.run();
+    }
+
+    // ---- The front and its outline -------------------------------------------------------------
+
+    /**
+     * Loads what the draft's Layered photo's front is drawn from, once per photo, off the main
+     * thread; when it is loaded already, its outline is drawn again.
+     */
+    @MainThread
+    private void loadFront() {
+        DepthDraft.Values now = mDraft.now();
+        String id = now == null ? "" : now.id;
+        if (!id.equals(mFrontId)) dropFront();
+        if (depthCut()) {
+            if (mDepthMap != null) cutFront();
+            else loadDepth();
+        } else if (frontIs(LayeredStore.Front.SUBJECT)) {
+            if (mTapSession != null) combine();
+            else loadTaps();
+        }
+    }
+
+    /** Lets go of the front, its outline and anything asked for it: another photo, or the visit ends. */
+    @MainThread
+    private void dropFront() {
+        mFrontId = "";
+        mFrontUnsent = false;
+        mUnsentFront = null;
+        mFrontGen++;
+        mFrontSeq++;
+        mTapSession = null;
+        mTapsLoading = false;
+        mTapFailure = 0;
+        mTapRunning = false;
+        mDepthMap = null;
+        mDepthLoading = false;
+        mDefaultLevel = Float.NaN;
+        dropOutline();
+        applyOutline();
+    }
+
+    @MainThread
+    private void loadTaps() {
+        DepthDraft.Values now = mDraft.now();
+        String id = now == null ? "" : now.id;
+        if (mTapSession != null || mTapsLoading || id.isEmpty()) return;
+        mTapsLoading = true;
+        mFrontId = id;
+        final int visit = mVisit;
+        final int gen = mFrontGen;
+        mTaps.execute(() -> {
+            LayeredPhotoActivity.Loaded loaded = null;
+            LayeredStore.Choices choices = choicesOf(id);
+            try {
+                if (choices != null) loaded = mPlanes.taps(LayeredStore.dir(mApp, id), choices);
+            } catch (RuntimeException | OutOfMemoryError e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Reading the taps failed", e);
+            }
+            final LayeredPhotoActivity.Loaded read = loaded;
+            mMain.post(() -> {
+                // Read for another visit or another photo: not this front's.
+                if (visit != mVisit || gen != mFrontGen) return;
+                mTapsLoading = false;
+                if (read == null || read.autoPlane == null || read.objects == null) return;
+                DepthDraft.Values current = mDraft.now();
+                List<LayeredTaps.Tap> saved = read.savedTaps == null
+                    ? Collections.<LayeredTaps.Tap>emptyList() : read.savedTaps;
+                LayeredTapDraft draft = new LayeredTapDraft(saved, current != null ? current.taps : saved, 0);
+                mTapSession = new LayeredTapSession(read.autoPlane, read.autoWidth, read.autoHeight,
+                    read.objects, draft);
+                combine();
+                chargeVisit();
+                mDepthCard.refresh();
+            });
+        });
+    }
+
+    @MainThread
+    private void loadDepth() {
+        DepthDraft.Values now = mDraft.now();
+        String id = now == null ? "" : now.id;
+        if (mDepthMap != null || mDepthLoading || id.isEmpty()) return;
+        mDepthLoading = true;
+        mFrontId = id;
+        final int visit = mVisit;
+        final int gen = mFrontGen;
+        mTaps.execute(() -> {
+            LayeredPhotoActivity.Gray depth = null;
+            try {
+                depth = mPlanes.depth(LayeredStore.dir(mApp, id));
+            } catch (RuntimeException | OutOfMemoryError e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Reading the depth map failed", e);
+            }
+            final LayeredPhotoActivity.Gray read = depth;
+            final float level = read == null ? Float.NaN : LayeredRecut.defaultLevel(read.pixels);
+            mMain.post(() -> {
+                if (visit != mVisit || gen != mFrontGen) return;
+                mDepthLoading = false;
+                if (read == null) return;
+                mDepthMap = read;
+                mDefaultLevel = level;
+                // The cut keeps the map it was asked with: charging may let go of it afterwards.
+                cutFront();
+                chargeVisit();
+                mDepthCard.refresh();
+            });
+        });
+    }
+
+    /** The front of a depth cut at the draft's level, on the live screen and as an outline; the newest ask wins. */
+    @MainThread
+    private void cutFront() {
+        final LayeredPhotoActivity.Gray depth = mDepthMap;
+        DepthDraft.Values now = mDraft.now();
+        if (now == null || !depthCut() || !now.id.equals(mFrontId)) return;
+        if (depth == null) {
+            // Charging let the map go: read it again, and the load cuts when it lands.
+            loadDepth();
+            return;
+        }
+        float wanted = now.level;
+        final float level = Float.isNaN(wanted) || now.defaultLevel() ? mDefaultLevel : wanted;
+        if (Float.isNaN(level)) return;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        // The folder's own front is what the screen draws already.
+        final boolean own = folder != null && !Float.isNaN(folder.level)
+            && Math.abs(folder.level - level) < 1e-4f;
+        final int seq = ++mFrontSeq;
+        final int visit = mVisit;
+        final int gen = mFrontGen;
+        mTaps.execute(() -> {
+            if (seq != mFrontSeq) return;
+            byte[] front = LayeredRecut.cut(depth.pixels, depth.width, depth.height, level);
+            Edge outline = outlineOf(front, depth.width, depth.height);
+            // Only where something is in front is kept: the plane itself is let go here.
+            LayeredPhotoPictures.Front drawn = own ? null
+                : LayeredPhotoPictures.Front.of(front, depth.width, depth.height);
+            mMain.post(() -> {
+                if (visit != mVisit || gen != mFrontGen || seq != mFrontSeq) return;
+                showFront(drawn, outline);
+            });
+        });
+    }
+
+    /** The front from the automatic subject and the taps, so the next tap knows add from remove. */
+    @MainThread
+    private void combine() {
+        LayeredTapSession session = mTapSession;
+        DepthDraft.Values now = mDraft.now();
+        if (session == null || now == null) return;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        final boolean own = folder != null && folder.taps.equals(now.taps);
+        LayeredTapSession.Plan plan = session.plan();
+        final int seq = ++mFrontSeq;
+        final int visit = mVisit;
+        final int gen = mFrontGen;
+        final int w = session.width();
+        final int h = session.height();
+        mTaps.execute(() -> {
+            byte[] plane = plan.make();
+            Edge outline = outlineOf(plane, w, h);
+            LayeredPhotoPictures.Front drawn = own ? null : LayeredPhotoPictures.Front.of(plane, w, h);
+            mMain.post(() -> {
+                if (visit != mVisit || gen != mFrontGen || session != mTapSession) return;
+                session.shown(plane);
+                if (seq == mFrontSeq) showFront(drawn, outline);
+            });
+        });
+    }
+
+    /**
+     * The line round {@code front}, at most {@link #OUTLINE_PIXEL_BUDGET} pixels (a larger front
+     * is outlined at a smaller size); null when nothing is in front.
+     */
+    @VisibleForTesting
+    @Nullable
+    static Edge outlineOf(@NonNull byte[] front, int width, int height) {
+        int step = 1;
+        while ((long) ceilDiv(width, step) * ceilDiv(height, step) > OUTLINE_PIXEL_BUDGET) step++;
+        byte[] plane = front;
+        int w = width;
+        int h = height;
+        if (step > 1) {
+            w = ceilDiv(width, step);
+            h = ceilDiv(height, step);
+            plane = SubjectOutline.shrink(front, width, height, step);
+        }
+        byte[] edge = SubjectOutline.edgeOf(plane, w, h);
+        return SubjectOutline.any(edge) ? new Edge(edge, w, h) : null;
+    }
+
+    private static int ceilDiv(int value, int by) {
+        return (value + by - 1) / by;
+    }
+
+    /**
+     * A front was cut or combined: the live screen draws its subject ({@code drawn}; null for the
+     * folder's own), and its outline goes round it.
+     */
+    @MainThread
+    private void showFront(@Nullable LayeredPhotoPictures.Front drawn, @Nullable Edge outline) {
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered != null && layered.previewing() && live(mDraft.now())) {
+            mFrontUnsent = false;
+            mUnsentFront = null;
+            layered.setPreviewFront(drawn);
+        } else {
+            // Not drawn now: the latest front waits for the draft to go live (one plane, the newest).
+            mFrontUnsent = true;
+            mUnsentFront = drawn;
+        }
+        // The old picture is not recycled: the view may still draw it for a frame.
+        mOutline = outline;
+        mOutlineBitmap = null;
+        mOutlineFailed = false;
+        applyOutline();
+    }
+
+    /** Pushes a front that was cut when nothing could draw it, once the draft is live and previewing. */
+    @MainThread
+    private void pushHeldFront() {
+        if (!mFrontUnsent) return;
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered == null || !layered.previewing() || !live(mDraft.now())) return;
+        LayeredPhotoPictures.Front front = mUnsentFront;
+        mFrontUnsent = false;
+        mUnsentFront = null;
+        layered.setPreviewFront(front);
+        chargeVisit();
+    }
+
+    /** The outline's pixels go: nothing shows it any more. */
+    private void dropOutline() {
+        mOutline = null;
+        mOutlineBitmap = null;
+        mOutlineFailed = false;
+    }
+
+    /** The picture of {@link #mOutline}, row by row at the picture's own stride; null when there is none or it could not be made. */
+    @Nullable
+    private Bitmap outlineBitmap() {
+        Edge edge = mOutline;
+        if (edge == null || mOutlineFailed) return null;
+        if (mOutlineBitmap == null) {
+            try {
+                Bitmap bitmap = Bitmap.createBitmap(edge.width, edge.height, Bitmap.Config.ALPHA_8);
+                byte[] rows = SubjectOutline.rows(edge.pixels, edge.width, edge.height, bitmap.getRowBytes());
+                bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rows));
+                mOutlineBitmap = bitmap;
+            } catch (RuntimeException | OutOfMemoryError e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Drawing the subject's outline failed", e);
+                mOutlineFailed = true;
+            }
+        }
+        return mOutlineBitmap;
+    }
+
+    /**
+     * The subject's outline is on the live screen while Depth effects is selected and its photo
+     * shows; while it is not, its picture is let go (the edge stays until the front changes).
+     */
+    @MainThread
+    private void applyOutline() {
+        applyOutlineNow();
+        chargeVisit();
+    }
+
+    /**
+     * Every plane this visit holds beside the pictures (the unsent front, the tap session's planes,
+     * the depth map, the outline's edge and picture) is charged against the pictures' budget
+     * ({@link LayeredPhotoWallpaper#setVisitBytes}). When the pictures no longer fit beside them,
+     * what can be read again goes first: the depth map, which the next cut reads again. The unsent
+     * front is the newest cut and is never let go here.
+     */
+    @MainThread
+    private void chargeVisit() {
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered == null) return;
+        if (layered.setVisitBytes(visitBytes())) return;
+        if (mDepthMap != null) {
+            mDepthMap = null;
+            mDefaultLevel = Float.NaN;
+            layered.setVisitBytes(visitBytes());
+        }
+    }
+
+    /** Whether the depth map is held now. For tests. */
+    @VisibleForTesting
+    boolean depthMapHeld() {
+        return mDepthMap != null;
+    }
+
+    /** The bytes of the planes this visit holds beside the pictures. */
+    @VisibleForTesting
+    long visitBytes() {
+        long bytes = 0L;
+        if (mUnsentFront != null) bytes += mUnsentFront.bytes();
+        if (mDepthMap != null) bytes += mDepthMap.pixels.length;
+        LayeredTapSession session = mTapSession;
+        if (session != null) bytes += session.heldBytes();
+        Edge edge = mOutline;
+        if (edge != null) bytes += edge.pixels.length;
+        Bitmap outline = mOutlineBitmap;
+        if (outline != null && !outline.isRecycled()) bytes += outline.getAllocationByteCount();
+        return bytes;
+    }
+
+    @MainThread
+    private void applyOutlineNow() {
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        LayeredPhotoWallpaper layered = mHost.layered();
+        LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();
+        if (backdrop == null || mOutline == null || !mDepthSelected || !live(mDraft.now()) || placement == null) {
+            if (backdrop != null) backdrop.setSubjectOutline(null, null, 0);
+            mOutlineBitmap = null;
+            if (!mDepthSelected) mOutline = null;
+            return;
+        }
+        Bitmap outline = outlineBitmap();
+        backdrop.setSubjectOutline(outline, outline == null ? null : placement,
+            EditSurfaceLook.accent(backdrop.getContext()));
+    }
+
+    /** The edge of the front now shown, 255 on the line; null when nothing is in front. For tests. */
+    @VisibleForTesting
+    @Nullable
+    byte[] outlineForTest() {
+        Edge edge = mOutline;
+        return edge == null ? null : edge.pixels;
+    }
+
+    /** The bytes the outline holds now: its edge and its picture. For tests. */
+    @VisibleForTesting
+    long outlineBytesForTest() {
+        Edge edge = mOutline;
+        Bitmap bitmap = mOutlineBitmap;
+        return (edge == null ? 0L : edge.pixels.length)
+            + (bitmap == null || bitmap.isRecycled() ? 0L : bitmap.getAllocationByteCount());
+    }
+
+    // ---- Taps on the picture ------------------------------------------------------------------
+
+    /** A tap on the picture while Depth effects is selected: runs the model for that place. */
+    @MainThread
+    private void subjectTap(float rawX, float rawY) {
+        LayeredTapSession session = mTapSession;
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        LayeredPhotoWallpaper layered = mHost.layered();
+        LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();
+        DepthDraft.Values now = mDraft.now();
+        String id = now == null ? "" : now.id;
+        if (session == null || backdrop == null || placement == null || id.isEmpty()) return;
+        if (!backdrop.frameAt(rawX, rawY, mPoint)
+            || !DepthTapMap.toPhoto(placement, mPoint[0], mPoint[1], mPhotoPoint)) {
+            return;
+        }
+        if (session.draft().full()) {
+            mTapFailure = R.string.layered_photo_tap_failed_too_many;
+            mDepthCard.refresh();
+            return;
+        }
+        LayeredTapSession.Run run = session.offer(mPhotoPoint[0], mPhotoPoint[1]);
+        if (run != null) runTap(id, session, run);
+    }
+
+    @MainThread
+    private void runTap(@NonNull String id, @NonNull LayeredTapSession session, @NonNull LayeredTapSession.Run run) {
+        int w = session.width();
+        int h = session.height();
+        int tapId = run.tap.id;
+        float x = run.tap.x;
+        float y = run.tap.y;
+        mTapRunning = true;
+        mTapFailure = 0;
+        mDepthCard.refresh();
+        final int visit = mVisit;
+        mTaps.execute(() -> {
+            LayeredTapping.Outcome outcome = LayeredTapping.tap(mApp, id, tapId, x, y, () -> { });
+            byte[] object = null;
+            if (outcome.ok && outcome.object != null) {
+                LayeredPhotoActivity.Gray gray = LayeredPhotoActivity.gray(outcome.object);
+                if (gray != null) object = LayeredTaps.fit(gray.pixels, gray.width, gray.height, w, h);
+            }
+            byte[] found = object;
+            mMain.post(() -> {
+                if (visit != mVisit || session != mTapSession) return;
+                mTapRunning = false;
+                mTapFailure = found != null ? 0
+                    : LayeredPhotoActivity.tapFailureText(LayeredMaking.tapReasonOf(outcome.code));
+                LayeredTapDraft.Point next = session.finish(run, found);
+                DepthDraft.Values now = mDraft.now();
+                if (found != null && now != null) change(now.withTaps(session.draft().taps()));
+                mDepthCard.refresh();
+                if (next != null) runTap(id, session, session.start(next.x, next.y));
+            });
+        });
+    }
+
+    // ---- The real maker and planes -------------------------------------------------------------
+
+    @NonNull
+    private static Maker realMaker(@NonNull Context app) {
+        return new Maker() {
+            @Nullable private LayeredMaker.Listener mListener;
+
+            @NonNull @Override public Started start(@Nullable File photo, @Nullable String retryId) {
+                LayeredMaker.Started s = LayeredMaker.get(app).start(photo, retryId, Float.NaN, true);
+                return new Started(s.accepted, s.id, s.code);
+            }
+
+            @Override public boolean cancel() {
+                return LayeredMaker.get(app).cancel();
+            }
+
+            @Override public boolean isMaking(@NonNull String id) {
+                return LayeredMaker.get(app).isMaking(id);
+            }
+
+            @Override public boolean isMakingAnything() {
+                return LayeredMaker.get(app).isRunning();
+            }
+
+            @Nullable @Override public LayeredMaking.Make current(@NonNull String id) {
+                LayeredMaker.State s = LayeredMaker.get(app).state();
+                return s.id.equals(id) ? LayeredMaking.Make.of(s) : null;
+            }
+
+            @Override public void listen(@Nullable MakerListener listener) {
+                LayeredMaker maker = LayeredMaker.get(app);
+                if (mListener != null) maker.removeListener(mListener);
+                mListener = null;
+                if (listener == null) return;
+                mListener = state -> listener.onMake(state.id, LayeredMaking.Make.of(state));
+                maker.addListener(mListener);
+            }
+        };
+    }
+
+    @NonNull
+    private static Planes realPlanes() {
+        return new Planes() {
+            @Nullable @Override public LayeredPhotoActivity.Loaded taps(@NonNull File dir,
+                                                                       @NonNull LayeredStore.Choices choices) {
+                LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+                LayeredPhotoActivity.readTaps(dir, choices, loaded);
+                return loaded;
+            }
+
+            @Nullable @Override public LayeredPhotoActivity.Gray depth(@NonNull File dir) {
+                File file = new File(dir, LayeredStore.DEPTH_FILE);
+                return file.isFile() ? LayeredPhotoActivity.gray(file) : null;
+            }
+        };
+    }
+}

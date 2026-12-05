@@ -133,8 +133,6 @@ public class VideoFramingTripTest {
         assertEquals(VideoFramingTrip.Route.REOPEN, restored.onResult(Activity.RESULT_OK, false));
         assertTrue("the picker reopens over the Wallpaper card, so Back returns to it",
             restored.waitingFromEditMode());
-        assertEquals(com.termux.app.editmode.EditModeWallpaperPicker.Stand.OVER_EDIT_MODE,
-            com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, restored.waitingFromEditMode()));
 
         Bundle waitingState = new Bundle();
         restored.save(waitingState);
@@ -150,8 +148,5 @@ public class VideoFramingTripTest {
         aloneNext.restore(aloneState);
         aloneNext.onResult(Activity.RESULT_OK, false);
         assertFalse(aloneNext.waitingFromEditMode());
-        assertEquals("a standalone door returns to its starting place",
-            com.termux.app.editmode.EditModeWallpaperPicker.Stand.ALONE,
-            com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, aloneNext.waitingFromEditMode()));
     }
 }

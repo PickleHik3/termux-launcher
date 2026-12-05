@@ -119,4 +119,75 @@ public class LayeredPhotoPicturesTest {
         assertEquals(LayeredPhotoPictures.Status.MISSING, load.status);
         assertNull(load.pictures);
     }
+
+    @Test
+    public void widenTakesTheLargestValueWithinTheRadius() {
+        // 5 x 3 at a stride of 6, one pixel in front in the middle.
+        byte[] in = new byte[6 * 3];
+        in[6 + 2] = (byte) 200;
+        byte[] out = LayeredPhotoPictures.widen(in, 5, 3, 6, 1);
+        for (int y = 0; y < 3; y++) {
+            for (int x = 0; x < 5; x++) {
+                int want = x >= 1 && x <= 3 ? 200 : 0;
+                assertEquals(x + "," + y, want, out[y * 6 + x] & 0xFF);
+            }
+            assertEquals("the padding stays empty", 0, out[y * 6 + 5]);
+        }
+    }
+
+    private static void writePng(File file, android.graphics.Bitmap bitmap) throws java.io.IOException {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out));
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void anEditedFrontKeepsThePlateOnlyWhereItIs() throws java.io.IOException {
+        int size = 200;
+        File dir = java.nio.file.Files.createTempDirectory("layered-front").toFile();
+        android.graphics.Bitmap photo = android.graphics.Bitmap.createBitmap(size, size,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        photo.eraseColor(0xFFFF0000);
+        android.graphics.Bitmap plate = android.graphics.Bitmap.createBitmap(size, size,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        plate.eraseColor(0xFF0000FF);
+        android.graphics.Bitmap stored = android.graphics.Bitmap.createBitmap(size, size,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        stored.eraseColor(0xFF000000);
+        writePng(new File(dir, "photo.png"), photo);
+        writePng(new File(dir, com.termux.ai.LayeredStore.BACKGROUND_FILE), plate);
+        writePng(new File(dir, com.termux.ai.LayeredStore.SUBJECT_FILE), stored);
+        writePng(new File(dir, com.termux.ai.LayeredStore.DEPTH_FILE), stored);
+        com.termux.ai.LayeredStore.writeChoices(dir, new com.termux.ai.LayeredStore.Choices(
+            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 1L, true,
+            com.termux.ai.LayeredStore.Clock.NEW_MAKE, false, true,
+            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList()));
+        // An L in front: (60..140, 60..80) and (60..80, 60..140).
+        byte[] plane = new byte[size * size];
+        for (int y = 60; y < 140; y++) {
+            for (int x = 60; x < 140; x++) {
+                if (y < 80 || x < 80) plane[y * size + x] = (byte) 255;
+            }
+        }
+        LayeredPhotoPictures.Placement whole = new LayeredPhotoPictures.Placement(size, size, size, size,
+            size, size, null, new float[] {0f, 0f, size, size});
+
+        LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lfront", dir, whole, BUDGET,
+            new LayeredPhotoPictures.Front(plane, size, size));
+
+        assertEquals(LayeredPhotoPictures.Status.MADE, load.status);
+        LayeredPhotoPictures pictures = load.pictures;
+        Rect bounds = pictures.subjectBounds;
+        assertTrue(bounds.toShortString(), bounds.contains(60, 60, 140, 140));
+        assertTrue("the stored subject (none) is not what is drawn", bounds.width() < size);
+        android.graphics.Bitmap patch = pictures.patch.getConfig() == android.graphics.Bitmap.Config.HARDWARE
+            ? pictures.patch.copy(android.graphics.Bitmap.Config.ARGB_8888, false) : pictures.patch;
+        int onTheL = patch.getPixel(70 - bounds.left, 100 - bounds.top);
+        assertEquals("the plate is kept where the front is", 0xFF0000FF, onTheL);
+        int inTheCorner = patch.getPixel(130 - bounds.left, 130 - bounds.top);
+        assertEquals("out of the front the photo shows through", 0,
+            android.graphics.Color.alpha(inTheCorner));
+        pictures.recycle();
+    }
 }

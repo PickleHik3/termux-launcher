@@ -51,6 +51,17 @@ public final class WallpaperClockScene {
     }
 
     /**
+     * This scene with {@code next} as its clock, in the same place over the same photo: edit mode's
+     * live preview of a clock change. The ink follows the new colour; one from the photo keeps the
+     * ink measured for this scene.
+     */
+    @NonNull
+    public WallpaperClockScene withClock(@NonNull LayeredStore.Clock next) {
+        int ink = next.fromPhoto() ? this.ink : WallpaperClockArt.inkOf(next, 0);
+        return new WallpaperClockScene(next, ink, ground, mHome, frameWidth, frameHeight);
+    }
+
+    /**
      * The clock's boxes ({@link WallpaperClockPolicy#boxesInto}) in a picture of the frame drawn
      * with its origin at ({@code originX}, {@code originY}) and scaled by {@code scaleX},
      * {@code scaleY}: the frame itself is (0, 0, 1, 1). Allocates nothing.
@@ -60,6 +71,11 @@ public final class WallpaperClockScene {
         WallpaperClockPolicy.boxesInto(originX + mHome[WallCanvas.LEFT] * scaleX,
             originY + mHome[WallCanvas.TOP] * scaleY, originX + mHome[WallCanvas.RIGHT] * scaleX,
             originY + mHome[WallCanvas.BOTTOM] * scaleY, clock.size, clock.height, clock.date, out);
+    }
+
+    /** The home view's height in the frame's pixels: what the clock's height share is taken of. */
+    public float homeHeight() {
+        return mHome[WallCanvas.BOTTOM] - mHome[WallCanvas.TOP];
     }
 
     /** True when this draws the same clock in the same place as {@code other}. */
@@ -94,8 +110,20 @@ public final class WallpaperClockScene {
     @Nullable
     public static WallpaperClockScene load(@NonNull File dir,
                                            @NonNull LayeredPhotoPictures.Placement placement) {
+        return load(dir, placement, false);
+    }
+
+    /**
+     * As {@link #load(File, LayeredPhotoPictures.Placement)}; with {@code evenOff} a clock saved
+     * off still gets its scene (its place and ink), which edit mode's preview needs to turn it on.
+     */
+    @WorkerThread
+    @Nullable
+    public static WallpaperClockScene load(@NonNull File dir,
+                                           @NonNull LayeredPhotoPictures.Placement placement,
+                                           boolean evenOff) {
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
-        if (choices == null || !choices.clock.on) return null;
+        if (choices == null || (!choices.clock.on && !evenOff)) return null;
         LayeredStore.Clock clock = choices.clock;
         float[] home = homeOf(placement);
         int average = measure(dir, placement, clock, home);

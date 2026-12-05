@@ -295,7 +295,11 @@ public final class WallpaperSlots {
                                        boolean recordHome, @Nullable String recordLock) {
         WallpaperMutationLock.lock();
         try {
-            return applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
+            String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
+            if (error == null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
+                WallpaperMutationLock.homeSetLanded(ctx);
+            }
+            return error;
         } finally {
             WallpaperMutationLock.unlock();
         }
@@ -390,7 +394,9 @@ public final class WallpaperSlots {
     public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture) {
         WallpaperMutationLock.lock();
         try {
-            return applyAppOnlyLocked(ctx, picture);
+            String error = applyAppOnlyLocked(ctx, picture);
+            if (error == null) WallpaperMutationLock.homeSetLanded(ctx);
+            return error;
         } finally {
             WallpaperMutationLock.unlock();
         }

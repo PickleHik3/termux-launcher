@@ -383,6 +383,49 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
+    public void sameIdAskedAgainKeepsTheEpochAndLeavingClearsVisitBytes() throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, DIRECT, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore());
+        module.setPreview(ID, false);
+        int epoch = LayeredPhotoWallpaper.previewEpoch();
+        module.setPreview(ID, true);
+        assertEquals("a re-assert is not a new preview", epoch, LayeredPhotoWallpaper.previewEpoch());
+        module.setPreview("other", false);
+        assertTrue("another photo is", LayeredPhotoWallpaper.previewEpoch() != epoch);
+        module.setVisitBytes(1000L);
+        assertEquals(1000L, module.frontBytes());
+        module.setPreview(null, false);
+        assertEquals("a visit that is over holds nothing", 0L, module.frontBytes());
+    }
+
+    @Test
+    public void staleSyncDoesNotSetDrawnFront() throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        List<Runnable> worker = new ArrayList<>();
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore());
+        module.setFrontLoader((id, dir, placement, budget, front) -> new LayeredPhotoPictures.Load(
+            LayeredPhotoPictures.Status.MADE, pictures(id, placement.frameWidth, placement.frameHeight)));
+        byte[] plane = new byte[16 * 16];
+        java.util.Arrays.fill(plane, (byte) 255);
+        LayeredPhotoPictures.Front older = LayeredPhotoPictures.Front.of(plane, 16, 16);
+        LayeredPhotoPictures.Front newer = LayeredPhotoPictures.Front.of(plane, 16, 16);
+        module.setPreview(ID, false);
+        module.setPreviewFront(older);
+        sync(module);
+        // A newer front is asked for while the sync that took the older one is still on the worker.
+        module.setPreviewFront(newer);
+        assertEquals(2, worker.size());
+        worker.get(0).run();
+        assertFalse("the stale sync does not say the pictures stand on its front", module.frontActive());
+        worker.get(1).run();
+        assertTrue(module.frontActive());
+        assertSame(newer, module.previewFront());
+    }
+
+    @Test
     public void aLoadThatLandsAfterARelease() throws IOException {
         madeFolder(ID);
         LayeredPhotoWallpaper.remember(prefs, ID);

@@ -2638,6 +2638,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Load preferences BEFORE setting theme (needed to check wallpaper preference)
         mPreferences = buildPlaceScopedPreferences(false);
+        // Edit mode's wallpaper: a preview a dead process left is settled (once per process start).
+        mEditWallpaper = new com.termux.app.chrome.wallpaper.EditWallpaper(this, this::onEditWallpaperChanged);
+        mEditWallpaper.recoverOnce();
+        mEditMode.registerProvider(mEditWallpaper);
+        // Depth effects and the wallpaper clock: after the wallpaper, so Done sets it after the photo.
+        mEditMode.registerProvider(new com.termux.app.chrome.wallpaper.DepthEffects(this,
+            new DepthEffectsHost(), mEditWallpaper));
+        // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
+        mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
+            mEditWallpaper, mEditMode::wallpaperLooks);
+        mEditMode.registerProvider(mWallpaperCard);
+        mEditMode.registerCard(com.termux.app.things.ThingIds.WALLPAPER, mWallpaperCard);
         // A draft an Appearance editor session left open is dropped before anything reads the
         // look, unless a relaunch carries that session on.
         com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
@@ -12944,6 +12956,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTerlHintCard != null) mTerlHintCard.reset();
         }
         if (mSavedWorkspaces != null) mSavedWorkspaces.release();
+        // Edit mode's wallpaper lets go of the process engine (its listener holds this activity).
+        if (mEditWallpaper != null) mEditWallpaper.release();
         if (mControlBar != null) mControlBar.releaseReadings();
         // Terl's glass lets go of its entries, pictures and frames with the window.
         if (mTerlGlassWear != null) mTerlGlassWear.releaseAll();
@@ -12988,7 +13002,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The surface was handed on at the save; this activity's callbacks must not close it,
         // write its return place or end its session now.
         mAppearance.onHostDestroyed();
-        mEditModePicker.release();
         mLiveWallpaperPage = null;
         mLiveWallpaperHost = null;
         rememberProcessPaneLayout();
@@ -13134,7 +13147,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void reopenFramedVideoAfterRelaunch() {
         if (!com.termux.app.chrome.wallpaper.VideoFramingTrip.reopenOnRestore(
                 mVideoFramingTrip.hasWaiting(), mAppearanceHandover.pending() != null,
-                mEditModePicker.isShown() || mAppearance.isOpen())) return;
+                mAppearance.isOpen())) return;
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !mVideoFramingTrip.hasWaiting()) return;
@@ -17137,6 +17150,47 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.editmode.EditModeController mEditMode =
         new com.termux.app.editmode.EditModeController(new EditModeHost());
 
+    /** Edit mode's wallpaper: a picked photo previews on the live screen and is set on Done. */
+    private com.termux.app.chrome.wallpaper.EditWallpaper mEditWallpaper;
+    /** Edit mode's Wallpaper card: it hosts the picker and the framing. */
+    private com.termux.app.chrome.wallpaper.WallpaperCard mWallpaperCard;
+
+    /** What Depth effects reads and asks of the launcher in edit mode. */
+    private final class DepthEffectsHost implements com.termux.app.chrome.wallpaper.DepthEffects.Host {
+        @Nullable @Override public com.termux.app.chrome.WallpaperBackdropView backdrop() {
+            return mWallpaperBackdropView;
+        }
+
+        @Nullable @Override public com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layered() {
+            return mLayeredPhoto;
+        }
+
+        @Nullable @Override public android.content.SharedPreferences prefs() {
+            return mPreferences == null ? null : mPreferences.getSharedPreferences();
+        }
+
+        @Override public void select(@NonNull String thingId) {
+            if (mEditMode.isOpen()) mEditMode.select(thingId);
+        }
+
+        @Override public void landed() {
+            onHomeWallpaperApplied(getApplicationContext(), true);
+        }
+
+        @Override public void syncLayered() {
+            if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
+        }
+    }
+
+    /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
+    private void onEditWallpaperChanged() {
+        if (isFinishing() || isDestroyed() || mChrome == null) return;
+        refreshWallpaperSourceFacts();
+        mChrome.blurCache().clearForWallpaperChange();
+        updateTerminalGlassFrost();
+        mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+    }
+
     /**
      * The Dock's keys, buttons, blocks and rows as edit mode's things, edited as widgets are; the
      * Dock card's grid section and the item and row cards are theirs. Registered once.
@@ -17232,7 +17286,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (intent == null || !intent.hasExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD)) return;
         String extra = intent.getStringExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD);
         intent.removeExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD);
+        // A Depth effects make that finished while edit mode was closed comes back on its card.
+        String depthMake = intent.getStringExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
+        intent.removeExtra(com.termux.app.chrome.wallpaper.DepthEffects.EXTRA_MAKE);
         if (!isTerlDesktopOn()) return;
+        com.termux.app.chrome.wallpaper.DepthEffects.offerResume(depthMake);
         com.termux.app.editmode.EditModeController.Card card =
             extra == null ? null : com.termux.app.editmode.EditModeDoor.cardOf(extra);
         // A cold start delivers the intent before the window's layers are built.
@@ -17268,11 +17326,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // The wallpaper picker over the Wallpaper card (#8) takes Back before the card.
         @Override public boolean pickerBack() {
-            return mEditModePicker.onBack();
+            return mWallpaperCard != null && mWallpaperCard.back();
         }
 
         @Override public void closePicker() {
-            mEditModePicker.close();
+            // The card lets the picker go when edit mode closes.
         }
 
         // A chip moves edit mode between Home and a Workspace through the tiling desktop (#503).
@@ -23714,7 +23772,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
         // The picker stayed up under the photo pick: the Appearance editor's, or edit mode's.
-        if (live != null && (mAppearance.isOpen() || mEditModePicker.page() != null)) {
+        if (live != null && (mAppearance.isOpen() || mEditMode.isOpen())) {
             live.takePhoto(slot != null ? slot : com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME,
                 photo);
             return;
@@ -24802,19 +24860,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // wallpaper picker a door opened alone (no edit mode under it) is held here too.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                if (mEditMode.isOpen()) return mEditMode.onBack();
-                return mEditModePicker.onBack();
+                return mEditMode.isOpen() && mEditMode.onBack();
             }
             @Override public boolean isOpen() {
-                return mEditMode.isOpen() || mEditModePicker.isShown();
+                return mEditMode.isOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
                 // mode and its picker wait for the answer.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
-                    && com.termux.app.editmode.EditModeWallpaperPicker.staysThroughStop(
-                        mEditModePicker.page() != null, mWallpaperPhotoReturn != null,
-                        mVideoFramingTrip.isOut(), mEditModePicker.awaitingResult())) return;
+                    && com.termux.app.chrome.wallpaper.WallpaperCard.staysThroughStop(
+                        mWallpaperCard != null && mWallpaperCard.page() != null,
+                        mWallpaperPhotoReturn != null, mVideoFramingTrip.isOut(),
+                        mWallpaperCard != null && mWallpaperCard.awaitingResult())) return;
                 // The look moved (a new wallpaper's colours): edit mode is built again in it,
                 // on the same card and session, so the picker's Done still lands on the card.
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
@@ -24834,8 +24892,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (kept != null) mEditMode.leaveForRebuild();
                 else mEditMode.leave();
                 if (kept != null) sEditModeCarry = kept;
-                // A picker standing alone has no edit mode to take it down.
-                mEditModePicker.close();
             }
             // Edit mode leaves at once, its views with it: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -28164,10 +28220,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The Terl wallpaper picker (#8): over edit mode's Wallpaper card when edit mode is open (its
-     * Change), else alone, so a door from Home's menu, a sheet or launcherctl shows the picker
-     * and no edit-mode card first, and Done or Back lands where the door was used. Also the
-     * picker's Photo… come back ({@code restore}) to a window that lost the picker meanwhile.
+     * Every Terl Wallpaper door (Home's menu, a sheet, launcherctl, edit mode's own) is edit mode
+     * on the Wallpaper card, which hosts the picker. {@code restore} is the picker's Photo… come
+     * back to a window that lost the card: the card's picker opens on it.
      */
     private void openEditModeWallpaper(
             @Nullable com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore) {
@@ -28176,49 +28231,51 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> {
             if (isFinishing() || isDestroyed() || !isTerlDesktopOn()) return;
-            boolean overCard = mEditMode.isOpen() || mWallpaperDoorFromEditMode;
             mWallpaperDoorFromEditMode = false;
-            if (com.termux.app.editmode.EditModeWallpaperPicker.standFor(true, overCard)
-                    == com.termux.app.editmode.EditModeWallpaperPicker.Stand.OVER_EDIT_MODE) {
-                mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
-            }
             // A photo's return state is the picker's to open on; a fresh door has none.
-            if (restore != null) mEditModePicker.close();
             mEditModePickerRestore = restore;
-            mEditModePicker.show();
-            // The picker stands in its own layer, which the cursor's count does not watch.
+            mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
+            // The card stands in the editor layer, which the cursor's count does not watch.
             syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
     }
 
-    /** The return state the next edit-mode picker opens on; null for a fresh one. */
+    /** The return state the next card picker opens on; null for a fresh one. */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mEditModePickerRestore;
 
-    /** The wallpaper picker over edit mode's Wallpaper card, under Terl (#8). */
-    private final com.termux.app.editmode.EditModeWallpaperPicker mEditModePicker =
-        new com.termux.app.editmode.EditModeWallpaperPicker(
-            new com.termux.app.editmode.EditModeWallpaperPicker.Host() {
-                @Nullable @Override public ViewGroup layer() {
-                    return com.termux.app.window.WindowLayers.host(TermuxActivity.this,
-                        com.termux.app.window.WindowLayer.EDITOR);
-                }
+    /** What the wallpaper page last said about "Also set as phone wallpaper", kept across the card's hosts (main thread). */
+    private boolean mFramedForLauncherAlone;
 
-                @Override public void build(
-                        @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
-                        @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
-                    // The page the Appearance editor hosts, built the same way; it reads the
-                    // return state from the field the editor's build reads.
-                    mOverviewRestore = mEditModePickerRestore;
-                    mEditModePickerRestore = null;
-                    new AppearanceSurfaceHost().createOverview(navigator, null, ready);
-                }
+    /** What edit mode's Wallpaper card asks of the launcher. */
+    private final class WallpaperCardHost
+            implements com.termux.app.chrome.wallpaper.WallpaperCard.Host {
+        @Override public void buildPicker(
+                @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
+                @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
+            // The page the Appearance editor hosts, built the same way and bare (no frame of its own).
+            mOverviewRestore = mEditModePickerRestore;
+            mEditModePickerRestore = null;
+            new AppearanceSurfaceHost().createOverview(navigator, null, true, ready);
+        }
 
-                @Override public void onClosed() {
-                    syncTrackpadSheet();
-                }
-            });
+        @Override public void mount(@Nullable View view) {
+            mEditMode.setUnderTouch(view);
+        }
+
+        @Override public boolean pageLeftOfHome() {
+            return mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
+        }
+
+        @Override public boolean framedForLauncherAlone() {
+            com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
+            // The page is gone between visits and while it rebuilds: the last answer stands, so a
+            // launcher-only crop never lands on the phone for want of one.
+            if (live != null) mFramedForLauncherAlone = live.forLauncherAlone();
+            return mFramedForLauncherAlone;
+        }
+    }
 
     /** The Appearance editor's picker: Terl off, and the setup wizard's own trip. */
     private void resumeAppearanceWallpaper(
@@ -28277,10 +28334,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
                 @Nullable String centredSlot,
                 @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
+            createOverview(navigator, centredSlot, false, ready);
+        }
+
+        /** {@code bare}: edit mode's Wallpaper card holds the picker, with no frame or bar of its own. */
+        void createOverview(
+                @NonNull com.termux.app.surfaces.AppearanceSurfaceController.Navigator navigator,
+                @Nullable String centredSlot, boolean bare,
+                @NonNull java.util.function.Consumer<com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage> ready) {
             final com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState restore = mOverviewRestore;
             mOverviewRestore = null;
-            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
+            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots systemSlots =
                 com.termux.app.chrome.wallpaper.WallpaperPickerPage.systemSlots(TermuxActivity.this);
+            // Under edit mode a Home photo previews on the live screen and is set on Done.
+            final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Slots slots =
+                mEditMode.isOpen() && mEditWallpaper != null
+                    ? mEditWallpaper.slots(TermuxActivity.this, systemSlots) : systemSlots;
             final com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io io =
                 com.termux.app.chrome.wallpaper.WallpaperPickerPage.Io.background();
             // Everything the page opens with is read here, off the main thread: the slots (binder
@@ -28337,6 +28406,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
 
                     @Override
+                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importInto(android.content.Context c, android.net.Uri u,
+                            com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p, File into) {
+                        com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress, into);
+                        return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
+                    }
+
+                    @Override
                     public com.termux.app.chrome.scene.VideoVariants.State state(android.content.Context c) {
                         return com.termux.app.chrome.scene.VideoVariants.state(c);
                     }
@@ -28350,20 +28426,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, null, null, r.error);
                     }
                 });
-                final com.termux.app.surfaces.WallpaperSheet shell =
-                    new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
+                // In the card: the live screen is the preview, so a pick is tried at once and each
+                // video or shader preview is one Undo step.
+                if (bare) {
+                    picker.forCard();
+                    if (mEditWallpaper != null) liveHost.setStepRecorder(mEditWallpaper::recordMotion);
+                }
+                final com.termux.app.surfaces.WallpaperSheet shell = bare ? null
+                    : new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,
                         liveHost.root());
                 mLiveWallpaperPage = picker;
                 mLiveWallpaperHost = liveHost;
                 // A framed video whose picker was let go meanwhile: this one takes it, on Video.
                 takeWaitingFramedVideo(liveHost);
                 ready.accept(new com.termux.app.surfaces.AppearanceSurfaceController.OverviewPage() {
-                    @NonNull @Override public View root() { return shell.root(); }
+                    @NonNull @Override public View root() { return bare ? liveHost.root() : shell.root(); }
                     @NonNull @Override public CharSequence title() { return picker.title(); }
                     @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
                     @Override public void onHidden() { picker.onHidden(); }
                     @Override public void release() {
-                        if (mLiveWallpaperPage == picker) mLiveWallpaperPage = null;
+                        if (mLiveWallpaperPage == picker) {
+                            mLiveWallpaperPage = null;
+                            // The visit is over: the next one asks its own page.
+                            mFramedForLauncherAlone = false;
+                        }
                         if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
                         liveHost.release();
                         picker.release();
@@ -28385,12 +28471,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void restoreSide(@NonNull String side, int scrollY) {
                         liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollY);
                     }
+                    // In the card a photo is tried at once and set by the wallpaper's Done, so only the
+                    // previewed video, shader or Back to Photo is the page's to commit.
                     @Override public boolean hasPendingChanges() {
-                        return picker.hasPendingChanges() || liveHost.hasPendingChanges();
+                        return (!bare && picker.hasPendingChanges()) || liveHost.hasPendingChanges();
                     }
                     // The Photo picker's choice first, then the previewed video or shader; both finish before done.
                     @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
-                        picker.commit(() -> liveHost.commit(done, failed), failed);
+                        if (bare) liveHost.commit(done, failed);
+                        else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
                     @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
                     @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
@@ -28472,9 +28561,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * both, the picker put down; else the Appearance editor.
      */
     private void openLookFromPicker() {
-        if (isTerlDesktopOn() && (mEditMode.isOpen() || mEditModePicker.isShown())) {
-            mEditModePicker.close();
-            // A picker that stood alone has no edit mode under it: it opens on the Global card.
+        if (isTerlDesktopOn() && mEditMode.isOpen()) {
             mEditMode.open(com.termux.app.editmode.EditModeController.Card.GLOBAL);
             return;
         }
@@ -28504,7 +28591,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // The applier's changed listener has already told the live host; the glass
                 // still has to pick up the new still as its managed picture.
                 // A photo chosen here ends a live scene (it would keep drawing over the photo).
-                if (com.termux.app.chrome.wallpaper.LiveSceneLogic.photoEndsScene(slot))
+                // A photo only tried under edit mode ends the scene when it is set, on Done.
+                if (com.termux.app.chrome.wallpaper.LiveSceneLogic.photoEndsScene(slot)
+                        && (mEditWallpaper == null || !mEditWallpaper.reportingPreview()))
                     com.termux.app.chrome.wallpaper.LiveWallpaperApplier.photoChosen(TermuxActivity.this);
                 if (slot != com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.HOME) return;
                 applyHomeWallpaperInPlace(choice.photo);

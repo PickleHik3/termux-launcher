@@ -318,8 +318,8 @@ public final class EditModeController {
     }
 
     /**
-     * A host that stands the wallpaper picker over the Wallpaper card ({@link EditModeWallpaperPicker},
-     * #8): Back reaches the picker before the card, and leaving puts it down first.
+     * A host whose Wallpaper card holds the wallpaper picker: Back reaches the picker (its page's
+     * own back, a framing in progress) before the card, and leaving puts it down first.
      */
     public interface PickerHost extends Host {
         /** Back on the picker: true when it was up and spent it. */
@@ -802,6 +802,7 @@ public final class EditModeController {
         movePlaceBack();
         // Every provider ends its visit (its ring and handles go; its changes stay), then the history.
         for (ThingProvider provider : mThings.providers()) {
+            provider.leaving(mLeavingDone);
             provider.listen(null);
             provider.attach(null);
         }
@@ -839,6 +840,7 @@ public final class EditModeController {
         if (mHost instanceof WindowsHost) ((WindowsHost) mHost).onWindowTap(null);
         FrameLayout overlay = mOverlay;
         mOverlay = null;
+        mUnderTouch = null;
         if (overlay != null) {
             ViewTreeObserver observer = overlay.getViewTreeObserver();
             if (observer.isAlive()) observer.removeOnGlobalLayoutListener(mPlaceListener);
@@ -1632,6 +1634,54 @@ public final class EditModeController {
         picture.addView(action(context, R.string.edit_mode_picture_change, view -> wallpaper.changePicture()));
         card.addView(picture);
 
+        addWallpaperLooks(context, card);
+        scroll.addView(card);
+        return scroll;
+    }
+
+    /**
+     * The Wallpaper card's looks (Dim, Drift, Theme, Colours from wallpaper) as rows of their own,
+     * for the card a slice registers over this one; empty while the host has no wallpaper.
+     */
+    @NonNull
+    public View wallpaperLooks(@NonNull Context context) {
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        if (mHost.wallpaper() != null) addWallpaperLooks(context, rows);
+        return rows;
+    }
+
+    /**
+     * Puts a view under edit mode's touch owner, over the live screen, or takes it away (null): a
+     * press the touch owner does not claim reaches it, and every two-finger gesture does, also
+     * one begun on a thing (the crop's move and zoom; no pinch opens the pages view meanwhile).
+     * Dropped when edit mode closes.
+     */
+    public void setUnderTouch(@Nullable View view) {
+        FrameLayout overlay = mOverlay;
+        if (mUnderTouch != null && mUnderTouch.getParent() == overlay && overlay != null) {
+            overlay.removeView(mUnderTouch);
+        }
+        mUnderTouch = view;
+        if (mTouch != null) mTouch.setTwoFingerTarget(view != null && overlay != null ? view : null);
+        if (view == null || overlay == null || mTouch == null) return;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        overlay.addView(view, overlay.indexOfChild(mTouch), new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    @Nullable private View mUnderTouch;
+
+    /** Edit mode's touch owner while it is open, for a test that drives it with events. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View touchView() {
+        return mTouch;
+    }
+
+    private void addWallpaperLooks(@NonNull Context context, @NonNull LinearLayout card) {
+        EditSession.Wallpaper wallpaper = mHost.wallpaper();
+        if (wallpaper == null) return;
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
         mDriftSwitch = addSwitchRow(context, card, R.string.edit_mode_drift, on -> {
@@ -1664,8 +1714,6 @@ public final class EditModeController {
             mSession.setColoursFromWallpaper(on);
             refresh();
         });
-        scroll.addView(card);
-        return scroll;
     }
 
     /**
@@ -2210,7 +2258,12 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onDone() {
-                leave();
+                mLeavingDone = true;
+                try {
+                    leave();
+                } finally {
+                    mLeavingDone = false;
+                }
             }
             @Override public void onPathSegment(@NonNull BarPath.Segment segment) {
                 if (segment.last) openList();
@@ -2265,6 +2318,8 @@ public final class EditModeController {
     /** The card a thing has open now (not one of edit mode's own), and its view. */
     @Nullable private ThingCard mThingCardOpen;
     @Nullable private View mThingCardView;
+    /** The bar's Done is what is closing edit mode (providers hear it through {@code leaving}). */
+    private boolean mLeavingDone;
     /** The one Undo history of this visit; made on open, cleared on leave. */
     @Nullable private EditJournal mJournal;
     @Nullable private ThingTouchView mTouch;

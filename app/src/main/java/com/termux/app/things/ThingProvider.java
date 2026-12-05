@@ -119,6 +119,13 @@ public interface ThingProvider {
     }
 
     /**
+     * Edit mode is closing, before {@link #attach}{@code (null)}: {@code done} when the person
+     * pressed Done, false for Back or any other way out (a pending wallpaper is put back then).
+     */
+    default void leaving(boolean done) {
+    }
+
+    /**
      * Edit mode is being carried over a rebuild of the window ({@code EditModeController.carry}): a
      * provider whose steps live in memory keeps them aside for the provider the rebuilt window
      * attaches, which takes them back when the restored journal still {@code awaits} its domain.

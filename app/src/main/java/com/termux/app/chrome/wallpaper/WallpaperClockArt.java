@@ -44,6 +44,9 @@ public final class WallpaperClockArt {
     /** The faces the wallpaper clock offers, in the order the Clock widget lists them. */
     public static final ClockFace[] FACES = ClockFace.values();
 
+    /** The faces edit mode's clock card offers: a light one, a bold one and a mono one. */
+    public static final ClockFace[] CARD_FACES = {ClockFace.MINIMAL, ClockFace.SLAB, ClockFace.LCD};
+
     /** The face a saved key names; Minimal, the default, for any this build does not know. */
     @NonNull
     public static ClockFace faceOf(@Nullable String key) {

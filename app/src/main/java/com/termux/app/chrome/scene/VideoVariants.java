@@ -201,7 +201,7 @@ public final class VideoVariants {
     public static void deleteAll(@NonNull Context context) {
         if (!acquire(null)) return;
         try {
-            deleteAllLocked(context.getApplicationContext());
+            deleteAllLocked(VideoImport.dir(context.getApplicationContext()));
         } finally {
             LOCK.unlock();
         }
@@ -359,12 +359,13 @@ public final class VideoVariants {
         }
     }
 
-    static void deleteAllLocked(@NonNull Context app) {
-        File[] files = VideoImport.dir(app).listFiles();
+    /** The files of {@code dir}; a stored folder beside them (the root before folders) stays. */
+    static void deleteAllLocked(@NonNull File dir) {
+        File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {
             //noinspection ResultOfMethodCallIgnored
-            f.delete();
+            if (f.isFile()) f.delete();
         }
     }
 

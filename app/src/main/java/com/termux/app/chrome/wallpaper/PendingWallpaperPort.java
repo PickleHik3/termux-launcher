@@ -100,6 +100,29 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         }
     }
 
+    /** Home sets counted when the hold was taken; -1 before any. */
+    private long mHeldSets = -1L;
+
+    @Override
+    public void begin() {
+        WallpaperMutationLock.lock();
+    }
+
+    @Override
+    public void end() {
+        WallpaperMutationLock.unlock();
+    }
+
+    @Override
+    public void holdTaken() {
+        mHeldSets = WallpaperMutationLock.homeSets();
+    }
+
+    @Override
+    public boolean holdCurrent() {
+        return mHeldSets < 0 || mHeldSets == WallpaperMutationLock.homeSets();
+    }
+
     @Override
     public boolean showInApp(@NonNull File picture) {
         TermuxAppSharedPreferences prefs = prefs();
@@ -148,10 +171,16 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
                 exact.setLastModified(mtime);
                 WallCanvasRecord.carry(copy, exact);
             } else {
+                // Home had no copy of its own: the preview must go, or the restore has not happened
+                // and the record and snapshot stay for a retry.
                 //noinspection ResultOfMethodCallIgnored
                 exact.delete();
                 //noinspection ResultOfMethodCallIgnored
                 WallCanvasRecord.fileFor(exact).delete();
+                if (exact.exists()) {
+                    Logger.logError(LOG_TAG, "Removing the preview failed");
+                    return false;
+                }
             }
             // One synchronous edit, after the copy is back: the callers drop the record and the
             // snapshot next, so a write that did not reach the file keeps them.
@@ -185,10 +214,55 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         WallCanvasRecord.fileFor(copy).delete();
     }
 
+    /** The engine's own set is running (guarded by the wallpaper lock): it is not a newer one. */
+    private static boolean sOwnSet;
+
+    static boolean ownSetRunning() {
+        return sOwnSet;
+    }
+
+    /**
+     * Another set replaced Home's picture for good (called under the wallpaper lock): a pending
+     * preview's record goes, then its snapshot, so a recovery after a death finds nothing to put
+     * back over the newer picture. The live engine learns it from the set count.
+     */
+    static void dropForNewerHomeSet(@NonNull Context context) {
+        PendingWallpaperPort port = new PendingWallpaperPort(context);
+        if (port.txn() == null) return;
+        if (port.clearTxn()) {
+            port.dropPrevious();
+            Logger.logInfo(LOG_TAG, "A newer Home set ended the pending preview's record");
+        } else {
+            Logger.logError(LOG_TAG, "Removing the stale preview record failed");
+        }
+    }
+
     @Nullable
     @Override
     public String commitOnPhone(@NonNull File picture, int flags, @Nullable String recordLock) {
-        return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock);
+        WallpaperMutationLock.lock();
+        boolean outer = !sOwnSet;
+        sOwnSet = true;
+        try {
+            return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock);
+        } finally {
+            if (outer) sOwnSet = false;
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    @Override
+    public String commitAppOnly(@NonNull File picture) {
+        WallpaperMutationLock.lock();
+        boolean outer = !sOwnSet;
+        sOwnSet = true;
+        try {
+            return WallpaperSlots.applyAppOnlyNow(mApp, picture);
+        } finally {
+            if (outer) sOwnSet = false;
+            WallpaperMutationLock.unlock();
+        }
     }
 
     @Override
