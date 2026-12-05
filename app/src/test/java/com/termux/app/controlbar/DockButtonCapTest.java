@@ -200,4 +200,25 @@ public class DockButtonCapTest {
         assertTrue("the cap starts below the cell top", rects.get(0).top > cell.top + 1f);
         assertEquals(rects.get(0).top + DENSITY * DockButtonLook.UP_TOP_DP, ys.get(ys.size() - 1), 0.001f);
     }
+
+    @Test
+    public void aLongLabelStaysInsideItsCell() {
+        Context context = ApplicationProvider.getApplicationContext();
+        DockButtonDrawer drawer = drawer(context);
+        DockButton button = DockButton.of(DockAct.text("x", false)).withLabel("JumpJump");
+        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1, 0));
+        float cellWidth = 56f;
+        drawer.prepare(items, Collections.singletonList(new RectF(0f, 0f, cellWidth, 88f)));
+        android.text.Layout line = drawer.legendLine(0);
+        assertNotNull(line);
+        assertTrue("the line is laid out no wider than its cell", line.getWidth() <= cellWidth);
+        assertTrue("what is drawn is no wider than the line", line.getLineWidth(0) <= line.getWidth() + 0.5f);
+    }
+
+    @Test
+    public void aLegendShrinksInProportionButNotBelowItsMinimum() {
+        assertEquals(12f, DockButtonDrawer.fittedSizePx(12f, 40f, 50f), 0f);
+        assertEquals(10f, DockButtonDrawer.fittedSizePx(12f, 60f, 50f), 0.001f);
+        assertEquals(9f, DockButtonDrawer.fittedSizePx(12f, 120f, 50f), 0.001f);
+    }
 }
