@@ -99,7 +99,7 @@ final class DockButtonDrawer {
             if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
                 String text = DockButtonLook.legend(mContext, button);
                 TextPaint paint = paintFor(DockButtonLook.size(button, text));
-                if (!text.isEmpty()) legend = line(text, paint, legendWidth, Layout.Alignment.ALIGN_CENTER);
+                if (!text.isEmpty()) legend = fittedLine(text, paint, legendWidth, Layout.Alignment.ALIGN_CENTER);
             }
             mLegends.add(legend);
             boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
@@ -163,6 +163,12 @@ final class DockButtonDrawer {
         return legend == null ? null : legend.getText();
     }
 
+    /** The layout button {@code index} draws as its legend, after {@link #prepare}, for a test. */
+    @Nullable
+    Layout legendLine(int index) {
+        return index >= 0 && index < mLegends.size() ? mLegends.get(index) : null;
+    }
+
     @NonNull
     private TextPaint paintFor(@NonNull DockButtonLook.Size size) {
         switch (size) {
@@ -170,6 +176,35 @@ final class DockButtonDrawer {
             case TEXT: return mTextPaint;
             default: return mWordPaint;
         }
+    }
+
+    /** The smallest a legend shrinks to, of its size, before it is ellipsized instead. */
+    static final float LEGEND_MIN_SCALE = 0.75f;
+
+    /**
+     * The text size (px) a legend {@code naturalWidth} wide at {@code size} takes to fit {@code width}:
+     * {@code size} when it already fits, else shrunk in proportion, never under {@link #LEGEND_MIN_SCALE}.
+     */
+    static float fittedSizePx(float size, float naturalWidth, float width) {
+        if (naturalWidth <= width || naturalWidth <= 0f || width <= 0f) return size;
+        return Math.max(size * LEGEND_MIN_SCALE, size * width / naturalWidth);
+    }
+
+    /**
+     * A legend line that stays inside its cell: shrunk to {@link #LEGEND_MIN_SCALE} when it is too
+     * wide, then ellipsized. The shared paint is copied only for a legend that shrinks.
+     */
+    @NonNull
+    private Layout fittedLine(@NonNull String text, @NonNull TextPaint paint, int width,
+                              @NonNull Layout.Alignment alignment) {
+        CharSequence shown = NerdFontSpans.span(mContext, text);
+        float natural = Layout.getDesiredWidth(shown, 0, shown.length(), paint);
+        float size = fittedSizePx(paint.getTextSize(), natural, width);
+        if (size < paint.getTextSize()) {
+            paint = new TextPaint(paint);
+            paint.setTextSize(size);
+        }
+        return line(text, paint, width, alignment);
     }
 
     /** One line of {@code text} {@code width} wide, ellipsized; registered symbols drawn as icons. */

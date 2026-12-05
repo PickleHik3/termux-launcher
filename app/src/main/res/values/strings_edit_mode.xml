@@ -12,6 +12,7 @@
     <string name="edit_mode_add_chip">Add</string>
     <string name="edit_mode_add_label">Add to this screen</string>
     <string name="edit_mode_path_separator" translatable="false">" › "</string>
+    <string name="edit_mode_path_dropped" translatable="false">"…"</string>
     <string name="edit_mode_path_list_label">%1$s. Show everything you can change</string>
     <string name="edit_mode_path_parent_label">Select %1$s</string>
     <string name="edit_mode_several">%1$d selected</string>
