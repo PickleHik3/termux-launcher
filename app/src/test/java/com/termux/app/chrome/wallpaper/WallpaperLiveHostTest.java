@@ -636,4 +636,56 @@ public class WallpaperLiveHostTest {
         assertEquals(null, ScenePreview.motion());
         assertEquals(WallpaperMotion.shader("abc"), stored());
     }
+
+    @Test
+    public void photoAfterShaderStopsTheShaderPreview() throws Exception {
+        String id = savedShader("Waves");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        host.previewMotion(WallpaperMotion.shader(id));
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+
+        // A photo tried after it: the last choice wins and the scene stops playing the shader.
+        java.io.File photo = new java.io.File(mActivity.getCacheDir(), "p-1.png");
+        EditWallpaper.PhotoTries tries = host.photoTries();
+        tries.tried(photo);
+        assertEquals(WallpaperMotion.photo(), ScenePreview.motion());
+
+        // Undo of the photo brings the shader back; Undo of the shader then ends the preview.
+        tries.gone(photo);
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+        assertTrue(steps.get(0).undo());
+        assertEquals(null, ScenePreview.motion());
+        host.release();
+    }
+
+    @Test
+    public void aPhotoTriedWithNothingPlayingLeavesTheSceneAlone() {
+        WallpaperLiveHost host = open(true);
+        host.setStepRecorder(step -> {});
+        host.photoTries().tried(new java.io.File(mActivity.getCacheDir(), "p-2.png"));
+        assertEquals(null, ScenePreview.motion());
+        host.release();
+    }
+
+    @Test
+    public void shaderTryIsAnUndoStep() throws Exception {
+        String id = savedShader("Waves");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        // The card's own path: a tap on a saved shader's tile.
+        java.lang.reflect.Method pick = WallpaperLiveHost.class.getDeclaredMethod("pickShader", String.class);
+        pick.setAccessible(true);
+        pick.invoke(host, id);
+        await(() -> !steps.isEmpty());
+        assertEquals("one Undo step", 1, steps.size());
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+        assertEquals("nothing stored moved", WallpaperMotion.photo(), stored());
+
+        assertTrue(steps.get(0).undo());
+        assertEquals(null, ScenePreview.motion());
+        host.release();
+    }
 }

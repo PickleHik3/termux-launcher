@@ -229,6 +229,18 @@ public final class EditWallpaper implements ThingProvider {
         void commit();
     }
 
+    /**
+     * The card's scene hears the visit's photo tries: a photo tried after a video or shader stops
+     * its preview, and Undo of the photo brings it back. Main thread.
+     */
+    public interface PhotoTries {
+        /** {@code photo} is now on the live screen as a try. */
+        void tried(@NonNull File photo);
+
+        /** The try that showed {@code photo} is gone (undone, reverted or dropped). */
+        void gone(@NonNull File photo);
+    }
+
     /** A picture made on the wallpaper's worker (a crop's cut), written to {@code out}; true when written. */
     public interface Cut {
         @WorkerThread boolean render(@NonNull File out);
@@ -307,6 +319,9 @@ public final class EditWallpaper implements ThingProvider {
     /** The number of the newest recorded motion step: a pick in flight above it is the newer choice (main thread). */
     private long mMotionSeq;
     @Nullable private Motion mMotion;
+    @Nullable private PhotoTries mPhotoTries;
+    /** The tried photos {@link #mPhotoTries} was told of, oldest first (main thread). */
+    private final List<File> mTold = new ArrayList<>();
     /** The Lock choices tried in this visit, oldest first (main thread): Done sets the newest, after Home. */
     private final List<WallpaperSlots.Choice> mLockTries = new ArrayList<>();
     /** A journal is attached (main thread). */
@@ -331,7 +346,10 @@ public final class EditWallpaper implements ThingProvider {
         @Override public void onAbandoned() {
             int visit = mVisit;
             mEnv.onMain(() -> {
-                if (visit == mVisit) mSteps.abandoned();
+                if (visit == mVisit) {
+                    mSteps.abandoned();
+                    syncTold(Collections.<File>emptyList());
+                }
                 changed();
                 // The newer set is the committed picture now.
                 watchShown(null);
@@ -412,6 +430,7 @@ public final class EditWallpaper implements ThingProvider {
         mUndoing = false;
         mPicksInFlight.clear();
         mMotionSeq = mRequestSeq;
+        mTold.clear();
         mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
         if (parked != null) {
@@ -489,6 +508,13 @@ public final class EditWallpaper implements ThingProvider {
     @MainThread
     public void setMotion(@Nullable Motion motion) {
         mMotion = motion;
+    }
+
+    /** The Wallpaper card's scene hears each photo try and its end; null stops it. */
+    @MainThread
+    public void setPhotoTries(@Nullable PhotoTries tries) {
+        mPhotoTries = tries;
+        mTold.clear();
     }
 
     /** Hears what the live screen shows and how a visit ended (Depth effects); null stops it. */
@@ -583,6 +609,7 @@ public final class EditWallpaper implements ThingProvider {
         mUndoing = false;
         mSteps.attach(null);
         mSteps.clear();
+        mTold.clear();
         mEngine.clearListener(mListener);
     }
 
@@ -1009,6 +1036,23 @@ public final class EditWallpaper implements ThingProvider {
     /** Makes the photo steps the engine's {@code chain}, as a worker step left it (main thread). */
     private void syncSteps(@NonNull List<File> chain) {
         mSteps.syncPhotos(chain, photo -> () -> undoPhoto(photo));
+        syncTold(chain);
+    }
+
+    /** Tells the card's scene which photo tries came and went, so it matches {@code chain}. */
+    private void syncTold(@NonNull List<File> chain) {
+        PhotoTries tries = mPhotoTries;
+        if (tries == null) return;
+        for (File told : new ArrayList<>(mTold)) {
+            if (chain.contains(told)) continue;
+            mTold.remove(told);
+            tries.gone(told);
+        }
+        for (File photo : chain) {
+            if (mTold.contains(photo)) continue;
+            mTold.add(photo);
+            tries.tried(photo);
+        }
     }
 
     /**

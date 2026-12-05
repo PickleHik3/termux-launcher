@@ -28533,7 +28533,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             picker.takePhoto(waiting.centred, picked.photoFile);
                         }
                     }
-                    if (mEditWallpaper != null) liveHost.setStepRecorder(mEditWallpaper::recordMotion);
+                    if (mEditWallpaper != null) {
+                        liveHost.setStepRecorder(mEditWallpaper::recordMotion);
+                        mEditWallpaper.setPhotoTries(liveHost.photoTries());
+                    }
                 }
                 final com.termux.app.surfaces.WallpaperSheet shell = bare ? null
                     : new com.termux.app.surfaces.WallpaperSheet(TermuxActivity.this, navigator,

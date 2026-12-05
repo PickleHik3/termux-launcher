@@ -17,9 +17,10 @@ import androidx.annotation.Nullable;
  * as taps on empty space). It draws nothing and holds no state between gestures, so it can never
  * leave the screen unanswering: a press it does not claim is not its own, and Back always leaves.
  *
- * <p>While a view below it takes two fingers ({@link #setTwoFingerTarget}, the wallpaper's crop),
- * a second finger hands the whole gesture to that view: nothing it began is kept, and no pinch
- * opens the pages view.</p>
+ * <p>While a view below it takes the gestures ({@link #setTwoFingerTarget}, the wallpaper's crop),
+ * every gesture goes to that view from its first finger: no thing is pressed under it, and no
+ * pinch opens the pages view. A gesture that began before it was set hands over at its second
+ * finger, and nothing the first began is kept.</p>
  */
 @SuppressLint("ViewConstructor")
 public final class ThingTouchView extends View {
@@ -80,6 +81,15 @@ public final class ThingTouchView extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 removeCallbacks(mHold);
+                if (target != null) {
+                    // The crop is up: the live picture is its to move, so no thing is pressed,
+                    // selected or moved under the finger.
+                    mSpent = true;
+                    mActiveId = -1;
+                    mHanded = true;
+                    handOver(target, event);
+                    return true;
+                }
                 mSpent = false;
                 mActiveId = event.getPointerId(0);
                 if (!mDispatch.down(event.getRawX(), event.getRawY())) {
