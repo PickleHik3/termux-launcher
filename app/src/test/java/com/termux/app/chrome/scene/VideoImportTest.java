@@ -126,4 +126,44 @@ public class VideoImportTest {
         assertEquals(null, VideoImport.restoreStale(video, java.util.Collections.emptySet()));
         assertTrue(new java.io.File(video, "a.mp4").isFile());
     }
+
+    @Test
+    public void aConfirmedKeepIsDroppedNotRestoredAfterADeath() throws java.io.IOException {
+        java.io.File video = new java.io.File(tmp.getRoot(), "video");
+        java.io.File root = new java.io.File(tmp.getRoot(), "video-kept");
+        put(video, "confirmed.mp4", "c");
+        java.io.File keep = new java.io.File(root, "100-1");
+        put(keep, "old.mp4", "o");
+        VideoImport.markCommitted(java.util.Collections.singletonList(keep));
+        assertEquals(null, VideoImport.restoreStale(video, java.util.Collections.emptySet()));
+        assertTrue("the confirmed video stays", new java.io.File(video, "confirmed.mp4").isFile());
+        assertFalse(new java.io.File(video, "old.mp4").exists());
+        assertFalse(keep.exists());
+    }
+
+    @Test
+    public void aConfirmedKeepsMarkerNeverBecomesTheStoredVideo() throws java.io.IOException {
+        java.io.File video = new java.io.File(tmp.getRoot(), "video");
+        java.io.File keep = new java.io.File(tmp.getRoot(), "video-kept/1-1");
+        put(video, "a.mp4", "a");
+        assertTrue(VideoImport.keepAside(video, keep));
+        VideoImport.markCommitted(java.util.Collections.singletonList(keep));
+        VideoImport.putBack(video, keep);
+        assertTrue(new java.io.File(video, "a.mp4").isFile());
+        assertFalse(new java.io.File(video, VideoImport.COMMITTED_MARKER).exists());
+    }
+
+    @Test
+    public void aKeepThatCannotBeMadeIsNotLiveAnyMore() throws java.io.IOException {
+        java.io.File video = new java.io.File(tmp.getRoot(), "video");
+        put(video, "a.mp4", "a");
+        // A file where the kept root should be: mkdirs fails.
+        java.io.File blocker = new java.io.File(tmp.getRoot(), "video-kept");
+        assertTrue(blocker.createNewFile());
+        java.io.File keep = new java.io.File(blocker, "1-1");
+        VideoImport.ACTIVE_KEEPS.add(keep);
+        assertFalse(VideoImport.keepAside(video, keep));
+        assertFalse(VideoImport.ACTIVE_KEEPS.contains(keep));
+        assertTrue(new java.io.File(video, "a.mp4").isFile());
+    }
 }

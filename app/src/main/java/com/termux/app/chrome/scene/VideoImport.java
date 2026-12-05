@@ -78,8 +78,14 @@ public final class VideoImport {
         return new File(dir(context), name);
     }
 
-    private static final java.util.Set<File> ACTIVE_KEEPS =
+    static final java.util.Set<File> ACTIVE_KEEPS =
         java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+    /** Held by every step that moves files between the stored folder and the kept ones. */
+    private static final Object KEEP_LOCK = new Object();
+
+    /** Inside a kept folder once Done confirmed the visit: what the folder holds is not wanted, whatever happens next. */
+    static final String COMMITTED_MARKER = ".committed";
 
     @NonNull
     private static File keptRoot(@NonNull File videoDir) {
@@ -110,6 +116,14 @@ public final class VideoImport {
 
     @WorkerThread
     static boolean keepAside(@NonNull File dir, @NonNull File keep) {
+        synchronized (KEEP_LOCK) {
+            boolean all = keepAsideLocked(dir, keep);
+            if (!all) dropKept(keep);
+            return all;
+        }
+    }
+
+    private static boolean keepAsideLocked(@NonNull File dir, @NonNull File keep) {
         File[] files = dir.listFiles();
         if (files == null || files.length == 0) return true;
         if (!keep.isDirectory() && !keep.mkdirs()) return false;
@@ -130,7 +144,6 @@ public final class VideoImport {
                 //noinspection ResultOfMethodCallIgnored
                 to.renameTo(new File(dir, to.getName()));
             }
-            dropKept(keep);
         }
         return all;
     }
@@ -146,10 +159,19 @@ public final class VideoImport {
 
     @WorkerThread
     static void putBack(@NonNull File dir, @NonNull File keep) {
+        synchronized (KEEP_LOCK) {
+            putBackLocked(dir, keep);
+        }
+    }
+
+    private static void putBackLocked(@NonNull File dir, @NonNull File keep) {
         // A keep never made held nothing: nothing was stored then.
         File[] kept = keep.listFiles();
         if (kept == null) kept = new File[0];
-        if (!dir.isDirectory() && !dir.mkdirs()) return;
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            dropKept(keep);
+            return;
+        }
         File[] now = dir.listFiles();
         if (now != null) {
             for (File f : now) {
@@ -158,6 +180,7 @@ public final class VideoImport {
             }
         }
         for (File f : kept) {
+            if (COMMITTED_MARKER.equals(f.getName())) continue;
             //noinspection ResultOfMethodCallIgnored
             f.renameTo(new File(dir, f.getName()));
         }
@@ -166,16 +189,37 @@ public final class VideoImport {
 
     /** Deletes {@code keep} and what it holds: the kept video is not wanted any more. */
     public static void dropKept(@NonNull File keep) {
-        ACTIVE_KEEPS.remove(keep);
-        File[] kept = keep.listFiles();
-        if (kept != null) {
-            for (File f : kept) {
-                //noinspection ResultOfMethodCallIgnored
-                f.delete();
+        synchronized (KEEP_LOCK) {
+            ACTIVE_KEEPS.remove(keep);
+            File[] kept = keep.listFiles();
+            if (kept != null) {
+                for (File f : kept) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            keep.delete();
+        }
+    }
+
+    /**
+     * Done went through: marks each folder confirmed, so a start after a death before {@link
+     * #dropKept} runs drops it instead of restoring it over the video the user confirmed. One
+     * empty file per folder; callable on the main thread, before Done reports.
+     */
+    public static void markCommitted(@NonNull List<File> keeps) {
+        synchronized (KEEP_LOCK) {
+            for (File keep : keeps) {
+                if (!keep.isDirectory()) continue;
+                try {
+                    //noinspection ResultOfMethodCallIgnored
+                    new File(keep, COMMITTED_MARKER).createNewFile();
+                } catch (java.io.IOException ignored) {
+                    // Without the marker the folder is restored as before; the drop that follows is the other way out.
+                }
             }
         }
-        //noinspection ResultOfMethodCallIgnored
-        keep.delete();
     }
 
     /**
@@ -193,10 +237,24 @@ public final class VideoImport {
     @Nullable
     @WorkerThread
     static String restoreStale(@NonNull File dir, @NonNull java.util.Set<File> live) {
+        synchronized (KEEP_LOCK) {
+            return restoreStaleLocked(dir, live);
+        }
+    }
+
+    @Nullable
+    private static String restoreStaleLocked(@NonNull File dir, @NonNull java.util.Set<File> live) {
         File[] folders = keptRoot(dir).listFiles(File::isDirectory);
         if (folders == null || folders.length == 0) return null;
         List<File> stale = new ArrayList<>();
-        for (File f : folders) if (!live.contains(f)) stale.add(f);
+        List<File> confirmed = new ArrayList<>();
+        for (File f : folders) {
+            if (live.contains(f)) continue;
+            if (new File(f, COMMITTED_MARKER).exists()) confirmed.add(f);
+            else stale.add(f);
+        }
+        // A confirmed folder is what Done replaced: never restored.
+        for (File f : confirmed) dropKept(f);
         if (stale.isEmpty()) return null;
         java.util.Collections.sort(stale, (x, y) -> {
             long[] a = keepOrder(x.getName());
@@ -204,7 +262,7 @@ public final class VideoImport {
             return a[0] != b[0] ? Long.compare(a[0], b[0]) : Long.compare(a[1], b[1]);
         });
         File oldest = stale.get(0);
-        File[] held = oldest.listFiles(File::isFile);
+        File[] held = oldest.listFiles(f -> f.isFile() && !COMMITTED_MARKER.equals(f.getName()));
         String name = held == null || held.length == 0 ? null : held[0].getName();
         if (name != null) putBack(dir, oldest);
         for (File f : stale) dropKept(f);

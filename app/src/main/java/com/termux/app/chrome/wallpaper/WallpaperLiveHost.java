@@ -516,6 +516,8 @@ public final class WallpaperLiveHost {
         if (mKeptVideos.isEmpty()) return;
         final List<File> drop = new java.util.ArrayList<>(mKeptVideos);
         mKeptVideos.clear();
+        // Confirmed before Done reports: a death before the drop below must not read as a preview nobody confirmed.
+        VideoImport.markCommitted(drop);
         IO.execute(() -> {
             for (File keep : drop) VideoImport.dropKept(keep);
         });
@@ -533,7 +535,12 @@ public final class WallpaperLiveHost {
         final WallpaperMotion openedWith = mOpened;
         final int openedRate = mOpenedRate;
         if (videoBack) {
-            // The files go back before the choice that names them is written: the host's worker runs in order.
+            Logger.logInfo(LOG_TAG, "release without Done: kept video back, preview "
+                + (prefs == null ? "?" : ShaderStore.readMotion(prefs).format()) + ", back to "
+                + openedWith.format() + " at " + openedRate + " Hz");
+            // The files go back before the choice that names them is written: the host's worker runs in
+            // order. The release path reads no prefs; every later reader (a new visit's restore, an
+            // Undo) runs on this same worker, behind this task.
             IO.execute(() -> {
                 VideoImport.putBack(app, kept.get(0));
                 for (int i = 1; i < kept.size(); i++) VideoImport.dropKept(kept.get(i));
@@ -543,14 +550,19 @@ public final class WallpaperLiveHost {
                 }
             });
         } else if (prefs != null) {
-            WallpaperMotion current = ShaderStore.readMotion(prefs);
-            int rate = ShaderStore.readVideoRate(prefs);
-            Logger.logInfo(LOG_TAG, "release without Done: preview " + current.format() + " at " + rate
-                + " Hz, back to " + mOpened.format() + " at " + mOpenedRate + " Hz");
-            if (LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
-                ShaderStore.apply(app, prefs, mOpened);
-                ShaderStore.writeVideoRate(prefs, mOpenedRate);
-            }
+            // A queued Undo's write lands first: this reads and reverts behind it.
+            final Runnable revert = () -> {
+                WallpaperMotion current = ShaderStore.readMotion(prefs);
+                int rate = ShaderStore.readVideoRate(prefs);
+                Logger.logInfo(LOG_TAG, "release without Done: preview " + current.format() + " at " + rate
+                    + " Hz, back to " + openedWith.format() + " at " + openedRate + " Hz");
+                if (LivePreviewLogic.mustRevert(false, openedWith, current, openedRate, rate)) {
+                    ShaderStore.apply(app, prefs, openedWith);
+                    ShaderStore.writeVideoRate(prefs, openedRate);
+                }
+            };
+            if (mUndoPending.get() == 0) revert.run();
+            else IO.execute(revert);
         }
         // The saved source of a shader the user edited stays; only a copy made for the preview goes.
         dropPreviewCopies(WallpaperMotion.photo());
@@ -1189,25 +1201,37 @@ public final class WallpaperLiveHost {
         SharedPreferences prefs = prefs();
         if (prefs == null) return false;
         final Context app = mContext.getApplicationContext();
-        if (kept != null && mKeptVideos.remove(kept)) {
-            mPrepCancel.set(true);
-            // The files go back on the worker; the choice that names them follows once they are in place.
-            IO.execute(() -> {
-                VideoImport.putBack(app, kept);
-                mRoot.post(() -> finishUndo(before, beforeRate));
-            });
+        final boolean videoBack = kept != null && mKeptVideos.remove(kept);
+        if (videoBack) mPrepCancel.set(true);
+        // Files and choice are one task on the host's single worker: a release or a second Undo
+        // queues behind it and never sees the choice without the files (or the other way round).
+        if (!videoBack && mUndoPending.get() == 0) {
+            // Nothing queued ahead: the choice is written now, as the journal's Undo expects.
+            ShaderStore.apply(app, prefs, before);
+            ShaderStore.writeVideoRate(prefs, beforeRate);
+            finishUndo(before);
             return true;
         }
-        finishUndo(before, beforeRate);
+        mUndoPending.incrementAndGet();
+        IO.execute(() -> {
+            try {
+                if (videoBack) VideoImport.putBack(app, kept);
+                ShaderStore.apply(app, prefs, before);
+                ShaderStore.writeVideoRate(prefs, beforeRate);
+            } finally {
+                mUndoPending.decrementAndGet();
+            }
+            mRoot.post(() -> finishUndo(before));
+        });
         return true;
     }
 
-    private void finishUndo(@NonNull WallpaperMotion before, int beforeRate) {
+    /** Undos whose files and choice are still queued on the worker (main thread counts up, the worker down). */
+    private final java.util.concurrent.atomic.AtomicInteger mUndoPending =
+        new java.util.concurrent.atomic.AtomicInteger();
+
+    private void finishUndo(@NonNull WallpaperMotion before) {
         if (mReleased) return;
-        SharedPreferences prefs = prefs();
-        if (prefs == null) return;
-        ShaderStore.apply(mContext.getApplicationContext(), prefs, before);
-        ShaderStore.writeVideoRate(prefs, beforeRate);
         mPhotoStale = true;
         boolean moves = before.moves();
         if (mEditor != null) mEditor.setBackToPhotoVisible(moves);

@@ -28403,7 +28403,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void onShown() { picker.onShown(); liveHost.onShown(); }
                     @Override public void onHidden() { picker.onHidden(); }
                     @Override public void release() {
-                        if (mLiveWallpaperPage == picker) mLiveWallpaperPage = null;
+                        if (mLiveWallpaperPage == picker) {
+                            mLiveWallpaperPage = null;
+                            // The visit is over: the next one asks its own page.
+                            mFramedForLauncherAlone = false;
+                        }
                         if (mLiveWallpaperHost == liveHost) mLiveWallpaperHost = null;
                         liveHost.release();
                         picker.release();
