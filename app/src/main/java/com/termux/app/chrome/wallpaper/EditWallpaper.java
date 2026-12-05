@@ -20,6 +20,8 @@ import com.termux.shared.logger.Logger;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -64,6 +66,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * or Back to Photo ({@link Motion}), and only that one reaches the phone.</li>
  * <li>The copy Done set stays on disk until the watcher has heard of it, whatever other
  * previews run meanwhile.</li>
+ * <li>Another provider's part of Done ({@link DoneWrite}, Depth effects' layers) is taken on Done
+ * and runs in the same commit job, right after the photo is set or kept; the watcher hears the
+ * outcome afterwards only to end its preview.</li>
  * </ul></p>
  */
 public final class EditWallpaper implements ThingProvider {
@@ -75,26 +80,39 @@ public final class EditWallpaper implements ThingProvider {
         @MainThread void wallpaperChanged();
     }
 
-    /** Hears which photo the live screen shows and which one Done set. Main thread. */
+    /** Hears which photo the live screen shows and how a visit ended. Main thread. */
     public interface PhotoWatcher {
         /** The live screen now shows {@code tried} (a tried copy), or the committed picture when null. */
         void shown(@Nullable File tried);
 
         /**
-         * How the visit ended, on every Done and Back, after the set landed. A {@link Outcome#photo}
-         * is the tried copy, deleted after this call returns; the photo's kept original is
-         * {@link PhotoOriginals#current}.
+         * How a visit ended, on every Done and Back, after its commit job (and the Done writes in
+         * it) ran. A {@link Outcome#photo} is the tried copy, deleted after this call returns; the
+         * photo's kept original is {@link PhotoOriginals#current}. Only for ending a preview: the
+         * writes have already run. An instance released before it came passes it to the newest one's
+         * watcher.
          */
         void committed(@NonNull Outcome outcome);
     }
 
-    /** Bumped on each photo Done sets on Home: a kept original's identity changes with it. */
-    private static final java.util.concurrent.atomic.AtomicInteger sCommitGeneration =
-        new java.util.concurrent.atomic.AtomicInteger();
+    /**
+     * A part of Done another provider owns (Depth effects' layers): it runs in Done's own commit
+     * job on the wallpaper's worker, right after the photo was set or kept, so nothing about it
+     * waits for the main thread, the visit or the activity. Holds plain data, never a view or an
+     * activity.
+     */
+    public interface DoneWrite {
+        /**
+         * Writes, when {@code outcome} is the one it is for; true when it changed Home. Worker; a
+         * failure is logged and leaves Home's photo as set.
+         */
+        @WorkerThread boolean runIf(@NonNull Outcome outcome);
+    }
 
-    /** How many photos Done has set on Home in this process; a make's source identity includes it. */
-    public static int commitGeneration() {
-        return sCommitGeneration.get();
+    /** A provider with a part in Done. */
+    public interface DoneParticipant {
+        /** Done was pressed: its write, or null when there is nothing to write. Main thread, before the commit job is posted. */
+        @MainThread @Nullable DoneWrite doneWrite();
     }
 
     /** What a Done or Back left on Home. */
@@ -115,18 +133,52 @@ public final class EditWallpaper implements ThingProvider {
         @NonNull public final Kind kind;
         /** The photo set; non-null only for {@link Kind#SET}. */
         @Nullable public final File photo;
+        /** The Done writes this Done carried, and those of them that changed Home. */
+        @NonNull private final List<DoneWrite> mCarried;
+        @NonNull private final List<DoneWrite> mWrote;
 
-        private Outcome(@NonNull Kind kind, @Nullable File photo) {
+        private Outcome(@NonNull Kind kind, @Nullable File photo, @NonNull List<DoneWrite> carried,
+                        @NonNull List<DoneWrite> wrote) {
             this.kind = kind;
             this.photo = photo;
+            mCarried = carried;
+            mWrote = wrote;
         }
 
         public static Outcome set(@NonNull File photo) {
-            return new Outcome(Kind.SET, photo);
+            return new Outcome(Kind.SET, photo, Collections.<DoneWrite>emptyList(),
+                Collections.<DoneWrite>emptyList());
         }
 
         public static Outcome of(@NonNull Kind kind) {
-            return new Outcome(kind, null);
+            return new Outcome(kind, null, Collections.<DoneWrite>emptyList(),
+                Collections.<DoneWrite>emptyList());
+        }
+
+        /** This outcome once {@code carried} ran against it, {@code wrote} being those that changed Home. */
+        @NonNull
+        Outcome after(@NonNull List<DoneWrite> carried, @NonNull List<DoneWrite> wrote) {
+            return new Outcome(kind, photo, carried, wrote);
+        }
+
+        /** Whether {@code write} was handed to this Done (it has run, or was not for this outcome). */
+        public boolean carried(@Nullable DoneWrite write) {
+            return write != null && containsSame(mCarried, write);
+        }
+
+        /** Whether {@code write} ran in this Done and changed Home. */
+        public boolean wrote(@Nullable DoneWrite write) {
+            return write != null && containsSame(mWrote, write);
+        }
+
+        /** Whether any write of this Done changed Home. */
+        public boolean wroteAny() {
+            return !mWrote.isEmpty();
+        }
+
+        private static boolean containsSame(@NonNull List<DoneWrite> list, @NonNull DoneWrite write) {
+            for (int i = 0; i < list.size(); i++) if (list.get(i) == write) return true;
+            return false;
         }
     }
 
@@ -141,6 +193,11 @@ public final class EditWallpaper implements ThingProvider {
         /** The current managed photo's kept original (Depth effects' source); null when none. Worker. */
         @Nullable @WorkerThread default File keptOriginal() {
             return null;
+        }
+
+        /** {@link PhotoOriginals#identity} of the kept original; empty when none. Worker. */
+        @NonNull @WorkerThread default String keptIdentity() {
+            return "";
         }
 
         /** Where the tried photos' own copies live. */
@@ -238,6 +295,8 @@ public final class EditWallpaper implements ThingProvider {
     private boolean mReportingPreview;
     @Nullable private Runnable mChanged;
     @Nullable private PhotoWatcher mWatcher;
+    /** Who hands Done a write of their own (main thread). */
+    @NonNull private final List<DoneParticipant> mParticipants = new ArrayList<>();
 
     private final PendingWallpaper.Listener mListener = new PendingWallpaper.Listener() {
         @Override public void onStep(@NonNull PendingWallpaper.Step step) {
@@ -361,15 +420,50 @@ public final class EditWallpaper implements ThingProvider {
         mMotion = motion;
     }
 
-    /**
-     * Hears what the live screen shows and what Done set (Depth effects); null stops it. A watcher
-     * let go hears {@link Outcome.Kind#FAILED} so it keeps nothing waiting for a Done.
-     */
+    /** Hears what the live screen shows and how a visit ended (Depth effects); null stops it. */
     @MainThread
     public void setPhotoWatcher(@Nullable PhotoWatcher watcher) {
-        PhotoWatcher old = mWatcher;
         mWatcher = watcher;
-        if (old != null && old != watcher) old.committed(Outcome.of(Outcome.Kind.FAILED));
+    }
+
+    /** {@code participant} hands each Done a write of its own ({@link DoneParticipant}). */
+    @MainThread
+    public void addDoneParticipant(@NonNull DoneParticipant participant) {
+        if (!mParticipants.contains(participant)) mParticipants.add(participant);
+    }
+
+    /** Done's writes, asked of every participant now; a participant that fails hands none. */
+    @MainThread
+    @NonNull
+    private List<DoneWrite> collectWrites() {
+        if (mParticipants.isEmpty()) return Collections.emptyList();
+        List<DoneWrite> writes = new ArrayList<>(mParticipants.size());
+        for (DoneParticipant participant : mParticipants) {
+            try {
+                DoneWrite write = participant.doneWrite();
+                if (write != null) writes.add(write);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Collecting a Done write failed", e);
+            }
+        }
+        return writes;
+    }
+
+    /** Runs Done's writes against {@code outcome}, in the commit job; the outcome they leave. */
+    @WorkerThread
+    @NonNull
+    private static Outcome runWrites(@NonNull List<DoneWrite> writes, @NonNull Outcome outcome) {
+        if (writes.isEmpty()) return outcome;
+        List<DoneWrite> wrote = new ArrayList<>(writes.size());
+        for (DoneWrite write : writes) {
+            try {
+                if (write.runIf(outcome)) wrote.add(write);
+            } catch (RuntimeException e) {
+                // Home keeps the photo as set; the write's own changes may be partial.
+                Logger.logStackTraceWithMessage(LOG_TAG, "A Done write failed", e);
+            }
+        }
+        return outcome.after(writes, wrote);
     }
 
     /**
@@ -380,9 +474,10 @@ public final class EditWallpaper implements ThingProvider {
     @MainThread
     public void release() {
         endVisit();
-        setPhotoWatcher(null);
-        mChanged = null;
+        // A Done already posted keeps its writes: they run in its commit job whatever happens here.
         mWatcher = null;
+        mParticipants.clear();
+        mChanged = null;
         if (sNewest == this) sNewest = null;
         mMotion = null;
         final Object instance = mInstance;
@@ -431,6 +526,9 @@ public final class EditWallpaper implements ThingProvider {
         final boolean motionWon = motionWins;
         final int closing = mVisit;
         final VisitToken token = mVisitToken;
+        // Done's other writes are taken now and ride the commit job below: they never wait for the
+        // main thread, this visit or this activity.
+        final List<DoneWrite> writes = done ? collectWrites() : Collections.<DoneWrite>emptyList();
         endVisit();
         if (commit) mCommitVisit = closing;
         mEnv.onWorker(() -> {
@@ -444,7 +542,6 @@ public final class EditWallpaper implements ThingProvider {
             if (commit && ours) {
                 PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
                 set = outcome.photo;
-                if (set != null) sCommitGeneration.incrementAndGet();
                 failed = outcome.error != null;
                 if (outcome.error != null) {
                     // The phone keeps its wallpaper; the screen goes back to it (below).
@@ -457,12 +554,12 @@ public final class EditWallpaper implements ThingProvider {
             File now = mEngine.candidate();
             if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
             final File committed = set;
-            final Outcome result = committed != null ? Outcome.set(committed)
-                : Outcome.of(motionWon ? Outcome.Kind.MOTION
-                    : commit && !ours ? Outcome.Kind.NOT_OURS
-                    : failed ? Outcome.Kind.FAILED : Outcome.Kind.KEPT);
             // The set photo's copy stays until the watcher has heard of it.
             if (committed != null) sPinned.add(committed.getAbsolutePath());
+            final Outcome result = runWrites(writes, committed != null ? Outcome.set(committed)
+                : Outcome.of(motionWon ? Outcome.Kind.MOTION
+                    : commit && !ours ? Outcome.Kind.NOT_OURS
+                    : failed ? Outcome.Kind.FAILED : Outcome.Kind.KEPT));
             pruneCopies();
             final boolean changed = wasPending || committed != null;
             mEnv.onMain(() -> {
@@ -474,7 +571,13 @@ public final class EditWallpaper implements ThingProvider {
                 } else if (committed == null && wasPending) {
                     watchShown(now);
                 }
+                // Only to end a preview: the writes have run. An instance released meanwhile
+                // passes it to the newest one, whose screen then shows what landed.
                 PhotoWatcher watcher = mWatcher;
+                if (watcher == null) {
+                    EditWallpaper newest = sNewest;
+                    if (newest != null && newest != this) watcher = newest.mWatcher;
+                }
                 if (watcher != null) watcher.committed(result);
                 if (committed != null) {
                     mEnv.onWorker(() -> {
@@ -686,6 +789,13 @@ public final class EditWallpaper implements ThingProvider {
     @Nullable
     public File keptOriginal() {
         return mEnv.keptOriginal();
+    }
+
+    /** The committed picture's kept original's identity ({@link PhotoOriginals#identity}); empty when none. Blocking. */
+    @WorkerThread
+    @NonNull
+    public String keptIdentity() {
+        return mEnv.keptIdentity();
     }
 
     /** Runs {@code work} on the wallpaper's worker, after anything already queued (Done's commit). */
@@ -966,6 +1076,10 @@ public final class EditWallpaper implements ThingProvider {
 
         @Nullable @Override public File keptOriginal() {
             return PhotoOriginals.of(mApp).current();
+        }
+
+        @NonNull @Override public String keptIdentity() {
+            return PhotoOriginals.of(mApp).identity();
         }
 
         @NonNull @Override public File candidateDir() {
