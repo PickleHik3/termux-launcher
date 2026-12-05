@@ -59,6 +59,8 @@ public final class TerlSettingsTree {
     public enum Group {
         HOME("home", R.string.terl_settings_group_home, R.string.terl_settings_group_home_summary,
             R.drawable.ic_symbol_home, Need.NOTHING),
+        GESTURES("gestures", R.string.terl_settings_group_gestures,
+            R.string.terl_settings_group_gestures_summary, R.drawable.ic_ms_swipe, Need.NOTHING),
         WORKSPACE("workspace", R.string.terl_settings_group_workspace,
             R.string.terl_settings_group_workspace_summary, R.drawable.ic_symbol_stacks, Need.NOTHING),
         AI("ai", R.string.terl_settings_group_ai, R.string.terl_settings_group_ai_summary,
@@ -264,6 +266,17 @@ public final class TerlSettingsTree {
         link(PAGES + "NotificationHistoryFragment", R.string.terl_settings_history_summary);
         heading(R.string.terl_settings_heading_wallpaper);
         row(SettingDeclarations.WALLPAPER_PARALLAX.id);
+
+        // Gestures: how a swipe on the Dock moves, and what a swipe or tap on Home and the terminal
+        // does. The Home and terminal ones are v1's page of them (their choices are filled in code,
+        // with an app picker), opened as it is. v1's Quick reply switch is not here: under Terl the
+        // Dock's apps row always has its swipe-up, and the A-Z lock gesture is the old bar's.
+        group(Group.GESTURES);
+        heading(R.string.terl_settings_heading_gestures_dock);
+        row(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id);
+        heading(R.string.terl_settings_heading_gestures_home);
+        link(PAGES + "HomeGesturesPreferencesFragment", R.string.terl_settings_home_gestures_title,
+            R.string.terl_settings_home_gestures_summary);
 
         // Workspace: windows and what they do, terminals, Linux apps and the display.
         group(Group.WORKSPACE);

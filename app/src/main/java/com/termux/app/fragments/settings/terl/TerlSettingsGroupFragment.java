@@ -48,6 +48,7 @@ public abstract class TerlSettingsGroupFragment extends PreferenceFragmentCompat
     public static String className(@NonNull TerlSettingsTree.Group group) {
         switch (group) {
             case HOME: return Home.class.getName();
+            case GESTURES: return Gestures.class.getName();
             case WORKSPACE: return Workspace.class.getName();
             case AI: return Ai.class.getName();
             case KEYBOARD: return KeyboardInput.class.getName();
@@ -216,6 +217,10 @@ public abstract class TerlSettingsGroupFragment extends PreferenceFragmentCompat
 
     @Keep public static final class Home extends TerlSettingsGroupFragment {
         @NonNull @Override protected TerlSettingsTree.Group group() { return TerlSettingsTree.Group.HOME; }
+    }
+
+    @Keep public static final class Gestures extends TerlSettingsGroupFragment {
+        @NonNull @Override protected TerlSettingsTree.Group group() { return TerlSettingsTree.Group.GESTURES; }
     }
 
     @Keep public static final class Workspace extends TerlSettingsGroupFragment {

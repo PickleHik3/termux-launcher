@@ -66,10 +66,22 @@ public class TerlSettingsTreeTest {
     }
 
     @Test
-    public void fiveGroupsInRound3sOrder() {
-        assertEquals(Arrays.asList(TerlSettingsTree.Group.HOME, TerlSettingsTree.Group.WORKSPACE,
+    public void sixGroupsInRootOrder() {
+        assertEquals(Arrays.asList(TerlSettingsTree.Group.HOME, TerlSettingsTree.Group.GESTURES,
+            TerlSettingsTree.Group.WORKSPACE,
             TerlSettingsTree.Group.AI, TerlSettingsTree.Group.KEYBOARD,
             TerlSettingsTree.Group.SYSTEM), TerlSettingsTree.groups());
+    }
+
+    /** Gestures: the Dock swipe switch heads it, then the Home and terminal swipes' page. */
+    @Test
+    public void gesturesHoldTheDockSwitchThenTheHomeAndTerminalSwipes() {
+        assertEquals(TerlSettingsTree.Group.GESTURES, groupOf(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
+        List<String> keys = keys(TerlSettingsTree.Group.GESTURES);
+        assertEquals("terl_heading_" + com.termux.R.string.terl_settings_heading_gestures_dock, keys.get(0));
+        assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, keys.get(1));
+        assertEquals(TerlSettingsTree.Group.GESTURES, groupLinking(PAGES + "HomeGesturesPreferencesFragment"));
+        assertEquals("false", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
     }
 
     /** The group a setting row stands in. */

@@ -42041,6 +42041,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES.equals(key)
                 || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
@@ -42361,10 +42362,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
-    /** Hands the bar its deck's apps per page and reflection (#501). */
+    /** Hands the bar its deck's apps per page and reflection (#501), and whether a swipe on it moves. */
     private void applyBarDeck() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTerlBarAppsPerPage());
+        mControlBar.setSwipeNavigates(mPreferences.isTerlDockSwipeNavigates());
         mControlBar.setReflection(com.termux.app.dock.PeekGlassPreferences.reflection(
             mPreferences.getSharedPreferences()));
     }

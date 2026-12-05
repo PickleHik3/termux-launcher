@@ -1634,6 +1634,13 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERL_BAR_SHOW_READING = true;
 
         /**
+         * Swiping on the Dock itself, not only on the joystick, moves between places. Off by
+         * default: the Dock then behaves as it always has.
+         */
+        public static final String KEY_TERL_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
+        public static final boolean DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES = false;
+
+        /**
          * How many apps a page of the dock's app row holds (#501): 0, the default and today's
          * look, is as many as fit; a number is held to what fits the dock on this screen.
          */

@@ -731,6 +731,13 @@ dragged up carries its window to a place. It replaced the Workspace list. Spec:
 (`SwitcherMap` lays the map out).
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
+**Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, off by default, under Settings › Gestures):
+With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or window
+that way, as a flick on the **Switcher**'s four-arrow button does; the joystick keeps working. A key
+with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
+from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
+its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
+
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the
 phone rests on exactly one. A new window from the keys splits the focused one along its longer side

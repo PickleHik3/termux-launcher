@@ -459,6 +459,13 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
+    /** Swipe on the Dock to move is on. */
+    private boolean mSwipeNavigates;
+    /** Where the press went down, for {@link DockSwipePolicy}; and whether its key has a swipe-up. */
+    @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
+    private boolean mDownKeyUp;
+    /** The press ran its hold (a repeat, a lock, a menu): a move after it never navigates. */
+    private boolean mDownHeld;
     /** Whether a slide up from a dotted pinned icon opens the quick reply. */
     private boolean mReplyEnabled;
     /** A slide up past the slop that may still open the quick reply once it travels far enough. */
@@ -1754,6 +1761,8 @@ public final class ControlBarView extends View {
         if (index < 0 || index >= mButtonItems.size()) return;
         com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
         if (item.isBlock()) return;
+        mDownStart = DockSwipePolicy.Start.KEY;
+        mDownKeyUp = item.button().up() != null;
         DockButtonPress press = new DockButtonPress(item.button(),
             !DockButtonLook.dimmed(item.button(), mKeyTarget));
         // A dimmed button (nothing to act on) does nothing at all: no plate, no haptic.
@@ -1832,6 +1841,7 @@ public final class ControlBarView extends View {
     private void onButtonHold() {
         DockButtonPress press = mButtonPress;
         if (press == null) return;
+        mDownHeld = true;
         DockButtonPress.Fire fire = press.hold();
         fireButton(press, fire);
         if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
@@ -2271,6 +2281,11 @@ public final class ControlBarView extends View {
 
     public void setAzEnabled(boolean enabled) {
         mAzEnabled = enabled;
+    }
+
+    /** "Swipe on the Dock to move": a swipe on the Dock steps between places ({@link DockSwipePolicy}). */
+    public void setSwipeNavigates(boolean on) {
+        mSwipeNavigates = on;
     }
 
     /** Home's pinned apps, in order; the view keeps these icon instances. */
@@ -4043,8 +4058,12 @@ public final class ControlBarView extends View {
         mLastRawX = event.getRawX();
         mLastRawY = event.getRawY();
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mTouchSpent = false;
-        else if (mTouchSpent) return true;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mTouchSpent = false;
+            mDownHeld = false;
+            mDownStart = DockSwipePolicy.Start.OPEN;
+            mDownKeyUp = false;
+        } else if (mTouchSpent) return true;
         // An empty Dock takes no touch.
         if (placement() == DockPlacement.Case.EMPTY) return false;
         float x = event.getX();
@@ -4098,6 +4117,8 @@ public final class ControlBarView extends View {
                 case MotionEvent.ACTION_MOVE:
                     if (mTurning) {
                         trackTurn(x);
+                    } else if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) {
+                        // The swipe stepped between places; the rest of the stream is spent.
                     } else if (mDownOnTurning && Math.abs(x - mDownX) > mTouchSlop
                             && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
                         // Sideways past the slop on a turning row: the press ends, the rows turn.
@@ -4226,6 +4247,7 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_BAR;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 }
+                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch), mDownOnDeck);
                 // The bar keeps every touch that lands on it, so nothing under it moves.
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -4273,6 +4295,7 @@ public final class ControlBarView extends View {
                 }
                 // The first movement past the slop says which it is: up from Search raises the A–Z
                 // rail, sideways is the marks' slide, so a finger is never both.
+                if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) return true;
                 BarGesture.Kind kind = mGesture.move(x, y);
                 // A slide up that started on Search raises the A–Z rail, and only it: when the rail
                 // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
@@ -4451,6 +4474,43 @@ public final class ControlBarView extends View {
         }
     }
 
+    /** Where a press that landed as {@code touch} started, for {@link DockSwipePolicy}. */
+    @NonNull
+    private DockSwipePolicy.Start swipeStartOf(int touch) {
+        switch (touch) {
+            case TOUCH_PINNED:
+            case TOUCH_RUN_MORE:
+                return DockSwipePolicy.Start.APPS_ROW;
+            case TOUCH_TOOL:
+                return mDownOnNav ? DockSwipePolicy.Start.OWN_TOUCH
+                    : mDownOnSearch ? DockSwipePolicy.Start.SEARCH : DockSwipePolicy.Start.OPEN;
+            case TOUCH_BAR:
+            case TOUCH_READING:
+            case TOUCH_BADGE:
+                return DockSwipePolicy.Start.OPEN;
+            default:
+                return DockSwipePolicy.Start.OWN_TOUCH;
+        }
+    }
+
+    /**
+     * Whether the finger, moving to ({@code x}, {@code y}), has swiped far enough for {@link
+     * DockSwipePolicy} to step between places: it does that once, as the four-arrow button's flick
+     * does, and the rest of the finger's stream is spent. False leaves the move to today's code.
+     */
+    private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
+        if (!mSwipeNavigates || mDownHeld || mJoyUp) return false;
+        JoystickSteps.Dir way = DockSwipePolicy.wayOf(x - mDownX, y - mDownY, dp(DockSwipePolicy.FIRE_DP));
+        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, mDownOnTurning, way)
+                != DockSwipePolicy.Answer.NAVIGATE) {
+            return false;
+        }
+        cancelGestures();
+        mTouchSpent = true;
+        mListener.onThumbFlick(way, rawX, rawY);
+        return true;
+    }
+
     /** The last touch's raw position, for a carry that flies back when the placement ends it. */
     private float mLastRawX;
     private float mLastRawY;
@@ -4543,6 +4603,7 @@ public final class ControlBarView extends View {
      * hold it, and the tap that would follow is spent.
      */
     private void fireHold() {
+        mDownHeld = true;
         if (mTouch == TOUCH_MARKS) {
             int index = mTouchIndex;
             if (!pipShown(index) || mSlide.sliding()) return;

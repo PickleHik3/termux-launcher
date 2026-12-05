@@ -90,10 +90,15 @@ final class TerlSettingsIndex {
         for (SettingsSearchIndex.Entry row : SettingsSearchIndex.get(context).entries()) {
             // A page a group links or hosts is found as that link or group already.
             if (row.key == null && TerlSettingsTree.groupLinking(row.screenClass) != null) continue;
+            // Home's gesture rows stand on Gestures' own page under Terl.
+            String screenClass = com.termux.app.fragments.settings.termux.HomeGesturesPreferencesFragment
+                .holds(row.screenClass, row.key)
+                ? com.termux.app.fragments.settings.termux.HomeGesturesPreferencesFragment.class.getName()
+                : row.screenClass;
             // An editor opens from the row on its page (one app's page needs the app).
-            SettingsTree.Screen screen = SettingsTree.find(row.screenClass);
+            SettingsTree.Screen screen = SettingsTree.find(screenClass);
             if (row.key == null && screen != null && screen.editor) continue;
-            TerlSettingsTree.Route route = TerlSettingsTree.routeTo(row.screenClass);
+            TerlSettingsTree.Route route = TerlSettingsTree.routeTo(screenClass);
             if (route == null || !TerlSettings.shows(context, route.group)) continue;
             StringBuilder trail = new StringBuilder(context.getString(route.group.titleRes));
             // A page's trail ends at the page above it; a row's at its own page.
@@ -104,7 +109,7 @@ final class TerlSettingsIndex {
             }
             entries.add(new TerlSettingsSearch.Entry(TerlSettingsSearch.Kind.PAGE_ROW, row.title,
                 row.breadcrumb, note(context, trail.toString(), route.group, homeOff), route.group,
-                null, row.screenClass, row.key));
+                null, screenClass, row.key));
         }
         // Edit mode's door and controls, each opening edit mode on its card (#454). Home's card
         // hides under Use Terl as Terminal, and its hits say so.

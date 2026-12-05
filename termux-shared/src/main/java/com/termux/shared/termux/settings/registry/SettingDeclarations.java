@@ -691,6 +691,15 @@ public final class SettingDeclarations {
         "Shows what is playing in the dock's status, in the weather's place.",
         "hide the music in the dock");
 
+    /** Swiping on the Dock moves between places, as the joystick does; off by default. */
+    @NonNull
+    public static final SettingDeclaration DOCK_SWIPE_NAVIGATES = SettingDeclaration.bool(
+        "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES,
+        SettingRefresh.LISTENER).described("Swipe on the Dock to move",
+            "Swipe anywhere on the Dock, apart from your apps, to move between Home, Workspaces and windows.")
+        .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
+
     @NonNull
     private static SettingDeclaration barReading(@NonNull String id, @NonNull String key, @NonNull String title,
                                                  @NonNull String description, @NonNull String said) {
@@ -870,7 +879,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION, DOCK_SWIPE_NAVIGATES,
             HOME_AZ_EDGE, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
