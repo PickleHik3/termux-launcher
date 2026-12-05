@@ -1,6 +1,7 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
@@ -21,6 +22,8 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.app.page.Page;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -59,6 +62,19 @@ public class LinuxWindowsControllerFixedPaneTest {
     private final Map<Long, Boolean> visible = new HashMap<>();
     /** The windows that were sent a touch. */
     private final List<Long> touched = new ArrayList<>();
+    /** Every window the host was told to focus, in order. */
+    private final List<Long> focused = new ArrayList<>();
+    /** The windows that were sent a key. */
+    private final List<Long> keyed = new ArrayList<>();
+    /** The views the phone keyboard was shown for. */
+    private final List<View> phoneShown = new ArrayList<>();
+    private final com.termux.app.page.PageHost pageHost = new com.termux.app.page.PageHost() {
+        @Override public void fieldFocusChanged(Page pg, boolean focused) {}
+
+        @Override public void showPhoneKeyboard(View view) {
+            phoneShown.add(view);
+        }
+    };
 
     private static Object zero(Class<?> type) {
         return type.isPrimitive() && type != void.class ? Array.get(Array.newInstance(type, 1), 0) : null;
@@ -74,6 +90,8 @@ public class LinuxWindowsControllerFixedPaneTest {
                 if (method.getName().equals("configure")) configures.add(args.clone());
                 if (method.getName().equals("setVisible")) visible.put((Long) args[0], (Boolean) args[1]);
                 if (method.getName().equals("touch")) touched.add((Long) args[0]);
+                if (method.getName().equals("key")) keyed.add((Long) args[0]);
+                if (method.getName().equals("setFocus")) focused.add((Long) args[0]);
                 if (method.getName().equals("asBinder")) return binder;
                 return zero(method.getReturnType());
             });
@@ -84,6 +102,7 @@ public class LinuxWindowsControllerFixedPaneTest {
             LinuxWindowsController.Host.class.getClassLoader(),
             new Class<?>[] {LinuxWindowsController.Host.class}, (proxy, method, args) -> {
                 if (method.getName().equals("iconLookup")) return LinuxWindowIcons.Lookup.NONE;
+                if (method.getName().equals("pageHost")) return pageHost;
                 return zero(method.getReturnType());
             });
         controller = new LinuxWindowsController(app, host);
@@ -238,6 +257,298 @@ public class LinuxWindowsControllerFixedPaneTest {
     }
 
     /**
+     * gtk3-demo's message box is a dialog of a demo window that is itself a dialog of the main
+     * window. It shows in the main window's tile, above the first dialog; seen on a phone, it
+     * waited for a place its parent never gets and stayed invisible while holding the input.
+     */
+    @Test
+    public void aDialogOfADialogShowsInTheSameTile() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Dialogs", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Dialogs", "gtk3-demo", 300, 200);
+        idle();
+        View first = top(slot);
+        callback.onWindowCreated(8L, "Information", "gtk3-demo", 1234, DIALOG_FLAGS, 7L);
+        callback.onWindowChanged(8L, "Information", "gtk3-demo", 200, 100);
+        idle();
+        View second = top(slot);
+        assertNotSame(first, second);
+        assertNotNull(second.getParent());
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) second.getLayoutParams();
+        assertEquals(200, lp.width);
+        assertEquals(100, lp.height);
+        // The first dialog closes: the second keeps its place over the main window.
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertSame(second, top(slot));
+    }
+
+    private static void tap(View v) {
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0);
+        v.dispatchTouchEvent(down);
+        down.recycle();
+    }
+
+    private long lastFocus() {
+        return focused.isEmpty() ? 0L : focused.get(focused.size() - 1);
+    }
+
+    /** A dialog that opens over the window the user is in takes the keys; closing it gives them back. */
+    @Test
+    public void aDialogOverTheFocusedParentTakesFocusAndGivesItBack() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        assertEquals(6L, lastFocus());
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        assertEquals(7L, lastFocus());
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(6L, lastFocus());
+    }
+
+    /** Opens dialog 7 over 6 at 300x200. */
+    private void openDialog() throws Exception {
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+    }
+
+    /** The keys of a focused dialog in a pane go to the dialog, not the parent or nowhere. */
+    @Test
+    public void focusedDialogReceivesKeys() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        assertEquals(7L, lastFocus());
+        android.view.KeyEvent down = new android.view.KeyEvent(
+            android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_A);
+        assertTrue(controller.hardwareKey(down));
+        assertEquals(java.util.Collections.singletonList(7L), keyed);
+    }
+
+    /** Moving to a terminal takes the keys off the dialog, and its closing does not give them back. */
+    @Test
+    public void switchingToTerminalClearsDialogFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        assertTrue(controller.setPaneFocus(0L));
+        assertEquals(0L, lastFocus());
+        int calls = focused.size();
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(calls, focused.size());
+        assertEquals(0L, lastFocus());
+    }
+
+    /** The split activating a pane whose window has a dialog leaves the keys with the dialog. */
+    @Test
+    public void tappingInactivePaneWithDialogKeepsDialogFocused() throws Exception {
+        controller.setPaneHost(new LinuxPaneHost() {
+            @Override public void paneTouched(long id) {
+                controller.setPaneFocus(id);
+            }
+        });
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        callback.onWindowCreated(9L, "Other", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        LinuxWindowPageView other = controller.takeIntoPane(9L, false);
+        assertNotNull(other);
+        layOut(other);
+        tap(other.slot().getChildAt(0));
+        assertEquals(9L, lastFocus());
+        tap(slot.getChildAt(0));
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog opened while its row window is off screen takes the keys when the window comes forward. */
+    @Test
+    public void returningToRowFocusesItsDialog() throws Exception {
+        controller.frontChanged(true);
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        openDialog();
+        assertEquals(0L, lastFocus());
+        controller.setNearFront(true);
+        controller.bind(6L);
+        idle();
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog of a full-screen window cannot be seen, so it takes no keys from the window that is. */
+    @Test
+    public void fullscreenParentDoesNotFocusAnUnattachedDialog() throws Exception {
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        controller.bind(6L);
+        controller.setNearFront(true);
+        controller.setInFront(true);
+        controller.fullScreenWindow(6L);
+        idle();
+        openDialog();
+        assertTrue("the window in view keeps the keys", !focused.contains(7L));
+        // Coming to the front again does not send the keys to a dialog nobody can see.
+        controller.frontChanged(true);
+        assertTrue("an unattached dialog is no focus target", !focused.contains(7L));
+        assertEquals(6L, lastFocus());
+        // Leaving full screen shows the dialog, and it takes the keys the window held.
+        assertTrue(controller.leaveFullscreen());
+        idle();
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A dialog already holding the keys is covered when its parent goes full screen, and gets them back on leaving. */
+    @Test
+    public void fullscreenParentWithFocusedDialog() throws Exception {
+        callback.onWindowCreated(6L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        controller.bind(6L);
+        controller.setNearFront(true);
+        controller.setInFront(true);
+        idle();
+        openDialog();
+        assertEquals(7L, lastFocus());
+        controller.fullScreenWindow(6L);
+        idle();
+        assertEquals("keys go to the window in view", 6L, lastFocus());
+        assertTrue(controller.leaveFullscreen());
+        idle();
+        assertEquals("the dialog is shown again and takes the keys", 7L, lastFocus());
+    }
+
+    /** A dialog opening in a split the Terminal page does not show, or in a hidden Float, takes no keys. */
+    @Test
+    public void dialogOpeningInHiddenPaneDoesNotTakeFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        assertEquals(6L, lastFocus());
+        controller.setTerminalShown(false);
+        openDialog();
+        assertTrue("a hidden split's dialog takes no keys", !focused.contains(7L));
+        callback.onWindowDestroyed(7L);
+        callback.onWindowDestroyed(6L);
+        idle();
+        FrameLayout floatSlot = tileOf(8L, 0);
+        tap(floatSlot.getChildAt(0));
+        assertEquals(8L, lastFocus());
+        callback.onWindowCreated(9L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 8L);
+        callback.onWindowChanged(9L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        assertTrue("a hidden Float's dialog takes no keys", !focused.contains(9L));
+    }
+
+    /** A text field in a pane's dialog shows the phone keyboard on the pane, not the Linux page. */
+    @Test
+    public void paneDialogUsesPaneForPhoneIme() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+            .setup().get();
+        activity.setContentView(frame);
+        layOut(frame);
+        tap(slot.getChildAt(0));
+        openDialog();
+        callback.onTextInput(7L, true, 0, 0);
+        idle();
+        assertEquals(java.util.Collections.singletonList(frame), phoneShown);
+    }
+
+    /** Tapping the dialog itself tells the split its parent's pane became active. */
+    @Test
+    public void tappingDialogActivatesItsOwningPane() throws Exception {
+        List<Long> touchedPanes = new ArrayList<>();
+        controller.setPaneHost(new LinuxPaneHost() {
+            @Override public void paneTouched(long id) {
+                touchedPanes.add(id);
+            }
+        });
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        openDialog();
+        touchedPanes.clear();
+        tap(top(slot));
+        assertEquals(java.util.Collections.singletonList(6L), touchedPanes);
+        assertEquals(7L, lastFocus());
+    }
+
+    /** A pane that is released or minimised takes the keys off its dialog, and the dialog's closing keeps them off. */
+    @Test
+    public void removingPaneClearsDialogFocus() throws Exception {
+        for (boolean release : new boolean[] {true, false}) {
+            focused.clear();
+            FrameLayout slot = splitTileOf(6L);
+            tap(slot.getChildAt(0));
+            openDialog();
+            assertEquals(7L, lastFocus());
+            if (release) controller.releasePane(6L, false);
+            else controller.minimisePaneWindow(6L);
+            idle();
+            assertEquals(0L, lastFocus());
+            int calls = focused.size();
+            callback.onWindowDestroyed(7L);
+            callback.onWindowDestroyed(6L);
+            idle();
+            assertEquals(calls, focused.size());
+        }
+    }
+
+    /** A dialog over a window the user is not in leaves the keys where they are. */
+    @Test
+    public void aDialogOverAnUnfocusedParentDoesNotTakeFocus() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(9L, "Other", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        LinuxWindowPageView other = controller.takeIntoPane(9L, false);
+        assertNotNull(other);
+        layOut(other);
+        tap(other.slot().getChildAt(0));
+        assertEquals(9L, lastFocus());
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        assertEquals(9L, lastFocus());
+        // Closing it does not move the keys either.
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(9L, lastFocus());
+    }
+
+    /** A dialog of a dialog hands the keys to the first dialog when it closes, then to the window. */
+    @Test
+    public void closingADialogOfADialogFocusesTheFirstDialog() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        callback.onWindowCreated(7L, "Dialogs", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Dialogs", "gtk3-demo", 300, 200);
+        idle();
+        callback.onWindowCreated(8L, "Information", "gtk3-demo", 1234, DIALOG_FLAGS, 7L);
+        callback.onWindowChanged(8L, "Information", "gtk3-demo", 200, 100);
+        idle();
+        assertEquals(8L, lastFocus());
+        callback.onWindowDestroyed(8L);
+        idle();
+        assertEquals(7L, lastFocus());
+        callback.onWindowDestroyed(7L);
+        idle();
+        assertEquals(6L, lastFocus());
+    }
+
+    /** A touch on the window under a dialog leaves the keys with the dialog. */
+    @Test
+    public void aTouchBesideADialogKeepsFocusOnTheDialog() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        tap(slot.getChildAt(0));
+        callback.onWindowCreated(7L, "Message", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        callback.onWindowChanged(7L, "Message", "gtk3-demo", 300, 200);
+        idle();
+        tap(slot.getChildAt(0));
+        assertEquals(7L, lastFocus());
+    }
+
+    /**
      * The launcher takes a new window into a tile a moment after it is announced: its dialog, and
      * a size it said before the tile was laid out, wait for the tile and appear in it.
      */
@@ -296,6 +607,34 @@ public class LinuxWindowsControllerFixedPaneTest {
         assertEquals(600, c[1]);
         assertEquals(400, c[2]);
         assertEquals(tileScale, (Float) c[3], 0f);
+    }
+
+    /**
+     * The tile crosses to a higher scale stop with room to spare: the dialog is told the same
+     * logical size at the new scale (its pixels grow with it), never fewer pixels that the host
+     * would divide into a smaller logical size.
+     */
+    @Test
+    @Config(qualifiers = "xhdpi")
+    public void parentedDialogKeepsLogicalSizeWhenTileScaleIncreases() throws Exception {
+        FrameLayout slot = splitTileOf(6L);
+        callback.onWindowCreated(7L, "Entry Buffer", "gtk3-demo", 1234, DIALOG_FLAGS, 6L);
+        idle();
+        callback.onWindowChanged(7L, "Entry Buffer", "gtk3-demo", 600, 400);
+        idle();
+        float before = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        Object[] c = lastConfigure(7L);
+        assertNotNull(c);
+        assertEquals(before, (Float) c[3], 0f);
+        layOut(frame, 1600);
+        float after = LinuxDisplayScale.windowScale(null, density(), slot.getWidth());
+        assertTrue("the case needs the tile to cross to a higher stop", after > before);
+        c = lastConfigure(7L);
+        assertEquals(after, (Float) c[3], 0f);
+        double logicalBefore = 600 / before;
+        assertTrue("sent " + c[1] + "px at " + after + " must hold " + logicalBefore + " logical",
+            ((Integer) c[1]) / after >= logicalBefore - 1);
+        assertTrue(((Integer) c[1]) <= slot.getWidth());
     }
 
     /**

@@ -166,6 +166,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         String appId = "";
         int flags;
         long parentId;
+        /** The parent the app named, before a dialog of a dialog was moved up to the placed window. */
+        long openedOver;
         /** The app's process id, 0 when unknown ({@link LinuxForceClosePolicy}). */
         int clientPid;
         /** {@link LinuxWindowRow#windowClass}: 0 Main, 1 Dialog, 2 Fixed, 3 Transient. */
@@ -214,6 +216,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         int sentWidth;
         int sentHeight;
         float sentScale;
+        /** The scale in force when it last reported its drawn size: the one that size is in px of. */
+        float drawnScale;
         int mouseButton;
         final int[] slots = new int[MAX_POINTS];
         final float[] xs = new float[MAX_POINTS];
@@ -558,6 +562,9 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         public void onSurfacePresented(long id, int token) {
             main.post(() -> layer.onPresented(id, token));
         }
+
+        @Override
+        public void onIdleStopRefused() {}
 
         @Override
         public void onWindowOpaque(long id, boolean opaque) {
@@ -962,9 +969,31 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- host events --------------------------------------------------------------------------
 
+    /** How many dialogs deep {@link #placedParent} looks; a chain is never this long. */
+    private static final int MAX_DIALOG_DEPTH = 8;
+
+    /**
+     * The window whose place a dialog of {@code parentId} is drawn in: {@code parentId} itself,
+     * or, while that is a dialog drawn over its own parent, the window up the chain that is not.
+     */
+    private long placedParent(long parentId) {
+        long id = parentId;
+        for (int depth = 0; depth < MAX_DIALOG_DEPTH; depth++) {
+            Win p = windows.get(id);
+            if (p == null || !p.overParent()) break;
+            id = p.parentId;
+        }
+        return id;
+    }
+
     private void windowCreated(long id, String title, String appId, int clientPid, int flags, long parentId) {
         if (windows.get(id) != null) return;
+        // A dialog of a dialog is drawn in the same place as the first, over the window that has
+        // one: a dialog has no place of its own for another to wait for.
+        long namedParent = parentId;
+        parentId = placedParent(parentId);
         Win w = new Win(id);
+        w.openedOver = namedParent;
         w.title = title == null ? "" : title;
         w.appId = appId == null ? "" : appId;
         w.flags = flags;
@@ -987,9 +1016,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             // then it waits, and the parent's attachViews brings it.
             Win parent = windows.get(parentId);
             if (parent != null && (parent.inPane || parent.id == boundId && nearFront)) attachViews(parent);
-            boolean shown = w.view != null && w.view.getParent() != null;
+            boolean shown = dialogShown(w);
             Log.i(LOG_TAG, "Linux window " + id + " (" + w.appId + ") opens over its parent " + parentId
                 + (shown ? ", shown now" : ", waits for its parent's place"));
+            // The dialog is what the user is in now, when they were in its window.
+            Win focused = focusedId == 0 ? null : windows.get(focusedId);
+            // A dialog nobody can see (its parent is full screen, or off screen) takes no keys.
+            if (parent != null && shown && LinuxWindowRow.dialogTakesFocus(focusedId, parentId,
+                focused != null && focused.overParent() && focused.parentId == parentId, inFrontNow(parentId))) {
+                focus(id);
+            }
             return;
         }
         if (placement == LinuxWindowRow.PLACE_OVER_FRONT) {
@@ -1040,6 +1076,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         boolean sized = w.width != width || w.height != height;
         w.width = width;
         w.height = height;
+        w.drawnScale = w.sentScale;
         if (sized && (isDialogOfBound(w) || w.floating && w.overShown)) placeDialog(w);
         if (sized && w.followsSlot()) placeFixed(w);
         if (appChanged) {
@@ -1100,6 +1137,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private void windowDestroyed(long id) {
         Win w = windows.get(id);
         if (w == null) return;
+        boolean wasOverParent = w.overParent();
         layer.windowGone(id);
         if (fullscreen.gone(id)) hideReveal();
         detachViews(w);
@@ -1110,7 +1148,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         icons.drop(id);
         idle.forget(id);
         applyTextField(textFields.left(id, LinuxTextFieldPolicy.Cause.WINDOW_GONE));
-        if (focusedId == id) focusedId = 0;
+        boolean wasFocused = focusedId == id;
+        if (wasFocused) focusedId = 0;
         if (boundId == id) boundId = 0;
         if (w.inRow) host.removeWindow(id);
         if (w.inPane) {
@@ -1133,6 +1172,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             host.addWindow(d.id, false);
         }
         rebuildChips();
+        // A dialog the user was in closes: the window it was over gets the keys back.
+        if (wasFocused && wasOverParent) {
+            long back = windows.get(w.openedOver) != null ? w.openedOver : w.parentId;
+            if (windows.get(back) != null) focus(focusTarget(back));
+        }
     }
 
     /** The host stopped or died: its windows leave the row, with a notice when it died. */
@@ -1417,7 +1461,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (now != null && nearFront) attachViews(now);
         if (now != null && front) {
             setVisible(now, true);
-            focus(now.id);
+            focus(focusTarget(now.id));
         }
         syncFullscreen();
         rebuildChips();
@@ -1525,6 +1569,9 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
             placeDialog(d);
         }
+        // A dialog that waited for this window's place (a full-screen window leaves, a pane shows)
+        // takes the keys the window held.
+        if (focusedId == w.id) focus(focusTarget(w.id));
     }
 
     /** Takes {@code w}'s views (and its dialogs') out: their textures, and so their buffers, go. */
@@ -1575,11 +1622,18 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // Its view keeps its size when only the slot changes, so the slot's scale and the size
         // that fits are told here. Compares first.
         if (drawn && d.scales()) {
-            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(), d.width, d.height, dialogFrame);
+            // A slot that crossed a scale stop keeps the dialog's logical size: its drawn px are
+            // restated at the scale it is now told, then fitted to the slot.
+            float told = configuredScale(d, slot.getWidth());
+            LinuxWindowRow.dialogFrame(slot.getWidth(), slot.getHeight(),
+                LinuxWindowRow.rescaledPx(d.width, d.drawnScale, told),
+                LinuxWindowRow.rescaledPx(d.height, d.drawnScale, told), dialogFrame);
             try {
                 sendConfigure(d, dialogFrame[2], dialogFrame[3]);
             } catch (RemoteException ignored) {
             }
+            // Its size came before any configure: it is in px of the scale it was first told.
+            if (d.drawnScale <= 0f) d.drawnScale = d.sentScale;
         }
     }
 
@@ -1713,7 +1767,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     private boolean focusedIsFloating() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         return w != null && w.floating && w.overShown;
     }
 
@@ -1924,7 +1978,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         clipboard.setInFront(isFront);
         Win w = shownWindow();
         if (w != null) setVisible(w, isFront);
-        if (isFront && w != null) focus(w.id);
+        if (isFront && w != null) focus(focusTarget(w.id));
         if (!isFront) focus(0);
         syncFullscreen();
         rebuildChips();
@@ -2095,7 +2149,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         w.inFloat = false;
         w.floatShown = false;
         w.paneFrame = null;
-        if (focusedId == id) focus(0);
+        if (focusedIsOwnedBy(id)) focus(0);
         if (toRow) {
             w.inRow = true;
             host.addWindow(id, false);
@@ -2122,11 +2176,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     public boolean setPaneFocus(long id) {
         if (id != 0) {
             Win w = windows.get(id);
-            if (w == null || !w.inPane || focusedId == id) return false;
+            if (w == null || !w.inPane || focusedId == focusTarget(id)) return false;
         } else if (!focusedIsPane()) {
             return false;
         }
-        focus(id);
+        focus(focusTarget(id));
         return true;
     }
 
@@ -2136,16 +2190,55 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return w != null && !w.appId.isEmpty() && pasteShortcuts.withShift(w.appId);
     }
 
-    /** Whether the app that holds the keys is a pane of a split. */
+    /** Whether the app that holds the keys is a pane of a split, or a dialog over one. */
     private boolean focusedIsPane() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         return w != null && w.inPane;
+    }
+
+    /**
+     * The window whose place {@code w} is drawn in: its parent for a dialog over one, else
+     * {@code w}. The dialog stays the input target; its pane, row or front is its parent's.
+     */
+    @Nullable
+    private Win placedWindow(@Nullable Win w) {
+        if (w == null || !w.overParent()) return w;
+        Win parent = windows.get(w.parentId);
+        return parent != null ? parent : w;
+    }
+
+    /**
+     * Whether dialog {@code d} is on screen: its view is in its parent's slot and the place that
+     * slot is in draws ({@link #drawsNow}). Only a shown dialog is a focus target.
+     */
+    private boolean dialogShown(@NonNull Win d) {
+        // A full-screen parent covers its dialog, which stays in the slot behind it.
+        if (d.parentId != 0 && d.parentId == fullscreen.fullscreenId()) return false;
+        return d.view != null && d.view.getParent() != null && drawsNow(d);
+    }
+
+    /** Whether the keys are with window {@code id} or a dialog drawn over it. */
+    private boolean focusedIsOwnedBy(long id) {
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
+        return w != null && w.id == id;
+    }
+
+    /** The window that takes the keys when {@code id} is gone to: its topmost dialog, else itself. */
+    private long focusTarget(long id) {
+        long top = id;
+        for (int i = 0; i < windows.size(); i++) {
+            Win d = windows.valueAt(i);
+            if (d.parentId == id && d.overParent() && d.id > top && dialogShown(d)) top = d.id;
+        }
+        return top;
     }
 
     /** A finger went down on {@code w}: its app takes the focus, and the split's moves to its pane. */
     private void tapped(@NonNull Win w) {
-        focus(w.id);
-        if (w.inPane) paneHost.paneTouched(w.id);
+        // A touch beside a dialog lands on the window under it, but the dialog is what is in use.
+        focus(focusTarget(w.id));
+        Win owner = placedWindow(w);
+        if (owner != null && owner.inPane) paneHost.paneTouched(owner.id);
     }
 
     /** Minimise on a pane: it leaves the split and waits as a chip. */
@@ -2157,7 +2250,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         w.paneFrame = null;
         w.minimised = true;
         w.placeWhenMinimised = null;
-        if (focusedId == w.id) focus(0);
+        if (focusedIsOwnedBy(w.id)) focus(0);
         paneHost.removePane(w.id);
         rebuildChips();
     }
@@ -2336,6 +2429,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             Win w = windows.get(fullscreen.fullscreenId());
             if (w == null) return;
             sendFullscreen(w.id, true);
+            // Its dialogs are covered now, so the keys they held go to the window in view.
+            if (focusedId != w.id && focusedIsOwnedBy(w.id)) focus(w.id);
             showFullscreen(w);
         }
     }
@@ -2473,6 +2568,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             }
         }
         if (service == null || width <= 0 || height <= 0) return;
+        float scale = configuredScale(w, width);
+        if (width == w.sentWidth && height == w.sentHeight && scale == w.sentScale) return;
+        service.configure(w.id, width, height, scale);
+        w.sentWidth = width;
+        w.sentHeight = height;
+        w.sentScale = scale;
+    }
+
+    /** The scale {@link #sendConfigure} tells the host for a window sent {@code width} px. */
+    private float configuredScale(@NonNull Win w, int width) {
         // A window laid out at its drawn size takes the scale its slot would give it, not one
         // chosen for its own narrower width (which would shrink its text, and its width again).
         int slotWidth = w.view != null && w.view.getParent() instanceof FrameLayout
@@ -2483,11 +2588,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         // A Wayland desktop ignores the host's scale and sets its own from its config: its window
         // is told its size in real pixels.
         if (w.isWaylandDesktop()) scale = 1f;
-        if (width == w.sentWidth && height == w.sentHeight && scale == w.sentScale) return;
-        service.configure(w.id, width, height, scale);
-        w.sentWidth = width;
-        w.sentHeight = height;
-        w.sentScale = scale;
+        return scale;
     }
 
     private void reconfigure(@NonNull Win w) {
@@ -2571,7 +2672,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private boolean holdsKeys(long id) {
         if (id == 0 || id != focusedId) return false;
         Win shown = shownWindow();
-        return front && shown != null && shown.id == id || focusedIsPane() || focusedIsFloating();
+        Win placed = placedWindow(windows.get(id));
+        return front && shown != null && placed != null && shown.id == placed.id || focusedIsPane() || focusedIsFloating();
     }
 
     private void lowerKeyboardIfDue() {
@@ -2621,7 +2723,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
      */
     @Nullable
     private View takePhoneFocus() {
-        Win w = focusedId == 0 ? null : windows.get(focusedId);
+        Win w = placedWindow(focusedId == 0 ? null : windows.get(focusedId));
         if (w == null) return null;
         View v = w.inPane && w.paneFrame != null ? w.paneFrame : page;
         if (!v.isAttachedToWindow()) return null;

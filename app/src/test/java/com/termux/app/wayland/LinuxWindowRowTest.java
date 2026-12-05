@@ -75,6 +75,23 @@ public class LinuxWindowRowTest {
     }
 
     @Test
+    public void drawnPixelsAreRestatedAtANewScaleKeepingTheLogicalSize() {
+        assertEquals(900, LinuxWindowRow.rescaledPx(600, 2f, 3f));
+        assertEquals(300, LinuxWindowRow.rescaledPx(600, 2f, 1f));
+        assertEquals(600, LinuxWindowRow.rescaledPx(600, 2f, 2f));
+        // Not a size yet, or a scale not known: nothing to restate.
+        assertEquals(0, LinuxWindowRow.rescaledPx(0, 2f, 3f));
+        assertEquals(600, LinuxWindowRow.rescaledPx(600, 0f, 3f));
+        assertEquals(600, LinuxWindowRow.rescaledPx(600, 2f, 0f));
+        // The restated size is then fitted to the slot as before.
+        int[] out = new int[4];
+        LinuxWindowRow.dialogFrame(800, 2000, LinuxWindowRow.rescaledPx(600, 2f, 3f), 400, out);
+        assertArrayEquals(new int[] {0, 800, 800, 400}, out);
+        LinuxWindowRow.dialogFrame(1600, 2000, LinuxWindowRow.rescaledPx(600, 2f, 3f), 400, out);
+        assertArrayEquals(new int[] {350, 800, 900, 400}, out);
+    }
+
+    @Test
     public void theClassReadsFromBitsFourToSevenAndUnknownIsMain() {
         assertEquals(0, LinuxWindowRow.windowClass(0));
         assertEquals(0, LinuxWindowRow.windowClass(ILinuxWindows.WINDOW_X11));

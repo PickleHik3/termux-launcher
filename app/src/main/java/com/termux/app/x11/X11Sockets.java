@@ -82,4 +82,15 @@ public final class X11Sockets {
         Collections.sort(live);
         return live;
     }
+
+    /**
+     * The display of the launcher's own X server among the live ones: the first that is not
+     * {@code excluded} (the Wayland host's Xwayland, or {@code -1}), {@code 0} when none is.
+     */
+    public static int serverDisplay(@NonNull List<Integer> live, int excluded) {
+        for (int n : live) {
+            if (n != excluded) return n;
+        }
+        return 0;
+    }
 }
