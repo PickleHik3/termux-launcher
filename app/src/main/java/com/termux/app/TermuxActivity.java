@@ -39427,7 +39427,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean drawerUp() { return mSheets.isAppDrawerEngaged(); }
                 @Override public boolean paletteUp() { return mSheets.isCommandPaletteOpen(); }
                 @Override public boolean editorUp() {
-                    return mSurfaceEditor.isActive() || mAppearance.isOpen();
+                    return mEditMode.isOpen()
+                        || mSurfaceEditor.isActive() || mAppearance.isOpen();
                 }
                 @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
             });
