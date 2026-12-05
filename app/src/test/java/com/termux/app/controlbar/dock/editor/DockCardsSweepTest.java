@@ -530,4 +530,44 @@ public class DockCardsSweepTest extends SweepBase {
                 : describe(after), after.isEmpty());
         });
     }
+
+    /**
+     * A setting the shipped layouts follow changes mid-visit (a tool or the Drawer, from another
+     * card): the layouts not stored are derived again. Revert still puts the Dock edited in this
+     * visit back as the visit found it; the derived change stays, as a setting changed from outside does.
+     */
+    @Test public void revertAfterShippedLayoutsFollowASetting() {
+        String section = "Dock: Revert";
+        String name = "Home edits, a followed setting changes, then Revert";
+        DockRig rig = new DockRig(0);
+        try {
+            // Only Home is the user's own: Terminal and Linux apps follow the settings, as on a phone.
+            DockLayoutStore store = DockLayoutStore.shared(rig.activity);
+            DockLayouts shipped = store.shipped();
+            store.update(new DockLayouts(testLayout(), shipped.of(DockLayoutKind.TERMINAL), shipped.ownLinuxApps(),
+                shipped.buttons()));
+            rig.open("dock-card");
+            Map<String, String> s0 = rig.snapshot();
+            dockEdits(rig);
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(rig.activity, false);
+            if (preferences == null) throw new AssertionError("no preferences");
+            DockLayout terminalBefore = store.current().of(DockLayoutKind.TERMINAL);
+            preferences.setTerlBarTools(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                .TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL, com.termux.app.controlbar.ControlBarToolOrder.format(
+                java.util.Collections.singletonList(com.termux.app.controlbar.ControlBarTool.KEYBOARD)));
+            rig.idle();
+            if (store.current().of(DockLayoutKind.TERMINAL).equals(terminalBefore)) {
+                throw new AssertionError("the Terminal tools setting did not derive Terminal's layout again");
+            }
+            // The next Dock step meets the store changed under it.
+            rig.things.controller().setRowHeight(48);
+            rig.idle();
+            Map<String, String[]> left = revertTo(rig, s0);
+            left.keySet().removeIf(key -> !key.equals("dock.layout.HOME") && !key.equals("dock.buttons"));
+            gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left), left.isEmpty());
+        } catch (Throwable e) {
+            gesture(section, name, "NOT HOSTED here: " + e, false);
+        }
+    }
 }
