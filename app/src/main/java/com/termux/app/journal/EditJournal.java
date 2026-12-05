@@ -146,8 +146,18 @@ public final class EditJournal {
         return top.domain == domain && top.token == token;
     }
 
+    /** TEMP [oe-rebuild]: one tagged line with uptime and six caller frames (System.out reaches logcat). */
+    public static void oeTrace(@NonNull String what) {
+        StringBuilder out = new StringBuilder("[oe-rebuild] ").append(System.nanoTime() / 1_000_000L)
+            .append(" ms ").append(what);
+        StackTraceElement[] frames = new Throwable().getStackTrace();
+        for (int i = 1; i < Math.min(frames.length, 7); i++) out.append("\n[oe-rebuild]   at ").append(frames[i]);
+        System.out.println(out);
+    }
+
     /** A domain pushed a step: {@code token} is its handle for it. Call it once the step is kept. */
     public void recorded(@NonNull Domain domain, long token) {
+        oeTrace("recorded " + domain.id() + ":" + token + " entries=" + mEntries.size());
         if (mRestored) {
             // Whatever a domain never claimed after the rebuild is not coming back.
             for (int i = mEntries.size() - 1; i >= 0; i--) {
@@ -218,6 +228,7 @@ public final class EditJournal {
     public boolean undo() {
         if (size() == 0) return false;
         Entry top = mEntries.get(mEntries.size() - 1);
+        oeTrace("undo " + top.id + ":" + top.token + " entries=" + mEntries.size());
         if (!top.domain.undoLast()) return false;
         mEntries.remove(top);
         return true;
@@ -291,6 +302,10 @@ public final class EditJournal {
     @NonNull
     public String save() {
         prune();
+        StringBuilder all = new StringBuilder();
+        for (Entry e : mEntries) all.append(e.id).append(':').append(e.token).append(e.domain == null ? "?" : "")
+            .append(e.domain != null && !e.domain.survivesRebuild() ? "(dropped)" : "").append(' ');
+        oeTrace("save entries " + all);
         StringBuilder out = new StringBuilder();
         for (Entry e : mEntries) {
             if (e.domain != null && !e.domain.survivesRebuild()) continue;
@@ -339,6 +354,7 @@ public final class EditJournal {
      * step. Malformed text leaves the journal empty.
      */
     public void restore(@Nullable String saved) {
+        oeTrace("restore '" + saved + "'");
         clear();
         if (saved == null || saved.isEmpty()) return;
         int cut = saved.indexOf(TOUCHED);

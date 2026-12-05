@@ -1146,6 +1146,9 @@ public final class DockEditorController {
         // Each letter is applied to the layouts from before the typing, so the name an earlier
         // prefix took ("j", "ju") is not left behind as a spare definition.
         DockLayouts from = continuing ? mLabelBase : now;
+        com.termux.app.journal.EditJournal.oeTrace("dock setLabel '" + next + "' was '" + current.label()
+            + "' session=" + (session == null ? "none" : Integer.toHexString(session.hashCode()))
+            + " continuing=" + continuing);
         DockEdit.Result result = DockEdit.setButton(from, mKind, spot, current.withLabel(next));
         // Known before the step refreshes the screen, so the card under the field is not built again.
         mLabelResult = session != null ? result.layouts() : null;
