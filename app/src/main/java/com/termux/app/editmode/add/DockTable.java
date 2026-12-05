@@ -19,6 +19,9 @@ final class DockTable {
     /** The narrowest a cap is drawn, dp: the columns are as many as fit. */
     static final int MIN_CAP_DP = 80;
 
+    /** The catalogue group whose caps carry their name under the glyph (actions' glyphs repeat). */
+    static final String NAMED_GROUP = "ACTIONS";
+
     /** One cell: a group's header ({@link #item} null) or a cap. */
     static final class Cell {
         @Nullable final String group;
