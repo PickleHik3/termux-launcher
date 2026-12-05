@@ -105,6 +105,15 @@ public final class ControlBarPlacement {
     }
 
     /**
+     * The margin the bar itself keeps, in dp: Docked (the Dock card's Form) runs it flush to the
+     * screen's sides and bottom, square at rest, whatever Margin says; Floating keeps Margin's air.
+     * Margin alone still sets the gap round the windows.
+     */
+    public static int barMarginDp(boolean docked, int marginDp) {
+        return docked ? 0 : clampMarginDp(marginDp);
+    }
+
+    /**
      * Whether a margin stands the bar flush: full width, on Android's navigation, with square
      * bottom corners.
      */

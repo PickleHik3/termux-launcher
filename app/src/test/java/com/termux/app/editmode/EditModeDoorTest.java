@@ -26,4 +26,21 @@ public class EditModeDoorTest {
         assertEquals(true, EditModeDoor.isDoor(screen));
         assertEquals(EditModeDoor.WINDOWS, EditModeDoor.extraOf(screen));
     }
+
+    /** One edit mode: every door names a thing; the earlier card names still open their thing. */
+    @Test
+    public void everyDoorNamesAThing() {
+        assertNull("at rest: nothing selected", EditModeDoor.thingOf(EditModeDoor.AT_REST));
+        assertNull(EditModeDoor.thingOf((String) null));
+        assertEquals(com.termux.app.things.ThingIds.WORKSPACE, EditModeDoor.thingOf(EditModeDoor.WINDOWS));
+        assertEquals(com.termux.app.things.ThingIds.DOCK, EditModeDoor.thingOf("BAR"));
+        assertEquals(com.termux.app.things.ThingIds.WALLPAPER, EditModeDoor.thingOf("WALLPAPER"));
+        assertEquals("a thing id passes as it is", "widget:3", EditModeDoor.thingOf("widget:3"));
+        for (EditModeController.Card card : EditModeController.Card.values()) {
+            assertEquals(card, EditModeDoor.cardOfThing(EditModeDoor.thingOf(card)));
+            assertEquals("a carried thing id opens the same card", card,
+                EditModeDoor.cardOf(EditModeDoor.thingOf(card)));
+        }
+        assertNull(EditModeDoor.cardOfThing("widget:3"));
+    }
 }

@@ -68,6 +68,13 @@ public interface DockEditorStage {
     void setListener(@Nullable Listener listener);
 
     /**
+     * Told when the layout of the window in front changes (Home, Terminal, Linux apps) while
+     * staged: edit mode edits the Dock of the page in front. Null stops.
+     */
+    default void setFrontListener(@Nullable Runnable listener) {
+    }
+
+    /**
      * A rectangle in pixels, in the coordinates of the window layers' host (the frame every layer
      * is measured in, {@code WindowLayers.windowRoot}): left and top inside, right and bottom
      * outside, as {@code android.graphics.Rect}. Plain so the editor's policy runs without Android.

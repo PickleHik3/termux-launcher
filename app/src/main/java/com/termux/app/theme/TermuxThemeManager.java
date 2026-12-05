@@ -23,7 +23,52 @@ public final class TermuxThemeManager {
      */
     private static final Map<Activity, Integer> THEMED_SEED = new WeakHashMap<>();
 
+    /**
+     * Whether a recreate for moved wallpaper colours must wait now (an edit-mode visit is open, or
+     * its Done or Back is still settling the wallpaper): a recreate would end the visit and lose
+     * its tries. Asked on the main thread.
+     */
+    public interface RecreateGate {
+        boolean holds();
+    }
+
+    /** Each activity's gate; absent means never held. */
+    private static final Map<Activity, RecreateGate> GATES = new WeakHashMap<>();
+    /** Activities whose colours moved while their gate held: the recreate is owed, never dropped. */
+    private static final Map<Activity, Boolean> OWED = new WeakHashMap<>();
+
     private TermuxThemeManager() {}
+
+    /** {@code gate} holds {@code activity}'s wallpaper-colour recreates while it says so; null takes it away. */
+    @MainThread
+    public static void setRecreateGate(@NonNull Activity activity, @androidx.annotation.Nullable RecreateGate gate) {
+        if (gate == null) GATES.remove(activity);
+        else GATES.put(activity, gate);
+    }
+
+    /**
+     * The gate may have let go: a recreate it held back is asked for again now (and still waits if
+     * the gate holds).
+     *
+     * @return true when a recreate was asked for
+     */
+    @MainThread
+    public static boolean gateOpened(@NonNull Activity activity) {
+        if (OWED.remove(activity) == null) return false;
+        return recreateIfWallpaperColorsMoved(activity);
+    }
+
+    /** For tests: {@code activity} counts as themed with {@code seed}, as {@link #applyThemeOverlays} records it. */
+    static void markThemed(@NonNull Activity activity, @androidx.annotation.Nullable Integer seed) {
+        synchronized (THEMED_SEED) {
+            THEMED_SEED.put(activity, seed);
+        }
+    }
+
+    /** Whether a recreate is owed to {@code activity} (its gate held one back). For tests. */
+    static boolean recreateOwed(@NonNull Activity activity) {
+        return OWED.containsKey(activity);
+    }
 
     /**
      * Every activity's last theming step, called straight after {@code setTheme}.
@@ -104,6 +149,13 @@ public final class TermuxThemeManager {
         Integer now = kind == WallpaperColorSource.Kind.APP_ONLY
             ? preferences.getWallpaperAppOnlySeed() : null;
         if (Objects.equals(themed, now)) return false;
+        RecreateGate gate = GATES.get(activity);
+        if (gate != null && gate.holds()) {
+            // Not taken as answered: the check the gate's release runs sees the move again.
+            OWED.put(activity, Boolean.TRUE);
+            Logger.logInfo(LOG_TAG, "Wallpaper colours moved; the recreate waits for edit mode");
+            return false;
+        }
         synchronized (THEMED_SEED) {
             // Held as answered, so a second check before the recreate lands asks for no other.
             THEMED_SEED.put(activity, now);

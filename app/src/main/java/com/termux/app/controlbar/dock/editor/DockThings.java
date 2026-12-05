@@ -1,0 +1,928 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+
+import com.termux.R;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
+import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Kind;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Target;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.launcher.widget.WidgetEditChrome;
+import com.termux.app.things.AddItem;
+import com.termux.app.things.AddTarget;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingCard;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingProvider;
+import com.termux.app.window.WindowLayer;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The Dock as things in edit mode: its keys, buttons and blocks ({@code dock:<row>.<page>.<cell>})
+ * and its rows ({@code dock:row:<n>}), edited the way widgets are on Home (spec "one edit mode",
+ * board "The Dock"). It hosts the Dock editor's model ({@link DockEditorController}) for the visit:
+ * the live Dock is the stage, edit mode's one touch owner sends the gestures here, the overlay
+ * draws the rows, cells, rings and handles, and every step joins edit mode's one journal.
+ *
+ * <p>The layout edited is the one of the page in front (Home, Terminal, Linux apps; Linux apps
+ * while it follows Terminal is Terminal's). The Dock's own card is edit mode's; this adds its grid
+ * section ({@link #dockSection}). Cards for items and rows are {@link #itemCard} and {@link #rowCard}.
+ */
+public final class DockThings implements ThingProvider, AddTarget, DockEditorController.Screen {
+
+    /** The kind of a key, button or block in the Dock. */
+    public static final String KIND_ITEM = "dock-item";
+    /** The kind of a row of the Dock. */
+    public static final String KIND_ROW = "dock-row";
+    private static final String ROW_PREFIX = ThingIds.DOCK_ITEM_PREFIX + "row:";
+
+    /** What the Dock's things need from edit mode. */
+    public interface EditMode {
+        /** Selects exactly {@code ids} (the newest last); an empty list clears the selection. */
+        void selectThings(@NonNull List<String> ids);
+
+        /** Opens the one Add sheet to replace thing {@code id}. */
+        void openAddReplacing(@NonNull String id);
+
+        /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
+        @Nullable
+        default String readings() {
+            return null;
+        }
+
+        /** Shows the readings {@code shown} names, as one step of the visit (a Readings block's card). */
+        default void setReadings(@NonNull String shown) {
+        }
+
+        /** The Dock's form, {@code EditSession.Keyed.DOCK_DOCKED} or {@code DOCK_FLOATING}, or null. */
+        @Nullable
+        default String form() {
+            return null;
+        }
+
+        /** Gives the Dock {@code form}, as one step of the visit (the Dock card's Form row). */
+        default void setForm(@NonNull String form) {
+        }
+    }
+
+    /** Makes the editor's host for one visit, or null when there is no Dock to arrange. */
+    public interface Hosts {
+        @Nullable LauncherDockEditorHost make();
+    }
+
+    @NonNull private final Hosts mHosts;
+    @NonNull private final EditMode mEditMode;
+    @Nullable private LauncherDockEditorHost mHost;
+    @Nullable private DockEditorController mController;
+    @Nullable private DockEditorOverlay mOverlay;
+    @Nullable private DockEditorSheet mSheet;
+    @Nullable private DockEditorGestures mGestures;
+    @Nullable private Runnable mChanged;
+    private final int[] mAt = new int[2];
+    /** The card holder up now (an item's, a row's or the Dock's) and what it was built from. */
+    @Nullable private FrameLayout mHolder;
+    @Nullable private Object mHolderShows;
+    /** The readings and the form the card up was built with, read again when edit mode refreshes. */
+    @Nullable private String mShownReadings;
+    @Nullable private String mShownForm;
+    @Nullable private FrameLayout mDockHolder;
+    /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
+    @NonNull private List<String> mPushed = Collections.emptyList();
+    /** True while a drag edit mode drives here ends: a refusal is said at the drop point. */
+    private boolean mDropping;
+    private final Runnable mFrontChanged = this::followFront;
+    /** Whether the layouts were linked when the layout edited was last chosen: a change chooses again. */
+    private boolean mFollowedLinked;
+    /**
+     * The geometry standing when the model's selection named a place the Dock had not laid out yet
+     * (a step moved or resized the selected item): the selection is told to edit mode once the
+     * Dock's next geometry lands, so it is not cleared for a thing that is not drawn yet.
+     */
+    @Nullable private Geometry mSelectionWaitsOn;
+    /** When the last press on the Dock came down (a swipe's speed), and a sideways swipe under way. */
+    private long mPressAt;
+    private boolean mSwiping;
+    private float mSwipeDownX;
+    private float mSwipeX;
+    private float mSwipeSpan;
+
+    public DockThings(@NonNull Hosts hosts, @NonNull EditMode editMode) {
+        mHosts = hosts;
+        mEditMode = editMode;
+    }
+
+    // ------------------------------------------------------------------------------ ids
+
+    /** The id of the item at {@code spot}. */
+    @NonNull
+    public static String itemId(@NonNull DockEdit.Spot spot) {
+        return ThingIds.DOCK_ITEM_PREFIX + spot.row + "." + spot.page + "." + spot.first;
+    }
+
+    /** The id of row {@code row}. */
+    @NonNull
+    public static String rowId(int row) {
+        return ROW_PREFIX + row;
+    }
+
+    /** The spot an item id names, or null for any other id. */
+    @Nullable
+    public static DockEdit.Spot spotOf(@Nullable String id) {
+        if (id == null || !id.startsWith(ThingIds.DOCK_ITEM_PREFIX) || id.startsWith(ROW_PREFIX)) return null;
+        String[] parts = id.substring(ThingIds.DOCK_ITEM_PREFIX.length()).split("\\.");
+        if (parts.length != 3) return null;
+        try {
+            return DockEdit.Spot.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** The row a row id names, or -1. */
+    public static int rowOf(@Nullable String id) {
+        if (id == null || !id.startsWith(ROW_PREFIX)) return -1;
+        try {
+            return Integer.parseInt(id.substring(ROW_PREFIX.length()));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** The ids of the model's {@code selection}, in its order. */
+    @NonNull
+    static List<String> idsOf(@NonNull Selection selection) {
+        if (selection.row >= 0) return Collections.singletonList(rowId(selection.row));
+        List<String> ids = new ArrayList<>(selection.items.size());
+        for (DockEdit.Spot spot : selection.items) ids.add(itemId(spot));
+        return ids;
+    }
+
+    /** The model's selection for the Dock's things in edit mode's {@code selection}: one row, or items. */
+    @NonNull
+    static Selection selectionOf(@NonNull com.termux.app.things.Selection selection) {
+        List<DockEdit.Spot> items = new ArrayList<>();
+        for (String id : selection.ids()) {
+            int row = rowOf(id);
+            if (row >= 0) return Selection.row(row);
+            DockEdit.Spot spot = spotOf(id);
+            if (spot != null) items.add(spot);
+        }
+        return Selection.items(items);
+    }
+
+    // ------------------------------------------------------------------------------ the visit
+
+    @Override
+    public void attach(@Nullable EditJournal journal) {
+        if (journal == null) {
+            close();
+            return;
+        }
+        if (mController == null || !mController.isOpen()) open();
+        DockEditorController controller = mController;
+        if (controller != null && controller.session() != null) controller.session().attachJournal(journal);
+    }
+
+    private void open() {
+        LauncherDockEditorHost host = mHosts.make();
+        if (host == null) return;
+        mHost = host;
+        host.setScreens(controller -> {
+            makeViews(host, controller);
+            return this;
+        });
+        DockEditorController controller = new DockEditorController(host);
+        controller.setStatusPlaceSource(host::statusPlace);
+        mController = controller;
+        mPushed = Collections.emptyList();
+        mSelectionWaitsOn = null;
+        controller.open();
+        host.stage().setFrontListener(mFrontChanged);
+        mFollowedLinked = controller.linked();
+        followFront();
+    }
+
+    private void close() {
+        DockEditorController controller = mController;
+        mController = null;
+        if (controller == null) return;
+        if (mHost != null) mHost.stage().setFrontListener(null);
+        if (controller.session() != null) controller.session().attachJournal(null);
+        controller.close();
+        mHost = null;
+        mPushed = Collections.emptyList();
+        mSelectionWaitsOn = null;
+    }
+
+    /** The editor's views for the visit: the overlay under edit mode's own, and the picking sheet. */
+    private void makeViews(@NonNull LauncherDockEditorHost host, @NonNull DockEditorController controller) {
+        Context context = host.activity();
+        float density = context.getResources().getDisplayMetrics().density;
+        mGestures = new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * density,
+            DockEditorOverlay.ROW_HANDLE_DP * density);
+        DockEditorOverlay overlay = new DockEditorOverlay(context, controller, host.dockInk());
+        overlay.setTouchOwnedElsewhere(true);
+        mOverlay = overlay;
+        mSheet = new DockEditorSheet(context, controller, host, overlay, host.sheetGlass());
+        // Under edit mode's own views: its touch owner answers first, its cards and bar stay on top.
+        // Only in the editor layer itself: with no editor host the Dock's overlay is not shown at all.
+        ViewGroup layer = editorLayer(host.activity());
+        if (layer != null) layer.addView(overlay, 0, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The EDITOR layer's own host, or null: never the window root or the content frame. */
+    @Nullable
+    static ViewGroup editorLayer(@NonNull android.app.Activity activity) {
+        return com.termux.app.window.WindowLayers.ownHost(activity, WindowLayer.EDITOR);
+    }
+
+    /**
+     * The layout in front changed (a page swiped), or the link did: the Dock of the page in front
+     * is the one edited now (Linux apps while linked is Terminal's). A drag or an act being picked
+     * for the layout left behind ends first, so nothing lands in the new one. True when it chose.
+     */
+    private boolean followFront() {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        if (controller == null || host == null || !controller.isOpen()) return false;
+        mFollowedLinked = controller.linked();
+        DockLayoutKind front = host.frontKind();
+        if (front == DockLayoutKind.LINUX_APPS && mFollowedLinked) front = DockLayoutKind.TERMINAL;
+        if (front == controller.kind()) return false;
+        if (mOverlay != null) mOverlay.endDriven(true);
+        mSwiping = false;
+        controller.chooseKind(front);
+        return true;
+    }
+
+    /** Whether Back is the Dock's now: its picking sheet, or a form or question on its card, is up. */
+    public boolean holdsBack() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return false;
+        Card card = controller.card();
+        return controller.sheetOpen() || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID);
+    }
+
+    /** Back: the picking sheet goes, else the form or question; false when Back is not the Dock's. */
+    public boolean onBack() {
+        if (!holdsBack()) return false;
+        DockEditorController controller = mController;
+        if (controller.sheetOpen()) controller.closeSheet();
+        else controller.closeCard();
+        return true;
+    }
+
+    /** Puts the sheet and any form away at once (the activity stopping); edit mode ends the visit. */
+    public void putAway() {
+        // Each Back takes one away: the sheet first, then the form.
+        for (int i = 0; i < 3 && onBack(); i++) {
+            continue;
+        }
+    }
+
+    /** Whether a visit is under way. */
+    public boolean isOpen() {
+        return mController != null && mController.isOpen();
+    }
+
+    // ------------------------------------------------------------------------------ things
+
+    @NonNull
+    private Geometry geometry() {
+        DockEditorController controller = mController;
+        return controller == null || controller.railed() ? Geometry.EMPTY : controller.geometry();
+    }
+
+    /** Where the overlay's coordinates start on screen. */
+    private void origin() {
+        DockEditorOverlay overlay = mOverlay;
+        if (overlay == null) {
+            mAt[0] = 0;
+            mAt[1] = 0;
+            return;
+        }
+        overlay.getLocationOnScreen(mAt);
+    }
+
+    @Nullable
+    @Override
+    public Thing hitTest(float x, float y) {
+        DockEditorController controller = mController;
+        DockEditorGestures gestures = mGestures;
+        if (controller == null || gestures == null || !controller.isOpen()) return null;
+        mPressAt = android.os.SystemClock.uptimeMillis();
+        origin();
+        Target target = gestures.hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
+        if (target.kind == Kind.ROW_HANDLE) return rowThing(target.row);
+        if (target.kind != Kind.ITEM || target.item == null) return null;
+        // The status bar's reserved cells are neither selected nor moved.
+        if (controller.isReserved(target.item.spot)) return null;
+        return itemThing(target.item.spot);
+    }
+
+    @Nullable
+    @Override
+    public Handle handleAt(float x, float y, @NonNull com.termux.app.things.Selection selection) {
+        DockEditorController controller = mController;
+        DockEditorGestures gestures = mGestures;
+        if (controller == null || gestures == null || !controller.isOpen()) return null;
+        DockEdit.Spot single = controller.selection().single();
+        if (single == null || !selection.contains(itemId(single))) return null;
+        origin();
+        Target target = gestures.hit(geometry(), controller.selection(), x - mAt[0], y - mAt[1]);
+        if (target.kind == Kind.HANDLE_LEFT) return new Handle(itemId(single), "left");
+        if (target.kind == Kind.HANDLE_RIGHT) return new Handle(itemId(single), "right");
+        return null;
+    }
+
+    @Override
+    public void things(@NonNull List<Thing> out) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        Geometry geometry = geometry();
+        for (DockEditorStage.Row row : geometry.rows) {
+            out.add(rowThing(row.index));
+            for (Item item : row.items) {
+                if (!controller.isReserved(item.spot)) out.add(itemThing(item.spot));
+            }
+        }
+    }
+
+    @NonNull
+    private Thing rowThing(int row) {
+        Context context = context();
+        String label = context == null ? "Row " + (row + 1) : context.getString(R.string.dock_things_row, row + 1);
+        return new Thing(rowId(row), KIND_ROW, ThingIds.DOCK, label, () -> {
+            DockEditorStage.Row shown = geometry().row(row);
+            return shown == null ? null : box(shown.bounds);
+        });
+    }
+
+    @NonNull
+    private Thing itemThing(@NonNull DockEdit.Spot spot) {
+        return new Thing(itemId(spot), KIND_ITEM, ThingIds.DOCK, labelOf(spot), () -> {
+            Item item = geometry().item(spot);
+            return item == null ? null : box(item.bounds);
+        });
+    }
+
+    @NonNull
+    private Thing.Box box(@NonNull DockEditorStage.Box box) {
+        origin();
+        return new Thing.Box(box.left + mAt[0], box.top + mAt[1], box.right + mAt[0], box.bottom + mAt[1]);
+    }
+
+    @NonNull
+    private String labelOf(@NonNull DockEdit.Spot spot) {
+        Context context = context();
+        DockItem item = mController == null ? null : mController.itemAt(spot);
+        if (context == null || item == null) return "";
+        return item.isBlock() ? DockEditorCards.blockName(context, item.block())
+            : DockEditorCards.buttonName(context, item.button());
+    }
+
+    @Nullable
+    private Context context() {
+        return mHost == null ? null : mHost.activity();
+    }
+
+    @Override
+    public void selectionChanged(@NonNull com.termux.app.things.Selection selection) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        Selection mine = selectionOf(selection);
+        mPushed = idsOf(mine);
+        if (!mine.equals(controller.selection())) controller.select(mine);
+        render();
+    }
+
+    @Override
+    public void listen(@Nullable Runnable changed) {
+        mChanged = changed;
+    }
+
+    // ------------------------------------------------------------------------------ gestures
+
+    @Override
+    public boolean beginMove(@NonNull Thing thing, float x, float y) {
+        DockEditorOverlay overlay = mOverlay;
+        if (overlay == null || mController == null) return false;
+        origin();
+        float lx = x - mAt[0];
+        float ly = y - mAt[1];
+        int row = rowOf(thing.id);
+        if (row >= 0) {
+            return overlay.beginDriven(new Target(Kind.ROW_HANDLE, row, -1, null), Drag.MOVE_ROW, lx, ly);
+        }
+        DockEdit.Spot spot = spotOf(thing.id);
+        Item item = spot == null ? null : geometry().item(spot);
+        if (item == null || mController.isReserved(spot)) return false;
+        DockEditorStage.Row shown = geometry().row(spot.row);
+        int cell = shown == null ? spot.first : DockEditorGestures.cellAt(shown, lx);
+        if (cell < item.spot.first || cell >= item.spot.first + item.width) cell = item.spot.first;
+        return overlay.beginDriven(new Target(Kind.ITEM, spot.row, cell, item), Drag.MOVE, lx, ly);
+    }
+
+    @Override
+    public void move(float x, float y) {
+        if (mOverlay == null) return;
+        origin();
+        mOverlay.dragDriven(x - mAt[0], y - mAt[1]);
+    }
+
+    @Override
+    public void endMove(boolean canceled) {
+        endDrag(canceled);
+    }
+
+    /**
+     * A quick sideways travel on a key of a row that turns: the Dock's pages turn, as they do
+     * outside edit mode. Up or down, a held key, or a selected one moves instead.
+     */
+    @Override
+    public boolean beginSwipe(@NonNull Thing thing, float downX, float downY, float x, float y) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.pageCount() < 2) return false;
+        if (Math.abs(x - downX) <= Math.abs(y - downY)) return false;
+        DockEdit.Spot spot = spotOf(thing.id);
+        DockEditorStage.Row row = spot == null ? null : geometry().row(spot.row);
+        // Every turning row turns with the others, a shorter one too (empty on the pages it lacks).
+        if (row == null || !turns(controller, spot.row)) return false;
+        mSwiping = true;
+        mSwipeDownX = downX;
+        mSwipeX = x;
+        mSwipeSpan = row.bounds.width();
+        return true;
+    }
+
+    @Override
+    public void swipe(float x, float y) {
+        if (mSwiping) mSwipeX = x;
+    }
+
+    /** Whether row {@code row} of the layout edited turns with the Dock's pages (not on every page). */
+    private static boolean turns(@NonNull DockEditorController controller, int row) {
+        List<com.termux.app.controlbar.dock.DockRow> rows = controller.layouts().of(controller.kind()).rows();
+        return row >= 0 && row < rows.size() && com.termux.app.controlbar.DockPages.turns(rows.get(row));
+    }
+
+    /** The swipe let go: the page it settles on, by the app deck's thresholds as the Dock's own swipe. */
+    @Override
+    public void endSwipe(boolean canceled) {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        boolean swiping = mSwiping;
+        mSwiping = false;
+        if (!swiping || canceled || controller == null || host == null || !controller.isOpen()) return;
+        float slop = android.view.ViewConfiguration.get(host.activity()).getScaledTouchSlop();
+        int page = com.termux.app.controlbar.AppDeckLayout.settlePage(controller.page(), mSwipeX - mSwipeDownX,
+            mSwipeSpan, android.os.SystemClock.uptimeMillis() - mPressAt, slop, controller.pageCount());
+        controller.turnTo(page);
+    }
+
+    @Override
+    public boolean beginSize(@NonNull Handle handle, float x, float y) {
+        DockEditorOverlay overlay = mOverlay;
+        DockEdit.Spot spot = spotOf(handle.thingId);
+        Item item = spot == null ? null : geometry().item(spot);
+        if (overlay == null || item == null || mController == null || mController.isReserved(spot)) return false;
+        origin();
+        boolean left = "left".equals(handle.handle);
+        return overlay.beginDriven(new Target(left ? Kind.HANDLE_LEFT : Kind.HANDLE_RIGHT, spot.row, spot.first, item),
+            left ? Drag.RESIZE_LEFT : Drag.RESIZE_RIGHT, x - mAt[0], y - mAt[1]);
+    }
+
+    @Override
+    public void size(float x, float y) {
+        move(x, y);
+    }
+
+    @Override
+    public void endSize(boolean canceled) {
+        endDrag(canceled);
+    }
+
+    private void endDrag(boolean canceled) {
+        if (mOverlay == null) return;
+        mDropping = true;
+        try {
+            mOverlay.endDriven(canceled);
+        } finally {
+            mDropping = false;
+        }
+    }
+
+    // ------------------------------------------------------------------------------ the screen
+
+    @Override
+    public void refresh() {
+        DockEditorController controller = mController;
+        if (controller == null) return;
+        // Linking or unlinking with Linux apps in front changes which layout is edited.
+        if (controller.isOpen() && controller.linked() != mFollowedLinked && followFront()) return;
+        if (mOverlay != null) mOverlay.update();
+        // The model moved its selection (a step selected what it made or moved): edit mode follows,
+        // once the Dock has laid out the place it names (the step's geometry is posted after it).
+        List<String> ids = idsOf(controller.selection());
+        if (!ids.equals(mPushed)) {
+            Geometry now = geometry();
+            boolean landed = landed(ids, now);
+            if (!landed && mSelectionWaitsOn == null) mSelectionWaitsOn = now;
+            // A geometry that came and still lacks the place does not hold the selection any longer.
+            if (landed || now != mSelectionWaitsOn) {
+                mSelectionWaitsOn = null;
+                mPushed = ids;
+                mEditMode.selectThings(ids);
+            }
+        } else {
+            mSelectionWaitsOn = null;
+        }
+        render();
+        if (mSheet != null && mSheet.isOpen()) mSheet.refresh();
+        if (mChanged != null) mChanged.run();
+    }
+
+    /** Whether every id in {@code ids} stands where {@code geometry} draws it. */
+    static boolean landed(@NonNull List<String> ids, @NonNull Geometry geometry) {
+        for (String id : ids) {
+            int row = rowOf(id);
+            if (row >= 0) {
+                if (geometry.row(row) == null) return false;
+                continue;
+            }
+            DockEdit.Spot spot = spotOf(id);
+            Item item = spot == null ? null : geometry.item(spot);
+            if (item == null || !item.spot.equals(spot)) return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void notice(@NonNull String message) {
+        Context context = context();
+        if (context == null) return;
+        String words = DockRefusals.say(context, message);
+        if (mDropping && mOverlay != null) mOverlay.sayAtDrop(words);
+        else com.termux.app.notice.AppNotice.show(context, words);
+    }
+
+    @Override
+    public void say(@NonNull DockEditorController.Say what) {
+        Context context = context();
+        if (context == null) return;
+        int words;
+        switch (what) {
+            case COPIED: words = R.string.dock_editor_copied; break;
+            case NO_EMPTY_ROW: words = R.string.dock_editor_no_empty_row; break;
+            case BUTTON_GONE: words = R.string.dock_editor_button_gone; break;
+            case NOT_ALLOWED: words = R.string.dock_editor_not_allowed; break;
+            case NO_ROW_SHOWS: words = R.string.dock_editor_no_row_shows; break;
+            case NO_ROW_FOR_PAGE:
+            default: words = R.string.dock_editor_no_turning_row; break;
+        }
+        notice(context.getString(words));
+    }
+
+    @Override
+    public void showCard(@NonNull Card card) {
+        // A form or a question with nothing of the Dock's up shows on the Dock's own card.
+        if (mHolder == null) mEditMode.selectThings(Collections.singletonList(ThingIds.DOCK));
+        mHolderShows = null;
+        render();
+    }
+
+    @Override
+    public void closeCard() {
+        mHolderShows = null;
+        render();
+    }
+
+    @Override
+    public void showSheet() {
+        DockEditorSheet sheet = mSheet;
+        LauncherDockEditorHost host = mHost;
+        if (sheet == null || host == null) return;
+        if (sheet.getParent() == null) {
+            ViewGroup layer = editorLayer(host.activity());
+            if (layer != null) layer.addView(sheet, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        sheet.open();
+    }
+
+    @Override
+    public void closeSheet() {
+        if (mSheet != null) mSheet.close();
+    }
+
+    @Override
+    public void dispose() {
+        DockEditorOverlay overlay = mOverlay;
+        DockEditorSheet sheet = mSheet;
+        mOverlay = null;
+        mSheet = null;
+        mHolder = null;
+        mHolderShows = null;
+        if (sheet != null) {
+            sheet.closeImmediate();
+            if (sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
+        }
+        if (overlay != null && overlay.getParent() instanceof ViewGroup) {
+            ((ViewGroup) overlay.getParent()).removeView(overlay);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ cards
+
+    /** An item's card: Tap, Swipe up, Label for a button, Width for a block; several: Group in pill. */
+    @NonNull
+    public ThingCard itemCard() {
+        return new HolderCard();
+    }
+
+    /** A row's card: Shows, On every page; bin. */
+    @NonNull
+    public ThingCard rowCard() {
+        return new HolderCard();
+    }
+
+    /** The Dock card's grid section: layout, link and keyboard glyphs, cells, rows, row height, copy. */
+    @NonNull
+    public ThingCard dockSection() {
+        return new HolderCard() {
+            @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
+                FrameLayout holder = (FrameLayout) super.build(context, thing);
+                mDockHolder = holder;
+                return holder;
+            }
+        };
+    }
+
+    /** One card's content holder; what fills it follows the model's selection and open card. */
+    private class HolderCard implements ThingCard {
+        @Nullable FrameLayout mView;
+
+        @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
+            FrameLayout holder = new FrameLayout(context);
+            mView = holder;
+            return holder;
+        }
+
+        @Override public void shown(@NonNull Thing thing) {
+            if (mHolder != mView) mHolderShows = null;
+            mHolder = mView;
+            render();
+        }
+
+        @Override public void refresh() {
+            if (mView == null || mHolder != mView) return;
+            // Only the values edit mode keeps (Undo of a Readings or Form step); the model's own
+            // changes come through the screen's refresh.
+            boolean stale = mView == mDockHolder ? !Objects.equals(formShown(), mShownForm)
+                : !Objects.equals(readingsShown(), mShownReadings);
+            if (stale) render();
+        }
+
+        @Override public void hidden() {
+            if (mHolder == mView) {
+                mHolder = null;
+                mHolderShows = null;
+            }
+        }
+
+        @Override public void released() {
+            if (mDockHolder == mView) mDockHolder = null;
+            mView = null;
+        }
+    }
+
+    /** Fills the holder up now from the model; built again only when what it shows changed. */
+    private void render() {
+        FrameLayout holder = mHolder;
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        if (holder == null || controller == null || host == null || !controller.isOpen()) return;
+        Card card = controller.card();
+        boolean dock = holder == mDockHolder;
+        Object shows;
+        if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
+            shows = DockEditorCards.shows(card, controller);
+        } else if (dock) {
+            shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
+                controller.extraKeysCardShown(), formShown());
+        } else {
+            shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
+                controller.typing(), readingsShown());
+        }
+        if (Objects.equals(shows, mHolderShows)) return;
+        mHolderShows = shows;
+        mShownForm = dock ? formShown() : null;
+        mShownReadings = dock ? null : readingsShown();
+        holder.removeAllViews();
+        if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
+            DockEditorCards.build(card, holder, controller, host);
+        } else if (dock) {
+            DockThingCards.dock(holder, controller, mEditMode);
+        } else {
+            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode);
+        }
+    }
+
+    /** The Dock's form as edit mode keeps it, for the Dock card's Form row. */
+    @Nullable
+    private String formShown() {
+        return mEditMode.form();
+    }
+
+    /** The readings shown, when the one thing selected is a Readings block (its card chooses them); else null. */
+    @Nullable
+    private String readingsShown() {
+        DockEditorController controller = mController;
+        DockItem item = controller == null ? null : controller.itemAt(controller.selection().single());
+        return item != null && item.isBlock() && item.block() == DockBlock.READINGS ? mEditMode.readings() : null;
+    }
+
+    /** The replace glyph: the one Add sheet, replacing the selected item in its place, size and row. */
+    private void replaceSelected() {
+        DockEditorController controller = mController;
+        DockEdit.Spot spot = controller == null ? null : controller.selection().single();
+        if (spot != null) mEditMode.openAddReplacing(itemId(spot));
+    }
+
+    // ------------------------------------------------------------------------------ Add
+
+    /** The Add sheet's entry being carried over the Dock now, or null. */
+    @Nullable private AddItem mCarried;
+
+    /**
+     * A Dock entry held in the Add sheet is over ({@code rawX}, {@code rawY}): the overlay shows the
+     * cells it would take there (plainly outlined where the Dock refuses it). A button or a block
+     * only; an entry that opens a form is placed by a tap.
+     */
+    @Override
+    public boolean carryOver(@NonNull AddItem item, float rawX, float rawY) {
+        DockEditorController controller = mController;
+        DockEditorOverlay overlay = mOverlay;
+        if (controller == null || overlay == null || !controller.isOpen() || controller.railed()) return false;
+        if (mCarried != item) {
+            carryLeft(item);
+            DockButton button = buttonOf(item);
+            DockBlock block = button == null ? blockOf(item) : null;
+            if (!controller.beginCarry(button, block)) return false;
+            mCarried = item;
+        }
+        origin();
+        float x = rawX - mAt[0];
+        float y = rawY - mAt[1];
+        DockEditorController.Placement place = controller.holdAt(x, y);
+        if (place == null) {
+            overlay.clearHold();
+            return false;
+        }
+        overlay.setHold(item.label, x, y, place);
+        return true;
+    }
+
+    /** Let go over the Dock: added where the overlay showed, as one step, and selected. */
+    @Nullable
+    @Override
+    public String dropAt(@NonNull AddItem item, float rawX, float rawY) {
+        DockEditorController controller = mController;
+        if (controller == null || mCarried != item || !controller.holding()) {
+            carryLeft(item);
+            return null;
+        }
+        origin();
+        boolean placed;
+        mDropping = true;
+        try {
+            placed = controller.holdRelease(rawX - mAt[0], rawY - mAt[1]);
+        } finally {
+            mDropping = false;
+        }
+        mCarried = null;
+        if (mOverlay != null) mOverlay.clearHold();
+        DockEdit.Spot spot = placed ? controller.selection().single() : null;
+        return spot == null ? null : itemId(spot);
+    }
+
+    @Override
+    public void carryLeft(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        if (mCarried == null) return;
+        mCarried = null;
+        if (controller != null) controller.holdCancel();
+        if (mOverlay != null) mOverlay.clearHold();
+    }
+
+    @Override
+    public boolean canPlace(@NonNull AddItem item, @Nullable String replacing) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.railed()) return false;
+        if (!AddItem.KIND_DOCK.equals(item.kind) && !AddItem.KIND_APP.equals(item.kind)) return false;
+        DockButton button = buttonOf(item);
+        DockBlock block = blockOf(item);
+        if (replacing == null) return button != null || block != null || entryOf(item) != null;
+        DockEdit.Spot spot = spotOf(replacing);
+        DockItem old = controller.itemAt(spot);
+        if (old == null || controller.isReserved(old)) return false;
+        if (button != null) return true;
+        return block != null && spot.page == 0 && old.width() >= block.minCells();
+    }
+
+    @Nullable
+    @Override
+    public String place(@NonNull AddItem item, @Nullable String replacing) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return null;
+        DockButton button = buttonOf(item);
+        DockBlock block = blockOf(item);
+        if (replacing != null) {
+            DockEdit.Spot spot = spotOf(replacing);
+            if (spot == null || !controller.replace(spot, button, block)) return null;
+        } else if (button != null) {
+            if (!controller.placeButton(button)) return null;
+        } else if (block != null || entryOf(item) != null) {
+            DockPickerCatalogue.Entry entry = entryOf(item);
+            if (entry != null) controller.picked(entry);
+            else if (!controller.placeBlock(block)) return null;
+            // A form (text, combination, app) opens on the Dock's card; nothing is placed yet.
+            if (entry != null && entry.opensForm()) return null;
+        } else {
+            return null;
+        }
+        DockEdit.Spot placed = controller.selection().single();
+        return placed == null ? null : itemId(placed);
+    }
+
+    @Nullable
+    private static DockPickerCatalogue.Entry entryOf(@NonNull AddItem item) {
+        return item.payload instanceof DockPickerCatalogue.Entry ? (DockPickerCatalogue.Entry) item.payload : null;
+    }
+
+    @Nullable
+    private static DockButton buttonOf(@NonNull AddItem item) {
+        if (item.payload instanceof DockButton) return (DockButton) item.payload;
+        DockPickerCatalogue.Entry entry = entryOf(item);
+        return entry == null ? null : entry.button;
+    }
+
+    @Nullable
+    private static DockBlock blockOf(@NonNull AddItem item) {
+        if (item.payload instanceof DockBlock) return (DockBlock) item.payload;
+        DockPickerCatalogue.Entry entry = entryOf(item);
+        return entry == null ? null : entry.block;
+    }
+
+    /** The model, for a test. */
+    @VisibleForTesting
+    @Nullable
+    DockEditorController controller() {
+        return mController;
+    }
+
+    /** The Tap / Swipe-up picking sheet, for a test. */
+    @VisibleForTesting
+    @Nullable
+    DockEditorSheet sheet() {
+        return mSheet;
+    }
+
+    /** The overlay, for a test. */
+    @VisibleForTesting
+    @Nullable
+    DockEditorOverlay overlay() {
+        return mOverlay;
+    }
+
+    /** Words of the layout edited now ("Terminal layout"), for the Dock card's head. */
+    @NonNull
+    static String layoutWords(@NonNull Context context, @NonNull DockLayoutKind kind) {
+        int name = kind == DockLayoutKind.HOME ? R.string.dock_editor_home
+            : kind == DockLayoutKind.TERMINAL ? R.string.dock_editor_terminal : R.string.dock_editor_linux_apps;
+        return context.getString(R.string.dock_things_layout, context.getString(name));
+    }
+}

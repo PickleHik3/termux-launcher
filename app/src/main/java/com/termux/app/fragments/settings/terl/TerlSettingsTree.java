@@ -268,6 +268,7 @@ public final class TerlSettingsTree {
         // Workspace: windows and what they do, terminals, Linux apps and the display.
         group(Group.WORKSPACE);
         heading(R.string.terl_settings_heading_windows);
+        row(SettingDeclarations.WORKSPACES_PLACE.id, R.array.terl_settings_workspaces_place_labels);
         row(SettingDeclarations.WINDOWS_KEYBOARD.id);
         heading(R.string.terl_settings_heading_terminals);
         row(SettingDeclarations.TERMINAL_SCROLLBACK.id);

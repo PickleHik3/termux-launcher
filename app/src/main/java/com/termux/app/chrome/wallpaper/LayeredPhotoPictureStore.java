@@ -24,8 +24,16 @@ public final class LayeredPhotoPictureStore {
     /** The most the held pictures may take, in bytes. */
     public static final long BUDGET_BYTES = 24L * 1024 * 1024;
 
+    /**
+     * The most an edit-mode front ({@link LayeredPhotoPictures.Front}) held for a visit may take:
+     * a quarter of the budget, which it is charged against ({@link #reserve}).
+     */
+    public static final long FRONT_BYTES = BUDGET_BYTES / 4;
+
     private final long mBudgetBytes;
     @Nullable private LayeredPhotoPictures mHeld;
+    /** Bytes held beside the pictures (edit mode's front), charged against the same budget. */
+    private long mReserved;
 
     public LayeredPhotoPictureStore() {
         this(BUDGET_BYTES);
@@ -36,8 +44,24 @@ public final class LayeredPhotoPictureStore {
         mBudgetBytes = budgetBytes;
     }
 
+    /** What pictures may take now: the budget less what is {@linkplain #reserve reserved} beside them. */
     public long budgetBytes() {
-        return mBudgetBytes;
+        return Math.max(0L, mBudgetBytes - mReserved);
+    }
+
+    /** {@code bytes} are held beside the pictures from now on (edit mode's front); 0 when none. */
+    public void reserve(long bytes) {
+        mReserved = Math.max(0L, bytes);
+    }
+
+    /** Whether the held pictures and what is reserved beside them fit the budget. */
+    public boolean fits() {
+        return heldBytes() + mReserved <= mBudgetBytes;
+    }
+
+    /** The bytes {@linkplain #reserve reserved} beside the pictures. */
+    public long reservedBytes() {
+        return mReserved;
     }
 
     /**
@@ -48,7 +72,7 @@ public final class LayeredPhotoPictureStore {
      */
     public boolean offer(@NonNull LayeredPhotoPictures pictures) {
         release();
-        if (!pictures.usable() || pictures.heldBytes() > mBudgetBytes) {
+        if (!pictures.usable() || pictures.heldBytes() > budgetBytes()) {
             pictures.recycle();
             return false;
         }

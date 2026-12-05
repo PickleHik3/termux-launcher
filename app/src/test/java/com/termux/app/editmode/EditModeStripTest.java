@@ -57,7 +57,6 @@ public class EditModeStripTest {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
             @Override public void openExtraKeys() { opened.add("keys"); }
             @Override public void openKeyboardStyle() { opened.add("style"); }
-            @Override public void openDockEditor() { opened.add("dock"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
@@ -192,38 +191,7 @@ public class EditModeStripTest {
         return layer.getContext().getString(res);
     }
 
-    @Test public void fromTheHomeCardEachChipOpensItsOwnCard() {
-        controller.open(Card.HOME);
-        idle();
-        assertEquals(Card.HOME, controller.openCard());
 
-        TextView keyboard = chip(label(com.termux.R.string.edit_mode_card_keyboard));
-        assertNotNull("the Keyboard chip stands beside the open Home card", keyboard);
-        keyboard.performClick();
-        idle();
-        assertEquals(Card.KEYBOARD, controller.openCard());
-
-        chip(label(com.termux.R.string.edit_mode_card_global)).performClick();
-        idle();
-        assertEquals(Card.GLOBAL, controller.openCard());
-
-        chip(label(com.termux.R.string.edit_mode_wallpaper_chip)).performClick();
-        idle();
-        assertEquals(Card.WALLPAPER, controller.openCard());
-
-        chip(label(com.termux.R.string.edit_mode_home_chip)).performClick();
-        idle();
-        assertEquals(Card.HOME, controller.openCard());
-    }
-
-    @Test public void theOpenCardsChipIsLitAndTheOthersAreNot() {
-        controller.open(Card.HOME);
-        idle();
-        chip(label(com.termux.R.string.edit_mode_card_global)).performClick();
-        idle();
-        assertTrue(chip(label(com.termux.R.string.edit_mode_card_global)).isSelected());
-        assertFalse(chip(label(com.termux.R.string.edit_mode_home_chip)).isSelected());
-    }
 
     @Test public void undoRevertAndDoneStayInReachWithACardOpen() {
         controller.open(Card.HOME);
@@ -292,92 +260,9 @@ public class EditModeStripTest {
         assertNull(chip("No changes"));
     }
 
-    /** #483: the chips stand Global, Wallpaper, Home, Dock on the first row, Workspace, Keyboard on the second. */
-    @Test public void theChipsStandInTwoRowsInTheBoardsOrder() {
-        withBar = true;
-        controller.open(null);
-        idle();
-        int[] order = {com.termux.R.string.edit_mode_card_global, com.termux.R.string.edit_mode_wallpaper_chip,
-            com.termux.R.string.edit_mode_home_chip, com.termux.R.string.edit_mode_bar_chip,
-            com.termux.R.string.edit_mode_card_windows, com.termux.R.string.edit_mode_card_keyboard};
-        TextView[] chips = new TextView[order.length];
-        for (int i = 0; i < order.length; i++) {
-            chips[i] = chip(label(order[i]));
-            assertNotNull(label(order[i]), chips[i]);
-        }
-        for (int i = 1; i < 4; i++) {
-            assertEquals("first row", chips[0].getTop(), chips[i].getTop());
-            assertTrue("in order", chips[i - 1].getLeft() < chips[i].getLeft());
-        }
-        assertTrue("second row below", chips[4].getTop() > chips[3].getTop());
-        assertEquals(chips[4].getTop(), chips[5].getTop());
-        assertTrue(chips[4].getLeft() < chips[5].getLeft());
-        View done = glyph(label(com.termux.R.string.edit_mode_done_label_none));
-        assertNotNull(done);
-        assertTrue("the glyphs end the second row", done.getLeft() > chips[5].getRight()
-            && done.getTop() >= chips[5].getTop() - 4);
-    }
 
-    @Test public void withoutABarThereIsNoBarChip() {
-        controller.open(null);
-        idle();
-        assertNull(chip(label(com.termux.R.string.edit_mode_bar_chip)));
-    }
 
-    @Test public void everyCardsChipStandsWholeFromEveryDoor() {
-        // Round 2: from Overview's Edit the chips were crushed to "Keyboard" and a clipped "Al",
-        // the count printed over them, and Bar, Wallpaper, Home and Windows were out of reach.
-        withBar = true;
-        int[] chips = {com.termux.R.string.edit_mode_card_keyboard, com.termux.R.string.edit_mode_card_global,
-            com.termux.R.string.edit_mode_wallpaper_chip, com.termux.R.string.edit_mode_home_chip,
-            com.termux.R.string.edit_mode_bar_chip, com.termux.R.string.edit_mode_card_windows};
-        // Overview's Edit (no card), a hold on empty Home, a window menu's Edit look.
-        for (Card door : new Card[] {null, Card.HOME, Card.WINDOWS}) {
-            controller.open(door);
-            idle();
-            View done = glyph(label(com.termux.R.string.edit_mode_done_label_none));
-            assertNotNull(done);
-            View strip = (View) done.getParent();
-            for (int res : chips) {
-                TextView chip = chip(label(res));
-                assertNotNull(label(res) + " from " + door, chip);
-                int natural = (int) Math.ceil(chip.getPaint().measureText(chip.getText().toString()))
-                    + chip.getPaddingLeft() + chip.getPaddingRight();
-                assertTrue(label(res) + " whole from " + door + ": " + chip.getWidth() + " < " + natural,
-                    chip.getWidth() >= natural);
-                assertTrue(label(res) + " inside the strip", chip.getLeft() >= 0 && chip.getRight() <= strip.getWidth());
-                for (int other : new int[] {com.termux.R.string.edit_mode_undo_label_none,
-                        com.termux.R.string.edit_mode_revert_label_none,
-                        com.termux.R.string.edit_mode_done_label_none}) {
-                    View button = glyph(label(other));
-                    assertNotNull(label(other), button);
-                    boolean apart = chip.getRight() <= button.getLeft() || button.getRight() <= chip.getLeft()
-                        || chip.getBottom() <= button.getTop() || button.getBottom() <= chip.getTop();
-                    assertTrue(label(res) + " clear of " + label(other), apart);
-                }
-                chip.performClick();
-                idle();
-            }
-            controller.leave();
-            idle();
-        }
-    }
 
-    @Test public void theKeyboardChipStandsWhenEditModeOpensWithTheKeyboardUp() {
-        // Review of round 2: with the keyboard already up the Keyboard card was out of the strip.
-        keys = new View(layer.getContext());
-        layer.addView(keys, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 700,
-            android.view.Gravity.BOTTOM));
-        keyboardUp = true;
-        controller.open(Card.HOME);
-        idle();
-
-        TextView keyboard = chip(label(com.termux.R.string.edit_mode_card_keyboard));
-        assertNotNull("the Keyboard chip stands with the keyboard up", keyboard);
-        keyboard.performClick();
-        idle();
-        assertEquals(Card.KEYBOARD, controller.openCard());
-    }
 
     @Test public void chipsStandInTwoRowsWithTheButtonsEndingTheSecond() {
         // Global, Wallpaper, Home, Dock / Workspace, Keyboard at 360 dp less the strip's padding.
@@ -465,7 +350,7 @@ public class EditModeStripTest {
         assertTrue("the bar is lifted clear of the strip", lifted > 0);
         assertTrue(screenTop(barStand) + barStand.getHeight() <= stripTop);
 
-        chip(label(com.termux.R.string.edit_mode_bar_chip)).performClick();
+        controller.openCard(Card.BAR);
         idle();
         idle();
         assertEquals(Card.BAR, controller.openCard());
@@ -549,18 +434,6 @@ public class EditModeStripTest {
         return null;
     }
 
-    /** Round 3: the strip's chips are pills, the open card's lit in the accent. */
-    @Test public void theStripsChipsArePillsAndTheOpenCardsIsLit() {
-        controller.open(Card.HOME);
-        idle();
-        TextView home = chip(label(com.termux.R.string.edit_mode_home_chip));
-        TextView global = chip(label(com.termux.R.string.edit_mode_card_global));
-        assertTrue(home.getBackground() instanceof android.graphics.drawable.RippleDrawable);
-        assertTrue(global.getBackground() instanceof android.graphics.drawable.RippleDrawable);
-        assertTrue(home.isSelected());
-        assertTrue("lit and plain chips read in different inks",
-            home.getCurrentTextColor() != global.getCurrentTextColor());
-    }
 
     @Nullable
     private static TextView labelled(@NonNull View view, @NonNull String text) {
@@ -572,17 +445,6 @@ public class EditModeStripTest {
             if (found != null) return found;
         }
         return null;
-    }
-
-    /** The Dock card ends with one pencil glyph, no caption line, that asks the host for the Dock editor. */
-    @Test public void theDockCardsPencilOpensTheDockEditorThroughTheHost() {
-        withBar = true;
-        controller.open(Card.BAR);
-        idle();
-        View pencil = described(layer, label(com.termux.R.string.dock_editor_door_label));
-        assertTrue("the door is a glyph", pencil instanceof android.widget.ImageButton);
-        pencil.performClick();
-        assertEquals(java.util.Arrays.asList("dock"), opened);
     }
 
     /** #454's remainder: a hold on a card's row offers Copy as config, the control's registry id. */
@@ -637,19 +499,6 @@ public class EditModeStripTest {
         assertTrue("a row with an id offers it", ((View) dim.getParent()).isLongClickable());
     }
 
-    /** Round 4: the pill's insets took the chips' padding: they ran together and Done was a circle. */
-    @Test public void everyStripChipKeepsRoomAroundItsTextInsideItsPill() {
-        controller.open(Card.HOME);
-        idle();
-        float density = layer.getResources().getDisplayMetrics().density;
-        int room = Math.round((EditModeController.STRIP_CHIP_GAP_DP + EditModeController.STRIP_CHIP_PAD_DP) * density);
-        for (int res : new int[] {com.termux.R.string.edit_mode_home_chip, com.termux.R.string.edit_mode_card_global}) {
-            TextView chip = chip(label(res));
-            assertNotNull(label(res), chip);
-            assertEquals(label(res), room, chip.getPaddingLeft());
-            assertEquals(label(res), room, chip.getPaddingRight());
-        }
-    }
 
     /** Review of round 3: the lift was read off the bar mid-ride; a ride never changes it. */
     @Test public void theBarsRideNeverChangesItsLiftAboveTheStrip() {
@@ -787,5 +636,165 @@ public class EditModeStripTest {
         assertEquals(new EditOutlines.Box(120, 100, 300, 700), fish.box);
         controller.leave();
         assertNull("leaving stops listening", windowsAtRest);
+    }
+
+    // ------------------------------------------------------------ one edit mode: the bar and the list
+
+    @Nullable
+    private static WidgetEditBar bar(@NonNull View view) {
+        if (view instanceof WidgetEditBar) return (WidgetEditBar) view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            WidgetEditBar found = bar(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @NonNull
+    private List<String> path() {
+        WidgetEditBar bar = bar(layer);
+        assertNotNull(bar);
+        List<String> names = new java.util.ArrayList<>();
+        ViewGroup path = bar.pathView();
+        for (int i = 0; i < path.getChildCount(); i++) {
+            View child = path.getChildAt(i);
+            if (child.hasOnClickListeners()) names.add(((TextView) child).getText().toString());
+        }
+        return names;
+    }
+
+    /** Whether a visible text reads {@code words} anywhere under {@code view}. */
+    private static boolean shows(@NonNull View view, @NonNull String words) {
+        if (view.getVisibility() != View.VISIBLE) return false;
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) return true;
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) if (shows(group.getChildAt(i), words)) return true;
+        return false;
+    }
+
+    private void tapPath(@NonNull String name) {
+        ViewGroup path = bar(layer).pathView();
+        for (int i = 0; i < path.getChildCount(); i++) {
+            View child = path.getChildAt(i);
+            if (child.hasOnClickListeners() && name.contentEquals(((TextView) child).getText())) {
+                child.performClick();
+                idle();
+                return;
+            }
+        }
+        throw new AssertionError("no " + name + " in " + path());
+    }
+
+    /** Spec "One bar": Add, the selection, Undo, Revert, Done; the six chips are gone. */
+    @Test public void theBarIsAddTheSelectionUndoRevertDone() {
+        withBar = true;
+        controller.open(null);
+        idle();
+        WidgetEditBar bar = bar(layer);
+        assertNotNull(bar);
+        assertEquals(View.VISIBLE, bar.addChip().getVisibility());
+        assertEquals(View.GONE, bar.gridChip().getVisibility());
+        assertEquals(View.GONE, bar.helpButton().getVisibility());
+        assertEquals("nothing selected: the bar names the page",
+            java.util.Arrays.asList(label(com.termux.R.string.edit_mode_card_home)), path());
+        assertNull("no chips", chip(label(com.termux.R.string.edit_mode_card_global)));
+        assertNull(chip(label(com.termux.R.string.edit_mode_card_keyboard)));
+    }
+
+    @Test public void theBarNamesThePathAndAParentsNameSelectsIt() {
+        withBar = true;
+        controller.open(Card.BAR);
+        idle();
+        assertEquals(java.util.Arrays.asList(label(com.termux.R.string.edit_mode_card_home),
+            label(com.termux.R.string.edit_mode_card_control_bar)), path());
+        tapPath(label(com.termux.R.string.edit_mode_card_home));
+        assertEquals(Card.HOME, controller.openCard());
+        assertEquals(com.termux.app.things.ThingIds.HOME, controller.selectedThing());
+    }
+
+    @Test public void theSelectionOpensTheListAndAChoiceRaisesItsCard() {
+        controller.open(null);
+        idle();
+        tapPath(label(com.termux.R.string.edit_mode_card_home));
+        android.widget.LinearLayout rows = controller.listRows();
+        assertNotNull("the list is up", rows);
+        TextView global = find(rows, label(com.termux.R.string.edit_mode_global_thing));
+        assertNotNull("everywhere: the Global look", global);
+        assertTrue("its section", shows(rows, label(com.termux.R.string.edit_mode_list_everywhere)));
+        global.performClick();
+        idle();
+        assertNull("the list goes", controller.listRows());
+        assertEquals(Card.GLOBAL, controller.openCard());
+        assertEquals(com.termux.app.things.ThingIds.GLOBAL, controller.selectedThing());
+    }
+
+    @Test public void backPutsTheListDownThenTheSelectionThenLeaves() {
+        controller.open(Card.HOME);
+        idle();
+        tapPath(label(com.termux.R.string.edit_mode_card_home));
+        assertTrue(controller.onBack());
+        assertNull(controller.listRows());
+        assertTrue(controller.isOpen());
+        assertTrue(controller.onBack());
+        assertNull(controller.openCard());
+        assertNull(controller.selectedThing());
+        assertTrue(controller.isOpen());
+        assertTrue(controller.onBack());
+        assertFalse(controller.isOpen());
+    }
+
+    /** The list put down without a choice brings the selection's card back up. */
+    @Test public void dismissListRestoresSelectedCard() {
+        controller.open(Card.HOME);
+        idle();
+        assertEquals(Card.HOME, controller.openCard());
+        tapPath(label(com.termux.R.string.edit_mode_card_home));
+        assertNotNull("the list is up", controller.listRows());
+        assertNull("the list stands in the card's place", controller.openCard());
+        assertTrue(controller.onBack());
+        idle();
+        assertNull("the list goes", controller.listRows());
+        assertEquals("the card is back", Card.HOME, controller.openCard());
+        assertEquals(com.termux.app.things.ThingIds.HOME, controller.selectedThing());
+    }
+
+    /** A provider's thing takes a press, is selected, raises its card and ends the bar's path. */
+    @Test public void aProvidersThingTakesThePressAndRaisesItsCard() {
+        List<String> said = new java.util.ArrayList<>();
+        com.termux.app.things.Thing clock = new com.termux.app.things.Thing("widget:7",
+            com.termux.app.things.ThingIds.WIDGET, com.termux.app.things.ThingIds.HOME, "Clock",
+            () -> new com.termux.app.things.Thing.Box(100, 100, 400, 300));
+        com.termux.app.things.ThingProvider widgets = new com.termux.app.things.ThingProvider() {
+            @Nullable @Override public com.termux.app.things.Thing hitTest(float x, float y) {
+                return clock.onScreen().contains(x, y) ? clock : null;
+            }
+            @Override public void things(@NonNull List<com.termux.app.things.Thing> out) { out.add(clock); }
+            @Override public void selectionChanged(@NonNull com.termux.app.things.Selection selection) {
+                said.add("selected " + selection.ids());
+            }
+            @Override public void attach(@Nullable com.termux.app.journal.EditJournal journal) {
+                said.add(journal == null ? "detached" : "attached");
+            }
+        };
+        controller.registerProvider(widgets);
+        controller.open(null);
+        idle();
+        assertTrue(said.contains("attached"));
+        com.termux.app.things.TouchDispatch.Target target = controller.touchTarget();
+        assertNull("bare space is not edit mode's", target.hit(700, 1000));
+        com.termux.app.things.ThingRegistry.Hit hit = target.hit(200, 200);
+        assertNotNull(hit);
+        target.select(hit);
+        idle();
+        assertEquals("widget:7", controller.selectedThing());
+        assertTrue(said.contains("selected [widget:7]"));
+        assertEquals(java.util.Arrays.asList(label(com.termux.R.string.edit_mode_card_home), "Clock"), path());
+        assertTrue("its card (a placeholder until it has one)",
+            shows(layer, label(com.termux.R.string.edit_mode_thing_no_card)));
+        controller.leave();
+        assertTrue(said.contains("detached"));
     }
 }

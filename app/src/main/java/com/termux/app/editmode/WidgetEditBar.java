@@ -3,7 +3,7 @@ package com.termux.app.editmode;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
+
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.google.android.material.color.MaterialColors;
@@ -43,7 +44,131 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         default void onRemoveWidget() { }
         /** The selected widget's settings gear. */
         default void onWidgetSettings() { }
+        /**
+         * A name in edit mode's selection path: a parent's selects that parent, the last opens the
+         * list of everything. Only on a bar made {@link #forEditMode}.
+         */
+        default void onPathSegment(@NonNull com.termux.app.things.BarPath.Segment segment) { }
     }
+
+    /**
+     * Edit mode's one bar: Add, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
+     * chip and Help stay away; {@link #setPath} fills the middle.
+     */
+    @NonNull
+    public static WidgetEditBar forEditMode(@NonNull Context context, @NonNull Actions actions,
+                                            @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
+        WidgetEditBar bar = new WidgetEditBar(context, actions, glass);
+        bar.mActions = actions;
+        bar.mGridChip.setVisibility(GONE);
+        bar.mHelp.setVisibility(GONE);
+        bar.mAddChip.setText(R.string.edit_mode_add_chip);
+        bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
+        float density = context.getResources().getDisplayMetrics().density;
+        PathRow path = new PathRow(context);
+        path.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        path.setGravity(Gravity.CENTER_VERTICAL);
+        path.setMinimumHeight(dp(density, EditModeController.TOUCH_DP + 8));
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, true,
+            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
+        int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
+            - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
+        int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
+        path.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            (ink & 0x00FFFFFF) | (0x33 << 24), gap, vertical));
+        int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
+        path.setPadding(pad, 0, pad, 0);
+        bar.mStrip.addView(path, bar.mStrip.indexOfChild(bar.mAddChip) + 1);
+        bar.mPath = path;
+        bar.mStrip.bindFlexible(path);
+        return bar;
+    }
+
+    @Nullable private Actions mActions;
+    @Nullable private PathRow mPath;
+    /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
+    @NonNull private String mPathShown = "";
+
+    /**
+     * Shows the selection's path ({@code Home › Clock}); each name is a button. Set only when it
+     * changed, so a refresh never lays the bar out again for nothing.
+     */
+    public void setPath(@NonNull java.util.List<com.termux.app.things.BarPath.Segment> segments) {
+        PathRow path = mPath;
+        Actions actions = mActions;
+        if (path == null || actions == null) return;
+        Context context = getContext();
+        String separator = context.getString(R.string.edit_mode_path_separator);
+        String key = com.termux.app.things.BarPath.spoken(segments, "\u0000");
+        if (key.equals(mPathShown) && path.getChildCount() > 0) return;
+        mPathShown = key;
+        path.removeAllViews();
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int faint = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, ink);
+        for (int i = 0; i < segments.size(); i++) {
+            com.termux.app.things.BarPath.Segment segment = segments.get(i);
+            if (i > 0) {
+                TextView cut = new TextView(context);
+                cut.setText(separator.trim());
+                cut.setTextColor(faint);
+                cut.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                cut.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                cut.setPadding(dp(context.getResources().getDisplayMetrics().density, 4), 0,
+                    dp(context.getResources().getDisplayMetrics().density, 4), 0);
+                path.addView(cut);
+            }
+            TextView name = new TextView(context);
+            name.setText(segment.label);
+            name.setSingleLine(true);
+            // The last name is the thing selected: a cut takes its start, never its end.
+            name.setEllipsize(segment.last ? android.text.TextUtils.TruncateAt.START
+                : android.text.TextUtils.TruncateAt.END);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            name.setTextColor(segment.last ? ink : faint);
+            name.setMinHeight(dp(context.getResources().getDisplayMetrics().density, EditModeController.TOUCH_DP));
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            name.setContentDescription(segment.last
+                ? context.getString(R.string.edit_mode_path_list_label, segment.label)
+                : context.getString(R.string.edit_mode_path_parent_label, segment.label));
+            name.setOnClickListener(view -> actions.onPathSegment(segment));
+            path.addView(name);
+        }
+    }
+
+    /**
+     * The selection's path on one line: when the row is narrower than its names, the earliest
+     * give way (shrunk, then to nothing), so the last name, the thing selected, stays readable;
+     * a last name alone too long is cut at its start.
+     */
+    private static final class PathRow extends android.widget.LinearLayout {
+        PathRow(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), heightMeasureSpec);
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return;
+            int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int excess = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - available;
+            int height = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.AT_MOST);
+            for (int i = 0; i < getChildCount() && excess > 0; i++) {
+                View child = getChildAt(i);
+                int width = child.getMeasuredWidth();
+                int cut = Math.min(excess, width);
+                child.measure(MeasureSpec.makeMeasureSpec(width - cut, MeasureSpec.EXACTLY), height);
+                excess -= cut;
+            }
+            int total = getPaddingLeft() + getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) total += getChildAt(i).getMeasuredWidth();
+            setMeasuredDimension(Math.min(total, MeasureSpec.getSize(widthMeasureSpec)),
+                getMeasuredHeight());
+        }
+    }
+
+    /** The path's names as they stand, for a test. */
+    @VisibleForTesting @Nullable public android.view.ViewGroup pathView() { return mPath; }
 
     @NonNull private final EditStripLayout mStrip;
     @NonNull private final TextView mAddChip;
@@ -55,13 +180,39 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @NonNull private final EditGlyphButton mRevert;
     @NonNull private final EditGlyphButton mDone;
     private int mChanges = -1;
+    /** The strip wears the sheets' glass only while the bar is VISIBLE (it is kept GONE between sessions). */
+    @NonNull private final com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
+
+    /** Dresses or releases the strip's glass by the bar's visibility; the owner calls it after changing it. */
+    public void syncLook() {
+        mLook.sync(mStrip);
+    }
+
+    /** The Look changed: a strip wearing glass asks for it again. */
+    public void redressLook() {
+        mLook.redress();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (changed == this && mLook != null) mLook.sync(mStrip);
+    }
 
     public WidgetEditBar(@NonNull Context context, @NonNull Actions actions) {
+        this(context, actions, null);
+    }
+
+    /** {@code glass}: the sheets' glass the strip wears; null wears the solid sheet fill. */
+    public WidgetEditBar(@NonNull Context context, @NonNull Actions actions,
+                         @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
         super(context);
         float density = context.getResources().getDisplayMetrics().density;
         mStrip = new EditStripLayout(context);
         mStrip.setPadding(dp(density, 16), dp(density, 4), dp(density, 4), dp(density, 4));
-        mStrip.setBackground(panel(context, dp(density, EditModeController.TOUCH_DP)));
+        mLook = new com.termux.app.surfaces.EditSurfaceLook.Dresser(glass);
+        mLook.track(mStrip, dp(density, EditModeController.TOUCH_DP));
+        mLook.sync(mStrip);
         mStrip.setClickable(true);
         addView(mStrip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
@@ -233,34 +384,17 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             chip.setCompoundDrawablesRelative(icon, null, null, null);
             chip.setCompoundDrawablePadding(dp(density, 6));
         }
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(density, EditModeController.STRIP_PILL_DP) / 2f);
-        pill.setColor((ink & 0x00FFFFFF) | (EditModeController.STRIP_PILL_FILL_ALPHA << 24));
+        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
         int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
             - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
         int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
-        chip.setBackground(new RippleDrawable(ColorStateList.valueOf((ink & 0x00FFFFFF) | (0x33 << 24)),
-            new InsetDrawable(pill, gap, vertical, gap, vertical), null));
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            (ink & 0x00FFFFFF) | (0x33 << 24), gap, vertical));
         // A background with insets puts its own padding on the view: the text keeps the pill's room.
         int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
         chip.setPadding(pad, 0, pad, 0);
         return chip;
-    }
-
-    /** The edit bar's panel: the Appearance editor's sheet fill, outlined in dark themes. */
-    @NonNull
-    private static GradientDrawable panel(@NonNull Context context, float radius) {
-        boolean dark = com.termux.app.surfaces.EditorSheetFill.dark(context);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(MaterialColors.getColor(context,
-            com.termux.app.surfaces.EditorSheetFill.fill(dark), 0));
-        if (dark) {
-            fill.setStroke(Math.round(context.getResources().getDisplayMetrics().density),
-                MaterialColors.getColor(context,
-                    com.google.android.material.R.attr.colorOutlineVariant, 0));
-        }
-        return fill;
     }
 
     private static int dp(float density, int value) {

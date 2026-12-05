@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_sheet_title">Add</string>
+    <string name="add_sheet_replace_title">Replace with</string>
+    <string name="add_section_widgets">Widgets</string>
+    <string name="add_section_dock">Dock</string>
+    <string name="add_section_apps">Apps</string>
+    <string name="add_section_pages">Pages</string>
+    <string name="add_search_widgets">Search widgets</string>
+    <string name="add_search_dock">Search Dock buttons</string>
+    <string name="add_search_apps">Search apps</string>
+    <string name="add_nothing_fits">Nothing here fits that place</string>
+    <string name="add_widgets_unavailable">Widgets go on Home. Open Home to add one.</string>
+    <string name="add_page_home">Home page</string>
+    <string name="add_page_workspace">Workspace</string>
+    <string name="widget_undo_failed">Could not put the layout back</string>
+    <string name="edit_widget_replace">Replace this widget</string>
+    <string name="edit_widget_card">Card</string>
+    <string name="edit_widget_bare">Bare</string>
+    <string name="edit_widget_narrower">Narrower</string>
+    <string name="edit_widget_wider">Wider</string>
+    <string name="edit_widget_shorter">Shorter</string>
+    <string name="edit_widget_taller">Taller</string>
+    <string name="edit_widget_size">%1$d × %2$d</string>
+</resources>

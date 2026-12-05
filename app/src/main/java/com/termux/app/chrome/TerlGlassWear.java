@@ -70,6 +70,16 @@ public final class TerlGlassWear {
          */
         @Nullable
         Object frameNow();
+
+        /**
+         * Whether the frame {@link #frameNow} cannot answer yet is on its way (the cache is
+         * blurring it): a glass holding a frame keeps it until that one lands
+         * ({@link #keepsHeld}). False when nothing will come, so the glass is dressed with what
+         * there is.
+         */
+        default boolean frameComing() {
+            return false;
+        }
     }
 
     /** The service, read when a glass is worn: null before the window has one. */
@@ -130,6 +140,26 @@ public final class TerlGlassWear {
     }
 
     /**
+     * Whether a stored-frame glass keeps the frame it holds rather than being dressed with none: a
+     * wallpaper change emptied the cache and the new frame is still being blurred ({@code coming}).
+     * The glass shows the old wallpaper's blur for that moment, never the tint alone (the sheets
+     * went see-through for seconds after every photo try, emulator 12-05), and swaps once the new
+     * frame lands; the old one is let go at that swap. With nothing coming it is dressed bare, so
+     * a frame that cannot be made never pins the old one.
+     */
+    public static boolean keepsHeld(boolean live, @Nullable Object heldFrame, @Nullable Object frameNow,
+                                    boolean coming) {
+        return !live && heldFrame != null && frameNow == null && coming;
+    }
+
+    /** Whether {@code w}, a stored-frame glass, is dressed again now: its frame moved, and not to a gap. */
+    private static boolean redressStored(@NonNull Worn w) {
+        Object now = w.builder.frameNow();
+        if (!restores(w.live, w.heldFrame, now)) return false;
+        return !keepsHeld(w.live, w.heldFrame, now, w.builder.frameComing());
+    }
+
+    /**
      * {@code anchor}'s glass: registered as {@code element} in the window layer it stands in
      * ({@code layer} while it stands in none) while it samples what
      * is beneath ({@code samples}), built by {@code builder} for the kind the service grants. Asked
@@ -175,7 +205,7 @@ public final class TerlGlassWear {
             Worn w = worn.get(i);
             // A glass refused a Live picture asks again on the same passes: the recorder may have
             // room now (another surface let its picture go), which no grant change reports.
-            if (w.refused || restores(w.live, w.heldFrame, w.builder.frameNow())) dress(w);
+            if (w.refused || redressStored(w)) dress(w);
         }
     }
 
@@ -194,18 +224,20 @@ public final class TerlGlassWear {
     }
 
     /**
-     * The blur cache was cleared (a new wallpaper, a trim): every stored-frame glass is dressed
-     * again now with what the cache has (nothing, until the next frame lands and
-     * {@link #refreshStored} dresses it with that), so the frame it drew is let go by the drawable
-     * itself. Until then {@link #holds} keeps answering for it, since the drawable still draws it:
-     * the bookkeeping follows what the drawable holds (review P2). Called after the clear, posted.
+     * The blur cache was cleared (a new wallpaper, a trim): every stored-frame glass keeps the
+     * frame it draws while the cache blurs its replacement ({@link #keepsHeld}), and is dressed
+     * with that one by {@link #refreshStored} as it lands; the old frame is let go at that swap.
+     * When no replacement is coming, it is dressed now with what the cache has (nothing), so the
+     * drawable lets the frame go. Either way {@link #holds} answers for the frame while the
+     * drawable draws it: the bookkeeping follows what the drawable holds (review P2). Called after
+     * the clear, posted.
      */
     public void onCacheCleared() {
         if (mWorn.isEmpty()) return;
         List<Worn> worn = new ArrayList<>(mWorn.values());
         for (int i = 0; i < worn.size(); i++) {
             Worn w = worn.get(i);
-            if (!w.live && w.heldFrame != null && mWorn.get(w.anchor) == w) dress(w);
+            if (!w.live && w.heldFrame != null && mWorn.get(w.anchor) == w && redressStored(w)) dress(w);
         }
     }
 
@@ -274,11 +306,14 @@ public final class TerlGlassWear {
             unrouteChrome(glass, worn.element);
         }
         boolean wasLive = worn.live;
+        Object wasHeld = worn.heldFrame;
         worn.live = live != null;
         worn.heldFrame = live != null ? null : worn.builder.frameNow();
         Drawable built = worn.builder.build(live);
         SwappingGlass target = worn.glass;
         if (target != null) target.show(built);
+        // A stored frame swapped: the view draws its background again once, whatever wraps it.
+        if (!worn.live && wasHeld != worn.heldFrame) worn.anchor.invalidate();
         // A recording let go frees a slot: a glass refused one asks again.
         if (wasLive && !worn.live) retryRefused(worn);
     }

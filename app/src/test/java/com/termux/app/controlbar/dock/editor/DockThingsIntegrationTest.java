@@ -1,0 +1,890 @@
+package com.termux.app.controlbar.dock.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.controlbar.BarReadingSwitches;
+import com.termux.app.controlbar.DockPages;
+import com.termux.app.controlbar.ReadingKind;
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayoutStore;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.editmode.EditSession;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.things.AddItem;
+import com.termux.app.things.Selection;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingCard;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingProvider;
+import com.termux.app.window.WindowLayer;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The Dock's things driven as edit mode drives them, over a stand-in for the live Dock whose
+ * geometry lands only when told (as {@code ControlBarView} posts it after a step's layout pass).
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
+public class DockThingsIntegrationTest {
+
+    /** Where the stand-in lays the Dock out, px: the rows start right of the row handles. */
+    private static final int LEFT = 80;
+    private static final int TOP = 400;
+    private static final int CELL = 40;
+    private static final int ROW = 48;
+
+    private Activity activity;
+    private FrameLayout root;
+    private FrameLayout editorLayer;
+    /** The journal of the visit {@link #openAsStored} began. */
+    private EditJournal journal;
+    /** The anchors that wear (and have not let go) the picking sheet's glass. */
+    private final java.util.Set<View> worn = new java.util.HashSet<>();
+    private final com.termux.app.surfaces.EditSurfaceLook.Glass glass =
+        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
+            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
+                worn.add(anchor);
+                return null;
+            }
+            @Override public void release(@NonNull View anchor) { worn.remove(anchor); }
+        };
+    private DockThings things;
+    private final FakeStage stage = new FakeStage();
+    private final FakeEditMode editMode = new FakeEditMode();
+    private DockLayoutKind front = DockLayoutKind.TERMINAL;
+
+    @Before
+    public void setUp() {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        root = new FrameLayout(activity);
+        editorLayer = new FrameLayout(activity);
+        editorLayer.setId(WindowLayer.EDITOR.hostId());
+        root.addView(editorLayer);
+        activity.setContentView(root);
+        things = new DockThings(this::host, editMode);
+    }
+
+    @Nullable
+    private LauncherDockEditorHost host() {
+        return new LauncherDockEditorHost(activity, stage, () -> front, () -> false, () -> { }, () -> true,
+            () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, glass);
+    }
+
+    /** The window's layout pass, then whatever it posted. */
+    private void layout() {
+        root.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 1000, 2000);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        root.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 1000, 2000);
+    }
+
+    private void store(@NonNull DockLayouts layouts) {
+        assertNull(DockLayoutStore.shared(activity).update(layouts));
+    }
+
+    @NonNull
+    private static DockLayout keys(@NonNull String... at) {
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < at.length; i++) {
+            if (at[i] != null) items.add(DockItem.button(DockButton.of(DockAct.key(at[i])), i));
+        }
+        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, items)));
+    }
+
+    /** Terminal: a, b at cells 0 and 1, c at cell 3; Linux apps follows Terminal. */
+    private void open() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c")));
+        openAsStored();
+    }
+
+    private void openAsStored() {
+        journal = new EditJournal();
+        things.attach(journal);
+        assertTrue(things.isOpen());
+        stage.land();
+    }
+
+    @NonNull
+    private DockEditorController controller() {
+        DockEditorController controller = things.controller();
+        assertNotNull(controller);
+        return controller;
+    }
+
+    @NonNull
+    private static String id(int row, int page, int first) {
+        return DockThings.itemId(DockEdit.Spot.of(row, page, first));
+    }
+
+    @NonNull
+    private Thing thing(@NonNull String id) {
+        Thing thing = things.find(id);
+        assertNotNull(id, thing);
+        return thing;
+    }
+
+    /** The middle of cell {@code cell} of the first row, screen px. */
+    private float cellX(int cell) {
+        // The row's box starts at its first cell.
+        Thing.Box row = thing(DockThings.rowId(0)).onScreen();
+        return row.left + cell * CELL + CELL / 2f;
+    }
+
+    private float rowY() {
+        Thing.Box row = thing(DockThings.rowId(0)).onScreen();
+        return (row.top + row.bottom) / 2f;
+    }
+
+    @Nullable
+    private DockItem at(@NonNull DockLayoutKind kind, int first) {
+        for (DockItem item : DockLayoutStore.shared(activity).current().of(kind).itemsOf(0, 0)) {
+            if (item.first() == first) return item;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------ Add and Replace
+
+    @Test
+    public void addAndReplaceFromEditMode() {
+        open();
+        AddItem tab = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", DockButton.of(DockAct.key("tab")));
+        assertTrue(things.canPlace(tab, null));
+        String placed = things.place(tab, null);
+        assertNotNull(placed);
+        DockEdit.Spot spot = DockThings.spotOf(placed);
+        assertNotNull(spot);
+        assertEquals(DockButton.of(DockAct.key("tab")), at(DockLayoutKind.TERMINAL, spot.first).button());
+        stage.land();
+        assertNotNull("the new key is a thing once the Dock lays it out", things.find(placed));
+
+        // Replace keeps the row, the page and the width: b at cell 1 becomes Esc there.
+        String b = id(0, 0, 1);
+        AddItem esc = new AddItem(AddItem.KIND_DOCK, "key:esc", "Esc", DockButton.of(DockAct.key("esc")));
+        assertTrue(things.canPlace(esc, b));
+        assertEquals(b, things.place(esc, b));
+        DockItem replaced = at(DockLayoutKind.TERMINAL, 1);
+        assertNotNull(replaced);
+        assertEquals(1, replaced.width());
+        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
+        // A block wider than the key cannot keep its width; a thing that is not the Dock's is not replaced.
+        AddItem readings = new AddItem(AddItem.KIND_DOCK, "block:readings", "Readings", DockBlock.READINGS);
+        assertFalse(things.canPlace(readings, b));
+        assertFalse(things.canPlace(esc, "widget:7"));
+        AddItem widget = new AddItem(AddItem.KIND_WIDGET, "clock", "Clock", null);
+        assertFalse(things.canPlace(widget, null));
+    }
+
+    /** Terminal: a at cell 0, b two cells wide at cell 1, c at cell 4. */
+    private void storeWideB() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.button(DockButton.of(DockAct.key("b")), 1, 2, DockItem.NO_PILL),
+                DockItem.button(DockButton.of(DockAct.key("c")), 4)))));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+    }
+
+    private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab",
+        DockButton.of(DockAct.key("tab")));
+    private static final AddItem ESC = new AddItem(AddItem.KIND_DOCK, "key:esc", "Esc",
+        DockButton.of(DockAct.key("esc")));
+
+    /** The one Add sheet as the activity makes it, over the editor layer, offering Tab and Esc. */
+    @NonNull
+    private com.termux.app.editmode.add.AddSheetController addSheet(
+            @NonNull java.util.function.Supplier<List<ThingProvider>> providers,
+            @NonNull java.util.function.Consumer<String> select) {
+        return new com.termux.app.editmode.add.AddSheetController(
+            new com.termux.app.editmode.add.AddSheetController.Host() {
+                @NonNull @Override public android.content.Context context() { return activity; }
+                @Nullable @Override public ViewGroup layer() { return editorLayer; }
+                @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass glass() { return null; }
+                @Nullable @Override public com.termux.app.launcher.widget.WidgetAddSource widgets() { return null; }
+                @NonNull @Override public List<AddItem> dockItems() { return Arrays.asList(TAB, ESC); }
+                @NonNull @Override public List<AddItem> apps() { return Collections.emptyList(); }
+                @Nullable @Override public android.graphics.drawable.Drawable iconOf(@NonNull AddItem item) { return null; }
+                @NonNull @Override public List<ThingProvider> providers() { return providers.get(); }
+                @Nullable @Override public ThingProvider providerOf(@Nullable String thingId) {
+                    return thingId != null && thingId.startsWith(ThingIds.DOCK_ITEM_PREFIX) ? things : null;
+                }
+                @Override public void select(@NonNull String thingId) { select.accept(thingId); }
+                @Override public void searchFocus(@Nullable View editor) { }
+                @Override public void listenLook(@Nullable Runnable changed) { }
+            });
+    }
+
+    /** The view in {@code root} that {@code says} describes, or null. */
+    @Nullable
+    private static View described(@NonNull View root, @NonNull String says) {
+        if (says.contentEquals(String.valueOf(root.getContentDescription())) && root.isShown()) return root;
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = described(group.getChildAt(i), says);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @NonNull
+    private View tapTarget(@NonNull String says) {
+        layout();
+        View view = described(editorLayer, says);
+        assertNotNull("nothing on screen says " + says, view);
+        return view;
+    }
+
+    @Nullable
+    private static <T extends View> T first(@NonNull View root, @NonNull Class<T> type) {
+        if (type.isInstance(root)) return type.cast(root);
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            T found = first(group.getChildAt(i), type);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test
+    public void addAndReplaceDockFromBarButtons() {
+        front = DockLayoutKind.TERMINAL;
+        storeWideB();
+        com.termux.app.editmode.EditModeController[] mode = new com.termux.app.editmode.EditModeController[1];
+        things = new DockThings(this::host, new DockThings.EditMode() {
+            @Override public void selectThings(@NonNull List<String> ids) { mode[0].selectThings(ids); }
+            @Override public void openAddReplacing(@NonNull String id) { mode[0].openAddReplacing(id); }
+        });
+        mode[0] = new com.termux.app.editmode.EditModeController(new EditHost());
+        com.termux.app.editmode.EditModeController edit = mode[0];
+        edit.registerProvider(things);
+        edit.registerCard(DockThings.KIND_ITEM, things.itemCard());
+        edit.registerCard(DockThings.KIND_ROW, things.rowCard());
+        edit.setAddSheet(addSheet(edit::providers, edit::select));
+        edit.open(null);
+        layout();
+        assertTrue(things.isOpen());
+        stage.land();
+
+        // Add with a Dock row selected: the sheet opens on the Dock's entries; a tap adds one, one step.
+        edit.select(DockThings.rowId(0));
+        layout();
+        com.termux.app.editmode.WidgetEditBar bar = first(editorLayer, com.termux.app.editmode.WidgetEditBar.class);
+        assertNotNull(bar);
+        bar.addChip().performClick();
+        tapTarget("Tab").performClick();
+        DockItem added = at(DockLayoutKind.TERMINAL, 3);
+        assertNotNull("Tab went into the first free cell", added);
+        assertEquals(DockButton.of(DockAct.key("tab")), added.button());
+        stage.land();
+        layout();
+        assertTrue(bar.canUndo());
+        bar.undoButton().performClick();
+        assertNull("one Undo takes it off", at(DockLayoutKind.TERMINAL, 3));
+        stage.land();
+
+        // The replace glyph on b's card: the sheet in replace mode; Esc keeps b's row, cell and width.
+        edit.select(id(0, 0, 1));
+        tapTarget(activity.getString(R.string.dock_things_replace)).performClick();
+        tapTarget("Esc").performClick();
+        DockItem replaced = at(DockLayoutKind.TERMINAL, 1);
+        assertNotNull(replaced);
+        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
+        assertEquals("b's width", 2, replaced.width());
+        assertNotNull("c kept its place", at(DockLayoutKind.TERMINAL, 4));
+        stage.land();
+        layout();
+        bar.undoButton().performClick();
+        assertEquals("one Undo puts b back", DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 1).button());
+        edit.leave();
+    }
+
+    @Test
+    public void holdDockEntryDropsAtDockLanding() {
+        open();
+        List<String> selected = new ArrayList<>();
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), selected::add);
+        sheet.open(thing(DockThings.rowId(0)), null);
+        // Cell 2 is free in "a b _ c": the entry is carried there from the sheet's row.
+        View row = tapTarget("Tab");
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5, 0);
+        row.dispatchTouchEvent(down);
+        down.recycle();
+        assertTrue(row.performLongClick());
+        View sheetView = (View) row.getParent();
+        while (!(sheetView instanceof com.termux.app.launcher.widget.WidgetPickerSheetView)) {
+            sheetView = (View) sheetView.getParent();
+        }
+        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), rowY());
+        assertNotNull("the overlay shows where it lands", things.overlay());
+        send(sheetView, android.view.MotionEvent.ACTION_UP, cellX(2), rowY());
+        DockItem landed = at(DockLayoutKind.TERMINAL, 2);
+        assertNotNull("dropped where the indicator showed", landed);
+        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
+        assertEquals(Collections.singletonList(id(0, 0, 2)), selected);
+        assertEquals("one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull(at(DockLayoutKind.TERMINAL, 2));
+    }
+
+    @Test
+    public void holdDockEntryReleasedInsideAfterMoveOutside() {
+        open();
+        List<String> selected = new ArrayList<>();
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), selected::add);
+        sheet.open(thing(DockThings.rowId(0)), null);
+        // Cell 2 is free in "a b _ c": the entry is carried there from the sheet's row.
+        View row = tapTarget("Tab");
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5, 0);
+        row.dispatchTouchEvent(down);
+        down.recycle();
+        assertTrue(row.performLongClick());
+        View sheetView = (View) row.getParent();
+        while (!(sheetView instanceof com.termux.app.launcher.widget.WidgetPickerSheetView)) {
+            sheetView = (View) sheetView.getParent();
+        }
+        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), rowY());
+        // The last move is away from the Dock; the finger lifts over a free cell.
+        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), -2000f);
+        send(sheetView, android.view.MotionEvent.ACTION_UP, cellX(2), rowY());
+        DockItem landed = at(DockLayoutKind.TERMINAL, 2);
+        assertNotNull("dropped where the finger lifted", landed);
+        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
+        assertEquals(Collections.singletonList(id(0, 0, 2)), selected);
+        assertEquals("one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull(at(DockLayoutKind.TERMINAL, 2));
+    }
+
+    private static void send(@NonNull View view, int action, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
+        view.dispatchTouchEvent(event);
+        event.recycle();
+    }
+
+    // ------------------------------------------------------------------------------ selection after a step
+
+    @Test
+    public void moveToEmptyCellKeepsSelection() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.move(cellX(2), rowY());
+        things.endMove(false);
+        assertNotNull("b moved to cell 2", at(DockLayoutKind.TERMINAL, 2));
+        // The Dock has not laid the step out yet: the selection waits instead of clearing.
+        assertEquals(Collections.singletonList(b), editMode.selection.ids());
+        stage.land();
+        assertEquals(Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
+        assertEquals(DockEdit.Spot.of(0, 0, 2), controller().selection().single());
+    }
+
+    @Test
+    public void leftResizeKeepsSelection() {
+        open();
+        String c = id(0, 0, 3);
+        editMode.select(c);
+        ThingProvider.Handle left = new ThingProvider.Handle(c, "left");
+        assertTrue(things.beginSize(left, cellX(3) - CELL / 2f, rowY()));
+        things.size(cellX(2), rowY());
+        things.endSize(false);
+        DockItem grown = at(DockLayoutKind.TERMINAL, 2);
+        assertNotNull(grown);
+        assertEquals(2, grown.width());
+        assertEquals(Collections.singletonList(c), editMode.selection.ids());
+        stage.land();
+        assertEquals(Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
+    }
+
+    // ------------------------------------------------------------------------------ the layout in front
+
+    @Test
+    public void unlinkOnLinuxEditsLinuxLayout() {
+        front = DockLayoutKind.LINUX_APPS;
+        open();
+        // Linked, Linux apps in front edits Terminal's layout.
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+        controller().tapLink();
+        assertFalse(controller().linked());
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+        // Linking again goes back to the layout Linux apps follows.
+        controller().tapLink();
+        controller().confirmLink();
+        assertTrue(controller().linked());
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+    }
+
+    @Test
+    public void frontChangeCancelsDragAndActionPick() {
+        open();
+        DockLayouts before = DockLayoutStore.shared(activity).current();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.move(cellX(2), rowY());
+        // A page swipe brings Home in front mid-drag: the drag ends where it began.
+        front = DockLayoutKind.HOME;
+        stage.frontChanged();
+        assertEquals(DockLayoutKind.HOME, controller().kind());
+        things.move(cellX(2), rowY());
+        things.endMove(false);
+        assertEquals(before, DockLayoutStore.shared(activity).current());
+
+        // An act being picked for Terminal's key is let go when Terminal goes.
+        front = DockLayoutKind.TERMINAL;
+        stage.frontChanged();
+        stage.land();
+        editMode.select(b);
+        controller().pickFor(DockEditorController.Slot.TAP);
+        assertEquals(DockEditorController.Slot.TAP, controller().picking());
+        front = DockLayoutKind.HOME;
+        stage.frontChanged();
+        assertNull(controller().picking());
+        assertFalse(controller().sheetOpen());
+        assertEquals(before, DockLayoutStore.shared(activity).current());
+    }
+
+    // ------------------------------------------------------------------------------ pages
+
+    @Test
+    public void aSidewaysSwipeTurnsTheDocksPagesAndAKeyStillMoves() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        List<List<DockItem>> pages = Arrays.asList(
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.button(DockButton.of(DockAct.key("b")), 1)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), turning));
+        openAsStored();
+        assertEquals(2, controller().pageCount());
+        Thing a = thing(id(0, 0, 0));
+        // Up or down is a move, not a page.
+        assertFalse(things.beginSwipe(a, cellX(0), rowY(), cellX(0) + 2, rowY() - 30));
+        // Sideways, the finger going left: the next page comes in front; nothing is selected or moved.
+        assertTrue(things.beginSwipe(a, cellX(0), rowY(), cellX(0) - 20, rowY()));
+        things.swipe(cellX(0) - 120, rowY());
+        things.endSwipe(false);
+        assertEquals(1, controller().page());
+        assertTrue(controller().selection().isEmpty());
+        assertEquals(turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        stage.land();
+        // A canceled swipe turns nothing.
+        Thing x = thing(id(0, 1, 0));
+        assertTrue(things.beginSwipe(x, cellX(0), rowY(), cellX(0) + 20, rowY()));
+        things.endSwipe(true);
+        assertEquals(1, controller().page());
+        // A drag on the selected key still moves it.
+        editMode.select(x.id);
+        assertTrue(things.beginMove(x, cellX(0), rowY()));
+        things.move(cellX(2), rowY());
+        things.endMove(false);
+        assertNotNull(DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0));
+        assertEquals(2, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL)
+            .rows().get(0).itemsOf(1).get(0).first());
+    }
+
+    @Test
+    public void swipeOnShortTurningRowTurnsWholeDock() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow longer = new DockRow(Arrays.asList(
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0))),
+            DockRow.Show.ALWAYS, false);
+        DockRow shorter = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("s")), 0)));
+        DockLayout layout = DockLayout.of(Arrays.asList(longer, shorter));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        openAsStored();
+        assertEquals(2, controller().pageCount());
+        Thing s = thing(id(1, 0, 0));
+        float y = (s.onScreen().top + s.onScreen().bottom) / 2f;
+        assertTrue("the shorter row turns with the others", things.beginSwipe(s, cellX(0), y, cellX(0) - 20, y));
+        things.swipe(cellX(0) - 120, y);
+        things.endSwipe(false);
+        assertEquals(1, controller().page());
+        assertTrue("nothing selected", controller().selection().isEmpty());
+        assertEquals("nothing moved", layout, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aDockWithOnePageDoesNotTurn() {
+        open();
+        assertFalse(things.beginSwipe(thing(id(0, 0, 0)), cellX(0), rowY(), cellX(0) - 40, rowY()));
+    }
+
+    // ------------------------------------------------------------------------------ cards
+
+    /** The view in {@code root} whose text is {@code words}, or null. */
+    @Nullable
+    private static TextView labelled(@NonNull View root, @NonNull String words) {
+        if (root instanceof TextView && words.contentEquals(((TextView) root).getText())) return (TextView) root;
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView found = labelled(group.getChildAt(i), words);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test
+    public void readingsCardChangesVisibleIndicators() {
+        front = DockLayoutKind.HOME;
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.block(DockBlock.READINGS, 2, 2)))));
+        store(shipped.with(DockLayoutKind.HOME, home));
+        openAsStored();
+        String readings = id(0, 0, 2);
+        editMode.select(readings);
+        ThingCard card = things.itemCard();
+        View view = card.build(activity, thing(readings));
+        card.shown(thing(readings));
+        String memory = activity.getString(R.string.edit_mode_reading_memory);
+        TextView chip = labelled(view, memory);
+        assertNotNull("the Readings block's card offers each reading", chip);
+        assertTrue(chip.isSelected());
+
+        chip.performClick();
+        assertFalse(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
+        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.CPU));
+        card.refresh();
+        assertFalse(labelled(view, memory).isSelected());
+
+        // Undo is edit mode's: the reading comes back and the card shows it on again.
+        editMode.session.undo();
+        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
+        card.refresh();
+        assertTrue(labelled(view, memory).isSelected());
+        // A plain key's card has no readings.
+        editMode.select(id(0, 0, 0));
+        assertNull(labelled(view, memory));
+    }
+
+    @Test
+    public void formOnTheDockCardPicksDockedOrFloating() {
+        open();
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        String floating = activity.getString(R.string.appearance_form_floating);
+        String docked = activity.getString(R.string.appearance_form_docked);
+        assertNotNull(labelled(view, activity.getString(R.string.dock_things_form)));
+        assertTrue(labelled(view, docked).isSelected());
+        labelled(view, floating).performClick();
+        assertEquals(EditSession.Keyed.DOCK_FLOATING, editMode.keyed.form);
+        section.refresh();
+        assertTrue(labelled(view, floating).isSelected());
+        editMode.session.undo();
+        assertEquals(EditSession.Keyed.DOCK_DOCKED, editMode.keyed.form);
+        section.refresh();
+        assertTrue(labelled(view, docked).isSelected());
+    }
+
+    // ------------------------------------------------------------------------------ the overlay and the sheet
+
+    @Test
+    public void theRingOfAnItemInTheLastCellStaysInsideTheCard() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        int cells = shipped.of(DockLayoutKind.TERMINAL).cells();
+        String[] at = new String[cells];
+        at[cells - 1] = "z";
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys(at)));
+        openAsStored();
+        editMode.select(id(0, 0, cells - 1));
+        layout();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        List<android.graphics.RectF> rings = overlay.rings();
+        assertEquals(1, rings.size());
+        DockEditorStage.Box card = controller().geometry().card;
+        assertTrue("ring " + rings.get(0), rings.get(0).right <= card.right);
+        assertTrue(rings.get(0).left >= card.left);
+    }
+
+    @Test
+    public void thePageLineOffersAddPageAndNamesThePages() {
+        open();
+        layout();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        assertEquals(1, controller().pageCount());
+        assertTrue(overlay.pageLineShown());
+        assertEquals("+ Add page", overlay.addPageText());
+        assertNull("one page: nothing to name", overlay.getContentDescription());
+        controller().addPage();
+        stage.land();
+        layout();
+        assertEquals(2, controller().pageCount());
+        assertTrue(String.valueOf(overlay.getContentDescription()).contains("2"));
+    }
+
+    @Test
+    public void thePickingSheetSearchesAndWearsItsGlassOnlyWhileOpen() {
+        open();
+        String a = id(0, 0, 0);
+        editMode.select(a);
+        controller().pickFor(DockEditorController.Slot.TAP);
+        layout();
+        DockEditorSheet sheet = things.sheet();
+        assertNotNull(sheet);
+        assertEquals("in the editor layer", editorLayer, sheet.getParent());
+        assertTrue("open, it wears the glass", worn.contains(sheet.card()));
+        // A search that matches only an id still shows its chip.
+        sheet.search().setText("mod:ctrl");
+        layout();
+        assertNotNull(first(sheet, com.google.android.material.chip.Chip.class));
+        sheet.closeImmediate();
+        assertFalse("closed, it lets go", worn.contains(sheet.card()));
+    }
+
+    @Test
+    public void aLabelShowsOnTheDockAsItIsTypedAndIsOneStepForUndo() {
+        open();
+        String a = id(0, 0, 0);
+        editMode.select(a);
+        ThingCard card = things.itemCard();
+        View view = card.build(activity, thing(a));
+        editorLayer.addView(view);
+        card.shown(thing(a));
+        layout();
+        android.widget.EditText field = first(view, android.widget.EditText.class);
+        assertNotNull("label field", field);
+        field.setFocusableInTouchMode(true);
+        field.requestFocus();
+        field.setText("a");
+        assertEquals("a", at(DockLayoutKind.TERMINAL, 0).button().label());
+        field.setText("a\uF120");
+        layout();
+        assertEquals("a\uF120", at(DockLayoutKind.TERMINAL, 0).button().label());
+        assertTrue("the card was not built again under the field", field.isAttachedToWindow() && field.hasFocus());
+        assertEquals("one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull(at(DockLayoutKind.TERMINAL, 0).button().label());
+    }
+
+    // ------------------------------------------------------------------------------ the overlay's layer
+
+    @Test
+    public void missingEditorLayerDoesNotMountOverlay() {
+        FrameLayout bare = new FrameLayout(activity);
+        activity.setContentView(bare);
+        open();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        assertNull("no editor layer: the overlay is not put anywhere else", overlay.getParent());
+    }
+
+    @Test
+    public void theOverlayJoinsTheEditorLayerUnderEditModesViews() {
+        open();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        assertEquals(editorLayer, overlay.getParent());
+        assertEquals(0, editorLayer.indexOfChild(overlay));
+    }
+
+    // ------------------------------------------------------------------------------ stand-ins
+
+    /** Edit mode's host as the activity's is, over the test's editor layer. */
+    private final class EditHost implements com.termux.app.editmode.EditModeController.Host {
+        private final com.termux.app.look.TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        @NonNull @Override public android.content.Context context() { return activity; }
+        @Nullable @Override public ViewGroup editorLayer() { return editorLayer; }
+        @NonNull @Override public com.termux.app.look.TerlLookStore looks() { return looks; }
+        @Nullable @Override public View keyboardView() { return null; }
+        @Override public boolean isKeyboardShown() { return false; }
+        @Override public boolean showKeyboard() { return false; }
+        @Override public void hideKeyboard() { }
+        @Nullable @Override public EditSession.Launcher launcher() { return null; }
+        @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
+            return Collections.emptyList();
+        }
+        @Override public void warmIconPack(@NonNull String pack) { }
+        @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
+        @Nullable @Override public EditSession.Home home() { return null; }
+        @Override public void onWallpaperTap(@Nullable Runnable tap) { }
+        @Nullable @Override public com.termux.app.editmode.LegibilityMeter.Reading legibility() { return null; }
+        @Override public void onLeft() { }
+    }
+
+    /** The readings switched on, as the bar keeps them. */
+    private static final class Bar implements EditSession.Bar {
+        String shown = "cpu,ram,battery,weather,media";
+        @NonNull @Override public String readings() { return shown; }
+        @Override public void setReadings(@NonNull String value) { shown = value; }
+        @Override public boolean reading() { return true; }
+        @Override public void setReading(boolean on) { }
+        @NonNull @Override public String railSide() { return RAIL_RIGHT; }
+        @Override public void setRailSide(@NonNull String side) { }
+        @NonNull @Override public List<String> toolOptions(@NonNull String place) { return Collections.emptyList(); }
+        @NonNull @Override public String tools(@NonNull String place) { return ""; }
+        @Override public void setTools(@NonNull String place, @NonNull String tools) { }
+    }
+
+    /** The Dock's form, as the chrome's style keeps it. */
+    private static final class Keyed implements EditSession.Keyed {
+        String form = EditSession.Keyed.DOCK_DOCKED;
+        @Nullable @Override public Object get(@NonNull String key) {
+            return DOCK_FORM.equals(key) ? form : null;
+        }
+        @Override public void set(@NonNull String key, @NonNull Object value) {
+            if (DOCK_FORM.equals(key)) form = (String) value;
+        }
+    }
+
+    /** Edit mode's selection as the controller keeps it: ids no provider knows are left out. */
+    private final class FakeEditMode implements DockThings.EditMode {
+        final Selection selection = new Selection();
+        final List<String> replacing = new ArrayList<>();
+        final Bar bar = new Bar();
+        final Keyed keyed = new Keyed();
+        /** Edit mode's own session: a reading or the form is one step of it. */
+        final EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
+            null, null, null, bar, keyed);
+
+        @Nullable @Override public String readings() { return bar.readings(); }
+        @Override public void setReadings(@NonNull String shown) { session.setBarReadings(shown); }
+        @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
+        @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
+
+        void select(@NonNull String id) {
+            assertNotNull(id, things.find(id));
+            selection.select(id);
+            things.selectionChanged(selection);
+        }
+
+        @Override public void selectThings(@NonNull List<String> ids) {
+            List<String> known = new ArrayList<>();
+            for (String id : ids) if (things.find(id) != null) known.add(id);
+            if (known.equals(selection.ids())) return;
+            selection.clear();
+            for (String id : known) selection.add(id);
+            things.selectionChanged(selection);
+        }
+
+        @Override public void openAddReplacing(@NonNull String id) {
+            replacing.add(id);
+        }
+    }
+
+    /** The live Dock: it stands in what was asked, and its geometry lands when {@link #land} says. */
+    private final class FakeStage implements DockEditorStage {
+        @Nullable private Listener mListener;
+        @Nullable private Runnable mFront;
+        @NonNull private Geometry mGeometry = Geometry.EMPTY;
+        @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
+        private boolean mTyping;
+        private int mPage;
+
+        @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
+            mKind = kind;
+            mTyping = typing;
+            mPage = page;
+        }
+
+        @Override public void clear() {
+            mGeometry = Geometry.EMPTY;
+        }
+
+        @NonNull @Override public Geometry geometry() {
+            return mGeometry;
+        }
+
+        @Override public void setListener(@Nullable Listener listener) {
+            mListener = listener;
+        }
+
+        @Override public void setFrontListener(@Nullable Runnable listener) {
+            mFront = listener;
+        }
+
+        void frontChanged() {
+            if (mFront != null) mFront.run();
+        }
+
+        /** The Dock's layout pass for what is asked and stored now, then the editor is told. */
+        void land() {
+            DockLayout layout = things.controller() == null ? DockLayoutStore.shared(activity).current().of(mKind)
+                : things.controller().layouts().of(mKind);
+            List<Row> rows = new ArrayList<>();
+            int top = TOP;
+            List<DockRow> all = layout.rows();
+            for (int index = 0; index < all.size(); index++) {
+                DockRow row = all.get(index);
+                if (!row.shows(mTyping)) continue;
+                int page = DockPages.rowPage(row, mPage);
+                List<Box> cells = new ArrayList<>();
+                for (int c = 0; c < layout.cells(); c++) {
+                    cells.add(new Box(LEFT + c * CELL, top, LEFT + (c + 1) * CELL, top + ROW));
+                }
+                List<Item> items = new ArrayList<>();
+                for (DockItem item : row.itemsOf(page)) {
+                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()),
+                        new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL, top + ROW), item.width()));
+                }
+                rows.add(new Row(index, new Box(LEFT, top, LEFT + layout.cells() * CELL, top + ROW), page,
+                    row.pageCount(), cells, items));
+                top += ROW;
+            }
+            mGeometry = new Geometry(new Box(0, TOP, LEFT + layout.cells() * CELL, top + 28), rows);
+            if (mListener != null) mListener.onGeometryChanged();
+        }
+    }
+}

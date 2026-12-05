@@ -38,7 +38,7 @@ import java.util.Locale;
  * segment chips): Button, Row, Grid, New text, Combination, App, Help and the two questions. Each
  * control steps the controller at once; the card is built again when what it shows changes.
  */
-final class DockEditorCards {
+public final class DockEditorCards {
 
     private DockEditorCards() {}
 
@@ -206,7 +206,7 @@ final class DockEditorCards {
             v -> controller.copyAsConf());
     }
 
-    private static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
                                 @NonNull String value, @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
@@ -417,7 +417,7 @@ final class DockEditorCards {
 
     /** The sheet's name for an entry. */
     @NonNull
-    static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+    public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
         if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) return context.getString(R.string.dock_editor_new_text);
         if (DockPickerCatalogue.FORM_APP.equals(entry.id)) return context.getString(R.string.dock_editor_app);
         if (entry.block != null) return blockName(context, entry.block);

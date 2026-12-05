@@ -3,6 +3,7 @@ package com.termux.app.chrome.scene;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.wall.WallCanvas;
 import org.junit.Test;
 
 /** The scene's own drift down through Terl's stack, which never reads the managed still. */
@@ -24,5 +25,28 @@ public class SceneControllerTest {
         // Drift off sends zero for both.
         assertEquals(0f, SceneController.stackDriftPx(false, false, null, HEIGHT, 2f, 0, 2), 0f);
         assertEquals(0f, SceneController.stackDriftPx(false, true, home, HEIGHT, 1f, 0, 1), 0f);
+    }
+
+    @Test
+    public void besideShaderPansWithoutManagedStill() {
+        // An app-only shader has no still to borrow a reach from: it pans by the standard reach.
+        float atHome = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 0f, 0, 2);
+        float onWorkspaceTwo = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2);
+        assertEquals(0f, atHome, 0f);
+        assertTrue("it drifts sideways along the strip", onWorkspaceTwo > 0f);
+        assertEquals("the last stop rests at the reach's end",
+            Math.round(WallCanvas.STANDARD_REACH_RIGHT * 1000), onWorkspaceTwo, 1f);
+        assertEquals(0f, SceneController.besideScenePanPx(true, 0, 0f, 2, 0, 2f, 0, 2), 0f);
+    }
+
+    @Test
+    public void besidePanRespectsDriftAndMotionSettings() {
+        float active = SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2);
+        assertTrue("an active pan to begin with", active > 0f);
+        // Drift off, reduced motion or landscape all reach the one gate as false: zero pan, also
+        // right after an active one.
+        assertEquals(0f, SceneController.besideScenePanPx(false, 1000, 0f, 2, 0, 2f, 0, 2), 0f);
+        assertEquals(0f, SceneController.besideScenePanPx(false, 1000, 1f, 2, 0, 1f, 0, 2), 0f);
+        assertEquals(active, SceneController.besideScenePanPx(true, 1000, 0f, 2, 0, 2f, 0, 2), 0f);
     }
 }

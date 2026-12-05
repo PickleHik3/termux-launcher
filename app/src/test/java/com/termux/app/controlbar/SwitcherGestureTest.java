@@ -119,4 +119,16 @@ public class SwitcherGestureTest {
         assertFalse(g.move(100f, -100f));
         assertFalse(g.stepPlace(1));
     }
+
+    @Test
+    public void stepAlongWalksWindowsThenGoesOnToThePlace() {
+        SwitcherGesture g = new SwitcherGesture(STEP, new int[] {0, 2, 1}, new int[] {-1, 0, 0}, 1);
+        assertTrue(g.stepAlong(1));
+        assertEquals(1, g.place());
+        assertEquals(1, g.window());
+        assertTrue("past the last window: the next place", g.stepAlong(1));
+        assertEquals(2, g.place());
+        assertTrue(g.stepAlong(-1));
+        assertEquals(1, g.place());
+    }
 }

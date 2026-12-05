@@ -82,6 +82,18 @@ public class PaneWallControllerTest {
         final java.util.List<PageKind> settled = new java.util.ArrayList<>();
 
         @Override public boolean reducedMotion() { return reduced; }
+        boolean homePagesOnly;
+        boolean placeAfter;
+        final java.util.List<Integer> passed = new java.util.ArrayList<>();
+        @Override public boolean homePagesOnly() { return homePagesOnly; }
+        @Override public boolean canPassPastEnd(PageKind page, int steps) {
+            return placeAfter && page == PageKind.HOME && steps > 0;
+        }
+        @Override public boolean passPastEnd(PageKind page, int steps) {
+            if (!canPassPastEnd(page, steps)) return false;
+            passed.add(steps);
+            return true;
+        }
         int homePress;
         @Override public WallPages wallPages() { return pages; }
         @Override public void bind(int pageId) { boundDisplay = pageId; }
@@ -349,6 +361,26 @@ public class PaneWallControllerTest {
         assertTrue("the empty Terminal page is a cell: the swipe goes on",
             controller.homeSeam().canLeaveForward());
         assertFalse("nothing before Home page 1", controller.homeSeam().canLeaveBackward());
+    }
+
+    @Test public void besideHomeSwipeEntersWorkspaceOne() {
+        host.homePagesOnly = true;
+        controller.refreshPages();
+        controller.goTo(PageKind.HOME, false);
+        assertFalse("Home alone, nothing after it", controller.homeSeam().canLeaveForward());
+
+        host.placeAfter = true;
+        assertTrue("Workspace 1 follows Home's last page", controller.homeSeam().canLeaveForward());
+        controller.homeSeam().begin();
+        controller.homeSeam().drag(-40f);
+        controller.homeSeam().end(0f);
+        assertTrue("a short swipe stays on Home", host.passed.isEmpty());
+
+        controller.homeSeam().begin();
+        controller.homeSeam().drag(-900f);
+        controller.homeSeam().end(-3000f);
+        assertEquals("a committed swipe enters Workspace 1", java.util.Collections.singletonList(1), host.passed);
+        assertEquals(PageKind.HOME, controller.currentPage());
     }
 
     @Test public void theSeamFromHomeReachesTheFirstWindow() {

@@ -1080,6 +1080,18 @@ public final class WidgetPaneView extends FrameLayout
 
     public boolean widgetEditActive() { return editOverlay != null && editOverlay.isShowing(); }
 
+    /** Edit mode's touch owner holds the widgets: this pane only sees presses on bare space. */
+    private boolean editModeOwnsTouch;
+
+    /**
+     * While edit mode owns the touches on widgets, a widget stays selected without taking the
+     * pane's own swipes: a press on bare space pages Home as it does at rest.
+     */
+    public void setEditModeOwnsTouch(boolean owned) { editModeOwnsTouch = owned; }
+
+    /** Whether a selected widget keeps this pane's own gestures (page swipes, pinch) from starting. */
+    boolean editHoldsTouch() { return widgetEditActive() && !editModeOwnsTouch; }
+
     /**
      * Whether a point, in this view's coordinates, is on the widget edit chrome. The page's frame
      * asks before it takes a tap for its own border band: a top-row widget's remove chip sits
@@ -1177,7 +1189,7 @@ public final class WidgetPaneView extends FrameLayout
                 // A swipe on a Home float is the float's, except a sideways one on its terminal
                 // when the terminal has no use for it: that one pages as it would beside it.
                 boolean onFloat = pinnedLayerHolds(event);
-                boolean free = !picker.isOpen() && !widgetEditActive()
+                boolean free = !picker.isOpen() && !editHoldsTouch()
                     && !insideNestedScrollingChild(this, event)
                     && (!onFloat || pinnedLayerYieldsSideways(event));
                 // One page still tracks when the seam is open: its forward swipe is the wall's.
@@ -1252,7 +1264,7 @@ public final class WidgetPaneView extends FrameLayout
                 }
                 if ((!pagingTracking && !verticalCandidate) || pagingDragging || verticalDragging)
                     break;
-                if (widgetEditActive()) {
+                if (editHoldsTouch()) {
                     // A hold turned this press into a widget drag after the page had started
                     // watching it; the drag owns the rest of the gesture, sideways included.
                     pagingTracking = false;
@@ -1315,7 +1327,7 @@ public final class WidgetPaneView extends FrameLayout
                 // The second finger of a two-finger swipe, when one is set and the first finger
                 // is still on the free area; a third finger is nobody's.
                 boolean twoOnFree = freePress && event.getPointerCount() == 2
-                    && !pagingDragging && !verticalDragging && !widgetEditActive();
+                    && !pagingDragging && !verticalDragging && !editHoldsTouch();
                 twoFingerTracking = watchTwoFinger && twoOnFree;
                 pinchTracking = twoOnFree;
                 if (pinchTracking) pinchStartSpan = pinchSpan(event);

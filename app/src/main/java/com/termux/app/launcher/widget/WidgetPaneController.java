@@ -36,6 +36,8 @@ import com.termux.app.launcher.items.ItemCommand;
 import com.termux.app.launcher.items.ItemRules;
 import com.termux.app.launcher.items.ItemTarget;
 import com.termux.app.launcher.items.ItemTargets;
+import com.termux.app.journal.EditJournal;
+import com.termux.app.journal.StepStack;
 import com.termux.app.launcher.items.ItemUndo;
 import com.termux.app.launcher.items.ItemUndoNotices;
 import com.termux.app.launcher.items.ItemWriter;
@@ -90,6 +92,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * from one place rather than from each way in and out.
          */
         default void onWidgetEditSessionChanged(boolean editing) { }
+
+        /**
+         * Opens one edit mode on thing {@code thingId} (null: nothing selected) when it is offered
+         * (the Terl desktop); false leaves the widget's own editing to go on as before.
+         */
+        default boolean openEditModeOn(@Nullable String thingId) { return false; }
+
+        /** Brings Home in front: the Add sheet selected a widget while a Workspace was. */
+        default void showHome() { }
+
+        /** A widget card's replace glyph: opens the Add sheet in replace mode for {@code thingId}. */
+        default void openAddReplacing(@NonNull String thingId) { }
         /** The face of every built-in widget numeral. */
         @NonNull default BuiltinWidgetStyle.Numerals builtinWidgetNumerals() {
             return BuiltinWidgetStyle.Numerals.SANS;
@@ -292,6 +306,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     hold = null;
                 } else if (edit != null && edit.appWidgetId == appWidgetId) {
                     endMoveDrag(canceled);
+                    // The drag a long-press began is one step of the history, as a drag on the
+                    // chrome is; edit mode's bar hears of it.
+                    settleGesture();
+                    if (editModeVisit) thingsChanged();
                 }
             }
             @Override public void onEmptySpaceLongPressed(float rawX, float rawY) {
@@ -848,6 +866,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public boolean editWidgets() {
         // Locked, the pencil is spent on the notice: no edit mode, and no grid wheels either.
         if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_WIDGETS)) return true;
+        // Under one edit mode the door opens edit mode with nothing selected: every widget a tap away.
+        if (!editModeVisit && host.openEditModeOn(null)) return true;
         return menuEditWidgets();
     }
 
@@ -2399,6 +2419,37 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return true;
     }
 
+    /** What page {@code pageId} holds, as it stands (the pages view keeps it before a removal). */
+    @NonNull
+    public List<LauncherWidgetRecord> recordsOfPage(int pageId) {
+        int page = widgets.repository().indexOfPage(pageId);
+        return page < 0 ? new ArrayList<>() : new ArrayList<>(widgets.repository().recordsOnPage(page));
+    }
+
+    /**
+     * The pages view's Undo of a removal: {@code records}, kept from the removed page, go on page
+     * {@code pageId} at their cells. An app's widget never comes back (its id went back to Android
+     * with the removal), so such a record is refused whole; a key taken since is given a new one.
+     */
+    public boolean putBackOnPage(int pageId, @NonNull List<LauncherWidgetRecord> records) {
+        if (refusedWhileLocked(HomeLayoutLock.Edit.EDIT_PAGES)) return false;
+        LauncherWidgetRepository repository = widgets.repository();
+        int page = repository.indexOfPage(pageId);
+        if (page < 0) return false;
+        // New keys come from below every key the store and the batch hold, one each.
+        int free = repository.allocateBuiltinId();
+        for (LauncherWidgetRecord was : records) free = Math.min(free, was.appWidgetId - 1);
+        List<LauncherWidgetRecord> batch = new ArrayList<>(records.size());
+        for (LauncherWidgetRecord was : records) {
+            if (was.kind == LauncherWidgetRecord.Kind.APP_WIDGET) return false;
+            int id = repository.get(was.appWidgetId) == null ? was.appWidgetId : free--;
+            batch.add(HomeItemUndo.rekeyed(was, id).withPage(page));
+        }
+        if (!batch.isEmpty() && !repository.putRecords(batch)) return false;
+        render();
+        return true;
+    }
+
     /** Takes away every empty page ({@link LauncherWidgetRepository#trimEmptyPages}). */
     private void trimPages() {
         widgets.repository().trimEmptyPageIds();
@@ -2552,11 +2603,19 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private LauncherWidgetHostController.AddResult beginAddAt(@NonNull WidgetProviderItem item,
                                                               @NonNull WidgetCellRect rect,
                                                               int page, long revision) {
+        return beginAddAt(item, rect, page, revision, 0);
+    }
+
+    /** As above, standing in for {@code replacesId} (0 for none), which keeps its cell until the add commits. */
+    @NonNull
+    private LauncherWidgetHostController.AddResult beginAddAt(@NonNull WidgetProviderItem item,
+                                                              @NonNull WidgetCellRect rect,
+                                                              int page, long revision, int replacesId) {
         if (item.info == null) {
             // One of the launcher's own: a single durable write, no consent, no configure.
             if (item.builtinKind == null) return LauncherWidgetHostController.AddResult.FAILED;
             return widgets.addBuiltin(item.builtinKind, rect, page, revision,
-                builtins.initialConfig(item.builtinKind));
+                builtins.initialConfig(item.builtinKind), replacesId);
         }
         Rect bounds = pane.grid().metrics().boundsFor(rect);
         // The first options describe the same area the grid will report once the cell is laid
@@ -2569,7 +2628,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             bounds.height() - 2 * gutter - padding.top - padding.bottom);
         liveOrigin = UUID.randomUUID().toString();
         host.captureWidgetSurfaceOrigin();
-        return widgets.beginAdd(item.info, rect, page, revision, options, liveOrigin);
+        return widgets.beginAdd(item.info, rect, page, revision, options, liveOrigin, replacesId);
     }
 
     /** The padding the framework's host view will put around this provider's widget. */
@@ -2609,9 +2668,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             && result != LauncherWidgetHostController.AddResult.STARTED) {
             awaitingExternal = false;
             if (!host.isWidgetSurfaceShowing()) host.restoreWidgetSurfaceOrigin();
+            boolean sheetAdd = pendingAdd != null;
+            settlePendingAdd(result);
             if (result != LauncherWidgetHostController.AddResult.READY
                 && result != LauncherWidgetHostController.AddResult.WALL_RESET) {
-                pane.showNotice(messageFor(result));
+                if (sheetAdd) addNotice(messageFor(result));
+                else pane.showNotice(messageFor(result));
             }
         }
         if (result != LauncherWidgetHostController.AddResult.IGNORED) liveOrigin = null;
@@ -2746,7 +2808,56 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     @Nullable private EditSnapshot editSnapshot;
     /** The layout before each change the session made, oldest first: Undo takes the last. */
-    private final List<EditSnapshot> editHistory = new ArrayList<>();
+    private final StepStack<EditSnapshot> editHistory = new StepStack<>();
+    @Nullable private EditJournal editJournal;
+
+    /**
+     * Reports each layout change of an edit session to {@code journal} (the "widgets" domain) and
+     * takes Undo and Revert from it. The edit bar's own buttons work as before; the journal skips
+     * what they took. The steps are in memory only; an edit mode visit parks them over a rebuilt
+     * window ({@link #widgetThings}' park), outside one a rebuilt window starts without them. Null detaches.
+     */
+    void attachEditJournal(@Nullable EditJournal journal) {
+        if (editJournal != null && editJournal != journal) editJournal.unregister(editDomain);
+        editJournal = journal;
+        if (journal != null) journal.register(editDomain);
+    }
+
+    private final EditJournal.Domain editDomain = new EditJournal.Domain() {
+        @NonNull @Override public String id() {
+            return EditJournal.DOMAIN_WIDGETS;
+        }
+
+        @Override public boolean hasStep(long token) {
+            return sessionOpen() && editHistory.has(token);
+        }
+
+        @Override public boolean undoLast() {
+            if (!sessionOpen() || editHistory.isEmpty()) return false;
+            return undoEditSession();
+        }
+
+        @Override public boolean revertAll() {
+            // The opening layout is put back whatever the step window still holds.
+            if (sessionOpen() && editSnapshot != null) {
+                // The steps go only once the store took the layout back: a refusal keeps them.
+                if (!restoreLayout(editSnapshot)) return false;
+                editHistory.clear();
+                publishEditChanges();
+            }
+            return true;
+        }
+
+        @Override public void forget(long token) {
+            editHistory.forget(token);
+            publishEditChanges();
+        }
+
+        @Override public boolean survivesRebuild() {
+            // Under edit mode the visit's history is parked over the rebuild (the provider's park).
+            return true;
+        }
+    };
     /** The layout when the gesture under way began; a change once it ends is one step of history. */
     @Nullable private EditSnapshot gestureMark;
 
@@ -2766,7 +2877,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         EditSnapshot mark = gestureMark;
         gestureMark = null;
         if (mark == null || edit == null) return;
-        if (!mark.sameLayout(layoutNow())) editHistory.add(mark);
+        if (!mark.sameLayout(layoutNow())) {
+            long token = editHistory.push(mark);
+            if (editJournal != null) editJournal.recorded(editDomain, token);
+        }
         publishEditChanges();
     }
 
@@ -2821,6 +2935,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private void enterEditMode(int appWidgetId, float rawX, float rawY) {
         dismissFolderPopup();
+        // Under one edit mode a long-press on a widget opens edit mode with it selected; this same
+        // finger still carries it, through the grid's drag, as before.
+        if (!editModeVisit) host.openEditModeOn(com.termux.app.things.ThingIds.widget(appWidgetId));
         // Anything the outgoing selection was previewing belongs to a plan that is now over.
         clearDisplacementPreview(false);
         if (!beginEditSession(appWidgetId)) return;
@@ -2892,6 +3009,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId));
+        overlay.setTouchOwnedElsewhere(editModeVisit);
         pane.setWidgetEditSelection(appWidgetId,
             record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
         overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
@@ -2969,8 +3087,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (releaseDragLayer) pane.releaseWidgetDragLayer();
         clearDisplacementPreview(false);
         edit = null;
-        editSnapshot = null;
-        editHistory.clear();
+        // In an edit mode visit the history is the visit's: a selection moving away keeps it.
+        if (!editModeVisit) {
+            editSnapshot = null;
+            editHistory.clear();
+        }
         gestureMark = null;
         publishEditChanges();
         iconLiftSession = false;
@@ -3001,19 +3122,27 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** The edit bar's Undo: the layout as it stood before the session's last change. */
-    void undoEditSession() {
-        if (edit == null || editHistory.isEmpty()) return;
-        EditSnapshot last = editHistory.remove(editHistory.size() - 1);
+    boolean undoEditSession() {
+        if (!sessionOpen() || editHistory.isEmpty()) return false;
+        // The step is taken off only once the store took the layout back; a refusal keeps it.
+        if (!restoreLayout(editHistory.peekLast())) {
+            pane.showNotice(pane.getContext().getString(R.string.widget_undo_failed));
+            return false;
+        }
+        editHistory.removeLast();
         publishEditChanges();
-        restoreLayout(last);
+        return true;
     }
 
     /** The edit bar's Revert: the layout as the session found it; the session stays open. */
     void revertEditSession() {
-        if (edit == null || editSnapshot == null || editHistory.isEmpty()) return;
+        if (!sessionOpen() || editSnapshot == null || editHistory.isEmpty()) return;
+        if (!restoreLayout(editSnapshot)) {
+            pane.showNotice(pane.getContext().getString(R.string.widget_undo_failed));
+            return;
+        }
         editHistory.clear();
         publishEditChanges();
-        restoreLayout(editSnapshot);
     }
 
     /**
@@ -3022,26 +3151,51 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * dropped in the bin does not come back: it was handed to Android the moment it was dropped,
      * and nothing here still holds it.
      */
-    private void restoreLayout(@NonNull EditSnapshot snapshot) {
+    private boolean restoreLayout(@NonNull EditSnapshot snapshot) {
         LauncherWidgetRepository repository = widgets.repository();
-        // Room for the pages the snapshot knew about before anything is put back on them.
-        repository.setPages(Math.max(repository.pageCount(), snapshot.pageCount),
-            snapshot.freshPages);
+        java.util.Set<Integer> held = new java.util.HashSet<>();
+        for (LauncherWidgetRecord was : snapshot.records) held.add(was.appWidgetId);
+        // What the visit added through the Add sheet since then goes, all in the one save that puts
+        // the layout back: a widget's host ID is given back only once that save is in (it waits on
+        // the store's releasing set), so a refused save leaves the widget, its ID and the step.
+        List<Integer> remove = new ArrayList<>();
+        for (LauncherWidgetRecord now : repository.records()) {
+            int id = now.appWidgetId;
+            if (held.contains(id) || !visitAdds.contains(id)) continue;
+            remove.add(id);
+        }
         List<LauncherWidgetRecord> batch = new ArrayList<>();
+        int pages = snapshot.pageCount;
         for (LauncherWidgetRecord was : snapshot.records) {
             LauncherWidgetRecord now = repository.get(was.appWidgetId);
-            if (now == null) continue;
+            if (now == null) {
+                // A built-in a replacement took off comes back; anything binned does not.
+                if (visitReplaced.containsKey(was.appWidgetId)) batch.add(was);
+                continue;
+            }
             if (now.page != was.page || !now.cell.equals(was.cell)) {
                 batch.add(now.withPage(was.page).withCell(was.cell));
             }
         }
-        if (!batch.isEmpty()) repository.putRecords(batch);
-        repository.setPages(snapshot.pageCount, snapshot.freshPages);
+        // A page something outside this layout's records still stands on stays.
+        for (LauncherWidgetRecord now : repository.records()) {
+            if (!held.contains(now.appWidgetId) && !remove.contains(now.appWidgetId)) {
+                pages = Math.max(pages, now.page + 1);
+            }
+        }
+        boolean restored = repository.restoreLayout(remove, batch, pages, snapshot.freshPages);
+        if (restored) {
+            if (edit != null && remove.contains(edit.appWidgetId)) exitEditMode();
+            visitAdds.removeAll(remove);
+            for (LauncherWidgetRecord back : batch) visitReplaced.remove(back.appWidgetId);
+            widgets.releasePending();
+        }
         // A widget binned during the session does not come back, so the page it was the last thing
         // on does not either: the restored count is trimmed to what the layout now holds.
         trimPages();
         clampCurrentPage();
         render();
+        return restored;
     }
 
     /** Whether the host has been told the edit chrome is up. */
@@ -3051,7 +3205,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void syncEditSession() {
         // An icon lifted off Home rides the session's drag without being an edit: the page's tab
         // keeps its resting face for the moment the icon is in the air.
-        boolean active = pane.widgetEditActive() && !iconLiftSession;
+        boolean active = pane.widgetEditActive() && !iconLiftSession && !editModeVisit;
         if (active == editSessionAnnounced) return;
         editSessionAnnounced = active;
         host.onWidgetEditSessionChanged(active);
@@ -4451,6 +4605,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRepository repository = widgets.repository();
         // The page under the finger was taken away while the widget was in the air.
         if (state.turn.page < 0 || state.turn.page >= repository.pageCount()) return false;
+        // Under edit mode the add (the neighbours it pushed aside with it) is one Undo step.
+        EditSnapshot addMark = editModeVisit ? layoutNow() : null;
         List<LauncherWidgetRecord> restore = Collections.emptyList();
         if (!candidate.displaced.isEmpty()) {
             List<LauncherWidgetRecord> batch = new ArrayList<>();
@@ -4467,12 +4623,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             state.turn.page, repository.revision());
         if (result == LauncherWidgetHostController.AddResult.STARTED) {
             awaitingExternal = true;
+            WidgetAddTransaction pending = repository.pending();
+            if (addMark != null && pending != null) pendingAdd = new PendingAdd(addMark, pending.appWidgetId, null);
             render();
             return true;
         }
         if (result == LauncherWidgetHostController.AddResult.READY) {
             liveOrigin = null;
             render();
+            if (addMark != null) {
+                int added = addedSince(addMark);
+                if (added != NO_THING_WIDGET) recordAddStep(addMark, added);
+            }
             return true;
         }
         if (!restore.isEmpty()) repository.putRecords(restore);
@@ -4905,6 +5067,23 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     }
 
+    /**
+     * A resize taken away before it ended: the frame and every neighbour it was pushing go back,
+     * nothing is written, so no step is kept.
+     */
+    private void cancelResizeDrag() {
+        SafeLauncherAppWidgetHostView resized = safeHostViewFor(edit.appWidgetId);
+        if (resized != null) resized.endDeferringUpdates();
+        LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
+        edit.resizeCandidate = null;
+        pane.widgetEditOverlay().clearRefusal();
+        clearDisplacementPreview(true);
+        if (record != null) {
+            pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+            pane.widgetEditOverlay().setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        }
+    }
+
     @NonNull private Rect paneBounds(@NonNull WidgetCellRect rect) {
         Rect bounds = pane.grid().metrics().boundsFor(rect);
         bounds.offset(pane.grid().getLeft(), pane.grid().getTop());
@@ -5009,5 +5188,903 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Override public boolean openCommandWindow(@NonNull List<String> command,
                                                    @Nullable String title) { return false; }
         @Override @Nullable public android.graphics.Typeface monoTypeface() { return null; }
+    }
+
+    // ---------------------------------------------------------------- one edit mode: widgets as things
+
+    /**
+     * Edit mode is open with this pane's widgets as things ({@link #thingProvider}): the widget
+     * session's history lasts the whole visit (a selection moving away keeps it), the pane's own
+     * edit bar stays down (edit mode's bar serves) and the edit chrome takes no touch of its own.
+     */
+    private boolean editModeVisit;
+    @Nullable private Runnable thingsChanged;
+    /** The handle a size gesture from edit mode's touch owner holds, or null. */
+    @Nullable private WidgetEditPolicy.Handle thingHandle;
+    private final int[] overlayLocation = new int[2];
+
+    /** Whether a session's history is open: a widget selected, or an edit mode visit. */
+    private boolean sessionOpen() {
+        return edit != null || editModeVisit;
+    }
+
+    /** Home's widgets as edit mode's things; the activity registers it once. */
+    @NonNull
+    public com.termux.app.things.ThingProvider thingProvider() {
+        return widgetThings;
+    }
+
+    private void thingsChanged() {
+        if (thingsChanged != null) thingsChanged.run();
+    }
+
+    @NonNull
+    private String widgetLabel(@NonNull LauncherWidgetRecord record) {
+        android.content.res.Resources res = pane.getResources();
+        if (record.isBuiltin()) {
+            BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(record.builtinKind);
+            return kind == null ? record.builtinKind : res.getString(kind.label);
+        }
+        String known = widgetLabels.get(record.appWidgetId);
+        if (known != null) return known;
+        AppWidgetProviderInfo info = record.hasPlatformId() ? widgets.providerInfo(record.appWidgetId) : null;
+        CharSequence label = info == null ? null : info.loadLabel(pane.getContext().getPackageManager());
+        String name = label == null || label.length() == 0 ? res.getString(R.string.edit_mode_widget_thing)
+            : label.toString();
+        widgetLabels.put(record.appWidgetId, name);
+        return name;
+    }
+
+    /**
+     * The provider labels already read, by widget id. A label comes from the package manager, so it
+     * is read once, off the hit-test path: a press looks only here ({@link #widgetThingUnread}).
+     */
+    private final java.util.Map<Integer, String> widgetLabels = new java.util.HashMap<>();
+
+    /** {@code record} as a thing without reading a label: the one known, else the generic name. */
+    @NonNull
+    private com.termux.app.things.Thing widgetThingUnread(@NonNull LauncherWidgetRecord record) {
+        int id = record.appWidgetId;
+        String label = record.isBuiltin() ? widgetLabel(record) : widgetLabels.get(id);
+        if (label == null) label = pane.getResources().getString(R.string.edit_mode_widget_thing);
+        return new com.termux.app.things.Thing(com.termux.app.things.ThingIds.widget(id),
+            com.termux.app.things.ThingIds.WIDGET, com.termux.app.things.ThingIds.HOME, label,
+            () -> widgetBox(id));
+    }
+
+    /** {@code record}'s box on screen while the pane shows, else null. */
+    @Nullable
+    private com.termux.app.things.Thing.Box widgetBox(int appWidgetId) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null || record.page != currentPage || !pane.isShown()) return null;
+        Rect visible = new Rect();
+        if (!pane.getGlobalVisibleRect(visible)) return null;
+        Rect bounds = paneBounds(record.cell);
+        pane.getLocationOnScreen(paneLocation);
+        bounds.offset(paneLocation[0], paneLocation[1]);
+        if (!Rect.intersects(bounds, visible)) return null;
+        return new com.termux.app.things.Thing.Box(bounds.left, bounds.top, bounds.right, bounds.bottom);
+    }
+
+    @NonNull
+    private com.termux.app.things.Thing widgetThing(@NonNull LauncherWidgetRecord record) {
+        int id = record.appWidgetId;
+        return new com.termux.app.things.Thing(com.termux.app.things.ThingIds.widget(id),
+            com.termux.app.things.ThingIds.WIDGET, com.termux.app.things.ThingIds.HOME, widgetLabel(record),
+            () -> widgetBox(id));
+    }
+
+    /**
+     * The id {@link com.termux.app.things.ThingIds#widgetId} answers for a thing that is no widget.
+     * Not -1: built-in widgets, icons and folders have negative ids, from -1 down.
+     */
+    private static final int NO_THING_WIDGET = WidgetPaneView.NO_SELECTION;
+
+    private static int thingWidgetId(@Nullable String id) {
+        return com.termux.app.things.ThingIds.widgetId(id, NO_THING_WIDGET);
+    }
+
+    /** Selects {@code appWidgetId} for edit mode's selection, its ring and handles up; false when it cannot be. */
+    private boolean selectForThing(int appWidgetId) {
+        if (edit != null && edit.appWidgetId == appWidgetId) return true;
+        // A widget on another page (the list, the Add sheet) brings Home and its page to it.
+        LauncherWidgetRecord target = widgets.repository().get(appWidgetId);
+        if (target != null) {
+            if (!pane.isShown()) host.showHome();
+            if (target.page != currentPage) {
+                currentPage = target.page;
+                host.onHomePageTurnedByUser();
+                render();
+            }
+        }
+        dismissFolderPopup();
+        clearDisplacementPreview(false);
+        return beginEditSession(appWidgetId);
+    }
+
+    /**
+     * Whether edit mode may not move, size or remove a widget because Home's layout is locked; a
+     * refusal says so, as the pencil and a long-press do.
+     */
+    private boolean thingEditRefused() {
+        return refusedWhileLocked(HomeLayoutLock.Edit.EDIT_WIDGETS);
+    }
+
+    /**
+     * The card's bin: the widget stays selected while the removal waits to be agreed, and edit mode
+     * hears of it only once it is gone.
+     */
+    private void removeThing(int appWidgetId) {
+        if (thingEditRefused() || !selectForThing(appWidgetId)) return;
+        host.confirmWidgetRemoval(appWidgetId, () -> {
+            if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+            widgets.removeWidget(appWidgetId);
+            thingsChanged();
+        });
+    }
+
+    /**
+     * A visit's widget history kept over a rebuild of the window ({@code EditModeController.carry}),
+     * for the controller the rebuilt window attaches; the steps keep their tokens, so the journal's
+     * carried order finds them again. In memory, as edit mode's carry is.
+     */
+    private static final class ParkedHistory {
+        @NonNull final EditSnapshot opening;
+        @NonNull final StepStack<EditSnapshot> steps;
+        /** The visit's adds and the built-ins its replacements took off, which Undo still answers for. */
+        @NonNull final java.util.Set<Integer> adds;
+        @NonNull final java.util.Map<Integer, LauncherWidgetRecord> replaced;
+        /** A sheet add waiting on Android's bind or configure screen, whose step is still to record. */
+        @Nullable final PendingAdd pendingAdd;
+
+        ParkedHistory(@NonNull EditSnapshot opening, @NonNull StepStack<EditSnapshot> steps,
+                      @NonNull java.util.Set<Integer> adds,
+                      @NonNull java.util.Map<Integer, LauncherWidgetRecord> replaced,
+                      @Nullable PendingAdd pendingAdd) {
+            this.opening = opening;
+            this.steps = steps;
+            this.adds = new java.util.HashSet<>(adds);
+            this.replaced = new java.util.HashMap<>(replaced);
+            this.pendingAdd = pendingAdd;
+        }
+    }
+
+    @Nullable private static ParkedHistory parkedHistory;
+
+    /** Each widget's card, made the first time it shows in a visit. */
+    private final java.util.Map<Integer, WidgetThingCard> widgetCards = new java.util.HashMap<>();
+
+    private final WidgetThings widgetThings = new WidgetThings();
+
+    /** Home's widgets as things, and Home as a place the Add sheet puts widgets, icons and pages. */
+    private final class WidgetThings implements com.termux.app.things.ThingProvider,
+            com.termux.app.things.AddTarget {
+        @Nullable @Override public com.termux.app.things.Thing hitTest(float x, float y) {
+            if (!editModeVisit) return null;
+            LauncherWidgetRecord best = null;
+            long bestArea = Long.MAX_VALUE;
+            for (LauncherWidgetRecord record : widgets.repository().recordsOnPage(currentPage)) {
+                com.termux.app.things.Thing.Box box = widgetBox(record.appWidgetId);
+                if (box == null || !box.contains(x, y) || box.area() >= bestArea) continue;
+                best = record;
+                bestArea = box.area();
+            }
+            return best == null ? null : widgetThingUnread(best);
+        }
+
+        @Nullable @Override public Handle handleAt(float x, float y,
+                                                   @NonNull com.termux.app.things.Selection selection) {
+            if (!editModeVisit || edit == null) return null;
+            String id = com.termux.app.things.ThingIds.widget(edit.appWidgetId);
+            if (!selection.contains(id)) return null;
+            WidgetEditOverlayView overlay = pane.widgetEditOverlay();
+            overlay.getLocationOnScreen(overlayLocation);
+            WidgetEditPolicy.Handle handle = overlay.handleAt(x - overlayLocation[0], y - overlayLocation[1]);
+            return handle == null ? null : new Handle(id, handle.name());
+        }
+
+        @Override public void things(@NonNull List<com.termux.app.things.Thing> out) {
+            // Every Home page's, the one in front first: the list's Everywhere search finds them
+            // all, and selecting one turns Home to it.
+            LauncherWidgetRepository repository = widgets.repository();
+            for (LauncherWidgetRecord record : repository.recordsOnPage(currentPage)) {
+                out.add(widgetThing(record));
+            }
+            for (int page = 0; page < repository.pageCount(); page++) {
+                if (page == currentPage) continue;
+                for (LauncherWidgetRecord record : repository.recordsOnPage(page)) {
+                    out.add(widgetThing(record));
+                }
+            }
+        }
+
+        @Nullable @Override public com.termux.app.things.Thing find(@NonNull String id) {
+            int appWidgetId = thingWidgetId(id);
+            LauncherWidgetRecord record = appWidgetId == NO_THING_WIDGET ? null
+                : widgets.repository().get(appWidgetId);
+            return record == null ? null : widgetThing(record);
+        }
+
+        @Override public void selectionChanged(@NonNull com.termux.app.things.Selection selection) {
+            if (!editModeVisit) return;
+            List<String> ids = selection.ids();
+            int newest = NO_THING_WIDGET;
+            java.util.Set<Integer> others = new java.util.HashSet<>();
+            for (int i = ids.size() - 1; i >= 0; i--) {
+                int id = thingWidgetId(ids.get(i));
+                if (id == NO_THING_WIDGET) continue;
+                if (newest == NO_THING_WIDGET) newest = id;
+                else others.add(id);
+            }
+            if (newest == NO_THING_WIDGET) {
+                if (edit != null) exitEditMode();
+                return;
+            }
+            if (!selectForThing(newest)) return;
+            // Every other selected widget wears the ring too; the newest has the handles.
+            pane.widgetEditOverlay().setAlsoSelected(others);
+        }
+
+        @Override public boolean beginMove(@NonNull com.termux.app.things.Thing thing, float x, float y) {
+            int id = thingWidgetId(thing.id);
+            if (id == NO_THING_WIDGET || thingEditRefused() || !selectForThing(id) || edit == null) return false;
+            beginMoveDrag(x, y);
+            if (edit == null) return false;
+            pane.widgetEditOverlay().setDragging(true);
+            return true;
+        }
+
+        @Override public void move(float x, float y) {
+            if (edit != null) moveDrag(x, y);
+        }
+
+        @Override public void endMove(boolean canceled) {
+            if (edit != null) endMoveDrag(canceled);
+            settleGesture();
+            thingsChanged();
+        }
+
+        @Override public boolean beginSize(@NonNull Handle handle, float x, float y) {
+            if (edit == null || thingEditRefused()) return false;
+            try {
+                thingHandle = WidgetEditPolicy.Handle.valueOf(handle.handle);
+            } catch (IllegalArgumentException e) {
+                thingHandle = null;
+            }
+            return thingHandle != null;
+        }
+
+        @Override public void size(float x, float y) {
+            WidgetEditPolicy.Handle handle = thingHandle;
+            if (handle == null || edit == null) return;
+            WidgetEditOverlayView overlay = pane.widgetEditOverlay();
+            overlay.getLocationOnScreen(overlayLocation);
+            boolean horizontal = handle == WidgetEditPolicy.Handle.LEFT || handle == WidgetEditPolicy.Handle.RIGHT;
+            resizeDrag(handle, Math.round(horizontal ? x - overlayLocation[0] : y - overlayLocation[1]));
+        }
+
+        @Override public void endSize(boolean canceled) {
+            boolean sizing = thingHandle != null;
+            thingHandle = null;
+            if (sizing && edit != null) {
+                if (canceled) cancelResizeDrag();
+                else endResizeDrag();
+            }
+            settleGesture();
+            thingsChanged();
+        }
+
+        @Nullable @Override public com.termux.app.things.ThingCard card(@NonNull com.termux.app.things.Thing thing) {
+            int id = thingWidgetId(thing.id);
+            if (id == NO_THING_WIDGET) return null;
+            WidgetThingCard card = widgetCards.get(id);
+            if (card == null) {
+                card = new WidgetThingCard(id);
+                widgetCards.put(id, card);
+            }
+            return card;
+        }
+
+        @Override public void attach(@Nullable EditJournal journal) {
+            if (journal != null) {
+                ParkedHistory parked = parkedHistory;
+                parkedHistory = null;
+                editModeVisit = true;
+                pane.setEditModeOwnsTouch(true);
+                // A rebuilt window's visit: the history parked over the rebuild is this visit's.
+                if (parked != null && editSnapshot == null && editHistory.isEmpty()
+                    && journal.awaits(EditJournal.DOMAIN_WIDGETS)) {
+                    editSnapshot = parked.opening;
+                    editHistory.copyFrom(parked.steps);
+                    visitAdds.addAll(parked.adds);
+                    visitReplaced.putAll(parked.replaced);
+                    publishEditChanges();
+                }
+                attachEditJournal(journal);
+                // An add that was on Android's screen when the window was rebuilt: its step is
+                // this visit's, whether it landed before this pane attached or lands later.
+                if (parked != null && parked.pendingAdd != null && pendingAdd == null) {
+                    resumePendingAdd(parked.pendingAdd);
+                }
+                return;
+            }
+            attachEditJournal(null);
+            editModeVisit = false;
+            pane.setEditModeOwnsTouch(false);
+            thingHandle = null;
+            if (edit != null) exitEditMode();
+            editSnapshot = null;
+            editHistory.clear();
+            visitAdds.clear();
+            visitReplaced.clear();
+            addNotices = null;
+            publishEditChanges();
+            pane.widgetEditOverlay().setAlsoSelected(java.util.Collections.emptySet());
+            widgetCards.clear();
+            widgetLabels.clear();
+        }
+
+        @Override public void park() {
+            EditSnapshot opening = editSnapshot != null ? editSnapshot
+                : pendingAdd != null ? pendingAdd.mark : null;
+            parkedHistory = editModeVisit && opening != null
+                ? new ParkedHistory(opening, editHistory.copy(), visitAdds, visitReplaced, pendingAdd) : null;
+        }
+
+        @Override public void listen(@Nullable Runnable changed) {
+            thingsChanged = changed;
+        }
+
+        @Override public boolean canPlace(@NonNull com.termux.app.things.AddItem item,
+                                          @Nullable String replacing) {
+            return canPlaceOnHome(item, replacing);
+        }
+
+        @Nullable @Override public String place(@NonNull com.termux.app.things.AddItem item,
+                                                @Nullable String replacing) {
+            return placeOnHome(item, replacing);
+        }
+
+        @Override public boolean carryOver(@NonNull com.termux.app.things.AddItem item, float rawX, float rawY) {
+            return carryAppOver(item, rawX, rawY);
+        }
+
+        @Nullable @Override public String dropAt(@NonNull com.termux.app.things.AddItem item,
+                                                 float rawX, float rawY) {
+            return dropCarriedApp(rawX, rawY);
+        }
+
+        @Override public void carryLeft(@NonNull com.termux.app.things.AddItem item) {
+            HomeAppDrop drop = sheetDrop;
+            sheetDrop = null;
+            if (drop != null && drop.follower() != null) drop.follower().cancel();
+        }
+
+        @Override public boolean behind() {
+            // Home fills the page: the Dock in front of it is asked first.
+            return true;
+        }
+    }
+
+    /** An app carried out of the Add sheet onto the page, as one dragged in from the drawer is. */
+    @Nullable private HomeAppDrop sheetDrop;
+
+    /**
+     * An app held in the Add sheet is over ({@code rawX}, {@code rawY}): over the page it is
+     * picked up there (the first time) and follows the finger, offering the cell under it.
+     */
+    private boolean carryAppOver(@NonNull com.termux.app.things.AddItem item, float rawX, float rawY) {
+        if (destroyed || !com.termux.app.things.AddItem.KIND_APP.equals(item.kind)
+            || !(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return false;
+        if (!pane.isShown() || pane.getWidth() == 0 || pane.getHeight() == 0) return false;
+        pane.getLocationOnScreen(paneLocation);
+        boolean inside = rawX >= paneLocation[0] && rawX < paneLocation[0] + pane.getWidth()
+            && rawY >= paneLocation[1] && rawY < paneLocation[1] + pane.getHeight();
+        HomeAppDrop drop = sheetDrop;
+        if (!inside) {
+            if (drop != null && drop.follower() != null) drop.follower().leave();
+            return false;
+        }
+        if (drop == null) {
+            // A selected widget's session ends first: the carry is its own gesture.
+            if (edit != null) exitEditMode();
+            if (!canTakeAppDrop()) return false;
+            com.termux.app.launcher.model.LauncherAppEntry app =
+                (com.termux.app.launcher.model.LauncherAppEntry) item.payload;
+            android.graphics.drawable.Drawable icon = com.termux.app.launcher.data.LauncherAppDataProvider
+                .getInstance(pane.getContext()).icons().artwork(app);
+            if (icon == null) icon = new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT);
+            drop = new HomeAppDrop(app.appRef, app.label, icon, 0);
+            sheetDrop = drop;
+            onAppDropStarted(drop, rawX, rawY);
+            if (appDrop == null) {
+                sheetDrop = null;
+                return false;
+            }
+            return true;
+        }
+        if (drop.follower() != null) drop.follower().moveTo(rawX, rawY);
+        return true;
+    }
+
+    /** The carried app let go on the page: the icon's thing id (one Undo step), or null. */
+    @Nullable
+    private String dropCarriedApp(float rawX, float rawY) {
+        HomeAppDrop drop = sheetDrop;
+        sheetDrop = null;
+        HomeAppDrop.Follower follower = drop == null ? null : drop.follower();
+        if (follower == null) return null;
+        EditSnapshot mark = layoutNow();
+        if (!follower.releaseAt(rawX, rawY)) return null;
+        int added = addedSince(mark);
+        if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;
+        recordAddStep(mark, added);
+        thingsChanged();
+        return com.termux.app.things.ThingIds.widget(added);
+    }
+
+    // ---------------------------------------------------------------- one edit mode: the Add sheet's side
+
+    /** Whether the record is a widget (app or built-in), not an icon or a folder. */
+    private static boolean isWidgetRecord(@Nullable LauncherWidgetRecord record) {
+        return record != null && (record.isBuiltin() || record.hasPlatformId());
+    }
+
+    private boolean canPlaceOnHome(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
+        if (destroyed) return false;
+        if (com.termux.app.things.AddItem.KIND_APP.equals(item.kind)) {
+            return replacing == null && item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry;
+        }
+        if (!com.termux.app.things.AddItem.KIND_WIDGET.equals(item.kind)
+            || !(item.payload instanceof WidgetProviderItem)) {
+            return false;
+        }
+        return widgetFits((WidgetProviderItem) item.payload, replacing);
+    }
+
+    /**
+     * Whether a widget row can go in: it fits the grid, and in replace mode the place of the
+     * widget it stands in for (its smallest size within the old size).
+     */
+    private boolean widgetFits(@NonNull WidgetProviderItem item, @Nullable String replacing) {
+        if (!fitsGrid(item)) return false;
+        if (replacing == null) return true;
+        LauncherWidgetRecord old = widgets.repository().get(thingWidgetId(replacing));
+        return isWidgetRecord(old) && com.termux.app.editmode.add.AddSheetPolicy.widgetFitsPlace(
+            item.minimumColumnSpan, item.minimumRowSpan, old.cell.columnSpan(), old.cell.rowSpan());
+    }
+
+    @Nullable
+    private String placeOnHome(@NonNull com.termux.app.things.AddItem item, @Nullable String replacing) {
+        if (!canPlaceOnHome(item, replacing)) return null;
+        if (item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry) {
+            if (refusedWhileLocked(HomeLayoutLock.Edit.ADD_ITEM)) return null;
+            EditSnapshot mark = layoutNow();
+            int page = addAppShowing((com.termux.app.launcher.model.LauncherAppEntry) item.payload);
+            if (page < 0) return null;
+            int added = addedSince(mark);
+            if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;
+            recordAddStep(mark, added);
+            return com.termux.app.things.ThingIds.widget(added);
+        }
+        return placeWidget((WidgetProviderItem) item.payload, replacing);
+    }
+
+    /**
+     * Puts a widget on Home: on the page in front in the first free place, or, replacing, in the
+     * old widget's cell at its size and page. The old one stays until the new one is in, and the
+     * save that puts the new one in takes the old one off: a declined bind, a cancelled
+     * configuration or a refused write leaves it where it was. The new widget's id when it is in;
+     * Home's own while a bind or a configuration waits on the system (the add lands later, as
+     * its own Undo step); null when it could not go.
+     */
+    @Nullable
+    private String placeWidget(@NonNull WidgetProviderItem item, @Nullable String replacing) {
+        if (refusedWhileLocked(HomeLayoutLock.Edit.ADD_ITEM)) return null;
+        LauncherWidgetRepository repository = widgets.repository();
+        LauncherWidgetRecord old = replacing == null ? null : repository.get(thingWidgetId(replacing));
+        if (replacing != null && !isWidgetRecord(old)) return null;
+        WidgetCellRect rect;
+        int page = old != null ? old.page : currentPage;
+        if (old != null) {
+            rect = old.cell;
+        } else {
+            WidgetGridPlacementPolicy.Result placement = WidgetGridPlacementPolicy.findPlacement(
+                repository.gridDefinition(), repository.recordsOnPage(page),
+                item.columnSpan, item.rowSpan);
+            if (placement.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) {
+                addNotice(pane.getContext().getString(R.string.widget_picker_no_room_on_page));
+                return null;
+            }
+            rect = placement.rect;
+        }
+        EditSnapshot mark = layoutNow();
+        int replacesId = old == null ? 0 : old.appWidgetId;
+        LauncherWidgetHostController.AddResult result = beginAddAt(item, rect, page,
+            repository.revision(), replacesId);
+        if (result == LauncherWidgetHostController.AddResult.STARTED) {
+            awaitingExternal = true;
+            WidgetAddTransaction pending = repository.pending();
+            pendingAdd = pending == null ? null : new PendingAdd(mark, pending.appWidgetId, old);
+            return com.termux.app.things.ThingIds.HOME;
+        }
+        if (result != LauncherWidgetHostController.AddResult.READY) {
+            liveOrigin = null;
+            addNotice(messageFor(result));
+            return null;
+        }
+        liveOrigin = null;
+        int added = addedSince(mark);
+        if (old != null && edit != null && edit.appWidgetId == old.appWidgetId) exitEditMode();
+        render();
+        if (added == NO_THING_WIDGET) return com.termux.app.things.ThingIds.HOME;
+        recordAddStep(mark, added, old);
+        thingsChanged();
+        return com.termux.app.things.ThingIds.widget(added);
+    }
+
+    /** The record on Home now that {@code mark} did not hold, or {@link #NO_THING_WIDGET}. */
+    private int addedSince(@NonNull EditSnapshot mark) {
+        java.util.Set<Integer> before = new java.util.HashSet<>();
+        for (LauncherWidgetRecord record : mark.records) before.add(record.appWidgetId);
+        for (LauncherWidgetRecord record : widgets.repository().records()) {
+            if (!before.contains(record.appWidgetId)) return record.appWidgetId;
+        }
+        return NO_THING_WIDGET;
+    }
+
+    /** An add the Add sheet started that waits on the system: what to record once it lands. */
+    private static final class PendingAdd {
+        @NonNull final EditSnapshot mark;
+        final int appWidgetId;
+        @Nullable final LauncherWidgetRecord replaced;
+
+        PendingAdd(@NonNull EditSnapshot mark, int appWidgetId, @Nullable LauncherWidgetRecord replaced) {
+            this.mark = mark;
+            this.appWidgetId = appWidgetId;
+            this.replaced = replaced;
+        }
+    }
+
+    @Nullable private PendingAdd pendingAdd;
+    /** What this edit mode visit added through the Add sheet: Undo and Revert take exactly these off. */
+    private final java.util.Set<Integer> visitAdds = new java.util.HashSet<>();
+    /**
+     * Built-ins a replacement took off during the visit, by id: they hold no host ID, so Undo and
+     * Revert can put them back where they stood.
+     */
+    private final java.util.Map<Integer, LauncherWidgetRecord> visitReplaced = new java.util.HashMap<>();
+    /** Where an add's refusal is said while edit mode has the Add sheet; null says it on the pane. */
+    @Nullable private java.util.function.Consumer<String> addNotices;
+
+    /** One add that landed: one Undo step, whose Undo takes {@code addedId} off again. */
+    private void recordAddStep(@NonNull EditSnapshot mark, int addedId) {
+        recordAddStep(mark, addedId, null);
+    }
+
+    private void recordAddStep(@NonNull EditSnapshot mark, int addedId, @Nullable LauncherWidgetRecord replaced) {
+        if (!editModeVisit) return;
+        if (editSnapshot == null) editSnapshot = mark;
+        visitAdds.add(addedId);
+        if (replaced != null && !replaced.hasPlatformId()) visitReplaced.put(replaced.appWidgetId, replaced);
+        long token = editHistory.push(mark);
+        if (editJournal != null) editJournal.recorded(editDomain, token);
+        publishEditChanges();
+    }
+
+    /** A refusal of the Add sheet's pick, said where the user is. */
+    private void addNotice(@NonNull String message) {
+        java.util.function.Consumer<String> sink = addNotices;
+        if (editModeVisit && sink != null) sink.accept(message);
+        else pane.showNotice(message);
+    }
+
+    /**
+     * Takes up a sheet add parked over a window rebuild: still reserved, it waits here as it did
+     * before; already landed (the result reached the store before this pane attached), its step is
+     * recorded now; gone, nothing is.
+     */
+    private void resumePendingAdd(@NonNull PendingAdd parked) {
+        WidgetAddTransaction reserved = widgets.repository().pending();
+        pendingAdd = parked;
+        if (reserved != null && reserved.appWidgetId == parked.appWidgetId) {
+            awaitingExternal = true;
+            return;
+        }
+        settlePendingAdd(widgets.repository().get(parked.appWidgetId) != null
+            ? LauncherWidgetHostController.AddResult.READY : LauncherWidgetHostController.AddResult.FAILED);
+    }
+
+    /** A sheet add that waited on the system has ended: one step when it landed, the refusal where the user is. */
+    private void settlePendingAdd(@NonNull LauncherWidgetHostController.AddResult result) {
+        PendingAdd added = pendingAdd;
+        pendingAdd = null;
+        if (added == null) return;
+        if (result == LauncherWidgetHostController.AddResult.READY
+            && widgets.repository().get(added.appWidgetId) != null) {
+            if (added.replaced != null && edit != null && edit.appWidgetId == added.replaced.appWidgetId
+                && widgets.repository().get(added.replaced.appWidgetId) == null) {
+                exitEditMode();
+            }
+            recordAddStep(added.mark, added.appWidgetId, added.replaced);
+            thingsChanged();
+        }
+    }
+
+    /** What the one Add sheet takes from this pane to list and carry widgets. */
+    @NonNull
+    public WidgetAddSource addSource() {
+        return addSource;
+    }
+
+    private final WidgetAddSource addSource = new WidgetAddSource() {
+        @Override public void loadCatalog(@Nullable String replacing, @NonNull Catalog out) {
+            Runnable load = () -> catalog.load(pane.grid().metrics(), widgets.repository().revision(),
+                new WidgetProviderCatalogLoader.Callback() {
+                    @Override public void onCatalogSections(long generation,
+                                                            @NonNull List<WidgetAppGroup> sections) {
+                        out.onSections(sections);
+                    }
+
+                    @Override public void onCatalog(long generation, @NonNull List<WidgetAppGroup> groups) {
+                        out.onGroups(groups);
+                    }
+                });
+            // A pane never laid out (Home not yet in front) has no grid to size the cards by.
+            if (pane.grid().getWidth() == 0 || pane.grid().getHeight() == 0) pane.grid().post(load);
+            else load.run();
+        }
+
+        @Override public void cancelCatalog() {
+            catalog.cancel();
+        }
+
+        @Override public boolean fits(@NonNull WidgetProviderItem item, @Nullable String replacing) {
+            return widgetFits(item, replacing);
+        }
+
+        @NonNull @Override public WidgetPickerAdapter.PreviewLoader previews() {
+            return catalog;
+        }
+
+        @Override public boolean canCarry() {
+            return pane.isShown() && pane.getWidth() > 0 && carry == null && !awaitingExternal;
+        }
+
+        @Override public boolean beginCarry(@NonNull WidgetProviderItem item, @NonNull View card,
+                                            float rawX, float rawY) {
+            // A selected widget's session ends first: a carry is its own gesture.
+            if (edit != null) exitEditMode();
+            WidgetPaneController.this.beginCarry(item, card, rawX, rawY);
+            return carry != null;
+        }
+
+        @NonNull @Override public View carryTarget() {
+            return pane;
+        }
+
+        @Override public void noticesTo(@Nullable java.util.function.Consumer<String> sink) {
+            addNotices = sink;
+        }
+    };
+
+    /** The widget card's size row: one cell wider or taller (a negative number, narrower or shorter). */
+    private void stepSize(int appWidgetId, int columns, int rows) {
+        if (thingEditRefused() || !selectForThing(appWidgetId) || edit == null) return;
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null) return;
+        WidgetCellRect now = record.cell;
+        WidgetCellRect wanted = new WidgetCellRect(now.left, now.top,
+            now.left + Math.max(1, now.columnSpan() + columns), now.top + Math.max(1, now.rowSpan() + rows));
+        WidgetEditPolicy.Handle handle = columns != 0 ? WidgetEditPolicy.Handle.RIGHT
+            : WidgetEditPolicy.Handle.BOTTOM;
+        Rect edge = paneBounds(wanted);
+        markGesture();
+        resizeDrag(handle, handle == WidgetEditPolicy.Handle.RIGHT ? edge.right : edge.bottom);
+        endResizeDrag();
+        settleGesture();
+        thingsChanged();
+    }
+
+    /** The widget card's Card or Bare: a built-in that offers Bare wears it, else it follows the page. */
+    private void setBare(int appWidgetId, boolean bare) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null || !record.isBuiltin() || thingEditRefused()) return;
+        android.os.Bundle config = record.sizeOptions();
+        boolean wasBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
+            config.getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
+        if (wasBare == bare) return;
+        if (bare) {
+            config.putString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY,
+                com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE);
+        } else {
+            config.remove(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+        }
+        if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
+    }
+
+    /** Whether the widget has a Card/Bare choice: the built-ins that offer Bare. */
+    private boolean offersBare(@Nullable LauncherWidgetRecord record) {
+        if (record == null || !record.isBuiltin()) return false;
+        BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(record.builtinKind);
+        for (String choice : com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choices(kind)) {
+            if (com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.BARE.equals(choice)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * One widget's card: its name, its own settings gear (when it has one) and its bin in the head.
+     * Each widget has its own, so a card edit mode keeps for a thing always speaks for that thing.
+     */
+    private final class WidgetThingCard implements com.termux.app.things.ThingCard {
+        private final int appWidgetId;
+        @Nullable private android.widget.TextView title;
+        @Nullable private android.widget.ImageView gear;
+        @Nullable private android.widget.ImageView bin;
+        @Nullable private android.widget.ImageView replace;
+        @Nullable private android.widget.LinearLayout bareRow;
+        @Nullable private android.widget.TextView cardChoice;
+        @Nullable private android.widget.TextView bareChoice;
+        @Nullable private android.widget.TextView sizeText;
+
+        WidgetThingCard(int appWidgetId) {
+            this.appWidgetId = appWidgetId;
+        }
+
+        @NonNull @Override public View build(@NonNull android.content.Context context,
+                                             @NonNull com.termux.app.things.Thing thing) {
+            float density = context.getResources().getDisplayMetrics().density;
+            int pad = Math.round(16 * density);
+            int touch = Math.round(48 * density);
+            int ink = com.google.android.material.color.MaterialColors.getColor(context,
+                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+            int error = com.google.android.material.color.MaterialColors.getColor(context,
+                androidx.appcompat.R.attr.colorError, 0xFFB3261E);
+            android.widget.LinearLayout head = new android.widget.LinearLayout(context);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.setPadding(pad + pad / 4, pad / 2, pad / 2, pad / 2);
+            android.widget.TextView name = new android.widget.TextView(context);
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+            name.setTextColor(ink);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            head.addView(name, new android.widget.LinearLayout.LayoutParams(0,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            android.widget.ImageView swap = glyph(context, R.drawable.ic_ms_swap_horiz, ink,
+                R.string.edit_widget_replace, touch);
+            swap.setOnClickListener(view -> host.openAddReplacing(com.termux.app.things.ThingIds.widget(appWidgetId)));
+            head.addView(swap, new android.widget.LinearLayout.LayoutParams(touch, touch));
+            android.widget.ImageView settings = glyph(context, R.drawable.ic_rl_settings, ink,
+                R.string.widget_edit_settings_label, touch);
+            settings.setOnClickListener(view -> openWidgetSettings(appWidgetId));
+            head.addView(settings, new android.widget.LinearLayout.LayoutParams(touch, touch));
+            android.widget.ImageView remove = glyph(context, R.drawable.ic_rl_delete, error,
+                R.string.widget_edit_remove_label, touch);
+            remove.setOnClickListener(view -> removeThing(appWidgetId));
+            head.addView(remove, new android.widget.LinearLayout.LayoutParams(touch, touch));
+            title = name;
+            gear = settings;
+            bin = remove;
+            replace = swap;
+            android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+            column.setOrientation(android.widget.LinearLayout.VERTICAL);
+            column.addView(head);
+            // Card or Bare, for the widgets that have a Bare look.
+            android.widget.LinearLayout looks = row(context, pad, touch);
+            cardChoice = choice(context, R.string.edit_widget_card, ink);
+            cardChoice.setOnClickListener(view -> { setBare(appWidgetId, false); reshow(); });
+            bareChoice = choice(context, R.string.edit_widget_bare, ink);
+            bareChoice.setOnClickListener(view -> { setBare(appWidgetId, true); reshow(); });
+            looks.addView(cardChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
+            looks.addView(bareChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
+            bareRow = looks;
+            column.addView(looks);
+            // The size: one cell at a time, wider or narrower, taller or shorter.
+            android.widget.LinearLayout size = row(context, pad, touch);
+            size.addView(stepper(context, R.drawable.ic_rl_chevron_left, R.string.edit_widget_narrower, ink,
+                touch, view -> stepSize(appWidgetId, -1, 0)));
+            size.addView(stepper(context, R.drawable.ic_rl_chevron_right, R.string.edit_widget_wider, ink,
+                touch, view -> stepSize(appWidgetId, 1, 0)));
+            android.widget.TextView text = new android.widget.TextView(context);
+            text.setTextColor(ink);
+            text.setGravity(android.view.Gravity.CENTER);
+            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            size.addView(text, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
+            size.addView(stepper(context, R.drawable.ic_rl_chevron_up, R.string.edit_widget_shorter, ink,
+                touch, view -> stepSize(appWidgetId, 0, -1)));
+            size.addView(stepper(context, R.drawable.ic_rl_chevron_down, R.string.edit_widget_taller, ink,
+                touch, view -> stepSize(appWidgetId, 0, 1)));
+            sizeText = text;
+            column.addView(size);
+            return column;
+        }
+
+        @NonNull
+        private android.widget.LinearLayout row(@NonNull android.content.Context context, int pad, int touch) {
+            android.widget.LinearLayout row = new android.widget.LinearLayout(context);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
+            return row;
+        }
+
+        @NonNull
+        private android.widget.TextView choice(@NonNull android.content.Context context, int label, int ink) {
+            android.widget.TextView view = new android.widget.TextView(context);
+            view.setText(label);
+            view.setTextColor(ink);
+            view.setGravity(android.view.Gravity.CENTER);
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            view.setSingleLine(true);
+            view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            return view;
+        }
+
+        @NonNull
+        private android.widget.ImageView stepper(@NonNull android.content.Context context, int drawable,
+                                                 int says, int ink, int touch,
+                                                 @NonNull android.view.View.OnClickListener click) {
+            android.widget.ImageView view = glyph(context, drawable, ink, says, touch);
+            view.setOnClickListener(click);
+            view.setLayoutParams(new android.widget.LinearLayout.LayoutParams(touch, touch));
+            return view;
+        }
+
+        @Nullable private com.termux.app.things.Thing shownFor;
+
+        private void reshow() {
+            if (shownFor != null) shown(shownFor);
+        }
+
+        @Override public void shown(@NonNull com.termux.app.things.Thing thing) {
+            shownFor = thing;
+            LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+            if (title != null && !thing.label.contentEquals(title.getText())) title.setText(thing.label);
+            boolean settings = record != null && (record.isBuiltin() ? builtins.hasSettings(record)
+                : widgets.canReconfigure(appWidgetId));
+            if (gear != null) gear.setVisibility(settings ? View.VISIBLE : View.GONE);
+            if (bin != null) bin.setVisibility(record != null ? View.VISIBLE : View.GONE);
+            boolean widget = isWidgetRecord(record);
+            if (replace != null) replace.setVisibility(widget ? View.VISIBLE : View.GONE);
+            boolean bare = offersBare(record);
+            if (bareRow != null) bareRow.setVisibility(bare ? View.VISIBLE : View.GONE);
+            if (bare && cardChoice != null && bareChoice != null) {
+                boolean isBare = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(
+                    record.sizeOptions().getString(
+                        com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
+                cardChoice.setAlpha(isBare ? 0.5f : 1f);
+                bareChoice.setAlpha(isBare ? 1f : 0.5f);
+                cardChoice.setSelected(!isBare);
+                bareChoice.setSelected(isBare);
+            }
+            if (sizeText != null && record != null) {
+                sizeText.setText(sizeText.getContext().getString(R.string.edit_widget_size,
+                    record.cell.columnSpan(), record.cell.rowSpan()));
+            }
+        }
+
+        @Override public void released() {
+            title = null;
+            gear = null;
+            bin = null;
+            replace = null;
+            bareRow = null;
+            cardChoice = null;
+            bareChoice = null;
+            sizeText = null;
+        }
+    }
+
+    @NonNull
+    private static android.widget.ImageView glyph(@NonNull android.content.Context context, int drawable,
+                                                  int tint, int says, int touch) {
+        android.widget.ImageView view = new android.widget.ImageView(context);
+        view.setImageResource(drawable);
+        view.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
+        view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        view.setContentDescription(context.getString(says));
+        view.setMinimumWidth(touch);
+        view.setMinimumHeight(touch);
+        return view;
     }
 }

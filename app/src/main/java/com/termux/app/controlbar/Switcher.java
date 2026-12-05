@@ -49,6 +49,11 @@ public final class Switcher {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
 
+        /** Where the Workspaces stand against Home; the joystick's left and right are the places when beside. */
+        @NonNull default com.termux.app.tiling.StackAxis stackAxis() {
+            return com.termux.app.tiling.StackAxis.BELOW;
+        }
+
         /** Goes to {@code place}. */
         boolean goTo(@NonNull Place place);
 
@@ -406,12 +411,22 @@ public final class Switcher {
         SwitcherGesture gesture = mGesture;
         if (mView == null || gesture == null) return;
         boolean changed;
-        switch (dir) {
-            case UP: changed = gesture.stepPlace(-1); break;
-            case DOWN: changed = gesture.stepPlace(1); break;
-            case LEFT: changed = gesture.stepWindow(-1); break;
-            case RIGHT: changed = gesture.stepWindow(1); break;
-            default: changed = false; break;
+        if (mHost.stackAxis().sideways()) {
+            // Beside, the places lie along the sideways axis: left and right walk the windows and
+            // go on to the next place at the row's end; up and down have nothing to do.
+            switch (dir) {
+                case LEFT: changed = gesture.stepAlong(-1); break;
+                case RIGHT: changed = gesture.stepAlong(1); break;
+                default: changed = false; break;
+            }
+        } else {
+            switch (dir) {
+                case UP: changed = gesture.stepPlace(-1); break;
+                case DOWN: changed = gesture.stepPlace(1); break;
+                case LEFT: changed = gesture.stepWindow(-1); break;
+                case RIGHT: changed = gesture.stepWindow(1); break;
+                default: changed = false; break;
+            }
         }
         // A tick for every step taken, as the decision has it, even at the end of a row.
         tick(mView);
@@ -441,7 +456,16 @@ public final class Switcher {
             // Home's sideways axis is its pages (the AI page, then Home's), not its Floats.
             int page = aiFront ? ThumbHome.AI : row.place.homePage();
             int next = ThumbHome.step(ai, page, stack.homePageCount(), dir == JoystickSteps.Dir.LEFT ? -1 : 1);
-            if (next == page) return;
+            if (next == page) {
+                // Beside, Home's last page leads on to Workspace 1 along the strip.
+                if (mHost.stackAxis().sideways() && dir == JoystickSteps.Dir.RIGHT && frontRow + 1 < rows.size()) {
+                    StackOverviewModel.Row placed = rows.get(frontRow + 1);
+                    tick(bar);
+                    mHost.goTo(placed.place);
+                    showHint(bar, rail, SwitcherView.label(mActivity, placed), centerRawX, centerRawY);
+                }
+                return;
+            }
             tick(bar);
             String pageLabel;
             if (next == ThumbHome.AI) {
@@ -456,13 +480,14 @@ public final class Switcher {
         }
         // The places are the rows: the AI page is a page of Home, never a place above it (#495).
         ThumbSteps.Target target = ThumbSteps.of(dir, frontRow, rows.size(),
-            focusedIndex(stack, row), row.cards.size(), i -> focusedIndex(stack, rows.get(i)));
+            focusedIndex(stack, row), row.cards.size(), i -> focusedIndex(stack, rows.get(i)),
+            mHost.stackAxis());
         if (!target.moved) return;
         tick(bar);
         String label;
         if (target.placeChanged) {
             StackOverviewModel.Row placed = rows.get(target.place);
-            mHost.goTo(placed.place);
+            mHost.goTo(landingPlace(placed, row.isHome(), mHost.stackAxis(), stack.homePageCount()));
             label = SwitcherView.label(mActivity, placed);
         } else {
             StackOverviewModel.Row landed = rows.get(frontRow);
@@ -471,6 +496,20 @@ public final class Switcher {
             label = SwitcherView.windowLabel(mActivity, card);
         }
         showHint(bar, rail, label, centerRawX, centerRawY);
+    }
+
+    /**
+     * Where a flick onto {@code placed} goes: that row's place, except that Beside, coming back
+     * onto Home from a Workspace lands on Home's last page, the one bordering the Workspaces on the
+     * strip, whichever page Home remembers.
+     */
+    @NonNull
+    static Place landingPlace(@NonNull StackOverviewModel.Row placed, boolean fromHome,
+                              @NonNull com.termux.app.tiling.StackAxis axis, int homePages) {
+        if (placed.isHome() && !fromHome && axis.sideways() && homePages > 0) {
+            return Place.home(homePages - 1);
+        }
+        return placed.place;
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */

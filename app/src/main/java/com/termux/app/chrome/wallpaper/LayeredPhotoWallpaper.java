@@ -139,6 +139,15 @@ public final class LayeredPhotoWallpaper {
                                        long budgetBytes);
     }
 
+    /** Makes the pictures with edit mode's front in place of the stored mask. */
+    @VisibleForTesting
+    interface FrontLoader {
+        @NonNull
+        LayeredPhotoPictures.Load load(@NonNull String id, @NonNull File dir,
+                                       @NonNull LayeredPhotoPictures.Placement placement,
+                                       long budgetBytes, @NonNull LayeredPhotoPictures.Front front);
+    }
+
     // ---- The stored id: any thread ---------------------------------------------------------------
 
     /** The active Layered photo's id, or empty. */
@@ -404,6 +413,8 @@ public final class LayeredPhotoWallpaper {
     @NonNull private final Executor mMainThread;
     @NonNull private final Listener mListener;
     @NonNull private final Loader mLoader;
+    /** Makes the pictures for edit mode's front ({@link #setPreviewFront}); {@link LayeredPhotoPictures#load} outside tests. */
+    @NonNull private FrontLoader mFrontLoader = LayeredPhotoPictures::load;
     @NonNull private final LayeredPhotoPictureStore mStore;
     /** The policy's last answer, written in place on every frame a slide pans the wallpaper. */
     @NonNull private final float[] mOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
@@ -443,6 +454,9 @@ public final class LayeredPhotoWallpaper {
     };
 
     @Nullable private SharedPreferences mPrefs;
+    /** The last sync's inputs, so the preview's end can sync again from them ({@link #endPreviewNow}). */
+    private boolean mSyncManaged;
+    @Nullable private LayeredPhotoPictures.Placement mSyncPlacement;
     /** What the held or pending pictures are for; empty id while there are none. */
     @NonNull private String mWantId = "";
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
@@ -570,11 +584,14 @@ public final class LayeredPhotoWallpaper {
     public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen,
                      @Nullable LayeredPhotoPictures.Placement placement, boolean animationsOn) {
         mPrefs = prefs;
+        mSyncManaged = managedOnScreen;
+        mSyncPlacement = placement;
         boolean animationsChanged = mAnimationsOn != animationsOn;
         mAnimationsOn = animationsOn;
         if (animationsChanged) syncTilt();
-        String id = activeId(prefs);
-        if (!id.isEmpty() && prefs != null
+        String preview = mPreview;
+        String id = preview != null ? preview : activeId(prefs);
+        if (preview == null && !id.isEmpty() && prefs != null
             && ShaderStore.readMotion(prefs).kind != WallpaperMotion.Kind.PHOTO) {
             // A video or a shader is the wallpaper: the id meant nothing from then on.
             forget(prefs);
@@ -587,28 +604,38 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         int revision = sRevision;
-        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision) return;
+        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision
+            && (preview != null) == mWantPreview) {
+            return;
+        }
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
         } catch (IllegalArgumentException e) {
-            forget(prefs);
+            if (preview == null) forget(prefs);
             release();
             return;
         }
         release();
+        mWantPreview = preview != null;
         mWantId = id;
         mWantPlacement = placement;
         mWantRevision = revision;
         mSettled = false;
         final int generation = mGeneration;
+        final int frontRevision = mFrontRevision;
         final String loadId = id;
         final long budget = mStore.budgetBytes();
+        final boolean wantPreview = mWantPreview;
+        final boolean previewTilt = mPreviewTilt;
+        final LayeredPhotoPictures.Front front = wantPreview ? mPreviewFront : null;
+        final FrontLoader frontLoader = mFrontLoader;
         try {
             mWorker.execute(() -> {
                 LayeredPhotoPictures.Load load;
                 try {
-                    load = mLoader.load(loadId, dir, placement, budget);
+                    load = front != null ? frontLoader.load(loadId, dir, placement, budget, front)
+                        : mLoader.load(loadId, dir, placement, budget);
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
@@ -618,7 +645,7 @@ public final class LayeredPhotoWallpaper {
                 WallpaperClockScene clock = null;
                 if (load.status != LayeredPhotoPictures.Status.MISSING) {
                     try {
-                        clock = WallpaperClockScene.load(dir, placement);
+                        clock = WallpaperClockScene.load(dir, placement, wantPreview);
                     } catch (RuntimeException | OutOfMemoryError failed) {
                         clock = null;
                     }
@@ -626,10 +653,16 @@ public final class LayeredPhotoWallpaper {
                 final LayeredPhotoPictures.Load landed = load;
                 final WallpaperClockScene landedClock = clock;
                 LayeredStore.Choices saved = LayeredStore.readChoices(dir);
-                final boolean landedTilt = saved != null && saved.tilt;
+                final boolean landedTilt = wantPreview ? previewTilt : saved != null && saved.tilt;
                 mMainThread.execute(() -> {
                     onLoaded(generation, landed, landedClock);
-                    if (generation == mGeneration) setTilt(landedTilt);
+                    if (generation == mGeneration) {
+                        setTilt(landedTilt);
+                        // What is drawn now stands on this front (null: the stored subject).
+                        // Only the newest front asked for: a sync that began before a newer
+                        // front was asked for does not say what the pictures stand on.
+                        if (wantPreview && frontRevision == mFrontRevision) setDrawnFront(front);
+                    }
                 });
             });
         } catch (RejectedExecutionException e) {
@@ -645,9 +678,16 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         mSettled = true;
+        if (mWantPreview) {
+            // Edit mode's preview wants the scene even for a clock saved off; only an on one is held.
+            mClockBase = clock;
+            if (clock != null && !clock.clock.on) clock = null;
+            Runnable loaded = mPreviewLoaded;
+            if (loaded != null) mMainThread.execute(loaded);
+        }
         if (load.status == LayeredPhotoPictures.Status.MISSING) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " is gone; the photo stays");
-            forget(mPrefs);
+            if (!mWantPreview) forget(mPrefs);
             return;
         }
         if (load.pictures == null) {
@@ -695,12 +735,14 @@ public final class LayeredPhotoWallpaper {
         endEntrance();
         mGeneration++;
         mWantId = "";
+        mWantPreview = false;
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
         mComposePictures = null;
         boolean hadClock = mClock != null;
         mClock = null;
+        mClockBase = null;
         mComposeClock = null;
         mClockStamp = 0;
         mTiltOn = false;
@@ -804,6 +846,260 @@ public final class LayeredPhotoWallpaper {
     // reads the one pan offset, so following would redraw every glass surface at the sensor's
     // rate. Glass stays on the frame of the layers' rest while the picture tilts.
 
+    /** Where the active Layered photo's frame comes from, as last synced; null while none is wanted. */
+    @MainThread
+    @Nullable
+    public LayeredPhotoPictures.Placement placement() {
+        return mWantPlacement;
+    }
+
+    // ---- Edit mode's preview (Depth effects): main thread ---------------------------------------
+
+    /** The id edit mode shows in place of the stored one; null for none, empty for no Layered photo. */
+    @Nullable private String mPreview;
+    private boolean mPreviewTilt;
+    private boolean mWantPreview;
+    /** The clock edit mode draws in preview mode; null draws none. */
+    @Nullable private WallpaperClockScene mClockPreview;
+
+    /**
+     * Shows Layered photo {@code id} (empty: the plain photo) in place of the stored one until
+     * {@code null} puts the stored one back; nothing is written. The next {@link #sync} loads it,
+     * with its clock even when that is saved off (see {@link #clock}), and {@code tilt} is its
+     * tilt switch. While previewing, the clock drawn is the one {@link #setClockPreview} holds.
+     */
+    @MainThread
+    public void setPreview(@Nullable String id, boolean tilt) {
+        if (id != null) {
+            // Another preview is asked for: a Done that began before it does not end it. The same
+            // id asked again (a re-assert) is the preview the Done took, and keeps its epoch.
+            if (mPreview == null || !id.equals(mPreview)) sPreviewEpoch++;
+            sPreviewOwner = new java.lang.ref.WeakReference<>(this);
+        }
+        if (id == null || !id.equals(mPreview)) {
+            // Another photo, or none: a front chosen for the last one is not its.
+            mPreviewFront = null;
+            mDrawnFront = null;
+            // The fronts go; a visit that is over holds nothing, and an open one charges again.
+            if (id == null) mVisitBytes = 0L;
+            mStore.reserve(mVisitBytes);
+            mFrontRevision++;
+        }
+        mPreview = id;
+        mPreviewTilt = tilt;
+        if (id == null) mClockPreview = null;
+        if (id != null && id.equals(mWantId)) setTilt(tilt);
+    }
+
+    /** Counts every preview asked for, in the process; a Done ends only the preview it began with. */
+    private static volatile int sPreviewEpoch;
+    /** The wallpaper that was last asked to preview; weak, so it never outlives its activity. */
+    @Nullable private static java.lang.ref.WeakReference<LayeredPhotoWallpaper> sPreviewOwner;
+
+    /** The preview count now; a Done takes it when it begins ({@link #endPreviewAfter}). */
+    @MainThread
+    public static int previewEpoch() {
+        return sPreviewEpoch;
+    }
+
+    /**
+     * A Done that took {@code epoch} is over: the preview it left up ends, and the phone's own
+     * photo and layers show, unless another preview has been asked for since. Needs no edit-mode
+     * object, so it ends the preview whatever became of the visit or the activity.
+     */
+    @MainThread
+    public static void endPreviewAfter(int epoch) {
+        java.lang.ref.WeakReference<LayeredPhotoWallpaper> ref = sPreviewOwner;
+        LayeredPhotoWallpaper owner = ref == null ? null : ref.get();
+        if (owner == null || epoch != sPreviewEpoch || !owner.previewing()) return;
+        owner.endPreviewNow();
+    }
+
+    /** The preview ends and the stored photo is synced in its place. */
+    @MainThread
+    private void endPreviewNow() {
+        mPreviewLoaded = null;
+        setPreview(null, false);
+        mClockPreview = null;
+        sync(mPrefs, mSyncManaged, mSyncPlacement, mAnimationsOn);
+    }
+
+    /**
+     * Edit mode's front for the previewed photo, held for the whole preview so any later sync (a
+     * rotation, the keyboard, insets) makes the pictures from it again; null draws its stored one.
+     * Kept small ({@link LayeredPhotoPictures.Front#of}) and charged against the pictures' budget
+     * ({@link LayeredPhotoPictureStore#reserve}) with {@link #mDrawnFront}.
+     */
+    @Nullable private LayeredPhotoPictures.Front mPreviewFront;
+    /** The front the drawn pictures stand on; null for the stored subject. */
+    @Nullable private LayeredPhotoPictures.Front mDrawnFront;
+    /** Bumped on each front asked for (main thread), so only the newest one's pictures are made and held. */
+    private volatile int mFrontRevision;
+
+    /** The pictures drawn now stand on {@code front}; the store is charged for the fronts held. */
+    @MainThread
+    private void setDrawnFront(@Nullable LayeredPhotoPictures.Front front) {
+        mDrawnFront = front;
+        reserveFronts();
+    }
+
+    @MainThread
+    private void reserveFronts() {
+        LayeredPhotoPictures.Front wanted = mPreviewFront;
+        LayeredPhotoPictures.Front drawn = mDrawnFront;
+        long bytes = (wanted == null ? 0L : wanted.bytes())
+            + (drawn == null || drawn == wanted ? 0L : drawn.bytes())
+            + mVisitBytes;
+        mStore.reserve(bytes);
+    }
+
+    /** What edit mode's visit holds beside the fronts (its planes), charged against the same budget. */
+    private long mVisitBytes;
+
+    /**
+     * The planes the visit holds besides the fronts (the unsent front, the tap session's planes,
+     * the depth map) are {@code bytes}: charged against the pictures' budget with the fronts.
+     *
+     * @return false when the held pictures no longer fit beside them: the caller lets go of what
+     *         it can read again (the depth map, the unsent front) and charges what is left
+     */
+    @MainThread
+    public boolean setVisitBytes(long bytes) {
+        mVisitBytes = Math.max(0L, bytes);
+        reserveFronts();
+        return mStore.fits();
+    }
+
+    /**
+     * Draws the previewed Layered photo with {@code front} as its subject (null: its stored
+     * subject again), nothing written: the pictures are made again on the worker, through the
+     * same store and budget, and swapped in when they land; the newest front wins. Only while
+     * previewing; {@link #setPreview} of another id, or none, drops it.
+     */
+    @MainThread
+    public void setPreviewFront(@Nullable LayeredPhotoPictures.Front front) {
+        if (mPreview == null) return;
+        if (front == null ? mPreviewFront == null && mDrawnFront == null : front == mPreviewFront) return;
+        mPreviewFront = front;
+        reserveFronts();
+        final int revision = ++mFrontRevision;
+        final int generation = mGeneration;
+        final String id = mWantId;
+        final LayeredPhotoPictures.Placement placement = mWantPlacement;
+        // Not loaded yet: the sync that loads the preview takes this front.
+        if (!mWantPreview || id.isEmpty() || !id.equals(mPreview) || placement == null) return;
+        File dir;
+        try {
+            dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        final long budget = mStore.budgetBytes();
+        final FrontLoader frontLoader = mFrontLoader;
+        try {
+            mWorker.execute(() -> {
+                // A newer front was asked for while this one waited (a slider moving): only it is made.
+                if (revision != mFrontRevision) return;
+                LayeredPhotoPictures.Load load;
+                try {
+                    load = front != null ? frontLoader.load(id, dir, placement, budget, front)
+                        : mLoader.load(id, dir, placement, budget);
+                } catch (RuntimeException | OutOfMemoryError failed) {
+                    load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
+                }
+                final LayeredPhotoPictures.Load landed = load;
+                mMainThread.execute(() -> onFrontLoaded(generation, revision, front, landed));
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
+    /** A front's pictures landed: they take the held ones' place (none when it has no subject). */
+    @MainThread
+    private void onFrontLoaded(int generation, int revision, @Nullable LayeredPhotoPictures.Front front,
+                               @NonNull LayeredPhotoPictures.Load load) {
+        if (generation != mGeneration || revision != mFrontRevision) {
+            if (load.pictures != null) load.pictures.recycle();
+            return;
+        }
+        if (load.status == LayeredPhotoPictures.Status.FAILED) {
+            // A decode or allocation that failed leaves the pictures the preview already has: the
+            // subject is not lost to a failed remake, and the front wanted is the one drawn again,
+            // so a later sync makes what shows.
+            mPreviewFront = mDrawnFront;
+            reserveFronts();
+            return;
+        }
+        LayeredPhotoPictures old = mStore.take();
+        setDrawnFront(front);
+        mComposePictures = null;
+        if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
+        // Every view lets go of the old pictures before their pixels go.
+        mListener.onPicturesChanged();
+        if (mBackdrop != null) dress(mBackdrop);
+        if (old != null) old.recycle();
+    }
+
+    /** The front the preview draws, or null for its stored one. For tests. */
+    @VisibleForTesting
+    @Nullable
+    LayeredPhotoPictures.Front previewFront() {
+        return mPreviewFront;
+    }
+
+    /** Whether the drawn pictures stand on an edit-mode front. For tests. */
+    @VisibleForTesting
+    boolean frontActive() {
+        return mDrawnFront != null;
+    }
+
+    /** The bytes the held fronts take, charged against the pictures' budget. For tests. */
+    @VisibleForTesting
+    long frontBytes() {
+        return mStore.reservedBytes();
+    }
+
+    @VisibleForTesting
+    void setFrontLoader(@NonNull FrontLoader loader) {
+        mFrontLoader = loader;
+    }
+
+    /** The clock drawn while previewing: null draws none. Handed to the view on the next {@link #dress}. */
+    @MainThread
+    public void setClockPreview(@Nullable WallpaperClockScene scene) {
+        mClockPreview = scene;
+        if (mBackdrop != null && mPreview != null) dress(mBackdrop);
+    }
+
+    /** The scene the previewed photo's saved clock makes, even when saved off; null before it loads. */
+    @MainThread
+    @Nullable
+    public WallpaperClockScene clockBase() {
+        return mClockBase;
+    }
+
+    /** Runs {@code loaded} (main thread) each time a preview's pictures have landed or been refused. */
+    @MainThread
+    public void setPreviewLoaded(@Nullable Runnable loaded) {
+        mPreviewLoaded = loaded;
+    }
+
+    @Nullable private WallpaperClockScene mClockBase;
+    @Nullable private Runnable mPreviewLoaded;
+
+    /** Whether edit mode's preview stands in for the stored Layered photo. */
+    @MainThread
+    public boolean previewing() {
+        return mPreview != null;
+    }
+
+    /** The active Layered photo's id as last synced, or empty. */
+    @MainThread
+    @NonNull
+    public String wantedId() {
+        return mWantId;
+    }
+
     /** The saved Wallpaper tilt switch of the active Layered photo, as it is now. */
     @MainThread
     public void setTilt(boolean on) {
@@ -891,8 +1187,9 @@ public final class LayeredPhotoWallpaper {
         mBackdrop = backdrop;
         if (backdrop == null) return;
         backdrop.setLayeredPictures(pictures());
-        backdrop.setWallpaperClock(mClock);
-        if (mClock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
+        WallpaperClockScene clock = mPreview != null ? mClockPreview : mClock;
+        backdrop.setWallpaperClock(clock);
+        if (clock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
     }
 
     /**

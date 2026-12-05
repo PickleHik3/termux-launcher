@@ -140,6 +140,15 @@ public final class DockEditorController {
     @Nullable private DockLayouts mHeldPlaceFor;
     private final DockEditorStage.Listener mGeometryListener = this::onGeometryChanged;
 
+    /** Where status stands, asked when the Add sheet lists its entries (status items only while the Dock holds the row). */
+    @NonNull private java.util.function.Supplier<String> mStatusPlace =
+        () -> com.termux.app.controlbar.StatusPlacement.DOCK;
+
+    /** The source of where status stands ({@code StatusPlacement}); the Dock until told. */
+    public void setStatusPlaceSource(@NonNull java.util.function.Supplier<String> source) {
+        mStatusPlace = source;
+    }
+
     public DockEditorController(@NonNull Host host) {
         mHost = host;
         mStage = host.stage();
@@ -309,7 +318,7 @@ public final class DockEditorController {
     /** The "Add button" sheet's entries for the layout being arranged. */
     @NonNull
     public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout(), mHost.launcherActions());
+        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */
@@ -355,9 +364,10 @@ public final class DockEditorController {
 
     // ------------------------------------------------------------------------------ state in front
 
-    /** Shows {@code kind}'s layout; the selection goes. */
+    /** Shows {@code kind}'s layout; the selection goes, and an act being picked for it is let go. */
     public void chooseKind(@NonNull DockLayoutKind kind) {
         if (!isOpen() || kind == mKind) return;
+        cancelPick();
         closeCardQuietly();
         mKind = kind;
         mPage = 0;
@@ -456,16 +466,62 @@ public final class DockEditorController {
     /** Moves the item at {@code spot} to {@code drop}; a refusal springs back with the model's words. */
     public boolean move(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         if (spot.row == drop.row && spot.page == drop.page && spot.first == drop.first) return true;
-        DockEdit.Result result = DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
+        DockEdit.Result result = trialMove(spot, drop);
         return step(result, result.spot());
+    }
+
+    /**
+     * What moving the item at {@code spot} to {@code drop} would give: the model's answer, except
+     * that the status bar's reserved cells take nothing and are never moved (a swap included).
+     */
+    @NonNull
+    public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
+        DockItem item = itemAt(spot);
+        if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
+        if (overlapsReserved(drop.row, drop.page, drop.first, item.width())) {
+            return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
+        }
+        return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
     }
 
     /** Gives the item at {@code spot} the cells of {@code span}. */
     public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Span span) {
         DockItem item = itemAt(spot);
         if (item != null && item.first() == span.first && item.width() == span.width) return true;
+        if (item == null || isReserved(item)) return step(DockEdit.Result.refused(DockRefusals.STATUS_CELL), null);
         DockEdit.Result result = DockEdit.resize(layouts(), mKind, spot, span.first, span.width);
         return step(result, result.spot());
+    }
+
+    /**
+     * Whether {@code item} is one of Home's status blocks while the row stands at the top or is
+     * hidden: its cells are kept for the row's return, drawn reserved, and nothing selects or moves it.
+     */
+    public boolean isReserved(@Nullable DockItem item) {
+        return item != null && item.isBlock() && item.block().isStatus() && mKind == DockLayoutKind.HOME
+            && com.termux.app.controlbar.StatusRow.holder(mStatusPlace.get())
+                != com.termux.app.controlbar.StatusRow.Bar.DOCK;
+    }
+
+    /** Whether the item at {@code spot} is {@link #isReserved reserved}. */
+    public boolean isReserved(@Nullable DockEdit.Spot spot) {
+        return isReserved(itemAt(spot));
+    }
+
+    /** Whether cells {@code first}..{@code first + width} of the row and page cover a reserved item. */
+    private boolean overlapsReserved(int row, int page, int first, int width) {
+        List<DockRow> rows = layout().rows();
+        if (row < 0 || row >= rows.size()) return false;
+        for (DockItem other : layout().itemsOf(row, page)) {
+            if (isReserved(other) && other.first() < first + width && other.end() > first) return true;
+        }
+        return false;
+    }
+
+    /** The editing session (its Undo history joins edit mode's one journal), or null while closed. */
+    @Nullable
+    public DockEditSession session() {
+        return mSession;
     }
 
     /** Moves row {@code from} to {@code to}; the row stays selected. */
@@ -655,6 +711,18 @@ public final class DockEditorController {
         return true;
     }
 
+    /**
+     * The one Add sheet's hold: a Dock entry carried out of it over the Dock, followed through
+     * {@link #holdAt} as a chip of the Dock's own sheet is (that sheet is not up for it).
+     */
+    public boolean beginCarry(@Nullable DockButton button, @Nullable DockBlock block) {
+        if (!isOpen() || mPick != null || (button == null) == (block == null)) return false;
+        mHeldButton = button;
+        mHeldBlock = block;
+        mHeldPlace = null;
+        return true;
+    }
+
     public boolean holding() {
         return mHeldButton != null || mHeldBlock != null;
     }
@@ -835,6 +903,51 @@ public final class DockEditorController {
         boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
         if (done) closeCardQuietly();
         return done;
+    }
+
+    /** Adds {@code block} as the sheet's tap does: the selected row or the first row with room, the page in front. */
+    public boolean placeBlock(@NonNull DockBlock block) {
+        if (!isOpen()) return false;
+        return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+    }
+
+    /**
+     * Puts {@code button} or {@code block} in the place of the item at {@code spot}, keeping its cells
+     * and row (the Add sheet's replace mode): a button over a button is one change of what it does;
+     * anything else goes out and the new one comes in at its first cell, as wide as the old one (a
+     * block at least its least width), as one step. The new item is selected.
+     */
+    public boolean replace(@NonNull DockEdit.Spot spot, @Nullable DockButton button, @Nullable DockBlock block) {
+        if (!isOpen() || (button == null) == (block == null)) return false;
+        DockItem old = itemAt(spot);
+        if (old == null || isReserved(old)) {
+            say(Say.BUTTON_GONE);
+            return false;
+        }
+        DockEdit.Spot at = DockEdit.Spot.of(spot.row, spot.page, old.first());
+        if (button != null && !old.isBlock()) {
+            return step(DockEdit.setButton(layouts(), mKind, at, button), at);
+        }
+        DockEdit.Result result = DockEdit.remove(layouts(), mKind, at);
+        if (result.isOk()) {
+            DockLayouts removed = result.layouts();
+            result = block != null ? DockEdit.add(removed, mKind, at.row, at.page, block)
+                : DockEdit.add(removed, mKind, at.row, at.page, button);
+        }
+        if (result.isOk() && result.spot() != null && result.spot().first != at.first) {
+            result = DockEdit.move(result.layouts(), mKind, result.spot(), at.row, at.page, at.first);
+        }
+        int width = block != null ? Math.max(block.minCells(), old.width()) : old.width();
+        if (result.isOk() && result.spot() != null) {
+            DockItem placed = null;
+            for (DockItem item : result.layouts().of(mKind).itemsOf(at.row, at.page)) {
+                if (item.first() == result.spot().first) placed = item;
+            }
+            if (placed != null && placed.width() != width) {
+                result = DockEdit.resize(result.layouts(), mKind, result.spot(), result.spot().first, width);
+            }
+        }
+        return step(result, result.isOk() ? result.spot() : null);
     }
 
     /** One try at adding into a row and page of {@code base}. */

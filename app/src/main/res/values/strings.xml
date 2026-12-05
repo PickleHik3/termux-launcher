@@ -1239,6 +1239,8 @@
     <!-- The place badge's screen-reader actions: the Switcher's steps without the joystick. -->
     <string name="control_bar_place_above">Go to the place above</string>
     <string name="control_bar_place_below">Go to the place below</string>
+    <string name="control_bar_place_previous">Go to the previous place</string>
+    <string name="control_bar_place_next">Go to the next place</string>
     <!-- What a screen reader is told once a mark's Pin to all ran. -->
     <string name="window_pinned">Pinned to every Workspace</string>
     <string name="window_unpinned">Unpinned</string>

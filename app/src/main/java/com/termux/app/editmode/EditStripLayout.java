@@ -19,6 +19,8 @@ import java.util.List;
 final class EditStripLayout extends ViewGroup {
 
     @Nullable private View mBreakBefore;
+    /** The one chip that takes the room the others leave, so the strip stays on one line. */
+    @Nullable private View mFlexible;
     @NonNull private final List<View> mButtons = new ArrayList<>();
     @NonNull private final List<View> mChips = new ArrayList<>();
     @Nullable private EditStripChips.Flow mFlow;
@@ -39,6 +41,14 @@ final class EditStripLayout extends ViewGroup {
         mBreakBefore = breakBefore;
     }
 
+    /**
+     * The chip that gives way: it is measured last, into what the other chips and the buttons
+     * leave of the first line, so a long one narrows (and never pushes the buttons down).
+     */
+    void bindFlexible(@Nullable View flexible) {
+        mFlexible = flexible;
+    }
+
     private boolean isChip(@NonNull View child) {
         return !mButtons.contains(child);
     }
@@ -53,13 +63,18 @@ final class EditStripLayout extends ViewGroup {
         mChips.clear();
         List<Integer> chipWidths = new ArrayList<>();
         int breakIndex = -1;
+        int others = 0;
+        View flexible = mFlexible != null && mFlexible.getVisibility() != GONE ? mFlexible : null;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE || !isChip(child)) continue;
-            child.measure(loose, free);
+            if (child != flexible) {
+                child.measure(loose, free);
+                others += child.getMeasuredWidth();
+            }
             if (child == mBreakBefore) breakIndex = mChips.size();
             mChips.add(child);
-            chipWidths.add(child.getMeasuredWidth());
+            chipWidths.add(0);
         }
         int buttons = 0;
         for (View button : mButtons) {
@@ -67,6 +82,11 @@ final class EditStripLayout extends ViewGroup {
             button.measure(free, free);
             buttons += button.getMeasuredWidth();
         }
+        if (flexible != null) {
+            int room = Math.max(0, inner - others - buttons);
+            flexible.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), free);
+        }
+        for (int i = 0; i < mChips.size(); i++) chipWidths.set(i, mChips.get(i).getMeasuredWidth());
         int[] chips = new int[chipWidths.size()];
         for (int i = 0; i < chips.length; i++) chips[i] = chipWidths.get(i);
         EditStripChips.Flow flow = EditStripChips.flow(inner, chips, buttons, breakIndex);

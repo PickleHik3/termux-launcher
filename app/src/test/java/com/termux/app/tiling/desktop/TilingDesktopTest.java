@@ -2555,6 +2555,54 @@ public class TilingDesktopTest {
         assertEquals("the place in front stays", Place.workspace(1), second.stack().current());
     }
 
+    @Test public void moveWorkspaceRebindsLiveTilesToDestinationFrames() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        long one = desktop.windowOfLinux(70);
+        startWorkspace(desktop);
+        desktop.linuxWindowOpened(71, "gimp", null, false);
+        long two = desktop.windowOfLinux(71);
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+
+        assertTrue(desktop.moveWorkspace(1, 2));
+        idle();
+
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        assertSame("the window now on 1 sits on page 1", view.pageAt(1).mFrames.get(two), frame(desktop, two));
+        assertSame("the window now on 2 sits on page 2", view.pageAt(2).mFrames.get(one), frame(desktop, one));
+        // The frames of each window's own page, not whichever page a global lookup meets first.
+        assertSame(view.pageAt(2).mFrames.get(one), host.linux.views.get(70L).getParent());
+        assertSame(view.pageAt(1).mFrames.get(two), host.linux.views.get(71L).getParent());
+        assertNull("the old page let go of the window", view.pageAt(1).mFrames.get(one));
+        assertNull("the old page let go of the window", view.pageAt(2).mFrames.get(two));
+        assertNotNull(frame(desktop, one).getParent());
+        assertNotNull(frame(desktop, two).getParent());
+    }
+
+    @Test public void moveWorkspaceFromHomeKeepsTheRememberedWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        startWorkspace(desktop);
+        idle();
+        assertEquals(Place.workspace(3), desktop.stack().current());
+        long remembered = desktop.frontFocusedWindowId();
+        desktop.goTo(Place.home(0));
+        idle();
+        assertEquals(3, desktop.lastWorkspace());
+
+        assertTrue(desktop.moveWorkspace(3, 1));
+
+        assertEquals("the remembered Workspace keeps its identity, not its number", 1, desktop.lastWorkspace());
+        boolean found = false;
+        for (com.termux.app.tiling.TilingWindow window : desktop.stack().workspace(1).windows()) {
+            found |= window.id() == remembered;
+        }
+        assertTrue("the Workspace it was in now stands first", found);
+    }
+
     // ---- saved Workspaces (#431) ------------------------------------------------------------------
 
     @Test public void aSavedWorkspaceLoadsAsANewOneWithItsShellsInTheirDirectories() {
@@ -5740,5 +5788,186 @@ public class TilingDesktopTest {
         desktop.onShellsReady();
         idle();
         return desktop;
+    }
+
+    /** Two Workspaces with one window each, the view on Workspace 1 and the stack Beside. */
+    private TilingDesktop besideWithTwoWorkspaces() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool("window.send.2"));
+        idle();
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(1, desktop.stack().workspace(1).windows().size());
+        assertEquals(1, desktop.stack().workspace(2).windows().size());
+        return desktop;
+    }
+
+    @Test public void besideSessionToolsStepPlaces() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_NEXT));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        idle();
+        assertFalse("Home is the place before Workspace 1", desktop.isWorkspaceInFront());
+        // From Home, Next goes on to Workspace 1 (the Terminal gesture's command).
+        desktop.run(TilingInput.Command.PLACE_NEXT);
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+    }
+
+    @Test public void besideEdgeStepFromLastFloat() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        idle();
+        assertTrue("a place is there to step to", desktop.canStepPlace(1));
+        desktop.run(TilingInput.Command.RIGHT);
+        idle();
+        assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
+            desktop.stack().current());
+    }
+
+    @Test public void besideMoveWindowKeysMoveAcrossTheStripsEndOnly() {
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        // A new full-screen bay to the right: the focused window is the strip's last (Workspace 1
+        // keeps another, so it does not close up and renumber).
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        assertEquals(2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_DOWN);
+        idle();
+        assertEquals("up and down stay within the Workspace", 2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_RIGHT);
+        idle();
+        assertEquals("past the strip's end the window goes to the next Workspace", 2,
+            desktop.stack().workspace(2).windows().size());
+        assertEquals(Place.workspace(2), desktop.stack().current());
+    }
+
+    @Test public void besideNavigationSettleFromWorkspaceOneLandsOnLastHomePage() {
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22, 33));
+        TilingDesktop desktop = besideWithTwoWorkspaces();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        // The activity's commit moves the wall to the page the front names.
+        desktop.setCommitListener(front -> { if (front.isHome()) host.homePage = front.homePage(); });
+        com.termux.app.tiling.navigation.NavigationSettle.Target home =
+            com.termux.app.tiling.navigation.NavigationSettle.nearest(Arrays.asList(
+                new com.termux.app.tiling.navigation.NavigationSettle.Candidate(0,
+                    com.termux.app.tiling.navigation.NavigationSettle.NO_WINDOW, 0f, 0f, 1000f, 2000f)),
+                500f, 1000f);
+        desktop.onNavigationSettle(home);
+        idle();
+        assertEquals("the page bordering the strip", Place.home(2), desktop.stack().current());
+        // Below keeps the remembered page.
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BELOW);
+        desktop.goTo(Place.home(0));
+        idle();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.onNavigationSettle(home);
+        idle();
+        assertEquals(Place.home(0), desktop.stack().current());
+    }
+
+    @Test public void axisChangeDuringPanKeepsCommittedPlace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool("window.send.2"));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        float[][] steps = {{500f, 1000f}, {500f, 900f}, {500f, 300f}};
+        int[] actions = {android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
+            android.view.MotionEvent.ACTION_MOVE};
+        for (int i = 0; i < steps.length; i++) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(now, now + 16L * i, actions[i],
+                steps[i][0], steps[i][1], 0);
+            root.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        float shown = view(desktop).position();
+        assertTrue("the pan is between places: " + shown, shown > 1.2f && shown < 1.9f);
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        int level = Math.round(view(desktop).position());
+        assertEquals("the view rests on a place", level, view(desktop).position(), 0f);
+        assertEquals("the stack selection is the place the view shows", Place.workspace(level),
+            desktop.stack().current());
+    }
+
+    @Test public void axisChangeDuringTrackpadPanIgnoresRelease() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView view = view(desktop);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.WindowFrame shown = frame(desktop, desktop.stack().focusedWindowId());
+        int[] at = inRoot(shown);
+        trackpad.warpForTest(at[0] + shown.getWidth() / 2f, at[1] + 4f);
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.scroll(0f, 0f, now);
+        trackpad.scroll(-120f, 0f, now + 16L);
+        trackpad.scroll(-120f, 0f, now + 32L);
+        assertTrue(view.pointerPanning());
+        long focused = desktop.stack().focusedWindowId();
+        Place place = desktop.stack().current();
+
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        assertFalse("the new axis is not panned from the old one's scroll", view.pointerPanning());
+        float rest = view.position();
+        trackpad.scroll(0f, 0f, now + 48L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000L));
+
+        assertEquals(place, desktop.stack().current());
+        assertEquals(focused, desktop.stack().focusedWindowId());
+        assertEquals(rest, view.position(), 0f);
+    }
+
+    @Test public void moveWorkspaceDuringPanDoesNotReuseDestinationOffset() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool("window.send.2"));
+        idle();
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        float[][] steps = {{900f, 1000f}, {600f, 1000f}, {300f, 1000f}};
+        int[] actions = {android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE,
+            android.view.MotionEvent.ACTION_MOVE};
+        for (int i = 0; i < steps.length; i++) {
+            android.view.MotionEvent e = android.view.MotionEvent.obtain(now, now + 16L * i, actions[i],
+                steps[i][0], steps[i][1], 0);
+            root.dispatchTouchEvent(e);
+            e.recycle();
+        }
+        TilingDesktopView view = view(desktop);
+        float slid = view.panScroll(1);
+        assertFalse("the first Workspace's bays were slid", Float.isNaN(slid));
+        assertTrue(Float.isNaN(view.panScroll(2)));
+
+        assertTrue(desktop.moveWorkspace(1, 2));
+
+        assertEquals("the slide went with its Workspace", slid, view.panScroll(2), 0f);
+        assertTrue("and left the number it stood at", Float.isNaN(view.panScroll(1)));
     }
 }

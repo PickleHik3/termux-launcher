@@ -24,10 +24,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Photo pictures for the Appearance Overview, made off the main thread and kept in memory only
- * until {@link #release()}, which recycles them: the slots' pictures, a pending crop, the recent
+ * Photo pictures for the Appearance Overview, made off the main thread and kept in memory until
+ * {@link #release()}, which recycles them: the slots' pictures, a pending crop, the recent
  * photos, each decoded once per (file, size) at about that size, on every API level. The surface
  * releases it when it closes, not when the Overview is hidden behind Look or Layout.
+ *
+ * <p>The pictures sit in a least-recently-used store held to {@link #BUDGET_BYTES}, counted from
+ * the pixels each bitmap holds ({@code getAllocationByteCount}). One that goes out of it is not
+ * recycled (a view may still draw it); it is decoded again when asked for. A picture larger than
+ * the whole budget is handed to its sinks and not kept.</p>
  */
 public final class WallpaperThumbs {
 
@@ -44,10 +49,19 @@ public final class WallpaperThumbs {
 
     private static final String LOG_TAG = "WallpaperThumbs";
 
+    /**
+     * The most the cache holds: 8 MiB, about seven 360 x 780 px thumbnails at 4 bytes a pixel
+     * (1.1 MB each): the slots and the five recent photos with a little room, on top of the
+     * 185-200 MB a live terminal idles at (docs/agents/performance.md). {@code WallpaperThumbsTest}
+     * asserts it.
+     */
+    public static final long BUDGET_BYTES = 8L * 1024L * 1024L;
+
     private final Handler mMain = new Handler(Looper.getMainLooper());
     @NonNull private final Executor mPhotoWorker;
     @NonNull private final PhotoDecoder mDecoder;
-    private final Map<String, Bitmap> mCache = new HashMap<>();
+    private final ByteBudgetLru<Bitmap> mCache = new ByteBudgetLru<>(BUDGET_BYTES,
+        WallpaperThumbs::bytesOf, null);
     private final Map<String, List<Sink>> mWaiting = new HashMap<>();
     private boolean mReleased;
 
@@ -95,6 +109,11 @@ public final class WallpaperThumbs {
         return mCache.get(key(file, widthPx, heightPx));
     }
 
+    /** The pixels a bitmap holds, not its declared size. */
+    static long bytesOf(@NonNull Bitmap bitmap) {
+        return bitmap.getAllocationByteCount();
+    }
+
     /** A photo's key names its content's age and size too, so a replaced file decodes afresh. */
     @NonNull
     private static String key(@NonNull File file, int widthPx, int heightPx) {
@@ -140,8 +159,9 @@ public final class WallpaperThumbs {
     public void release() {
         mReleased = true;
         if (mPhotoWorker instanceof ExecutorService) ((ExecutorService) mPhotoWorker).shutdown();
-        for (Bitmap b : mCache.values()) if (!b.isRecycled()) b.recycle();
-        mCache.clear();
+        mCache.clear(b -> {
+            if (!b.isRecycled()) b.recycle();
+        });
         mWaiting.clear();
     }
 

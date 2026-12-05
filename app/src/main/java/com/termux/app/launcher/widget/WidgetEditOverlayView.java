@@ -67,6 +67,7 @@ public final class WidgetEditOverlayView extends View {
     private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sizeChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sizeChipRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sizeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -130,7 +131,10 @@ public final class WidgetEditOverlayView extends View {
         dotPaint.setColor((onSurface & 0x00FFFFFF) | (DOT_ALPHA << 24));
         dotPaint.setStrokeWidth(2.8f * density);
         dotPaint.setStrokeCap(Paint.Cap.ROUND);
-        sizeChipPaint.setColor(M3.surfaceContainerHigh(context));
+        sizeChipPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context));
+        sizeChipRimPaint.setStyle(Paint.Style.STROKE);
+        sizeChipRimPaint.setStrokeWidth(com.termux.app.surfaces.EditSurfaceLook.raisedRimPx(context));
+        sizeChipRimPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedRim(context));
         sizeTextPaint.setColor(onSurface);
         sizeTextPaint.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
         sizeTextPaint.setTextAlign(Paint.Align.CENTER);
@@ -235,6 +239,36 @@ public final class WidgetEditOverlayView extends View {
     }
 
     public boolean isShowing() { return frameVisible; }
+
+    /** The other widgets selected with this one (edit mode's hold): ringed, without handles. */
+    @NonNull private java.util.Set<Integer> alsoSelected = Collections.emptySet();
+    /** Edit mode's touch owner reads the gestures: this chrome only draws. */
+    private boolean touchOwnedElsewhere;
+
+    /** The other selected widgets' ids; redrawn only when they changed. */
+    public void setAlsoSelected(@NonNull java.util.Set<Integer> ids) {
+        if (alsoSelected.equals(ids)) return;
+        alsoSelected = new java.util.HashSet<>(ids);
+        invalidate();
+    }
+
+    /**
+     * While edit mode is open its one touch owner reads every gesture and drives the session; the
+     * chrome then takes no touch, so a press it would have dismissed on reaches edit mode instead.
+     */
+    public void setTouchOwnedElsewhere(boolean owned) {
+        if (touchOwnedElsewhere == owned) return;
+        touchOwnedElsewhere = owned;
+        setClickable(!owned);
+        mode = Mode.NONE;
+        activeHandle = null;
+    }
+
+    /** The handle at ({@code x}, {@code y}) in this view's pixels, or null. */
+    @Nullable
+    public WidgetEditPolicy.Handle handleAt(float x, float y) {
+        return frameVisible ? hitHandle(x, y) : null;
+    }
 
     /** While a move drag is live the frame chrome hides and only the snap ghost renders. */
     public void setDragging(boolean value) {
@@ -372,7 +406,8 @@ public final class WidgetEditOverlayView extends View {
         for (int i = 0; i < outlines.size(); i++) {
             outlineRect.set(outlines.get(i).bounds);
             outlineRect.inset(-ring, -ring);
-            canvas.drawRoundRect(outlineRect, radius + ring, radius + ring, outlinePaint);
+            canvas.drawRoundRect(outlineRect, radius + ring, radius + ring,
+                alsoSelected.contains(outlines.get(i).appWidgetId) ? framePaint : outlinePaint);
         }
         canvas.drawRoundRect(ringRect, radius + ring, radius + ring, framePaint);
         float length = dp(WidgetEditChrome.HANDLE_LENGTH_DP);
@@ -388,6 +423,7 @@ public final class WidgetEditOverlayView extends View {
         if (!sizeLabel.isEmpty()) {
             float chipRadius = chipRect.height() / 2f;
             canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipPaint);
+            canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipRimPaint);
             float baseline = chipRect.centerY()
                 - (sizeTextPaint.descent() + sizeTextPaint.ascent()) / 2f;
             canvas.drawText(sizeLabel, chipRect.centerX(), baseline, sizeTextPaint);
@@ -424,7 +460,7 @@ public final class WidgetEditOverlayView extends View {
     }
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-        if (!frameVisible) return false;
+        if (!frameVisible || touchOwnedElsewhere) return false;
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

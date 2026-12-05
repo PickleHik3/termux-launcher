@@ -384,6 +384,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     /** The page opens on Home: what the user does first goes to the home screen. */
     @NonNull private WallpaperSlots.Slot mCentred = WallpaperSlots.Slot.HOME;
     private boolean mBusy;
+    /** The page was built from a return state holding a picked photo (a photo trip came back). */
+    private boolean mRestored;
     /** The surface closed: nothing here may touch a view or a callback any more. */
     private boolean mReleased;
     /** On screen. False while another page shows. */
@@ -464,6 +466,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mLauncherOnly = !loaded.homeApp;
         mPending[WallpaperSlots.Slot.HOME.ordinal()] = mStored.home;
         mPending[WallpaperSlots.Slot.LOCK.ordinal()] = mStored.lock;
+        mRestored = restore != null && (WallpaperPickerLogic.photoWithPicture(restore.pendingHome)
+            || WallpaperPickerLogic.photoWithPicture(restore.pendingLock));
         if (restore != null) {
             mPending[WallpaperSlots.Slot.HOME.ordinal()] = restore.pendingHome;
             mPending[WallpaperSlots.Slot.LOCK.ordinal()] = restore.pendingLock;
@@ -657,6 +661,55 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshSameAsHomeThumb();
         centre(target);
         refreshSelection();
+        applyNow(target);
+    }
+
+    /**
+     * The page as edit mode's Wallpaper card holds it: the live screen is the preview, so the Lock
+     * and Home cards go, the page draws on the card's glass, and a pick (a thumbnail, or a photo
+     * from Android's picker) is tried at once instead of waiting for a Done.
+     */
+    @MainThread
+    public void forCard() {
+        mApplyAtOnce = true;
+        mPager.setVisibility(View.GONE);
+        mProgress.setVisibility(View.GONE);
+        mRoot.setBackground(null);
+        View layered = mRoot.findViewById(R.id.wallpaper_picker_layered);
+        if (layered != null) layered.setVisibility(View.GONE);
+        // Rebuilt while Android's picker or the framing was out: the photo it returned came back
+        // as this page's pending choice, and is tried now like one handed to takePhoto.
+        if (mRestored && hasPendingChanges()) applyNow(mCentred);
+    }
+
+    /** A pick is tried at once (the page sits in edit mode's card). */
+    private boolean mApplyAtOnce;
+
+    /** Whether a picture picked here now is for the launcher alone: its one card, not set on the phone. */
+    public boolean forLauncherAlone() {
+        return mLauncherOnly && !mAlsoPhone.isChecked();
+    }
+
+    /**
+     * Tries {@code slot}'s pick at once (the page sits in edit mode's card). Only that slot: the
+     * other one's pending choice is what the page last read, which a Home try may have moved (a
+     * Lock that follows Home reads as the phone's own under an app-only Home), and is no pick.
+     */
+    private void applyNow(@NonNull WallpaperSlots.Slot slot) {
+        if (!mApplyAtOnce || mReleased || mBusy) return;
+        if (mLauncherOnly) {
+            commitPending(() -> { }, () -> { });
+            return;
+        }
+        if (!WallpaperPickerLogic.pendingApplies(slot, mPending[slot.ordinal()], stored(slot))) return;
+        setBusy(true);
+        applyPending(slot, () -> {
+            if (mReleased) return;
+            setBusy(false);
+            refreshCards();
+            refreshSameAsHomeThumb();
+            refreshSelection();
+        }, () -> { });
     }
 
     /** Where the page is now, for {@link Listener#onOpenLook}. */
@@ -697,6 +750,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshCards();
         refreshSameAsHomeThumb();
         refreshSelection();
+        applyNow(mCentred);
     }
 
     // --- state ---
@@ -829,6 +883,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 WallpaperPickerLogic.showsSameAsHome(mCentred) ? View.VISIBLE : View.GONE);
         }
         refreshSelection();
+        stripChanged();
     }
 
     private void setBusy(boolean busy) {
@@ -953,6 +1008,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 return;
             }
             mListener.onApplied(slot, choice);
+            // In the card a pick is only tried: it leads the strip now, as a set photo would.
+            if (mApplyAtOnce && choice.photo && choice.photoFile != null) stripTried(choice.photoFile);
             reloadStored(next);
         };
         try {
@@ -1195,6 +1252,20 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 if (key.equals(image.getTag())) image.setImageBitmap(bmp);
             });
         }
+        stripChanged();
+    }
+
+    /** {@code photo}, tried in the card, leads the strip (once, the row still at most {@link RecentWallpapers#MAX}). */
+    private void stripTried(@NonNull File photo) {
+        if (mReleased) return;
+        List<File> recents = new java.util.ArrayList<>(RecentWallpapers.MAX);
+        recents.add(photo);
+        for (File f : mStripRecents) {
+            if (recents.size() >= RecentWallpapers.MAX) break;
+            if (!f.getAbsolutePath().equals(photo.getAbsolutePath())) recents.add(f);
+        }
+        buildStrip(recents);
+        applyCentred();
     }
 
     /**
@@ -1311,6 +1382,36 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     @VisibleForTesting
     int tileCount() {
         return mTiles.size();
+    }
+
+    /**
+     * The page's height at {@code widthPx} as the card holds it (no pager): what its strip card and
+     * the phone-wallpaper row ask for, measured, so no band stands empty and nothing is clipped.
+     */
+    public int contentHeightPx(int widthPx) {
+        int total = 0;
+        for (int id : new int[] {R.id.wallpaper_picker_app_only_row, R.id.wallpaper_picker_strip_card}) {
+            View view = mRoot.findViewById(id);
+            if (view == null || view.getVisibility() == View.GONE) continue;
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
+            int inner = Math.max(0, widthPx - lp.leftMargin - lp.rightMargin);
+            view.measure(View.MeasureSpec.makeMeasureSpec(inner, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            total += view.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+        }
+        return total;
+    }
+
+    @Nullable private Runnable mStripChanged;
+
+    /** Runs when the strip's tiles were rebuilt or shown or hidden (the card's height may change). */
+    void setStripChangedListener(@Nullable Runnable listener) {
+        mStripChanged = listener;
+    }
+
+    private void stripChanged() {
+        Runnable changed = mStripChanged;
+        if (changed != null && !mReleased) changed.run();
     }
 
     @VisibleForTesting

@@ -863,7 +863,8 @@ public class DockEditorControllerTest {
         controller.turnTo(1);
         controller.select(Selection.row(1));
         DockLayouts before = stored;
-        controller.picked(entry("block:marks"));
+        // A Workspace's Dock is no longer offered marks (the status row is Home's): the same add path.
+        controller.placeBlock(com.termux.app.controlbar.dock.DockBlock.MARKS);
         assertEquals(before, stored);
         assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
     }
@@ -1131,6 +1132,80 @@ public class DockEditorControllerTest {
         @Override public void clear() { last = "clear"; }
         @NonNull @Override public Geometry geometry() { return geometry; }
         @Override public void setListener(@Nullable Listener l) { listener = l; }
+    }
+
+    // ------------------------------------------------------------------------------ edit mode's Dock things
+
+    @Test
+    public void replaceKeepsThePlaceAndWidth() {
+        storeTerminal(row(DockRow.Show.ALWAYS, false,
+            DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2, DockItem.NO_PILL)));
+        controller.open();
+        assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 2), DockButton.of(DockAct.key("tab")), null));
+        DockItem placed = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0);
+        assertEquals(2, placed.first());
+        assertEquals(2, placed.width());
+        assertEquals(DockAct.key("tab"), placed.button().tap());
+        assertEquals(DockEdit.Spot.of(0, 0, 2), controller.selection().single());
+    }
+
+    @Test
+    public void replacingAButtonWithABlockGivesTheBlockItsPlace() {
+        storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 3, 3, DockItem.NO_PILL)));
+        controller.open();
+        assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 3), null, com.termux.app.controlbar.dock.DockBlock.MARKS));
+        DockItem placed = null;
+        for (DockItem item : stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0)) if (item.isBlock()) placed = item;
+        assertEquals(3, placed.first());
+        assertEquals(3, placed.width());
+    }
+
+    @Test
+    public void reservedStatusCellsAreNeitherMovedNorDroppedOn() {
+        front = DockLayoutKind.HOME;
+        stored = DockLayouts.linked(DockLayout.of(Arrays.asList(
+            DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS), row(DockRow.Show.ALWAYS, false, key("esc", 0)))),
+            stored.of(DockLayoutKind.TERMINAL));
+        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.TOP);
+        controller.open();
+        DockLayout home = stored.of(DockLayoutKind.HOME);
+        DockEdit.Spot status = null;
+        for (int r = 0; r < home.rows().size() && status == null; r++) {
+            for (DockItem item : home.itemsOf(r, 0)) {
+                if (item.isBlock() && item.block().isStatus()) {
+                    status = DockEdit.Spot.of(r, 0, item.first());
+                    break;
+                }
+            }
+        }
+        assertTrue(controller.isReserved(status));
+        DockLayouts before = stored;
+        assertFalse(controller.move(status, new DockEditorGestures.Drop(status.row, 0, home.cells() - 1)));
+        assertEquals(before, stored);
+        assertEquals(DockRefusals.STATUS_CELL, screen.notices.get(screen.notices.size() - 1));
+        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.DOCK);
+        assertFalse(controller.isReserved(status));
+    }
+
+    @Test
+    public void thingIdsNameSpotsAndRows() {
+        DockEdit.Spot spot = DockEdit.Spot.of(1, 2, 3);
+        DockEdit.Spot next = DockEdit.Spot.of(1, 2, 5);
+        assertEquals(spot, DockThings.spotOf(DockThings.itemId(spot)));
+        assertEquals(4, DockThings.rowOf(DockThings.rowId(4)));
+        assertNull(DockThings.spotOf(DockThings.rowId(4)));
+        assertEquals(-1, DockThings.rowOf(DockThings.itemId(spot)));
+        assertNull(DockThings.spotOf("dock"));
+        com.termux.app.things.Selection things = new com.termux.app.things.Selection();
+        things.select(DockThings.itemId(spot));
+        things.add("widget:7");
+        things.add(DockThings.itemId(next));
+        DockEditorGestures.Selection mine = DockThings.selectionOf(things);
+        assertEquals(Arrays.asList(spot, next), mine.items);
+        assertEquals(Arrays.asList(DockThings.itemId(spot), DockThings.itemId(next)), DockThings.idsOf(mine));
+        things.add(DockThings.rowId(0));
+        assertEquals(0, DockThings.selectionOf(things).row);
     }
 
     private static final class FakeScreen implements DockEditorController.Screen {

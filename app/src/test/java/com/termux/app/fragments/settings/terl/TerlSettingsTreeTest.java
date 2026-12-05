@@ -104,6 +104,7 @@ public class TerlSettingsTreeTest {
         for (String id : Arrays.asList(SettingDeclarations.TERMINAL_SCROLLBACK.id,
                 SettingDeclarations.TERMINAL_BELL.id, SettingDeclarations.TERMINAL_CORE.id,
                 SettingDeclarations.LINUX_DISPLAY_SERVER.id, SettingDeclarations.WINDOWS_KEYBOARD.id,
+                SettingDeclarations.WORKSPACES_PLACE.id,
                 com.termux.app.settings.SearchPrefixSettingAdapter.ID,
                 SettingDeclarations.OPEN_ONLY_MATCH.id)) {
             assertEquals(id, TerlSettingsTree.Group.WORKSPACE, groupOf(id));

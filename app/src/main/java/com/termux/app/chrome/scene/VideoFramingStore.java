@@ -22,7 +22,10 @@ import java.io.IOException;
  * screen's scale, as {@link #pending} with its home view record beside it; the picture is the still
  * glass and the lock screen use, and its record says which part of the frame it was cut from, so the
  * live layer shows the same window ({@link WallVideo}). Importing the video adopts the pending
- * framing ({@link #adoptPending}) or, when there is none, drops the old one.
+ * framing ({@link #adoptPending}) or, when there is none, drops the old one. The active framing
+ * sits in the video's own folder ({@link VideoImport#dir}), so a video edit mode's card only tries
+ * brings its framing along and the stored video keeps its own until Done; a video stored before
+ * folders keeps it here.
  *
  * <p>A video set before the framing existed has no active framing: every reader here answers null
  * and the video keeps the centre cover it always had.</p>
@@ -76,8 +79,18 @@ public final class VideoFramingStore {
         return new File(dir(context), "pending.png");
     }
 
+    /** The framing's file name in a video's folder. */
+    static final String ACTIVE_FILE = "framing.png";
+
+    /** The framing of the video that plays now. */
     @NonNull
     static File active(@NonNull Context context) {
+        File video = VideoImport.dir(context);
+        File own = new File(video, ACTIVE_FILE);
+        // A folder's video has its framing there, whatever is on disk: no stat on this path.
+        if (!video.equals(VideoImport.root(context))) return own;
+        if (own.isFile()) return own;
+        // A video stored before folders keeps its framing beside the step's files.
         return new File(dir(context), "active.png");
     }
 
@@ -112,8 +125,17 @@ public final class VideoFramingStore {
      */
     @WorkerThread
     public static void adoptPending(@NonNull Context context) {
+        adoptInto(context, active(context));
+    }
+
+    /** The same, for the video in {@code videoDir} (a staged try of edit mode's card). */
+    @WorkerThread
+    public static void adoptPending(@NonNull Context context, @NonNull File videoDir) {
+        adoptInto(context, new File(videoDir, ACTIVE_FILE));
+    }
+
+    private static void adoptInto(@NonNull Context context, @NonNull File active) {
         File pending = pending(context);
-        File active = active(context);
         boolean framed = pending.isFile() && WallCanvasRecord.fileFor(pending).isFile();
         delete(active);
         if (framed && pending.renameTo(active)) {

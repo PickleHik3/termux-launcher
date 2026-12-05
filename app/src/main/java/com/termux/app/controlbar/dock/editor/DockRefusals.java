@@ -1,0 +1,107 @@
+package com.termux.app.controlbar.dock.editor;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+
+import com.termux.R;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The Dock model's refusals ({@code DockEdit}, {@code DockLimits}) in the user's language. The model
+ * speaks plain English so it stays pure; this maps each of its sentences to a translatable string
+ * and the numbers it carries. A sentence this does not know is shown as the model said it.
+ */
+public final class DockRefusals {
+
+    private DockRefusals() {}
+
+    /** A string resource and its arguments. */
+    public static final class Words {
+        @StringRes public final int res;
+        @NonNull public final Object[] args;
+
+        Words(@StringRes int res, @NonNull Object... args) {
+            this.res = res;
+            this.args = args;
+        }
+    }
+
+    /** The status bar's reserved cells (the row stands at the top): no drop lands on them. */
+    public static final String STATUS_CELL = "That place belongs to the status bar.";
+
+    private static final Object[][] FIXED = {
+        {"Linux apps follows Terminal. Unlink it first to change it on its own.", R.string.dock_refusal_linked},
+        {"There is nothing to change.", R.string.dock_refusal_nothing},
+        {"That row is not there.", R.string.dock_refusal_no_row},
+        {"That page is not there.", R.string.dock_refusal_no_page},
+        {"There is nothing in that place.", R.string.dock_refusal_no_item},
+        {"Blocks go on the first page.", R.string.dock_refusal_first_page},
+        {"There is no room for it in that row: make a cell free or use another page.", R.string.dock_refusal_no_room},
+        {"There is no room there: drop it on free cells, or on something as wide to swap places.",
+            R.string.dock_refusal_no_room_there},
+        {"There is no room to make it that wide.", R.string.dock_refusal_no_room_width},
+        {"A button must be at least one cell wide.", R.string.dock_refusal_button_width},
+        {"A button or block must be at least one cell wide.", R.string.dock_refusal_button_width},
+        {"Pick at least two things to put under one pill.", R.string.dock_refusal_group_two},
+        {"Pick things that sit next to each other in one row, with no gap between them.",
+            R.string.dock_refusal_group_together},
+        {"That is not under a pill.", R.string.dock_refusal_not_grouped},
+        {"A block has no tap to change.", R.string.dock_refusal_block_tap},
+        {"A row keeps at least one page.", R.string.dock_refusal_one_page},
+        {"Linux apps already follows Terminal.", R.string.dock_refusal_already_linked},
+        {"It does not fit inside the cells of the row.", R.string.dock_refusal_outside},
+        {"Two things share a cell.", R.string.dock_refusal_overlap},
+        {"Things under one pill must sit next to each other in one row.", R.string.dock_refusal_pill_apart},
+        {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
+        {STATUS_CELL, R.string.dock_refusal_status_cell},
+    };
+
+    private static final Pattern BLOCK_WIDTH = Pattern.compile("^The .+ must be at least (\\d+) cells wide\\.$");
+    private static final Pattern ROW_WIDTH = Pattern.compile("^It cannot be wider than the row: the row has (\\d+) cells\\.$");
+    private static final Pattern CELLS_FIT = Pattern.compile("^Row (\\d+) has something that would not fit in (\\d+) cells.*");
+    private static final Pattern CELLS_RANGE = Pattern.compile("^The cells across must be from (\\d+) to (\\d+)\\.$");
+    private static final Pattern HEIGHT_RANGE = Pattern.compile("^The row height must be from (\\d+) to (\\d+) dp\\.$");
+    private static final Pattern ROWS_DOWN = Pattern.compile("^At most (\\d+) rows can show with the keyboard down\\.$");
+    private static final Pattern ROWS_TYPING = Pattern.compile("^At most (\\d+) rows can show while typing\\.$");
+
+    /** The words for {@code message}, or null when it is not one of the model's known sentences. */
+    @Nullable
+    public static Words of(@Nullable String message) {
+        if (message == null) return null;
+        for (Object[] fixed : FIXED) if (fixed[0].equals(message)) return new Words((Integer) fixed[1]);
+        Matcher m;
+        if ((m = BLOCK_WIDTH.matcher(message)).matches()) return new Words(R.string.dock_refusal_block_width, num(m, 1));
+        if ((m = ROW_WIDTH.matcher(message)).matches()) return new Words(R.string.dock_refusal_row_width, num(m, 1));
+        if ((m = CELLS_FIT.matcher(message)).matches()) {
+            return new Words(R.string.dock_refusal_cells_fit, num(m, 1), num(m, 2));
+        }
+        if ((m = CELLS_RANGE.matcher(message)).matches()) {
+            return new Words(R.string.dock_refusal_cells_range, num(m, 1), num(m, 2));
+        }
+        if ((m = HEIGHT_RANGE.matcher(message)).matches()) {
+            return new Words(R.string.dock_refusal_height_range, num(m, 1), num(m, 2));
+        }
+        if ((m = ROWS_DOWN.matcher(message)).matches()) return new Words(R.string.dock_refusal_rows_down, num(m, 1));
+        if ((m = ROWS_TYPING.matcher(message)).matches()) return new Words(R.string.dock_refusal_rows_typing, num(m, 1));
+        if (message.startsWith("What it does cannot be stored")) return new Words(R.string.dock_refusal_bad_act);
+        if (message.startsWith("The A-Z strip needs")) return new Words(R.string.dock_refusal_az_needs_apps);
+        if (message.contains(" would show ") && message.contains("the Dock has one")) {
+            return new Words(R.string.dock_refusal_block_twice);
+        }
+        return null;
+    }
+
+    /** {@code message} in the user's language: the translated words, else the model's own. */
+    @NonNull
+    public static String say(@NonNull android.content.Context context, @NonNull String message) {
+        Words words = of(message);
+        return words == null ? message : context.getString(words.res, words.args);
+    }
+
+    private static Integer num(@NonNull Matcher m, int group) {
+        return Integer.valueOf(m.group(group));
+    }
+}

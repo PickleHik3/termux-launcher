@@ -113,6 +113,19 @@ public final class TilingStack {
         return workspaces.size();
     }
 
+    /** How many Workspaces {@link #moveWorkspace} can move or take as a destination: all but the waiting one. */
+    public int movableWorkspaceCount() {
+        return Math.max(0, workspaces.size() - 1);
+    }
+
+    /** The number of the Workspace whose {@link TilingWorkspace#uid()} is {@code uid}; 0 when it is gone. */
+    public int numberOfUid(long uid) {
+        for (int i = 0; i < workspaces.size(); i++) {
+            if (workspaces.get(i).uid == uid) return i + 1;
+        }
+        return 0;
+    }
+
     /**
      * How many Workspaces the user can move between: those holding windows, or 1 when none does
      * (Workspace 1, empty, with the add button). The empty one waiting at the end is not among
@@ -178,6 +191,11 @@ public final class TilingStack {
     }
 
     @Nullable
+    /** The highest window id handed out so far (ids only grow); 0 before any. */
+    public long newestWindowId() {
+        return nextId - 1;
+    }
+
     public TilingWindow window(long id) {
         for (TilingWorkspace workspace : workspaces)
             for (TilingWindow window : workspace.windows()) if (window.id() == id) return window;
@@ -709,6 +727,27 @@ public final class TilingStack {
         return vertical(1);
     }
 
+    // ---- ordering Workspaces ---------------------------------------------------------------------
+
+    /**
+     * Moves Workspace {@code from} to number {@code to}; those between shift one step toward the
+     * gap. Only Workspaces holding windows move: the waiting one stays last and nothing goes after
+     * it. Everything a Workspace owns (windows, name, saved id, layout, Auto tile, focus) travels
+     * with it; its number follows its place. The place in front stays the same Workspace (or Home).
+     * Undo is {@code moveWorkspace(to, from)}. False, with nothing changed, for a number out of
+     * range, the waiting Workspace, or {@code from == to}.
+     */
+    public boolean moveWorkspace(int from, int to) {
+        int movable = workspaces.size() - 1;
+        if (from < 1 || to < 1 || from > movable || to > movable || from == to) return false;
+        TilingWorkspace front = current >= 0 && current < workspaces.size() ? workspaces.get(current) : null;
+        TilingWorkspace moved = workspaces.remove(from - 1);
+        workspaces.add(to - 1, moved);
+        for (int i = 0; i < workspaces.size(); i++) workspaces.get(i).number = i + 1;
+        if (front != null) current = workspaces.indexOf(front);
+        return true;
+    }
+
     // ---- naming and what layouts report ----------------------------------------------------------
 
     /** Names Workspace {@code number}; a blank name clears it. The name stays as numbers change. */
@@ -1006,6 +1045,8 @@ public final class TilingStack {
             return ids;
         }
         if (workspace.isEmpty()) return ids;
+        // A copy of a Workspace is a Workspace of its own, whatever the saved form named.
+        workspace.uid = TilingWorkspace.nextUid();
         int at = workspaces.size() - 1;
         workspaces.add(at, workspace);
         // The waiting Workspace in front is now the added one's place: the copy is in front.
@@ -1299,6 +1340,7 @@ public final class TilingStack {
     @NonNull
     private static JSONObject workspaceJson(@NonNull TilingWorkspace workspace) throws JSONException {
         JSONObject json = new JSONObject();
+        json.put("uid", workspace.uid);
         if (workspace.name != null) json.put("name", workspace.name);
         if (workspace.savedId != null) json.put("savedId", workspace.savedId);
         json.put("layout", workspace.layout.key);
@@ -1349,6 +1391,11 @@ public final class TilingStack {
     private static TilingWorkspace readWorkspace(@NonNull JSONObject object, @NonNull Set<Long> seen,
                                                  @NonNull IdSource ids) {
         TilingWorkspace workspace = new TilingWorkspace();
+        long uid = object.optLong("uid", 0);
+        if (uid > 0) {
+            workspace.uid = uid;
+            TilingWorkspace.noteUid(uid);
+        }
         workspace.name = object.has("name") ? object.optString("name", null) : null;
         workspace.savedId = object.has("savedId") ? object.optString("savedId", null) : null;
         String layoutKey = object.optString("layout", null);

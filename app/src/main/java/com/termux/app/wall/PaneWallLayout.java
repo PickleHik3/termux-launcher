@@ -106,6 +106,11 @@ public final class PaneWallLayout extends ViewGroup
         default void onWallCellSettled(int pageId, @NonNull PageKind page) {
             onWallPageSettled(page);
         }
+        /**
+         * A drag released past the row's last page ({@code steps} +1 at the right end) would have
+         * paged on. True when the host takes the swipe (the wall then springs back).
+         */
+        default boolean onWallPastEnd(@NonNull PageKind page, int steps) { return false; }
         /** The wall moved: {@code offsetPx} is signed distance from the current page's rest. */
         default void onWallOffsetChanged(float offsetPx) { }
         /**
@@ -1768,6 +1773,12 @@ public final class PaneWallLayout extends ViewGroup
         boolean nextExists = canStep(1);
         int steps = PaneWallPolicy.settle(mOffsetPx, velocityPxPerSec, getWidth(),
             getResources().getDisplayMetrics().density, previousExists, nextExists, leadPx);
+        if (steps == 0 && mListener != null && (!previousExists || !nextExists)) {
+            int past = PaneWallPolicy.pastEnd(mOffsetPx, velocityPxPerSec, getWidth(),
+                getResources().getDisplayMetrics().density, previousExists, nextExists, leadPx);
+            // The host took the swipe past the end: the wall springs back as for any short drag.
+            if (past != 0) mListener.onWallPastEnd(mCurrent, past);
+        }
         // The wall's own speed at the release, which the settle carries on from.
         float velocity = PaneWallPolicy.wallVelocity(mOffsetPx, velocityPxPerSec, previousExists,
             nextExists);

@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-03
 amends: 0038 (the extra-keys row's place, the bar-wide quick reply swipe)
+amended-by: 0052 (one door to the Dock editor)
 ---
 
 # The Dock is three layouts of buttons
@@ -67,3 +68,12 @@ Each answer was ours, and each was wrong for someone.
   them to the Dock.
 - The Dock can be up to four rows with the keyboard down and three while typing, so a terminal's
   height depends on the user's arrangement.
+
+## Amended 2026-12-05 by ADR 0052
+
+Decision 7's "one editor" and the Consequences' "one door to the Dock editor" no longer describe a
+screen of their own. The Dock is edited in edit mode, the way widgets are: tap a button, a row or
+the Dock, and its card rises; the Dock stays live in its real place. Settings › Arrange the Dock
+opens edit mode on the Dock, and the layout edited is the one of the page in front, so the layout
+pills go. The way back for anything a user removed is still that door. The rest of this record,
+the three layouts and their buttons, stands.

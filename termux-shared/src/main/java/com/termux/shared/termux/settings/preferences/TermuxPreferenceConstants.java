@@ -1710,6 +1710,16 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_VALUE_TERL_LINUX_OPACITY = 100;
 
         /**
+         * Where Terl's Workspaces stand against Home ({@code workspaces.place}): {@code below} (the
+         * default) stacks them under Home's pages, {@code beside} lays Home's pages and every
+         * Workspace's windows on one sideways strip.
+         */
+        public static final String KEY_TERL_WORKSPACES_PLACE = "terl_workspaces_place";
+        public static final String TERL_WORKSPACES_PLACE_BELOW = "below";
+        public static final String TERL_WORKSPACES_PLACE_BESIDE = "beside";
+        public static final String DEFAULT_VALUE_TERL_WORKSPACES_PLACE = TERL_WORKSPACES_PLACE_BELOW;
+
+        /**
          * Under the Terl desktop, whether the other windows of a tiled Workspace fold into tabs while
          * the keyboard is up (#487, {@code windows.keyboard}); off shortens every window instead.
          */

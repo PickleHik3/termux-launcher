@@ -40,6 +40,19 @@ public final class NavigationSettle {
             this.right = right;
             this.bottom = bottom;
         }
+
+        /**
+         * This candidate cut to the sideways span {@code viewLeft}..{@code viewRight} its place
+         * shows through (a Workspace's viewport), or null when none of it shows. Beside, a
+         * neighbour Workspace scrolled on its own leaves bays standing outside its viewport, which
+         * must not count as on screen.
+         */
+        @androidx.annotation.Nullable
+        public Candidate clippedTo(float viewLeft, float viewRight) {
+            float l = Math.max(left, viewLeft);
+            float r = Math.min(right, viewRight);
+            return r > l ? new Candidate(level, windowId, l, top, r, bottom) : null;
+        }
     }
 
     /** Where the view settles: a place, and the window in it to focus ({@link #NO_WINDOW} for none). */

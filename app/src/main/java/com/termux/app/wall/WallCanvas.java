@@ -412,6 +412,54 @@ public final class WallCanvas {
     }
 
     /**
+     * The wallpaper's sideways pan with Terl's Workspaces beside Home ({@code StackAxis#BESIDE}):
+     * one row of Home's {@code rowCount} pages, then one stop per Workspace with windows up to
+     * {@code lastLevel}, panned by the one rule ({@link #panPx}): the stops right of Home page 1
+     * share the reach to the right (ADR 0047), so no reach is added and no memory either.
+     *
+     * <p>{@code stackPosition} is the stack's level (0 Home, n Workspace n). From Home the row
+     * position runs from {@code rowPosition} (the page in front) to the first stop after the last
+     * Home page as the stack slides to Workspace 1, then one stop per level, so the pan is
+     * continuous. Without Home ({@code firstLevel} 1) the row is the Workspaces alone. Pure.
+     */
+    public static float besidePanPx(boolean anchored, float rowPosition, int rowCount, int anchorIndex,
+                                    float stackPosition, int firstLevel, int lastLevel, int leftPx,
+                                    int rightPx) {
+        int stops = besideStops(rowCount, firstLevel, lastLevel);
+        if (firstLevel >= 1) {
+            return panPx(anchored, stackPosition - firstLevel, stops, 0, leftPx, rightPx);
+        }
+        return panPx(anchored, besideRowPosition(rowPosition, rowCount, stackPosition), stops,
+            anchorIndex, leftPx, rightPx);
+    }
+
+    /** The stops on the Beside strip: Home's pages (none without Home) and one per Workspace up to {@code lastLevel}. */
+    public static int besideStops(int rowCount, int firstLevel, int lastLevel) {
+        int workspaces = Math.max(0, lastLevel - Math.max(firstLevel, 1) + 1);
+        return (firstLevel >= 1 ? 0 : Math.max(1, rowCount)) + workspaces;
+    }
+
+    /** The strip position with Home ahead: the live row position, running on to the first Workspace's stop as the stack leaves Home. */
+    public static float besideRowPosition(float rowPosition, int rowCount, float stackPosition) {
+        int homes = Math.max(1, rowCount);
+        if (stackPosition <= 0f) return rowPosition;
+        if (stackPosition <= 1f) return rowPosition + stackPosition * (homes - rowPosition);
+        return homes - 1 + stackPosition;
+    }
+
+    /**
+     * How far along the Beside strip the view stands, 0 at its first stop and 1 at the last: what a
+     * scene reads as its page offset, so it spans Home's pages and the Workspaces together.
+     */
+    public static float besidePageFraction(float rowPosition, int rowCount, float stackPosition,
+                                           int firstLevel, int lastLevel) {
+        int stops = besideStops(rowCount, firstLevel, lastLevel);
+        float position = firstLevel >= 1 ? stackPosition - firstLevel
+            : besideRowPosition(rowPosition, rowCount, stackPosition);
+        return WallParallax.pageFraction(position, stops);
+    }
+
+    /**
      * The pan while a hold settles ({@link WallParallax#settlingOffsetPx}), held inside the reach
      * on both sides; with no left reach it is the old rule exactly.
      */

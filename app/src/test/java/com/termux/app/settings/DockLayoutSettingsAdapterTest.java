@@ -581,7 +581,10 @@ public class DockLayoutSettingsAdapterTest {
         assertFalse(applied.errors.isEmpty());
         assertEquals(before, own.current());
         assertEquals(lines, own.storedLines());
-        assertEquals(lines, held);
+        // Storage also holds the layout format marker, which storedLines() leaves out.
+        Map<String, String> heldLayout = new LinkedHashMap<>(held);
+        heldLayout.remove("format");
+        assertEquals(lines, heldLayout);
         assertNotNull(reg.set("bar.linux_apps", "default").refusal());
         assertNotNull(own.reset(DockLayoutKind.LINUX_APPS));
         assertEquals(before, own.current());

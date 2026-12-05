@@ -51,7 +51,27 @@ import java.util.Map;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeLooksRenderTest {
 
-    private interface Both extends EditModeController.WindowsHost, EditModeController.LooksHost { }
+    private interface Both extends EditModeController.WindowsHost, EditModeController.LooksHost,
+        EditModeController.GlassHost { }
+
+    /** The glass the controller's host gives; it counts asks and lets-go by anchor. */
+    private final java.util.Map<View, float[]> worn = new java.util.LinkedHashMap<>();
+    private final java.util.List<Object> asks = new java.util.ArrayList<>();
+    private EditModeController controller;
+    private TerlLookStore looksStore;
+    private final com.termux.app.surfaces.EditSurfaceLook.Glass countingGlass =
+        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
+            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
+                worn.put(anchor, new float[] {radiusPx, looksStore.value(com.termux.app.look.TerlSurface.SHEETS,
+                    com.termux.app.look.TerlProperty.OPACITY)});
+                asks.add(anchor);
+                return null;
+            }
+
+            @Override public void release(@NonNull View anchor) {
+                worn.remove(anchor);
+            }
+        };
 
     private final Map<String, Object> keyed = new HashMap<>();
 
@@ -93,7 +113,9 @@ public class EditModeLooksRenderTest {
             @Override public void onEmptyTap(@Nullable Runnable tap) { }
             @Override public void change() { }
         };
-        EditModeController controller = new EditModeController(new Both() {
+        looksStore = looks;
+        controller = new EditModeController(new Both() {
+            @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return countingGlass; }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
@@ -158,5 +180,37 @@ public class EditModeLooksRenderTest {
         int y = global.getHeight() - 200;
         assertNotEquals(0xFF000000, global.getPixel(40, y) | 0);
         assertTrue(global.getWidth() > 0);
+    }
+
+    @Test public void onlyVisibleSurfacesHoldGlass() {
+        render(false, Card.GLOBAL);
+        // The Global card, the strip and (hidden) nobody else: a hidden card or the meter holds none.
+        for (View view : worn.keySet()) {
+            org.junit.Assert.assertEquals("a worn view is visible", View.VISIBLE, view.getVisibility());
+        }
+        org.junit.Assert.assertEquals("strip and the open card", 2, worn.size());
+        controller.openCard(Card.HOME);
+        org.junit.Assert.assertEquals("the Global card let go, Home's took it", 2, worn.size());
+        for (View view : worn.keySet()) {
+            org.junit.Assert.assertEquals(View.VISIBLE, view.getVisibility());
+        }
+        controller.closeCard();
+        org.junit.Assert.assertEquals("only the strip is left", 1, worn.size());
+        controller.leave();
+        org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
+    }
+
+    @Test public void anOpenSurfaceAsksAgainWhenTheLookChanges() {
+        render(false, Card.GLOBAL);
+        looksStore.wear(TerlLookStore.CUSTOM);
+        int asked = asks.size();
+        looksStore.setCustomValue(com.termux.app.look.TerlProperty.OPACITY, 37);
+        org.junit.Assert.assertEquals("the card and the strip ask again", asked + 2, asks.size());
+        org.junit.Assert.assertEquals(2, worn.size());
+        for (float[] values : worn.values()) {
+            org.junit.Assert.assertEquals("at the new value", looksStore.value(
+                com.termux.app.look.TerlSurface.SHEETS, com.termux.app.look.TerlProperty.OPACITY),
+                (int) values[1]);
+        }
     }
 }

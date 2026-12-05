@@ -210,35 +210,59 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      */
     @NonNull
     public AddResult removeWidget(int appWidgetId) {
+        AddResult result = removeQuietly(appWidgetId);
+        if (result != AddResult.IGNORED) notifyChanged(result);
+        return result;
+    }
+
+    /**
+     * {@link #removeWidget} without telling the listener, for a caller that puts the rest of a
+     * layout back itself and must not have pages trimmed under it first (an edit's Undo).
+     */
+    @NonNull
+    public AddResult removeQuietly(int appWidgetId) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null) return AddResult.IGNORED;
         if (!record.hasPlatformId()) {
             // No platform ID to give back: the record is the whole of it.
-            if (!repository.removeRecord(appWidgetId)) {
-                notifyChanged(AddResult.REMOVE_FAILED);
-                return AddResult.REMOVE_FAILED;
-            }
-            notifyChanged(AddResult.REMOVED);
-            return AddResult.REMOVED;
+            return repository.removeRecord(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
         }
-        if (!repository.beginRecordDeletion(appWidgetId)) {
-            notifyChanged(AddResult.REMOVE_FAILED);
-            return AddResult.REMOVE_FAILED;
-        }
+        if (!repository.beginRecordDeletion(appWidgetId)) return AddResult.REMOVE_FAILED;
         try {
             platform.deleteAppWidgetId(appWidgetId);
             hostViews.remove(appWidgetId);
-            if (!repository.completeDeletion(appWidgetId, null)) {
-                notifyChanged(AddResult.REMOVE_FAILED);
-                return AddResult.REMOVE_FAILED;
-            }
+            if (!repository.completeDeletion(appWidgetId, null)) return AddResult.REMOVE_FAILED;
         } catch (RuntimeException exception) {
             // Reconciliation resumes the persisted DELETING record; the ID never becomes orphaned.
-            notifyChanged(AddResult.REMOVE_FAILED);
             return AddResult.REMOVE_FAILED;
         }
-        notifyChanged(AddResult.REMOVED);
         return AddResult.REMOVED;
+    }
+
+    /** Gives back the host ID of a widget a replacement's save already took off the page. */
+    private void releaseReplaced(@Nullable LauncherWidgetRecord replaced) {
+        if (replaced == null || !replaced.hasPlatformId()) return;
+        release(replaced.appWidgetId);
+    }
+
+    /**
+     * Gives back every host ID a save took off Home and left on the repository's releasing set
+     * (an Undo that took a platform widget off, for one). Each leaves the set once Android has it;
+     * one Android refuses stays for the next reconciliation.
+     */
+    public void releasePending() {
+        for (int id : repository.releasing()) release(id);
+    }
+
+    private void release(int appWidgetId) {
+        hostViews.remove(appWidgetId);
+        try {
+            platform.deleteAppWidgetId(appWidgetId);
+        } catch (RuntimeException ignored) {
+            // Still on the releasing set: reconciliation gives it back, and never puts it on a page.
+            return;
+        }
+        repository.completeRelease(appWidgetId);
     }
 
     public void onStart() {
@@ -293,9 +317,25 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
                               @NonNull WidgetCellRect reservedCell, int page,
                               long expectedGridRevision, @Nullable Bundle initialOptions,
                               @Nullable String originToken) {
+        return beginAdd(selected, reservedCell, page, expectedGridRevision, initialOptions,
+            originToken, 0);
+    }
+
+    /**
+     * As above, standing in for {@code replacesId} (0 for none): that widget keeps its cell
+     * while the bind and the configuration run, and leaves in the save that makes the new one
+     * active. A declined, failed or cancelled add leaves it exactly where it was.
+     */
+    @NonNull
+    public AddResult beginAdd(@NonNull AppWidgetProviderInfo selected,
+                              @NonNull WidgetCellRect reservedCell, int page,
+                              long expectedGridRevision, @Nullable Bundle initialOptions,
+                              @Nullable String originToken, int replacesId) {
         if (capability == Capability.UNSUPPORTED) return AddResult.UNSUPPORTED;
         if (repository.pending() != null) return AddResult.BUSY;
-        if (!repository.canReserve(expectedGridRevision, reservedCell, page)) return AddResult.NO_SPACE;
+        if (!repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)) {
+            return AddResult.NO_SPACE;
+        }
         ComponentName provider = selected.provider;
         UserHandle profile = selected.getProfile() == null ? Process.myUserHandle() : selected.getProfile();
         long profileSerial;
@@ -313,10 +353,10 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         WidgetAddTransaction transaction = new WidgetAddTransaction(UUID.randomUUID().toString(),
             id, provider, profileSerial, WidgetAddTransaction.Stage.ALLOCATED, reservedCell, page,
-            expectedGridRevision, originToken, options, System.currentTimeMillis());
+            expectedGridRevision, originToken, options, System.currentTimeMillis(), replacesId);
         if (!repository.reservePending(expectedGridRevision, transaction)) {
             deleteUnpersistedAllocation(id);
-            return repository.canReserve(expectedGridRevision, reservedCell)
+            return repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)
                 ? AddResult.STORAGE_FAILURE : AddResult.NO_SPACE;
         }
         try {
@@ -469,9 +509,12 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = new LauncherWidgetRecord(committing.appWidgetId,
             committing.provider, committing.profileSerial, LauncherWidgetRecord.State.ACTIVE,
             committing.cell, committing.page, committing.requestedOptions(), null);
+        LauncherWidgetRecord replaced = committing.replacesId == 0 ? null
+            : repository.get(committing.replacesId);
         if (!repository.finalizeActive(committing.token, record)) {
             return abandon(committing, AddResult.STORAGE_FAILURE);
         }
+        releaseReplaced(replaced);
         AddObserver observer = addObserver;
         if (observer != null) observer.onAddCommitted(record.appWidgetId);
         return AddResult.READY;
@@ -481,6 +524,19 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     private AddResult abandon(@NonNull WidgetAddTransaction transaction, @NonNull AddResult result) {
         AddObserver observer = addObserver;
         if (observer != null) observer.onAddAbandoned(transaction.appWidgetId);
+        // A replacement's tombstone would sit on the widget it stands in for, which is still there:
+        // its reservation is cancelled and its ID put on the releasing set in one save instead, so
+        // nothing resumes it as a commit over the widget the user kept.
+        boolean replacing = transaction.replacesId != 0
+            && repository.get(transaction.replacesId) != null;
+        if (replacing) {
+            if (!repository.cancelPendingReleasing(transaction)) {
+                deleteUnpersistedAllocation(transaction.appWidgetId);
+                return AddResult.STORAGE_FAILURE;
+            }
+            release(transaction.appWidgetId);
+            return result;
+        }
         if (!repository.beginPendingDeletion(transaction)) {
             // Storage is already failing, so retaining the system allocation would create an
             // untrackable leak. Delete the one known ID immediately; the older durable pending
@@ -530,10 +586,21 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     @NonNull
     public AddResult addBuiltin(@NonNull String kind, @NonNull WidgetCellRect cell, int page,
                                 long expectedRevision, @Nullable Bundle config) {
-        if (!repository.canReserve(expectedRevision, cell, page)) return AddResult.NO_SPACE;
+        return addBuiltin(kind, cell, page, expectedRevision, config, 0);
+    }
+
+    /** As above, standing in for {@code replacesId} (0 for none) in the same single save. */
+    @NonNull
+    public AddResult addBuiltin(@NonNull String kind, @NonNull WidgetCellRect cell, int page,
+                                long expectedRevision, @Nullable Bundle config, int replacesId) {
+        if (!repository.canReserve(expectedRevision, cell, page, replacesId)) return AddResult.NO_SPACE;
         LauncherWidgetRecord record = LauncherWidgetRecord.builtin(
             repository.allocateBuiltinId(), kind, cell, page, config);
-        if (!repository.putRecord(record)) return AddResult.STORAGE_FAILURE;
+        LauncherWidgetRecord replaced = replacesId == 0 ? null : repository.get(replacesId);
+        boolean saved = replaced == null ? repository.putRecord(record)
+            : repository.replaceRecord(replacesId, record);
+        if (!saved) return AddResult.STORAGE_FAILURE;
+        releaseReplaced(replaced);
         notifyChanged(AddResult.READY);
         return AddResult.READY;
     }
@@ -759,6 +826,11 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             repository.pending() != null) && clearLostWall()) {
             return;
         }
+        // IDs a save already took off Home: given back again, one the host no longer holds is done.
+        for (int id : repository.releasing()) {
+            if (owned.contains(id)) release(id);
+            else repository.completeRelease(id);
+        }
         for (LauncherWidgetRecord record : repository.records()) {
             // Built-ins and app icons have no provider to lose and no host ID to reconcile.
             if (!record.hasPlatformId()) continue;
@@ -819,6 +891,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         for (LauncherWidgetRecord record : repository.records()) represented.add(record.appWidgetId);
         WidgetAddTransaction representedPending = repository.pending();
         if (representedPending != null) represented.add(representedPending.appWidgetId);
+        // An ID still being given back is not lost: recovering it would put a removed widget back.
+        represented.addAll(repository.releasing());
         ArrayList<Integer> recoverableOwned = new ArrayList<>(owned);
         Collections.sort(recoverableOwned);
         for (int id : recoverableOwned) {
@@ -865,12 +939,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             WidgetProviderReconcilePolicy.forPending(pending, pendingMatches,
                 System.currentTimeMillis());
         if (pendingDecision == WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID) {
-            abandon(pending, AddResult.FAILED);
+            // A pane waiting on this add (parked over a rebuild) is told how it ended.
+            notifyChanged(abandon(pending, AddResult.FAILED));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_ACTIVE_COMMIT) {
-            commitActive(pending);
+            notifyChanged(commitActive(pending));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_CONFIGURATION
             && resumedPendingTokens.add(pending.token)) {
-            continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            AddResult resumed = continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            if (resumed != AddResult.STARTED) notifyChanged(resumed);
         }
     }
 

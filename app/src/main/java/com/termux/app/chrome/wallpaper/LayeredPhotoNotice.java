@@ -38,7 +38,31 @@ public final class LayeredPhotoNotice {
     /** The make last seen running; main thread. */
     @Nullable private static String sRunningId;
 
+    /** Makes started in edit mode: their notice reopens edit mode on the Depth card. Main thread. */
+    @NonNull private static final java.util.Set<String> sEditModeIds = new java.util.HashSet<>();
+
     private LayeredPhotoNotice() {}
+
+    /** Make {@code id} was started from edit mode's Depth effects row. Main thread. */
+    @MainThread
+    public static void editModeMake(@NonNull String id) {
+        sEditModeIds.add(id);
+    }
+
+    /**
+     * What the notice opens for make {@code id}: edit mode on its Depth card, carrying the make so
+     * it comes back finished, not made again; the making screen for any other.
+     */
+    @NonNull
+    static android.content.Intent intentFor(@NonNull Context app, @NonNull String id) {
+        if (!sEditModeIds.contains(id)) return LayeredPhotoActivity.openIntent(app, id);
+        // By name: the launcher's activity is not imported here, and the class keeps its name in every edition.
+        return new android.content.Intent().setClassName(app, "com.termux.app.TermuxActivity")
+            .putExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD, com.termux.app.things.ThingIds.DEPTH)
+            .putExtra(DepthEffects.EXTRA_MAKE, id)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
 
     /** Starts listening, once per process. Main thread. */
     @MainThread
@@ -92,7 +116,7 @@ public final class LayeredPhotoNotice {
         }
         int flags = PendingIntent.FLAG_UPDATE_CURRENT
             | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent open = PendingIntent.getActivity(app, 0, LayeredPhotoActivity.openIntent(app, id), flags);
+        PendingIntent open = PendingIntent.getActivity(app, 0, intentFor(app, id), flags);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_service_notification)
             .setContentTitle(title)

@@ -340,4 +340,21 @@ public class WallFramingTest {
         plain.set(preview.homeLeft(), preview.homeTop(), preview.unit());
         assertTrue(Math.abs(plain.unit() - preview.unit()) > EPS);
     }
+
+    @Test
+    public void besideTheFramingKeepsNoReachBelow() {
+        WallFraming below = photo(3600, 2400, 0f);
+        assertTrue(below.reachPx(WallCanvas.BOTTOM) >= 0);
+        WallFraming beside = new WallFraming();
+        beside.setReachBelow(false);
+        beside.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT);
+        assertEquals(0, beside.reachPx(WallCanvas.BOTTOM));
+        assertTrue("sideways reach stays", beside.reachPx(WallCanvas.RIGHT) > 0);
+        assertTrue("the least zoom no longer keeps room below", beside.maxUnit() >= below.maxUnit());
+        WallFraming.Overlay o = new WallFraming.Overlay();
+        beside.overlayInto(1000, 1000, 0, false, o);
+        assertEquals("the overlay keeps nothing below the cell", o.cell[WallCanvas.BOTTOM], o.kept[WallCanvas.BOTTOM], 1e-3f);
+        assertEquals("a snapshot keeps the rule", 0,
+            beside.snapshot(SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, false).reachPx(WallCanvas.BOTTOM));
+    }
 }

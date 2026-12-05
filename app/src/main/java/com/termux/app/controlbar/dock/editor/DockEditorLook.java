@@ -31,7 +31,6 @@ final class DockEditorLook {
     /** Edit mode's touch height and strip pill, dp (EditModeController.TOUCH_DP, STRIP_PILL_DP). */
     static final int TOUCH_DP = 40;
     static final int STRIP_PILL_DP = 32;
-    static final int STRIP_PILL_FILL_ALPHA = 0x24;
     static final int STRIP_CHIP_GAP_DP = 3;
     static final int STRIP_CHIP_PAD_DP = 10;
     /** A card's corners, dp (EditModeController.CARD_RADIUS_DP). */
@@ -40,6 +39,8 @@ final class DockEditorLook {
     static final int CONTEXT_ROW_DP = 44;
     /** The smallest a segment's words shrink to rather than cut, sp. */
     static final int SEGMENT_MIN_SP = 7;
+    /** The smallest a card chip's word shrinks to when its row is short of room. */
+    static final int CHIP_MIN_SP = 9;
 
     private DockEditorLook() {}
 
@@ -61,20 +62,6 @@ final class DockEditorLook {
 
     static int withAlpha(int colour, int alpha) {
         return (colour & 0x00FFFFFF) | (alpha << 24);
-    }
-
-    /** The Appearance editor's sheet fill, outlined in dark themes: the strip's and the cards' panel. */
-    @NonNull
-    static GradientDrawable panel(@NonNull Context context, float radius) {
-        boolean dark = com.termux.app.surfaces.EditorSheetFill.dark(context);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(MaterialColors.getColor(context, com.termux.app.surfaces.EditorSheetFill.fill(dark), 0));
-        if (dark) {
-            fill.setStroke(dp(context, 1), MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOutlineVariant, 0));
-        }
-        return fill;
     }
 
     /** A strip chip: a glyph (or none) and a word in a pill of the ink's faint fill, single line. */
@@ -114,15 +101,13 @@ final class DockEditorLook {
         chip.setTag(chosen);
         Context context = chip.getContext();
         int ink = ink(context);
-        int accent = accent(context);
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(context, STRIP_PILL_DP) / 2f);
-        pill.setColor(chosen ? withAlpha(accent, 0x33) : withAlpha(ink, STRIP_PILL_FILL_ALPHA));
-        if (chosen) pill.setStroke(dp(context, 2), accent);
+        Drawable pill = chosen
+            ? com.termux.app.surfaces.EditSurfaceLook.ring(context, true, dp(context, STRIP_PILL_DP) / 2f)
+            : com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(context, STRIP_PILL_DP) / 2f);
         int vertical = Math.max(0, (dp(context, TOUCH_DP) - dp(context, STRIP_PILL_DP)) / 2);
         int gap = dp(context, STRIP_CHIP_GAP_DP);
-        chip.setBackground(new RippleDrawable(ColorStateList.valueOf(withAlpha(ink, 0x33)),
-            new InsetDrawable(pill, gap, vertical, gap, vertical), null));
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
+            withAlpha(ink, 0x33), gap, vertical));
         int pad = gap + dp(context, STRIP_CHIP_PAD_DP);
         chip.setPadding(pad, 0, pad, 0);
         chip.setTextColor(ink);
@@ -150,7 +135,7 @@ final class DockEditorLook {
     @NonNull
     static LinearLayout card(@NonNull Context context, @NonNull ViewGroup holder, @NonNull CharSequence title) {
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
-        scroll.setBackground(panel(context, dp(context, CARD_RADIUS_DP)));
+        // The card's sheet look is put on by what holds it (edit mode's card sheet), which has the glass.
         scroll.setClipToOutline(true);
         scroll.setClickable(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -225,16 +210,8 @@ final class DockEditorLook {
     static void dressChip(@NonNull TextView chip, boolean chosen) {
         Context context = chip.getContext();
         chip.setSelected(chosen);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(dp(context, TOUCH_DP) / 2f);
-        int accent = accent(context);
-        if (chosen) {
-            ring.setColor(withAlpha(accent, 0x33));
-            ring.setStroke(dp(context, 2), accent);
-        } else {
-            ring.setStroke(dp(context, 1), withAlpha(ink(context), 0x40));
-        }
-        chip.setBackground(ring);
+        chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(context, chosen,
+            dp(context, TOUCH_DP) / 2f));
     }
 
     /** A card chip (edit mode's addChip + showChip): ringed, the accent while chosen. */
@@ -260,11 +237,10 @@ final class DockEditorLook {
             ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
         params.rightMargin = dp(context, 4);
-        if (segment) {
-            chip.setEllipsize(null);
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                SEGMENT_MIN_SP, 14, 1, TypedValue.COMPLEX_UNIT_SP);
-        }
+        // A word shrinks to its room, at any font scale; segment chips may shrink further.
+        com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
+        // Chips line up by their boxes: a shrunk word's baseline would push its chip down, cut by the row.
+        controls.setBaselineAligned(false);
         controls.addView(chip, params);
         return chip;
     }
@@ -289,10 +265,8 @@ final class DockEditorLook {
         field.setTextColor(ink(context));
         field.setHintTextColor(withAlpha(ink(context), 0x80));
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(dp(context, 12));
-        fill.setColor(withAlpha(ink(context), STRIP_PILL_FILL_ALPHA));
-        field.setBackground(fill);
+        field.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+            dp(context, 12)));
         int pad = dp(context, 12);
         field.setPadding(pad, dp(context, 8), pad, dp(context, 8));
         field.setMinWidth(dp(context, 140));

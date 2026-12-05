@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.tiling.StackAxis;
 import org.junit.Test;
 
 /** Where a thumb switcher step lands: neighbouring place or window, edges stop, no wrap. */
@@ -61,5 +62,27 @@ public class ThumbStepsTest {
     @Test
     public void noneMovesNothing() {
         assertFalse(ThumbSteps.of(JoystickSteps.Dir.NONE, 1, 4, 0, 3, FOCUS).moved);
+    }
+
+    @Test
+    public void besideLeftAndRightWalkWindowsThenPlaces() {
+        StackAxis beside = StackAxis.BESIDE;
+        ThumbSteps.Target within = ThumbSteps.of(JoystickSteps.Dir.RIGHT, 1, 4, 0, 2, FOCUS, beside);
+        assertEquals(1, within.window);
+        assertFalse(within.placeChanged);
+        ThumbSteps.Target next = ThumbSteps.of(JoystickSteps.Dir.RIGHT, 1, 4, 1, 2, FOCUS, beside);
+        assertTrue(next.placeChanged);
+        assertEquals(2, next.place);
+        ThumbSteps.Target previous = ThumbSteps.of(JoystickSteps.Dir.LEFT, 1, 4, 0, 2, FOCUS, beside);
+        assertTrue(previous.placeChanged);
+        assertEquals(0, previous.place);
+        assertFalse("up does nothing", ThumbSteps.of(JoystickSteps.Dir.UP, 1, 4, 0, 2, FOCUS, beside).moved);
+        assertFalse("nothing before Home", ThumbSteps.of(JoystickSteps.Dir.LEFT, 0, 4, 0, 0, FOCUS, beside).moved);
+    }
+
+    @Test
+    public void belowIsUnchangedByTheAxisOverload() {
+        ThumbSteps.Target down = ThumbSteps.of(JoystickSteps.Dir.DOWN, 1, 4, 0, 2, FOCUS, StackAxis.BELOW);
+        assertEquals(2, down.place);
     }
 }

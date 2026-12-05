@@ -215,6 +215,161 @@ public class ControlBarEditorStageTest {
         assertEquals(Collections.singletonList("key ESC"), sent);
     }
 
+    /**
+     * The staged Home Dock is the layout the editor edits, status items included: while the Dock
+     * holds the row they draw live; under Top and Hidden their cells stand reserved (nothing live),
+     * in the same places, and they come back live with the Dock.
+     */
+    @Test
+    public void theStagedHomeDockDrawsStatusBlocksLiveOnlyWhileTheDockHoldsTheRow() {
+        front(Place.home(0), shipped);
+        DockLayout stored = shipped.of(DockLayoutKind.HOME);
+        for (String place : new String[] {StatusPlacement.DOCK, StatusPlacement.TOP, StatusPlacement.HIDDEN}) {
+            bar.setStatusPlace(place);
+            stage.show(DockLayoutKind.HOME, false, 0);
+            lay();
+            boolean dock = StatusPlacement.DOCK.equals(place);
+            assertTrue(place, view.gridShows(DockBlock.PLACE));
+            assertEquals(place, dock, !view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
+            assertEquals(place, dock ? 0 : 3, view.reservedCells().size());
+            assertTrue(place, view.gridShows(DockBlock.PINNED_APPS));
+            stage.clear();
+        }
+        // The stored layout was not touched: the blocks come back with the Dock.
+        assertSame(stored, shipped.of(DockLayoutKind.HOME));
+        bar.setStatusPlace(StatusPlacement.DOCK);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertFalse(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
+        assertTrue(view.reservedCells().isEmpty());
+    }
+
+    /**
+     * Under Top the staged status cells are not free drop targets: the stage lists them as items
+     * where they stand, draws them reserved over the same cells, and the model refuses a drop there.
+     */
+    @Test
+    public void statusCellsAreNotShownAsFreeDropTargets() {
+        bar.setStatusPlace(StatusPlacement.TOP);
+        front(Place.home(0), shipped);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        DockEditorStage.Row row = geometry.row(0);
+        assertNotNull(row);
+        List<DockItem> status = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0);
+        assertEquals(3, view.reservedCells().size());
+        for (int i = 0; i < status.size(); i++) {
+            DockItem item = status.get(i);
+            DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(0, 0, item.first()));
+            assertNotNull(item.block().name(), shown);
+            assertEquals(item.width(), shown.width);
+            // Every cell it covers is taken, not room.
+            for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(c));
+            RectF reserved = view.reservedCells().get(i);
+            assertEquals(shown.bounds.left, Math.round(reserved.left));
+            assertEquals(shown.bounds.right, Math.round(reserved.right));
+        }
+        // The model the drop goes through holds them too: nothing lands in that row.
+        DockEdit.Result added = DockEdit.add(shipped, DockLayoutKind.HOME, 0, 0, DockButton.of(DockAct.key("esc")));
+        assertFalse(added.isOk());
+    }
+
+    /**
+     * Under Top, an unrelated Dock edit saved on the stock Home layout keeps the status row's items
+     * (the stock layout carries them), the top bar keeps drawing all three, and they come back to
+     * the Dock where they were. A user who removed every item still gets an empty row.
+     */
+    @Test
+    public void savingAnUnrelatedDockEditKeepsStockStatus() {
+        bar.attachTopBar(new FrameLayout(activity));
+        bar.setStatusPlace(StatusPlacement.TOP);
+        DockLayouts stock = com.termux.app.controlbar.dock.DockShippedLayouts.derive(false, false, null, null, null);
+        assertEquals(shipped, stock);
+        front(Place.home(0), stock);
+        List<DockBlock> all = Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS);
+        assertEquals(all, blocksOf(bar.topBar().items()));
+        // Resize the pinned apps by one cell: an edit that has nothing to do with status.
+        DockItem apps = stock.of(DockLayoutKind.HOME).rows().get(1).itemsOf(0).get(0);
+        assertEquals(DockBlock.PINNED_APPS, apps.block());
+        DockEdit.Result resized = DockEdit.resize(stock, DockLayoutKind.HOME, DockEdit.Spot.of(1, 0, 0),
+            0, apps.width() - 1);
+        assertTrue(resized.isOk());
+        DockLayouts saved = resized.layouts();
+        bar.setDockLayouts(saved, shipped);
+        lay();
+        assertEquals(all, blocksOf(bar.topBar().items()));
+        // Back to the Dock: the row stands there again, in its places.
+        bar.setStatusPlace(StatusPlacement.DOCK);
+        lay();
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        for (DockBlock block : all) assertTrue(block.name(), view.gridShows(block));
+        assertEquals(View.GONE, bar.topBar().getVisibility());
+
+        // Every status item taken out and saved under Top: the top bar stays empty.
+        bar.setStatusPlace(StatusPlacement.TOP);
+        DockLayouts emptied = saved;
+        for (int i = 2; i >= 0; i--) {
+            DockItem item = emptied.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(i);
+            DockEdit.Result taken = DockEdit.remove(emptied, DockLayoutKind.HOME,
+                DockEdit.Spot.of(0, 0, item.first()));
+            assertTrue(taken.isOk());
+            emptied = taken.layouts();
+        }
+        bar.setDockLayouts(emptied, shipped);
+        lay();
+        assertTrue(bar.topBar().items().isEmpty());
+    }
+
+    /** The top row samples the readings only while it holds them: removing stops, restoring resumes. */
+    @Test
+    public void topRowWithoutReadingsStopsSampling() {
+        bar.attachTopBar(new FrameLayout(activity));
+        bar.attachReadings(new FakeReadings());
+        bar.setStatusPlace(StatusPlacement.TOP);
+        front(Place.home(0), shipped);
+        assertEquals(View.VISIBLE, bar.topBar().getVisibility());
+        assertTrue("the shipped top row samples", bar.readingWantsSampler());
+        DockItem readings = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(2);
+        assertEquals(DockBlock.READINGS, readings.block());
+        DockEdit.Result taken = DockEdit.remove(shipped, DockLayoutKind.HOME,
+            DockEdit.Spot.of(0, 0, readings.first()));
+        assertTrue(taken.isOk());
+        bar.setDockLayouts(taken.layouts(), shipped);
+        assertFalse("a row without readings samples nothing", bar.readingWantsSampler());
+        bar.setDockLayouts(shipped, shipped);
+        assertTrue("restored, it samples again", bar.readingWantsSampler());
+    }
+
+    @NonNull
+    private static List<DockBlock> blocksOf(@NonNull List<DockItem> items) {
+        List<DockBlock> out = new ArrayList<>();
+        for (DockItem item : items) out.add(item.block());
+        return out;
+    }
+
+    private static final class FakeReadings implements ReadingSlot.Host {
+        @Override public boolean shown() { return true; }
+        @NonNull @Override public ReadingKind remembered() { return ReadingKind.CPU; }
+        @Override public void remember(@NonNull ReadingKind kind) { }
+        @Override public boolean fahrenheit() { return false; }
+        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card) { }
+        @Override public void weatherWanted() { }
+    }
+
+    /** A Workspace's own place chip stays on its staged Dock under Top and Hidden. */
+    @Test
+    public void aStagedWorkspaceDockKeepsItsChipWhereverStatusStands() {
+        front(Place.home(0), shipped);
+        for (String place : new String[] {StatusPlacement.TOP, StatusPlacement.HIDDEN}) {
+            bar.setStatusPlace(place);
+            stage.show(DockLayoutKind.TERMINAL, false, 0);
+            lay();
+            assertTrue(place, view.gridShows(DockBlock.PLACE));
+            stage.clear();
+        }
+    }
+
     @Test
     public void theBarHasNoNodesOfItsOwnWhileShown() {
         front(Place.home(0), homeWithKeys());

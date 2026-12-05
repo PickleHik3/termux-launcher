@@ -1,0 +1,186 @@
+package com.termux.app.things;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** How the touch owner reads a gesture: tap, hold, move, size, pinch, and what is not its own. */
+public class TouchDispatchTest {
+
+    private FakeProvider widgets;
+    private ThingRegistry registry;
+    private Selection selection;
+    private final List<String> said = new ArrayList<>();
+    private TouchDispatch touch;
+
+    @Before public void setUp() {
+        widgets = new FakeProvider()
+            .add("widget:1", "home", "Clock", new Thing.Box(0, 0, 100, 100))
+            .add("widget:2", "home", "Note", new Thing.Box(200, 0, 300, 100))
+            .handle("widget:1", "RIGHT", new Thing.Box(95, 40, 115, 60));
+        registry = new ThingRegistry();
+        registry.register(widgets);
+        selection = new Selection();
+        touch = new TouchDispatch(new TouchDispatch.Target() {
+            @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
+                return registry.hitTest(x, y, selection);
+            }
+            @Override public boolean isSelected(@NonNull String id) { return selection.contains(id); }
+            @Override public boolean hasSelection() { return !selection.isEmpty(); }
+            @Override public void select(@NonNull ThingRegistry.Hit hit) {
+                selection.select(hit.thing.id);
+                said.add("select " + hit.thing.id);
+            }
+            @Override public void add(@NonNull ThingRegistry.Hit hit) {
+                selection.add(hit.thing.id);
+                said.add("add " + hit.thing.id);
+            }
+            @Override public boolean beginMove(@NonNull ThingRegistry.Hit hit, float x, float y) {
+                return hit.provider.beginMove(hit.thing, x, y);
+            }
+            @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) { hit.provider.move(x, y); }
+            @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endMove(canceled); }
+            @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) {
+                return hit.provider.beginSize(hit.handle, x, y);
+            }
+            @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { hit.provider.size(x, y); }
+            @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endSize(canceled); }
+            @Override public void pinchIn() { said.add("pinch"); }
+        }, 10f);
+    }
+
+    @Test public void aPressOnNoThingIsNotClaimed() {
+        assertFalse(touch.down(150, 500));
+        touch.up();
+        assertTrue(said.isEmpty());
+        assertTrue(widgets.calls.isEmpty());
+    }
+
+    @Test public void aShortStillPressSelectsTheThingAlone() {
+        selection.select("widget:2");
+        assertTrue(touch.down(50, 50));
+        assertTrue(touch.waitsForHold());
+        touch.move(53, 52);
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+        assertEquals("[widget:1]", selection.ids().toString());
+    }
+
+    @Test public void aHoldOnASecondThingAddsIt() {
+        selection.select("widget:2");
+        touch.down(50, 50);
+        touch.hold();
+        touch.up();
+        assertEquals("[add widget:1]", said.toString());
+        assertEquals("[widget:2, widget:1]", selection.ids().toString());
+    }
+
+    @Test public void aHoldWithNothingSelectedSelects() {
+        touch.down(50, 50);
+        touch.hold();
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+    }
+
+    @Test public void travelOnAnUnselectedThingSelectsAndMovesIt() {
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.move(90, 60);
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+        assertEquals("[beginMove widget:1, move 80,50, move 90,60, endMove false]", widgets.calls.toString());
+    }
+
+    @Test public void sidewaysTravelAProviderSwipesSelectsAndMovesNothing() {
+        widgets.swipesSideways = true;
+        touch.down(50, 50);
+        touch.move(80, 52);
+        touch.move(95, 52);
+        touch.up();
+        assertTrue("a swipe selects nothing", said.isEmpty());
+        assertEquals("[beginSwipe widget:1, swipe 95,52, endSwipe false]", widgets.calls.toString());
+    }
+
+    @Test public void aSwipingProviderStillMovesASelectedOrHeldThing() {
+        widgets.swipesSideways = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,50, endMove false]", widgets.calls.toString());
+        widgets.calls.clear();
+        selection.clear();
+        touch.down(50, 50);
+        touch.hold();
+        touch.move(80, 50);
+        touch.up();
+        assertEquals("[beginMove widget:1, move 80,50, endMove false]", widgets.calls.toString());
+        // Upward travel is not the provider's swipe: the thing moves.
+        widgets.calls.clear();
+        selection.clear();
+        touch.down(50, 50);
+        touch.move(52, 20);
+        touch.cancel();
+        assertEquals("[beginMove widget:1, move 52,20, endMove true]", widgets.calls.toString());
+    }
+
+    @Test public void aSelectedThingMovesFromThePress() {
+        selection.select("widget:1");
+        touch.down(50, 50);
+        assertEquals(TouchDispatch.State.MOVING, touch.state());
+        touch.move(51, 50);
+        touch.cancel();
+        assertEquals("[beginMove widget:1, move 51,50, endMove true]", widgets.calls.toString());
+        assertTrue("moving selects nothing new", said.isEmpty());
+    }
+
+    @Test public void aHandleOfTheSelectedThingSizesIt() {
+        selection.select("widget:1");
+        touch.down(100, 50);
+        touch.move(140, 50);
+        touch.up();
+        assertEquals("[beginSize widget:1 RIGHT, size 140,50, endSize false]", widgets.calls.toString());
+    }
+
+    @Test public void aRefusedMoveLeavesTheFingerToTap() {
+        widgets.refuseMove = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        assertEquals(TouchDispatch.State.PRESSED, touch.state());
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+    }
+
+    @Test public void twoFingersClosingArePinchIn() {
+        touch.down(50, 50);
+        touch.secondDown(400f);
+        touch.span(250f);
+        touch.up();
+        assertEquals("[pinch]", said.toString());
+        assertTrue("a pinch selects nothing", selection.isEmpty());
+    }
+
+    @Test public void twoFingersThatBarelyCloseAreNothing() {
+        touch.down(50, 50);
+        touch.secondDown(400f);
+        touch.span(380f);
+        touch.up();
+        assertTrue(said.isEmpty());
+    }
+
+    @Test public void aCanceledPressDoesNothing() {
+        touch.down(250, 50);
+        touch.cancel();
+        assertTrue(said.isEmpty());
+        assertEquals(TouchDispatch.State.IDLE, touch.state());
+    }
+}

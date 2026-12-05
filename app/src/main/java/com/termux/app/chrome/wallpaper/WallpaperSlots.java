@@ -242,7 +242,7 @@ public final class WallpaperSlots {
      * {@code FLAG_LOCK} when Lock is Same as Home), Lock with {@code FLAG_LOCK}. {@link Choice#photo()}
      * with no picture is recorded only.
      */
-    public static void apply(@NonNull Activity activity, @NonNull Slot slot, @NonNull Choice choice,
+    public static void apply(@NonNull Context activity, @NonNull Slot slot, @NonNull Choice choice,
                              @Nullable Callback cb) {
         Context app = activity.getApplicationContext();
         // The plan needs the Lock slot as the system has it now, which is read off the main thread.
@@ -293,6 +293,21 @@ public final class WallpaperSlots {
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
                                        boolean recordHome, @Nullable String recordLock) {
+        WallpaperMutationLock.lock();
+        try {
+            String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
+            if (error == null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
+                WallpaperMutationLock.homeSetLanded(ctx);
+            }
+            return error;
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyPhotoLocked(@NonNull Context ctx, @NonNull File picture, int flags,
+                                           boolean recordHome, @Nullable String recordLock) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
@@ -377,6 +392,18 @@ public final class WallpaperSlots {
     @WorkerThread
     @Nullable
     public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture) {
+        WallpaperMutationLock.lock();
+        try {
+            String error = applyAppOnlyLocked(ctx, picture);
+            if (error == null) WallpaperMutationLock.homeSetLanded(ctx);
+            return error;
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);

@@ -54,6 +54,40 @@ public class NavigationSettleTest {
     }
 
     @Test
+    public void besideSlowReleaseIgnoresClippedNeighbourBay() {
+        // Workspace 2's viewport is 1000..2000; its own scroll leaves a bay at 450..1050, mostly
+        // outside it. Uncut, that bay holds the centre; cut, only 1000..1050 shows, so the
+        // Workspace 1 window nearest the centre wins.
+        NavigationSettle.Candidate here = window(1, 10L, 0f, 0f, 440f, 1000f);
+        NavigationSettle.Candidate stray = window(2, 20L, 450f, 0f, 1050f, 1000f);
+        assertEquals(20L, NavigationSettle.nearest(Arrays.asList(here, stray), 500f, 500f).windowId);
+        NavigationSettle.Candidate clipped = stray.clippedTo(1000f, 2000f);
+        assertEquals(1000f, clipped.left, 0f);
+        assertEquals(10L, NavigationSettle.nearest(Arrays.asList(here, clipped), 500f, 500f).windowId);
+        assertNull("wholly outside shows nothing", stray.clippedTo(1100f, 2000f));
+    }
+
+    @Test
+    public void besideVerticalFlickSettlesNearest() {
+        // The view rests nearer Workspace 1 (left); a hard vertical flick is no throw Beside.
+        List<NavigationSettle.Candidate> all = Arrays.asList(
+            window(1, 10L, -400f, 0f, 560f, 1000f),
+            window(2, 20L, 600f, 0f, 1600f, 1000f));
+        float density = 2f;
+        float flick = NavigationSettle.FLICK_DP_PER_SEC * density;
+        float vy = flick * 4f;
+        float beside = com.termux.app.tiling.StackAxis.BESIDE.settleCrossVelocity(vy);
+        assertEquals(10L, NavigationSettle.settle(all, 500f, 500f, 0f, beside, density).windowId);
+        // Below, the same flick still picks along the vertical.
+        float below = com.termux.app.tiling.StackAxis.BELOW.settleCrossVelocity(vy);
+        assertEquals(vy, below, 0f);
+        List<NavigationSettle.Candidate> stack = Arrays.asList(
+            window(1, 10L, 0f, -500f, 1000f, 500f),
+            window(2, 20L, 0f, 540f, 1000f, 1540f));
+        assertEquals(2, NavigationSettle.settle(stack, 500f, 500f, 0f, -vy, density).level);
+    }
+
+    @Test
     public void homeHasNoWindowsAndSettlesOnItself() {
         // Home's whole screen is its candidate; Workspace 1 is below most of the screen.
         List<NavigationSettle.Candidate> all = Arrays.asList(

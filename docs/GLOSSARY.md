@@ -341,10 +341,20 @@ A wallpaper set through the launcher's own picker, of which the launcher keeps i
 Only a managed wallpaper can move with parallax; a wallpaper set anywhere else stays still.
 _Avoid_: custom wallpaper, in-app wallpaper
 
+**Depth effects**:
+What the user sees, and what the switch is called, in the Wallpaper card of **edit mode** (ADR 0052):
+the wallpaper made into a **Layered photo**. The switch works on any managed photo, because the
+launcher keeps the original of the current one. Once made, the card holds In front (depth-cut
+photos), Clock behind the subject, Move with the phone and Also on the lock screen. While Depth
+effects is selected, taps on the live picture choose the **subject mask** until the user steps out
+with the bar or Done. Changes preview on the live screen and are set on Done, one Undo step each.
+_Avoid_: Layered photo (in anything a user reads), depth wallpaper, 3D wallpaper
+
 **Layered photo**:
-A **managed wallpaper** made from one photo and held as a background, an optional **wallpaper
-clock** and the subject in front. It is made once, on purpose, from the Photo section of the
-wallpaper picker. Decided 2026-11-29 (ADR 0044, spec #464), not built.
+The name in code (`LayeredMaker`, `LayeredPhotoWallpaper`) and the old name of **Depth effects**: a
+**managed wallpaper** made from one photo and held as a background, an optional **wallpaper
+clock** and the subject in front. It is made on purpose, from the Depth effects switch (ADR 0052,
+which replaced the Layered button of the wallpaper picker; ADR 0044, spec #464).
 _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
 
 **Subject mask**:
@@ -356,7 +366,9 @@ _Avoid_: cut-out, foreground, segmentation
 **Wallpaper clock**:
 The clock drawn inside a **Layered photo**, between its background and its subject. It is part of
 the wallpaper on every page, centred when the **home page** is in front, and moves with the
-wallpaper. It is not a widget and takes no touches.
+wallpaper. It is not a widget. Outside edit mode it takes no touches; in **edit mode** it is a
+**thing**: a tap selects it, a drag sets its height, and its **card** holds Face, Size, Colour and
+Date under the time (ADR 0052).
 _Avoid_: depth clock, lock clock, clock widget (that is the built-in widget on a Home page)
 
 **Wallpaper tilt**:
@@ -406,8 +418,8 @@ The word on screen and in the docs is **Dock** (ADR 0038's name was provisional 
 calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
 `TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
-_Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
-_Dock layouts (decided 2026-12-03, ADR 0051, not built): what the bar holds is no longer fixed: it shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them, not a row beside it._
+_Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. Superseded 2026-12-05: the Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the windows._
+_Dock layouts (ADR 0051): what the bar holds is no longer fixed: it shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them, not a row beside it._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Command palette**:
@@ -422,7 +434,7 @@ _Avoid_: dock, apps row, tray
 One screenful of the **app deck**'s pinned apps; a sideways swipe on the deck flips app pages, shown by a rail under it, apart from the **Home page** in front.
 _Avoid_: dock page, Home page (a different thing)
 
-**Dock layout** (decided 2026-12-03, ADR 0051, not built):
+**Dock layout** (decided 2026-12-03, ADR 0051):
 One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the Display and full
 desktops included). The Dock shows the layout of the window in front; on a **Home page** it is
 always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
@@ -435,7 +447,7 @@ decision.
 _Avoid_: Home layout (the Layout editor's, a different thing), Dock design (v1's variants), profile,
 mode, key set, target
 
-**Dock button** (decided 2026-12-03, ADR 0051, not built):
+**Dock button** (decided 2026-12-03, ADR 0051):
 One cell or more of a **Dock layout** that does one thing on a tap: sends a key or a combination,
 arms a modifier, types text (a command is text plus Enter into the window in front), runs a launcher
 action, opens an app, or opens the text field (one line typed with the phone's own keyboard). A key
@@ -444,12 +456,20 @@ grouped under a pill, which is drawn and nothing more. Under Terl this is what a
 _Avoid_: extra key (v1's strip), Dock item (v1's launcher actions in the apps row), tool (the
 action kind only), tile, macro (say a Text button)
 
-**Dock editor** (decided 2026-12-03, ADR 0051, not built):
-The one screen that arranges the three **Dock layouts**: the Dock drawn at full size in its real
-place, a picker above it, a pill per layout on top with the link between Terminal and Linux apps,
-and a keyboard up or down switch. It replaces the extra-keys editor and edit mode's tools-per-context
-rows, and it is the way back for anything a user removed.
-_Avoid_: extra-keys editor, key editor, Layout editor (a different thing)
+**Dock editor** (retired 2026-12-05, ADR 0052):
+No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
+Dock, the way widgets are. The layout edited is the one of the page in front; the Terminal to Linux
+apps link and the keyboard up or down switch are glyphs on the Dock's **card**. Settings > Arrange
+the Dock opens edit mode on the Dock, and that is still the way back for anything a user removed.
+_Avoid_: Dock editor (as a place), extra-keys editor, key editor, Layout editor (a different thing)
+
+**Status row** (ADR 0052):
+The one row of the place chip, the **marks** and the readings. It stands in the **Dock** or at the
+top of the screen, never both (`StatusPlacement`: Dock, Top or Hidden, set on the status bar's
+card). At the top it is drawn with the Dock's own spans and glass; its items are offered in Add only
+to the bar that holds it. It is Home's layout: status blocks on other Home rows wait, unseen, while
+the row stands elsewhere.
+_Avoid_: status bar (Android's own bar, or the legacy terminal strip), top bar
 
 **Navigation mode** (tiling desktop, decided 2026-11-27, not built):
 A mode, entered from the **control bar**, in which windows take no input: one finger slides over the
@@ -932,6 +952,13 @@ _Avoid_: Terminal page (the old kind), window (that is a pane tree inside a sess
 saved workspace (that is **Saved sessions**)
 _Tiling desktop (decided 2026-11-27, not built): a Workspace is one numbered screen of **windows** (shells and Linux apps alike) arranged by its own layout. Workspaces are stacked one above another, with an empty one always waiting at the end: sideways moves among a Workspace's windows, up and down moves between Workspaces. Every Workspace is laid out by **Auto** (ADR 0045: each window a column the screen's width or half of it, windows stackable within a column, tab groups standing in the row like a column); there is no layout to switch to. A column's width is dragged freely; a double tap on the gap snaps it to the nearest preset._
 
+**Workspace place** (ADR 0052; `workspaces.place`):
+Where the **Workspaces** sit against Home: Below Home (the default) or Beside Home. Below, up and
+down moves between places and sideways moves among a Workspace's windows. Beside, the stack turns on
+its side: the next Workspace is to the right, past Home's last page, and the wallpaper drifts
+sideways. A Workspace can also be moved in the **pages view**; the waiting one stays last.
+_Avoid_: Workspace axis, orientation (the phone's)
+
 **Display page**:
 A page showing the one X display, either unbound (the screen as it is) or bound to a Linux app,
 which landing on it raises (and launches). Landing starts the display when it is not running. Any
@@ -1267,38 +1294,89 @@ Discard drop the draft, Done saves it once, and a look set from outside while th
 opens on that door's object.
 _Avoid_: Edit Home & looks, Edit look (the doors' old names), surface editor, look editor, Look page, Layout page (the 2026-10-24 merge removed the pages), style editor
 _ADR 0031 (accepted, not yet built): as built the editor edits the half the frame shows, marks an own value with a coloured dot and resets it from the card's menu._
-_Tiling desktop (decided 2026-11-27, not built): replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once and stays; Undo steps back and Revert drops everything since edit mode opened. There is no draft, no Done-only commit and no unsaved-changes dialog._
+_Tiling desktop (decided 2026-11-27, not built): replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once and stays; Undo steps back and Revert drops everything since edit mode opened. There is no draft and no unsaved-changes dialog; the one exception is a new wallpaper picture, which is set on Done (ADR 0052)._
 
-**Edit mode** (tiling desktop, decided 2026-11-27, built):
-The live desktop with every **surface** outlined, for changing how it looks and where it sits. A tap
-on a surface raises its card low on the screen, in thumb reach, and the stack still moves while
-editing. Every change applies at once and stays; Undo steps back and Revert drops everything since
-edit mode opened. One slider drag is one Undo step, and so are a Revert and a Look pick, so Undo
-brings back what they changed. A setting changed from outside (terl.conf, launcherctl, the Assistant)
-after the session last changed it stays as the outside set it: Undo and Revert leave it alone. A card
-whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**,
-search, and leader+comma; each opens on the card of the thing it came from.
-Its cards are named Global, Wallpaper & colours, Home, Workspace, Dock and Keyboard (#482,
-2026-12-01; the earlier names All glass, Windows, Bar and Control bar are gone). The Workspace card
-holds Opacity, Blur, Gap, Rim colour (an override of the accent) and Unfocused dim; Corners and the
-rest follow **Global**.
-A tap on the wallpaper raises the Wallpaper & colours card (the picture, its dim and drift, the theme
-and the accent). The Global card holds the Look, Corners, Tint colour, the icon pack and text size. The
-Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Margin, the rail side in landscape and
-the tools each kind of place shows (Home, a terminal, a Linux app), dragged to reorder. The Keyboard
-card holds Opacity, Blur, Height and
-the extra-keys row; the launcher keyboard has one docked form (floating and split retire).
-In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default with a
-Custom setting for a phone that reports its cutout wrongly.
-A terminal window's card has two tabs: Window (its glass) and Text (font, size, colours, cursor and
-effects, for every terminal).
-Done and Back both leave, with nothing to confirm; Undo and Revert sit beside Done in a slim strip at
-the very bottom, which counts the changes made since edit mode opened. While Opacity or Blur is dragged,
-a legibility meter beside the slider shows the contrast measured on screen; below readable it turns
-amber and offers Dim wallpaper as one tap. Nothing is blocked. There is no copying of one surface's look
-to another; picking a shipped Look is the way back: it puts every surface on that Look, clearing their
-own values, after asking first if any surface holds one.
-_Avoid_: Appearance editor (v1's framed editor), customise mode
+**Edit mode** (tiling desktop, decided 2026-11-27, built; one edit mode 2026-12-05, ADR 0052):
+The live desktop with every **thing** outlined, for changing how it looks and where it sits. One
+edit mode covers what were four: surface cards, widget editing, the **Dock editor** and the
+wallpaper picker. Its rule is **tap the thing**: a tap selects the smallest thing under the finger
+and raises its **card** low on the screen, in thumb reach; a drag moves it; its handles size it; a
+hold on a second thing adds it to the selection; a tap on empty space clears it. The stack still
+moves while editing: a swipe on empty space turns a page.
+One bar, always the same: Add, the selection, Undo, Revert, Done. The selection names the path
+(`Dock > Esc`); a tap on a parent's name selects the parent, and a tap on the selection opens a list
+of everything, on this screen and then everywhere (Global, Workspace, Home...), with search. Add
+opens the **Add sheet**. Pinching in shows the **pages view**.
+Every change applies at once and goes into one **edit journal**: Undo steps back one change and
+Revert drops everything since edit mode opened. One slider drag is one step, and so are a Revert, a
+Look pick, a page move and a newly picked wallpaper picture. A setting changed from outside
+(terl.conf, launcherctl, the Assistant) after the session last changed it stays as the outside set
+it: Undo and Revert leave it alone. A card whose thing is hidden brings it up while the card is open.
+Doors, each opening on the thing it came from: holding empty Home (Edit, Wallpaper | New terminal,
+Settings), a widget long press, Settings > Arrange the Dock, the Edit button in **Overview**, and
+search. (The leader+comma door once named here has no binding in the code.)
+Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Keyboard (#482,
+2026-12-01) stay. The Workspace card holds Opacity, Blur, Gap, Rim colour (an override of the
+accent) and Unfocused dim; Corners and the rest follow **Global**. The Global card holds the Look,
+Corners, Tint colour, the icon pack and text size. The Keyboard card holds Opacity, Blur, Height and
+the extra-keys row; the launcher keyboard has one docked form (floating and split retire). A terminal
+window's card has two tabs: Window (its glass) and Text (font, size, colours, cursor and effects,
+for every terminal).
+The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
+picker, a crop glyph for framing on the live screen), Dim, Drift, the **Depth effects** switch, the
+theme and Colours from wallpaper. The live screen is the preview. A picked photo, video or shader,
+and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
+plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
+change stays as soon as it is made.
+The Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Cells across, Row height, Form
+(Docked or Floating), the pages, the link and keyboard glyphs and Copy as terl.conf. A Dock row's
+card holds when it shows and On every page; a drag on its left handle reorders it. A Dock button's
+card holds Tap, Swipe up, Label and Hold, with a replace glyph and a bin; several held things get
+Group in pill and Ungroup. A widget's card holds its own options, with replace and bin glyphs. The
+status bar's card holds where the **status row** stands, Opacity, Blur and its items. Dropping a
+widget or button where it cannot go shows the reason at the drop point.
+In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default
+with a Custom setting for a phone that reports its cutout wrongly.
+Done and Back both leave, with nothing to confirm. Undo and Revert sit in the bar; its Done shows
+how many changes were made since edit mode opened. While Opacity or Blur is dragged, a legibility
+meter beside the slider shows the contrast measured on screen; below readable it turns amber and
+offers Dim wallpaper as one tap. Nothing is blocked. There is no copying of one surface's look to
+another; picking a shipped Look is the way back: it puts every surface on that Look, clearing their
+own values, after asking first if any surface holds one. Every edit surface takes its look from one
+helper (glass from the sheets' kind for the bar, cards and sheets, the **Physical surface** for
+chips and pills), so it follows the theme and the scheme chrome.
+_Avoid_: Appearance editor (v1's framed editor), customise mode, widget editing (it is edit mode on a widget)
+
+**Thing** (edit mode, ADR 0052):
+Anything on the screen that edit mode can select: the wallpaper, the status bar, a widget, the
+**Dock**, a Dock row, a Dock button, the keyboard, a page, the **wallpaper clock**. A thing has a
+parent (a Dock button's is the Dock), and a tap goes to the smallest thing under the finger. In
+code a `Thing` with an id from `ThingIds`, served by a `ThingProvider`.
+_Avoid_: element (the Layout editor's), surface (a thing's glass, not the thing), item (the Dock's cell)
+
+**Card** (edit mode, ADR 0052):
+What rises low on the screen when a **thing** is selected, holding everything about it. In code a
+`ThingCard`, built once per visit to a thing.
+_Avoid_: sheet (a card is not a sheet), panel, popover
+
+**Edit journal** (ADR 0052):
+The one list of steps behind edit mode's Undo and Revert, bounded at 50. Each step names the domain
+it belongs to (looks, widgets, the Dock, pages, the wallpaper picture) and Undo hands it back to
+that domain; Revert asks every domain that changed to take its changes back. Looks, widget and page
+steps survive edit mode being rebuilt.
+_Avoid_: history, undo stack (the domains keep their own)
+
+**Add sheet** (edit mode, ADR 0052):
+The one sheet behind the bar's Add and every replace glyph, for widgets, Dock buttons and blocks,
+apps and pages. It opens on what fits the selection; a replace keeps the place, size and row of what
+it replaces. A tap places an item and a hold carries it to the place under the finger.
+_Avoid_: widget picker (a view it uses), Add widget, picker
+
+**Pages view** (edit mode, ADR 0052):
+What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one
+wallpaper. Drag a page to reorder, tap + to add, tap a page to go in, hold for its kind, name and
+delete. Moving and adding a page are Undo steps. **Overview** keeps going to a page or session.
+_Avoid_: Edit pages (retired in #360), page manager
 
 **Reset arrow**:
 The mark of an **own value** and the way back to **Global**: at a row's end it resets that value,

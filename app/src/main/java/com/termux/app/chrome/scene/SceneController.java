@@ -135,6 +135,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** The current gesture began over the keyboard: its moves are typing, not the scene's. */
     private boolean mGestureOverKeys;
     @Nullable private SharedPreferences mStore;
+    /** Edit mode's card started, changed or ended a try ({@link ScenePreview}). */
+    private final Runnable mPreviewListener = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener mChoiceListener =
         (prefs, key) -> {
             if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
@@ -173,6 +175,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         mAttached = true;
         LatencyProbe.setCommitListener(this);
         listenForChoice();
+        ScenePreview.addListener(mPreviewListener);
         migrateLiveScene();
         readChoice();
         checkPending();
@@ -198,7 +201,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     private void readChoice() {
         SharedPreferences store = store();
-        WallpaperMotion motion = store == null ? WallpaperMotion.photo() : ShaderStore.readMotion(store);
+        // Edit mode's card trying a choice plays it in place of the stored one.
+        WallpaperMotion previewed = ScenePreview.motion();
+        WallpaperMotion motion = previewed != null ? previewed
+            : store == null ? WallpaperMotion.photo() : ShaderStore.readMotion(store);
         if (motion.kind == WallpaperMotion.Kind.SHADER && motion.id != null) {
             // Re-read on every refresh: an edit of the shader in use keeps the same motion string.
             mMeta = ShaderStore.readMeta(mActivity, motion.id);
@@ -265,6 +271,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         mAttached = false;
         LatencyProbe.clearCommitListener(this);
         unlistenForChoice();
+        ScenePreview.removeListener(mPreviewListener);
         removeLayer();
     }
 
@@ -508,6 +515,22 @@ public final class SceneController implements LatencyProbe.CommitListener {
         return com.termux.app.wall.WallCanvas.stackPanPx(position, firstLevel, lastLevel, reachPx);
     }
 
+    /**
+     * A scene's own sideways pan in px along the Beside strip, for a scene with no managed still to
+     * borrow a reach from (an app-only shader): the standard reaches ({@code WallCanvas#STANDARD_REACH_LEFT},
+     * {@code STANDARD_REACH_RIGHT}) of a screen {@code widthPx} wide, spread over the strip's stops
+     * by the same rule the picture pans by. {@code driftOn} is Wallpaper Drift on, motion not reduced and
+     * portrait ({@code TermuxActivity#sceneDriftAllowed}, the Below path's gate): off, there is no pan.
+     */
+    public static float besideScenePanPx(boolean driftOn, int widthPx, float rowPosition, int rowCount, int homeStop,
+                                         float stackPosition, int firstLevel, int lastLevel) {
+        if (!driftOn || widthPx <= 0) return 0f;
+        return com.termux.app.wall.WallCanvas.besidePanPx(true, rowPosition, rowCount, homeStop,
+            stackPosition, firstLevel, lastLevel,
+            Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT * widthPx),
+            Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT * widthPx));
+    }
+
     private void applyStackDrift() {
         SceneLayerView layer = mLayer;
         int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
@@ -528,8 +551,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
         ViewGroup host = hostFor(mContainer, mBackdrop);
         int index = insertIndex(host, mBackdrop);
         mLayer = layer;
-        // A debug file is not the stored choice: it proves nothing.
-        if (!spec.debugFile) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
+        // A debug file or a choice only tried is not the stored choice: it proves nothing.
+        if (!spec.debugFile && ScenePreview.motion() == null) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
         watchPower();
         layer.setPowerHold(mPowerHold);
         pushLook(layer);
@@ -568,6 +591,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /** Back to photo with a one-line notice; the preference listener removes the layer. */
     private void revertToPhoto() {
+        if (ScenePreview.motion() != null) {
+            // A choice only tried: it stops, and the stored one is left as the user set it.
+            Log.w(TAG, "previewed " + mMotion + " stopped; the stored choice stays");
+            removeLayer();
+            return;
+        }
         TermuxAppSharedPreferences prefs = mHost.preferences();
         int message = mMotion.kind == WallpaperMotion.Kind.VIDEO
             ? R.string.wallpaper_motion_reverted_video : R.string.wallpaper_motion_reverted;

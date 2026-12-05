@@ -86,4 +86,26 @@ public class SwitcherBaysTest {
         switcher.flick(bar, false, JoystickSteps.Dir.RIGHT, 10f, 10f);
         assertEquals(Collections.singletonList("focus " + d), focused);
     }
+
+    @Test public void besideThumbReverseEntersLastHomePage() {
+        TilingStack home = TilingStack.empty(3);
+        long window = home.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        home.goTo(Place.workspace(1));
+        home.focusWindow(window);
+        List<Place> went = new ArrayList<>();
+        Switcher beside = new Switcher((Activity) bar.getContext(), new Switcher.Host() {
+            @NonNull @Override public TilingStack stack() { return home; }
+            @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() {
+                return com.termux.app.tiling.StackAxis.BESIDE;
+            }
+            @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
+            @Override public boolean focusWindow(long windowId) { return true; }
+            @Override public int accent() { return 0xFF00FF00; }
+            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
+        });
+
+        beside.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
+
+        assertEquals(Collections.singletonList(Place.home(2)), went);
+    }
 }

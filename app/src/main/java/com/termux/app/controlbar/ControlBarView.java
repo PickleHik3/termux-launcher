@@ -301,6 +301,11 @@ public final class ControlBarView extends View {
             return false;
         }
 
+        /** Whether the places stand side by side (Workspaces beside Home), not above and below. */
+        default boolean placesSideways() {
+            return false;
+        }
+
         /** Steps the place in front {@code step} through the places; the place it landed on as spoken, or null when it did not move. */
         @Nullable
         default String onStepPlace(int step) {
@@ -1365,6 +1370,33 @@ public final class ControlBarView extends View {
         return mStaged;
     }
 
+    /** Staged, the status blocks stand as reserved cells: the row is drawn by another bar or hidden. */
+    private boolean mStatusReserved;
+    /** The reserved cells as placed, room coordinates; empty unless staged with the row elsewhere. */
+    @NonNull private final List<RectF> mReservedCells = new ArrayList<>();
+    @NonNull private final Paint mReservedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** A reserved cell's outline: thin, in the ink at this alpha, so it reads as taken but not live. */
+    private static final float RESERVED_STROKE_DP = 1f;
+    private static final int RESERVED_ALPHA = 0x60;
+
+    /**
+     * Whether the staged layout's status blocks are drawn as reserved cells (their places kept, no
+     * live content) because the Dock does not hold the status row; read only while staged.
+     */
+    void setStatusReserved(boolean reserved) {
+        if (reserved == mStatusReserved) return;
+        mStatusReserved = reserved;
+        if (!mStaged) return;
+        place();
+        invalidate();
+    }
+
+    /** The reserved status cells as placed, room coordinates, for tests. */
+    @NonNull
+    List<RectF> reservedCells() {
+        return java.util.Collections.unmodifiableList(mReservedCells);
+    }
+
     /** Who hears that {@link #stageGeometry} changed; null for none. */
     @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
     /** Where the staged layout stands, as last built after a placing or a layout pass. */
@@ -1556,6 +1588,13 @@ public final class ControlBarView extends View {
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                if (staged && mStatusReserved && item.block().isStatus()) {
+                    // Held for the status row while another bar draws it: its cells, nothing live.
+                    float centre = (y + bottom) / 2f;
+                    float half = Math.min(dp(BADGE_HEIGHT_DP), bottom - y) / 2f;
+                    mReservedCells.add(new RectF(span.from, centre - half, span.to, centre + half));
+                    continue;
+                }
                 placeBlock(rows, item.block(), span.from, span.to, y, bottom, cardPad, tool, capsule);
             }
             y = bottom;
@@ -2444,6 +2483,29 @@ public final class ControlBarView extends View {
      * Edit mode's tap: while {@code tap} is set, a tap on the bar calls it and no mark, tool,
      * pinned app or reading answers (they would act while the bar is being edited); null stops.
      */
+    /** A tap on the staged Dock while edit mode listens ({@link #setEditTap}): it runs the edit tap. */
+    private void stagedEditTap(@NonNull MotionEvent event) {
+        Runnable tap = mEditTap;
+        if (tap == null) return;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = event.getX();
+                mDownY = event.getY();
+                mEditTapLive = true;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(event.getX() - mDownX, event.getY() - mDownY) > mTouchSlop) mEditTapLive = false;
+                break;
+            case MotionEvent.ACTION_UP:
+                if (mEditTapLive) tap.run();
+                mEditTapLive = false;
+                break;
+            default:
+                mEditTapLive = false;
+                break;
+        }
+    }
+
     public void setEditTap(@Nullable Runnable tap) {
         mEditTap = tap;
         mTouch = TOUCH_NONE;
@@ -3033,6 +3095,7 @@ public final class ControlBarView extends View {
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
         mStageRowRects.clear();
+        mReservedCells.clear();
         mTopRowTopPx = 0f;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
@@ -3383,19 +3446,9 @@ public final class ControlBarView extends View {
         }
     }
 
-    /**
-     * The badge's width in a row: its icon, on a Workspace its number, and in two rows the place's
-     * label ("Home", or the Workspace's own name) after them, as the prototype's pill reads.
-     */
+    /** The badge's width in a row ({@link PlaceDrawer#badgeRowWidth}). */
     private float badgeRowWidth(@NonNull ControlBarRows rows) {
-        float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
-        if (!rows.home) {
-            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
-            if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
-        }
-        String label = badgeLabel(rows);
-        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
-        return badgeWidth;
+        return mPlace.badgeRowWidth(rows);
     }
 
     static final float BADGE_LABEL_GAP_DP = 8f;
@@ -3811,6 +3864,7 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
+        drawReservedCells(canvas);
         // Home's top row folds away over the keyboard: it fades as its height collapses, by its
         // alpha alone, and is not drawn once folded.
         float alpha = ControlBarFold.topRowAlpha(drawnFold());
@@ -3847,6 +3901,19 @@ public final class ControlBarView extends View {
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mButtonArt, mButtonPressed);
         drawTurning(canvas);
+    }
+
+    /** The staged status cells held for the row another bar draws: thin outlines, round at the ends. */
+    private void drawReservedCells(@NonNull Canvas canvas) {
+        if (mReservedCells.isEmpty()) return;
+        mReservedPaint.setStyle(Paint.Style.STROKE);
+        mReservedPaint.setStrokeWidth(dp(RESERVED_STROKE_DP));
+        mReservedPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, RESERVED_ALPHA));
+        for (int i = 0; i < mReservedCells.size(); i++) {
+            RectF cell = mReservedCells.get(i);
+            float radius = Math.min(cell.width(), cell.height()) / 2f;
+            canvas.drawRoundRect(cell, radius, radius, mReservedPaint);
+        }
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3935,8 +4002,12 @@ public final class ControlBarView extends View {
     /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
     @Override
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
-        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one.
-        if (mStaged) return true;
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one, except
+        // that under edit mode a tap on the Dock's bare places selects the Dock.
+        if (mStaged) {
+            stagedEditTap(event);
+            return true;
+        }
         float top = contentTopPx();
         if (top == 0f) return super.dispatchTouchEvent(event);
         event.offsetLocation(0f, -top);
@@ -5865,12 +5936,15 @@ public final class ControlBarView extends View {
                     boolean up = mListener.canStepPlace(-1);
                     boolean down = mListener.canStepPlace(1);
                     if (up || down) node.setScrollable(true);
+                    boolean sideways = mListener.placesSideways();
                     if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
-                        getContext().getString(R.string.control_bar_place_above)));
+                        getContext().getString(sideways ? R.string.control_bar_place_previous
+                            : R.string.control_bar_place_above)));
                     if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
-                        getContext().getString(R.string.control_bar_place_below)));
+                        getContext().getString(sideways ? R.string.control_bar_place_next
+                            : R.string.control_bar_place_below)));
                 }
                 return;
             }

@@ -127,18 +127,26 @@ public final class LiveWallpaperApplier {
             LiveRestorePlan.Memory memory = stored;
             if (remember == LiveRestorePlan.Remember.TAKE) memory = takeMemory(app);
 
-            Uri staged = ManagedWallpaper.stageSource(app, stillFile);
-            if (staged == null) return Result.FAILED;
-            WallpaperManager wm = WallpaperManager.getInstance(app);
+            // Staged and set under the one wallpaper lock: the staging file is shared with the
+            // photo sets and previews, and a pending preview learns that Home changed under it.
+            WallpaperMutationLock.lock();
             try {
-                wm.suggestDesiredDimensions(size[0], size[1]);
-            } catch (RuntimeException e) {
-                Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
-            }
-            if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
-                // Nothing was set: a memory taken for this set goes again.
-                if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
-                return Result.FAILED;
+                Uri staged = ManagedWallpaper.stageSource(app, stillFile);
+                if (staged == null) return Result.FAILED;
+                WallpaperManager wm = WallpaperManager.getInstance(app);
+                try {
+                    wm.suggestDesiredDimensions(size[0], size[1]);
+                } catch (RuntimeException e) {
+                    Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
+                }
+                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
+                    // Nothing was set: a memory taken for this set goes again.
+                    if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
+                    return Result.FAILED;
+                }
+                WallpaperMutationLock.homeSetLanded(app);
+            } finally {
+                WallpaperMutationLock.unlock();
             }
             // Both screens show the still now: the lock follows Home, as after any Home set.
             prefs.setWallpaperLockChoice(TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
