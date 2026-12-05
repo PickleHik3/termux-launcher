@@ -59,8 +59,8 @@ wrong paths.
   environment, which `/etc/resolv.conf` links to) in step with the DNS servers and search
   domains of Android's active network, so local, corporate and VPN names resolve.
   `launcherctl dns` shows what it follows and `launcherctl dns sync` refreshes it by hand. When
-  Android uses a private DNS host, the file keeps its current servers rather than sending
-  lookups unencrypted. To pin servers yourself, set `networking.useAndroidDns = false;` and
+  Android has a private DNS host set, the file holds 1.1.1.1 and 8.8.8.8 instead of the
+  network's servers. To pin servers yourself, set `networking.useAndroidDns = false;` and
   `networking.nameservers = [ "1.1.1.1" ];` in the Nix config.
 - **`launcher` flake template** (`templates/launcher/`, used by the
   [getting-started walkthrough](Nix_Package_Management.md)): fish as

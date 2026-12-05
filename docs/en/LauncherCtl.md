@@ -453,8 +453,8 @@ launcherctl dns sync
 Linux programs that read their own resolver file (Nix, proot distros) follow Android's active
 network: the launcher keeps `$PREFIX/etc/android-dns/resolv.conf` in step with its DNS servers and
 search domains. `dns` prints the network it follows, the search domains and the file; `dns sync`
-reads the active network again now. With a private DNS host set in Android, the file keeps its
-current servers and `dns` says so.
+reads the active network again now. With a private DNS host set in Android, the file holds 1.1.1.1 and
+8.8.8.8 instead of the network's servers and `dns` says so.
 
 ## Termux:API commands on top of launcherctl
 

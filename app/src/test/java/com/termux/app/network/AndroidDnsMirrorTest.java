@@ -64,10 +64,26 @@ public class AndroidDnsMirrorTest {
     }
 
     @Test
-    public void strictPrivateDnsKeepsTheCurrentFileAndSaysWhy() {
-        AndroidDnsMirror.Decision d = decide(Collections.singletonList("1.1.1.1"), null, "dns.example.net");
-        assertFalse(d.write());
-        assertTrue(d.reason, d.reason.contains("dns.example.net"));
+    public void strictPrivateDnsWritesTheFixedServersNotTheNetworks() {
+        AndroidDnsMirror.Decision d = decide(Collections.singletonList("192.168.0.1"), "lan", "dns.example.net");
+        assertTrue(d.write());
+        assertEquals("# Kept by Termux Launcher: Android's private DNS host is set, so these are the fixed servers."
+            + " Refresh: launcherctl dns sync\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n", d.text);
+        assertTrue(decide(null, null, "dns.example.net").write());
+    }
+
+    @Test
+    public void nothingIsWrittenBeforeTheBootstrapExists() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("dns").toFile();
+        java.io.File gate = new java.io.File(root, "usr/bin/login");
+        java.io.File target = new java.io.File(root, "usr/etc/android-dns/resolv.conf");
+        assertFalse(AndroidDnsMirror.write(gate, target, "a\n"));
+        assertFalse(target.getParentFile().exists());
+        assertTrue(gate.getParentFile().mkdirs() && gate.createNewFile());
+        assertTrue(AndroidDnsMirror.write(gate, target, "a\n"));
+        assertFalse(AndroidDnsMirror.write(gate, target, "a\n"));
+        assertTrue(AndroidDnsMirror.write(gate, target, "b\n"));
+        assertEquals("b\n", new String(java.nio.file.Files.readAllBytes(target.toPath())));
     }
 
     @Test
@@ -85,6 +101,10 @@ public class AndroidDnsMirrorTest {
         s.synced = true;
         assertEquals("Following Wi-Fi (wlan0): 192.168.0.1\nSearch domains: lan\nFile: /f",
             AndroidDnsMirror.statusText(s, "/f"));
+        s.privateHost = "dns.google";
+        assertEquals("Android's Private DNS is set to dns.google, so Linux programs use 1.1.1.1 and 8.8.8.8"
+            + " rather than this network's servers.\nFile: /f", AndroidDnsMirror.statusText(s, "/f"));
+        s.privateHost = null;
         s.kept = "why.";
         assertEquals("Servers kept: why.\nFile: /f", AndroidDnsMirror.statusText(s, "/f"));
         assertEquals("Not following a network yet.\nFile: /f",

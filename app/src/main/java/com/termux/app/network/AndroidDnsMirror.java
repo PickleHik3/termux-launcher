@@ -48,6 +48,9 @@ public final class AndroidDnsMirror {
     /** glibc's MAXDNSRCH. */
     static final int MAX_DOMAINS = 6;
 
+    /** The servers Linux programs always had; used while Android's Private DNS host is set. */
+    static final List<String> FALLBACK_SERVERS = Arrays.asList("1.1.1.1", "8.8.8.8");
+
     /** What to do with the file: write {@link #text}, or keep it and say why in {@link #reason}. */
     static final class Decision {
         @Nullable final String text;
@@ -70,6 +73,8 @@ public final class AndroidDnsMirror {
         @NonNull List<String> domains = new ArrayList<>();
         /** Why the file was kept as it is, or null when it mirrors the network. */
         @Nullable String kept;
+        /** Android's Private DNS host while it is set; the file then holds the fixed servers. */
+        @Nullable String privateHost;
         boolean synced;
     }
 
@@ -77,14 +82,16 @@ public final class AndroidDnsMirror {
     static Decision decide(@Nullable List<String> servers, @Nullable String domains,
                            @Nullable String iface, @Nullable String privateDnsHost,
                            @Nullable String appName) {
+        String app = appName == null || oneLine(appName).isEmpty() ? "Termux Launcher" : oneLine(appName);
         if (privateDnsHost != null && !oneLine(privateDnsHost).isEmpty()) {
-            return new Decision(null, "Android encrypts lookups to " + oneLine(privateDnsHost)
-                + ", so Linux programs keep their current servers instead of sending lookups unencrypted.");
+            StringBuilder fixed = new StringBuilder("# Kept by ").append(app)
+                .append(": Android's private DNS host is set, so these are the fixed servers. Refresh: launcherctl dns sync\n");
+            for (String s : FALLBACK_SERVERS) fixed.append("nameserver ").append(s).append('\n');
+            return new Decision(fixed.toString(), null);
         }
         List<String> ns = servers(servers);
         if (ns.isEmpty()) return new Decision(null, "Android has no DNS servers right now.");
         StringBuilder out = new StringBuilder();
-        String app = appName == null || oneLine(appName).isEmpty() ? "Termux Launcher" : oneLine(appName);
         out.append("# Kept by ").append(app).append(" from Android's active network (")
             .append(iface == null || oneLine(iface).isEmpty() ? "unknown" : oneLine(iface))
             .append("). Refresh: launcherctl dns sync\n");
@@ -129,7 +136,10 @@ public final class AndroidDnsMirror {
     @NonNull
     static String statusText(@NonNull State s, @NonNull String filePath) {
         StringBuilder out = new StringBuilder();
-        if (s.kept != null) {
+        if (s.privateHost != null) {
+            out.append("Android's Private DNS is set to ").append(s.privateHost).append(", so Linux programs use ")
+                .append(join(FALLBACK_SERVERS).replace(" ", " and ")).append(" rather than this network's servers.\n");
+        } else if (s.kept != null) {
             out.append("Servers kept: ").append(s.kept).append('\n');
         } else if (s.synced) {
             out.append("Following ").append(s.network).append(": ").append(join(s.servers)).append('\n');
@@ -169,6 +179,10 @@ public final class AndroidDnsMirror {
     @NonNull private final Context mContext;
     @NonNull private final State mState = new State();
     @Nullable private ConnectivityManager.NetworkCallback mCallback;
+    /** The text the file should hold now; what the next write puts there. Guarded by this. */
+    @Nullable private String mLatestText;
+    /** Serialises file writes; never held while waiting for {@code this}'s state for long. */
+    private final Object mWriteLock = new Object();
 
     private AndroidDnsMirror(@NonNull Context context) {
         mContext = context;
@@ -188,6 +202,10 @@ public final class AndroidDnsMirror {
                 @Override public void onLinkPropertiesChanged(@NonNull Network network,
                                                               @NonNull LinkProperties properties) {
                     sync(network);
+                }
+
+                @Override public void onLost(@NonNull Network network) {
+                    sync(null);
                 }
             };
             cm.registerDefaultNetworkCallback(cb);
@@ -211,7 +229,7 @@ public final class AndroidDnsMirror {
 
     /** Re-reads the active network now; returns what {@code launcherctl dns} shows. */
     @NonNull
-    public synchronized String syncNow() {
+    public String syncNow() {
         try {
             ConnectivityManager cm = manager();
             sync(cm == null ? null : cm.getActiveNetwork());
@@ -232,8 +250,18 @@ public final class AndroidDnsMirror {
         return service instanceof ConnectivityManager ? (ConnectivityManager) service : null;
     }
 
-    private synchronized void sync(@Nullable Network network) {
+    private void sync(@Nullable Network network) {
         try {
+            if (computeState(network)) flush();
+        } catch (RuntimeException e) {
+            // SecurityException included: the home screen never falls over for a resolver file.
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not mirror Android's DNS", e);
+        }
+    }
+
+    /** Updates the state under the lock; true when the file should be written. */
+    private synchronized boolean computeState(@Nullable Network network) {
+        {
             ConnectivityManager cm = manager();
             LinkProperties props = cm == null || network == null ? null : cm.getLinkProperties(network);
             List<String> servers = new ArrayList<>();
@@ -250,16 +278,26 @@ public final class AndroidDnsMirror {
             }
             Decision decision = decide(servers, domains, iface, privateHost, appName());
             mState.kept = decision.reason;
-            if (decision.write()) {
-                mState.network = label(cm, network, iface);
-                mState.servers = servers(servers);
-                mState.domains = domains(domains);
-                mState.synced = true;
-                writeIfChanged(decision.text);
+            mState.privateHost = privateHost != null && !privateHost.trim().isEmpty() ? privateHost.trim() : null;
+            mState.synced = decision.write();
+            if (!decision.write()) return false;
+            mState.network = label(cm, network, iface);
+            mState.servers = servers(servers);
+            mState.domains = domains(domains);
+            mLatestText = decision.text;
+            return true;
+        }
+    }
+
+    /** Writes the latest text; a later call finds the file already right and does nothing. */
+    private void flush() {
+        synchronized (mWriteLock) {
+            String text;
+            synchronized (this) {
+                text = mLatestText;
             }
-        } catch (RuntimeException e) {
-            // SecurityException included: the home screen never falls over for a resolver file.
-            Logger.logStackTraceWithMessage(LOG_TAG, "Could not mirror Android's DNS", e);
+            if (text != null) write(new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "login"),
+                new File(FILE_PATH), text);
         }
     }
 
@@ -291,16 +329,20 @@ public final class AndroidDnsMirror {
         return iface == null ? kind : kind + " (" + iface + ")";
     }
 
-    private void writeIfChanged(@NonNull String text) {
-        File file = new File(FILE_PATH);
+    /**
+     * Writes {@code text} to {@code file} when it differs. Does nothing until {@code gate} exists:
+     * a prefix that holds only this file looks broken to the bootstrap installer, which wipes it.
+     */
+    static boolean write(@NonNull File gate, @NonNull File file, @NonNull String text) {
+        if (!gate.isFile()) return false;
         File temp = null;
         try {
             byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-            if (file.isFile() && Arrays.equals(Files.readAllBytes(file.toPath()), bytes)) return;
+            if (file.isFile() && Arrays.equals(Files.readAllBytes(file.toPath()), bytes)) return false;
             File dir = file.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
                 Logger.logError(LOG_TAG, "Could not create " + dir);
-                return;
+                return false;
             }
             temp = File.createTempFile("resolv", ".tmp", dir);
             try (FileOutputStream out = new FileOutputStream(temp)) {
@@ -311,8 +353,10 @@ public final class AndroidDnsMirror {
             Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING);
             temp = null;
+            return true;
         } catch (IOException | RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Could not write " + FILE_PATH, e);
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not write " + file, e);
+            return false;
         } finally {
             //noinspection ResultOfMethodCallIgnored
             if (temp != null) temp.delete();

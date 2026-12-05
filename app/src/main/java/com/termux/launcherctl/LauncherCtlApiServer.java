@@ -3672,7 +3672,7 @@ public class LauncherCtlApiServer {
             "Linux programs read their DNS servers and search domains from a file the launcher keeps\n" +
             "in step with Android's active network. dns shows the network it follows and the file;\n" +
             "sync reads the active network again now and updates the file. With a private DNS host\n" +
-            "set in Android, the file keeps its current servers.\n" +
+            "set in Android, the file holds 1.1.1.1 and 8.8.8.8 instead.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    media) cat <<'EOF'\n" +
