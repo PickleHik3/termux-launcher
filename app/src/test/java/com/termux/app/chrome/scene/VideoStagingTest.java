@@ -106,9 +106,65 @@ public class VideoStagingTest {
     public void aStrandedFolderGoesOnlyWhenNoChoiceNamesIt() throws IOException {
         File stranded = put(new File(tmp.getRoot(), "video/v2-2"), "b.mp4", "new");
         VideoStaging.dropUnnamed(stranded.getParentFile(), "v2-2");
-        assertTrue("a choice names it", stranded.isFile());
+        assertTrue("the choice it started from names it", stranded.isFile());
         VideoStaging.dropUnnamed(stranded.getParentFile(), "v1-1");
         assertFalse(stranded.getParentFile().exists());
+    }
+
+    @Test
+    public void aSweepWaitsForAPromoteBetweenItsRenameAndItsCommit() throws Exception {
+        File root = new File(tmp.getRoot(), "video");
+        File staging = new File(tmp.getRoot(), "video-staging");
+        File old = put(new File(root, "v1-1"), "a.mp4", "old").getParentFile();
+        File stagedDir = new File(staging, "visit/1");
+        put(stagedDir, "b.mp4", "new");
+        FakePrefs prefs = new FakePrefs();
+        prefs.map.put(VideoImport.KEY_VIDEO_FOLDER, "v1-1");
+        AtomicReference<Thread> sweeper = new AtomicReference<>();
+        VideoStaging.Choice choice = id -> {
+            Thread t = new Thread(() -> VideoStaging.sweepIfReadable(staging, root, prefs));
+            sweeper.set(t);
+            t.start();
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+            prefs.map.put(VideoImport.KEY_VIDEO_FOLDER, id);
+            return true;
+        };
+        String id = VideoStaging.promote(root, stagedDir, "v1-1", choice, null);
+        assertNotNull(id);
+        sweeper.get().join(5000);
+        assertTrue("the folder the commit named survives the sweep", new File(root, id).isDirectory());
+        assertFalse(old.exists());
+    }
+
+    @Test
+    public void aFailedDoneCanBeRetriedFromTheMovedFolder() throws IOException {
+        File root = new File(tmp.getRoot(), "video");
+        put(new File(root, "v1-1"), "a.mp4", "old");
+        File stagedDir = new File(tmp.getRoot(), "video-staging/visit/1");
+        put(stagedDir, "b.mp4", "new");
+        Store store = new Store();
+        store.lands = false;
+        AtomicReference<File> moved = new AtomicReference<>();
+        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", store, moved::set));
+        store.lands = true;
+        String id = VideoStaging.promote(root, moved.get(), "v1-1", store, null);
+        assertNotNull(id);
+        assertEquals(id, store.named.get());
+        assertTrue(new File(new File(root, id), "b.mp4").isFile());
+        assertFalse(new File(root, "v1-1").exists());
+    }
+
+    @Test
+    public void noStaticMainHandlerInTheHost() throws IOException {
+        File src = new File("src/main/java/com/termux/app/chrome/wallpaper/WallpaperLiveHost.java");
+        if (!src.isFile()) src = new File("app/" + src.getPath());
+        String text = new String(Files.readAllBytes(src.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse("a static Handler is built at class load, before a main looper exists",
+            java.util.regex.Pattern.compile("static[^;=(]*\\bHandler\\b[^;(]*(=|;)").matcher(text).find());
     }
 
     @Test

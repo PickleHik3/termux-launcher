@@ -112,6 +112,12 @@ public final class VideoImport {
         }
     }
 
+    /** Loads the preferences held by {@link #storedId}, so the first read on any thread finds them built. */
+    @WorkerThread
+    public static void warm(@NonNull Context context) {
+        storedId(context);
+    }
+
     /** The folder id {@link #KEY_VIDEO_FOLDER} names now, or null for the files from before folders. */
     @Nullable
     public static String storedId(@NonNull Context context) {

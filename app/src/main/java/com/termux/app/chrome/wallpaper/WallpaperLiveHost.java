@@ -396,7 +396,10 @@ public final class WallpaperLiveHost {
             mOpenedRate = openPrefs == null ? 30 : ShaderStore.readVideoRate(openPrefs);
             final Context app = context.getApplicationContext();
             // Ahead of this visit's imports on the same worker: tries a dead process left go.
-            IO.execute(() -> VideoStaging.sweepOnce(app));
+            IO.execute(() -> {
+                VideoImport.warm(app);
+                VideoStaging.sweepOnce(app);
+            });
             showKind(LiveSceneLogic.startKind(readStored(), true));
             // A notification's door opened the picker on one shader: its editor comes up.
             ShaderEditorRequest waiting = ShaderEditorRequest.attach(mRequestTarget);
@@ -574,6 +577,8 @@ public final class WallpaperLiveHost {
         IO.execute(() -> {
             // The rate the import's frame rate allows goes in with the choice, not before it.
             final int rate = VideoImport.rateAfterImport(staged, ShaderStore.readVideoRate(prefs));
+            // The choice this Done starts from, read before the commit (memory names the new folder after it).
+            final String startedFrom = VideoImport.storedId(app);
             final String id = VideoStaging.promote(app, staged,
                 new VideoStaging.Write(prefs, motion.format(), KEY_VIDEO_HINT, hint, rate),
                 dir -> {
@@ -590,7 +595,11 @@ public final class WallpaperLiveHost {
                     // A folder moved in whose choice did not land is kept while the card shows it;
                     // a released card has no use for it, and a choice that names it keeps it.
                     final File stranded = movedTo.get();
-                    if (mReleased && stranded != null) IO.execute(() -> VideoStaging.dropUnnamed(app, stranded));
+                    if (mReleased && stranded != null) IO.execute(() -> VideoStaging.dropUnnamed(stranded, startedFrom));
+                    // A retry of Done moves the folder that is there now, not the staged path it left.
+                    if (!mReleased && stranded != null && newestTried() == newest) {
+                        mTried.set(mTried.size() - 1, new Tried(motion, stranded, newest.hint));
+                    }
                     if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
                     doneFailed(onFailed);
                     return;
@@ -616,7 +625,7 @@ public final class WallpaperLiveHost {
         return mMain;
     }
 
-    @Nullable private Handler mMain;
+    @Nullable private volatile Handler mMain;
 
     /** Deletes the preview-only copies except the one {@code keep} names. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {

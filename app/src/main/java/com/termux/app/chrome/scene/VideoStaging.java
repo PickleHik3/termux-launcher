@@ -28,6 +28,8 @@ public final class VideoStaging {
     static final String STAGING_DIR = "video-staging";
     private static final AtomicLong SEQ = new AtomicLong();
     private static boolean sSwept;
+    /** Taken by the sweep and by a promote from its rename to its commit: the sweep never sees a folder moved in but not yet named. */
+    private static final Object DISK = new Object();
 
     private VideoStaging() {}
 
@@ -136,10 +138,12 @@ public final class VideoStaging {
         if (!videoRoot.isDirectory() && !videoRoot.mkdirs()) return null;
         String id = "v" + System.currentTimeMillis() + "-" + SEQ.incrementAndGet();
         File to = new File(videoRoot, id);
-        if (!staged.renameTo(to)) return null;
-        if (moved != null) moved.accept(to);
-        // No second commit and no move back: whichever folder the choice names stays on disk.
-        if (!choice.commit(id)) return null;
+        synchronized (DISK) {
+            if (!staged.renameTo(to)) return null;
+            if (moved != null) moved.accept(to);
+            // No second commit and no move back: whichever folder the choice names stays on disk.
+            if (!choice.commit(id)) return null;
+        }
         dropOld(videoRoot, oldId, id);
         return id;
     }
@@ -193,26 +197,25 @@ public final class VideoStaging {
     static boolean sweepIfReadable(@NonNull File stagingRoot, @NonNull File videoRoot,
                                    @Nullable SharedPreferences prefs) {
         if (prefs == null) return false;
-        String raw = prefs.getString(VideoImport.KEY_VIDEO_FOLDER, null);
-        if (raw != null && !VideoImport.validId(raw)) return false;
-        sweep(stagingRoot, videoRoot, raw);
+        synchronized (DISK) {
+            String raw = prefs.getString(VideoImport.KEY_VIDEO_FOLDER, null);
+            if (raw != null && !VideoImport.validId(raw)) return false;
+            sweep(stagingRoot, videoRoot, raw);
+        }
         return true;
     }
 
     /**
      * A promoted folder nobody needs (Done failed and the card is gone): deletes {@code dir} unless
-     * the choice, {@code namedId}, names it.
+     * it is {@code namedId}, the choice the promote started from, read before its commit. Memory
+     * is not asked: a failed commit has already put the stranded folder's name there.
      */
     @WorkerThread
-    static void dropUnnamed(@NonNull File dir, @Nullable String namedId) {
+    public static void dropUnnamed(@NonNull File dir, @Nullable String namedId) {
         offMain();
-        if (!dir.getName().equals(namedId)) deleteTree(dir);
-    }
-
-    /** The same for the stored choice read now. */
-    @WorkerThread
-    public static void dropUnnamed(@NonNull Context context, @NonNull File dir) {
-        dropUnnamed(dir, VideoImport.storedId(context));
+        synchronized (DISK) {
+            if (!dir.getName().equals(namedId)) deleteTree(dir);
+        }
     }
 
     @WorkerThread
