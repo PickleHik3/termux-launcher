@@ -309,6 +309,26 @@ public final class EditSurfaceLook {
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
     }
 
+    /**
+     * The edit cards' switch tint: thumb and track in the accent while on, in the ink at rest, so
+     * a switch reads on light glass as well as dark. Every edit-card switch goes through here.
+     */
+    public static void tintSwitch(@NonNull android.widget.Switch toggle) {
+        Context context = toggle.getContext();
+        tintSwitch(toggle, ink(context), accent(context));
+    }
+
+    /** {@link #tintSwitch(android.widget.Switch)} for a surface that already holds its ink and accent. */
+    public static void tintSwitch(@NonNull android.widget.Switch toggle, @ColorInt int ink,
+                                  @ColorInt int accent) {
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setThumbTintList(new android.content.res.ColorStateList(states,
+            new int[] {accent, ink}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(states, new int[] {
+            androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 120),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 70)}));
+    }
+
     /** A chip's ring: the accent, tinted inside, while {@code chosen}; a faint ink line at rest. */
     @NonNull
     public static Drawable ring(@NonNull Context context, boolean chosen, float radiusPx) {

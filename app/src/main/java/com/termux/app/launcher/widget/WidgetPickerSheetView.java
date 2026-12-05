@@ -165,6 +165,22 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         list.setNestedScrollingEnabled(true); list.setFocusable(false);
         list.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         adapter = new WidgetPickerAdapter(listener); list.setAdapter(adapter);
+        // The last row scrolls clear of the navigation handle, on every tab that shares this list.
+        list.setClipToPadding(false);
+        listBaseBottom = list.getPaddingBottom();
+        // In the editor layer this sheet stands beside the root view, which consumes the insets, so
+        // the listener alone may never fire: also read them from the window on attach and layout.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(list, (view, insets) -> {
+            applyListBottom(insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom);
+            return insets;
+        });
+        View.OnAttachStateChangeListener attach = new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { applyListBottomFromWindow(); }
+            @Override public void onViewDetachedFromWindow(View v) { }
+        };
+        list.addOnAttachStateChangeListener(attach);
+        list.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> applyListBottomFromWindow());
         sheet.addView(list, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         // Body-modal: the picker owns the pane's entire corrected body rectangle, including the
@@ -264,6 +280,30 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         int wanted = Math.max(0, px);
         if (getPaddingBottom() == wanted) return;
         setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), wanted);
+        applyListBottomFromWindow();
+    }
+
+    private int listBaseBottom;
+    private int listNavBottom;
+
+    /** The list's extra bottom padding: the navigation bar's height less what the dock band covers. */
+    static int listExtraBottomPx(int navigationPx, int dockReservePx) {
+        return Math.max(0, Math.max(0, navigationPx) - Math.max(0, dockReservePx));
+    }
+
+    private void applyListBottomFromWindow() {
+        androidx.core.view.WindowInsetsCompat root =
+            androidx.core.view.ViewCompat.getRootWindowInsets(list);
+        if (root == null) return;
+        applyListBottom(root.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom);
+    }
+
+    private void applyListBottom(int navigationPx) {
+        listNavBottom = navigationPx;
+        int bottom = listBaseBottom + listExtraBottomPx(listNavBottom, getPaddingBottom());
+        if (list.getPaddingBottom() != bottom) {
+            list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), bottom);
+        }
     }
     /**
      * The Add sheet's use of this shell: a row of section chips under the search, its own title,

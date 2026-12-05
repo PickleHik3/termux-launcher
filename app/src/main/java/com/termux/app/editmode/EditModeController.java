@@ -343,6 +343,8 @@ public final class EditModeController {
     private static final int OUTLINE_RADIUS_DP = 12;
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
+    /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
+    private static final int CARD_FIRST_CONTROL_GAP_DP = 12;
     static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     private static final float DISABLED_ALPHA = 0.38f;
@@ -1382,7 +1384,7 @@ public final class EditModeController {
         View film = buildFilmstrip(context);
         LinearLayout.LayoutParams filmParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        filmParams.topMargin = dp(12);
+        filmParams.topMargin = dp(CARD_FIRST_CONTROL_GAP_DP);
         card.addView(film, filmParams);
         mAsk = buildAsk(context);
         card.addView(mAsk);
@@ -2027,6 +2029,7 @@ public final class EditModeController {
         row.addView(text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.Switch toggle = new android.widget.Switch(context);
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
         toggle.setContentDescription(context.getString(labelRes));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (!mSettingSwitch) listener.changed(checked);
@@ -3773,7 +3776,11 @@ public final class EditModeController {
             view -> showWindowsTab(false));
         mTextTabChip = addChip(context, tabs, context.getString(R.string.edit_mode_tab_text),
             view -> showWindowsTab(true));
-        card.addView(tabs);
+        // The same 12 dp under the title as the Global card's filmstrip and every row label.
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tabsParams.topMargin = dp(CARD_FIRST_CONTROL_GAP_DP);
+        card.addView(tabs, tabsParams);
 
         LinearLayout window = new LinearLayout(context);
         window.setOrientation(LinearLayout.VERTICAL);
@@ -3917,7 +3924,7 @@ public final class EditModeController {
     private View effectsHeader(@NonNull Context context) {
         TextView header = text(context, R.string.edit_mode_effects, 15,
             com.google.android.material.R.attr.colorOnSurface);
-        header.setPadding(0, dp(12), 0, dp(4));
+        header.setPadding(0, dp(CARD_FIRST_CONTROL_GAP_DP), 0, dp(4));
         header.setMinHeight(dp(TOUCH_DP));
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackgroundResource(selectableBorderless(context));
@@ -4230,7 +4237,7 @@ public final class EditModeController {
     @NonNull
     private TextView rowLabel(@NonNull Context context, int res) {
         TextView label = text(context, res, 15, com.google.android.material.R.attr.colorOnSurface);
-        label.setPadding(0, dp(12), 0, dp(4));
+        label.setPadding(0, dp(CARD_FIRST_CONTROL_GAP_DP), 0, dp(4));
         copyable(label, EditModeControls.idOfTitle(res));
         return label;
     }

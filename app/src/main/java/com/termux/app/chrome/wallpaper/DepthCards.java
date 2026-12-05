@@ -410,10 +410,7 @@ final class DepthCards {
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(TextUtils.TruncateAt.END);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, ink}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {
-            ColorUtils.setAlphaComponent(accent, 120), ColorUtils.setAlphaComponent(ink, 70)}));
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setOnCheckedChangeListener(listener);
         return toggle;
     }
