@@ -319,6 +319,13 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mWidgetCatalogue = false;
         boolean table = section == AddSheetPolicy.Section.DOCK && mTable != null;
         layoutOf(view, table ? mGrid : mLinear);
+        // The table starts where the search field and the chips do; a cap carries its own gap inside.
+        int side = table ? DockTableAdapter.listSidePx(view.getContext()) : 0;
+        androidx.recyclerview.widget.RecyclerView list = view.list();
+        if (list.getPaddingLeft() != side) {
+            list.setPadding(side, list.getPaddingTop(), side, list.getPaddingBottom());
+            list.setClipToPadding(false);
+        }
         view.list().setAdapter(table ? mTable : mEntries);
         showEntries();
     }
@@ -353,6 +360,17 @@ public final class AddSheetController implements EditModeController.AddSheet {
         }
     }
 
+    /** The line for a search that found nothing, in the section's own words. */
+    @androidx.annotation.StringRes
+    static int noMatchesText(@NonNull AddSheetPolicy.Section section) {
+        switch (section) {
+            case DOCK: return R.string.add_dock_no_matches;
+            case APPS: return R.string.add_apps_no_matches;
+            case PAGES: return R.string.add_pages_no_matches;
+            default: return R.string.widget_picker_no_matches;
+        }
+    }
+
     private void showEntries() {
         WidgetPickerSheetView view = mView;
         AddEntryAdapter entries = mEntries;
@@ -373,7 +391,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             view.showNotice(context.getString(R.string.add_widgets_unavailable));
         } else if (cells != null ? cells.isEmpty() : placeable.isEmpty()) {
             view.showNotice(context.getString(query.isEmpty() ? R.string.add_nothing_fits
-                : R.string.widget_picker_no_matches));
+                : noMatchesText(mSection)));
         } else {
             view.hideNotice();
         }

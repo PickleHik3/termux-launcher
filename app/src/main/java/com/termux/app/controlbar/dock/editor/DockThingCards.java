@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.ReadingKind;
+import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -156,6 +157,7 @@ final class DockThingCards {
             dp -> context.getString(R.string.dock_editor_dp, dp), controller::setRowHeight,
             () -> controller.layout().rowHeightDp());
         form(context, stack, editMode);
+        status(context, stack, editMode);
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
@@ -217,6 +219,31 @@ final class DockThingCards {
             v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));
         DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_floating), floating,
             v -> editMode.setForm(EditSession.Keyed.DOCK_FLOATING));
+    }
+
+    /**
+     * The Status row: where status stands, In the Dock, Top or Hidden. In the Dock its blocks carry
+     * the rest; moving it out hands it to the Status bar card.
+     */
+    private static void status(@NonNull Context context, @NonNull LinearLayout column,
+                               @NonNull DockThings.EditMode editMode) {
+        String place = editMode.statusPlace();
+        if (place == null) return;
+        TextView name = DockEditorLook.text(context, context.getString(R.string.edit_mode_status), 15);
+        name.setPadding(0, DockEditorLook.dp(context, 8), 0, DockEditorLook.dp(context, 4));
+        column.addView(name);
+        LinearLayout controls = new LinearLayout(context);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setTag(Boolean.TRUE);
+        column.addView(controls);
+        String[] places = {StatusPlacement.DOCK, StatusPlacement.TOP, StatusPlacement.HIDDEN};
+        int[] names = {R.string.edit_mode_status_dock, R.string.edit_mode_status_top,
+            R.string.edit_mode_status_hidden};
+        for (int i = 0; i < places.length; i++) {
+            String value = places[i];
+            DockEditorLook.chip(context, controls, context.getString(names[i]), value.equals(place),
+                v -> editMode.setStatusPlace(value));
+        }
     }
 
     @NonNull

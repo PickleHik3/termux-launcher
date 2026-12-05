@@ -14,6 +14,9 @@
     <string name="add_dock_group_actions">Actions</string>
     <string name="add_dock_group_blocks">Blocks</string>
     <string name="add_dock_group_custom">Custom</string>
+    <string name="add_dock_no_matches">No buttons match that search.</string>
+    <string name="add_apps_no_matches">No apps match that search.</string>
+    <string name="add_pages_no_matches">No pages match that search.</string>
     <string name="add_nothing_fits">Nothing here fits that place</string>
     <string name="add_widgets_unavailable">Widgets go on Home. Open Home to add one.</string>
     <string name="add_page_home">Home page</string>

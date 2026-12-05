@@ -70,6 +70,8 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @NonNull private final Host mHost;
     @NonNull private final EditWallpaper mWallpaper;
     @NonNull private final Function<Context, View> mLooks;
+    /** The Theme and Colours rows, after Depth effects (null: none). */
+    @Nullable private final Function<Context, View> mTheme;
     @NonNull private final WallpaperFramer mFramer;
 
     @Nullable private LinearLayout mRoot;
@@ -87,14 +89,29 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
 
     public WallpaperCard(@NonNull Context context, @NonNull Host host,
                          @NonNull EditWallpaper wallpaper, @NonNull Function<Context, View> looks) {
-        this(context, host, wallpaper, looks, null, null, null);
+        this(context, host, wallpaper, looks, null, null, null, null);
+    }
+
+    /** With the Theme and Colours rows the card ends with, after Depth effects. */
+    public WallpaperCard(@NonNull Context context, @NonNull Host host,
+                         @NonNull EditWallpaper wallpaper, @NonNull Function<Context, View> looks,
+                         @Nullable Function<Context, View> theme) {
+        this(context, host, wallpaper, looks, theme, null, null, null);
     }
 
     /** With the framer's worker, main thread and pictures a test stands in (null: the app's). */
     WallpaperCard(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
                   @NonNull Function<Context, View> looks, @Nullable java.util.concurrent.Executor worker,
                   @Nullable java.util.concurrent.Executor main, @Nullable WallpaperFramer.Pictures pictures) {
+        this(context, host, wallpaper, looks, null, worker, main, pictures);
+    }
+
+    WallpaperCard(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
+                  @NonNull Function<Context, View> looks, @Nullable Function<Context, View> theme,
+                  @Nullable java.util.concurrent.Executor worker,
+                  @Nullable java.util.concurrent.Executor main, @Nullable WallpaperFramer.Pictures pictures) {
         mHost = host;
+        mTheme = theme;
         mWallpaper = wallpaper;
         mLooks = looks;
         mFramer = new WallpaperFramer(context, new WallpaperFramer.Host() {
@@ -183,14 +200,15 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             dp(context, PICKER_HEIGHT_DP)));
 
+        // Dim and Drift, then Depth effects, then Theme and Colours, then the phone-wallpaper switch.
+        root.addView(mLooks.apply(context));
         LinearLayout depth = new LinearLayout(context);
         depth.setOrientation(LinearLayout.VERTICAL);
         mDepthHolder = depth;
         root.addView(depth, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mountDepthRow();
-
-        root.addView(mLooks.apply(context));
+        if (mTheme != null) root.addView(mTheme.apply(context));
         LinearLayout trail = new LinearLayout(context);
         trail.setOrientation(LinearLayout.VERTICAL);
         mTrailHolder = trail;

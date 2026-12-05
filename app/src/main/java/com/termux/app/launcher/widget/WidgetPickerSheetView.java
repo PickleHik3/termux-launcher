@@ -125,7 +125,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         sheet.addView(new BottomSheetDragHandleView(context), new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout header = new LinearLayout(context); header.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = dp(16); header.setPadding(pad, 0, dp(8), 0);
+        int pad = dp(SIDE_DP); header.setPadding(pad, 0, dp(8), 0);
         title = new TextView(context); title.setText(R.string.widget_picker_title);
         M3.textAppearance(title, com.google.android.material.R.attr.textAppearanceTitleLarge);
         title.setTextColor(M3.onSurface(context));
@@ -320,6 +320,11 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     }
 
     @NonNull public WidgetPickerAdapter adapter() { return adapter; }
+    /** The sheet's side inset, dp: the title, the search field, the chips and a table's caps start here. */
+    public static final int SIDE_DP = 16;
+    /** The filled search field's start padding, dp: where its text begins inside the field. */
+    public static final int FIELD_TEXT_INSET_DP = 16;
+
     @NonNull public RecyclerView list() { return list; }
     @NonNull public EditText searchField() { return search; }
 

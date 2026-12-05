@@ -347,6 +347,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     /** The card's picture grid: tile size and how many stand in a row. */
     private static final int GRID_TILE_W_DP = 56;
     private static final int GRID_TILE_H_DP = 72;
+    /** The gap between two tiles of the card's grid, dp. */
+    private static final int GRID_GAP_DP = 8;
     static final int GRID_COLUMNS = 5;
 
     /** Pager positions: Lock first. */
@@ -1274,6 +1276,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mRecentTiles = 0;
         for (File photo : recents) {
             if (mRecentTiles >= RecentWallpapers.MAX) break;
+            // The card's grid is one row: the plus tile takes the last of its columns.
+            if (mApplyAtOnce && mRecentTiles >= GRID_COLUMNS - 1) break;
             mRecentTiles++;
             Tile tile = addTile(WallpaperSlots.Choice.photo(photo),
                 mContext.getString(R.string.wallpaper_picker_recent_photo, mRecentTiles), false);
@@ -1307,9 +1311,42 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         plus.setClickable(true);
         plus.setFocusable(true);
         plus.setOnClickListener(v -> pickPhoto());
-        FrameLayout cell = new FrameLayout(mContext);
-        cell.addView(plus, new FrameLayout.LayoutParams(mThumbW, mThumbH, Gravity.CENTER_HORIZONTAL));
-        gridRow().addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        FrameLayout cell = new GridCell(mContext);
+        cell.addView(plus, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        addToGrid(cell);
+    }
+
+    /** Puts {@code cell} in the grid's open row, an equal share of it, with one gap before it (none at the row's start). */
+    private void addToGrid(@NonNull View cell) {
+        LinearLayout row = gridRow();
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (row.getChildCount() > 0) params.setMarginStart(dp(GRID_GAP_DP));
+        row.addView(cell, params);
+    }
+
+    /**
+     * A grid cell: as wide as its share of the row and as tall as a tile is for that width
+     * ({@link #GRID_TILE_W_DP} by {@link #GRID_TILE_H_DP}), so the row fills the card's width with
+     * equal gaps. Only measures; it asks for no layout of its own.
+     */
+    private static final class GridCell extends FrameLayout {
+        GridCell(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                return;
+            }
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int height = Math.round(width * (GRID_TILE_H_DP / (float) GRID_TILE_W_DP));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        }
     }
 
     /** The grid's row the next tile goes in: a new one once the last holds {@link #GRID_COLUMNS}. */
@@ -1334,7 +1371,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private void fillGridRow() {
         LinearLayout last = (LinearLayout) mStrip.getChildAt(mStrip.getChildCount() - 1);
         while (last.getChildCount() < GRID_COLUMNS) {
-            last.addView(new View(mContext), new LinearLayout.LayoutParams(0, mThumbH, 1f));
+            addToGrid(new View(mContext));
         }
     }
 
@@ -1410,7 +1447,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
 
     @NonNull
     private Tile addTile(@NonNull WallpaperSlots.Choice choice, @NonNull String label, boolean link) {
-        FrameLayout cell = new FrameLayout(mContext);
+        FrameLayout cell = mApplyAtOnce ? new GridCell(mContext) : new FrameLayout(mContext);
         ShapeableImageView image = new ShapeableImageView(mContext);
         image.setShapeAppearanceModel(EditorM3.shape(mContext,
             com.google.android.material.R.attr.shapeAppearanceCornerMedium));
@@ -1422,7 +1459,9 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         image.setStrokeColor(ColorStateList.valueOf(MaterialColors.getColor(mContext,
             androidx.appcompat.R.attr.colorPrimary, 0)));
         image.setStrokeWidth(0f);
-        cell.addView(image, new FrameLayout.LayoutParams(mThumbW, mThumbH, Gravity.CENTER_HORIZONTAL));
+        cell.addView(image, mApplyAtOnce
+            ? new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            : new FrameLayout.LayoutParams(mThumbW, mThumbH, Gravity.CENTER_HORIZONTAL));
         if (link) {
             ImageView badge = new ImageView(mContext);
             badge.setImageResource(R.drawable.ic_symbol_link);
@@ -1444,8 +1483,11 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         cell.setFocusable(true);
         cell.setOnClickListener(v -> choose(choice));
         // Equal shares of the row, the tile centred in each.
-        (mApplyAtOnce ? gridRow() : mStrip).addView(cell,
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (mApplyAtOnce) {
+            addToGrid(cell);
+        } else {
+            mStrip.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
         Tile tile = new Tile(choice, cell, image);
         mTiles.add(tile);
         return tile;
