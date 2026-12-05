@@ -3774,7 +3774,11 @@ public final class EditModeController {
             view -> showWindowsTab(false));
         mTextTabChip = addChip(context, tabs, context.getString(R.string.edit_mode_tab_text),
             view -> showWindowsTab(true));
-        card.addView(tabs);
+        // The same 12 dp under the title as the Global card's filmstrip and every row label.
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tabsParams.topMargin = dp(12);
+        card.addView(tabs, tabsParams);
 
         LinearLayout window = new LinearLayout(context);
         window.setOrientation(LinearLayout.VERTICAL);
