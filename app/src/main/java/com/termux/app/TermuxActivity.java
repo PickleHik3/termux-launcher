@@ -17260,6 +17260,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void setForm(@NonNull String form) {
                         mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM, form);
                     }
+                    @Nullable @Override public View lookRows() {
+                        return mEditMode.dockLookRows();
+                    }
                 });
         mEditMode.registerProvider(things);
         mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
@@ -17513,6 +17516,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public View barView() {
             return mControlBar == null ? null : mControlBar.view();
+        }
+
+        @Nullable @Override public View statusStrip() {
+            return mControlBar == null ? null : mControlBar.topBarView();
         }
 
         @Override public boolean raiseBar() {

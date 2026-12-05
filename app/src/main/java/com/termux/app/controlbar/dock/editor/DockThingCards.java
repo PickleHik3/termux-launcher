@@ -112,7 +112,11 @@ final class DockThingCards {
         }
     }
 
-    /** The Dock card's section: the layout in front, its link and keyboard glyphs, the grid, reset and copy. */
+    /**
+     * The Dock card's section, one card with one title line: the Dock, the layout in front (small and
+     * muted), the keyboard and link glyphs; then the look rows edit mode keeps (Opacity, Blur), Cells
+     * across and Row height as sliders, the Form segments, and Reset and Copy as quiet words.
+     */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
                      @NonNull DockThings.EditMode editMode) {
         Context context = holder.getContext();
@@ -121,38 +125,76 @@ final class DockThingCards {
         holder.addView(stack, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         DockLayoutKind kind = controller.kind();
-        LinearLayout column = DockEditorLook.card(context, stack, DockThings.layoutWords(context, kind));
-        DockLayout layout = controller.layout();
-        DockEditorCards.stepper(context, column, R.string.dock_editor_cells_across, String.valueOf(layout.cells()),
-            () -> controller.stepCells(-1), () -> controller.stepCells(1));
-        DockEditorCards.stepper(context, column, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
-            () -> controller.stepRows(-1), () -> controller.stepRows(1));
-        DockEditorCards.stepper(context, column, R.string.dock_editor_row_height,
-            context.getString(R.string.dock_editor_dp, layout.rowHeightDp()),
-            () -> controller.stepRowHeight(-1), () -> controller.stepRowHeight(1));
-        form(context, column, editMode);
-        LinearLayout actions = new LinearLayout(context);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
-        column.addView(actions);
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_reset), false,
-            v -> controller.askReset());
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
-            v -> controller.copyAsConf());
         // The keyboard glyph previews the rows that show while typing; the link glyph is Terminal's
         // and Linux apps' (Home has nothing to follow).
         boolean typing = controller.typing();
         View keyboard = glyph(context, typing ? R.drawable.ic_rl_keyboard : R.drawable.ic_rl_keyboard_hide,
             typing ? R.string.dock_editor_show_down : R.string.dock_editor_show_typing, controller::toggleTyping);
+        View[] glyphs;
         if (kind == DockLayoutKind.HOME) {
-            head(stack, keyboard);
+            glyphs = new View[] {keyboard};
         } else {
             boolean linked = controller.linked();
-            head(stack, glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
+            glyphs = new View[] {glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
                 linked ? R.string.dock_editor_linked_label : R.string.dock_editor_unlinked_label,
-                controller::tapLink), keyboard);
+                controller::tapLink), keyboard};
         }
+        titleLine(context, stack, context.getString(R.string.edit_mode_card_control_bar),
+            DockThings.layoutWords(context, kind), glyphs);
+        View look = editMode.lookRows();
+        if (look != null) {
+            if (look.getParent() instanceof ViewGroup) ((ViewGroup) look.getParent()).removeView(look);
+            stack.addView(look, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        DockLayout layout = controller.layout();
+        DockEditorCards.slider(context, stack, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
+            DockLayout.MAX_CELLS, 1, layout.cells(), String::valueOf, controller::setCells,
+            () -> controller.layout().cells());
+        DockEditorCards.slider(context, stack, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
+            DockLayout.MAX_ROW_HEIGHT_DP, DockEditorController.ROW_HEIGHT_STEP_DP, layout.rowHeightDp(),
+            dp -> context.getString(R.string.dock_editor_dp, dp), controller::setRowHeight,
+            () -> controller.layout().rowHeightDp());
+        form(context, stack, editMode);
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        stack.addView(actions);
+        quiet(context, actions, R.string.dock_editor_reset, controller::askReset);
+        quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf);
         if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(stack, controller);
+    }
+
+    /** A title line: the title, a small muted word after it, and {@code glyphs} at the end. */
+    private static void titleLine(@NonNull Context context, @NonNull LinearLayout column,
+                                  @NonNull CharSequence title, @NonNull CharSequence aside, @NonNull View... glyphs) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = DockEditorLook.text(context, title, 18);
+        line.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView small = DockEditorLook.text(context, aside, 13);
+        small.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        smallParams.leftMargin = DockEditorLook.dp(context, 8);
+        line.addView(small, smallParams);
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));
+        column.addView(line);
+    }
+
+    /** A quiet word-action: plain muted text at the touch height, no pill. */
+    private static void quiet(@NonNull Context context, @NonNull LinearLayout row, int label,
+                              @NonNull Runnable act) {
+        TextView word = DockEditorLook.text(context, context.getString(label), 14);
+        word.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        word.setGravity(Gravity.CENTER_VERTICAL);
+        word.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
+        word.setPadding(0, 0, DockEditorLook.dp(context, 20), 0);
+        word.setOnClickListener(v -> act.run());
+        row.addView(word);
     }
 
     /**
@@ -163,7 +205,13 @@ final class DockThingCards {
                              @NonNull DockThings.EditMode editMode) {
         String form = editMode.form();
         if (form == null) return;
-        LinearLayout controls = DockEditorLook.row(context, column, context.getString(R.string.dock_things_form), true);
+        TextView name = DockEditorLook.text(context, context.getString(R.string.dock_things_form), 15);
+        name.setPadding(0, DockEditorLook.dp(context, 8), 0, DockEditorLook.dp(context, 4));
+        column.addView(name);
+        LinearLayout controls = new LinearLayout(context);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setTag(Boolean.TRUE);
+        column.addView(controls);
         boolean floating = EditSession.Keyed.DOCK_FLOATING.equals(form);
         DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_docked), !floating,
             v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));

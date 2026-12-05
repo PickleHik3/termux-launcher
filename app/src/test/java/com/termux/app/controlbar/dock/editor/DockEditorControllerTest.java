@@ -15,6 +15,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -358,6 +359,76 @@ public class DockEditorControllerTest {
         assertEquals(1, stored.of(DockLayoutKind.TERMINAL).rows().size());
         controller.stepRows(-1);
         assertEquals(Collections.singletonList(Say.NO_EMPTY_ROW), screen.said);
+    }
+
+    @Test
+    public void addRowGoesBelowTheLastRowShowingAndSelectsIt() {
+        controller.open();
+        controller.addRow();
+        List<DockRow> rows = stored.of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(2, rows.size());
+        assertEquals(DockRow.Show.KEYBOARD_DOWN, rows.get(1).show());
+        assertEquals(1, controller.selection().row);
+        assertEquals(1, controller.changes());
+    }
+
+    @Test
+    public void addRowGoesBelowTheSelectedRowAndTheSelectionStaysOnTheNewOne() {
+        controller.open();
+        controller.addRow();
+        controller.select(Selection.row(0));
+        controller.addRow();
+        assertEquals(3, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        // The new row is the one at index 1, between the old rows 0 and 1.
+        assertEquals(1, controller.selection().row);
+        assertEquals(DockRow.Show.ALWAYS, stored.of(DockLayoutKind.TERMINAL).rows().get(0).show());
+    }
+
+    @Test
+    public void addRowWhileTypingAddsATypingRow() {
+        typing = true;
+        controller.open();
+        controller.addRow();
+        List<DockRow> rows = stored.of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(DockRow.Show.TYPING, rows.get(rows.size() - 1).show());
+    }
+
+    @Test
+    public void addRowPastTheLimitIsRefusedInTheModelsWordsAndChangesNothing() {
+        controller.open();
+        for (int i = 0; i < DockLimits.MAX_ROWS_KEYBOARD_DOWN - 1; i++) controller.addRow();
+        assertEquals(DockLimits.MAX_ROWS_KEYBOARD_DOWN, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        DockLayouts full = stored;
+        int changes = controller.changes();
+        int notices = screen.notices.size();
+        controller.addRow();
+        assertEquals(full, stored);
+        assertEquals(changes, controller.changes());
+        assertEquals(notices + 1, screen.notices.size());
+    }
+
+    @Test
+    public void addPageToRowNeedsASelectedRowThatTurns() {
+        controller.open();
+        controller.addPageToRow();
+        assertEquals(Collections.singletonList(Say.NO_ROW_FOR_PAGE), screen.said);
+        controller.addRow();
+        controller.addPageToRow();
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(1).pageCount());
+        assertEquals(1, controller.page());
+    }
+
+    @Test
+    public void cellsAndRowHeightSetInOneStepEachAndASameValueIsNoStep() {
+        controller.open();
+        int cells = controller.layout().cells();
+        controller.setCells(cells);
+        assertEquals(0, controller.changes());
+        controller.setCells(cells + 1);
+        assertEquals(cells + 1, stored.of(DockLayoutKind.TERMINAL).cells());
+        controller.setRowHeight(DockLayout.MAX_ROW_HEIGHT_DP);
+        assertEquals(DockLayout.MAX_ROW_HEIGHT_DP, stored.of(DockLayoutKind.TERMINAL).rowHeightDp());
+        assertEquals(2, controller.changes());
     }
 
     @Test

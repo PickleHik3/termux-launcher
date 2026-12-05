@@ -181,6 +181,12 @@ public final class DockEditorCards {
             v -> controller.setEveryPage(false));
         DockEditorLook.chip(context, every, context.getString(R.string.dock_editor_on), row.everyPage(),
             v -> controller.setEveryPage(true));
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
+        column.addView(actions);
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_add_page), false,
+            v -> controller.addPageToRow());
     }
 
     // ------------------------------------------------------------------------------ Grid
@@ -204,6 +210,71 @@ public final class DockEditorCards {
             v -> controller.askReset());
         DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
             v -> controller.copyAsConf());
+    }
+
+    /** The slider rows' label width, dp: edit mode's inline label (EditModeController.INLINE_LABEL_DP). */
+    static final int SLIDER_LABEL_DP = 92;
+
+    /**
+     * A slider row on one line as edit mode's inline rows have it: the label, the slider, the value at
+     * the end, and room for a reset glyph's column so the sliders line up. A drag only shows the value;
+     * {@code apply} runs once, as the finger lifts (a key press on the slider applies at once).
+     */
+    static void slider(@NonNull Context context, @NonNull LinearLayout column, int label, int min, int max,
+                       int step, int value, @NonNull java.util.function.IntFunction<String> words,
+                       @NonNull java.util.function.IntConsumer apply, @NonNull java.util.function.IntSupplier now) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView name = DockEditorLook.text(context, context.getString(label), 15);
+        name.setMinWidth(DockEditorLook.dp(context, SLIDER_LABEL_DP));
+        name.setMaxWidth(DockEditorLook.dp(context, SLIDER_LABEL_DP + 24));
+        row.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.SeekBar bar = new android.widget.SeekBar(context);
+        bar.setMax((max - min) / step);
+        bar.setProgress((value - min) / step);
+        android.content.res.ColorStateList accent = android.content.res.ColorStateList.valueOf(
+            DockEditorLook.accent(context));
+        bar.setProgressTintList(accent);
+        bar.setThumbTintList(accent);
+        bar.setContentDescription(context.getString(label));
+        row.addView(bar, new LinearLayout.LayoutParams(0, DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8), 1f));
+        TextView shown = DockEditorLook.text(context, words.apply(value), 14);
+        shown.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        shown.setGravity(android.view.Gravity.END);
+        shown.setMinWidth(DockEditorLook.dp(context, 44));
+        row.addView(shown);
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        row.addView(new View(context), new LinearLayout.LayoutParams(touch, touch));
+        boolean[] dragging = {false};
+        // A refused step leaves the layout as it was: the slider goes back to what stands.
+        java.util.function.IntConsumer commitStep = next -> {
+            apply.accept(next);
+            int stands = now.getAsInt();
+            if (stands != next) {
+                bar.setProgress((stands - min) / step);
+                shown.setText(words.apply(stands));
+            }
+        };
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int next = min + progress * step;
+                shown.setText(words.apply(next));
+                if (!dragging[0]) commitStep.accept(next);
+            }
+
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+                dragging[0] = true;
+            }
+
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                dragging[0] = false;
+                commitStep.accept(min + seekBar.getProgress() * step);
+            }
+        });
+        column.addView(row);
     }
 
     static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,

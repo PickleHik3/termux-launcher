@@ -634,6 +634,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView;
     }
 
+    /** The top status bar, or null before {@link #attachTopBar}; edit mode asks whether it shows. */
+    @Nullable
+    public View topBarView() {
+        return mTopBar;
+    }
+
     /** The full-screen handle (#426), added to the pages host beside the bar. */
     @NonNull
     public View handleView() {
