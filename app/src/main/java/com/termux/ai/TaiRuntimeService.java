@@ -1063,16 +1063,18 @@ public final class TaiRuntimeService extends Service {
     }
 
     /**
-     * Schedules {@link #checkIdleExit} for when the baseline will have been alone for
-     * {@link TaiPressureWatch#IDLE_EXIT_MS}. Nothing is armed for a process that never loaded a chat
-     * model (an empty registry: there is no baseline to give back) and nothing while models are
-     * resident (the watch is running and calls back here when they go).
+     * Schedules {@link #checkIdleExit} for when the process will have been alone for
+     * {@link TaiPressureWatch#idleExitAfterMs}: ten minutes with the baseline, the momentary
+     * deadline with an empty registry (a job that loaded no chat model, which would otherwise keep
+     * its process and the client's binding for good). Nothing is armed while models are resident
+     * (the watch is running and calls back here when they go).
      */
     private synchronized void armIdleExitCheck() {
         if (idleExitCheck != null && !idleExitCheck.isDone()) return;
         MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
-        if (router == null || router.residency().snapshot().isEmpty() || router.residency().hasModels()) return;
-        long delay = Math.max(1_000L, idleSinceMs() + TaiPressureWatch.IDLE_EXIT_MS - System.currentTimeMillis());
+        if (router == null || router.residency().hasModels()) return;
+        long after = TaiPressureWatch.idleExitAfterMs(router.residency().snapshot());
+        long delay = Math.max(1_000L, idleSinceMs() + after - System.currentTimeMillis());
         idleExitCheck = watchScheduler.schedule(this::checkIdleExit, delay, TimeUnit.MILLISECONDS);
     }
 
@@ -1119,11 +1121,10 @@ public final class TaiRuntimeService extends Service {
             return;
         }
         Log.i(LOG_TAG, String.format(Locale.US,
-            "idle exit: nothing but the runtime baseline (%d MB) resident for %d min; asking the client to unbind",
-            TaiResidency.RUNTIME_BASELINE_BYTES / MIB, TaiPressureWatch.IDLE_EXIT_MS / 60_000L));
+            "idle exit: no model resident (baseline %d MB) past the idle limit; asking the client to unbind",
+            TaiResidency.RUNTIME_BASELINE_BYTES / MIB));
         idleExitAnnounced = true;
-        TaiEventLog.log(this, TaiEventLog.IDLE_EXIT, "nothing but the runtime baseline resident for "
-            + TaiPressureWatch.IDLE_EXIT_MS / 60_000L + " min");
+        TaiEventLog.log(this, TaiEventLog.IDLE_EXIT, "no model resident past the idle limit");
         try {
             client.send(Message.obtain(null, MSG_IDLE_EXIT));
         } catch (RemoteException e) {

@@ -238,12 +238,25 @@ public class TaiPressureWatchTest {
     }
 
     @Test
-    public void anyResidentModelOrAnEmptyRegistryHoldsTheProcess() {
+    public void anyResidentModelHoldsTheProcess() {
         long tenMinutesAgo = NOW - TaiPressureWatch.IDLE_EXIT_MS;
         assertFalse(TaiPressureWatch.idleExitDue(Arrays.asList(runtime(), embedding("embeddinggemma", tenMinutesAgo)), 0, tenMinutesAgo, NOW));
         assertFalse(TaiPressureWatch.idleExitDue(Arrays.asList(runtime(), chat("e4b", tenMinutesAgo, false)), 0, tenMinutesAgo, NOW));
-        // Never loaded a chat model: there is no baseline to give back, so nothing to exit for.
-        assertFalse(TaiPressureWatch.idleExitDue(Collections.<TaiResidency.Entry>emptyList(), 0, tenMinutesAgo, NOW));
+    }
+
+    @Test
+    public void aProcessThatKeptNoModelLeavesAtTheMomentaryDeadline() {
+        List<TaiResidency.Entry> empty = Collections.<TaiResidency.Entry>emptyList();
+        long deadlineAgo = NOW - TaiLoadBudget.MOMENTARY_DEADLINE_MS;
+
+        assertTrue("a depth or subject job left nothing resident", TaiPressureWatch.idleExitDue(empty, 0, deadlineAgo, NOW));
+        assertFalse("not before the deadline", TaiPressureWatch.idleExitDue(empty, 0, deadlineAgo + 1_000L, NOW));
+        assertFalse("not while serving", TaiPressureWatch.idleExitDue(empty, 1, deadlineAgo, NOW));
+        assertEquals(TaiLoadBudget.MOMENTARY_DEADLINE_MS, TaiPressureWatch.idleExitAfterMs(empty));
+        List<TaiResidency.Entry> chatResident = Arrays.asList(runtime(), chat("e4b", deadlineAgo, false));
+        assertFalse("a chat model keeps the process", TaiPressureWatch.idleExitDue(chatResident, 0, deadlineAgo, NOW));
+        assertFalse("the baseline keeps its ten minutes",
+            TaiPressureWatch.idleExitDue(Collections.singletonList(runtime()), 0, deadlineAgo, NOW));
     }
 
     // --- fixtures ------------------------------------------------------------------------------
