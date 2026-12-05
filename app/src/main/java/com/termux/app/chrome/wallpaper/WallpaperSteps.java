@@ -136,6 +136,12 @@ public final class WallpaperSteps {
         mMotions.remove(token);
     }
 
+    /** Whether the step {@code token} still stands (not undone, not dropped); a token of 0 never does. */
+    @NonNull
+    public java.util.function.BooleanSupplier standing(final long token) {
+        return () -> token != 0L && mSteps.has(token);
+    }
+
     /** Records one step; its token, or 0 when no journal is attached (nothing is kept). */
     public long record(@NonNull Kind kind, @NonNull Back back) {
         EditJournal journal = mJournal;

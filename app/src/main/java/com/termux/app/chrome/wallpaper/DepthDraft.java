@@ -133,7 +133,8 @@ public final class DepthDraft {
 
     /** Where a change goes as a step: the one Undo journal's wallpaper domain. */
     public interface Steps {
-        void record(@NonNull WallpaperSteps.Back back);
+        /** Records the step; the answer says whether it still stands in the journal (false once undone or dropped). */
+        @NonNull java.util.function.BooleanSupplier record(@NonNull WallpaperSteps.Back back);
     }
 
     /** Hears every change, a step's undo included, to preview it. */
@@ -147,7 +148,17 @@ public final class DepthDraft {
     /** What a drag in progress started from; null while none is. */
     @Nullable private Values mDragFrom;
     /** The looks the steps still standing go back to, oldest first: a step's way back, as data. */
-    @NonNull private final List<Values> mBacks = new ArrayList<>();
+    @NonNull private final List<Back> mBacks = new ArrayList<>();
+
+    /** One step's way back as data, and whether the journal still holds the step. */
+    private static final class Back {
+        @NonNull final Values values;
+        @NonNull java.util.function.BooleanSupplier standing = () -> false;
+
+        Back(@NonNull Values values) {
+            this.values = values;
+        }
+    }
 
     public DepthDraft(@NonNull Listener listener) {
         mListener = listener;
@@ -177,8 +188,12 @@ public final class DepthDraft {
      */
     @Nullable
     public Carried carry() {
-        if (mSaved == null || mNow == null || mBacks.isEmpty()) return null;
-        return new Carried(mSaved, mNow, mBacks);
+        if (mSaved == null || mNow == null) return null;
+        // Only the steps the journal still holds: one undone, or one it dropped, is not carried.
+        List<Values> live = new ArrayList<>();
+        for (Back back : mBacks) if (back.standing.getAsBoolean()) live.add(back.values);
+        if (live.isEmpty()) return null;
+        return new Carried(mSaved, mNow, live);
     }
 
     /**
@@ -282,15 +297,16 @@ public final class DepthDraft {
     }
 
     private void recordBack(@NonNull Values back, @NonNull Steps steps) {
-        mBacks.add(back);
-        while (mBacks.size() > com.termux.app.journal.EditJournal.MAX_ENTRIES) mBacks.remove(0);
-        steps.record(() -> {
+        final Back entry = new Back(back);
+        entry.standing = steps.record(() -> {
             if (mNow == null) return false;
             set(back);
-            // Steps go newest first, so this step's entry is the last.
-            if (!mBacks.isEmpty()) mBacks.remove(mBacks.size() - 1);
             return true;
         });
+        // Steps undone or dropped since go from the list; it never outgrows the journal's bound.
+        for (int i = mBacks.size() - 1; i >= 0; i--) if (!mBacks.get(i).standing.getAsBoolean()) mBacks.remove(i);
+        mBacks.add(entry);
+        while (mBacks.size() > com.termux.app.journal.EditJournal.MAX_ENTRIES) mBacks.remove(0);
     }
 
     private void set(@NonNull Values next) {
