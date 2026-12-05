@@ -22,6 +22,12 @@ import java.util.concurrent.atomic.AtomicLong;
  * names it in one synchronous write with the choice, and only then deletes the old one: a process
  * death at any point leaves the old video or the new one named, never neither. Every file call is
  * for the worker; one on the main thread throws.
+ * <p>
+ * One deletion rule: inside a running process nothing deletes a folder under {@code video/}
+ * except {@link #dropOld} after a commit that returned true, and the start-up sweep (memory then
+ * equals the disk). A failed {@code commit()} still changes memory on Android, so memory may name
+ * a folder the disk does not; a folder stranded by a failed commit therefore stays until the next
+ * start's sweep. Everything else a visit drops lives inside its own staging folder.
  */
 public final class VideoStaging {
 
@@ -106,7 +112,12 @@ public final class VideoStaging {
         return dir.mkdirs() ? dir : null;
     }
 
-    /** Deletes {@code dir} and what it holds: a staged import nobody kept, or a whole visit. */
+    /** Whether {@code file} lies inside {@code dir} (a path test, no file call). */
+    public static boolean inside(@NonNull File dir, @NonNull File file) {
+        return file.getPath().startsWith(dir.getPath() + File.separator);
+    }
+
+    /** Deletes {@code dir} and what it holds: a staged import nobody kept, or a whole visit (never a folder under {@code video/}). */
     @WorkerThread
     public static void drop(@NonNull File dir) {
         offMain();
@@ -124,9 +135,9 @@ public final class VideoStaging {
      */
     @WorkerThread
     @Nullable
-    public static String promote(@NonNull Context context, @NonNull File staged, @NonNull Choice choice,
-                                 @Nullable Consumer<File> moved) {
-        return promote(VideoImport.root(context), staged, VideoImport.storedId(context), choice, moved);
+    public static String promote(@NonNull Context context, @NonNull File staged, @Nullable String oldId,
+                                 @NonNull Choice choice, @Nullable Consumer<File> moved) {
+        return promote(VideoImport.root(context), staged, oldId, choice, moved);
     }
 
     @WorkerThread
@@ -203,19 +214,6 @@ public final class VideoStaging {
             sweep(stagingRoot, videoRoot, raw);
         }
         return true;
-    }
-
-    /**
-     * A promoted folder nobody needs (Done failed and the card is gone): deletes {@code dir} unless
-     * it is {@code namedId}, the choice the promote started from, read before its commit. Memory
-     * is not asked: a failed commit has already put the stranded folder's name there.
-     */
-    @WorkerThread
-    public static void dropUnnamed(@NonNull File dir, @Nullable String namedId) {
-        offMain();
-        synchronized (DISK) {
-            if (!dir.getName().equals(namedId)) deleteTree(dir);
-        }
     }
 
     @WorkerThread

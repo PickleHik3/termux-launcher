@@ -394,10 +394,13 @@ public final class WallpaperLiveHost {
             mOpened = readStored();
             SharedPreferences openPrefs = prefs();
             mOpenedRate = openPrefs == null ? 30 : ShaderStore.readVideoRate(openPrefs);
+            mainHandler();
             final Context app = context.getApplicationContext();
             // Ahead of this visit's imports on the same worker: tries a dead process left go.
             IO.execute(() -> {
                 VideoImport.warm(app);
+                mStartedFrom = VideoImport.storedId(app);
+                mStartedKnown = true;
                 VideoStaging.sweepOnce(app);
             });
             showKind(LiveSceneLogic.startKind(readStored(), true));
@@ -577,9 +580,9 @@ public final class WallpaperLiveHost {
         IO.execute(() -> {
             // The rate the import's frame rate allows goes in with the choice, not before it.
             final int rate = VideoImport.rateAfterImport(staged, ShaderStore.readVideoRate(prefs));
-            // The choice this Done starts from, read before the commit (memory names the new folder after it).
-            final String startedFrom = VideoImport.storedId(app);
-            final String id = VideoStaging.promote(app, staged,
+            // The choice from when the card opened: after a failed Done memory names a folder the disk does not.
+            final String startedFrom = mStartedKnown ? mStartedFrom : VideoImport.storedId(app);
+            final String id = VideoStaging.promote(app, staged, startedFrom,
                 new VideoStaging.Write(prefs, motion.format(), KEY_VIDEO_HINT, hint, rate),
                 dir -> {
                     movedTo.set(dir);
@@ -592,10 +595,9 @@ public final class WallpaperLiveHost {
                 if (!mReleased) setBusy(false);
                 if (id == null) {
                     Logger.logError(LOG_TAG, "Done: the tried video could not become the stored one");
-                    // A folder moved in whose choice did not land is kept while the card shows it;
-                    // a released card has no use for it, and a choice that names it keeps it.
+                    // A folder moved in whose choice did not land stays on disk, released or not: only
+                    // the next start's sweep deletes under video/ (a failed commit still changes memory).
                     final File stranded = movedTo.get();
-                    if (mReleased && stranded != null) IO.execute(() -> VideoStaging.dropUnnamed(stranded, startedFrom));
                     // A retry of Done moves the folder that is there now, not the staged path it left.
                     if (!mReleased && stranded != null && newestTried() == newest) {
                         mTried.set(mTried.size() - 1, new Tried(motion, stranded, newest.hint));
@@ -625,7 +627,10 @@ public final class WallpaperLiveHost {
         return mMain;
     }
 
-    @Nullable private volatile Handler mMain;
+    @Nullable private Handler mMain;
+    /** The folder the stored choice named when the card opened, before any Done of this visit (worker-set). */
+    @Nullable private volatile String mStartedFrom;
+    private volatile boolean mStartedKnown;
 
     /** Deletes the preview-only copies except the one {@code keep} names. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
@@ -1346,7 +1351,10 @@ public final class WallpaperLiveHost {
         if (tried.staged != null) {
             mPrepCancel.set(true);
             final File staged = tried.staged;
-            IO.execute(() -> VideoStaging.drop(staged));
+            // A try rebound to a folder under video/ (a failed Done's retry) is forgotten, not deleted.
+            if (VideoStaging.inside(VideoStaging.visitDir(mContext.getApplicationContext(), mVisit), staged)) {
+                IO.execute(() -> VideoStaging.drop(staged));
+            }
         }
         Tried newest = newestTried();
         if (newest == null) ScenePreview.clear(this);

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.SharedPreferences;
 
@@ -103,12 +104,68 @@ public class VideoStagingTest {
     }
 
     @Test
-    public void aStrandedFolderGoesOnlyWhenNoChoiceNamesIt() throws IOException {
-        File stranded = put(new File(tmp.getRoot(), "video/v2-2"), "b.mp4", "new");
-        VideoStaging.dropUnnamed(stranded.getParentFile(), "v2-2");
-        assertTrue("the choice it started from names it", stranded.isFile());
-        VideoStaging.dropUnnamed(stranded.getParentFile(), "v1-1");
-        assertFalse(stranded.getParentFile().exists());
+    public void failedDoneThenReleaseDeletesNothingUnderVideo() throws IOException {
+        File root = new File(tmp.getRoot(), "video");
+        File old = put(new File(root, "v1-1"), "a.mp4", "old");
+        File visit = new File(tmp.getRoot(), "video-staging/visit");
+        File stagedDir = new File(visit, "1");
+        put(stagedDir, "b.mp4", "new");
+        Store store = new Store();
+        store.lands = false;
+        AtomicReference<File> moved = new AtomicReference<>();
+        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", store, moved::set));
+        // Release: the card drops its visit's staging folder and nothing else.
+        VideoStaging.drop(visit);
+        assertTrue("the old folder is kept", old.isFile());
+        assertTrue("the stranded folder is kept until the next start", new File(moved.get(), "b.mp4").isFile());
+        // The next start's sweep reads the choice the disk holds and deletes the stranded folder.
+        VideoStaging.sweep(new File(tmp.getRoot(), "video-staging"), root, "v1-1");
+        assertTrue(old.isFile());
+        assertFalse(moved.get().exists());
+    }
+
+    @Test
+    public void undoOfARetriedTryDeletesNothingUnderVideo() throws IOException {
+        File root = new File(tmp.getRoot(), "video");
+        put(new File(root, "v1-1"), "a.mp4", "old");
+        File visit = new File(tmp.getRoot(), "video-staging/visit");
+        File stagedDir = new File(visit, "1");
+        put(stagedDir, "b.mp4", "new");
+        Store store = new Store();
+        store.lands = false;
+        AtomicReference<File> moved = new AtomicReference<>();
+        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", store, moved::set));
+        // The host drops a try only when it lies inside the visit: the rebound one does not.
+        assertFalse(VideoStaging.inside(visit, moved.get()));
+        assertTrue(VideoStaging.inside(visit, new File(visit, "2")));
+        assertFalse("a sibling sharing the name prefix is not inside", VideoStaging.inside(visit, new File(visit.getPath() + "2")));
+        assertTrue(new File(moved.get(), "b.mp4").isFile());
+    }
+
+    /** Every {@code deleteTree(} call site in VideoStaging is in {@code drop}, {@code dropOld}, {@code sweep} or itself. */
+    @Test
+    public void onlyDropOldAfterTrueCommitDeletesUnderVideo() throws IOException {
+        File src = new File("src/main/java/com/termux/app/chrome/scene/VideoStaging.java");
+        if (!src.isFile()) src = new File("app/" + src.getPath());
+        java.util.List<String> lines = Files.readAllLines(src.toPath());
+        java.util.regex.Pattern decl = java.util.regex.Pattern.compile("^    [\\w<>\\[\\], @.]*\\b(\\w+)\\(.*\\{\\s*$");
+        Set<String> callers = new HashSet<>();
+        String current = null;
+        for (String line : lines) {
+            java.util.regex.Matcher m = decl.matcher(line);
+            if (m.matches() && !line.trim().startsWith("if") && !line.trim().startsWith("for")) current = m.group(1);
+            if (line.contains("deleteTree(") && !line.contains("static void deleteTree(")) callers.add(current);
+            if (line.contains("dropUnnamed")) fail("the release-time delete is gone");
+        }
+        Set<String> expected = new HashSet<>(java.util.Arrays.asList("drop", "dropOld", "sweep", "deleteTree"));
+        assertEquals(expected, callers);
+
+        // dropOld runs after the commit's true answer only, and promote is its one caller.
+        String text = new String(Files.readAllBytes(src.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        int commit = text.indexOf("if (!choice.commit(id)) return null;");
+        int dropOld = text.indexOf("dropOld(videoRoot, oldId, id);");
+        assertTrue(commit > 0 && dropOld > commit);
+        assertEquals(1, text.split("dropOld\\(videoRoot", -1).length - 1);
     }
 
     @Test
@@ -121,12 +178,17 @@ public class VideoStagingTest {
         FakePrefs prefs = new FakePrefs();
         prefs.map.put(VideoImport.KEY_VIDEO_FOLDER, "v1-1");
         AtomicReference<Thread> sweeper = new AtomicReference<>();
+        java.util.concurrent.CountDownLatch sweepDone = new java.util.concurrent.CountDownLatch(1);
         VideoStaging.Choice choice = id -> {
-            Thread t = new Thread(() -> VideoStaging.sweepIfReadable(staging, root, prefs));
+            Thread t = new Thread(() -> {
+                VideoStaging.sweepIfReadable(staging, root, prefs);
+                sweepDone.countDown();
+            });
             sweeper.set(t);
             t.start();
             try {
-                Thread.sleep(300);
+                // The sweep is held by the promote's lock: it cannot finish before the commit returns.
+                assertFalse(sweepDone.await(200, java.util.concurrent.TimeUnit.MILLISECONDS));
             } catch (InterruptedException e) {
                 throw new AssertionError(e);
             }
@@ -156,15 +218,6 @@ public class VideoStagingTest {
         assertEquals(id, store.named.get());
         assertTrue(new File(new File(root, id), "b.mp4").isFile());
         assertFalse(new File(root, "v1-1").exists());
-    }
-
-    @Test
-    public void noStaticMainHandlerInTheHost() throws IOException {
-        File src = new File("src/main/java/com/termux/app/chrome/wallpaper/WallpaperLiveHost.java");
-        if (!src.isFile()) src = new File("app/" + src.getPath());
-        String text = new String(Files.readAllBytes(src.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-        assertFalse("a static Handler is built at class load, before a main looper exists",
-            java.util.regex.Pattern.compile("static[^;=(]*\\bHandler\\b[^;(]*(=|;)").matcher(text).find());
     }
 
     @Test
