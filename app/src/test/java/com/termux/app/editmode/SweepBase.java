@@ -189,7 +189,8 @@ public abstract class SweepBase {
         int reflection = 50;
         String statusPlace = "dock";
         final Map<String, String> tools = new HashMap<>();
-        public final EditModeController controller;
+        /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
+        public EditModeController controller;
 
         public Rig(int front) {
             this.front = front;
@@ -356,6 +357,24 @@ public abstract class SweepBase {
         @Override public boolean goToPlace(int place) { front = place; return true; }
         // ConfigHost
         @Override public void copyAsConfig(@NonNull String id) { opened.add("copyAsConfig:" + id); }
+
+        /**
+         * The window is rebuilt under the visit (a theme change recreates it), as the activity does
+         * it: the old window's edit mode is carried and leaves, and the new window's, over the same
+         * stores, registers its providers and opens again from the carry.
+         */
+        public void rebuild() {
+            String carried = controller.carry();
+            controller.leaveForRebuild();
+            idle();
+            controller = new EditModeController(this);
+            rebuilt();
+            if (carried != null) controller.reopen(carried);
+            idle();
+        }
+
+        /** The rebuilt window's providers join its new edit mode (the subclass's own wiring). */
+        protected void rebuilt() { }
 
         /** Opens edit mode on {@code token}: a thing id here; a subclass may know more tokens. */
         public void open(@NonNull String token) {
