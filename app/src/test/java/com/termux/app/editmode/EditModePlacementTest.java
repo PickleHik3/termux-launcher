@@ -44,4 +44,34 @@ public class EditModePlacementTest {
         // A card already higher than the keyboard stays where it is.
         assertEquals(1200, EditModePlacement.cardMarginAboveImePx(1200, 880, 60, 16));
     }
+    /**
+     * Parity: the lift and the ride answer one drawn place. The emulator log of the keyboard
+     * coming up (2026-12-05): the bar's box landed 63 px lower on each of three passes while its
+     * ride took the 63 back (box bottom 2075, 2138, 2201; ride 63, 63, 0 at the pass's end). The
+     * strip's top less the gap is 2020. Read from the box alone, the lift went 55, 118, 181 and
+     * the bar was drawn at 2083, 2083, 2020: a jump the overlay read on one side of. Read from
+     * where the ride carries it (118, 181, 181), the bar is drawn at 2020 throughout.
+     */
+    @Test
+    public void theLiftReadsWhereTheRideCarriesTheBarSoALayoutLandingMovesNothing() {
+        int[] boxBottoms = {2075, 2138, 2201};
+        float[] rides = {63f, 63f, 0f};
+        int stripTop = 2028;
+        int gap = 8;
+        for (int pass = 0; pass < boxBottoms.length; pass++) {
+            int lift = EditModePlacement.barLiftPx(
+                EditModePlacement.riddenBottomPx(boxBottoms[pass], rides[pass]), stripTop, gap);
+            float ty = com.termux.app.controlbar.ControlBarPlacement.drawnTyPx(rides[pass], 0f, lift);
+            // What the bar draws (box + translation) is what the overlay reads: one place.
+            assertEquals(stripTop - gap, boxBottoms[pass] + Math.round(ty));
+        }
+    }
+
+    @Test
+    public void withNoRideTheLiftIsReadFromTheLayoutAsBefore() {
+        assertEquals(EditModePlacement.barLiftPx(2100, 2028, 8),
+            EditModePlacement.barLiftPx(EditModePlacement.riddenBottomPx(2100, 0f), 2028, 8));
+        // A bar the keyboard carries above the strip needs no lift.
+        assertEquals(0, EditModePlacement.barLiftPx(EditModePlacement.riddenBottomPx(2100, -400f), 2028, 8));
+    }
 }
