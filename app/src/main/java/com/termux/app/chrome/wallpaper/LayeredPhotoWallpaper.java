@@ -139,6 +139,15 @@ public final class LayeredPhotoWallpaper {
                                        long budgetBytes);
     }
 
+    /** Makes the pictures with edit mode's front in place of the stored mask. */
+    @VisibleForTesting
+    interface FrontLoader {
+        @NonNull
+        LayeredPhotoPictures.Load load(@NonNull String id, @NonNull File dir,
+                                       @NonNull LayeredPhotoPictures.Placement placement,
+                                       long budgetBytes, @NonNull LayeredPhotoPictures.Front front);
+    }
+
     // ---- The stored id: any thread ---------------------------------------------------------------
 
     /** The active Layered photo's id, or empty. */
@@ -404,6 +413,8 @@ public final class LayeredPhotoWallpaper {
     @NonNull private final Executor mMainThread;
     @NonNull private final Listener mListener;
     @NonNull private final Loader mLoader;
+    /** Makes the pictures for edit mode's front ({@link #setPreviewFront}); {@link LayeredPhotoPictures#load} outside tests. */
+    @NonNull private FrontLoader mFrontLoader = LayeredPhotoPictures::load;
     @NonNull private final LayeredPhotoPictureStore mStore;
     /** The policy's last answer, written in place on every frame a slide pans the wallpaper. */
     @NonNull private final float[] mOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
@@ -611,11 +622,14 @@ public final class LayeredPhotoWallpaper {
         final long budget = mStore.budgetBytes();
         final boolean wantPreview = mWantPreview;
         final boolean previewTilt = mPreviewTilt;
+        final LayeredPhotoPictures.Front front = wantPreview ? mPreviewFront : null;
+        final FrontLoader frontLoader = mFrontLoader;
         try {
             mWorker.execute(() -> {
                 LayeredPhotoPictures.Load load;
                 try {
-                    load = mLoader.load(loadId, dir, placement, budget);
+                    load = front != null ? frontLoader.load(loadId, dir, placement, budget, front)
+                        : mLoader.load(loadId, dir, placement, budget);
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
@@ -844,10 +858,90 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
+        if (id == null || !id.equals(mPreview)) {
+            // Another photo, or none: a front chosen for the last one is not its.
+            mPreviewFront = null;
+            mFrontRevision++;
+        }
         mPreview = id;
         mPreviewTilt = tilt;
         if (id == null) mClockPreview = null;
         if (id != null && id.equals(mWantId)) setTilt(tilt);
+    }
+
+    /** Edit mode's front for the previewed photo; null draws its stored one. */
+    @Nullable private LayeredPhotoPictures.Front mPreviewFront;
+    /** Bumped on each front asked for (main thread), so only the newest one's pictures are made and held. */
+    private volatile int mFrontRevision;
+
+    /**
+     * Draws the previewed Layered photo with {@code front} as its subject (null: its stored
+     * subject again), nothing written: the pictures are made again on the worker, through the
+     * same store and budget, and swapped in when they land; the newest front wins. Only while
+     * previewing; a sync of another photo or {@link #setPreview} of another id drops it.
+     */
+    @MainThread
+    public void setPreviewFront(@Nullable LayeredPhotoPictures.Front front) {
+        if (mPreview == null || front == mPreviewFront) return;
+        mPreviewFront = front;
+        final int revision = ++mFrontRevision;
+        final int generation = mGeneration;
+        final String id = mWantId;
+        final LayeredPhotoPictures.Placement placement = mWantPlacement;
+        // Not loaded yet: the sync that loads the preview takes this front.
+        if (!mWantPreview || id.isEmpty() || !id.equals(mPreview) || placement == null) return;
+        File dir;
+        try {
+            dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        final long budget = mStore.budgetBytes();
+        final FrontLoader frontLoader = mFrontLoader;
+        try {
+            mWorker.execute(() -> {
+                // A newer front was asked for while this one waited (a slider moving): only it is made.
+                if (revision != mFrontRevision) return;
+                LayeredPhotoPictures.Load load;
+                try {
+                    load = front != null ? frontLoader.load(id, dir, placement, budget, front)
+                        : mLoader.load(id, dir, placement, budget);
+                } catch (RuntimeException | OutOfMemoryError failed) {
+                    load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
+                }
+                final LayeredPhotoPictures.Load landed = load;
+                mMainThread.execute(() -> onFrontLoaded(generation, revision, landed));
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
+    /** A front's pictures landed: they take the held ones' place (none when it has no subject). */
+    @MainThread
+    private void onFrontLoaded(int generation, int revision, @NonNull LayeredPhotoPictures.Load load) {
+        if (generation != mGeneration || revision != mFrontRevision) {
+            if (load.pictures != null) load.pictures.recycle();
+            return;
+        }
+        LayeredPhotoPictures old = mStore.take();
+        mComposePictures = null;
+        if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
+        // Every view lets go of the old pictures before their pixels go.
+        mListener.onPicturesChanged();
+        if (mBackdrop != null) dress(mBackdrop);
+        if (old != null) old.recycle();
+    }
+
+    /** The front the preview draws, or null for its stored one. For tests. */
+    @VisibleForTesting
+    @Nullable
+    LayeredPhotoPictures.Front previewFront() {
+        return mPreviewFront;
+    }
+
+    @VisibleForTesting
+    void setFrontLoader(@NonNull FrontLoader loader) {
+        mFrontLoader = loader;
     }
 
     /** The clock drawn while previewing: null draws none. Handed to the view on the next {@link #dress}. */

@@ -303,14 +303,51 @@ public final class LayeredPhotoPictures {
     @NonNull
     public static Load load(@NonNull String id, @NonNull File dir, @NonNull Placement placement,
                             long budgetBytes) {
+        return load(id, dir, placement, budgetBytes, null);
+    }
+
+    /**
+     * A front edit mode chose and has not written yet (a depth cut at another level, the taps):
+     * a mask over the whole photo, {@code width x height}, 0..255 a pixel, row by row. Immutable;
+     * the plane is not copied, so its owner never writes to it again.
+     */
+    public static final class Front {
+        @NonNull public final byte[] plane;
+        public final int width;
+        public final int height;
+
+        public Front(@NonNull byte[] plane, int width, int height) {
+            this.plane = plane;
+            this.width = width;
+            this.height = height;
+        }
+
+        boolean whole() {
+            return width > 0 && height > 0 && plane.length >= width * height;
+        }
+    }
+
+    /**
+     * {@link #load}, with {@code front} in place of the stored subject mask when given: the cut-out
+     * subject is the frame through {@code front}, and the patch is the stored background plate
+     * kept only where {@code front} is (widened as the fill widened its hole), so a part taken out
+     * of the front shows the photo again and a part put in front covers the clock. Until Done
+     * fills behind the new front, a part put in front that was not in front before has the photo
+     * itself behind it, which only shows while the layers are off their rest.
+     */
+    @WorkerThread
+    @NonNull
+    public static Load load(@NonNull String id, @NonNull File dir, @NonNull Placement placement,
+                            long budgetBytes, @Nullable Front front) {
         if (!dir.isDirectory() || !LayeredStore.isMade(dir)) return new Load(Status.MISSING, null);
         File photoFile = LayeredStore.photoIn(dir);
         if (photoFile == null) return new Load(Status.MISSING, null);
+        if (front != null && !front.whole()) return new Load(Status.FAILED, null);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
         File maskFile = new File(dir, LayeredStore.SUBJECT_FILE);
         int[] photo = bounds(photoFile);
         int[] background = bounds(backgroundFile);
-        int[] maskSize = bounds(maskFile);
+        int[] maskSize = front != null ? new int[] {front.width, front.height} : bounds(maskFile);
         if (photo[0] <= 0 || background[0] <= 0 || maskSize[0] <= 0
             || placement.frameWidth <= 0 || placement.frameHeight <= 0) {
             return new Load(Status.FAILED, null);
@@ -324,11 +361,16 @@ public final class LayeredPhotoPictures {
         Bitmap patch = null;
         Bitmap mask = null;
         try {
-            Bitmap grey = decode(maskFile, 1);
-            if (grey == null) return new Load(Status.FAILED, null);
             Rect maskBounds = new Rect();
-            Bitmap alpha = alphaOf(grey, maskBounds);
-            grey.recycle();
+            Bitmap alpha;
+            if (front != null) {
+                alpha = alphaOf(front, maskBounds);
+            } else {
+                Bitmap grey = decode(maskFile, 1);
+                if (grey == null) return new Load(Status.FAILED, null);
+                alpha = alphaOf(grey, maskBounds);
+                grey.recycle();
+            }
             int maskWidth = alpha.getWidth();
             int maskHeight = alpha.getHeight();
             Rect crop = new Rect();
@@ -351,7 +393,19 @@ public final class LayeredPhotoPictures {
             maskToFrame.postScale((float) photo[0] / maskWidth * m[0],
                 (float) photo[1] / maskHeight * m[1]);
             maskToFrame.postTranslate(m[2], m[3]);
-            patch = patch(backgroundFile, photo[0], photo[1], background[0], m, subject);
+            Keep keep = null;
+            if (front != null) {
+                // The plate stays where the new front is, widened as the fill widened its hole.
+                int stride = mask.getRowBytes();
+                byte[] bytes = new byte[stride * mask.getHeight()];
+                mask.copyPixelsToBuffer(ByteBuffer.wrap(bytes));
+                Matrix keepToPatch = new Matrix(maskToFrame);
+                keepToPatch.postTranslate(-subject.left, -subject.top);
+                keep = new Keep(widen(bytes, mask.getWidth(), mask.getHeight(), stride,
+                    growInMask(background[0], photo[0], photo[1], maskWidth)),
+                    mask.getWidth(), mask.getHeight(), stride, keepToPatch);
+            }
+            patch = patch(backgroundFile, photo[0], photo[1], background[0], m, subject, keep);
             if (patch == null) {
                 mask.recycle();
                 return new Load(Status.FAILED, null);
@@ -378,7 +432,7 @@ public final class LayeredPhotoPictures {
     @Nullable
     private static Bitmap patch(@NonNull File file, int photoWidth, int photoHeight,
                                 int backgroundWidth, @NonNull float[] photoToFrame,
-                                @NonNull Rect subject) {
+                                @NonNull Rect subject, @Nullable Keep keep) {
         float toFrame = (float) photoWidth / Math.max(1, backgroundWidth) * photoToFrame[0];
         int sample = 1;
         while (toFrame * sample * 2f <= 1f) sample *= 2;
@@ -390,8 +444,11 @@ public final class LayeredPhotoPictures {
         matrix.setScale((float) photoWidth / decoded.getWidth() * photoToFrame[0],
             (float) photoHeight / decoded.getHeight() * photoToFrame[1]);
         matrix.postTranslate(photoToFrame[2] - subject.left, photoToFrame[3] - subject.top);
-        new Canvas(patch).drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
+        Canvas canvas = new Canvas(patch);
+        canvas.drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
         decoded.recycle();
+        // Only where the new front is: elsewhere the photo under the patch shows.
+        if (keep != null) keep.applyTo(patch);
         // A texture already: hwui would otherwise upload the software picture again behind
         // every draw of a slide (see HardwareFrame). The software one is let go, not kept beside it.
         Bitmap twin = null;
@@ -436,6 +493,112 @@ public final class LayeredPhotoPictures {
         if (right > left && bottom > top) outBounds.set(left, top, right, bottom);
         else outBounds.setEmpty();
         return alpha;
+    }
+
+    /** {@code front} as an alpha-only picture; {@code outBounds} gets where it is not zero. */
+    @NonNull
+    @VisibleForTesting
+    static Bitmap alphaOf(@NonNull Front front, @NonNull Rect outBounds) {
+        int width = front.width;
+        int height = front.height;
+        Bitmap alpha = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8);
+        int rowBytes = alpha.getRowBytes();
+        byte[] bytes = new byte[rowBytes * height];
+        int left = width, top = height, right = 0, bottom = 0;
+        for (int y = 0; y < height; y++) {
+            int from = y * width;
+            System.arraycopy(front.plane, from, bytes, y * rowBytes, width);
+            for (int x = 0; x < width; x++) {
+                if ((front.plane[from + x] & 0xFF) < SUBJECT_THRESHOLD) continue;
+                if (x < left) left = x;
+                if (x >= right) right = x + 1;
+                if (y < top) top = y;
+                if (y >= bottom) bottom = y + 1;
+            }
+        }
+        alpha.copyPixelsFromBuffer(ByteBuffer.wrap(bytes));
+        if (right > left && bottom > top) outBounds.set(left, top, right, bottom);
+        else outBounds.setEmpty();
+        return alpha;
+    }
+
+    /** How far the fill widened its hole, in a mask {@code maskWidth} wide (as {@link #patchBounds} reckons it). */
+    private static int growInMask(int backgroundWidth, int photoWidth, int photoHeight, int maskWidth) {
+        int backgroundHeight = Math.round(backgroundWidth * (float) photoHeight / Math.max(1, photoWidth));
+        return (int) Math.ceil(patchGrowPx(backgroundWidth, backgroundHeight) * (double) maskWidth
+            / Math.max(1, backgroundWidth));
+    }
+
+    /** Where an edited front keeps the plate: a mask ({@code stride} bytes a row) and how it lands on the patch. */
+    private static final class Keep {
+        @NonNull final byte[] alpha;
+        final int width;
+        final int height;
+        final int stride;
+        @NonNull final Matrix toPatch;
+
+        Keep(@NonNull byte[] alpha, int width, int height, int stride, @NonNull Matrix toPatch) {
+            this.alpha = alpha;
+            this.width = width;
+            this.height = height;
+            this.stride = stride;
+            this.toPatch = toPatch;
+        }
+
+        /** Multiplies {@code patch}'s alpha by the mask under each pixel (nearest), one row at a time. */
+        void applyTo(@NonNull Bitmap patch) {
+            Matrix back = new Matrix();
+            if (!toPatch.invert(back)) return;
+            float[] v = new float[9];
+            back.getValues(v);
+            int w = patch.getWidth();
+            int h = patch.getHeight();
+            int[] row = new int[w];
+            for (int y = 0; y < h; y++) {
+                patch.getPixels(row, 0, w, 0, y, w, 1);
+                int my = (int) Math.floor((y + 0.5f) * v[Matrix.MSCALE_Y] + v[Matrix.MTRANS_Y]);
+                for (int x = 0; x < w; x++) {
+                    int mx = (int) Math.floor((x + 0.5f) * v[Matrix.MSCALE_X] + v[Matrix.MTRANS_X]);
+                    int a = mx >= 0 && my >= 0 && mx < width && my < height ? alpha[my * stride + mx] & 0xFF : 0;
+                    int c = row[x];
+                    row[x] = (c & 0x00FFFFFF) | (((c >>> 24) * a / 255) << 24);
+                }
+                patch.setPixels(row, 0, w, 0, y, w, 1);
+            }
+        }
+    }
+
+    /**
+     * {@code in} ({@code stride} bytes a row) with every pixel the largest value within
+     * {@code radius} of it, rows then columns. Pure.
+     */
+    @NonNull
+    @VisibleForTesting
+    static byte[] widen(@NonNull byte[] in, int width, int height, int stride, int radius) {
+        byte[] rows = new byte[in.length];
+        for (int y = 0; y < height; y++) {
+            int base = y * stride;
+            for (int x = 0; x < width; x++) {
+                int most = 0;
+                int to = Math.min(width - 1, x + radius);
+                for (int i = Math.max(0, x - radius); i <= to && most < 255; i++) {
+                    most = Math.max(most, in[base + i] & 0xFF);
+                }
+                rows[base + x] = (byte) most;
+            }
+        }
+        byte[] out = new byte[in.length];
+        for (int y = 0; y < height; y++) {
+            int to = Math.min(height - 1, y + radius);
+            for (int x = 0; x < width; x++) {
+                int most = 0;
+                for (int j = Math.max(0, y - radius); j <= to && most < 255; j++) {
+                    most = Math.max(most, rows[j * stride + x] & 0xFF);
+                }
+                out[y * stride + x] = (byte) most;
+            }
+        }
+        return out;
     }
 
     /** {width, height} of an image file, or {0, 0} when it cannot be read. */
