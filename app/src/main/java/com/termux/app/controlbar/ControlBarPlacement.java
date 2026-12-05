@@ -230,6 +230,14 @@ public final class ControlBarPlacement {
     }
 
     /**
+     * The bar's translation as drawn: its ride on the stack ({@link #rideTyPx}), the full-screen
+     * raise, less edit mode's lift. The one formula the bar writes and what reads its place uses.
+     */
+    public static float drawnTyPx(float rideTyPx, float raiseOffsetPx, float editLiftPx) {
+        return rideTyPx + raiseOffsetPx - editLiftPx;
+    }
+
+    /**
      * The bar's translation on a frame whose stack is translated {@code translationPx}: from where it
      * is laid out ({@code laidOutBottomPx} above the screen's bottom) to where that stack carries
      * it. 0 at the rest it was laid out for.

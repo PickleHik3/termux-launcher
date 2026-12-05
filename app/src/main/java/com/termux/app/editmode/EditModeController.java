@@ -169,6 +169,15 @@ public final class EditModeController {
         default void liftBar(int px) {
         }
 
+        /** The bar's ride on the keyboard now, px from where it is laid out (its translation's part). */
+        default float barRideTyPx() {
+            return 0f;
+        }
+
+        /** Calls {@code moved} after each write of the bar's translation; null stops. */
+        default void onBarDrawnMoved(@Nullable Runnable moved) {
+        }
+
         /**
          * Home's A–Z letters' view while it shows (at the bottom, a row inside the bar; on the
          * left or right, a column of its own), or null: a card keeps clear of a column.
@@ -844,10 +853,14 @@ public final class EditModeController {
         EditSession.Home home = mHost.home();
         if (home != null) home.onEmptyTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarTap(null);
+        if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(null);
         if (mHost instanceof BarHost && mBarLift != 0) ((BarHost) mHost).liftBar(0);
         mBarLift = 0;
         if (mHost instanceof WindowsHost) ((WindowsHost) mHost).onWindowTap(null);
         FrameLayout overlay = mOverlay;
+        if (overlay != null) overlay.removeCallbacks(mOutlinesAgain);
+        mOutlinesPosted = false;
+        mOutlineKeyboard = null;
         mOverlay = null;
         mUnderTouch = null;
         if (overlay != null) {
@@ -1103,6 +1116,8 @@ public final class EditModeController {
         if (mHost instanceof BarHost && barSettings() != null) {
             ((BarHost) mHost).onBarTap(() -> tapThing(ThingIds.DOCK));
         }
+        // The outlines follow the bar wherever its translation is written (a ride, the lift).
+        if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
         // A tap on any window selects the Workspace; a window's body acts on nothing meanwhile.
         if (mHost instanceof WindowsHost && windowSettings() != null) {
             ((WindowsHost) mHost).onWindowTap(() -> tapThing(ThingIds.WORKSPACE));
@@ -3207,6 +3222,23 @@ public final class EditModeController {
         view.setOutlines(EditOutlines.of(scene, labels, mOpenCard));
     }
 
+    /** The keyboard the outlines last framed, or null; read again when the bar moves. */
+    @Nullable private View mOutlineKeyboard;
+    private boolean mOutlinesPosted;
+    @NonNull private final Runnable mOutlinesAgain = () -> {
+        mOutlinesPosted = false;
+        FrameLayout overlay = mOverlay;
+        if (overlay != null) syncOutlines(overlay, mOutlineKeyboard);
+    };
+
+    /** The bar's translation was written: the outlines read it again after this frame, once. */
+    private void postOutlines() {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null || mOutlinesPosted) return;
+        mOutlinesPosted = true;
+        overlay.post(mOutlinesAgain);
+    }
+
     /** {@code view}'s rect as it stands (its translation in), in the overlay at {@code origin}. */
     @NonNull
     private static EditOutlines.Box boxOf(@NonNull View view, @NonNull int[] origin, @NonNull int[] at) {
@@ -3250,8 +3282,11 @@ public final class EditModeController {
             }
         }
         setVisible(mOutline, top != EditModePlacement.OFF_SCREEN);
-        syncOutlines(overlay, keyboard != null && top != EditModePlacement.OFF_SCREEN ? keyboard : null);
+        // The lift first: the outlines read the bar where it is drawn once lifted (read before,
+        // the Dock's tag stood a lift's change away from the bar).
         int barTop = placeBarAboveStrip(overlay);
+        mOutlineKeyboard = keyboard != null && top != EditModePlacement.OFF_SCREEN ? keyboard : null;
+        syncOutlines(overlay, mOutlineKeyboard);
         View card = openCardView();
         if (card != null && mStrip != null && overlay.getHeight() > 0) {
             int contentBottom = overlay.getHeight() - overlay.getPaddingBottom();
@@ -3337,8 +3372,12 @@ public final class EditModeController {
                 // Where the bar is laid out: its settled bottom, without the keyboard's ride, the
                 // full-screen raise or this lift, all of which its translation holds (review:
                 // read mid-ride the lift was wrong until the next layout).
-                int barBottom = at[1] - origin[1] - Math.round(bar.getTranslationY()) + bar.getHeight();
-                lift = EditModePlacement.barLiftPx(barBottom, stripTop, dp(GAP_DP / 2));
+                int laidOutBottom = at[1] - origin[1] - Math.round(bar.getTranslationY()) + bar.getHeight();
+                // Lifted from where the ride carries it, so a layout landing (which the ride
+                // absorbs) moves neither the lift nor the bar (EditModePlacement.riddenBottomPx).
+                lift = EditModePlacement.barLiftPx(
+                    EditModePlacement.riddenBottomPx(laidOutBottom, ((BarHost) mHost).barRideTyPx()),
+                    stripTop, dp(GAP_DP / 2));
                 // Where the bar is drawn once lifted: its ride on the keyboard counted, so a card
                 // stands above a bar the keyboard carries up as well.
                 barTop = at[1] - origin[1] - Math.round(bar.getTranslationY())

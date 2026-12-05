@@ -17557,6 +17557,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else if (mControlBar != null) mControlBar.setEditLift(px);
         }
 
+        @Override public float barRideTyPx() {
+            return mControlBar == null ? 0f : mControlBar.rideTyPx();
+        }
+
+        @Override public void onBarDrawnMoved(@Nullable Runnable moved) {
+            if (mControlBar != null) mControlBar.setDrawnListener(moved);
+        }
+
         @NonNull @Override public android.content.Context context() {
             return TermuxActivity.this;
         }
