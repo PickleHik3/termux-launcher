@@ -1415,6 +1415,25 @@ public class PaneWallControllerTest {
             com.termux.app.x11.X11PaneFrameTestAccess.displaySurfaceVisibility(frame));
     }
 
+    @Test public void aFrameLentFromAnOffscreenDisplayCellLosesItsWallOffset() {
+        host.pages = WallPagesMigration.seed("home", 0, "home", 2, true);
+        host.homePages = 2;
+        com.termux.app.x11.X11PaneFrame frame =
+            controller.attachDisplayWindow(new com.termux.app.x11.X11PaneFrame(activity));
+        controller.refreshPages();
+        controller.goTo(PageKind.TERMINAL, false);
+        idle();
+        assertEquals(4, host.boundDisplay);
+        assertEquals("off screen, the wall hides the bound Display cell", View.INVISIBLE,
+            frame.getVisibility());
+        assertTrue("and slides it out", frame.getTranslationX() != 0f);
+
+        assertSame(frame, controller.lendDisplayWindow());
+
+        assertEquals(View.VISIBLE, frame.getVisibility());
+        assertEquals(0f, frame.getTranslationX(), 0f);
+    }
+
     private static void idle() {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofMillis(3000L));
