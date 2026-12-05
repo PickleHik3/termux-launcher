@@ -276,10 +276,12 @@ public final class EditWallpaper implements ThingProvider {
      * an earlier visit could not put back is never this one's to set.
      */
     @NonNull private volatile VisitToken mVisitToken = new VisitToken(mInstance);
-    /** Photo picks asked for and not answered yet (main thread). */
-    private int mPicksInFlight;
-    /** The newest choice is a photo pick still in flight (main thread). */
-    private boolean mPickNewest;
+    /** Sequence numbers of the photo picks asked for and not answered yet (main thread). */
+    private final List<Long> mPicksInFlight = new java.util.ArrayList<>();
+    /** The last request number handed out, to picks and to recorded motion steps alike (main thread). */
+    private long mRequestSeq;
+    /** The number of the newest recorded motion step: a pick in flight above it is the newer choice (main thread). */
+    private long mMotionSeq;
     @Nullable private Motion mMotion;
     /** A journal is attached (main thread). */
     private boolean mOpen;
@@ -378,8 +380,8 @@ public final class EditWallpaper implements ThingProvider {
         mOpen = true;
         mVisit++;
         mUndoing = false;
-        mPicksInFlight = 0;
-        mPickNewest = false;
+        mPicksInFlight.clear();
+        mMotionSeq = mRequestSeq;
         mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
         // Not on the engine's monitor: a set running on the worker does not hold this up.
@@ -630,7 +632,9 @@ public final class EditWallpaper implements ThingProvider {
 
     /** Whether the newest choice of the visit is a photo: a pick still in flight, else the newest step. */
     private boolean photoIsLast() {
-        if (mPicksInFlight > 0 && mPickNewest) return true;
+        for (int i = 0; i < mPicksInFlight.size(); i++) {
+            if (mPicksInFlight.get(i) > mMotionSeq) return true;
+        }
         return mSteps.newestChoice() == WallpaperSteps.Kind.PHOTO;
     }
 
@@ -680,9 +684,9 @@ public final class EditWallpaper implements ThingProvider {
             report(cb, "closed");
             return;
         }
-        beginPick();
+        final long pick = beginPick();
         final VisitToken token = mVisitToken;
-        mEnv.onWorker(() -> showOnWorker(visit, token, picture, appOnly, cb));
+        mEnv.onWorker(() -> showOnWorker(visit, pick, token, picture, appOnly, cb));
     }
 
     /**
@@ -694,7 +698,7 @@ public final class EditWallpaper implements ThingProvider {
     public void tryCut(@NonNull Cut cut, boolean appOnly) {
         final int visit = mVisit;
         if (!mOpen) return;
-        beginPick();
+        final long pick = beginPick();
         final VisitToken token = mVisitToken;
         mEnv.onWorker(() -> {
             File out = accepts(visit) ? newCopy(appOnly) : null;
@@ -709,10 +713,10 @@ public final class EditWallpaper implements ThingProvider {
             if (!ok) {
                 // Not this visit's any more, or not written: the copy goes with the prune.
                 pruneCopies();
-                mEnv.onMain(() -> endPick(visit));
+                mEnv.onMain(() -> endPick(visit, pick));
                 return;
             }
-            showCopyOnWorker(visit, token, out, null);
+            showCopyOnWorker(visit, pick, token, out, null);
         });
     }
 
@@ -722,22 +726,24 @@ public final class EditWallpaper implements ThingProvider {
         return visit == mVisit || visit == mCommitVisit;
     }
 
-    private void beginPick() {
-        mPicksInFlight++;
-        mPickNewest = true;
+    /** Starts a pick: its sequence number says whether a motion step recorded since is newer. */
+    private long beginPick() {
+        final long pick = ++mRequestSeq;
+        mPicksInFlight.add(pick);
+        return pick;
     }
 
-    private void endPick(int visit) {
-        if (visit == mVisit && mPicksInFlight > 0) mPicksInFlight--;
+    private void endPick(int visit, long pick) {
+        if (visit == mVisit) mPicksInFlight.remove(Long.valueOf(pick));
     }
 
     @WorkerThread
-    private void showOnWorker(int visit, @NonNull VisitToken token, @NonNull File picture, boolean appOnly,
+    private void showOnWorker(int visit, long pick, @NonNull VisitToken token, @NonNull File picture, boolean appOnly,
                               @Nullable WallpaperSlots.Callback cb) {
         if (!accepts(visit)) {
             // The visit ended before this reached the worker: nothing is tried.
             mEnv.onMain(() -> {
-                endPick(visit);
+                endPick(visit, pick);
                 report(cb, "closed");
             });
             return;
@@ -747,17 +753,17 @@ public final class EditWallpaper implements ThingProvider {
         File copy = ownCopy(picture, appOnly);
         if (copy == null) {
             mEnv.onMain(() -> {
-                endPick(visit);
+                endPick(visit, pick);
                 report(cb, "not_found");
             });
             return;
         }
-        showCopyOnWorker(visit, token, copy, cb);
+        showCopyOnWorker(visit, pick, token, copy, cb);
     }
 
     /** Shows {@code copy}, this visit's own, and tells the main thread. */
     @WorkerThread
-    private void showCopyOnWorker(int visit, @NonNull VisitToken token, @NonNull File copy,
+    private void showCopyOnWorker(int visit, long pick, @NonNull VisitToken token, @NonNull File copy,
                                   @Nullable WallpaperSlots.Callback cb) {
         String error = mEngine.show(copy, copy);
         if (error == null) mEngine.setOwner(token);
@@ -766,7 +772,7 @@ public final class EditWallpaper implements ThingProvider {
         final List<File> chain = mEngine.shownChain();
         final File now = mEngine.candidate();
         mEnv.onMain(() -> {
-            endPick(visit);
+            endPick(visit, pick);
             if (result == null) {
                 if (visit == mVisit) syncSteps(chain);
                 mRefresh.wallpaperChanged();
@@ -853,7 +859,7 @@ public final class EditWallpaper implements ThingProvider {
      */
     @MainThread
     public void recordMotion(@NonNull WallpaperSteps.Back back) {
-        mPickNewest = false;
+        mMotionSeq = ++mRequestSeq;
         mSteps.record(WallpaperSteps.Kind.MOTION, back);
     }
 
@@ -1029,7 +1035,7 @@ public final class EditWallpaper implements ThingProvider {
             // A photo is planned and tried in one worker step, so a Done pressed meanwhile waits
             // for it and sets it.
             final boolean photo = choice.photo;
-            if (photo) beginPick();
+            final long pick = photo ? beginPick() : 0L;
             final VisitToken token = mVisitToken;
             mEnv.onWorker(() -> {
                 WallpaperSlotPlan plan;
@@ -1042,11 +1048,11 @@ public final class EditWallpaper implements ThingProvider {
                 int flags = plan == null ? 0 : wmFlags(plan);
                 if (photo && plan != null && plan.kind == WallpaperSlotPlan.Kind.SET_PHOTO
                         && plan.photo != null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
-                    showOnWorker(visit, token, plan.photo, false, cb);
+                    showOnWorker(visit, pick, token, plan.photo, false, cb);
                     return;
                 }
                 mEnv.onMain(() -> {
-                    if (photo) endPick(visit);
+                    if (photo) endPick(visit, pick);
                     // Edit mode closed or was rebuilt while this was planned: nothing happens.
                     if (visit != mVisit || !mOpen) {
                         report(cb, "closed");

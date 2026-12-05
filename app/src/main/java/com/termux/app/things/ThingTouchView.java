@@ -80,8 +80,7 @@ public final class ThingTouchView extends View {
                     // view gets the gesture from its first finger on.
                     mDispatch.cancel();
                     mHanded = true;
-                    MotionEvent down = MotionEvent.obtain(event.getDownTime(), event.getEventTime(),
-                        MotionEvent.ACTION_DOWN, event.getX(0), event.getY(0), event.getMetaState());
+                    MotionEvent down = firstFingerDown(event);
                     handOver(target, down);
                     down.recycle();
                     handOver(target, event);
@@ -115,6 +114,19 @@ public final class ThingTouchView extends View {
         removeCallbacks(mHold);
         mDispatch.cancel();
         super.onDetachedFromWindow();
+    }
+
+    /** An ACTION_DOWN for the first finger alone, carrying that finger's real pointer id. */
+    @NonNull
+    private static MotionEvent firstFingerDown(@NonNull MotionEvent event) {
+        MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};
+        MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
+        event.getPointerProperties(0, props[0]);
+        event.getPointerCoords(0, coords[0]);
+        return MotionEvent.obtain(event.getDownTime(), event.getEventTime(), MotionEvent.ACTION_DOWN, 1,
+            props, coords, event.getMetaState(), event.getButtonState(), event.getXPrecision(),
+            event.getYPrecision(), event.getDeviceId(), event.getEdgeFlags(), event.getSource(),
+            event.getFlags());
     }
 
     /** How far apart the first two fingers stand, px. */
