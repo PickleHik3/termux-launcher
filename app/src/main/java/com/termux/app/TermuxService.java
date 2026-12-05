@@ -150,6 +150,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
         openWaylandSocket();
+        // Linux programs' resolver file follows Android's active network; fails soft.
+        com.termux.app.network.AndroidDnsMirror.get(this).start();
     }
 
     /**
@@ -228,6 +230,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Logger.logVerbose(LOG_TAG, "onDestroy");
         // The bus socket lives in the tmp that is emptied next; the server's own does not.
         com.termux.app.sound.LauncherSound.get(this).onServiceStopping();
+        com.termux.app.network.AndroidDnsMirror.get(this).stop();
         TermuxShellUtils.clearTermuxTMPDIR(true);
         actionReleaseWakeLock(false);
         if (!mWantsToStop)

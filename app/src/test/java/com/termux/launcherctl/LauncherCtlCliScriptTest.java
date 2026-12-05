@@ -43,7 +43,7 @@ public class LauncherCtlCliScriptTest {
 
     private static final String[] GROUPS = {"launch", "pane", "window", "agent", "notify", "progress",
         "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "volume", "toast",
-        "wallpaper", "x11", "linux-apps", "linux-app", "media"};
+        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -137,6 +137,8 @@ public class LauncherCtlCliScriptTest {
             {"linux-app", "open", ""},
             {"linux-app", "open", "a", "b"},
             {"linux-apps", "--bogus"},
+            {"dns", "nonsense"},
+            {"dns", "sync", "now"},
             {"media", "gone"},
             {"media", "gone", "org.example.NotAPlayer"},
             {"media", "gone", "org.mpris.MediaPlayer2.x&y=1"},
@@ -161,6 +163,19 @@ public class LauncherCtlCliScriptTest {
             assertFalse(Arrays.toString(mistake), result.err.isEmpty());
         }
         assertTrue(server.requests.toString(), server.requests.isEmpty());
+    }
+
+    @Test
+    public void dnsShowsAndSyncsThroughItsTwoRoutes() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "Following Wi-Fi (wlan0): 192.168.0.1");
+        Run shown = run(null, "dns");
+        assertEquals(shown.err, 0, shown.code);
+        assertEquals("Following Wi-Fi (wlan0): 192.168.0.1\n", shown.out);
+        assertEquals("GET /v1/dns", server.requests.poll().line);
+
+        server.answer(200, "text/plain; charset=utf-8", "Following Wi-Fi (wlan0): 10.0.0.1");
+        assertEquals(0, run(null, "dns", "sync").code);
+        assertEquals("POST /v1/dns/sync", server.requests.poll().line);
     }
 
     @Test

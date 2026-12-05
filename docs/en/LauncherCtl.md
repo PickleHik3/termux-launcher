@@ -443,6 +443,19 @@ launcherctl linux-apps | cut -f1,2
 launcherctl linux-app open distro:arch:firefox
 ```
 
+## dns
+
+```text
+launcherctl dns
+launcherctl dns sync
+```
+
+Linux programs that read their own resolver file (Nix, proot distros) follow Android's active
+network: the launcher keeps `$PREFIX/etc/android-dns/resolv.conf` in step with its DNS servers and
+search domains. `dns` prints the network it follows, the search domains and the file; `dns sync`
+reads the active network again now. With a private DNS host set in Android, the file keeps its
+current servers and `dns` says so.
+
 ## Termux:API commands on top of launcherctl
 
 The tlstore item `termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`, built
