@@ -79,6 +79,7 @@ final class DockThingCards {
         int width = item.width();
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
             context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
+            width > item.block().minCells(),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
         if (item.block() == DockBlock.READINGS) readings(context, column, editMode);
