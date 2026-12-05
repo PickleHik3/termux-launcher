@@ -220,6 +220,10 @@ public final class ControlBarView extends View {
          * {@code downRawX} is where it pressed. False when it cannot be raised, and the slide
          * raises nothing.
          */
+        default boolean onAzCanRaise() {
+            return false;
+        }
+
         default boolean onAzRaise(float downRawX) {
             return false;
         }
@@ -4207,6 +4211,8 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_TOOL;
                     mDownOnSearch = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.SEARCH;
+                    // Search's swipe-up is the rail's only when the rail can rise (DockSwipePolicy).
+                    mDownKeyUp = mDownOnSearch && mAzEnabled && mSwipeNavigates && mListener.onAzCanRaise();
                     mDownOnNav = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
                     if (mDownOnNav) {

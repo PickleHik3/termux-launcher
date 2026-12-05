@@ -61,7 +61,9 @@ public class DockSwipePolicyTest {
 
     @Test
     public void searchKeepsItsAzRailSlideAndNavigatesTheRest() {
-        assertEquals(Answer.KEY_SWIPE, on(Start.SEARCH, false, false, Dir.UP));
+        assertEquals(Answer.KEY_SWIPE, on(Start.SEARCH, true, false, Dir.UP));
+        // The rail cannot rise: Search is a primary-only key, so its swipe-up navigates.
+        assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.UP));
         assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.DOWN));
         assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.LEFT));
         assertEquals(Answer.NAVIGATE, on(Start.SEARCH, false, false, Dir.RIGHT));

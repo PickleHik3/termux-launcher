@@ -155,4 +155,13 @@ public class TerlEditModeSearchTest {
         assertEquals(hit.breadcrumb + " \u00b7 35", TerlSearchResults.summary(hit, "35"));
         assertEquals(hit.breadcrumb, TerlSearchResults.summary(hit, null));
     }
+
+    @Test
+    public void aSwitchShowsOnOrOffNotTrueOrFalse() {
+        com.termux.shared.termux.settings.registry.SettingsRegistry registry = TerlSettings.registry(context);
+        com.termux.shared.termux.settings.registry.SettingDeclaration swipe = registry.declaration("gestures.dock_swipe");
+        assertEquals("On", TerlSearchResults.valueText(context, swipe, "true"));
+        assertEquals("Off", TerlSearchResults.valueText(context, swipe, "false"));
+        assertEquals("35", TerlSearchResults.valueText(context, null, "35"));
+    }
 }

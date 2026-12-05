@@ -121,7 +121,7 @@ final class TerlSearchResults {
                 row.setKey(TerlRowMenu.HIT_KEY_PREFIX + entry.id);
             }
             row.setTitle(entry.title);
-            row.setSummary(summary(entry, registry.get(entry.id)));
+            row.setSummary(summary(entry, valueText(context, registry.declaration(entry.id), registry.get(entry.id))));
             row.setSingleLineTitle(true);
             SettingsLayoutUtils.applyRowLayout(row);
             row.setOnPreferenceClickListener(clicked -> {
@@ -130,6 +130,19 @@ final class TerlSearchResults {
             });
             (entry.kind == TerlSettingsSearch.Kind.EDIT_MODE ? list : settingsList).addPreference(row);
         }
+    }
+
+    /** A stored value as the row shows it: a switch reads On or Off, anything else as stored. */
+    @Nullable
+    static String valueText(@NonNull Context context,
+                            @Nullable com.termux.shared.termux.settings.registry.SettingDeclaration declaration,
+                            @Nullable String value) {
+        if (declaration == null || value == null
+                || declaration.kind != com.termux.shared.termux.settings.registry.SettingDeclaration.Kind.BOOLEAN) {
+            return value;
+        }
+        return context.getString(Boolean.parseBoolean(value) ? R.string.settings_search_value_on
+            : R.string.settings_search_value_off);
     }
 
     /** A hit's path, then its value now when it names a stored setting ("Edit mode › Dock · 60"). */

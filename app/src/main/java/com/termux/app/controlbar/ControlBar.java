@@ -2601,6 +2601,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public boolean onAzCanRaise() {
+        return mAzRail != null && mAzRail.canRaise();
+    }
+
+    @Override
     public boolean onAzRaise(float downRawX) {
         return mAzRail != null && mAzRail.raise(mView, mView.form().isRail(), downRawX);
     }
