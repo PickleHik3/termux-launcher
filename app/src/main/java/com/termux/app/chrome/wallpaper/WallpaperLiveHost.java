@@ -1342,16 +1342,73 @@ public final class WallpaperLiveHost {
         mSteps = recorder;
     }
 
+    /**
+     * The visit's photo tries as edit mode's wallpaper reports them: a photo tried while a video or
+     * shader plays stops that preview (the last choice wins), and Undo of the photo brings the
+     * scene back. The photo's own Undo step is edit mode's; here it only stands in the tries.
+     */
+    @NonNull
+    public EditWallpaper.PhotoTries photoTries() {
+        return new EditWallpaper.PhotoTries() {
+            @Override public void tried(@NonNull File photo) {
+                photoTried(photo);
+            }
+
+            @Override public void gone(@NonNull File photo) {
+                photoGone(photo);
+            }
+        };
+    }
+
+    private void photoTried(@NonNull File photo) {
+        if (mReleased || mSteps == null || !readStored().moves()) return;
+        mTried.add(new Tried(WallpaperMotion.photo(), null, null, photo));
+        ScenePreview.show(this, WallpaperMotion.photo(), null);
+        refreshChoice();
+    }
+
+    private void photoGone(@NonNull File photo) {
+        if (mReleased || mSteps == null) return;
+        boolean was = false;
+        for (int i = mTried.size() - 1; i >= 0; i--) {
+            if (photo.equals(mTried.get(i).photo)) {
+                mTried.remove(i);
+                was = true;
+            }
+        }
+        if (!was) return;
+        Tried newest = newestTried();
+        if (newest == null) ScenePreview.clear(this);
+        else ScenePreview.show(this, newest.motion, newest.staged);
+        refreshChoice();
+    }
+
+    /** The pages that name the running choice follow it. */
+    private void refreshChoice() {
+        boolean moves = readStored().moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
+        if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+        else if (mPage == Page.VIDEO) refreshVideoState(false);
+    }
+
     /** One choice edit mode's card tried: a staged video carries its folder and hint. */
     private static final class Tried {
         @NonNull final WallpaperMotion motion;
         @Nullable final File staged;
         @Nullable final String hint;
+        /** The photo a photo try is for (it carries no step of its own here); null for any other try. */
+        @Nullable final File photo;
 
         Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
+            this(motion, staged, hint, null);
+        }
+
+        Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint, @Nullable File photo) {
             this.motion = motion;
             this.staged = staged;
             this.hint = hint;
+            this.photo = photo;
         }
     }
 

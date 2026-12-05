@@ -395,6 +395,28 @@ public class EditWallpaperTest {
         assertEquals("committed", port.phone);
     }
 
+    /** The card's scene hears each photo try and its end, so a photo after a shader stops its preview. */
+    @Test public void photoTriesAreToldToTheCardsScene() throws IOException {
+        List<String> told = new ArrayList<>();
+        wallpaper.setPhotoTries(new EditWallpaper.PhotoTries() {
+            @Override public void tried(@NonNull File photo) {
+                told.add("tried");
+            }
+
+            @Override public void gone(@NonNull File photo) {
+                told.add("gone");
+            }
+        });
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        assertEquals(java.util.Collections.singletonList("tried"), told);
+
+        // Undo takes the try back: the scene hears it, so the shader before it plays again.
+        assertFalse(journal.undo());
+        env.drain();
+        assertEquals(java.util.Arrays.asList("tried", "gone"), told);
+    }
+
     @Test public void failedUndoKeepsJournalEntry() throws IOException {
         wallpaper.show(picked("a.png"), false, null);
         env.drain();

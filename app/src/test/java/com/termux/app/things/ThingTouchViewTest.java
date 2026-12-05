@@ -137,4 +137,29 @@ public class ThingTouchViewTest {
         send(MotionEvent.ACTION_UP, new float[][] {{320, 320}}, new int[] {1}, 0);
         assertEquals("[begin 100,100, end]", said.toString());
     }
+
+    /** While the crop is on, a one-finger drag on a thing moves the framing: the thing is not touched. */
+    @Test public void aOneFingerDragWhileTheCropIsOnGoesToTheCropNotTheThing() {
+        List<String> crop = new ArrayList<>();
+        android.view.View under = new android.view.View(ApplicationProvider.getApplicationContext()) {
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                crop.add(MotionEvent.actionToString(event.getActionMasked()));
+                return true;
+            }
+        };
+        view.setTwoFingerTarget(under);
+        send(MotionEvent.ACTION_DOWN, new float[][] {{100, 100}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_MOVE, new float[][] {{150, 120}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_MOVE, new float[][] {{200, 140}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_UP, new float[][] {{200, 140}}, new int[] {0}, 0);
+        assertEquals("[ACTION_DOWN, ACTION_MOVE, ACTION_MOVE, ACTION_UP]", crop.toString());
+        assertEquals("the thing under the finger is never pressed, selected or moved", "[]", said.toString());
+
+        // The crop goes: the same drag moves the thing again.
+        view.setTwoFingerTarget(null);
+        send(MotionEvent.ACTION_DOWN, new float[][] {{100, 100}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_MOVE, new float[][] {{150, 120}}, new int[] {0}, 0);
+        send(MotionEvent.ACTION_UP, new float[][] {{150, 120}}, new int[] {0}, 0);
+        assertEquals("[begin 100,100, move 150,120, end]", said.toString());
+    }
 }
