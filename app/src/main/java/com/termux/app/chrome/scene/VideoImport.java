@@ -83,7 +83,7 @@ public final class VideoImport {
     }
 
     /**
-     * The stored video's folder under {@link #root}, by its id; absent (or empty) for a video
+     * The stored video's folder under {@link #root}, by its id; absent for a video
      * stored before folders, whose files sit in the root itself. Written only with the choice
      * ({@link VideoStaging#promote}).
      */
@@ -95,48 +95,40 @@ public final class VideoImport {
         return new File(new File(context.getFilesDir(), ShaderStore.WALLPAPER_DIR), VIDEO_DIR);
     }
 
-    /** The folder id {@link #KEY_VIDEO_FOLDER} names, or null for the files from before folders. */
-    @Nullable
-    public static String storedId(@NonNull Context context) {
-        Context app = context.getApplicationContext();
-        Cached c = sCached;
-        if (c != null && c.app == app) return c.id;
-        // First read (or another app context): the preferences are read once and then watched, so
-        // the scene's reads on main never rebuild them.
-        SharedPreferences prefs = VideoVariants.prefs(app);
-        if (prefs == null) return null;
-        sCached = new Cached(app, readId(prefs));
-        prefs.registerOnSharedPreferenceChangeListener(WATCH);
-        return sCached.id;
-    }
+    /**
+     * The one preferences instance of the process, the one {@link TermuxAppSharedPreferences} wraps.
+     * Android keeps its values in memory, so reading the folder key is a map lookup: nothing about
+     * the stored id is cached here, and no reader can see a folder an older write named.
+     */
+    @Nullable private static volatile Held sHeld;
 
-    /** The same, read from the preferences now, for a worker deciding what to delete. */
-    @Nullable
-    static String storedIdNow(@NonNull Context context) {
-        SharedPreferences prefs = VideoVariants.prefs(context.getApplicationContext());
-        return prefs == null ? null : readId(prefs);
-    }
-
-    private static final class Cached {
+    private static final class Held {
         final Context app;
-        @Nullable final String id;
+        final SharedPreferences prefs;
 
-        Cached(@NonNull Context app, @Nullable String id) {
+        Held(@NonNull Context app, @NonNull SharedPreferences prefs) {
             this.app = app;
-            this.id = id;
+            this.prefs = prefs;
         }
     }
 
-    @Nullable private static volatile Cached sCached;
-
-    /** Strong, so the preferences keep it: the stored id follows the choice's write. */
-    private static final SharedPreferences.OnSharedPreferenceChangeListener WATCH = (prefs, key) -> {
-        Cached c = sCached;
-        if (c != null && (key == null || KEY_VIDEO_FOLDER.equals(key))) sCached = new Cached(c.app, readId(prefs));
-    };
+    /** The folder id {@link #KEY_VIDEO_FOLDER} names now, or null for the files from before folders. */
+    @Nullable
+    public static String storedId(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        Held held = sHeld;
+        if (held == null || held.app != app) {
+            // Once per process (a second application context only in tests): never on a read path.
+            SharedPreferences prefs = VideoVariants.prefs(app);
+            if (prefs == null) return null;
+            held = new Held(app, prefs);
+            sHeld = held;
+        }
+        return readId(held.prefs);
+    }
 
     @Nullable
-    private static String readId(@NonNull SharedPreferences prefs) {
+    static String readId(@NonNull SharedPreferences prefs) {
         String id = prefs.getString(KEY_VIDEO_FOLDER, null);
         return validId(id) ? id : null;
     }

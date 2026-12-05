@@ -7,6 +7,8 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -50,11 +52,16 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -214,7 +221,7 @@ public final class WallpaperLiveHost {
     /** Done ran: closing keeps the choice. */
     private boolean mCommitted;
     /** Ids of example copies made only to preview; deleted unless Done keeps one. */
-    private final List<String> mCopies = new java.util.ArrayList<>();
+    private final List<String> mCopies = new ArrayList<>();
     @Nullable private Supplier<String> mHeldReason;
 
     @Nullable private ActivityResultLauncher<String[]> mImportLauncher;
@@ -555,6 +562,8 @@ public final class WallpaperLiveHost {
         final String hint = newest.hint == null ? "" : newest.hint;
         final File visit = VideoStaging.visitDir(app, mVisit);
         final Object owner = this;
+        final AtomicReference<File> movedTo = new AtomicReference<>();
+        final Handler main = mainHandler();
         if (prefs == null || staged == null) {
             if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
             doneFailed(onFailed);
@@ -567,14 +576,21 @@ public final class WallpaperLiveHost {
             final int rate = VideoImport.rateAfterImport(staged, ShaderStore.readVideoRate(prefs));
             final String id = VideoStaging.promote(app, staged,
                 new VideoStaging.Write(prefs, motion.format(), KEY_VIDEO_HINT, hint, rate),
-                dir -> ScenePreview.retarget(owner, dir));
+                dir -> {
+                    movedTo.set(dir);
+                    ScenePreview.retarget(owner, dir);
+                });
             // The other tries of the visit are not wanted once the newest is the stored video.
             if (id != null) VideoStaging.drop(visit);
             // A main handler, not the root's queue: the card may be detached by now, and Done must finish.
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            main.post(() -> {
                 if (!mReleased) setBusy(false);
                 if (id == null) {
                     Logger.logError(LOG_TAG, "Done: the tried video could not become the stored one");
+                    // A folder moved in whose choice did not land is kept while the card shows it;
+                    // a released card has no use for it, and a choice that names it keeps it.
+                    final File stranded = movedTo.get();
+                    if (mReleased && stranded != null) IO.execute(() -> VideoStaging.dropUnnamed(app, stranded));
                     if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
                     doneFailed(onFailed);
                     return;
@@ -593,10 +609,19 @@ public final class WallpaperLiveHost {
         });
     }
 
+    /** The one main-thread handler, made on first use (never at class load, so plain JVM tests load the class). */
+    @NonNull
+    private Handler mainHandler() {
+        if (mMain == null) mMain = new Handler(Looper.getMainLooper());
+        return mMain;
+    }
+
+    @Nullable private Handler mMain;
+
     /** Deletes the preview-only copies except the one {@code keep} names. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
         final Context app = mContext.getApplicationContext();
-        final List<String> drop = new java.util.ArrayList<>();
+        final List<String> drop = new ArrayList<>();
         for (String id : mCopies) if (LivePreviewLogic.dropsCopy(keep, id)) drop.add(id);
         mCopies.clear();
         if (drop.isEmpty()) return;
@@ -1199,7 +1224,7 @@ public final class WallpaperLiveHost {
 
     @NonNull
     private static ShaderEditorPage.Draft withUniqueName(@NonNull Context app, @NonNull ShaderEditorPage.Draft d) {
-        List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (ShaderStore.Entry e : ShaderStore.list(app)) names.add(e.name);
         String unique = ShaderEditorLogic.uniqueName(d.name, names);
         return unique.equals(d.name) ? d : d.withName(unique);
@@ -1266,10 +1291,10 @@ public final class WallpaperLiveHost {
     }
 
     /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
-    @Nullable private java.util.function.Consumer<WallpaperSteps.Back> mSteps;
+    @Nullable private Consumer<WallpaperSteps.Back> mSteps;
 
     /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
-    public void setStepRecorder(@Nullable java.util.function.Consumer<WallpaperSteps.Back> recorder) {
+    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
         mSteps = recorder;
     }
 
@@ -1287,7 +1312,7 @@ public final class WallpaperLiveHost {
     }
 
     /** What the card's visit tried, oldest first; the newest plays. Main thread. */
-    private final List<Tried> mTried = new java.util.ArrayList<>();
+    private final List<Tried> mTried = new ArrayList<>();
     /** This visit's staging folder name ({@link VideoStaging}). */
     private final String mVisit = VideoStaging.newVisit();
 
@@ -1358,7 +1383,7 @@ public final class WallpaperLiveHost {
     }
 
     /** Tests: answers Done's apply in place of the applier. */
-    @Nullable java.util.function.BiConsumer<WallpaperMotion, LiveWallpaperApplier.Callback> mApplyOverride;
+    @Nullable BiConsumer<WallpaperMotion, LiveWallpaperApplier.Callback> mApplyOverride;
 
     private void backToPhoto() {
         if (mReleased) return;
@@ -1440,7 +1465,7 @@ public final class WallpaperLiveHost {
                 for (int i = 0; i < made.size(); i++) {
                     long at = made.get(i).choices.createdAtMs;
                     labels[i + 1] = mContext.getString(R.string.shader_photo_layered,
-                        at > 0L ? format.format(new java.util.Date(at)) : String.valueOf(i + 1));
+                        at > 0L ? format.format(new Date(at)) : String.valueOf(i + 1));
                 }
                 new MaterialAlertDialogBuilder(mContext)
                     .setTitle(R.string.shader_photo_source_title)

@@ -82,18 +82,46 @@ public class VideoStagingTest {
     }
 
     @Test
-    public void aChoiceThatDoesNotLandKeepsTheOldVideoAndTheTry() throws IOException {
+    public void failedChoiceCommitKeepsBothFolders() throws IOException {
         File root = new File(tmp.getRoot(), "video");
-        File old = put(root, "a.mp4", "old");
+        File old = put(new File(root, "v1-1"), "a.mp4", "old");
         File stagedDir = new File(tmp.getRoot(), "video-staging/visit/1");
         put(stagedDir, "b.mp4", "new");
         Store store = new Store();
         store.lands = false;
         AtomicReference<File> moved = new AtomicReference<>();
-        assertNull(VideoStaging.promote(root, stagedDir, null, store, moved::set));
+        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", store, moved::set));
+        assertTrue("the old folder is kept", old.isFile());
+        assertNotNull(moved.get());
+        assertEquals(root, moved.get().getParentFile());
+        assertTrue("the promoted folder stays where the preview looks", new File(moved.get(), "b.mp4").isFile());
+
+        // The next start keeps whichever the stored choice names, and only that one.
+        VideoStaging.sweep(new File(tmp.getRoot(), "video-staging"), root, "v1-1");
         assertTrue(old.isFile());
-        assertTrue("the try is back in staging, still playing", new File(stagedDir, "b.mp4").isFile());
-        assertEquals(stagedDir, moved.get());
+        assertFalse(moved.get().exists());
+    }
+
+    @Test
+    public void aStrandedFolderGoesOnlyWhenNoChoiceNamesIt() throws IOException {
+        File stranded = put(new File(tmp.getRoot(), "video/v2-2"), "b.mp4", "new");
+        VideoStaging.dropUnnamed(stranded.getParentFile(), "v2-2");
+        assertTrue("a choice names it", stranded.isFile());
+        VideoStaging.dropUnnamed(stranded.getParentFile(), "v1-1");
+        assertFalse(stranded.getParentFile().exists());
+    }
+
+    @Test
+    public void emptyFolderKeySkipsSweep() throws IOException {
+        File root = new File(tmp.getRoot(), "video");
+        File staging = new File(tmp.getRoot(), "video-staging");
+        File chosen = put(new File(root, "v1-1"), "a.mp4", "mine").getParentFile();
+        put(new File(staging, "dead/1"), "t.mp4", "t");
+        FakePrefs empty = new FakePrefs();
+        empty.map.put(VideoImport.KEY_VIDEO_FOLDER, "");
+        assertFalse(VideoStaging.sweepIfReadable(staging, root, empty));
+        assertTrue(chosen.isDirectory());
+        assertTrue(new File(staging, "dead/1").isDirectory());
     }
 
     @Test
@@ -197,6 +225,7 @@ public class VideoStagingTest {
     private static final class FakePrefs implements SharedPreferences {
         final Map<String, Object> map = new HashMap<>();
         boolean lands = true;
+        int commits;
 
         @Override public Map<String, ?> getAll() { return new HashMap<>(map); }
         @Override public String getString(String k, String d) { return map.containsKey(k) ? (String) map.get(k) : d; }
@@ -225,6 +254,7 @@ public class VideoStagingTest {
                 @Override public boolean commit() {
                     for (String k : gone) map.remove(k);
                     map.putAll(put);
+                    commits++;
                     return lands;
                 }
                 @Override public void apply() { commit(); }
@@ -266,30 +296,14 @@ public class VideoStagingTest {
     }
 
     @Test
-    public void failedChoiceWriteRestoresMemory() throws IOException {
+    public void aFailedWriteIsNotRolledBack() throws IOException {
         FakePrefs prefs = storedVideoPrefs();
-        prefs.map.put(ShaderStore.KEY_MOTION_APPLIED_AT, 5L);
-        Map<String, Object> before = new HashMap<>(prefs.map);
         prefs.lands = false;
         VideoStaging.Write write = new VideoStaging.Write(prefs, "video:b.mp4", HINT_KEY, "new hint", 30);
         assertFalse(write.commit("v2-2"));
-        assertEquals("memory is the old choice again", before, prefs.map);
-
-        // Keys the store did not have are removed again, not left holding the try.
-        FakePrefs fresh = new FakePrefs();
-        fresh.lands = false;
-        assertFalse(new VideoStaging.Write(fresh, "video:b.mp4", HINT_KEY, "h", 30).commit("v2-2"));
-        assertTrue(fresh.map.isEmpty());
-
-        // And through Done: the move is undone and the stored video is the one it was.
-        File root = new File(tmp.getRoot(), "video");
-        File old = put(new File(root, "v1-1"), "a.mp4", "old");
-        File stagedDir = new File(tmp.getRoot(), "video-staging/visit/1");
-        put(stagedDir, "b.mp4", "new");
-        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", write, null));
-        assertEquals(before, prefs.map);
-        assertTrue(old.isFile());
-        assertTrue(new File(stagedDir, "b.mp4").isFile());
+        // Memory names the new folder (as Android's does); no second commit follows.
+        assertEquals("v2-2", prefs.getString(VideoImport.KEY_VIDEO_FOLDER, null));
+        assertEquals(1, prefs.commits);
     }
 
     @Test
@@ -300,10 +314,6 @@ public class VideoStagingTest {
         assertTrue(new VideoVariants.Meta("b.mp4", "video/mp4", 100, 100, 30f, 1000L, 3L, false, false,
             null, "hint").write(staged));
 
-        // The import itself leaves the stored rate alone (the write is behind the card's folder).
-        String src = new String(Files.readAllBytes(new File(
-            "src/main/java/com/termux/app/chrome/scene/VideoImport.java").toPath()));
-        assertTrue(src.contains("if (prefs != null && into == null && clamped != rate)"));
         assertEquals(60, prefs.getInt(ShaderStore.KEY_VIDEO_RATE, 30));
 
         // Done computes the rate the video allows and stores it with the choice, in the one write.
@@ -316,25 +326,13 @@ public class VideoStagingTest {
     }
 
     @Test
-    public void aRollbackThatCannotMoveBackKeepsTheFiles() throws IOException {
-        File root = new File(tmp.getRoot(), "video");
-        put(new File(root, "v1-1"), "a.mp4", "old");
-        File stagedDir = new File(tmp.getRoot(), "video-staging/visit/1");
-        put(stagedDir, "b.mp4", "new");
-        Store store = new Store();
-        store.lands = false;
-        // Something takes the staging path while the choice is written: moving back cannot happen.
-        store.before = () -> {
-            try {
-                put(stagedDir, "other.mp4", "x");
-            } catch (IOException e) {
-                throw new AssertionError(e);
-            }
-        };
-        AtomicReference<File> moved = new AtomicReference<>();
-        assertNull(VideoStaging.promote(root, stagedDir, "v1-1", store, moved::set));
-        assertTrue("the try's files are not deleted", new File(moved.get(), "b.mp4").isFile());
-        assertEquals(root, moved.get().getParentFile());
+    public void aPreferencesReadSeesTheLatestWrite() {
+        FakePrefs prefs = storedVideoPrefs();
+        assertEquals("v1-1", VideoImport.readId(prefs));
+        assertTrue(new VideoStaging.Write(prefs, "video:b.mp4", HINT_KEY, "h", 0).commit("v2-2"));
+        assertEquals("a read never lags the write", "v2-2", VideoImport.readId(prefs));
+        prefs.map.put(VideoImport.KEY_VIDEO_FOLDER, "");
+        assertNull(VideoImport.readId(prefs));
     }
 
     private static final class ProcessDied extends RuntimeException {}

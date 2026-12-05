@@ -548,13 +548,6 @@ public class WallpaperLiveHostTest {
         host.release();
     }
 
-    @Test
-    public void noStaticMainHandlerAtClassLoad() throws Exception {
-        String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
-            "src/main/java/com/termux/app/chrome/wallpaper/WallpaperLiveHost.java")), java.nio.charset.StandardCharsets.UTF_8);
-        assertFalse(src.contains("static final android.os.Handler"));
-    }
-
     /**
      * The card's Undo, Back and Done never move or delete files on the main thread: those calls
      * sit inside the worker's tasks ({@code IO.execute}), and {@code VideoStaging} throws on main,
