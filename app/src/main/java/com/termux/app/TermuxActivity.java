@@ -28523,7 +28523,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         com.termux.app.chrome.wallpaper.WallpaperSlots.Choice picked =
                             waiting.centred == com.termux.app.chrome.wallpaper.WallpaperSlots.Slot.LOCK
                                 ? waiting.pendingLock : waiting.pendingHome;
-                        picker.takePhoto(waiting.centred, picked.photoFile);
+                        // A return state without a pending photo for its slot has nothing to try.
+                        if (picked != null && picked.photoFile != null) {
+                            picker.takePhoto(waiting.centred, picked.photoFile);
+                        }
                     }
                     if (mEditWallpaper != null) liveHost.setStepRecorder(mEditWallpaper::recordMotion);
                 }
