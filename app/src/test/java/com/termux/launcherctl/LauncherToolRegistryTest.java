@@ -83,8 +83,11 @@ public class LauncherToolRegistryTest {
         LauncherToolRegistry.setTerlDesktop(false);
         assertEquals(97, registry.getUiTools().size());
         assertEquals(152, registry.getUiTools(true).size());
+        // window.new_left is retired like the splits: in no list, yet it still resolves by name.
+        assertTrue(LauncherToolRegistry.isRetiredUnderTerl(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT));
+        assertNotNull(registry.getTool(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT));
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
-            assertFalse("retired alias is not listed", LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool.name));
+            assertFalse(tool.name, LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool.name));
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
             assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())

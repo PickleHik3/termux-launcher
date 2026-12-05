@@ -1693,11 +1693,12 @@ public final class LauncherToolRegistry {
 
     /**
      * The tools Terl retires: every shell is a window there (ADR 0037), so no pane is split
-     * inside one. Whether they are retired now is {@link #retired}'s to say.
+     * inside one, and {@code window.new_left} is gone for {@code window.new_bay} (ADR 0050).
+     * Whether they are retired now is {@link #retired}'s to say.
      */
     public static boolean isRetiredUnderTerl(@Nullable String name) {
         return TOOL_PANE_SPLIT.equals(name) || TOOL_PANE_SPLIT_VERTICAL.equals(name)
-            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name);
+            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name) || TOOL_WINDOW_NEW_LEFT.equals(name);
     }
 
     /**
@@ -1713,8 +1714,6 @@ public final class LauncherToolRegistry {
 
     /** Whether {@code name} is listed with Terl's table in force or not. */
     private static boolean listedUnder(@NonNull String name, boolean terlTable) {
-        // The retired alias still resolves for a stored binding but is never offered beside its twin.
-        if (TOOL_WINDOW_NEW_LEFT.equals(name)) return false;
         return terlTable ? !retired(name, true) : !isTerlOnlyTool(name);
     }
 
