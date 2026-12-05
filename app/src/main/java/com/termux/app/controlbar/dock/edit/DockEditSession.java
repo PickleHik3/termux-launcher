@@ -80,6 +80,8 @@ public final class DockEditSession {
     }
 
     @Nullable private JournalSteps mJournalSteps;
+    /** Set while the journal's Revert drives the session: its commit reports no step. */
+    private boolean mQuiet;
 
     public void setJournalSteps(@Nullable JournalSteps steps) {
         mJournalSteps = steps;
@@ -101,7 +103,17 @@ public final class DockEditSession {
 
         @Override public boolean revertAll() {
             JournalSteps steps = mJournalSteps;
-            return (steps != null ? steps.revert() : revert()) == null;
+            // The journal's Revert ends the Dock's history at the start: it is no step of its own.
+            mQuiet = true;
+            try {
+                if ((steps != null ? steps.revert() : revert()) != null) return false;
+            } finally {
+                mQuiet = false;
+            }
+            mUndo.clear();
+            mPosition = 0;
+            mJoinKey = null;
+            return true;
         }
 
         @Override public void forget(long token) {
@@ -284,7 +296,7 @@ public final class DockEditSession {
         if (!mSink.save(next)) return REFUSED_BY_SINK;
         long token = mUndo.push(mCurrent);
         while (mUndo.size() > MAX_UNDO_STEPS) mUndo.removeFirst();
-        if (mJournal != null) mJournal.recorded(mDomain, token);
+        if (mJournal != null && !mQuiet) mJournal.recorded(mDomain, token);
         mPosition++;
         mCurrent = next;
         mKnown = next;

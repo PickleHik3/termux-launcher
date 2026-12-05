@@ -608,6 +608,10 @@ public class DockCardsSweepTest extends SweepBase {
                     Map<String, String[]> left = revertTo(rig, s0);
                     gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left),
                         left.isEmpty());
+                    // One Revert ends the visit's history: nothing counted, nothing to Undo.
+                    gesture(section, "Revert after the rebuild leaves the counter at 0",
+                        "badge '" + bar.doneBadge() + "', undo " + bar.canUndo(),
+                        bar.doneBadge().length() == 0 && !bar.canUndo());
                     return;
                 }
                 int clicks = 0;
