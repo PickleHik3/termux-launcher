@@ -758,18 +758,28 @@ public abstract class SweepBase {
     }
 
     /**
-     * (f): on a fresh rig, the action and then Revert put every store back as edit mode opened
-     * (Dock layouts and button definitions included). An action that changed nothing is not judged.
+     * (f): on a fresh rig, the variant's clicks, the action and then Revert put every store back as
+     * edit mode opened (Dock layouts and button definitions included); the clicks that brought the
+     * variant up (a look chosen) go back too. An action that changed nothing is not judged.
      */
     private void revertCheck(@NonNull String card, @NonNull Ctl ctl, @NonNull Variant variant,
                              @NonNull String what, @NonNull java.util.function.Consumer<Ctl> action) {
-        Rig rig = openVariant(rigThing(card), variant);
+        String thingId = rigThing(card);
+        Rig rig = newRig(FRONTS.getOrDefault(thingId, 0));
+        rig.open(thingId);
+        Map<String, String> s0 = rig.snapshot();
+        for (String key : variant.clicks) {
+            Ctl click = find(controls(rig), keyed(key));
+            if (click == null) return;
+            click.view.performClick();
+            rig.idle();
+        }
         Ctl c = find(controls(rig), ctl);
         if (c == null) return;
-        Map<String, String> s0 = rig.snapshot();
+        Map<String, String> before = rig.snapshot();
         action.accept(c);
         rig.idle();
-        if (diff(s0, rig.snapshot()).isEmpty()) return;
+        if (diff(before, rig.snapshot()).isEmpty()) return;
         Map<String, String[]> left = revertTo(rig, s0);
         boolean ok = left.isEmpty();
         TABLE.add(new String[] {card, label(ctl), what + ", Revert", ok ? "(restored)" : describe(left), "-", "-",
