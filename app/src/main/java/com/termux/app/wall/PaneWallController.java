@@ -1016,8 +1016,15 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @Nullable
     public com.termux.app.x11.X11PaneFrame attachDisplayWindow(@NonNull LayoutInflater inflater) {
         if (mDisplayWindow != null) return mDisplayWindow;
-        com.termux.app.x11.X11PaneFrame frame = (com.termux.app.x11.X11PaneFrame) inflater.inflate(
-            com.termux.R.layout.view_x11_pane, mWall, false);
+        return attachDisplayWindow((com.termux.app.x11.X11PaneFrame) inflater.inflate(
+            com.termux.R.layout.view_x11_pane, mWall, false));
+    }
+
+    /** {@code frame} built, stood on the wall as the display window. Separate for the tests. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    com.termux.app.x11.X11PaneFrame attachDisplayWindow(@NonNull com.termux.app.x11.X11PaneFrame frame) {
+        if (mDisplayWindow != null) return mDisplayWindow;
         frame.setStatusRowPx(mStatusRowPx);
         mWall.addView(frame);
         mDisplayWindow = frame;
@@ -1092,6 +1099,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             mWall.removeView(frame);
             frame.setStatusRowPx(0);
         }
+        // The wall parks a page it is not showing (GONE when the row has no Display cell, as
+        // on the tiling desktop; INVISIBLE and slid a width out when it is off screen). Its
+        // window shows it: whole, where the window puts it, so its surface comes up.
+        frame.setTranslationX(0f);
+        frame.setVisibility(View.VISIBLE);
         return frame;
     }
 
