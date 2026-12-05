@@ -28,11 +28,11 @@ public class DockTableTest {
     }
 
     @Test public void columnsAreAsManyCapsAsFit() {
-        assertEquals(5, DockTable.columns(360));
-        assertEquals(4, DockTable.columns(300));
-        assertEquals(1, DockTable.columns(63));
+        assertEquals("four across a phone", 4, DockTable.columns(360));
+        assertEquals(3, DockTable.columns(300));
+        assertEquals(1, DockTable.columns(79));
         assertEquals("never fewer than one", 1, DockTable.columns(0));
-        assertEquals(10, DockTable.columns(700));
+        assertEquals(8, DockTable.columns(700));
     }
 
     @Test public void headersComeWhereTheGroupChanges() {

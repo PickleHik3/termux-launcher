@@ -17,7 +17,7 @@ final class DockTable {
     private DockTable() { }
 
     /** The narrowest a cap is drawn, dp: the columns are as many as fit. */
-    static final int MIN_CAP_DP = 64;
+    static final int MIN_CAP_DP = 80;
 
     /** One cell: a group's header ({@link #item} null) or a cap. */
     static final class Cell {
