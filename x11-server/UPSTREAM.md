@@ -157,7 +157,12 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   over a surface the holder already has, and forgets the last window change; the controller
   connects and reloads preferences as on a first connect. Native calls the view makes with a zero
   context are skipped with one warning (`live()`), and `canTakeConnection()` lets the controller
-  hold back a descriptor it would otherwise leak into such a view.
+  hold back a descriptor it would otherwise leak into such a view. Every other native entry that
+  takes the context (input, zoom, anchor, stylus, lock keys, sync, logcat, connection request,
+  clipboard) is skipped on a plain `mNativeContext != 0` compare, silently on input paths. What
+  the Java side had pushed to the old context (renderer zoom, stylus, lock-key state) is
+  replayed by `replayNativeState()` on attach and again after connect, only when it differs from
+  a fresh context's.
 - **`stub/`** is upstream's `shell-loader/stub` — compile-only declarations of the hidden
   framework classes `CmdEntryPoint` reaches for while it runs outside an app process.
 - Only `res/values/arrays.xml` and `res/xml/preferences.xml` are vendored from upstream's

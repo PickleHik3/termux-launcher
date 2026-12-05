@@ -198,9 +198,12 @@ public final class X11DisplayHostController {
         clipboardSync.deactivate();
         LorieView attached = view;
         if (attached != null) attached.setCursorNameListener(null);
-        // The surface itself goes with the page (SurfaceView tears it down on its own); the X
-        // socket stays open, so the server and its clients never notice the page went away.
+        // The surface goes with the page (SurfaceView tears it down on its own) and so does the
+        // view's native context, which closes its connection to the server when the view leaves
+        // its window. The server and its clients stay up: the next attached view takes a fresh
+        // X socket from the server (getXConnection) once it holds a new context.
         view = null;
+        warnedNoContext = false;
         host.setLorieView(null);
     }
 
@@ -226,6 +229,7 @@ public final class X11DisplayHostController {
         link.release();
         announcement = null;
         view = null;
+        warnedNoContext = false;
         host.release();
         setRunning(false);
     }
@@ -289,12 +293,13 @@ public final class X11DisplayHostController {
         }
     }
 
+    /** Said once per view that cannot take a connection; reset when the view goes or connects. */
+    private boolean warnedNoContext;
+
     /**
      * Ask the server for the X socket and give it to the view. Upstream retries this on a timer
      * because the server opens its port before it is ready to hand the descriptor over.
      */
-    private boolean warnedNoContext;
-
     private void tryConnect() {
         LorieView live = view;
         if (live == null) return;
