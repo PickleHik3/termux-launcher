@@ -242,7 +242,7 @@ public final class WallpaperSlots {
      * {@code FLAG_LOCK} when Lock is Same as Home), Lock with {@code FLAG_LOCK}. {@link Choice#photo()}
      * with no picture is recorded only.
      */
-    public static void apply(@NonNull Activity activity, @NonNull Slot slot, @NonNull Choice choice,
+    public static void apply(@NonNull Context activity, @NonNull Slot slot, @NonNull Choice choice,
                              @Nullable Callback cb) {
         Context app = activity.getApplicationContext();
         // The plan needs the Lock slot as the system has it now, which is read off the main thread.

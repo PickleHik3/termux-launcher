@@ -206,6 +206,11 @@ public final class EditWallpaper implements ThingProvider {
 
         /** {@link PendingWallpaper#recoverAfterProcessDeath} on the app's files. Worker. */
         @WorkerThread boolean recoverAfterProcessDeath();
+
+        /** Sets {@code choice} on the phone's lock screen, as the picker's Lock card does; {@code cb} on the main thread. */
+        @MainThread default void setLock(@NonNull WallpaperSlots.Choice choice, @NonNull WallpaperSlots.Callback cb) {
+            cb.onDone(false, "no_lock_slot");
+        }
     }
 
     /**
@@ -232,7 +237,26 @@ public final class EditWallpaper implements ThingProvider {
     /** A copy for the launcher alone starts with this; one for the phone with {@link #PHONE}. */
     private static final String APP_ONLY = "a-";
     private static final String PHONE = "p-";
+    /** A Lock photo's own copy starts with this; it stays pinned while a visit holds it. */
+    private static final String LOCK = "l-";
     private static final AtomicLong COPY_SEQ = new AtomicLong();
+
+    /**
+     * A visit carried over a rebuild of the window ({@link #park}): the owner of its preview and
+     * its Lock tries, for the rebuilt window's instance to take back on its first attach.
+     */
+    private static final class Parked {
+        @NonNull final VisitToken token;
+        @NonNull final List<WallpaperSlots.Choice> locks;
+
+        Parked(@NonNull VisitToken token, @NonNull List<WallpaperSlots.Choice> locks) {
+            this.token = token;
+            this.locks = locks;
+        }
+    }
+
+    /** The visit parked over a rebuild; taken by the next attach (main thread). */
+    @Nullable private static Parked sParked;
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "edit-wallpaper");
@@ -283,6 +307,8 @@ public final class EditWallpaper implements ThingProvider {
     /** The number of the newest recorded motion step: a pick in flight above it is the newer choice (main thread). */
     private long mMotionSeq;
     @Nullable private Motion mMotion;
+    /** The Lock choices tried in this visit, oldest first (main thread): Done sets the newest, after Home. */
+    private final List<WallpaperSlots.Choice> mLockTries = new ArrayList<>();
     /** A journal is attached (main thread). */
     private boolean mOpen;
     @Nullable private EditJournal mJournal;
@@ -376,6 +402,10 @@ public final class EditWallpaper implements ThingProvider {
             endVisit();
             return;
         }
+        // A visit carried over a rebuild of the window continues here: its preview and Lock tries
+        // are this visit's (the first attach after the park takes them, whoever parked them).
+        final Parked parked = sParked;
+        sParked = null;
         mJournal = journal;
         mOpen = true;
         mVisit++;
@@ -384,20 +414,64 @@ public final class EditWallpaper implements ThingProvider {
         mMotionSeq = mRequestSeq;
         mVisitToken = new VisitToken(mInstance);
         mSteps.attach(journal);
+        if (parked != null) {
+            for (WallpaperSlots.Choice lock : parked.locks) recordLock(lock);
+        }
         // Not on the engine's monitor: a set running on the worker does not hold this up.
         mEngine.setListener(mListener);
-        settleForeign();
+        settleForeign(parked == null ? null : parked.token);
+    }
+
+    /**
+     * Edit mode is carried over a rebuild of the window ({@code EditModeController.carry}): the
+     * preview this visit made and its Lock tries stay for the rebuilt window's visit, so neither
+     * this visit's leaving nor the activity's teardown puts them back. Resuming instead
+     * ({@link #unpark}) cancels it.
+     */
+    @MainThread
+    @Override public void park() {
+        sParked = mOpen ? new Parked(mVisitToken, new ArrayList<>(mLockTries)) : null;
+    }
+
+    /**
+     * The window that parked this visit came back without being rebuilt (the activity resumed):
+     * the visit is its own again, and its way out puts the preview back as usual.
+     */
+    @MainThread
+    public void unpark() {
+        Parked parked = sParked;
+        if (parked != null && parked.token.instance == mInstance) sParked = null;
+    }
+
+    /** Whether this instance's visit is parked for a rebuilt window. */
+    private boolean parkedHere() {
+        Parked parked = sParked;
+        return parked != null && parked.token == mVisitToken;
     }
 
     /**
      * A preview an earlier activity's teardown could not put back goes back now, before this
-     * visit tries anything, so this visit's Done can never set it.
+     * visit tries anything, so this visit's Done can never set it. One made by {@code adopt}, the
+     * visit parked over a rebuild, is this visit's: it stays, with its photo steps.
      */
-    private void settleForeign() {
+    private void settleForeign(@Nullable final VisitToken adopt) {
         final VisitToken token = mVisitToken;
+        final int visit = mVisit;
         mEnv.onWorker(() -> {
             Object owner = mEngine.owner();
             if (owner == null || owner == token) return;
+            if (owner == adopt) {
+                mEngine.setOwner(token);
+                final List<File> chain = mEngine.shownChain();
+                final File now = mEngine.candidate();
+                mEnv.onMain(() -> {
+                    if (visit == mVisit) syncSteps(chain);
+                    changed();
+                    mRefresh.wallpaperChanged();
+                    watchShown(now);
+                });
+                return;
+            }
             boolean wasPending = mEngine.isPending();
             if (!mEngine.discard()) Logger.logError(LOG_TAG, "Putting an earlier visit's wallpaper back failed");
             if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
@@ -470,6 +544,8 @@ public final class EditWallpaper implements ThingProvider {
      */
     @MainThread
     public void release() {
+        // Parked over a rebuild: the rebuilt window's visit takes the preview, so nothing goes back.
+        final boolean parked = parkedHere();
         endVisit();
         // A Done already posted keeps its writes: they run in its commit job whatever happens here.
         mWatcher = null;
@@ -480,6 +556,7 @@ public final class EditWallpaper implements ThingProvider {
         final Object instance = mInstance;
         final PendingWallpaper engine = mEngine;
         final Env env = mEnv;
+        if (parked) return;
         // Holds no reference to this instance: should the put-back fail, the engine keeps only the
         // token, and the next visit settles it (settleForeign).
         env.onWorker(() -> {
@@ -498,6 +575,8 @@ public final class EditWallpaper implements ThingProvider {
     }
 
     private void endVisit() {
+        // Lock tries a parked visit carries stay pinned for the rebuilt window's.
+        dropLockTries(parkedHere() ? new ArrayList<>(mLockTries) : Collections.<WallpaperSlots.Choice>emptyList());
         mVisit++;
         mOpen = false;
         mJournal = null;
@@ -505,6 +584,47 @@ public final class EditWallpaper implements ThingProvider {
         mSteps.attach(null);
         mSteps.clear();
         mEngine.clearListener(mListener);
+    }
+
+    // ---------------------------------------------------------------- the Lock tries
+
+    /** A Lock choice tried: one step, whose Undo takes it back off the visit's tries. */
+    @MainThread
+    private void recordLock(@NonNull final WallpaperSlots.Choice lock) {
+        mLockTries.add(lock);
+        mSteps.record(WallpaperSteps.Kind.OTHER, () -> {
+            int at = mLockTries.lastIndexOf(lock);
+            if (at < 0) return false;
+            mLockTries.remove(at);
+            unpinLock(lock);
+            changed();
+            return true;
+        });
+    }
+
+    /** Lets go of every Lock try but those in {@code keep}, their copies with them. */
+    @MainThread
+    private void dropLockTries(@NonNull List<WallpaperSlots.Choice> keep) {
+        for (WallpaperSlots.Choice lock : mLockTries) {
+            if (!keep.contains(lock)) unpinLock(lock);
+        }
+        mLockTries.clear();
+    }
+
+    /** A Lock photo's own copy is no longer held: it goes with the next prune. */
+    private void unpinLock(@NonNull WallpaperSlots.Choice lock) {
+        final File copy = lock.photoFile;
+        if (copy == null || !copy.getName().startsWith(LOCK)) return;
+        mEnv.onWorker(() -> {
+            sPinned.remove(copy.getAbsolutePath());
+            pruneCopies();
+        });
+    }
+
+    /** The newest Lock try, or null when the visit tried none. */
+    @Nullable
+    private WallpaperSlots.Choice newestLock() {
+        return mLockTries.isEmpty() ? null : mLockTries.get(mLockTries.size() - 1);
     }
 
     /**
@@ -526,6 +646,11 @@ public final class EditWallpaper implements ThingProvider {
         // Done's other writes are taken now and ride the commit job below: they never wait for the
         // main thread, this visit or this activity.
         final List<DoneWrite> writes = done ? collectWrites() : Collections.<DoneWrite>emptyList();
+        // A leaving for a rebuild of the window keeps the preview for the rebuilt window's visit.
+        final boolean keep = !done && parkedHere();
+        // Done sets the newest Lock try after Home; its copy stays pinned until that set answers.
+        final WallpaperSlots.Choice lock = done ? newestLock() : null;
+        if (lock != null) mLockTries.remove(mLockTries.size() - 1);
         endVisit();
         if (commit) mCommitVisit = closing;
         mEnv.onWorker(() -> {
@@ -558,7 +683,7 @@ public final class EditWallpaper implements ThingProvider {
                 }
                 // Back, a failed set, a video or shader chosen last, or nothing left to set: the
                 // committed picture shows and the candidates (redo's too) go.
-                if (set == null && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+                if (set == null && !keep && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
                 now = mEngine.candidate();
                 if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
                 result = runWrites(writes, committed != null ? Outcome.set(committed)
@@ -572,8 +697,26 @@ public final class EditWallpaper implements ThingProvider {
                 if (committed != null && result.kind != Outcome.Kind.SET) result = Outcome.set(committed);
             }
             finish(done, writes, wasPending, committed, now, result);
+            if (lock != null) mEnv.onMain(() -> setLock(lock));
         });
         if (motionWins) motion.commit();
+    }
+
+    /**
+     * Done's Lock part: the newest Lock try goes to the lock screen, after Home's set (a Same as
+     * Home then copies the picture Home now has). Its copy goes once the set answers.
+     */
+    @MainThread
+    private void setLock(@NonNull final WallpaperSlots.Choice lock) {
+        try {
+            mEnv.setLock(lock, (ok, error) -> {
+                if (!ok) Logger.logError(LOG_TAG, "Setting the lock screen failed: " + error);
+                unpinLock(lock);
+            });
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Setting the lock screen failed", e);
+            unpinLock(lock);
+        }
     }
 
     /**
@@ -939,8 +1082,15 @@ public final class EditWallpaper implements ThingProvider {
     @WorkerThread
     @Nullable
     private File ownCopy(@NonNull File picture, boolean appOnly) {
+        return ownCopy(picture, appOnly ? APP_ONLY : PHONE);
+    }
+
+    /** The same, named with {@code prefix} ({@link #APP_ONLY}, {@link #PHONE} or {@link #LOCK}). */
+    @WorkerThread
+    @Nullable
+    private File ownCopy(@NonNull File picture, @NonNull String prefix) {
         if (!picture.isFile()) return null;
-        File copy = newCopy(appOnly);
+        File copy = newCopy(prefix);
         if (copy == null) return null;
         try {
             RecentWallpapers.copy(picture, copy);
@@ -958,9 +1108,15 @@ public final class EditWallpaper implements ThingProvider {
     @WorkerThread
     @Nullable
     private File newCopy(boolean appOnly) {
+        return newCopy(appOnly ? APP_ONLY : PHONE);
+    }
+
+    @WorkerThread
+    @Nullable
+    private File newCopy(@NonNull String prefix) {
         File dir = mEnv.candidateDir();
         if (!dir.isDirectory() && !dir.mkdirs()) return null;
-        return new File(dir, (appOnly ? APP_ONLY : PHONE) + System.currentTimeMillis()
+        return new File(dir, prefix + System.currentTimeMillis()
             + "-" + COPY_SEQ.incrementAndGet() + ".png");
     }
 
@@ -1001,8 +1157,8 @@ public final class EditWallpaper implements ThingProvider {
 
     /**
      * The picker's slots while edit mode is open: a photo for Home (also one for the launcher
-     * alone) is tried on the live screen instead of set, and set on Done; everything else (Lock
-     * alone, records) goes through as before.
+     * alone) is tried on the live screen instead of set, and set on Done; a Lock choice is kept
+     * and set on Done, after Home; everything else (records) goes through as before.
      */
     @NonNull
     public WallpaperPickerPage.Slots slots(@NonNull Activity activity, @NonNull WallpaperPickerPage.Slots inner) {
@@ -1032,6 +1188,10 @@ public final class EditWallpaper implements ThingProvider {
                 report(cb, "closed");
                 return;
             }
+            if (slot == WallpaperSlots.Slot.LOCK) {
+                tryLock(visit, choice, cb);
+                return;
+            }
             // A photo is planned and tried in one worker step, so a Done pressed meanwhile waits
             // for it and sets it.
             final boolean photo = choice.photo;
@@ -1059,6 +1219,40 @@ public final class EditWallpaper implements ThingProvider {
                         return;
                     }
                     mInner.apply(slot, choice, cb);
+                });
+            });
+        }
+
+        /**
+         * A Lock choice is kept for Done, never set now: a photo as a copy of its own (pinned, so
+         * no prune or fresh page takes it), Same as Home as it is. One Undo step.
+         */
+        private void tryLock(final int visit, @NonNull final WallpaperSlots.Choice choice,
+                             @Nullable final WallpaperSlots.Callback cb) {
+            final File picture = choice.photo ? choice.photoFile : null;
+            if (choice.photo && picture == null) {
+                report(cb, "not_found");
+                return;
+            }
+            mEnv.onWorker(() -> {
+                File copy = null;
+                if (picture != null && accepts(visit)) {
+                    copy = ownCopy(picture, LOCK);
+                    if (copy != null) sPinned.add(copy.getAbsolutePath());
+                }
+                final File kept = copy;
+                mEnv.onMain(() -> {
+                    if (visit != mVisit || !mOpen) {
+                        if (kept != null) unpinLock(WallpaperSlots.Choice.photo(kept));
+                        report(cb, "closed");
+                        return;
+                    }
+                    if (picture != null && kept == null) {
+                        report(cb, "not_found");
+                        return;
+                    }
+                    recordLock(kept != null ? WallpaperSlots.Choice.photo(kept) : choice);
+                    report(cb, null);
                 });
             });
         }
@@ -1140,6 +1334,10 @@ public final class EditWallpaper implements ThingProvider {
 
         @Override public boolean recoverAfterProcessDeath() {
             return PendingWallpaper.recoverAfterProcessDeath(new PendingWallpaperPort(mApp));
+        }
+
+        @Override public void setLock(@NonNull WallpaperSlots.Choice choice, @NonNull WallpaperSlots.Callback cb) {
+            WallpaperSlots.apply(mApp, WallpaperSlots.Slot.LOCK, choice, cb);
         }
     }
 }
