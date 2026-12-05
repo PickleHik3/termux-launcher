@@ -236,6 +236,24 @@ public class WidgetEditModeThingsTest {
             second.repository.get(1).cell);
     }
 
+    @Test public void revertLeavesNoStepAndNothingToUndo() {
+        Fixture f = new Fixture();
+        f.put(1, new WidgetCellRect(0, 0, 1, 1));
+        f.renderAndLayout();
+        EditJournal journal = f.open();
+        f.select(1);
+        f.moveTo(1, new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(1, 0, 2, 1));
+        f.moveTo(1, new WidgetCellRect(1, 0, 2, 1), new WidgetCellRect(2, 0, 3, 1));
+        assertEquals(2, journal.size());
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), f.repository.get(1).cell);
+        assertEquals("Revert is no step of its own", 0, journal.size());
+        assertFalse(journal.canUndo());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
+    }
+
     @NonNull
     private static Thing named(@Nullable Thing thing, @NonNull String label) {
         assertNotNull(thing);
