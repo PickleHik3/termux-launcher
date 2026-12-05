@@ -50,6 +50,8 @@ public final class PagesJournal implements EditJournal.Domain {
         boolean removeEmptyHomePage(int index);
         /** The id of the one window Workspace {@code number} holds; 0 when it holds none or several. */
         long freshWindow(int number);
+        /** The highest window id handed out so far; windows made later have a higher one. */
+        long newestWindowId();
         /**
          * Workspace {@code number} closes when only its fresh window {@code windowId} is in it; false
          * when it is still there (it holds more, or its shell asked first and has not been answered
@@ -75,6 +77,8 @@ public final class PagesJournal implements EditJournal.Domain {
         long key;
         /** The fresh window an added Workspace was made with; 0 otherwise or until it arrives. */
         long window;
+        /** The newest window id when an added Workspace's step was made: its fresh window is above it. */
+        long floor;
         /** The index or number it stood at before the step. */
         final int was;
         /** What a removed Home page held. */
@@ -166,10 +170,22 @@ public final class PagesJournal implements EditJournal.Domain {
         if (id >= 0) record(new Step(Kind.ADD_HOME, id, 0, index, null));
     }
 
+    /** The newest window id now: taken just before a Workspace is added, so its fresh window is above it. */
+    public long windowMark() {
+        return mOps.newestWindowId();
+    }
+
+    /** As {@link #addedWorkspace(int, long)} with no mark: any single window of it may be its fresh one. */
     public void addedWorkspace(int number) {
+        addedWorkspace(number, 0);
+    }
+
+    /** Workspace {@code number} was added; {@code mark} is {@link #windowMark} from just before. */
+    public void addedWorkspace(int number, long mark) {
         // The new Workspace's shell can arrive after this call: the step then learns who it is
         // (learn, or Undo) instead of being dropped.
         Step step = new Step(Kind.ADD_WORKSPACE, -1, 0, 0, number, null);
+        step.floor = mark;
         resolve(step);
         if (step.window == 0) mPending.add(step);
         record(step);
@@ -188,6 +204,8 @@ public final class PagesJournal implements EditJournal.Domain {
     private void resolve(@NonNull Step step) {
         if (step.window != 0) return;
         long window = mOps.freshWindow(step.was);
+        // A window older than the step is the user's, moved in: never this step's to close.
+        if (window <= step.floor) return;
         long key = window == 0 ? 0 : mOps.workspaceKey(step.was);
         if (key == 0) return;
         step.key = key;

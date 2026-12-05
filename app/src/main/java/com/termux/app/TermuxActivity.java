@@ -28481,9 +28481,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (bare) liveHost.commit(done, failed);
                         else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
-                    @Override public boolean showsShortPicker() { return liveHost.showsShortPicker(); }
-                    @Override public void setSideChangedListener(@Nullable Runnable listener) {
-                        liveHost.setSideChangedListener(listener);
+                    @Override public int contentHeightPx(int widthPx) { return liveHost.contentHeightPx(widthPx); }
+                    @Override public void setContentChangedListener(@Nullable Runnable listener) {
+                        liveHost.setContentChangedListener(listener);
                     }
                     @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
                     @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
@@ -41371,6 +41371,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int id = homePageId(index);
             if (id < 0 || TermuxActivity.this.homePageContents(id) > 0) return false;
             return mWidgetPaneController != null && mWidgetPaneController.removePage(id);
+        }
+        @Override public long newestWindowId() {
+            return mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().newestWindowId();
         }
         @Override public long freshWindow(int number) {
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null

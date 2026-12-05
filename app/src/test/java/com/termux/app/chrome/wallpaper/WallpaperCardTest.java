@@ -69,12 +69,13 @@ public class WallpaperCardTest {
         }
     }
 
-    private static final class FakePage implements AppearanceSurfaceController.OverviewPage {
+    private static class FakePage implements AppearanceSurfaceController.OverviewPage {
         final View root;
         boolean pending;
         boolean consumesBack;
-        boolean shortPicker;
-        @Nullable Runnable sideChanged;
+        /** The Photo side's height in px; -1 fills (Video, Shader). */
+        int contentHeight = -1;
+        @Nullable Runnable contentChanged;
         int shown;
         int released;
         int committed;
@@ -110,12 +111,12 @@ public class WallpaperCardTest {
             return pending;
         }
 
-        @Override public boolean showsShortPicker() {
-            return shortPicker;
+        @Override public int contentHeightPx(int widthPx) {
+            return contentHeight;
         }
 
-        @Override public void setSideChangedListener(@Nullable Runnable listener) {
-            sideChanged = listener;
+        @Override public void setContentChangedListener(@Nullable Runnable listener) {
+            contentChanged = listener;
         }
 
         @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
@@ -350,25 +351,62 @@ public class WallpaperCardTest {
         mCard.build(mContext, mThing);
         mCard.shown(mThing);
         FakePage page = new FakePage(mContext);
-        page.shortPicker = true;
+        page.contentHeight = dp(180);
         mHost.ready.accept(page);
-        assertEquals(dp(WallpaperCard.PICKER_SHORT_HEIGHT_DP), pickerFrameHeight(page));
-        assertTrue(WallpaperCard.pickerHeightDp(true) < WallpaperCard.pickerHeightDp(false));
+        assertEquals(dp(180), pickerFrameHeight(page));
 
-        // Video or Shader needs the full height back; Photo with no strip again is short.
-        page.shortPicker = false;
-        assertNotNull(page.sideChanged);
-        page.sideChanged.run();
+        // Video or Shader fills the fixed height; Photo again is its own height.
+        page.contentHeight = -1;
+        assertNotNull(page.contentChanged);
+        page.contentChanged.run();
         assertEquals(dp(WallpaperCard.PICKER_HEIGHT_DP), pickerFrameHeight(page));
-        page.shortPicker = true;
-        page.sideChanged.run();
-        assertEquals(dp(WallpaperCard.PICKER_SHORT_HEIGHT_DP), pickerFrameHeight(page));
+        page.contentHeight = dp(180);
+        page.contentChanged.run();
+        assertEquals(dp(180), pickerFrameHeight(page));
     }
 
     @Test
-    public void thePickerKeepsItsFullHeightWithRecentPictures() {
-        FakePage page = cardUp();
-        assertEquals(dp(WallpaperCard.PICKER_HEIGHT_DP), pickerFrameHeight(page));
+    public void recentsArrivingAfterOpenGrowThePicker() {
+        mCard.build(mContext, mThing);
+        mCard.shown(mThing);
+        FakePage page = new FakePage(mContext);
+        page.contentHeight = dp(180);
+        mHost.ready.accept(page);
+        int without = pickerFrameHeight(page);
+
+        // The strip's tiles arrive: the frame grows so the strip shows.
+        page.contentHeight = dp(300);
+        page.contentChanged.run();
+        assertTrue(pickerFrameHeight(page) > without);
+        assertEquals(dp(300), pickerFrameHeight(page));
+
+        // And back when they go.
+        page.contentHeight = dp(180);
+        page.contentChanged.run();
+        assertEquals(without, pickerFrameHeight(page));
+    }
+
+    @Test
+    public void chooseThePhotoIsNotClippedAtFontScale13() {
+        android.content.res.Configuration config = new android.content.res.Configuration(
+            mContext.getResources().getConfiguration());
+        config.fontScale = 1.3f;
+        Context big = mContext.createConfigurationContext(config);
+        android.widget.Button choose = new android.widget.Button(big);
+        choose.setText("Choose photo");
+        FakePage page = new FakePage(mContext) {
+            @Override public int contentHeightPx(int widthPx) {
+                choose.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                return choose.getMeasuredHeight();
+            }
+        };
+        mCard.build(mContext, mThing);
+        mCard.shown(mThing);
+        mHost.ready.accept(page);
+        assertTrue("the frame holds what the control measures at the larger font",
+            pickerFrameHeight(page) >= choose.getMeasuredHeight());
+        assertTrue(choose.getMeasuredHeight() > 0);
     }
 
     @Test

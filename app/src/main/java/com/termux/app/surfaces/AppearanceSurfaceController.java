@@ -141,13 +141,19 @@ public final class AppearanceSurfaceController {
          */
         default void restoreSide(@NonNull String side, int scrollY) {}
 
-        /** Photo is showing with no picture strip: the card holds it shorter. False by default. */
-        default boolean showsShortPicker() {
-            return false;
+        /**
+         * The height the page needs at {@code widthPx} while it is the Photo side, px, measured from
+         * its own views; -1 when it fills the room it is given (Video, Shader). -1 by default.
+         */
+        default int contentHeightPx(int widthPx) {
+            return -1;
         }
 
-        /** Runs {@code listener} when the page changes side (Photo, Video, Shader); null stops it. */
-        default void setSideChangedListener(@Nullable Runnable listener) {}
+        /**
+         * Runs {@code listener} when what {@link #contentHeightPx} reports may have changed: the side
+         * (Photo, Video, Shader) or the picture strip's tiles. Null stops it.
+         */
+        default void setContentChangedListener(@Nullable Runnable listener) {}
 
         /**
          * Whether a pick or framing step the page launched has not answered yet: whoever hosts it

@@ -710,6 +710,7 @@ public final class WallpaperLiveHost {
     @NonNull
     private View buildKindRow(@NonNull Context context) {
         View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill, null, false);
+        mKindRow = row;
         // The settings row's title and summary header is not wanted: the segments are the row.
         ((ViewGroup) row).getChildAt(0).setVisibility(View.GONE);
         MaterialButtonToggleGroup group = row.findViewById(R.id.segmented_pill_track);
@@ -811,20 +812,35 @@ public final class WallpaperLiveHost {
             mPage = null;
             showList();
         }
-        Runnable changed = mSideChanged;
-        if (changed != null) changed.run();
+        notifyContentChanged();
     }
 
-    @Nullable private Runnable mSideChanged;
+    @Nullable private Runnable mContentChanged;
+    /** The Photo | Video | Shader row, measured for the card's height. */
+    @Nullable private View mKindRow;
 
-    /** Runs when Photo, Video or Shader is shown (the card re-fits its height); null stops it. */
-    public void setSideChangedListener(@Nullable Runnable listener) {
-        mSideChanged = listener;
+    /** Runs when the side or the picker's strip changed (the card re-fits its height); null stops it. */
+    public void setContentChangedListener(@Nullable Runnable listener) {
+        mContentChanged = listener;
+        mPicker.setStripChangedListener(listener == null ? null : this::notifyContentChanged);
     }
 
-    /** Photo is showing with nothing in its strip: the picker needs only its controls' height. */
-    public boolean showsShortPicker() {
-        return !mReleased && mKind == WallpaperMotion.Kind.PHOTO && mPicker.stripShowsNothing();
+    private void notifyContentChanged() {
+        Runnable changed = mContentChanged;
+        if (changed != null && !mReleased) changed.run();
+    }
+
+    /** Photo's height at {@code widthPx}: the kind row and the picker's controls; -1 on Video or Shader. */
+    public int contentHeightPx(int widthPx) {
+        if (mReleased || mKind != WallpaperMotion.Kind.PHOTO || widthPx <= 0) return -1;
+        int row = 0;
+        View kindRow = mKindRow;
+        if (kindRow != null) {
+            kindRow.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            row = kindRow.getMeasuredHeight();
+        }
+        return row + mPicker.contentHeightPx(widthPx);
     }
 
     private void hidePages() {
