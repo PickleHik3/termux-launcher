@@ -31,6 +31,8 @@ final class PlaceDrawer {
     @NonNull private final Paint mText;
     @NonNull private final RectF mScratch;
     @NonNull private final RectF mBadge;
+    /** Whether the badge draws its label: decided at layout by {@link #fitBadge}. */
+    private boolean mLabelShown = true;
     @Nullable private final Drawable mHomeIcon;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
@@ -63,13 +65,73 @@ final class PlaceDrawer {
      * The badge's width in a row: its icon, on a Workspace its number, and in two rows the place's
      * label ("Home", or the Workspace's own name) after them, as the prototype's pill reads.
      */
-    float badgeRowWidth(@NonNull ControlBarRows rows) {
+    float fullWidth(@NonNull ControlBarRows rows) {
+        return rowWidth(rows, true);
+    }
+
+    /** The badge's width without its label: the icon (and a Workspace's number) alone. */
+    float iconOnlyWidth(@NonNull ControlBarRows rows) {
+        return rowWidth(rows, false);
+    }
+
+    /**
+     * The badge's width in a span giving it {@code room}: the label stays only when the whole
+     * label fits, otherwise the badge is its icon alone, never a clipped label. The badge never
+     * leaves its span: with less room than the icon it is the room.
+     */
+    float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
+        float full = fullWidth(rows);
+        return fits(full, room) ? full : Math.min(room, iconOnlyWidth(rows));
+    }
+
+    /**
+     * Whether a width fits a room read back from a laid-out rect: half a pixel of slack, so a span
+     * sized to the full width never loses the label to float rounding.
+     */
+    private static boolean fits(float width, float room) {
+        return width <= room + FIT_SLACK_PX;
+    }
+
+    private static final float FIT_SLACK_PX = 0.5f;
+
+    /**
+     * Settles the badge in {@link #mBadge}, whose width is the room its span gives: shortens it to
+     * what {@link #badgeWidthWithin} answers and records whether the label is drawn, so the draw
+     * only reads the answer. Every layout that sets the horizontal badge calls it next to the set.
+     */
+    void fitBadge(@NonNull ControlBarRows rows) {
+        float room = mBadge.width();
+        if (room <= 0f) {
+            clearBadge();
+            return;
+        }
+        mBadge.right = mBadge.left + badgeWidthWithin(rows, room);
+        mLabelShown = fits(fullWidth(rows), room);
+    }
+
+    /** Empties the badge (nothing drawn, nothing to hit) and forgets the label decision. */
+    void clearBadge() {
+        mBadge.setEmpty();
+        mLabelShown = true;
+    }
+
+    /** A badge set by a layout that does not fit it (a capsule, the rail): its label is as it reads. */
+    void unfitBadge() {
+        mLabelShown = true;
+    }
+
+    /** Whether the badge draws its label, as {@link #fitBadge} last decided. */
+    boolean labelShown() {
+        return mLabelShown;
+    }
+
+    private float rowWidth(@NonNull ControlBarRows rows, boolean withLabel) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
         if (!rows.home) {
             badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
             if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
         }
-        String label = badgeLabel(rows);
+        String label = withLabel ? badgeLabel(rows) : null;
         if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
         return badgeWidth;
     }
@@ -130,7 +192,7 @@ final class PlaceDrawer {
             x += iconSize;
         }
         String label = badgeLabel(rows);
-        if (label != null) {
+        if (label != null && mLabelShown) {
             mText.setColor(mKit.ink);
             Paint.FontMetrics metrics = mText.getFontMetrics();
             canvas.drawText(label, x + dp(BADGE_LABEL_GAP_DP),

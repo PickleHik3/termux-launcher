@@ -536,6 +536,21 @@ public class ControlBarViewTest {
         assertTrue("the label widens the pill past its icon", withLabel > 8f + 17f + 10f + 20f);
     }
 
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void homesBadgeDropsItsLabelWhenTheChipIsTooNarrowForIt() {
+        ControlBarRows home = ControlBarRows.of(ControlBarFront.home(1, 0));
+        float density = activity.getResources().getDisplayMetrics().density;
+        float iconOnly = view.badgeIconOnlyWidth(home);
+        assertEquals("the icon and its padding", (8f + ControlBarView.BADGE_ICON_DP + 10f) * density, iconOnly, 1f);
+        float full = view.badgeWidthWithin(home, 10000f);
+        assertTrue("Home reads wider than its icon", full > iconOnly);
+        assertEquals("room one px short: the icon alone", iconOnly, view.badgeWidthWithin(home, full - 1f), 0.01f);
+        assertEquals("less room than the icon: the badge stays within the room", 5f, view.badgeWidthWithin(home, 5f), 0.01f);
+        assertEquals("no room: no badge", 0f, view.badgeWidthWithin(home, 0f), 0.01f);
+        assertEquals("room enough: the label stays", full, view.badgeWidthWithin(home, full), 0.01f);
+        assertEquals("a rounding shortfall keeps the label", full, view.badgeWidthWithin(home, full - 0.3f), 0.01f);
+    }
+
     @Test public void aNamedWorkspacesBadgeReadsItsNameAndAnUnnamedOneItsNumberAlone() {
         ControlBarRows named = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL,
             Arrays.asList(new ControlBarFront.Window(1, WindowKind.SHELL)), 1).named("Build"));

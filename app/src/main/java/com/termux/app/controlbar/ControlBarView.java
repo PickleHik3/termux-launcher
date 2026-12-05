@@ -1639,13 +1639,15 @@ public final class ControlBarView extends View {
         switch (block) {
             case PLACE:
                 if (rows.home) {
-                    mBadge.set(from, centre - badge / 2f, from + Math.min(room, badgeRowWidth(rows)),
+                    mBadge.set(from, centre - badge / 2f, from + room,
                         centre + badge / 2f);
+                    mPlace.fitBadge(rows);
                     mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, bottom - top, badge);
                 } else {
                     // The Workspaces capsule: as long as it needs, at most its span.
                     float length = placeCapsule(rows, false, centre, tool, from, room);
                     mBadge.set(cell(false, centre, ControlBarRows.Zone.TOOLS, tool, from, from + length));
+                    mPlace.unfitBadge();
                 }
                 break;
             case READINGS: {
@@ -3099,7 +3101,7 @@ public final class ControlBarView extends View {
         mPinnedCells.clear();
         mRunMore.setEmpty();
         mRunPages = 1;
-        mBadge.setEmpty();
+        mPlace.clearBadge();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
@@ -3484,12 +3486,21 @@ public final class ControlBarView extends View {
         }
     }
 
-    /** The badge's width in a row ({@link PlaceDrawer#badgeRowWidth}). */
+    /** The badge's wanted width in a row ({@link PlaceDrawer#fullWidth}). */
     private float badgeRowWidth(@NonNull ControlBarRows rows) {
-        return mPlace.badgeRowWidth(rows);
+        return mPlace.fullWidth(rows);
     }
 
     static final float BADGE_LABEL_GAP_DP = 8f;
+
+    /** The badge's width in a span giving it {@code room} ({@link PlaceDrawer#badgeWidthWithin}). */
+    float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
+        return mPlace.badgeWidthWithin(rows, room);
+    }
+
+    float badgeIconOnlyWidth(@NonNull ControlBarRows rows) {
+        return mPlace.iconOnlyWidth(rows);
+    }
 
     /** What the badge reads after its icon in two rows ({@link PlaceDrawer#badgeLabel}). */
     @Nullable
@@ -3648,6 +3659,8 @@ public final class ControlBarView extends View {
             switch (zone) {
                 case PLACE:
                     mBadge.set(cells[i]);
+                    if (!vertical && rows.home) mPlace.fitBadge(rows);
+                    else mPlace.unfitBadge();
                     break;
                 case READING:
                     mReading.set(cells[i]);
