@@ -315,8 +315,12 @@ public final class EditSurfaceLook {
      */
     public static void tintSwitch(@NonNull android.widget.Switch toggle) {
         Context context = toggle.getContext();
-        int ink = ink(context);
-        int accent = accent(context);
+        tintSwitch(toggle, ink(context), accent(context));
+    }
+
+    /** {@link #tintSwitch(android.widget.Switch)} for a surface that already holds its ink and accent. */
+    public static void tintSwitch(@NonNull android.widget.Switch toggle, @ColorInt int ink,
+                                  @ColorInt int accent) {
         int[][] states = {{android.R.attr.state_checked}, {}};
         toggle.setThumbTintList(new android.content.res.ColorStateList(states,
             new int[] {accent, ink}));
