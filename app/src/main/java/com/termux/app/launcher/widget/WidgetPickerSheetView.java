@@ -165,6 +165,18 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         list.setNestedScrollingEnabled(true); list.setFocusable(false);
         list.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         adapter = new WidgetPickerAdapter(listener); list.setAdapter(adapter);
+        // The last row scrolls clear of the navigation handle, on every tab that shares this list.
+        list.setClipToPadding(false);
+        final int listBottom = list.getPaddingBottom();
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(list, (view, insets) -> {
+            int bottom = listBottom + insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+            if (view.getPaddingBottom() != bottom) {
+                view.setPadding(view.getPaddingLeft(), view.getPaddingTop(),
+                    view.getPaddingRight(), bottom);
+            }
+            return insets;
+        });
         sheet.addView(list, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         // Body-modal: the picker owns the pane's entire corrected body rectangle, including the
