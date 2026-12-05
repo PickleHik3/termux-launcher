@@ -109,9 +109,54 @@ public final class DockEditSession {
         }
 
         @Override public boolean survivesRebuild() {
-            return false;
+            // Parked over the rebuild by the Dock's provider and taken back by the rebuilt window's
+            // session ({@link #park}, {@link #takeBack}).
+            return true;
         }
     };
+
+    /**
+     * What a session carries over a rebuild of the window (a theme change recreates it): where the
+     * visit started, where it stands, and its Undo steps under the tokens the journal knows them by.
+     */
+    public static final class Parked {
+        @NonNull final DockLayouts start;
+        @NonNull final DockLayouts current;
+        @NonNull final DockLayouts known;
+        @NonNull final StepStack<DockLayouts> undo;
+        final int position;
+
+        Parked(@NonNull DockLayouts start, @NonNull DockLayouts current, @NonNull DockLayouts known,
+               @NonNull StepStack<DockLayouts> undo, int position) {
+            this.start = start;
+            this.current = current;
+            this.known = known;
+            this.undo = undo;
+            this.position = position;
+        }
+    }
+
+    /** This session as it stands, for the rebuilt window's session to {@link #takeBack}. */
+    @NonNull
+    public Parked park() {
+        return new Parked(mStart, mCurrent, mKnown, mUndo.copy(), mPosition);
+    }
+
+    /**
+     * Continues the visit {@code parked} over a rebuild: its start, its steps (Undo and Revert reach
+     * the Dock as it was before the visit) and where it stood. What the store took since is adopted
+     * as a change made elsewhere. Call before {@link #attachJournal}, so the carried entries find
+     * their steps.
+     */
+    public void takeBack(@NonNull Parked parked) {
+        mStart = parked.start;
+        mCurrent = parked.current;
+        mKnown = parked.known;
+        mUndo.copyFrom(parked.undo);
+        mPosition = parked.position;
+        mJoinKey = null;
+        syncWithStore();
+    }
 
     @NonNull
     public DockLayouts start() {
