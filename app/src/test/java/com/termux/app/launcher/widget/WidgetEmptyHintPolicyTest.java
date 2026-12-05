@@ -10,22 +10,33 @@ public class WidgetEmptyHintPolicyTest {
 
     @Test
     public void bareHomeShowsTheHint() {
-        assertTrue(WidgetEmptyHintPolicy.shown(false, false, false));
+        assertTrue(WidgetEmptyHintPolicy.shown(false, false, false, false, false));
     }
 
     @Test
     public void aFloatOnThePageHidesIt() {
         assertFalse("the float's terminal is see-through",
-            WidgetEmptyHintPolicy.shown(true, false, false));
+            WidgetEmptyHintPolicy.shown(true, false, false, false, false));
     }
 
     @Test
     public void theDrawerHidesIt() {
-        assertFalse(WidgetEmptyHintPolicy.shown(false, true, false));
+        assertFalse(WidgetEmptyHintPolicy.shown(false, true, false, false, false));
     }
 
     @Test
     public void thePaletteHidesIt() {
-        assertFalse(WidgetEmptyHintPolicy.shown(false, false, true));
+        assertFalse(WidgetEmptyHintPolicy.shown(false, false, true, false, false));
+    }
+
+    @Test
+    public void anEditorOverHomeHidesIt() {
+        assertFalse("edit mode and its sheets are glass",
+            WidgetEmptyHintPolicy.shown(false, false, false, true, false));
+    }
+
+    @Test
+    public void overviewHidesIt() {
+        assertFalse(WidgetEmptyHintPolicy.shown(false, false, false, false, true));
     }
 }

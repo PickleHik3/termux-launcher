@@ -39426,6 +39426,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.launcher.widget.WidgetPaneView.HintCover() {
                 @Override public boolean drawerUp() { return mSheets.isAppDrawerEngaged(); }
                 @Override public boolean paletteUp() { return mSheets.isCommandPaletteOpen(); }
+                @Override public boolean editorUp() {
+                    return mSurfaceEditor.isActive() || mAppearance.isOpen();
+                }
+                @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
             });
     }
 

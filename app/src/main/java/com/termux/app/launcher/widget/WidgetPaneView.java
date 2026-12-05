@@ -201,6 +201,10 @@ public final class WidgetPaneView extends FrameLayout
         boolean drawerUp();
         /** The command palette is open. */
         boolean paletteUp();
+        /** An editor is open over Home: edit mode, or the Appearance editor and its sheets. */
+        boolean editorUp();
+        /** Overview is open. */
+        boolean overviewUp();
     }
 
     private static final float PAGE_EDGE_RESISTANCE = 0.35f;
@@ -409,7 +413,8 @@ public final class WidgetPaneView extends FrameLayout
             && pinnedLayer.getVisibility() == VISIBLE && ((PagePinnedLayer) pinnedLayer).showsAnything();
         HintCover cover = hintCover;
         boolean shown = WidgetEmptyHintPolicy.shown(floatOnPage,
-            cover != null && cover.drawerUp(), cover != null && cover.paletteUp());
+            cover != null && cover.drawerUp(), cover != null && cover.paletteUp(),
+            cover != null && cover.editorUp(), cover != null && cover.overviewUp());
         int visibility = shown ? VISIBLE : INVISIBLE;
         if (emptyMessage.getVisibility() != visibility) emptyMessage.setVisibility(visibility);
     }
