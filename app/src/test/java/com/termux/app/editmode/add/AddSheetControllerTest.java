@@ -101,6 +101,22 @@ public class AddSheetControllerTest {
         assertEquals(View.VISIBLE, ((View) view.searchField().getParent().getParent()).getVisibility());
     }
 
+    /** A section name shrinks to fit its chip, never cut: no ellipsis, and narrow sides. */
+    @Test public void sectionChipsShrinkInsteadOfCutting() {
+        Fixture f = new Fixture();
+        f.sheet.open(null, null);
+        ViewGroup chips = f.view().sectionBar();
+        int side = Math.round(8 * f.activity.getResources().getDisplayMetrics().density);
+        for (int i = 0; i < chips.getChildCount(); i++) {
+            android.widget.TextView chip = (android.widget.TextView) chips.getChildAt(i);
+            assertNull("an ellipsis stops the autosizer shrinking", chip.getEllipsize());
+            assertEquals(side, chip.getPaddingStart());
+            assertEquals(side, chip.getPaddingEnd());
+            assertEquals(androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM,
+                androidx.core.widget.TextViewCompat.getAutoSizeTextType(chip));
+        }
+    }
+
     @Test public void carryReusesTargetOrderAcrossMoves() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
