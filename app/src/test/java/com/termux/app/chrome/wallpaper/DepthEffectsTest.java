@@ -558,6 +558,116 @@ public class DepthEffectsTest {
         assertEquals("act", LayeredPhotoWallpaper.activeId(prefs));
     }
 
+    @Test public void depthStepsSurviveARebuildOfTheWindow() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        DepthDraft.Values opened = depth.values();
+        depth.change(depth.values().withLevel(0.3f));
+        depth.change(depth.values().withTilt(true));
+        LayeredStore.Clock c = depth.values().clock;
+        depth.change(depth.values().withClock(new LayeredStore.Clock(c.on, c.face, c.size, 0.42f, c.colour,
+            c.measured, c.date)));
+        drain();
+        assertEquals(3, journal.size());
+        DepthDraft.Values edited = depth.values();
+
+        // The window is rebuilt: edit mode parks the providers and saves the order, the old visit ends.
+        depth.park();
+        String saved = journal.save();
+        close(false);
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        EditWallpaper wallpaper2 = new EditWallpaper(new PendingWallpaper(port), env, () -> { });
+        DepthEffects depth2 = new DepthEffects(app, host, wallpaper2, maker, planes, Runnable::run, writes);
+        wallpaper2.attach(rebuilt);
+        depth2.attach(rebuilt);
+        drain();
+
+        assertEquals("the draft stands where it stood", edited, depth2.values());
+        assertEquals("every step is the new window's", 3, rebuilt.size());
+        assertTrue(rebuilt.undo());
+        assertEquals(0.3f, depth2.values().level, 0f);
+        assertTrue(depth2.values().tilt);
+        assertEquals(c.height, depth2.values().clock.height, 0f);
+        assertTrue(rebuilt.undo());
+        assertFalse(depth2.values().tilt);
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertEquals(opened, depth2.values());
+        assertEquals(0, rebuilt.size());
+        assertFalse(rebuilt.canUndo());
+    }
+
+    /** A rebuilt window's Depth effects attached to a fresh journal, as edit mode reopens. */
+    private DepthEffects rebuiltWindow(EditJournal rebuilt) {
+        EditWallpaper wallpaper2 = new EditWallpaper(new PendingWallpaper(port), env, () -> { });
+        DepthEffects depth2 = new DepthEffects(app, host, wallpaper2, maker, planes, Runnable::run, writes);
+        wallpaper2.attach(rebuilt);
+        depth2.attach(rebuilt);
+        drain();
+        return depth2;
+    }
+
+    private DepthDraft.Values openedAndEdited() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        DepthDraft.Values opened = depth.values();
+        depth.change(depth.values().withLevel(0.3f));
+        depth.change(depth.values().withTilt(true));
+        drain();
+        return opened;
+    }
+
+    @Test public void aParkTheWindowResumedFromIsNotTakenByALaterVisit() throws IOException {
+        openedAndEdited();
+        // The app stopped (park) and came back in the same window: the park is let go, then Done.
+        depth.park();
+        depth.unpark();
+        close(true);
+
+        EditJournal later = new EditJournal();
+        DepthEffects depth2 = rebuiltWindow(later);
+        assertEquals("a dead visit is not taken back", 0, later.size());
+    }
+
+    @Test public void aParkIsNotTakenWhenThePhotoChangedAfterTheRebuild() throws IOException {
+        openedAndEdited();
+        depth.park();
+        close(false);
+        made("other", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "other").commit();
+
+        EditJournal rebuilt = new EditJournal();
+        DepthEffects depth2 = rebuiltWindow(rebuilt);
+        assertEquals(0, rebuilt.size());
+        assertEquals("other", depth2.values().id);
+    }
+
+    @Test public void aParkDroppedByARebuildThatDidNotReopenIsNotTaken() throws IOException {
+        openedAndEdited();
+        depth.park();
+        close(false);
+        // The rebuilt window did not reopen edit mode; a later visit on the same photo starts clean.
+        DepthEffects.dropParked();
+
+        EditJournal later = new EditJournal();
+        rebuiltWindow(later);
+        assertEquals("a dead visit is not taken back", 0, later.size());
+    }
+
+    @Test public void aParkWithNoPhotoIsNotTaken() throws IOException {
+        openedAndEdited();
+        depth.park();
+        close(false);
+        prefs.edit().remove(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO).commit();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuiltWindow(rebuilt);
+        assertEquals(0, rebuilt.size());
+    }
+
     /** Where {@code front} is not zero, as frame pixels (the test's frame is the photo's size). */
     private static Rect boundsOf(LayeredPhotoPictures.Front front) {
         Rect out = new Rect();

@@ -983,9 +983,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mRideTyPx = tyPx;
         // The handle stands where the bar's bottom is, and rides with it.
         if (mHandle.getTranslationY() != tyPx) mHandle.setTranslationY(tyPx);
-        float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
+        float ty = ControlBarPlacement.drawnTyPx(tyPx, mRaiseOffsetPx, mEditLiftPx);
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
+        // What is drawn over the bar where it stands (the Dock editor's stage, edit mode's
+        // outlines) reads its place again from this translation, once after the frame.
+        mView.translationMoved();
+        if (mDrawnListener != null) mDrawnListener.run();
         // The keyboard raised or lowered the bar under an open folder popup: it stays over the bar.
         followFolder();
         // Home's letters, a row of the card, move with it.
@@ -1012,6 +1016,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** How far edit mode lifts the bar above its strip, in px. */
     private float mEditLiftPx;
+
+    /** Hears every write of the bar's translation ({@link #ride}); null for none. */
+    @Nullable private Runnable mDrawnListener;
+
+    /** Calls {@code moved} after each write of the bar's translation; null stops. */
+    public void setDrawnListener(@Nullable Runnable moved) {
+        mDrawnListener = moved;
+    }
+
+    /** The bar's last ride on the stack, px from where it is laid out ({@link #ride}). */
+    public float rideTyPx() {
+        return mRideTyPx;
+    }
 
     /** Edit mode lifts the bar {@code px} so it stands above the strip (round 3); 0 puts it back. */
     public void setEditLift(float px) {

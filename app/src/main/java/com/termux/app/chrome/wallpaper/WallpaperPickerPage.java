@@ -1396,11 +1396,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, ink}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {
-            androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 120),
-            androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 70)}));
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setChecked(mAlsoPhone.isChecked());
         toggle.setOnCheckedChangeListener((button, on) -> {
             if (!mReleased && mAlsoPhone.isChecked() != on) mAlsoPhone.setChecked(on);

@@ -1439,6 +1439,15 @@ public final class ControlBarView extends View {
         mMainHandler.post(mBuildStage);
     }
 
+    /**
+     * The bar's translation was written (a ride, a raise, edit mode's lift): the staged layout's
+     * place in the window moved with it, though nothing was laid out, so its geometry is read again
+     * after this frame. The geometry holds where the bar is drawn, so it follows every write.
+     */
+    void translationMoved() {
+        if (mStaged || !mStageGeometry.isEmpty()) postStageGeometry();
+    }
+
     /** The geometry as placed now; the listener hears it only when it differs from the last. */
     private void buildStageGeometry() {
         mStagePosted = false;

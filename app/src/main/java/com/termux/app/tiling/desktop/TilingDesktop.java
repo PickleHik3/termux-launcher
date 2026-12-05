@@ -1955,7 +1955,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * its name: the Workspace's windows and Floats, the pinned Floats and Home's where they show.
      */
     public void forEachWindowOnScreen(@NonNull WindowOnScreen out) {
+        // One window, one outline: an id found in two of the view's maps is told once.
+        java.util.Set<Long> told = new java.util.HashSet<>();
         mView.forEachWindowOnScreen((id, left, top, right, bottom, radius) -> {
+            if (!told.add(id)) return;
             String name = windowName(id);
             out.window(name == null ? "" : name, left, top, right, bottom, radius);
         });

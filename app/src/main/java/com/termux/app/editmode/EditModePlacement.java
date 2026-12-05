@@ -60,6 +60,17 @@ public final class EditModePlacement {
     }
 
     /**
+     * Where the bar's bottom stands before edit mode's lift: where it is laid out
+     * ({@code laidOutBottomPx}) and its ride on the keyboard ({@code rideTyPx}, the part of its
+     * translation that carries it from a layout not landed yet to where the stack carries it). The
+     * lift is read from this, not from the layout alone: a layout landing moves the box and the
+     * ride takes it back in the same pass, so lift, ride and box answer one drawn place.
+     */
+    public static int riddenBottomPx(int laidOutBottomPx, float rideTyPx) {
+        return laidOutBottomPx + Math.round(rideTyPx);
+    }
+
+    /**
      * The higher of two surfaces' tops (the smaller number), either {@link #OFF_SCREEN}: what a
      * card must stand above when the keyboard and the bar are both in sight.
      */

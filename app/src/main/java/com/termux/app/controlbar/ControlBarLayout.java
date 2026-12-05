@@ -179,6 +179,8 @@ public final class ControlBarLayout {
     private float mRideTyPx;
     /** How far edit mode lifts the bar above its strip, px; 0 at rest. */
     private int mEditLiftPx;
+    /** The bar, the stack or the host moved in the layout pass under way: it rides again once it lands. */
+    private boolean mRelaid;
     /** What the folded tabs' pills take above the row-form bar ({@link FoldTabRow}); the windows end above it. */
     private int mFoldRowPx;
 
@@ -198,9 +200,17 @@ public final class ControlBarLayout {
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
+        // Once per pass, when the whole pass has landed: ridden from the bar's listener, the stack
+        // laid out after it was still at its old place, and the bar's translation flip-flopped
+        // within the pass (one owner, one write per pass).
         View.OnLayoutChangeListener relaid = (v, l, t, r, b, ol, ot, or, ob) -> {
-            if (t != ot || b != ob) rideAgain();
+            if (t != ot || b != ob) mRelaid = true;
         };
+        bar.view().getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            if (!mRelaid) return;
+            mRelaid = false;
+            rideAgain();
+        });
         bar.view().addOnLayoutChangeListener(relaid);
         stack.addOnLayoutChangeListener(relaid);
         // Home's A–Z joining the bar (or leaving it) changes its thickness: laid out again.

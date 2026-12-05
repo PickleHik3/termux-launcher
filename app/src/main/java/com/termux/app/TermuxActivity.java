@@ -2671,8 +2671,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // settles: it would end the visit and put its tried photo back.
         TermuxThemeManager.setRecreateGate(this, () -> mEditMode.isOpen() || mEditWallpaperSettling);
         // Depth effects and the wallpaper clock: after the wallpaper, so Done sets it after the photo.
-        mEditMode.registerProvider(new com.termux.app.chrome.wallpaper.DepthEffects(this,
-            new DepthEffectsHost(), mEditWallpaper));
+        mDepthEffects = new com.termux.app.chrome.wallpaper.DepthEffects(this,
+            new DepthEffectsHost(), mEditWallpaper);
+        mEditMode.registerProvider(mDepthEffects);
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
             mEditWallpaper, mEditMode::wallpaperLooks, mEditMode::wallpaperTheme);
@@ -3496,6 +3497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Edit mode's visit, parked when the window saved its state, is this window's again: it
         // was not rebuilt after all.
         if (mEditWallpaper != null) mEditWallpaper.unpark();
+        if (mDepthEffects != null) mDepthEffects.unpark();
         // Back after a trim: a policy event, so the Live kinds return at once.
         mGlass.setMemoryShort(false);
         // Live window residency: the rings are rebuilt around the place in front.
@@ -17194,6 +17196,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Edit mode's wallpaper: a picked photo previews on the live screen and is set on Done. */
     private com.termux.app.chrome.wallpaper.EditWallpaper mEditWallpaper;
+    /** Edit mode's Depth effects and wallpaper clock; its park is let go where the wallpaper's is. */
+    private com.termux.app.chrome.wallpaper.DepthEffects mDepthEffects;
     /** Edit mode's Wallpaper card: it hosts the picker and the framing. */
     private com.termux.app.chrome.wallpaper.WallpaperCard mWallpaperCard;
 
@@ -17553,6 +17557,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else if (mControlBar != null) mControlBar.setEditLift(px);
         }
 
+        @Override public float barRideTyPx() {
+            return mControlBar == null ? 0f : mControlBar.rideTyPx();
+        }
+
+        @Override public void onBarDrawnMoved(@Nullable Runnable moved) {
+            if (mControlBar != null) mControlBar.setDrawnListener(moved);
+        }
+
         @NonNull @Override public android.content.Context context() {
             return TermuxActivity.this;
         }
@@ -17672,7 +17684,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void reopenEditModeIfCarried() {
         String carried = sEditModeCarry;
         sEditModeCarry = null;
-        if (carried == null || !isTerlDesktopOn()) return;
+        if (carried == null || !isTerlDesktopOn()) {
+            // Edit mode is not reopened here, so nothing will take the Depth effects' park back.
+            com.termux.app.chrome.wallpaper.DepthEffects.dropParked();
+            return;
+        }
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> mEditMode.reopen(carried);
         if (root != null) root.post(open);
@@ -24991,6 +25007,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // Not a rebuild: the carry asked above parked nothing for anyone, and the
                     // wallpaper's tries go back as on every other way out.
                     if (mEditWallpaper != null) mEditWallpaper.unpark();
+                    if (mDepthEffects != null) mDepthEffects.unpark();
                     mEditMode.leave();
                 }
                 if (kept != null) sEditModeCarry = kept;

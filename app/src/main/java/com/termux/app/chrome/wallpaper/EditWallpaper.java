@@ -1026,8 +1026,9 @@ public final class EditWallpaper implements ThingProvider {
 
     /** Records a step that is not a photo (Depth effects, the clock): its way back is the caller's. */
     @MainThread
-    public void recordOther(@NonNull WallpaperSteps.Back back) {
-        mSteps.record(WallpaperSteps.Kind.OTHER, back);
+    @NonNull
+    public java.util.function.BooleanSupplier recordOther(@NonNull WallpaperSteps.Back back) {
+        return mSteps.standing(mSteps.record(WallpaperSteps.Kind.OTHER, back));
     }
 
     /**

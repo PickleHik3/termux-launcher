@@ -43,6 +43,8 @@ final class EditOutlinesView extends View {
     /** An inside label's place from its outline's top-left; an edge label's from its outline's left. */
     private static final float INSIDE_LEFT_DP = 8f;
     private static final float INSIDE_TOP_DP = 5f;
+    /** The air between two labels that would have overlapped, one beside the other. */
+    private static final float LABEL_GAP_DP = 6f;
     private static final float EDGE_LEFT_DP = 14f;
     /** The Wallpaper chip: 26dp tall, 30dp from the top and 12dp from the right of the screen. */
     private static final float CHIP_HEIGHT_DP = 26f;
@@ -127,6 +129,7 @@ final class EditOutlinesView extends View {
         float d = mDensity;
         float scaled = getResources().getDisplayMetrics().scaledDensity;
         mShown = new String[outlines.size()];
+        mLabelBoxes = new float[4 * outlines.size()];
         for (int i = 0; i < outlines.size(); i++) {
             EditOutlines.Outline outline = outlines.get(i);
             boolean chip = outline.labelAt == EditOutlines.LabelAt.CHIP;
@@ -140,6 +143,8 @@ final class EditOutlinesView extends View {
 
     /** Each outline's label as drawn, cut to its outline ({@link #setOutlines}). */
     @NonNull private String[] mShown = new String[0];
+    /** Each label's pill as placed this draw, {left, top, right, bottom} per outline; NaN left for none. */
+    @NonNull private float[] mLabelBoxes = new float[0];
 
     private static boolean same(@NonNull List<EditOutlines.Outline> a, @NonNull List<EditOutlines.Outline> b) {
         if (a.size() != b.size()) return false;
@@ -175,12 +180,13 @@ final class EditOutlinesView extends View {
             float radius = Math.max(0f, Math.min(outline.radiusPx,
                 Math.min(mScratch.width(), mScratch.height()) / 2f));
             canvas.drawRoundRect(mScratch, radius, radius, mLine);
-            if (!mShown[i].isEmpty()) drawLabel(canvas, outline, mShown[i]);
+            mLabelBoxes[4 * i] = Float.NaN;
+            if (!mShown[i].isEmpty()) drawLabel(canvas, outline, mShown[i], i);
         }
     }
 
     private void drawLabel(@NonNull Canvas canvas, @NonNull EditOutlines.Outline outline,
-                           @NonNull String text) {
+                           @NonNull String text, int index) {
         float d = mDensity;
         float scaled = getResources().getDisplayMetrics().scaledDensity;
         boolean chip = outline.labelAt == EditOutlines.LabelAt.CHIP;
@@ -203,6 +209,17 @@ final class EditOutlinesView extends View {
             left = outline.box.left + INSIDE_LEFT_DP * d;
             top = insideLabelTop(outline.box.top, height, INSIDE_TOP_DP * d, mTopInset);
         }
+        // Two labels never draw over each other: a later one stands beside the earlier on its
+        // line, or is left out when the line has no room for it.
+        float[] boxes = mLabelBoxes;
+        boxes[4 * index] = left;
+        boxes[4 * index + 1] = top;
+        boxes[4 * index + 2] = left + width;
+        boxes[4 * index + 3] = top + height;
+        // The Wallpaper chip keeps its place (it takes a tap); the others keep clear of it.
+        if (!chip && !placeApart(boxes, index, getWidth(), LABEL_GAP_DP * d)) return;
+        left = boxes[4 * index];
+        top = boxes[4 * index + 1];
         mScratch.set(left, top, left + width, top + height);
         mPill.setColor(chip && outline.lit ? mAccent : withAlpha(mSurface, PILL_ALPHA));
         canvas.drawRoundRect(mScratch, height / 2f, height / 2f, mPill);
@@ -214,6 +231,41 @@ final class EditOutlinesView extends View {
             canvas.drawRoundRect(mScratch, height / 2f, height / 2f, mLine);
         }
         canvas.drawText(text, left + padX, top + (height - textHeight) / 2f - metrics.ascent, mText);
+    }
+
+    /**
+     * Places label {@code index} of {@code boxes} ({left, top, right, bottom} per label, a NaN left
+     * for one not drawn) clear of every label before it: where it overlaps one, it moves to stand
+     * {@code gapPx} right of that one, on its line (its top), and is checked again. False, with
+     * its left set to NaN, when it would run past {@code rightPx} (the screen's right edge): it is
+     * left out. Allocates nothing; called from the draw.
+     */
+    static boolean placeApart(@NonNull float[] boxes, int index, float rightPx, float gapPx) {
+        int at = 4 * index;
+        float width = boxes[at + 2] - boxes[at];
+        float height = boxes[at + 3] - boxes[at + 1];
+        // Each move puts it right of a label it overlapped, so it moves right every time: at most
+        // once per earlier label.
+        for (int moves = 0; moves <= index; moves++) {
+            int hit = -1;
+            for (int j = 0; j < index; j++) {
+                int other = 4 * j;
+                if (Float.isNaN(boxes[other])) continue;
+                if (boxes[at] < boxes[other + 2] && boxes[other] < boxes[at + 2]
+                    && boxes[at + 1] < boxes[other + 3] && boxes[other + 1] < boxes[at + 3]) {
+                    hit = other;
+                    break;
+                }
+            }
+            if (hit < 0) return true;
+            boxes[at] = boxes[hit + 2] + gapPx;
+            boxes[at + 1] = boxes[hit + 1];
+            boxes[at + 2] = boxes[at] + width;
+            boxes[at + 3] = boxes[at + 1] + height;
+            if (boxes[at + 2] > rightPx) break;
+        }
+        boxes[at] = Float.NaN;
+        return false;
     }
 
     /**

@@ -191,6 +191,29 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         sResume = id == null || id.isEmpty() ? null : id;
     }
 
+    /**
+     * What a visit carries over a rebuild of the window: the draft's steps as data, and its made
+     * photo. Plain data only: nothing here reaches a Context or View ({@code owner} is an id).
+     */
+    private static final class Parked {
+        final long owner;
+        @NonNull final DepthDraft.Carried draft;
+        @Nullable final String madeId;
+
+        Parked(long owner, @NonNull DepthDraft.Carried draft, @Nullable String madeId) {
+            this.owner = owner;
+            this.draft = draft;
+            this.madeId = madeId;
+        }
+    }
+
+    /** The visit parked over a rebuild; taken by the rebuilt window's first attach (main thread). */
+    @Nullable private static Parked sParked;
+
+    private static final java.util.concurrent.atomic.AtomicLong INSTANCES = new java.util.concurrent.atomic.AtomicLong();
+    /** Which Depth effects this is, for the park to name its parker without holding it. */
+    private final long mInstance = INSTANCES.incrementAndGet();
+
     @NonNull private final Context mApp;
     @NonNull private final Host mHost;
     @NonNull private final EditWallpaper mWallpaper;
@@ -723,11 +746,49 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mChanged = changed;
     }
 
+    /**
+     * Edit mode is carried over a rebuild of the window: the draft's steps wait as plain data
+     * (looks, never this window's objects) for the rebuilt window's Depth effects to take back.
+     */
+    @MainThread
+    @Override
+    public void park() {
+        DepthDraft.Carried carried = mDraft.carry();
+        sParked = carried == null ? null : new Parked(mInstance, carried, mMadeId);
+    }
+
+    /**
+     * The window that parked this visit came back without being rebuilt (it resumed, or edit mode
+     * left for good): the park is let go, so a later window never takes a dead visit back.
+     */
+    @MainThread
+    public void unpark() {
+        Parked parked = sParked;
+        if (parked != null && parked.owner == mInstance) sParked = null;
+    }
+
+    /**
+     * The rebuilt window did not reopen edit mode, so no visit will take the park back: it is let
+     * go, so a later visit on the same photo never takes a dead visit back.
+     */
+    @MainThread
+    public static void dropParked() {
+        sParked = null;
+    }
+
     @MainThread
     @Override
     public void attach(@Nullable EditJournal journal) {
         mJournal = journal;
         mVisit++;
+        // A visit another window parked continues here; one this window parked itself (it resumed
+        // instead of being rebuilt) is let go.
+        Parked taken = null;
+        if (journal != null) {
+            if (sParked != null && sParked.owner != mInstance) taken = sParked;
+            sParked = null;
+        }
+        final Parked parked = taken;
         if (journal == null) {
             mMaker.listen(null);
             LayeredPhotoNotice.showing(mApp, null);
@@ -760,6 +821,17 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 && !resumeSource.identity.isEmpty()
                 && resumeSource.identity.equals(mWallpaper.keptIdentity());
             LayeredStore.Choices resumed = resume == null || !ours ? null : choicesOf(resume);
+            // A parked visit is this one's only when it opened on the same Layered photo.
+            final DepthDraft.Carried carried = parked != null && !active.isEmpty()
+                && parked.draft.saved().id.equals(active)
+                ? parked.draft : null;
+            java.util.Map<String, LayeredStore.Choices> carriedFolders = new java.util.HashMap<>();
+            if (carried != null) {
+                for (String id : carried.ids()) {
+                    LayeredStore.Choices read = id.equals(active) ? choices : choicesOf(id);
+                    if (read != null) carriedFolders.put(id, read);
+                }
+            }
             mMain.post(() -> {
                 if (visit != mVisit) return;
                 mHasPhoto = hasPhoto;
@@ -770,7 +842,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 } else {
                     mActiveId = "";
                 }
-                if (resumed != null && resumed.made) {
+                boolean resumedNow = resumed != null && resumed.made;
+                if (resumedNow) {
                     // A make the user left finished: its Depth card, set on Done, nothing made again.
                     mFolders.put(resume, resumed);
                     mHasPhoto = true;
@@ -778,6 +851,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     DepthDraft.Values now = mDraft.now();
                     if (now != null) change(DepthDraft.Values.of(true, resume, null, resumed));
                     mHost.select(ThingIds.DEPTH);
+                }
+                if (carried != null && !resumedNow && mDraft.now() != null) {
+                    // The rebuilt window continues the visit: its looks, and each step bound to this window's draft.
+                    mFolders.putAll(carriedFolders);
+                    mMadeId = parked.madeId;
+                    mDraft.takeBack(carried, mSteps);
                 }
                 renderRow();
                 notifyChanged();

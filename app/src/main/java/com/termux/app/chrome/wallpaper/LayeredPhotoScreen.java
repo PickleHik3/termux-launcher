@@ -424,11 +424,7 @@ public final class LayeredPhotoScreen {
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(TextUtils.TruncateAt.END);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent,
-            ColorUtils.setAlphaComponent(textColor, 255)}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {
-            ColorUtils.setAlphaComponent(accent, 120), ColorUtils.setAlphaComponent(textColor, 70)}));
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ColorUtils.setAlphaComponent(textColor, 255), accent);
         return toggle;
     }
 
