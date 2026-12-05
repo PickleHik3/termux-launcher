@@ -107,6 +107,16 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         // The path sits on the lit (accent) pill: names take its on-colour, parents at a lower emphasis.
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
         int faint = parentInk(ink);
+        // The mark that stands for parents the row had no room for; the row measures it to nothing
+        // while every name fits.
+        TextView mark = new TextView(context);
+        mark.setText(R.string.edit_mode_path_dropped);
+        mark.setTextColor(faint);
+        mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        mark.setSingleLine(true);
+        mark.setGravity(Gravity.CENTER_VERTICAL);
+        mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        path.addView(mark);
         for (int i = 0; i < segments.size(); i++) {
             com.termux.app.things.BarPath.Segment segment = segments.get(i);
             if (i > 0) {
@@ -122,9 +132,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             TextView name = new TextView(context);
             name.setText(segment.label);
             name.setSingleLine(true);
-            // The last name is the thing selected: a cut takes its start, never its end.
-            name.setEllipsize(segment.last ? android.text.TextUtils.TruncateAt.START
-                : android.text.TextUtils.TruncateAt.END);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             name.setTextColor(segment.last ? ink : faint);
             name.setMinHeight(dp(context.getResources().getDisplayMetrics().density, EditModeController.TOUCH_DP));
@@ -148,9 +156,10 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     /**
-     * The selection's path on one line: when the row is narrower than its names, the earliest
-     * give way (shrunk, then to nothing), so the last name, the thing selected, stays readable;
-     * a last name alone too long is cut at its start.
+     * The selection's path on one line: when the row is narrower than its names, whole parent names
+     * go from the left, a "…" standing for them ({@link PathFit}); the last name, the thing
+     * selected, stays whole, and one that alone is too long is ended with an ellipsis. Children are
+     * the mark, then name, separator, name, separator, name.
      */
     private static final class PathRow extends android.widget.LinearLayout {
         PathRow(@NonNull Context context) {
@@ -160,20 +169,45 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), heightMeasureSpec);
-            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return;
-            int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
-            int excess = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - available;
+            int count = getChildCount();
+            if (count < 2) return;
+            View mark = getChildAt(0);
+            int padding = getPaddingLeft() + getPaddingRight();
             int height = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.AT_MOST);
-            for (int i = 0; i < getChildCount() && excess > 0; i++) {
+            int names = count / 2;
+            int total = padding;
+            boolean limited = MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED;
+            int available = limited ? MeasureSpec.getSize(widthMeasureSpec) - padding : Integer.MAX_VALUE;
+            // Child 1 + 2n is name n; child 2n is the separator before name n.
+            float[] widths = new float[names];
+            for (int n = 0; n < names; n++) widths[n] = getChildAt(1 + 2 * n).getMeasuredWidth();
+            float separator = count > 2 ? getChildAt(2).getMeasuredWidth() : 0f;
+            int first = limited
+                ? PathFit.firstShown(widths, separator, mark.getMeasuredWidth(), available) : 0;
+            if (first == 0) mark.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), height);
+            int used = first == 0 ? 0 : mark.getMeasuredWidth();
+            for (int i = 1; i < count; i++) {
                 View child = getChildAt(i);
-                int width = child.getMeasuredWidth();
-                int cut = Math.min(excess, width);
-                child.measure(MeasureSpec.makeMeasureSpec(width - cut, MeasureSpec.EXACTLY), height);
-                excess -= cut;
+                boolean separatorChild = (i & 1) == 0;
+                int n = separatorChild ? i / 2 : (i - 1) / 2;
+                // Dropped: the names before the first shown and their separators; the first shown
+                // keeps its own separator, which follows the mark.
+                boolean dropped = n < first;
+                if (dropped) {
+                    child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY), height);
+                } else {
+                    used += child.getMeasuredWidth();
+                }
             }
-            int total = getPaddingLeft() + getPaddingRight();
-            for (int i = 0; i < getChildCount(); i++) total += getChildAt(i).getMeasuredWidth();
-            setMeasuredDimension(Math.min(total, MeasureSpec.getSize(widthMeasureSpec)),
+            if (limited && used > available) {
+                // Only the current name is left and it alone is too long: it ends with an ellipsis.
+                View lastName = getChildAt(count - 1);
+                int room = Math.max(0, lastName.getMeasuredWidth() - (used - available));
+                lastName.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY), height);
+                used = available;
+            }
+            total += used;
+            setMeasuredDimension(limited ? Math.min(total, MeasureSpec.getSize(widthMeasureSpec)) : total,
                 getMeasuredHeight());
         }
     }

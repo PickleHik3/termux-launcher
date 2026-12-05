@@ -91,7 +91,7 @@ public class WidgetEditBarTest {
         WidgetEditBar bar = bar(activity);
         bar.setPath(path("Home", "Dock", "Row 3"));
         ViewGroup row = bar.pathView();
-        TextView parent = (TextView) row.getChildAt(0);
+        TextView parent = (TextView) row.getChildAt(1);
         TextView last = (TextView) row.getChildAt(row.getChildCount() - 1);
         assertEquals("the current name is the on-colour in full", onPrimary, last.getCurrentTextColor());
         assertEquals("a parent is the same on-colour, quieter", WidgetEditBar.parentInk(onPrimary),
