@@ -39078,6 +39078,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public android.graphics.drawable.Drawable iconOf(
                 @NonNull com.termux.app.things.AddItem item) {
+            if (item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) {
+                // A Dock action shows its glyph on its cap; keys and the rest show their name.
+                com.termux.app.controlbar.dock.DockButton button =
+                    ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).button;
+                if (button == null || button.tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
+                return com.termux.app.controlbar.ControlBar.toolGlyph(TermuxActivity.this, button.tap());
+            }
             if (!(item.payload instanceof com.termux.app.launcher.model.LauncherAppEntry)) return null;
             return com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this)
                 .icons().artwork((com.termux.app.launcher.model.LauncherAppEntry) item.payload);

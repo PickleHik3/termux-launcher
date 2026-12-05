@@ -29,7 +29,8 @@ public final class DockAddEntries {
         List<String> actions = LauncherDockEditorHost.withFace(context, DockNames.INSTANCE.actionIds());
         List<AddItem> out = new ArrayList<>();
         for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(null, actions, kind, statusPlace)) {
-            out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry));
+            out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,
+                entry.group.name()));
         }
         return out;
     }
