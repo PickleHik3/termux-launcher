@@ -20,6 +20,7 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.editmode.EditModeController;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.editmode.SweepBase;
+import com.termux.app.editmode.WidgetEditBar;
 import com.termux.app.things.ThingIds;
 
 import org.junit.Test;
@@ -64,6 +65,13 @@ public class DockCardsSweepTest extends SweepBase {
         @Override public void clear() { mGeometry = Geometry.EMPTY; }
         @NonNull @Override public Geometry geometry() { return mGeometry; }
         @Override public void setListener(@Nullable Listener listener) { mListener = listener; }
+        @Nullable private Runnable mFrontListener;
+        @Override public void setFrontListener(@Nullable Runnable listener) { mFrontListener = listener; }
+
+        /** The page in front changed (a swipe): edit mode edits the Dock of the new one. */
+        void frontChanged() {
+            if (mFrontListener != null) mFrontListener.run();
+        }
 
         void land(@NonNull android.app.Activity activity) {
             DockEditorController controller = things.controller();
@@ -129,6 +137,16 @@ public class DockCardsSweepTest extends SweepBase {
             controller.setAddSheet((selected, replacing) -> opened.add("addSheet replacing=" + replacing));
         }
 
+        /** Swipes to place {@code to} (0 Home, 1 Terminal, 2 Linux apps) while edit mode stays open. */
+        void goTo(int to) {
+            front = to;
+            kind = to == 0 ? DockLayoutKind.HOME : to == 1 ? DockLayoutKind.TERMINAL : DockLayoutKind.LINUX_APPS;
+            stage.frontChanged();
+            idle();
+            stage.land(activity);
+            idle();
+        }
+
         /** Stores {@code layout} for every page before the Dock editor opens. */
         void store(@NonNull DockLayout layout) {
             DockLayoutStore.shared(activity).update(DockLayouts.linked(layout, layout));
@@ -172,6 +190,8 @@ public class DockCardsSweepTest extends SweepBase {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
                 activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
             android.content.ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            // Every button definition the store holds, the spare ones too: a stray one is a stored change.
+            m.put("dock.buttons", String.valueOf(DockLayoutStore.shared(activity).current().buttons()));
             m.put("ui.clipboard", clip == null || clip.getItemCount() == 0 ? "-" : String.valueOf(clip.getItemAt(0).getText()));
             m.put("ui.dock.card", editor == null ? "-" : String.valueOf(editor.card()));
             m.put("ui.dock.sheet", editor == null ? "-" : String.valueOf(editor.sheetOpen()));
@@ -370,6 +390,144 @@ public class DockCardsSweepTest extends SweepBase {
             boolean flipped = rig.things.controller().typing() != typing;
             gesture(section, "keyboard glyph (toggle typing preview)", "typing " + typing + " -> "
                 + rig.things.controller().typing(), flipped);
+        });
+    }
+
+    // ------------------------------------------------------------------------------ Revert and the label
+
+    /** Drags the key at cell 1 of row 0 to the free cell 2. */
+    private static void dragKey(@NonNull DockRig rig) {
+        DockEditorStage.Box from = cell(rig, 0, 1);
+        DockEditorStage.Box to = cell(rig, 0, 2);
+        com.termux.app.things.Thing thing = rig.things.hitTest(cx(from), from.centerY());
+        if (thing == null) throw new AssertionError("no thing at b");
+        if (!rig.things.beginMove(thing, cx(from), from.centerY())) throw new AssertionError("beginMove refused");
+        rig.things.move(cx(to), to.centerY());
+        rig.things.endMove(false);
+        rig.stage.land(rig.activity);
+        rig.idle();
+    }
+
+    /** The card's Label field, or null when no card holds one. */
+    @Nullable
+    private static android.widget.EditText labelField(@NonNull android.view.View view) {
+        if (view instanceof android.widget.EditText && view.isAttachedToWindow()) return (android.widget.EditText) view;
+        if (!(view instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            android.widget.EditText found = labelField(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Selects the key at cell 0 of row 0 and makes its tap Tab, as the Tap chooser does. */
+    private static void keyToTab(@NonNull DockRig rig) {
+        DockEdit.Spot spot = DockEdit.Spot.of(0, 0, 0);
+        rig.controller.select(DockThings.itemId(spot));
+        rig.idle();
+        rig.stage.land(rig.activity);
+        if (!rig.things.controller().replace(spot, DockButton.of(DockAct.key("tab")), null)) {
+            throw new AssertionError("replace refused");
+        }
+        rig.idle();
+        rig.stage.land(rig.activity);
+        rig.idle();
+    }
+
+    /** Types {@code text} into the card's Label field one character at a time, as the keyboard does. */
+    @NonNull
+    private static android.widget.EditText typeLabel(@NonNull DockRig rig, @NonNull String text) {
+        android.widget.EditText field = labelField(rig.layer);
+        if (field == null) throw new AssertionError("no Label field on the key's card");
+        field.requestFocus();
+        for (int i = 0; i < text.length(); i++) {
+            field.getText().append(text.charAt(i));
+            rig.idle();
+        }
+        return field;
+    }
+
+    /** Cells 11, Row height 52, a drag, a key's tap and label: the edits of the developer's visit. */
+    private static void dockEdits(@NonNull DockRig rig) {
+        rig.things.controller().setCells(11);
+        rig.idle();
+        rig.things.controller().setRowHeight(52);
+        rig.idle();
+        rig.stage.land(rig.activity);
+        dragKey(rig);
+        keyToTab(rig);
+        typeLabel(rig, "Jump");
+        rig.idle();
+    }
+
+    /** Every edit of a visit on one page, then Revert: the Dock is back as the visit found it. */
+    @Test public void revertOnePage() {
+        String section = "Dock: Revert";
+        String name = "Cells, Row height, drag, Tap, Label, then Revert";
+        scenario(section, name, 0, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            dockEdits(rig);
+            Map<String, String[]> left = revertTo(rig, s0);
+            gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left), left.isEmpty());
+        });
+    }
+
+    /** The developer's visit: Dock edits on Home, then Workspace 1 in front and more there, then Revert. */
+    @Test public void revertAcrossPageChange() {
+        String section = "Dock: Revert";
+        String name = "Home edits, swipe to Workspace 1, Terminal edits, then Revert";
+        scenario(section, name, 0, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            dockEdits(rig);
+            rig.goTo(1);
+            if (rig.things.controller().kind() != DockLayoutKind.TERMINAL) {
+                throw new AssertionError("the Dock editor did not follow the page in front: "
+                    + rig.things.controller().kind());
+            }
+            rig.things.controller().tapLink();
+            rig.idle();
+            rig.things.controller().setRowHeight(56);
+            rig.idle();
+            Map<String, String[]> left = revertTo(rig, s0);
+            gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left), left.isEmpty());
+        });
+    }
+
+    /**
+     * The Label typed a letter at a time is one step: no definition is left for each prefix, Undo
+     * takes the label and then the tap back, the card shows what Undo restored, and the field's late
+     * commit (the card going away) does not put the label back.
+     */
+    @Test public void labelTypedThenUndo() {
+        String section = "Dock: Label";
+        scenario(section, "Tap to Tab, Label typed, two Undos", 1, rig -> {
+            Map<String, String> s0 = rig.snapshot();
+            keyToTab(rig);
+            android.widget.EditText field = typeLabel(rig, "Jump");
+            java.util.Set<String> names = DockLayoutStore.shared(rig.activity).current().buttons().keySet();
+            boolean oneName = names.size() == 1 && names.contains("jump");
+            gesture(section, "Label typed a letter at a time leaves one definition", "buttons " + names, oneName);
+            WidgetEditBar bar = stripOf(rig);
+            for (int i = 0; i < 2 && bar != null; i++) {
+                rig.idle();
+                bar.undoButton().performClick();
+                rig.idle();
+            }
+            Map<String, String[]> left = diff(s0, rig.snapshot());
+            gesture(section, "two Undos restore the key", left.isEmpty() ? "restored" : "NOT restored: "
+                + describe(left), left.isEmpty());
+            android.widget.EditText shown = labelField(rig.layer);
+            String text = shown == null ? null : shown.getText().toString();
+            gesture(section, "the card shows the restored label", "field "
+                + (shown == null ? "gone" : "'" + text + "'"), shown == null || text.isEmpty());
+            // The card the label was typed on goes (Done, or a rebuild): its field loses focus and commits.
+            android.view.View.OnFocusChangeListener late = field.getOnFocusChangeListener();
+            if (late != null) late.onFocusChange(field, false);
+            rig.idle();
+            Map<String, String[]> after = diff(s0, rig.snapshot());
+            gesture(section, "the typed card's late commit after Undo changes nothing", after.isEmpty() ? "nothing"
+                : describe(after), after.isEmpty());
         });
     }
 }

@@ -743,6 +743,40 @@ public abstract class SweepBase {
         return diff(want, rig.snapshot()).isEmpty() ? clicks : -1;
     }
 
+    /** Clicks Revert once; the keys that still differ from {@code want}, empty when it put every store back. */
+    @NonNull
+    public static Map<String, String[]> revertTo(@NonNull Rig rig, @NonNull Map<String, String> want) {
+        WidgetEditBar bar = stripOf(rig);
+        if (bar == null) return diff(want, rig.snapshot());
+        rig.idle();
+        bar.revertButton().performClick();
+        rig.idle();
+        Map<String, String[]> left = diff(want, rig.snapshot());
+        // Revert does not take the page in front back: where the visit stands is not a stored value.
+        left.remove("place.front");
+        return left;
+    }
+
+    /**
+     * (f): on a fresh rig, the action and then Revert put every store back as edit mode opened
+     * (Dock layouts and button definitions included). An action that changed nothing is not judged.
+     */
+    private void revertCheck(@NonNull String card, @NonNull Ctl ctl, @NonNull Variant variant,
+                             @NonNull String what, @NonNull java.util.function.Consumer<Ctl> action) {
+        Rig rig = openVariant(rigThing(card), variant);
+        Ctl c = find(controls(rig), ctl);
+        if (c == null) return;
+        Map<String, String> s0 = rig.snapshot();
+        action.accept(c);
+        rig.idle();
+        if (diff(s0, rig.snapshot()).isEmpty()) return;
+        Map<String, String[]> left = revertTo(rig, s0);
+        boolean ok = left.isEmpty();
+        TABLE.add(new String[] {card, label(ctl), what + ", Revert", ok ? "(restored)" : describe(left), "-", "-",
+            ok ? "ok" : "RED"});
+        if (!ok) fail(card, ctl, what + ", Revert", "(f) Revert does not restore: " + describe(left));
+    }
+
     // ---------------------------------------------------------------------------------- expectation
 
     /**
@@ -857,6 +891,8 @@ public abstract class SweepBase {
                     SeekBar slider = (SeekBar) c.view;
                     if (!done.add(target)) continue;
                     run(card, fresh, c, what, () -> drag(slider, max == 0 ? 0 : (float) target / max), true);
+                    revertCheck(card, ctl, variant, what,
+                        found -> drag((SeekBar) found.view, max == 0 ? 0 : (float) target / max));
                 }
                 Rig stepRig = openVariant(rigThing(card), variant);
                 Ctl stepCtl = find(controls(stepRig), ctl);
@@ -872,7 +908,9 @@ public abstract class SweepBase {
             }
             case SWITCH: {
                 CompoundButton toggle = (CompoundButton) ctl.view;
-                run(card, rig, ctl, "toggle " + (toggle.isChecked() ? "off" : "on"), toggle::performClick, true);
+                String toggleWhat = "toggle " + (toggle.isChecked() ? "off" : "on");
+                run(card, rig, ctl, toggleWhat, toggle::performClick, true);
+                revertCheck(card, ctl, variant, toggleWhat, found -> found.view.performClick());
                 Rig back = openVariant(rigThing(card), variant);
                 Ctl again = find(controls(back), ctl);
                 if (again != null) {
@@ -962,6 +1000,7 @@ public abstract class SweepBase {
         TABLE.add(new String[] {card, label(ctl), "click", changes.isEmpty() ? openedText : describe(changes),
             shownText, undoText, problems.isEmpty() ? "ok" : "RED"});
         for (String problem : problems) fail(card, ctl, "click", problem);
+        if (!changes.isEmpty()) revertCheck(card, ctl, variant, "click", found -> found.view.performClick());
         return spawned;
     }
 
