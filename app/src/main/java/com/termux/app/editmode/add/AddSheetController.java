@@ -234,8 +234,12 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
             chip.setText(sectionName(context, section));
             chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setMinWidth(0);
             chip.setMinimumWidth(0);
+            // Four chips share the row: a long word or a large font shrinks to fit, never clips.
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
+                CHIP_MIN_SP, CHIP_MAX_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             chip.setOnClickListener(v -> showSection(section));
             chip.setTag(section);
             mChips.add(chip);
@@ -243,6 +247,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
     }
+
+    /** The section chips' text sizes: they start at the Material button's 14sp and shrink to 9sp. */
+    private static final int CHIP_MAX_SP = 14;
+    private static final int CHIP_MIN_SP = 9;
 
     private static int sectionName(@NonNull AddSheetPolicy.Section section) {
         switch (section) {
@@ -262,6 +270,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
         WidgetPickerSheetView view = mView;
         if (view == null) return;
         mSection = section;
+        view.setSearchHint(view.getContext().getString(AddSheetPolicy.searchHint(section)));
+        view.setSearchShown(AddSheetPolicy.searchable(section));
         for (MaterialButton chip : mChips) {
             chip.setChecked(chip.getTag() == section);
             chip.setAlpha(chip.getTag() == section ? 1f : 0.7f);
@@ -326,14 +336,15 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddEntryAdapter entries = mEntries;
         if (view == null || entries == null) return;
         Context context = view.getContext();
-        List<AddItem> items = AddSheetPolicy.filter(itemsOf(mSection, context), mQuery);
+        String query = AddSheetPolicy.searchable(mSection) ? mQuery : "";
+        List<AddItem> items = AddSheetPolicy.filter(itemsOf(mSection, context), query);
         List<AddItem> placeable = new ArrayList<>(items.size());
         for (AddItem item : items) if (targetFor(item) != null) placeable.add(item);
         entries.submit(placeable);
         if (mSection == AddSheetPolicy.Section.WIDGETS) {
             view.showNotice(context.getString(R.string.add_widgets_unavailable));
         } else if (placeable.isEmpty()) {
-            view.showNotice(context.getString(mQuery.isEmpty() ? R.string.add_nothing_fits
+            view.showNotice(context.getString(query.isEmpty() ? R.string.add_nothing_fits
                 : R.string.widget_picker_no_matches));
         } else {
             view.hideNotice();

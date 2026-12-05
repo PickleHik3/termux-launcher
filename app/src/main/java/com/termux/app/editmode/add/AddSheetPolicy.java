@@ -31,6 +31,21 @@ public final class AddSheetPolicy {
         }
     }
 
+    /** The search field's hint for {@code section}: what that section's search looks through. */
+    @androidx.annotation.StringRes
+    public static int searchHint(@NonNull Section section) {
+        switch (section) {
+            case DOCK: return com.termux.R.string.add_search_dock;
+            case APPS: return com.termux.R.string.add_search_apps;
+            default: return com.termux.R.string.add_search_widgets;
+        }
+    }
+
+    /** Whether {@code section} has a search: the two page entries are all there is to Pages. */
+    public static boolean searchable(@NonNull Section section) {
+        return section != Section.PAGES;
+    }
+
     /** The key of the page entry that adds a Home page. */
     public static final String PAGE_HOME = "home";
     /** The key of the page entry that adds a Workspace. */

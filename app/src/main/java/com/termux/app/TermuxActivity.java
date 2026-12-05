@@ -989,6 +989,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private PlaceLayoutStore mArrangedStore;
     @Nullable private PlaceOrientation mArrangedOrientation;
     private int mArrangedRevision = Integer.MIN_VALUE;
+    /** The Style the held arrangements were resolved in: it is a preference, not a revision. */
+    private final com.termux.app.place.ArrangementStyleWatch mArrangedStyle =
+        new com.termux.app.place.ArrangementStyleWatch();
     /** The Home page in front when Home's arrangement was resolved; -1 for none known. */
     private int mArrangedHomePageId = -1;
     /** The arrangement the chrome was last laid out for, so an unchanged one costs nothing. */
@@ -18055,6 +18058,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             ? com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
                             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.DOCKED);
                         redressChromeFromState();
+                        // The arrangements read the new Style on their next ask; the Dock's height,
+                        // the panes and the stack are laid out from them as the Style editor did.
+                        updateAppLauncherBarHeight();
+                        setTerminalToolbarHeight(true);
+                        syncPlaceLayout();
+                        if (mPaneController != null) mPaneController.refreshPaneLayout();
+                        if (mChrome != null) mChrome.onArrangementChanged();
                         break;
                     case MOST_USED_PAGE:
                         // The dock hears the preference itself; nothing else to refresh here.
@@ -20078,8 +20088,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceOrientation orientation = currentPlaceOrientation();
         int revision = store.revision();
         int rotation = displayRotation();
+        boolean styleMoved = mPreferences != null && mArrangedStyle.moved(mPreferences.getLayoutStyle());
         if (store != mArrangedStore || orientation != mArrangedOrientation
-            || revision != mArrangedRevision || rotation != mArrangedRotation) {
+            || revision != mArrangedRevision || rotation != mArrangedRotation || styleMoved) {
             mArrangedRotation = rotation;
             mHomeArrangement = null;
             mTerminalArrangement = null;

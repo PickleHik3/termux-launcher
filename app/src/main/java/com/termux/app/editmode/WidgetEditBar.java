@@ -65,7 +65,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         bar.mAddChip.setText(R.string.edit_mode_add_chip);
         bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
         float density = context.getResources().getDisplayMetrics().density;
-        android.widget.LinearLayout path = new android.widget.LinearLayout(context);
+        PathRow path = new PathRow(context);
         path.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         path.setGravity(Gravity.CENTER_VERTICAL);
         path.setMinimumHeight(dp(density, EditModeController.TOUCH_DP + 8));
@@ -81,11 +81,12 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         path.setPadding(pad, 0, pad, 0);
         bar.mStrip.addView(path, bar.mStrip.indexOfChild(bar.mAddChip) + 1);
         bar.mPath = path;
+        bar.mStrip.bindFlexible(path);
         return bar;
     }
 
     @Nullable private Actions mActions;
-    @Nullable private android.widget.LinearLayout mPath;
+    @Nullable private PathRow mPath;
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
 
@@ -94,7 +95,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
      * changed, so a refresh never lays the bar out again for nothing.
      */
     public void setPath(@NonNull java.util.List<com.termux.app.things.BarPath.Segment> segments) {
-        android.widget.LinearLayout path = mPath;
+        PathRow path = mPath;
         Actions actions = mActions;
         if (path == null || actions == null) return;
         Context context = getContext();
@@ -120,7 +121,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             TextView name = new TextView(context);
             name.setText(segment.label);
             name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            // The last name is the thing selected: a cut takes its start, never its end.
+            name.setEllipsize(segment.last ? android.text.TextUtils.TruncateAt.START
+                : android.text.TextUtils.TruncateAt.END);
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             name.setTextColor(segment.last ? ink : faint);
             name.setMinHeight(dp(context.getResources().getDisplayMetrics().density, EditModeController.TOUCH_DP));
@@ -133,8 +136,39 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         }
     }
 
+    /**
+     * The selection's path on one line: when the row is narrower than its names, the earliest
+     * give way (shrunk, then to nothing), so the last name, the thing selected, stays readable;
+     * a last name alone too long is cut at its start.
+     */
+    private static final class PathRow extends android.widget.LinearLayout {
+        PathRow(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), heightMeasureSpec);
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) return;
+            int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int excess = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - available;
+            int height = MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.AT_MOST);
+            for (int i = 0; i < getChildCount() && excess > 0; i++) {
+                View child = getChildAt(i);
+                int width = child.getMeasuredWidth();
+                int cut = Math.min(excess, width);
+                child.measure(MeasureSpec.makeMeasureSpec(width - cut, MeasureSpec.EXACTLY), height);
+                excess -= cut;
+            }
+            int total = getPaddingLeft() + getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) total += getChildAt(i).getMeasuredWidth();
+            setMeasuredDimension(Math.min(total, MeasureSpec.getSize(widthMeasureSpec)),
+                getMeasuredHeight());
+        }
+    }
+
     /** The path's names as they stand, for a test. */
-    @VisibleForTesting @Nullable public android.widget.LinearLayout pathView() { return mPath; }
+    @VisibleForTesting @Nullable public android.view.ViewGroup pathView() { return mPath; }
 
     @NonNull private final EditStripLayout mStrip;
     @NonNull private final TextView mAddChip;
