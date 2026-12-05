@@ -1,6 +1,7 @@
 package com.termux.app.editmode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -27,6 +28,60 @@ public class EditOutlinesViewTest {
         assertEquals(60f, EditOutlinesView.chipTop(60f, 10f, 15f), 0f);
         for (int n = 0; n < 300; n += 7) {
             assertTrue(EditOutlinesView.chipTop(60f, n, 15f) >= n + 15f);
+        }
+    }
+    @Test
+    public void twoLabelsOnOnePlaceStandSideBySideOnTheFirstsLine() {
+        // Two "Terminal" tags about 9dp apart, as two overlapping windows on Home gave them.
+        float[] boxes = {40f, 300f, 140f, 330f, 40f, 309f, 140f, 339f};
+        assertTrue(EditOutlinesView.placeApart(boxes, 0, 1080f, 6f));
+        assertTrue(EditOutlinesView.placeApart(boxes, 1, 1080f, 6f));
+        assertEquals(146f, boxes[4], 0f);
+        assertEquals(300f, boxes[5], 0f);
+        assertEquals(246f, boxes[6], 0f);
+        assertEquals(330f, boxes[7], 0f);
+        assertApart(boxes, 2);
+    }
+
+    @Test
+    public void aLabelWithNoRoomBesideIsLeftOut() {
+        float[] boxes = {900f, 300f, 1000f, 330f, 910f, 305f, 1010f, 335f};
+        assertTrue(EditOutlinesView.placeApart(boxes, 0, 1080f, 6f));
+        assertFalse(EditOutlinesView.placeApart(boxes, 1, 1080f, 6f));
+        assertTrue(Float.isNaN(boxes[4]));
+    }
+
+    @Test
+    public void manyLabelsOnOnePlaceNeverDrawOverEachOther() {
+        int n = 12;
+        float[] boxes = new float[4 * n];
+        for (int i = 0; i < n; i++) {
+            boxes[4 * i] = 40f + i;
+            boxes[4 * i + 1] = 300f + 3f * i;
+            boxes[4 * i + 2] = 140f + i;
+            boxes[4 * i + 3] = 330f + 3f * i;
+            boolean placed = EditOutlinesView.placeApart(boxes, i, 1080f, 6f);
+            if (placed) assertTrue(boxes[4 * i + 2] <= 1080f);
+        }
+        assertApart(boxes, n);
+    }
+
+    @Test
+    public void labelsApartStayWhereTheyAre() {
+        float[] boxes = {40f, 300f, 140f, 330f, 40f, 400f, 140f, 430f};
+        assertTrue(EditOutlinesView.placeApart(boxes, 1, 1080f, 6f));
+        assertEquals(40f, boxes[4], 0f);
+        assertEquals(400f, boxes[5], 0f);
+    }
+
+    private static void assertApart(float[] boxes, int count) {
+        for (int i = 0; i < count; i++) {
+            for (int j = 0; j < i; j++) {
+                if (Float.isNaN(boxes[4 * i]) || Float.isNaN(boxes[4 * j])) continue;
+                boolean overlap = boxes[4 * i] < boxes[4 * j + 2] && boxes[4 * j] < boxes[4 * i + 2]
+                    && boxes[4 * i + 1] < boxes[4 * j + 3] && boxes[4 * j + 1] < boxes[4 * i + 3];
+                assertFalse("labels " + j + " and " + i + " overlap", overlap);
+            }
         }
     }
 }
