@@ -454,6 +454,9 @@ public final class LayeredPhotoWallpaper {
     };
 
     @Nullable private SharedPreferences mPrefs;
+    /** The last sync's inputs, so the preview's end can sync again from them ({@link #endPreviewNow}). */
+    private boolean mSyncManaged;
+    @Nullable private LayeredPhotoPictures.Placement mSyncPlacement;
     /** What the held or pending pictures are for; empty id while there are none. */
     @NonNull private String mWantId = "";
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
@@ -581,6 +584,8 @@ public final class LayeredPhotoWallpaper {
     public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen,
                      @Nullable LayeredPhotoPictures.Placement placement, boolean animationsOn) {
         mPrefs = prefs;
+        mSyncManaged = managedOnScreen;
+        mSyncPlacement = placement;
         boolean animationsChanged = mAnimationsOn != animationsOn;
         mAnimationsOn = animationsOn;
         if (animationsChanged) syncTilt();
@@ -618,6 +623,7 @@ public final class LayeredPhotoWallpaper {
         mWantRevision = revision;
         mSettled = false;
         final int generation = mGeneration;
+        final int frontRevision = mFrontRevision;
         final String loadId = id;
         final long budget = mStore.budgetBytes();
         final boolean wantPreview = mWantPreview;
@@ -653,7 +659,9 @@ public final class LayeredPhotoWallpaper {
                     if (generation == mGeneration) {
                         setTilt(landedTilt);
                         // What is drawn now stands on this front (null: the stored subject).
-                        if (wantPreview) setDrawnFront(front);
+                        // Only the newest front asked for: a sync that began before a newer
+                        // front was asked for does not say what the pictures stand on.
+                        if (wantPreview && frontRevision == mFrontRevision) setDrawnFront(front);
                     }
                 });
             });
@@ -862,17 +870,56 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
+        if (id != null) {
+            // A preview is asked for: a Done that began before this one does not end it.
+            sPreviewEpoch++;
+            sPreviewOwner = new java.lang.ref.WeakReference<>(this);
+        }
         if (id == null || !id.equals(mPreview)) {
             // Another photo, or none: a front chosen for the last one is not its.
             mPreviewFront = null;
             mDrawnFront = null;
-            mStore.reserve(0L);
+            // Only the fronts go: the visit's own planes stay charged until it lets go of them.
+            mStore.reserve(mVisitBytes);
             mFrontRevision++;
         }
         mPreview = id;
         mPreviewTilt = tilt;
         if (id == null) mClockPreview = null;
         if (id != null && id.equals(mWantId)) setTilt(tilt);
+    }
+
+    /** Counts every preview asked for, in the process; a Done ends only the preview it began with. */
+    private static volatile int sPreviewEpoch;
+    /** The wallpaper that was last asked to preview; weak, so it never outlives its activity. */
+    @Nullable private static java.lang.ref.WeakReference<LayeredPhotoWallpaper> sPreviewOwner;
+
+    /** The preview count now; a Done takes it when it begins ({@link #endPreviewAfter}). */
+    @MainThread
+    public static int previewEpoch() {
+        return sPreviewEpoch;
+    }
+
+    /**
+     * A Done that took {@code epoch} is over: the preview it left up ends, and the phone's own
+     * photo and layers show, unless another preview has been asked for since. Needs no edit-mode
+     * object, so it ends the preview whatever became of the visit or the activity.
+     */
+    @MainThread
+    public static void endPreviewAfter(int epoch) {
+        java.lang.ref.WeakReference<LayeredPhotoWallpaper> ref = sPreviewOwner;
+        LayeredPhotoWallpaper owner = ref == null ? null : ref.get();
+        if (owner == null || epoch != sPreviewEpoch || !owner.previewing()) return;
+        owner.endPreviewNow();
+    }
+
+    /** The preview ends and the stored photo is synced in its place. */
+    @MainThread
+    private void endPreviewNow() {
+        mPreviewLoaded = null;
+        setPreview(null, false);
+        mClockPreview = null;
+        sync(mPrefs, mSyncManaged, mSyncPlacement, mAnimationsOn);
     }
 
     /**
@@ -899,8 +946,26 @@ public final class LayeredPhotoWallpaper {
         LayeredPhotoPictures.Front wanted = mPreviewFront;
         LayeredPhotoPictures.Front drawn = mDrawnFront;
         long bytes = (wanted == null ? 0L : wanted.bytes())
-            + (drawn == null || drawn == wanted ? 0L : drawn.bytes());
+            + (drawn == null || drawn == wanted ? 0L : drawn.bytes())
+            + mVisitBytes;
         mStore.reserve(bytes);
+    }
+
+    /** What edit mode's visit holds beside the fronts (its planes), charged against the same budget. */
+    private long mVisitBytes;
+
+    /**
+     * The planes the visit holds besides the fronts (the unsent front, the tap session's planes,
+     * the depth map) are {@code bytes}: charged against the pictures' budget with the fronts.
+     *
+     * @return false when the held pictures no longer fit beside them: the caller lets go of what
+     *         it can read again (the depth map, the unsent front) and charges what is left
+     */
+    @MainThread
+    public boolean setVisitBytes(long bytes) {
+        mVisitBytes = Math.max(0L, bytes);
+        reserveFronts();
+        return mStore.fits();
     }
 
     /**

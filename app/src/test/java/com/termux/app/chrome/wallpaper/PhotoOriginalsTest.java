@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.util.Arrays;
 
 /** The kept originals: one current, one kept for undo, nothing older. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner.class)
 public class PhotoOriginalsTest {
 
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
@@ -103,6 +104,20 @@ public class PhotoOriginalsTest {
         assertEquals("1", text(o.current()));
         assertNull(o.previous());
         assertFalse(o.restorePrevious());
+    }
+
+    @Test public void failedUndoRenameKeepsCurrentOriginal() throws IOException {
+        PhotoOriginals o = store();
+        o.adopt(pic("one", "1"));
+        o.adopt(pic("two", "2"));
+        String identity = o.identity();
+        PhotoOriginals failing = new PhotoOriginals(new File(tmp.getRoot(), "originals"), (from, to) -> false);
+        assertFalse(failing.restorePrevious());
+        assertEquals("the current original stays", "2", text(o.current()));
+        assertEquals("with its identity", identity, o.identity());
+        assertEquals("and the kept one stays for another try", "1", text(o.previous()));
+        assertTrue(o.restorePrevious());
+        assertEquals("1", text(o.current()));
     }
 
     @Test public void aMissingSourceChangesNothing() throws IOException {

@@ -54,6 +54,11 @@ public final class LayeredPhotoPictureStore {
         mReserved = Math.max(0L, bytes);
     }
 
+    /** Whether the held pictures and what is reserved beside them fit the budget. */
+    public boolean fits() {
+        return heldBytes() + mReserved <= mBudgetBytes;
+    }
+
     /** The bytes {@linkplain #reserve reserved} beside the pictures. */
     public long reservedBytes() {
         return mReserved;

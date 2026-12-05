@@ -34,11 +34,22 @@ public final class PhotoOriginals {
     /** The identity file beside an original: {@code current.id}, {@code previous.id}. */
     static final String ID = ".id";
 
+    /** Moves a file over another; a failure leaves both where they were. */
+    interface Mover {
+        boolean move(@NonNull File from, @NonNull File to);
+    }
+
     @NonNull private final File mDir;
+    @NonNull private final Mover mMover;
 
     /** For tests: a folder of their own. */
     PhotoOriginals(@NonNull File dir) {
+        this(dir, File::renameTo);
+    }
+
+    PhotoOriginals(@NonNull File dir, @NonNull Mover mover) {
         mDir = dir;
+        mMover = mover;
     }
 
     @NonNull
@@ -154,13 +165,20 @@ public final class PhotoOriginals {
         if (!previous.isFile()) return false;
         File current = new File(mDir, CURRENT);
         File currentId = new File(mDir, CURRENT + ID);
-        //noinspection ResultOfMethodCallIgnored
-        current.delete();
+        File previousId = new File(mDir, PREVIOUS + ID);
+        // The move replaces the current original in one step: when it fails nothing was lost.
+        if (!mMover.move(previous, current)) {
+            Logger.logError(LOG_TAG, "Putting the kept original back failed");
+            return false;
+        }
+        // The replaced original's identity goes; the restored one's comes back, or is made on the first read.
         //noinspection ResultOfMethodCallIgnored
         currentId.delete();
-        if (!previous.renameTo(current)) return false;
-        //noinspection ResultOfMethodCallIgnored
-        new File(mDir, PREVIOUS + ID).renameTo(currentId);
+        if (previousId.isFile() && !mMover.move(previousId, currentId)) {
+            Logger.logError(LOG_TAG, "Putting the kept original's identity back failed");
+            //noinspection ResultOfMethodCallIgnored
+            previousId.delete();
+        }
         return true;
     }
 

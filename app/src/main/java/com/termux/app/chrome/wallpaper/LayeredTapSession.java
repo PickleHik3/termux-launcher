@@ -124,6 +124,14 @@ final class LayeredTapSession {
         return new Plan(mAuto, mWidth, mHeight, taps, objects);
     }
 
+    /** The bytes the session's planes hold: the automatic subject, the objects and the front last shown. */
+    long heldBytes() {
+        long bytes = mAuto.length;
+        for (byte[] object : mObjects.values()) bytes += object == null ? 0 : object.length;
+        if (mShown != null) bytes += mShown.length;
+        return bytes;
+    }
+
     /** The newest plan's front is on screen. */
     void shown(@NonNull byte[] front) {
         mShown = front;

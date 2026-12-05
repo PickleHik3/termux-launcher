@@ -300,10 +300,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     static final int OUTLINE_PIXEL_BUDGET = 1024 * 1024;
 
     /**
-     * The newest write handed to a Done whose outcome has not come back: the preview stays up
-     * until it has (so Home never flashes the old picture), whatever visit is open meanwhile.
+     * Done took this visit's write: the preview it leaves up is ended by the commit job
+     * ({@link LayersWrite#finished}), not by this object, so Home never flashes the old picture and
+     * nothing here can keep it up.
      */
-    @Nullable private LayersWrite mHeld;
+    private boolean mDoneTaken;
     @NonNull private final Writes mWrites;
     /** A front is held for the draft's live moment: cut while not previewing or not live, pushed then. */
     private boolean mFrontUnsent;
@@ -479,22 +480,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     @Override
     public void committed(@NonNull EditWallpaper.Outcome outcome) {
-        LayersWrite held = mHeld;
-        if (held == null || !outcome.carried(held)) {
-            // An earlier Done's, or one an older activity handed: what it wrote is shown.
-            if (outcome.wroteAny()) mHost.landed();
-            return;
-        }
-        // The write has run (or was not for this outcome): the preview it held up can go.
-        mHeld = null;
-        boolean wrote = outcome.wrote(held);
-        if (mDraft.now() != null) {
-            // A visit opened meanwhile: its own preview stays, or none.
-            updateScreen();
-        } else {
-            endPreview(!wrote);
-        }
-        if (wrote) mHost.landed();
+        // Only this object's own state: the preview's end belongs to the commit job.
+        if (outcome.wroteAny()) mHost.landed();
+        if (mDraft.now() != null) updateScreen();
     }
 
     /**
@@ -513,9 +501,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         LayeredStore.Choices folder = mFolders.get(now.id);
         List<LayeredTaps.Tap> folderTaps = folder != null
             ? folder.taps : Collections.<LayeredTaps.Tap>emptyList();
-        LayersWrite write = new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, depthCut(), folderTaps);
-        mHeld = write;
-        return write;
+        LayeredPhotoWallpaper layered = mHost.layered();
+        int epoch = layered != null && layered.previewing()
+            ? LayeredPhotoWallpaper.previewEpoch() : LayersWrite.NO_PREVIEW;
+        mDoneTaken = true;
+        return new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, depthCut(), folderTaps, epoch);
     }
 
     /**
@@ -531,10 +521,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         private final boolean mWasOn;
         private final boolean mDepthCut;
         @NonNull private final List<LayeredTaps.Tap> mFolderTaps;
+        /** The preview count when Done began; {@link #NO_PREVIEW} when none was up. */
+        private final int mEpoch;
+        static final int NO_PREVIEW = -1;
 
         LayersWrite(@NonNull Context app, @NonNull Writes writes, @NonNull Planes planes,
                     @NonNull DepthDraft.Values now, boolean wasOn, boolean depthCut,
-                    @NonNull List<LayeredTaps.Tap> folderTaps) {
+                    @NonNull List<LayeredTaps.Tap> folderTaps, int epoch) {
             mApp = app;
             mWrites = writes;
             mPlanes = planes;
@@ -542,6 +535,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             mWasOn = wasOn;
             mDepthCut = depthCut;
             mFolderTaps = folderTaps;
+            mEpoch = epoch;
+        }
+
+        /** The job is over: the preview Done left up ends, unless a newer one was asked for since. */
+        @MainThread
+        @Override
+        public void finished(@NonNull EditWallpaper.Outcome outcome) {
+            if (mEpoch != NO_PREVIEW) LayeredPhotoWallpaper.endPreviewAfter(mEpoch);
         }
 
         /**
@@ -733,6 +734,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             endVisit();
             return;
         }
+        // A preview a Done left up is the job's to end, not this visit's.
+        if (mDoneTaken) {
+            mDoneTaken = false;
+            mPreviewId = null;
+        }
         mShown = null;
         mPhotoSeq++;
         mActiveId = LayeredPhotoWallpaper.activeId(mHost.prefs());
@@ -782,13 +788,24 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     /**
      * Edit mode closes. Done's write was taken by the wallpaper already ({@link #doneWrite}) and
-     * runs in its commit job; the preview stays up until its outcome is heard ({@link #committed}).
-     * Any other way out, with no Done write outstanding, puts the live screen back as it was.
+     * runs in its commit job, which also ends the preview once it is over. Any other way out puts
+     * the live screen back as it was.
      */
     @MainThread
     @Override
     public void leaving(boolean done) {
-        if (mHeld == null) endPreview(true);
+        if (!mDoneTaken) endPreview(true);
+    }
+
+    /** The visit is over: a preview a Done took is the job's to end; any other ends here. */
+    @MainThread
+    private void endVisitPreview() {
+        if (mDoneTaken) {
+            mDoneTaken = false;
+            mPreviewId = null;
+        } else {
+            endPreview(true);
+        }
     }
 
     /**
@@ -818,7 +835,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDepthSelected = false;
         mShown = null;
         mMoving = null;
-        if (mHeld == null) endPreview(true);
+        endVisitPreview();
         applyOutline();
         if (mClockSelected) {
             mClockSelected = false;
@@ -1103,8 +1120,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         boolean parked = !sameFile(now.photo, mShown);
         boolean engaged = mDraft.changed() || mMadeId != null || (parked && !mActiveId.isEmpty());
         if (!engaged) {
-            // A Done's write not heard back yet keeps its preview up: Home would flash otherwise.
-            if (mPreviewId != null && mHeld == null) endPreview(true);
+            if (mPreviewId != null) endPreview(true);
             return;
         }
         String id = live(now) ? now.id : "";
@@ -1224,6 +1240,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 mTapSession = new LayeredTapSession(read.autoPlane, read.autoWidth, read.autoHeight,
                     read.objects, draft);
                 combine();
+                chargeVisit();
                 mDepthCard.refresh();
             });
         });
@@ -1253,7 +1270,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 if (read == null) return;
                 mDepthMap = read;
                 mDefaultLevel = level;
+                // The cut keeps the map it was asked with: charging may let go of it afterwards.
                 cutFront();
+                chargeVisit();
                 mDepthCard.refresh();
             });
         });
@@ -1373,6 +1392,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mFrontUnsent = false;
         mUnsentFront = null;
         layered.setPreviewFront(front);
+        chargeVisit();
     }
 
     /** The outline's pixels go: nothing shows it any more. */
@@ -1407,6 +1427,56 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
      */
     @MainThread
     private void applyOutline() {
+        applyOutlineNow();
+        chargeVisit();
+    }
+
+    /**
+     * Every plane this visit holds beside the pictures (the unsent front, the tap session's planes,
+     * the depth map, the outline's edge and picture) is charged against the pictures' budget
+     * ({@link LayeredPhotoWallpaper#setVisitBytes}). When the pictures no longer fit beside them,
+     * what can be read again goes first, the depth map and then the unsent front, so the subject on
+     * screen is not the one the next offer drops; the next cut reads the depth map again.
+     */
+    @MainThread
+    private void chargeVisit() {
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered == null) return;
+        if (layered.setVisitBytes(visitBytes())) return;
+        if (mDepthMap != null) {
+            mDepthMap = null;
+            mDepthLoading = false;
+            mDefaultLevel = Float.NaN;
+            if (layered.setVisitBytes(visitBytes())) return;
+        }
+        mFrontUnsent = false;
+        mUnsentFront = null;
+        layered.setVisitBytes(visitBytes());
+    }
+
+    /** Whether the depth map is held now. For tests. */
+    @VisibleForTesting
+    boolean depthMapHeld() {
+        return mDepthMap != null;
+    }
+
+    /** The bytes of the planes this visit holds beside the pictures. */
+    @VisibleForTesting
+    long visitBytes() {
+        long bytes = 0L;
+        if (mUnsentFront != null) bytes += mUnsentFront.bytes();
+        if (mDepthMap != null) bytes += mDepthMap.pixels.length;
+        LayeredTapSession session = mTapSession;
+        if (session != null) bytes += session.heldBytes();
+        Edge edge = mOutline;
+        if (edge != null) bytes += edge.pixels.length;
+        Bitmap outline = mOutlineBitmap;
+        if (outline != null && !outline.isRecycled()) bytes += outline.getAllocationByteCount();
+        return bytes;
+    }
+
+    @MainThread
+    private void applyOutlineNow() {
         WallpaperBackdropView backdrop = mHost.backdrop();
         LayeredPhotoWallpaper layered = mHost.layered();
         LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();

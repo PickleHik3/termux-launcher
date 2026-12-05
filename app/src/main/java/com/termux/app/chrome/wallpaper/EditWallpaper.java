@@ -107,6 +107,14 @@ public final class EditWallpaper implements ThingProvider {
          * failure is logged and leaves Home's photo as set.
          */
         @WorkerThread boolean runIf(@NonNull Outcome outcome);
+
+        /**
+         * The job is over, whatever became of the write (it ran, did not apply, threw, or the job
+         * failed before it): the last thing Done does, on the main thread, after the refresh. For
+         * what a write leaves up until then (Depth effects' preview). Must not throw.
+         */
+        @MainThread default void finished(@NonNull Outcome outcome) {
+        }
     }
 
     /** A provider with a part in Done. */
@@ -133,12 +141,11 @@ public final class EditWallpaper implements ThingProvider {
         @NonNull public final Kind kind;
         /** The photo set; non-null only for {@link Kind#SET}. */
         @Nullable public final File photo;
-        /** The Done writes this Done carried, and those of them that changed Home. */
-        @NonNull private final List<DoneWrite> mCarried;
-        @NonNull private final List<DoneWrite> mWrote;
+        /** How many Done writes this Done carried, and how many of them changed Home (counts only: no write data is pinned). */
+        private final int mCarried;
+        private final int mWrote;
 
-        private Outcome(@NonNull Kind kind, @Nullable File photo, @NonNull List<DoneWrite> carried,
-                        @NonNull List<DoneWrite> wrote) {
+        private Outcome(@NonNull Kind kind, @Nullable File photo, int carried, int wrote) {
             this.kind = kind;
             this.photo = photo;
             mCarried = carried;
@@ -146,39 +153,27 @@ public final class EditWallpaper implements ThingProvider {
         }
 
         public static Outcome set(@NonNull File photo) {
-            return new Outcome(Kind.SET, photo, Collections.<DoneWrite>emptyList(),
-                Collections.<DoneWrite>emptyList());
+            return new Outcome(Kind.SET, photo, 0, 0);
         }
 
         public static Outcome of(@NonNull Kind kind) {
-            return new Outcome(kind, null, Collections.<DoneWrite>emptyList(),
-                Collections.<DoneWrite>emptyList());
+            return new Outcome(kind, null, 0, 0);
         }
 
         /** This outcome once {@code carried} ran against it, {@code wrote} being those that changed Home. */
         @NonNull
         Outcome after(@NonNull List<DoneWrite> carried, @NonNull List<DoneWrite> wrote) {
-            return new Outcome(kind, photo, carried, wrote);
+            return new Outcome(kind, photo, carried.size(), wrote.size());
         }
 
-        /** Whether {@code write} was handed to this Done (it has run, or was not for this outcome). */
-        public boolean carried(@Nullable DoneWrite write) {
-            return write != null && containsSame(mCarried, write);
-        }
-
-        /** Whether {@code write} ran in this Done and changed Home. */
-        public boolean wrote(@Nullable DoneWrite write) {
-            return write != null && containsSame(mWrote, write);
+        /** How many writes this Done carried. */
+        public int carriedCount() {
+            return mCarried;
         }
 
         /** Whether any write of this Done changed Home. */
         public boolean wroteAny() {
-            return !mWrote.isEmpty();
-        }
-
-        private static boolean containsSame(@NonNull List<DoneWrite> list, @NonNull DoneWrite write) {
-            for (int i = 0; i < list.size(); i++) if (list.get(i) == write) return true;
-            return false;
+            return mWrote > 0;
         }
     }
 
@@ -458,7 +453,7 @@ public final class EditWallpaper implements ThingProvider {
         for (DoneWrite write : writes) {
             try {
                 if (write.runIf(outcome)) wrote.add(write);
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
                 // Home keeps the photo as set; the write's own changes may be partial.
                 Logger.logStackTraceWithMessage(LOG_TAG, "A Done write failed", e);
             }
@@ -533,61 +528,104 @@ public final class EditWallpaper implements ThingProvider {
         if (commit) mCommitVisit = closing;
         mEnv.onWorker(() -> {
             if (mCommitVisit == closing) mCommitVisit = NO_VISIT;
-            boolean wasPending = mEngine.isPending();
-            Object owner = mEngine.owner();
-            // A preview an earlier visit left is not this Done's to set.
-            boolean ours = owner == null || owner == token;
-            File set = null;
-            boolean failed = false;
-            if (commit && ours) {
-                PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
-                set = outcome.photo;
-                failed = outcome.error != null;
-                if (outcome.error != null) {
-                    // The phone keeps its wallpaper; the screen goes back to it (below).
-                    Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + outcome.error);
+            // Whatever happens below, the job ends by telling the main thread (finish): the outcome
+            // is heard, the refresh calls run and every write is told it is over.
+            boolean wasPending = false;
+            File now = null;
+            File committed = null;
+            Outcome result = Outcome.of(Outcome.Kind.FAILED).after(writes, Collections.<DoneWrite>emptyList());
+            try {
+                wasPending = mEngine.isPending();
+                Object owner = mEngine.owner();
+                // A preview an earlier visit left is not this Done's to set.
+                boolean ours = owner == null || owner == token;
+                File set = null;
+                boolean failed = false;
+                if (commit && ours) {
+                    PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
+                    set = outcome.photo;
+                    failed = outcome.error != null;
+                    if (outcome.error != null) {
+                        // The phone keeps its wallpaper; the screen goes back to it (below).
+                        Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + outcome.error);
+                    }
                 }
+                // Back, a failed set, a video or shader chosen last, or nothing left to set: the
+                // committed picture shows and the candidates (redo's too) go.
+                if (set == null && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
+                now = mEngine.candidate();
+                if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
+                committed = set;
+                // The set photo's copy stays until the watcher has heard of it.
+                if (committed != null) sPinned.add(committed.getAbsolutePath());
+                result = runWrites(writes, committed != null ? Outcome.set(committed)
+                    : Outcome.of(motionWon ? Outcome.Kind.MOTION
+                        : commit && !ours ? Outcome.Kind.NOT_OURS
+                        : failed ? Outcome.Kind.FAILED : Outcome.Kind.KEPT));
+                pruneCopies();
+            } catch (Throwable t) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "The commit job failed", t);
+                // A set that went through is still the phone's photo; the rest reads as failed.
+                result = committed != null ? Outcome.set(committed).after(writes, Collections.<DoneWrite>emptyList())
+                    : result;
             }
-            // Back, a failed set, a video or shader chosen last, or nothing left to set: the
-            // committed picture shows and the candidates (redo's too) go.
-            if (set == null && !mEngine.discard()) Logger.logError(LOG_TAG, "Putting the wallpaper back failed");
-            File now = mEngine.candidate();
-            if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
-            final File committed = set;
-            // The set photo's copy stays until the watcher has heard of it.
-            if (committed != null) sPinned.add(committed.getAbsolutePath());
-            final Outcome result = runWrites(writes, committed != null ? Outcome.set(committed)
-                : Outcome.of(motionWon ? Outcome.Kind.MOTION
-                    : commit && !ours ? Outcome.Kind.NOT_OURS
-                    : failed ? Outcome.Kind.FAILED : Outcome.Kind.KEPT));
-            pruneCopies();
-            final boolean changed = wasPending || committed != null;
-            mEnv.onMain(() -> {
-                if (changed) mRefresh.wallpaperChanged();
-                // Only a photo that was set ends a running scene.
-                if (committed != null) mEnv.photoChosen();
+            finish(done, writes, wasPending, committed, now, result);
+        });
+        if (motionWins) motion.commit();
+    }
+
+    /**
+     * The end of every commit job, posted to the main thread whatever the job did: the watcher
+     * hears the outcome first (a card's own state), then Home is refreshed, and last every write
+     * is told the job is over, so a preview a write left up always ends here, once, even if a
+     * refresh throws.
+     */
+    @WorkerThread
+    private void finish(final boolean done, @NonNull final List<DoneWrite> writes, final boolean wasPending,
+                        @Nullable final File committed, @Nullable final File now, @NonNull final Outcome result) {
+        final boolean changed = wasPending || committed != null;
+        mEnv.onMain(() -> {
+            try {
+                // What the screen shows, then the outcome: both before the refresh calls below, which
+                // cannot keep them from being heard.
                 if (!done) {
                     watchShown(now);
                 } else if (committed == null && wasPending) {
                     watchShown(now);
                 }
-                // Only to end a preview: the writes have run. An instance released meanwhile
-                // passes it to the newest one, whose screen then shows what landed.
                 PhotoWatcher watcher = mWatcher;
                 if (watcher == null) {
                     EditWallpaper newest = sNewest;
                     if (newest != null && newest != this) watcher = newest.mWatcher;
                 }
-                if (watcher != null) watcher.committed(result);
+                if (watcher != null) {
+                    try {
+                        watcher.committed(result);
+                    } catch (Throwable t) {
+                        Logger.logStackTraceWithMessage(LOG_TAG, "The watcher failed hearing the outcome", t);
+                    }
+                }
+                if (changed) mRefresh.wallpaperChanged();
+                // Only a photo that was set ends a running scene.
+                if (committed != null) mEnv.photoChosen();
+            } catch (Throwable t) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Refreshing after Done failed", t);
+            } finally {
+                for (DoneWrite write : writes) {
+                    try {
+                        write.finished(result);
+                    } catch (Throwable t) {
+                        Logger.logStackTraceWithMessage(LOG_TAG, "A Done write could not end", t);
+                    }
+                }
                 if (committed != null) {
                     mEnv.onWorker(() -> {
                         sPinned.remove(committed.getAbsolutePath());
                         pruneCopies();
                     });
                 }
-            });
+            }
         });
-        if (motionWins) motion.commit();
     }
 
     /** Whether the newest choice of the visit is a photo: a pick still in flight, else the newest step. */
