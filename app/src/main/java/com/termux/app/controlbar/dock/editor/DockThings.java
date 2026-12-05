@@ -229,8 +229,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (opening) open();
         DockEditorController controller = mController;
         if (controller == null || controller.session() == null) return;
-        com.termux.app.journal.EditJournal.oeTrace("dock attach opening=" + opening + " parked=" + (parked != null)
-            + " awaits=" + journal.awaits(EditJournal.DOMAIN_DOCK));
         if (opening && parked != null && journal.awaits(EditJournal.DOMAIN_DOCK)) controller.takeBack(parked);
         controller.session().attachJournal(journal);
     }
@@ -247,7 +245,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditSession session = controller == null ? null : controller.session();
         sParked = session == null ? null : session.park();
-        com.termux.app.journal.EditJournal.oeTrace("dock park steps=" + (session == null ? -1 : session.changes()));
     }
 
     private void open() {

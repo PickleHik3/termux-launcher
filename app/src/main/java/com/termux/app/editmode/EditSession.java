@@ -963,21 +963,8 @@ public final class EditSession {
     /** Keeps a step as the next Undo and tells the journal, which orders it among the other domains'. */
     private void pushStep(@NonNull Step step) {
         step.token = mNextToken++;
-        com.termux.app.journal.EditJournal.oeTrace("looks step " + step.token + " " + step.rows.keySet()
-            + " values " + rowsText(step));
         mUndo.push(step);
         if (mJournal != null) mJournal.recorded(mDomain, step.token);
-    }
-
-    /** TEMP [oe-rebuild]: a step's rows as from->to. */
-    @NonNull
-    private static String rowsText(@NonNull Step step) {
-        StringBuilder out = new StringBuilder();
-        for (Map.Entry<Setting, Object[]> row : step.rows.entrySet()) {
-            out.append(row.getKey().encode()).append('=').append(row.getValue()[0]).append("->")
-                .append(row.getValue()[1]).append(' ');
-        }
-        return out.toString();
     }
 
     /**

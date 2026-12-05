@@ -596,7 +596,6 @@ public final class EditModeController {
         EditSession session = mSession;
         if (!isOpen() || session == null) return null;
         String saved = session.save();
-        com.termux.app.journal.EditJournal.oeTrace("carry saved=" + (saved == null ? "null" : saved.length() + " chars"));
         if (saved == null) return null;
         // Providers whose steps live in memory keep them for the rebuilt window's (the journal's
         // order in the saved text names them).
@@ -609,8 +608,6 @@ public final class EditModeController {
 
     /** Opens edit mode again as {@link #carry()} left it; at rest and with no history if it cannot be read. */
     public void reopen(@NonNull String carried) {
-        com.termux.app.journal.EditJournal.oeTrace("reopen carry=" + carried.length() + " chars, head '"
-            + carried.substring(0, Math.max(0, carried.indexOf('\n'))) + "'");
         int cut = carried.indexOf('\n');
         EditModeCarry.Header header = EditModeCarry.decode(cut < 0 ? "" : carried.substring(0, cut));
         String thing = cut < 0 ? null : EditModeDoor.thingOf(header.card);
