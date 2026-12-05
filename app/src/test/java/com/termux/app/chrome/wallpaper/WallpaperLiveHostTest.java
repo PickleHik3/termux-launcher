@@ -403,7 +403,8 @@ public class WallpaperLiveHostTest {
 
         // Undo plays the previous video again, its files back in place.
         assertTrue(steps.get(0).undo());
-        assertEquals(WallpaperMotion.video("a.mp4"), stored());
+        // The files go back on the host's worker, then the choice naming them follows.
+        await(() -> WallpaperMotion.video("a.mp4").equals(stored()));
         assertTrue(a.isFile());
         assertFalse(new java.io.File(dir, "b.mp4").exists());
         assertFalse(host.hasPendingChanges());
@@ -417,7 +418,7 @@ public class WallpaperLiveHostTest {
         await(() -> steps.size() == 3);
         assertEquals(WallpaperMotion.video("d.mp4"), stored());
         host.release();
-        assertEquals(WallpaperMotion.video("a.mp4"), stored());
+        await(() -> WallpaperMotion.video("a.mp4").equals(stored()));
         assertTrue(a.isFile());
         assertFalse(new java.io.File(dir, "c.mp4").exists());
         assertFalse(new java.io.File(dir, "d.mp4").exists());
