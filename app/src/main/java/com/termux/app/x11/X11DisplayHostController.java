@@ -293,6 +293,8 @@ public final class X11DisplayHostController {
      * Ask the server for the X socket and give it to the view. Upstream retries this on a timer
      * because the server opens its port before it is ready to hand the descriptor over.
      */
+    private boolean warnedNoContext;
+
     private void tryConnect() {
         LorieView live = view;
         if (live == null) return;
@@ -302,6 +304,17 @@ public final class X11DisplayHostController {
             setRunning(true);
             return;
         }
+        if (!live.canTakeConnection()) {
+            // A descriptor detached into a view with no native context goes nowhere and leaks;
+            // the view makes its context when it attaches to a window, and the retry waits for that.
+            if (!warnedNoContext) {
+                warnedNoContext = true;
+                Logger.logWarn(LOG_TAG, "The display view has no native context yet; not taking an X socket");
+            }
+            scheduleConnect();
+            return;
+        }
+        warnedNoContext = false;
         ICmdEntryInterface server = link.service();
         if (server == null) {
             // No announcement yet: knock on the port so a server that is already up broadcasts.

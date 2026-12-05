@@ -78,6 +78,7 @@ public class LorieView extends SurfaceView implements InputStub {
      */
     private long lastClipboardTimestamp = 0;
     private long mNativeContext;
+    private boolean zeroContextWarned = false;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -315,7 +316,8 @@ public class LorieView extends SurfaceView implements InputStub {
         @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
 
         @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int f, int width, int height) {
-            LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
+            if (live("surfaceChanged"))
+                LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
             width = getMeasuredWidth();
             height = getMeasuredHeight();
 
@@ -324,7 +326,8 @@ public class LorieView extends SurfaceView implements InputStub {
         }
 
         @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            LorieView.this.surfaceChanged(mNativeContext, null);
+            if (live("surfaceDestroyed"))
+                LorieView.this.surfaceChanged(mNativeContext, null);
         }
     };
 
@@ -348,14 +351,57 @@ public class LorieView extends SurfaceView implements InputStub {
         });
     }
 
+    /**
+     * The launcher reuses one view across windows (a closed Display tile parks it, the wall hands
+     * it to a tile), and the context dies on every detach, so an attach that finds none makes a
+     * new one. Upstream makes a new view per activity and never needs this. The new context holds
+     * no connection, no size and no preferences: the controller connects it, and a surface the
+     * holder already has is handed over here rather than waiting for a callback that may have run.
+     */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!NativeContextState.needsNewContext(mNativeContext))
+            return;
+        mNativeContext = nativeInit();
+        zeroContextWarned = false;
+        // The new context has heard no size.
+        windowChangeGate.forget();
+        Surface surface = getHolder().getSurface();
+        if (surface != null && surface.isValid()) {
+            surfaceChanged(mNativeContext, surface);
+            updateViewport();
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         // The page can go without anyone telling us; a listener left on the clipboard manager
         // would outlive the native context it announces into.
         setClipboardSyncActive(false);
-        nativeDestroy(mNativeContext);
+        if (mNativeContext != 0)
+            nativeDestroy(mNativeContext);
         mNativeContext = 0;
+    }
+
+    /**
+     * True when a call into native reaches a live context. A zero context drops the call, so it
+     * is said once per detach instead of going silently nowhere.
+     */
+    private boolean live(String what) {
+        if (NativeContextState.canTakeConnection(mNativeContext))
+            return true;
+        if (!zeroContextWarned) {
+            zeroContextWarned = true;
+            Log.w("LorieView", what + " dropped: the view has no native context (not attached)");
+        }
+        return false;
+    }
+
+    /** True when the view can take a connection now: it is attached and holds a native context. */
+    public boolean canTakeConnection() {
+        return NativeContextState.canTakeConnection(mNativeContext);
     }
 
     public void setCallback(Callback callback) {
@@ -467,7 +513,8 @@ public class LorieView extends SurfaceView implements InputStub {
 
         if (!windowChangeGate.shouldSend(p.x, p.y, framerate, name))
             return;
-        sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
+        if (live("sendWindowChange"))
+            sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
     }
 
     @Keep
@@ -564,7 +611,8 @@ public class LorieView extends SurfaceView implements InputStub {
             inputSourceWidth = p.x;
             inputSourceHeight = p.y;
         }
-        setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
+        if (live("setViewport"))
+            setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
 
         updateInputTransform();
         if (!dimensionsFrozen)
@@ -654,10 +702,12 @@ public class LorieView extends SurfaceView implements InputStub {
 
     public void reloadPreferences(Prefs p) {
         String filtering = p.displayFilteringMode.get();
-        setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
+        if (live("reloadPreferences"))
+            setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
         clipboardSyncEnabled = p.clipboardEnable.get();
-        setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
+        if (live("reloadPreferences"))
+            setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
         if (activity != null && activity.mInputHandler != null)
             activity.mInputHandler.refreshInputDevices();
     }
@@ -928,7 +978,8 @@ public class LorieView extends SurfaceView implements InputStub {
     public void connect(int fd) {
         // A new connection (or none) has heard no size yet.
         windowChangeGate.forget();
-        connect(mNativeContext, fd);
+        if (live("connect"))
+            connect(mNativeContext, fd);
     }
     @FastNative private static native void connect(long ptr, int fd);
 
