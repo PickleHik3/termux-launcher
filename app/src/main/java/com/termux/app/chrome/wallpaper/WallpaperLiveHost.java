@@ -374,6 +374,7 @@ public final class WallpaperLiveHost {
             mOpened = readStored();
             SharedPreferences openPrefs = prefs();
             mOpenedRate = openPrefs == null ? 30 : ShaderStore.readVideoRate(openPrefs);
+            restoreStaleVideo();
             showKind(LiveSceneLogic.startKind(readStored(), true));
             // A notification's door opened the picker on one shader: its editor comes up.
             ShaderEditorRequest waiting = ShaderEditorRequest.attach(mRequestTarget);
@@ -467,7 +468,6 @@ public final class WallpaperLiveHost {
         final boolean backToPhoto = backToPhotoPending(current);
         mCommitted = true;
         dropPreviewCopies(current);
-        dropKeptVideos();
         if (backToPhoto) {
             mOpened = WallpaperMotion.photo();
             mDraftApplied = false;
@@ -477,12 +477,14 @@ public final class WallpaperLiveHost {
                     if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
                     onFailed.run();
                 } else {
+                    dropKeptVideos();
                     onDone.run();
                 }
             });
             return;
         }
         if (!work) {
+            dropKeptVideos();
             onDone.run();
             return;
         }
@@ -491,6 +493,7 @@ public final class WallpaperLiveHost {
                 mCommitted = false;
                 onFailed.run();
             } else {
+                dropKeptVideos();
                 onDone.run();
             }
         });
@@ -508,7 +511,7 @@ public final class WallpaperLiveHost {
         });
     }
 
-    /** Done: the videos replaced during the card's visit are not wanted any more. */
+    /** Done went through: the videos replaced during the card's visit are not wanted any more. A failed Done keeps them. */
     private void dropKeptVideos() {
         if (mKeptVideos.isEmpty()) return;
         final List<File> drop = new java.util.ArrayList<>(mKeptVideos);
@@ -521,22 +524,31 @@ public final class WallpaperLiveHost {
     /** Closing without Done: the choice and rate the host opened with go back, and the preview copies go. */
     private void revertPreview() {
         // The video the host opened with is put back in place of any import that replaced it.
-        boolean videoBack = false;
-        if (!mKeptVideos.isEmpty()) {
-            mPrepCancel.set(true);
-            VideoImport.putBack(mContext.getApplicationContext(), mKeptVideos.get(0));
-            for (int i = 1; i < mKeptVideos.size(); i++) VideoImport.dropKept(mKeptVideos.get(i));
-            mKeptVideos.clear();
-            videoBack = true;
-        }
-        SharedPreferences prefs = prefs();
-        if (prefs != null) {
+        final Context app = mContext.getApplicationContext();
+        final List<File> kept = new java.util.ArrayList<>(mKeptVideos);
+        mKeptVideos.clear();
+        final boolean videoBack = !kept.isEmpty();
+        if (videoBack) mPrepCancel.set(true);
+        final SharedPreferences prefs = prefs();
+        final WallpaperMotion openedWith = mOpened;
+        final int openedRate = mOpenedRate;
+        if (videoBack) {
+            // The files go back before the choice that names them is written: the host's worker runs in order.
+            IO.execute(() -> {
+                VideoImport.putBack(app, kept.get(0));
+                for (int i = 1; i < kept.size(); i++) VideoImport.dropKept(kept.get(i));
+                if (prefs != null) {
+                    ShaderStore.apply(app, prefs, openedWith);
+                    ShaderStore.writeVideoRate(prefs, openedRate);
+                }
+            });
+        } else if (prefs != null) {
             WallpaperMotion current = ShaderStore.readMotion(prefs);
             int rate = ShaderStore.readVideoRate(prefs);
             Logger.logInfo(LOG_TAG, "release without Done: preview " + current.format() + " at " + rate
                 + " Hz, back to " + mOpened.format() + " at " + mOpenedRate + " Hz");
-            if (videoBack || LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
-                ShaderStore.apply(mContext.getApplicationContext(), prefs, mOpened);
+            if (LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
+                ShaderStore.apply(app, prefs, mOpened);
                 ShaderStore.writeVideoRate(prefs, mOpenedRate);
             }
         }
@@ -1176,10 +1188,24 @@ public final class WallpaperLiveHost {
         if (mReleased) return true;
         SharedPreferences prefs = prefs();
         if (prefs == null) return false;
+        final Context app = mContext.getApplicationContext();
         if (kept != null && mKeptVideos.remove(kept)) {
             mPrepCancel.set(true);
-            VideoImport.putBack(mContext.getApplicationContext(), kept);
+            // The files go back on the worker; the choice that names them follows once they are in place.
+            IO.execute(() -> {
+                VideoImport.putBack(app, kept);
+                mRoot.post(() -> finishUndo(before, beforeRate));
+            });
+            return true;
         }
+        finishUndo(before, beforeRate);
+        return true;
+    }
+
+    private void finishUndo(@NonNull WallpaperMotion before, int beforeRate) {
+        if (mReleased) return;
+        SharedPreferences prefs = prefs();
+        if (prefs == null) return;
         ShaderStore.apply(mContext.getApplicationContext(), prefs, before);
         ShaderStore.writeVideoRate(prefs, beforeRate);
         mPhotoStale = true;
@@ -1188,7 +1214,31 @@ public final class WallpaperLiveHost {
         if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
         if (mPage == Page.LIST && mList != null) mList.bind(readStored());
         else if (mPage == Page.VIDEO) refreshVideoState(false);
-        return true;
+    }
+
+    /**
+     * A card visit the process did not outlive left its kept video aside and an unconfirmed
+     * preview stored: the video the visit opened with goes back (the user's own, not the preview),
+     * and when the choice names a file that is gone it names the restored one.
+     */
+    private void restoreStaleVideo() {
+        final Context app = mContext.getApplicationContext();
+        final SharedPreferences prefs = prefs();
+        IO.execute(() -> {
+            final String name = VideoImport.restoreStale(app);
+            if (name == null || prefs == null) return;
+            WallpaperMotion stored = ShaderStore.readMotion(prefs);
+            if (stored.kind == WallpaperMotion.Kind.VIDEO && stored.id != null
+                && !VideoImport.file(app, stored.id).exists()) {
+                ShaderStore.apply(app, prefs, WallpaperMotion.video(name));
+            }
+            mRoot.post(() -> {
+                if (mReleased || !mKeptVideos.isEmpty()) return;
+                mOpened = readStored();
+                if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+                else if (mPage == Page.VIDEO) refreshVideoState(false);
+            });
+        });
     }
 
     /** Videos an import replaced during the card's visit, oldest first: the first is the one the host opened with. */
@@ -1623,6 +1673,17 @@ public final class WallpaperLiveHost {
         final File keep = mSteps != null ? VideoImport.newKeep(app) : null;
         IO.execute(() -> {
             final boolean kept = keep != null && VideoImport.keepAside(app, keep);
+            if (keep != null && !kept) {
+                // The stored video could not be set aside (keepAside put back what it moved): the
+                // import would replace it with nothing to undo to, so it does not run.
+                VideoFramingStore.discardPending(app);
+                mRoot.post(() -> {
+                    if (mReleased || mVideo == null) return;
+                    mVideo.endImport();
+                    mVideo.setHint(mContext.getString(R.string.video_failed));
+                });
+                return;
+            }
             final boolean gif = VideoImport.isGif(displayName(app, uri));
             mRoot.post(() -> {
                 if (!mReleased && mVideo != null) mVideo.setImportRate(gif ? 0 : rate);

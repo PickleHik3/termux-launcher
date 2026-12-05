@@ -651,4 +651,27 @@ public class EditWallpaperTest {
         assertEquals(0, port.phoneSets);
         assertEquals("committed", port.phone);
     }
+
+    @Test public void aPickOlderThanTheMotionStepDoesNotWinWhileANewerOneFailed() throws IOException {
+        final int[] committed = {0};
+        wallpaper.setMotion(new EditWallpaper.Motion() {
+            @Override public boolean pending() {
+                return true;
+            }
+
+            @Override public void commit() {
+                committed[0]++;
+            }
+        });
+        // A pick is asked for and stays in flight; the video step comes after it; a later pick fails.
+        wallpaper.show(picked("a.png"), false, null);
+        Runnable heldPick = env.worker.pollLast();
+        assertNotNull(heldPick);
+        wallpaper.recordMotion(() -> true);
+        wallpaper.show(new File(tmp.getRoot(), "missing.png"), false, null);
+        env.drain();
+        close(true);
+        env.drain();
+        assertEquals("the video step is the newest choice that stands", 1, committed[0]);
+    }
 }

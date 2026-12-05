@@ -28210,6 +28210,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The return state the next card picker opens on; null for a fresh one. */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mEditModePickerRestore;
 
+    /** What the wallpaper page last said about "Also set as phone wallpaper", kept across the card's hosts (main thread). */
+    private boolean mFramedForLauncherAlone;
+
     /** What edit mode's Wallpaper card asks of the launcher. */
     private final class WallpaperCardHost
             implements com.termux.app.chrome.wallpaper.WallpaperCard.Host {
@@ -28232,7 +28235,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean framedForLauncherAlone() {
             com.termux.app.chrome.wallpaper.WallpaperPickerPage live = mLiveWallpaperPage;
-            return live != null && live.forLauncherAlone();
+            // The page is gone between visits and while it rebuilds: the last answer stands, so a
+            // launcher-only crop never lands on the phone for want of one.
+            if (live != null) mFramedForLauncherAlone = live.forLauncherAlone();
+            return mFramedForLauncherAlone;
         }
     }
 
