@@ -39,6 +39,8 @@ final class DockEditorLook {
     static final int CONTEXT_ROW_DP = 44;
     /** The smallest a segment's words shrink to rather than cut, sp. */
     static final int SEGMENT_MIN_SP = 7;
+    /** The smallest a card chip's word shrinks to when its row is short of room. */
+    static final int CHIP_MIN_SP = 9;
 
     private DockEditorLook() {}
 
@@ -235,11 +237,8 @@ final class DockEditorLook {
             ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
         params.rightMargin = dp(context, 4);
-        if (segment) {
-            chip.setEllipsize(null);
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                SEGMENT_MIN_SP, 14, 1, TypedValue.COMPLEX_UNIT_SP);
-        }
+        // A word shrinks to its room, at any font scale; segment chips may shrink further.
+        com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
         controls.addView(chip, params);
         return chip;
     }

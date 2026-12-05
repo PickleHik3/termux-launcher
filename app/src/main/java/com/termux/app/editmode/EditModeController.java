@@ -4072,9 +4072,7 @@ public final class EditModeController {
         params.rightMargin = dp(inline || segment ? 4 : 8);
         if (segment) {
             // Its share of the row, the text shrinking to fit it rather than cutting.
-            chip.setEllipsize(null);
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                9, 14, 1, TypedValue.COMPLEX_UNIT_SP);
+            ChipFit.apply(chip, 9, 14);
         }
         row.addView(chip, params);
         return chip;
