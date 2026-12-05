@@ -735,7 +735,7 @@ _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key),
 With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or window
 that way, as a flick on the **Switcher**'s four-arrow button does; the joystick keeps working. A key
 with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
-from a key navigates. The apps row keeps quick reply and page flips; a Dock that turns pages keeps
+from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):

@@ -4238,7 +4238,7 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_BAR;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 }
-                mDownStart = swipeStartOf(mTouch);
+                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch), mDownOnDeck);
                 // The bar keeps every touch that lands on it, so nothing under it moves.
                 return true;
             case MotionEvent.ACTION_MOVE:

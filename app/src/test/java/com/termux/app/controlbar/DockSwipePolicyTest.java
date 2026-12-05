@@ -77,6 +77,18 @@ public class DockSwipePolicyTest {
     }
 
     @Test
+    public void aPressInTheAppsRowBandBetweenIconsIsTheAppsRow() {
+        assertEquals(Start.APPS_ROW, DockSwipePolicy.inAppsRow(Start.OPEN, true));
+        assertEquals(Start.OPEN, DockSwipePolicy.inAppsRow(Start.OPEN, false));
+        assertEquals(Start.KEY, DockSwipePolicy.inAppsRow(Start.KEY, true));
+        assertEquals(Start.OWN_TOUCH, DockSwipePolicy.inAppsRow(Start.OWN_TOUCH, true));
+        for (Dir way : FOUR) {
+            assertEquals(way.name(), Answer.TODAY,
+                on(DockSwipePolicy.inAppsRow(Start.OPEN, true), false, false, way));
+        }
+    }
+
+    @Test
     public void aPagedRowKeepsSidewaysForTurningPagesAndNavigatesUpAndDown() {
         for (Start start : new Start[] {Start.KEY, Start.OPEN}) {
             assertEquals(Answer.TODAY, on(start, false, true, Dir.LEFT));

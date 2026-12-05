@@ -53,6 +53,15 @@ final class DockSwipePolicy {
     }
 
     /**
+     * A press anywhere in the apps row's band (the gaps between icons, its empty cells) is the apps
+     * row too, so it never navigates; the bar's own touches keep theirs.
+     */
+    @NonNull
+    static Start inAppsRow(@NonNull Start start, boolean onDeck) {
+        return onDeck && start == Start.OPEN ? Start.APPS_ROW : start;
+    }
+
+    /**
      * The step a travel of ({@code dx}, {@code dy}) takes once it has gone {@code firePx} along its
      * longer axis, else NONE; the longer axis names the way, as the joystick's does.
      */
