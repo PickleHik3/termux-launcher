@@ -2548,10 +2548,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mLookGlass != null) mLookGlass.onCacheCleared();
             if (mDrawerCardGlass != null) mDrawerCardGlass.onCacheCleared();
             if (mRaisedGlass != null) mRaisedGlass.onCacheCleared();
-            // Terl's glass lets go of the frame it draws after the clear (it keeps answering
-            // isFrameInUse for it until then), and is cut again from the next frame the cache
-            // bakes, as it lands (updateTerminalGlassFrost): a glass dressed on the empty cache
-            // used to keep the tint alone, with the content behind the bar sharp (pong, 11-28).
+            // Terl's glass keeps the frame it draws while the cache blurs its replacement (it
+            // keeps answering isFrameInUse for it until then), and is cut again from the next
+            // frame the cache bakes, as it lands (updateTerminalGlassFrost): a glass dressed on
+            // the empty cache used to keep the tint alone, with the content behind it sharp
+            // (pong, 11-28; edit mode's sheets after a photo try, emulator 12-05).
             if (mTerlGlassWear != null) {
                 com.termux.app.chrome.TerlGlassWear wear = mTerlGlassWear;
                 mArrangementAutosaveHandler.post(wear::onCacheCleared);
@@ -43042,6 +43043,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 @Nullable @Override public Object frameNow() {
                     return terlGlassFrame(blurDp, opacityPercent);
+                }
+
+                // A wallpaper change's new frame is being blurred: the glass keeps the old one.
+                @Override public boolean frameComing() {
+                    return mChrome != null && mChrome.blurCache().isPending(blurDp);
                 }
             });
     }
