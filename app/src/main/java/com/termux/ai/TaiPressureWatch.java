@@ -233,20 +233,31 @@ final class TaiPressureWatch {
     }
 
     /**
-     * Whether the process should exit now: it holds the RUNTIME baseline (so there is something to
-     * give back) and nothing else, no request is in flight, and {@code idleSinceMs} — the later of
-     * the last request that was not a status read and the moment the last model left — is
-     * {@link #IDLE_EXIT_MS} ago. A process that never loaded a chat model holds nothing worth an
-     * exit and is left alone.
+     * How long the process stays after its last activity before {@link #idleExitDue} lets it exit:
+     * {@link #IDLE_EXIT_MS} while it holds the RUNTIME baseline (a chat model ran here, and the next
+     * request may want it warm), {@link TaiLoadBudget#MOMENTARY_DEADLINE_MS} for an empty registry (a
+     * job that loads no chat model, such as a depth or subject run, left nothing worth keeping).
      */
-    static boolean idleExitDue(@NonNull List<TaiResidency.Entry> residents, int inFlight, long idleSinceMs, long nowMs) {
+    static long idleExitAfterMs(@NonNull List<TaiResidency.Entry> residents) {
+        return residents.isEmpty() ? TaiLoadBudget.MOMENTARY_DEADLINE_MS : IDLE_EXIT_MS;
+    }
+
+    /**
+     * Whether the process should exit now: no model is resident (only the RUNTIME baseline, or
+     * nothing at all), no request is in flight, and {@code idleSinceMs} — the later of the last
+     * request that was not a status read and the moment the last model left — is
+     * {@link #idleExitAfterMs} ago. An empty registry counts only once the process has done real
+     * work ({@code didWork}: a request that was not a status read): a process that has only
+     * answered status polls is left alone, or Model Centre would have it recycled every few minutes.
+     */
+    static boolean idleExitDue(@NonNull List<TaiResidency.Entry> residents, int inFlight, long idleSinceMs, long nowMs,
+                               boolean didWork) {
         if (inFlight > 0) return false;
-        if (idleSinceMs <= 0L || nowMs - idleSinceMs < IDLE_EXIT_MS) return false;
-        boolean baseline = false;
+        if (residents.isEmpty() && !didWork) return false;
+        if (idleSinceMs <= 0L || nowMs - idleSinceMs < idleExitAfterMs(residents)) return false;
         for (TaiResidency.Entry entry : residents) {
-            if (entry.kind == TaiResidency.Kind.RUNTIME) baseline = true;
-            else return false;
+            if (entry.kind != TaiResidency.Kind.RUNTIME) return false;
         }
-        return baseline;
+        return true;
     }
 }
