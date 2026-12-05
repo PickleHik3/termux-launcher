@@ -56,6 +56,40 @@ public class DepthDraftTest {
         assertEquals(4, mShown.size());
     }
 
+    @Test public void aCarriedDraftContinuesItsStepsInANewDraft() {
+        DepthDraft.Values saved = saved();
+        mDraft.open(saved);
+        mDraft.change(saved.withTilt(true), mSteps);
+        mDraft.change(mDraft.now().withLock(false), mSteps);
+        DepthDraft.Carried carried = mDraft.carry();
+        DepthDraft.Values edited = mDraft.now();
+        assertEquals(saved, carried.saved());
+
+        // A rebuilt window: another journal, another draft; the old window's objects are gone.
+        mDraft.close();
+        EditJournal journal = new EditJournal();
+        WallpaperSteps steps = new WallpaperSteps();
+        steps.attach(journal);
+        DepthDraft next = new DepthDraft((now, was) -> mShown.add(now));
+        next.open(DepthDraft.Values.off());
+        next.takeBack(carried, back -> steps.record(WallpaperSteps.Kind.OTHER, back));
+
+        assertEquals(edited, next.now());
+        assertEquals(2, journal.size());
+        assertTrue(journal.undo());
+        assertTrue(next.now().tilt);
+        assertTrue(next.now().lock);
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals(saved, next.now());
+        assertEquals(0, journal.size());
+        assertNull("nothing left to carry", next.carry());
+    }
+
+    @Test public void noStepsCarryNothing() {
+        mDraft.open(saved());
+        assertNull(mDraft.carry());
+    }
+
     @Test public void aChangeToTheSameLookIsNoStep() {
         DepthDraft.Values saved = saved();
         mDraft.open(saved);
