@@ -3263,6 +3263,7 @@
     <string name="session_browser_window">Window %1$d</string>
     <string name="session_browser_close">Close</string>
     <string name="session_browser_close_title">Close %1$s?</string>
+    <string name="session_browser_close_unnamed">this window</string>
     <string name="termux_window_close_running_message">Something is still running in this window.</string>
     <string name="session_browser_workspace_name">Name</string>
     <string name="workspace_restore_program_missing">%1$s did not start: it is not installed.</string>
