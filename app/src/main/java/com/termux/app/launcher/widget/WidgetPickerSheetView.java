@@ -323,6 +323,34 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     @NonNull public RecyclerView list() { return list; }
     @NonNull public EditText searchField() { return search; }
 
+    /** The search field's hint and spoken name; set only when it changed. */
+    public void setSearchHint(@NonNull CharSequence hint) {
+        TextInputLayout box = searchBox();
+        // The layout carries the hint once the field is in it.
+        if (box != null) {
+            if (!android.text.TextUtils.equals(box.getHint(), hint)) box.setHint(hint);
+        } else if (!android.text.TextUtils.equals(search.getHint(), hint)) {
+            search.setHint(hint);
+        }
+        if (!android.text.TextUtils.equals(search.getContentDescription(), hint))
+            search.setContentDescription(hint);
+    }
+
+    /** Shows or hides the whole search box (a section with nothing to search has none). */
+    public void setSearchShown(boolean shown) {
+        TextInputLayout box = searchBox();
+        View target = box != null ? box : search;
+        int want = shown ? VISIBLE : GONE;
+        if (target.getVisibility() != want) target.setVisibility(want);
+    }
+
+    @Nullable
+    private TextInputLayout searchBox() {
+        android.view.ViewParent parent = search.getParent();
+        while (parent != null && !(parent instanceof TextInputLayout)) parent = parent.getParent();
+        return (TextInputLayout) parent;
+    }
+
     public void showLoading() {
         loading = true; catalogEmpty = false;
         // The Add sheet's own title (Add, or Replace with) stays while the widgets load.

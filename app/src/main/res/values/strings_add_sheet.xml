@@ -6,6 +6,9 @@
     <string name="add_section_dock">Dock</string>
     <string name="add_section_apps">Apps</string>
     <string name="add_section_pages">Pages</string>
+    <string name="add_search_widgets">Search widgets</string>
+    <string name="add_search_dock">Search Dock buttons</string>
+    <string name="add_search_apps">Search apps</string>
     <string name="add_nothing_fits">Nothing here fits that place</string>
     <string name="add_widgets_unavailable">Widgets go on Home. Open Home to add one.</string>
     <string name="add_page_home">Home page</string>

@@ -80,6 +80,27 @@ public class AddSheetControllerTest {
         assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(1));
     }
 
+    /** Each tab names what it searches; Pages has nothing to search and hides the field. */
+    @Test public void eachTabHasItsOwnSearchHintAndPagesHasNone() {
+        Fixture f = new Fixture();
+        f.sheet.open(null, null);
+        WidgetPickerSheetView view = f.view();
+        ViewGroup chips = view.sectionBar();
+        assertEquals(4, chips.getChildCount());
+        String[] hints = {f.activity.getString(R.string.add_search_widgets),
+            f.activity.getString(R.string.add_search_dock), f.activity.getString(R.string.add_search_apps)};
+        for (int i = 0; i < hints.length; i++) {
+            chips.getChildAt(i).performClick();
+            assertEquals(hints[i], view.searchField().getHint().toString());
+            assertEquals(hints[i], view.searchField().getContentDescription().toString());
+            assertEquals(View.VISIBLE, ((View) view.searchField().getParent().getParent()).getVisibility());
+        }
+        chips.getChildAt(3).performClick();
+        assertEquals(View.GONE, ((View) view.searchField().getParent().getParent()).getVisibility());
+        chips.getChildAt(2).performClick();
+        assertEquals(View.VISIBLE, ((View) view.searchField().getParent().getParent()).getVisibility());
+    }
+
     @Test public void carryReusesTargetOrderAcrossMoves() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);

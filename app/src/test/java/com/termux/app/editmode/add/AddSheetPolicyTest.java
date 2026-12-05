@@ -54,4 +54,16 @@ public class AddSheetPolicyTest {
         assertEquals(0, AddSheetPolicy.filter(items, "nothing").size());
         assertTrue(AddSheetPolicy.matches(null, "x"));
     }
+
+    @Test public void everySectionButPagesIsSearchedWithItsOwnHint() {
+        java.util.Set<Integer> hints = new java.util.HashSet<>();
+        for (AddSheetPolicy.Section section : AddSheetPolicy.Section.values()) {
+            if (section == AddSheetPolicy.Section.PAGES) {
+                org.junit.Assert.assertFalse(AddSheetPolicy.searchable(section));
+                continue;
+            }
+            org.junit.Assert.assertTrue(AddSheetPolicy.searchable(section));
+            org.junit.Assert.assertTrue("one hint each", hints.add(AddSheetPolicy.searchHint(section)));
+        }
+    }
 }
