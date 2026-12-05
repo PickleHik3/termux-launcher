@@ -767,6 +767,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (parked != null && parked.owner == mInstance) sParked = null;
     }
 
+    /**
+     * The rebuilt window did not reopen edit mode, so no visit will take the park back: it is let
+     * go, so a later visit on the same photo never takes a dead visit back.
+     */
+    @MainThread
+    public static void dropParked() {
+        sParked = null;
+    }
+
     @MainThread
     @Override
     public void attach(@Nullable EditJournal journal) {

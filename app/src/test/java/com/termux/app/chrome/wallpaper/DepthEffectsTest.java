@@ -645,6 +645,18 @@ public class DepthEffectsTest {
         assertEquals("other", depth2.values().id);
     }
 
+    @Test public void aParkDroppedByARebuildThatDidNotReopenIsNotTaken() throws IOException {
+        openedAndEdited();
+        depth.park();
+        close(false);
+        // The rebuilt window did not reopen edit mode; a later visit on the same photo starts clean.
+        DepthEffects.dropParked();
+
+        EditJournal later = new EditJournal();
+        rebuiltWindow(later);
+        assertEquals("a dead visit is not taken back", 0, later.size());
+    }
+
     @Test public void aParkWithNoPhotoIsNotTaken() throws IOException {
         openedAndEdited();
         depth.park();

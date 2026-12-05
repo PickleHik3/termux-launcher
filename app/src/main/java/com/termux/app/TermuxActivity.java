@@ -17684,7 +17684,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void reopenEditModeIfCarried() {
         String carried = sEditModeCarry;
         sEditModeCarry = null;
-        if (carried == null || !isTerlDesktopOn()) return;
+        if (carried == null || !isTerlDesktopOn()) {
+            // Edit mode is not reopened here, so nothing will take the Depth effects' park back.
+            com.termux.app.chrome.wallpaper.DepthEffects.dropParked();
+            return;
+        }
         View root = findViewById(R.id.activity_termux_root_view);
         Runnable open = () -> mEditMode.reopen(carried);
         if (root != null) root.post(open);
