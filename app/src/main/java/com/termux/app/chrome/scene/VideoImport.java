@@ -27,9 +27,9 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Copies a picked video or GIF into {@code files/wallpaper/video/} (SAF grants do not survive
+ * Copies a picked video or GIF into the video folder ({@link #dir}; SAF grants do not survive
  * reliably) and describes it. One file at a time: a new import deletes the others. Call on a
- * worker thread.
+ * worker thread. Edit mode's card imports into a staging folder instead ({@link VideoStaging}).
  */
 public final class VideoImport {
 
@@ -40,7 +40,6 @@ public final class VideoImport {
     private static final String STAGED = "import.tmp";
     private static final String CONVERTED = "convert.tmp";
     private static final int MAX_NAME = 100;
-    private static final java.util.concurrent.atomic.AtomicLong KEEP_SEQ = new java.util.concurrent.atomic.AtomicLong();
 
     private VideoImport() {}
 
@@ -67,9 +66,14 @@ public final class VideoImport {
         }
     }
 
+    /**
+     * The folder of the video that plays now: the one edit mode's card is trying
+     * ({@link ScenePreview}), else the stored one ({@link #storedDir}).
+     */
     @NonNull
     public static File dir(@NonNull Context context) {
-        return new File(new File(context.getFilesDir(), ShaderStore.WALLPAPER_DIR), VIDEO_DIR);
+        File previewed = ScenePreview.videoDir();
+        return previewed != null ? previewed : storedDir(context);
     }
 
     /** The stored file for {@code name}. */
@@ -78,206 +82,42 @@ public final class VideoImport {
         return new File(dir(context), name);
     }
 
-    static final java.util.Set<File> ACTIVE_KEEPS =
-        java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+    /**
+     * The stored video's folder under {@link #root}, by its id; absent (or empty) for a video
+     * stored before folders, whose files sit in the root itself. Written only with the choice
+     * ({@link VideoStaging#promote}).
+     */
+    public static final String KEY_VIDEO_FOLDER = "wallpaper_video_folder";
 
-    /** Held by every step that moves files between the stored folder and the kept ones. */
-    private static final Object KEEP_LOCK = new Object();
-
-    /** Inside a kept folder once Done confirmed the visit: what the folder holds is not wanted, whatever happens next. */
-    static final String COMMITTED_MARKER = ".committed";
-
+    /** {@code files/wallpaper/video}: the stored video's folder lives here. */
     @NonNull
-    private static File keptRoot(@NonNull File videoDir) {
-        return new File(videoDir.getParentFile(), VIDEO_DIR + "-kept");
+    public static File root(@NonNull Context context) {
+        return new File(new File(context.getFilesDir(), ShaderStore.WALLPAPER_DIR), VIDEO_DIR);
     }
 
-    /**
-     * A fresh folder to keep the stored video in while a replacement is only tried (edit mode's
-     * Wallpaper card); not made yet. It counts as live until {@link #putBack} or {@link #dropKept}
-     * ends it, so {@link #restoreStale} leaves it alone.
-     */
+    /** The folder id {@link #KEY_VIDEO_FOLDER} names, or null for the files from before folders. */
+    @Nullable
+    public static String storedId(@NonNull Context context) {
+        SharedPreferences prefs = VideoVariants.prefs(context.getApplicationContext());
+        String id = prefs == null ? null : prefs.getString(KEY_VIDEO_FOLDER, null);
+        return validId(id) ? id : null;
+    }
+
+    static boolean validId(@Nullable String id) {
+        if (id == null || id.isEmpty() || id.length() > 64) return false;
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-')) return false;
+        }
+        return true;
+    }
+
+    /** The stored video's folder, whatever is previewed. */
     @NonNull
-    public static File newKeep(@NonNull Context context) {
-        File keep = new File(keptRoot(dir(context)), System.currentTimeMillis() + "-" + KEEP_SEQ.incrementAndGet());
-        ACTIVE_KEEPS.add(keep);
-        return keep;
-    }
-
-    /**
-     * Moves the stored video's files into {@code keep}, so an import that follows leaves them
-     * alone; true when every file moved (none stored is true). When one cannot move, the ones that
-     * did go back and this is false: the stored video is as it was. Worker thread.
-     */
-    @WorkerThread
-    public static boolean keepAside(@NonNull Context context, @NonNull File keep) {
-        return keepAside(dir(context), keep);
-    }
-
-    @WorkerThread
-    static boolean keepAside(@NonNull File dir, @NonNull File keep) {
-        synchronized (KEEP_LOCK) {
-            boolean all = keepAsideLocked(dir, keep);
-            if (!all) dropKept(keep);
-            return all;
-        }
-    }
-
-    private static boolean keepAsideLocked(@NonNull File dir, @NonNull File keep) {
-        File[] files = dir.listFiles();
-        if (files == null || files.length == 0) return true;
-        if (!keep.isDirectory() && !keep.mkdirs()) return false;
-        List<File> moved = new ArrayList<>();
-        boolean all = true;
-        for (File f : files) {
-            if (!f.isFile()) continue;
-            File to = new File(keep, f.getName());
-            if (f.renameTo(to)) {
-                moved.add(to);
-            } else {
-                all = false;
-                break;
-            }
-        }
-        if (!all) {
-            for (File to : moved) {
-                //noinspection ResultOfMethodCallIgnored
-                to.renameTo(new File(dir, to.getName()));
-            }
-        }
-        return all;
-    }
-
-    /**
-     * Puts the files {@link #keepAside} kept in {@code keep} back as the stored video, in place of
-     * whatever is stored now, and drops the folder. A rename per file. Worker thread.
-     */
-    @WorkerThread
-    public static void putBack(@NonNull Context context, @NonNull File keep) {
-        putBack(dir(context), keep);
-    }
-
-    @WorkerThread
-    static void putBack(@NonNull File dir, @NonNull File keep) {
-        synchronized (KEEP_LOCK) {
-            putBackLocked(dir, keep);
-        }
-    }
-
-    private static void putBackLocked(@NonNull File dir, @NonNull File keep) {
-        // A keep never made held nothing: nothing was stored then.
-        File[] kept = keep.listFiles();
-        if (kept == null) kept = new File[0];
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            dropKept(keep);
-            return;
-        }
-        File[] now = dir.listFiles();
-        if (now != null) {
-            for (File f : now) {
-                //noinspection ResultOfMethodCallIgnored
-                if (f.isFile()) f.delete();
-            }
-        }
-        for (File f : kept) {
-            if (COMMITTED_MARKER.equals(f.getName())) continue;
-            //noinspection ResultOfMethodCallIgnored
-            f.renameTo(new File(dir, f.getName()));
-        }
-        dropKept(keep);
-    }
-
-    /** Deletes {@code keep} and what it holds: the kept video is not wanted any more. */
-    public static void dropKept(@NonNull File keep) {
-        synchronized (KEEP_LOCK) {
-            ACTIVE_KEEPS.remove(keep);
-            File[] kept = keep.listFiles();
-            if (kept != null) {
-                for (File f : kept) {
-                    //noinspection ResultOfMethodCallIgnored
-                    f.delete();
-                }
-            }
-            //noinspection ResultOfMethodCallIgnored
-            keep.delete();
-        }
-    }
-
-    /**
-     * Done went through: marks each folder confirmed, so a start after a death before {@link
-     * #dropKept} runs drops it instead of restoring it over the video the user confirmed. One
-     * empty file per folder; callable on the main thread, before Done reports.
-     */
-    public static void markCommitted(@NonNull List<File> keeps) {
-        synchronized (KEEP_LOCK) {
-            for (File keep : keeps) {
-                if (!keep.isDirectory()) continue;
-                try {
-                    //noinspection ResultOfMethodCallIgnored
-                    new File(keep, COMMITTED_MARKER).createNewFile();
-                } catch (java.io.IOException ignored) {
-                    // Without the marker the folder is restored as before; the drop that follows is the other way out.
-                }
-            }
-        }
-    }
-
-    /**
-     * Folders left by a visit that never reached Done or Revert (the process died): the stored
-     * video there is a preview nobody confirmed, so the oldest folder's video, the one the visit
-     * opened with, goes back in its place and the others are dropped. Returns the name of a file
-     * it restored, or null when nothing was left. Worker thread, before a visit keeps its own.
-     */
-    @Nullable
-    @WorkerThread
-    public static String restoreStale(@NonNull Context context) {
-        return restoreStale(dir(context), ACTIVE_KEEPS);
-    }
-
-    @Nullable
-    @WorkerThread
-    static String restoreStale(@NonNull File dir, @NonNull java.util.Set<File> live) {
-        synchronized (KEEP_LOCK) {
-            return restoreStaleLocked(dir, live);
-        }
-    }
-
-    @Nullable
-    private static String restoreStaleLocked(@NonNull File dir, @NonNull java.util.Set<File> live) {
-        File[] folders = keptRoot(dir).listFiles(File::isDirectory);
-        if (folders == null || folders.length == 0) return null;
-        List<File> stale = new ArrayList<>();
-        List<File> confirmed = new ArrayList<>();
-        for (File f : folders) {
-            if (live.contains(f)) continue;
-            if (new File(f, COMMITTED_MARKER).exists()) confirmed.add(f);
-            else stale.add(f);
-        }
-        // A confirmed folder is what Done replaced: never restored.
-        for (File f : confirmed) dropKept(f);
-        if (stale.isEmpty()) return null;
-        java.util.Collections.sort(stale, (x, y) -> {
-            long[] a = keepOrder(x.getName());
-            long[] b = keepOrder(y.getName());
-            return a[0] != b[0] ? Long.compare(a[0], b[0]) : Long.compare(a[1], b[1]);
-        });
-        File oldest = stale.get(0);
-        File[] held = oldest.listFiles(f -> f.isFile() && !COMMITTED_MARKER.equals(f.getName()));
-        String name = held == null || held.length == 0 ? null : held[0].getName();
-        if (name != null) putBack(dir, oldest);
-        for (File f : stale) dropKept(f);
-        return name;
-    }
-
-    @NonNull
-    private static long[] keepOrder(@NonNull String folderName) {
-        int dash = folderName.indexOf('-');
-        try {
-            return new long[] {Long.parseLong(folderName.substring(0, dash)),
-                Long.parseLong(folderName.substring(dash + 1))};
-        } catch (RuntimeException e) {
-            return new long[] {Long.MAX_VALUE, Long.MAX_VALUE};
-        }
+    public static File storedDir(@NonNull Context context) {
+        String id = storedId(context);
+        File root = root(context);
+        return id == null ? root : new File(root, id);
     }
 
     /** True for a GIF, by file name. */
@@ -332,6 +172,17 @@ public final class VideoImport {
     @NonNull
     public static Result importFile(@NonNull Context context, @NonNull Uri uri,
                                     @Nullable GifToVideo.Progress progress) {
+        return importFile(context, uri, progress, null);
+    }
+
+    /**
+     * As above, into {@code into} (a staging folder of edit mode's card) in place of the folder
+     * that plays now; null is the latter.
+     */
+    @WorkerThread
+    @NonNull
+    public static Result importFile(@NonNull Context context, @NonNull Uri uri,
+                                    @Nullable GifToVideo.Progress progress, @Nullable File into) {
         Context app = context.getApplicationContext();
         String display = null;
         long declared = -1L;
@@ -347,7 +198,7 @@ public final class VideoImport {
         if (display == null) display = uri.getLastPathSegment();
         if (declared > MAX_BYTES) return Result.failure("That file is over 150 MB.");
         String mime = app.getContentResolver().getType(uri);
-        File dir = dir(app);
+        File dir = into != null ? into : dir(app);
         if (!dir.isDirectory() && !dir.mkdirs()) return Result.failure("Could not make the video folder.");
         File staged = new File(dir, STAGED);
         try (InputStream in = app.getContentResolver().openInputStream(uri)) {
@@ -395,7 +246,7 @@ public final class VideoImport {
             if (old != null) {
                 for (File f : old) {
                     //noinspection ResultOfMethodCallIgnored
-                    if (!f.equals(staged)) f.delete();
+                    if (!f.equals(staged) && f.isFile()) f.delete();
                 }
             }
             File original = new File(dir, VideoVariants.originalFileName(name, gif));
@@ -408,7 +259,7 @@ public final class VideoImport {
                 fields.width, fields.height, fps, fields.durationMs, fields.sizeBytes, gif, animated,
                 fields.hardware, hint);
             if (!meta.write(dir)) {
-                VideoVariants.deleteAllLocked(app);
+                VideoVariants.deleteAllLocked(dir);
                 return Result.failure("Could not keep that file.");
             }
             SharedPreferences prefs = VideoVariants.prefs(app);

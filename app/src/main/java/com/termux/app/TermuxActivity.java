@@ -28371,6 +28371,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
 
                     @Override
+                    public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importInto(android.content.Context c, android.net.Uri u,
+                            com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Progress p, File into) {
+                        com.termux.app.chrome.scene.VideoImport.Result r = com.termux.app.chrome.scene.VideoImport.importFile(c, u, p::onProgress, into);
+                        return new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result(r.ok, r.name, r.hint, r.error);
+                    }
+
+                    @Override
                     public com.termux.app.chrome.scene.VideoVariants.State state(android.content.Context c) {
                         return com.termux.app.chrome.scene.VideoVariants.state(c);
                     }
