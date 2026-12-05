@@ -104,6 +104,28 @@ public class WindowLayerTest {
         assertNotNull(b.getParent());
     }
 
+    /** A float joins the pages layer and stays under the editor layer, raised or re-attached. */
+    @Test
+    public void aFloatAddedOrReattachedStaysBelowTheEditorLayer() {
+        Context context = RuntimeEnvironment.getApplication();
+        FrameLayout root = windowRoot(context, true);
+        FrameLayout editorCard = new FrameLayout(context);
+        assertTrue(WindowLayers.add(id -> root.findViewById(id), WindowLayer.EDITOR, editorCard,
+            new FrameLayout.LayoutParams(1, 1)));
+        View floatWindow = new View(context);
+        floatWindow.setZ(100f);
+        assertTrue(WindowLayers.add(id -> root.findViewById(id), WindowLayer.PAGES, floatWindow,
+            new FrameLayout.LayoutParams(1, 1)));
+        ViewGroup pages = (ViewGroup) floatWindow.getParent();
+        pages.removeView(floatWindow);
+        pages.addView(floatWindow);
+        WindowLayers.raiseWithin(floatWindow);
+        assertEquals(WindowLayer.PAGES, WindowLayers.layerOf(floatWindow));
+        assertEquals(WindowLayer.EDITOR, WindowLayers.layerOf(editorCard));
+        assertTrue(WindowLayer.EDITOR.isAbove(WindowLayers.layerOf(floatWindow)));
+        assertTrue(root.indexOfChild(pages) < root.indexOfChild(root.findViewById(WindowLayer.EDITOR.hostId())));
+    }
+
     private static FrameLayout windowRoot(Context context, boolean withHosts) {
         FrameLayout root = new FrameLayout(context);
         root.setId(R.id.window_layers_root);

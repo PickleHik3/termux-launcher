@@ -233,16 +233,13 @@ public final class AddSheetController implements EditModeController.AddSheet {
             MaterialButton chip = new MaterialButton(context, null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
             chip.setText(sectionName(context, section));
-            // No ellipsize: with it the autosizer takes "Widg…" as fitting and never shrinks.
-            chip.setSingleLine(true);
             chip.setMinWidth(0);
             chip.setMinimumWidth(0);
             // The outlined button's 24dp sides leave a quarter-row chip half its width for text.
             int side = Math.round(CHIP_SIDE_PADDING_DP * context.getResources().getDisplayMetrics().density);
             chip.setPaddingRelative(side, chip.getPaddingTop(), side, chip.getPaddingBottom());
             // Four chips share the row: a long word or a large font shrinks to fit, never clips.
-            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                CHIP_MIN_SP, CHIP_MAX_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            com.termux.app.editmode.ChipFit.apply(chip, CHIP_MIN_SP, CHIP_MAX_SP);
             chip.setOnClickListener(v -> showSection(section));
             chip.setTag(section);
             mChips.add(chip);
