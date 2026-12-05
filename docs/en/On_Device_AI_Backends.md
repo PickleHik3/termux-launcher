@@ -579,7 +579,8 @@ crash is isolated from the launcher, and On-device AI records fallback guidance 
 attempt.
 
 The active model normally unloads after 10 minutes without use. Change the idle timeout in
-On-device AI settings or use `tai keep-warm` when a client needs it available longer.
+On-device AI settings or use `tai keep-warm` when a client needs it available longer. After a job that keeps no model
+loaded, such as making a Layered photo, the AI process leaves after a few minutes.
 
 ## Endpoint Behavior For Unsupported Modalities
 

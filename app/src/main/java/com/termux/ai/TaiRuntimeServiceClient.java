@@ -412,7 +412,7 @@ public final class TaiRuntimeServiceClient {
     };
 
     /**
-     * The runtime has held nothing but its process baseline for {@link TaiPressureWatch#IDLE_EXIT_MS}
+     * The runtime has held no model past {@link TaiPressureWatch#idleExitAfterMs}
      * and asks to be let go. Unbinding is the only way its process can end: {@code BIND_AUTO_CREATE}
      * keeps a bound service alive for as long as this binding exists, and the runtime exits once it
      * is destroyed. Refused while a request is pending — the runtime is not idle from this side, and

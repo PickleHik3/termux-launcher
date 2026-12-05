@@ -735,7 +735,7 @@ public final class TaiRuntimeService extends Service {
      * {@link #pressureExecutor}. The pressure read runs every {@link TaiPressureWatch#POLL_BUSY_MS}
      * while a model loads, waits for its first token or generates, and every
      * {@link TaiPressureWatch#POLL_IDLE_MS} otherwise; the publish and idle checks always keep the
-     * slow beat. It stops itself once nothing but the baseline is left and no request is in flight
+     * slow beat. It stops itself once no model is resident and no request is in flight
      * (a load still in its preflight shows as neither held nor loading), and arms the idle exit.
      */
     private synchronized void startRuntimeWatch() {
@@ -1051,7 +1051,7 @@ public final class TaiRuntimeService extends Service {
         TaiRuntimeCrashMarker.clear(context);
     }
 
-    /** Nothing but the baseline is resident: stamp when, and arm the idle exit. */
+    /** No model is resident: stamp when, and arm the idle exit (it leaves past {@link TaiPressureWatch#idleExitAfterMs}). */
     private void noteModelsGone() {
         if (modelsGoneAtMs == 0L) modelsGoneAtMs = System.currentTimeMillis();
         armIdleExitCheck();
@@ -1073,6 +1073,7 @@ public final class TaiRuntimeService extends Service {
         if (idleExitCheck != null && !idleExitCheck.isDone()) return;
         MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
         if (router == null || router.residency().hasModels()) return;
+        if (router.residency().snapshot().isEmpty() && lastActivityMs <= 0L) return;
         long after = TaiPressureWatch.idleExitAfterMs(router.residency().snapshot());
         long delay = Math.max(1_000L, idleSinceMs() + after - System.currentTimeMillis());
         idleExitCheck = watchScheduler.schedule(this::checkIdleExit, delay, TimeUnit.MILLISECONDS);
@@ -1097,7 +1098,8 @@ public final class TaiRuntimeService extends Service {
             TaiManager manager = TaiManager.getRuntimeProcessInstance(this);
             if (chatActive(manager.getRuntimeState())) return;
             List<TaiResidency.Entry> residents = router.residency().snapshot();
-            if (!TaiPressureWatch.idleExitDue(residents, inFlight.get(), idleSinceMs(), System.currentTimeMillis())) {
+            if (!TaiPressureWatch.idleExitDue(residents, inFlight.get(), idleSinceMs(), System.currentTimeMillis(),
+                lastActivityMs > 0L)) {
                 if (inFlight.get() == 0) armIdleExitCheck();
                 return;
             }
