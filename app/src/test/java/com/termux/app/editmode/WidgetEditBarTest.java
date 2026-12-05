@@ -1,0 +1,85 @@
+package com.termux.app.editmode;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.things.BarPath;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Edit mode's bar stays one row however long the selection's path is. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w360dp-h640dp")
+public class WidgetEditBarTest {
+
+    private static List<BarPath.Segment> path(String... names) {
+        List<BarPath.Segment> out = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            out.add(new BarPath.Segment("id" + i, names[i], i == names.length - 1));
+        }
+        return out;
+    }
+
+    @NonNull
+    private static WidgetEditBar bar(Activity activity) {
+        return WidgetEditBar.forEditMode(activity, new WidgetEditBar.Actions() {
+            @Override public void onAddWidget() { }
+            @Override public void onGridSize(@NonNull View chip) { }
+            @Override public void onHelp() { }
+            @Override public void onUndo() { }
+            @Override public void onRevert() { }
+            @Override public void onDone() { }
+        }, null);
+    }
+
+    private static int measuredHeight(WidgetEditBar bar, int widthPx) {
+        bar.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        bar.layout(0, 0, bar.getMeasuredWidth(), bar.getMeasuredHeight());
+        return bar.getMeasuredHeight();
+    }
+
+    @Test public void aLongPathKeepsTheBarAtItsOneRowHeight() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        int width = Math.round(360 * activity.getResources().getDisplayMetrics().density);
+
+        WidgetEditBar bar = bar(activity);
+        bar.setPath(path("Home"));
+        int oneRow = measuredHeight(bar, width);
+
+        bar.setPath(path("Workspace", "Dock", "Navigation mode"));
+        assertEquals("the path does not push Undo, Revert and Done down", oneRow,
+            measuredHeight(bar, width));
+
+        bar.setPath(path("A very long workspace name", "Dock", "A very long selected thing's own name"));
+        assertEquals(oneRow, measuredHeight(bar, width));
+
+        ViewGroup row = bar.pathView();
+        View last = row.getChildAt(row.getChildCount() - 1);
+        assertTrue("the thing selected stays readable", last.getWidth() > 0);
+        assertEquals("A very long selected thing's own name", ((TextView) last).getText().toString());
+        View done = bar.doneButton();
+        assertTrue("the buttons keep the row", done.getRight() <= bar.getMeasuredWidth());
+        assertEquals("Undo, Revert and Done stand on Add's row", bar.addChip().getTop() + bar.addChip().getHeight() / 2,
+            done.getTop() + done.getHeight() / 2);
+        assertEquals(bar.undoButton().getTop(), done.getTop());
+        assertEquals(bar.revertButton().getTop(), done.getTop());
+    }
+}

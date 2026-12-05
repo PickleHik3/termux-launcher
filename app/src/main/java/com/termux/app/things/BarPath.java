@@ -22,7 +22,7 @@ public final class BarPath {
         /** The last name: a tap on it opens the list instead of selecting. */
         public final boolean last;
 
-        Segment(@Nullable String thingId, @NonNull String label, boolean last) {
+        public Segment(@Nullable String thingId, @NonNull String label, boolean last) {
             this.thingId = thingId;
             this.label = label;
             this.last = last;
