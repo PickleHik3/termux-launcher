@@ -47,4 +47,13 @@ public class DockEditorCardsTest {
             assertFalse(tool.name + " is named by its id", name.contains(tool.name));
         }
     }
+
+    @Test
+    public void theLabelHintIsTheDefaultFaceWhateverLabelIsSet() {
+        DockButton plain = DockButton.of(DockAct.action("window.new"));
+        assertEquals(DockEditorCards.buttonName(mContext, plain),
+            DockEditorCards.labelHint(mContext, plain.withLabel("Go")));
+        assertEquals(DockEditorCards.buttonName(mContext, plain),
+            DockEditorCards.labelHint(mContext, plain));
+    }
 }
