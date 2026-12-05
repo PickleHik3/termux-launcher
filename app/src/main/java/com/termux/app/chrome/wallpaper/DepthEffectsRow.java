@@ -68,6 +68,19 @@ public final class DepthEffectsRow extends LinearLayout {
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(TextUtils.TruncateAt.END);
+        // The layers glyph leads the label, at the label's own size.
+        android.graphics.drawable.Drawable layers = androidx.core.content.ContextCompat
+            .getDrawable(context, R.drawable.ic_ms_layers);
+        if (layers != null) {
+            layers = layers.mutate();
+            int glyph = Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20,
+                context.getResources().getDisplayMetrics()));
+            layers.setBounds(0, 0, glyph, glyph);
+            toggle.setCompoundDrawablesRelative(layers, null, null, null);
+            toggle.setCompoundDrawablePadding(Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 12, context.getResources().getDisplayMetrics())));
+            toggle.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
+        }
         int[][] states = {{android.R.attr.state_checked}, {}};
         toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, ink}));
         toggle.setTrackTintList(new ColorStateList(states, new int[] {
@@ -120,9 +133,9 @@ public final class DepthEffectsRow extends LinearLayout {
         }
         if (mSwitch.isEnabled() != row.enabled) mSwitch.setEnabled(row.enabled);
         // The disabled switch reads as unavailable: dimmed, with the reason under it.
+        boolean needsPhoto = !row.enabled && row.line == DepthRow.Line.NONE;
         float alpha = row.enabled ? 1f : DISABLED_ALPHA;
         if (mSwitch.getAlpha() != alpha) mSwitch.setAlpha(alpha);
-        boolean needsPhoto = !row.enabled && row.line == DepthRow.Line.NONE;
         Context context = getContext();
         switch (row.line) {
             case ASK:

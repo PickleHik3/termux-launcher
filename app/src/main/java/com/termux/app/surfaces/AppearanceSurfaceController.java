@@ -97,6 +97,15 @@ public final class AppearanceSurfaceController {
             ready.run();
         }
 
+        /**
+         * A row the page hands the card to place after its own rows (a switch); null for none.
+         * Null by default.
+         */
+        @Nullable
+        default View trailingRow() {
+            return null;
+        }
+
         /** Whether the page holds a choice nothing has applied yet. */
         default boolean hasPendingChanges() {
             return false;

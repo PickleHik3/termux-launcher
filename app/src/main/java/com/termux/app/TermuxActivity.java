@@ -28522,6 +28522,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // video or shader preview is one Undo step.
                 if (bare) {
                     picker.forCard();
+                    liveHost.forCard();
                     // A photo that came back while this page was loading is its pick.
                     com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState waiting = mWaitingPhoto;
                     mWaitingPhoto = null;
@@ -28589,6 +28590,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
                     @Override public int contentHeightPx(int widthPx) { return liveHost.contentHeightPx(widthPx); }
+                    @Nullable @Override public View trailingRow() { return bare ? liveHost.trailingRow() : null; }
                     @Override public void setContentChangedListener(@Nullable Runnable listener) {
                         liveHost.setContentChangedListener(listener);
                     }

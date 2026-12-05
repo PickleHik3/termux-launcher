@@ -344,6 +344,10 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private static final int CARD_LABEL_GAP_DP = 2;
     private static final float CARD_MAX_WIDTH_FRACTION = 0.62f;
     private static final int TILE_STROKE_DP = 3;
+    /** The card's picture grid: tile size and how many stand in a row. */
+    private static final int GRID_TILE_W_DP = 56;
+    private static final int GRID_TILE_H_DP = 72;
+    static final int GRID_COLUMNS = 5;
 
     /** Pager positions: Lock first. */
     static final int POS_LOCK = 0;
@@ -677,6 +681,31 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mRoot.setBackground(null);
         View layered = mRoot.findViewById(R.id.wallpaper_picker_layered);
         if (layered != null) layered.setVisibility(View.GONE);
+        // The strip is the card's picture grid: no panel, no Choose photo button (the grid's last
+        // tile is the picker's door), no glass hint, and "Also set as phone wallpaper" moves to the
+        // card's own rows ({@link #alsoPhoneRow}).
+        if (mPhoto.getParent() instanceof View) ((View) mPhoto.getParent()).setVisibility(View.GONE);
+        mGlassHint.setVisibility(View.GONE);
+        mRoot.findViewById(R.id.wallpaper_picker_app_only_row).setVisibility(View.GONE);
+        if (mStripCard instanceof com.google.android.material.card.MaterialCardView) {
+            com.google.android.material.card.MaterialCardView panel =
+                (com.google.android.material.card.MaterialCardView) mStripCard;
+            panel.setCardBackgroundColor(0);
+            panel.setStrokeWidth(0);
+            panel.setCardElevation(0f);
+        }
+        ViewGroup.MarginLayoutParams panelMargins = (ViewGroup.MarginLayoutParams) mStripCard.getLayoutParams();
+        panelMargins.setMargins(0, dp(8), 0, 0);
+        mStripCard.setLayoutParams(panelMargins);
+        if (mStripCard instanceof ViewGroup && ((ViewGroup) mStripCard).getChildCount() > 0) {
+            ((ViewGroup) mStripCard).getChildAt(0).setPadding(0, 0, 0, 0);
+        }
+        mStrip.setPadding(0, 0, 0, 0);
+        mStrip.setOrientation(LinearLayout.VERTICAL);
+        mThumbW = dp(GRID_TILE_W_DP);
+        mThumbH = dp(GRID_TILE_H_DP);
+        buildStrip(mStripRecents);
+        applyCentred();
         // Rebuilt while Android's picker or the framing was out: the photo it returned came back
         // as this page's pending choice, and is tried now like one handed to takePhoto.
         if (mRestored && hasPendingChanges()) applyNow(mCentred);
@@ -809,7 +838,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
      * it, the same fact as {@code WallpaperSourceFacts.managedOnScreen()}. Follows every read.
      */
     private void applyGlassHint() {
-        int visibility = WallpaperPickerLogic.showsGlassHint(mStored) ? View.VISIBLE : View.GONE;
+        int visibility = !mApplyAtOnce && WallpaperPickerLogic.showsGlassHint(mStored) ? View.VISIBLE : View.GONE;
         if (mGlassHint.getVisibility() != visibility) mGlassHint.setVisibility(visibility);
     }
 
@@ -830,6 +859,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mAlsoPhone.setChecked(checked);
         mAlsoPhone.setOnCheckedChangeListener((button, on) -> {
             if (mReleased) return;
+            if (mAlsoPhoneMirror != null && mAlsoPhoneMirror.isChecked() != on) mAlsoPhoneMirror.setChecked(on);
             try {
                 mSlots.setAlsoSetPhone(on);
             } catch (RuntimeException e) {
@@ -889,7 +919,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
     private void setBusy(boolean busy) {
         mBusy = busy;
         boolean shown = busy || mHeld;
-        mProgress.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
+        // In the card the live screen shows the try: no progress line under the segments.
+        mProgress.setVisibility(mApplyAtOnce ? View.GONE : shown ? View.VISIBLE : View.INVISIBLE);
         mStrip.setAlpha(shown ? 0.5f : 1f);
     }
 
@@ -1236,7 +1267,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         mStripRecents = recents;
         mStrip.removeAllViews();
         mTiles.clear();
-        mSameAsHomeTile = addTile(WallpaperSlots.Choice.sameAsHome(),
+        // The card has one slot (Home): no Same as Home tile to count in a row.
+        mSameAsHomeTile = mApplyAtOnce ? null : addTile(WallpaperSlots.Choice.sameAsHome(),
             mContext.getString(R.string.wallpaper_picker_same_as_home), true);
         refreshSameAsHomeThumb();
         mRecentTiles = 0;
@@ -1252,8 +1284,93 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 if (key.equals(image.getTag())) image.setImageBitmap(bmp);
             });
         }
+        if (mApplyAtOnce) {
+            addPlusTile();
+            fillGridRow();
+        }
         stripChanged();
     }
+
+    /** The grid's last tile: Android's picker, as Choose photo opens it. */
+    private void addPlusTile() {
+        ShapeableImageView plus = new ShapeableImageView(mContext);
+        plus.setShapeAppearanceModel(EditorM3.shape(mContext,
+            com.google.android.material.R.attr.shapeAppearanceCornerMedium));
+        plus.setBackgroundColor(MaterialColors.getColor(mContext,
+            com.google.android.material.R.attr.colorSurfaceContainerHighest, 0));
+        plus.setScaleType(ImageView.ScaleType.CENTER);
+        plus.setImageResource(R.drawable.ic_symbol_add);
+        plus.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(mContext,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0)));
+        String label = mContext.getString(R.string.wallpaper_picker_photo);
+        plus.setContentDescription(label);
+        plus.setClickable(true);
+        plus.setFocusable(true);
+        plus.setOnClickListener(v -> pickPhoto());
+        FrameLayout cell = new FrameLayout(mContext);
+        cell.addView(plus, new FrameLayout.LayoutParams(mThumbW, mThumbH, Gravity.CENTER_HORIZONTAL));
+        gridRow().addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    /** The grid's row the next tile goes in: a new one once the last holds {@link #GRID_COLUMNS}. */
+    @NonNull
+    private LinearLayout gridRow() {
+        int rows = mStrip.getChildCount();
+        if (rows > 0) {
+            LinearLayout last = (LinearLayout) mStrip.getChildAt(rows - 1);
+            if (last.getChildCount() < GRID_COLUMNS) return last;
+        }
+        LinearLayout row = new LinearLayout(mContext);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (rows > 0) params.topMargin = dp(8);
+        mStrip.addView(row, params);
+        return row;
+    }
+
+    /** Pads the last row with empty cells so every tile stands in the same column as the row above. */
+    private void fillGridRow() {
+        LinearLayout last = (LinearLayout) mStrip.getChildAt(mStrip.getChildCount() - 1);
+        while (last.getChildCount() < GRID_COLUMNS) {
+            last.addView(new View(mContext), new LinearLayout.LayoutParams(0, mThumbH, 1f));
+        }
+    }
+
+    /**
+     * "Also set as phone wallpaper" as one switch row for the card's own rows, label only; null
+     * where the page shows the Home and Lock pair. It and the page's check are one setting.
+     */
+    @MainThread
+    @Nullable
+    public View alsoPhoneRow() {
+        if (!mLauncherOnly) return null;
+        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(mContext);
+        int accent = com.termux.app.surfaces.EditSurfaceLook.accent(mContext);
+        android.widget.Switch toggle = new android.widget.Switch(mContext);
+        toggle.setText(R.string.wallpaper_picker_also_set_phone);
+        toggle.setTextColor(ink);
+        toggle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        toggle.setMinHeight(dp(48));
+        toggle.setMinWidth(0);
+        toggle.setMaxLines(1);
+        toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent, ink}));
+        toggle.setTrackTintList(new ColorStateList(states, new int[] {
+            androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 120),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 70)}));
+        toggle.setChecked(mAlsoPhone.isChecked());
+        toggle.setOnCheckedChangeListener((button, on) -> {
+            if (!mReleased && mAlsoPhone.isChecked() != on) mAlsoPhone.setChecked(on);
+        });
+        // One setting: a tick made elsewhere (the shader editor's) shows on the switch.
+        mAlsoPhoneMirror = toggle;
+        return toggle;
+    }
+
+    @Nullable private android.widget.Switch mAlsoPhoneMirror;
 
     /** {@code photo}, tried in the card, leads the strip (once, the row still at most {@link RecentWallpapers#MAX}). */
     private void stripTried(@NonNull File photo) {
@@ -1273,7 +1390,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
      * never clipped, aspect kept. Rebuilds the row only when the size actually changes.
      */
     private void fitStripThumbs(int stripWidth) {
-        if (stripWidth <= 0 || stripWidth == mStripFitWidth || mReleased) return;
+        if (stripWidth <= 0 || stripWidth == mStripFitWidth || mReleased || mApplyAtOnce) return;
         mStripFitWidth = stripWidth;
         int avail = stripWidth - mStrip.getPaddingStart() - mStrip.getPaddingEnd();
         DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
@@ -1327,7 +1444,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         cell.setFocusable(true);
         cell.setOnClickListener(v -> choose(choice));
         // Equal shares of the row, the tile centred in each.
-        mStrip.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        (mApplyAtOnce ? gridRow() : mStrip).addView(cell,
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Tile tile = new Tile(choice, cell, image);
         mTiles.add(tile);
         return tile;
