@@ -23,7 +23,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Framing the wallpaper in place (the Wallpaper card's crop glyph): {@link WallpaperFramingView}
- * stands over the live screen in edit mode, the picture moves and zooms under two fingers, and
+ * stands over the live screen in edit mode, the picture moves under one or two fingers and zooms
+ * under two (the picture the live screen shows now, a tried one included), and
  * turning the glyph off cuts the framed part as a new picture, which the host takes as a pick (one
  * Undo step, set on Done). Nothing is cut when the picture was left where it was. The picture is
  * read on one worker; the cut is handed to the host ({@link Host#cut}), which makes it on the
@@ -168,10 +169,26 @@ public final class WallpaperFramer {
         mStart[1] = mFraming.homeTop();
         mStart[2] = mFraming.unit();
         WallpaperFramingView view = new WallpaperFramingView(mContext);
-        view.setTwoFingerOnly(true);
         view.setPicture(picture, sample, facts, mFraming);
         mView = view;
         mHost.mount(view);
+    }
+
+    /**
+     * The live screen shows another picture (a photo tried or undone while the crop is up): the
+     * framing comes up again over that one, uncut. Down, nothing.
+     */
+    @MainThread
+    public void reframe() {
+        if (!mOn) return;
+        end(false);
+        start();
+    }
+
+    /** The photo the framing is over now; null while it is down or loading. For tests. */
+    @Nullable
+    File photo() {
+        return mPhoto;
     }
 
     /** The framing the view moves, for a test standing in for two fingers. */

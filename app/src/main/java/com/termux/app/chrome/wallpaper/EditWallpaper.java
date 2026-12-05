@@ -227,6 +227,13 @@ public final class EditWallpaper implements ThingProvider {
 
         /** Done, with it as the last choice: it goes to the phone. */
         void commit();
+
+        /**
+         * The live screen now shows {@code tried} (a tried copy), or the committed picture when
+         * null: a crop that is up frames that picture from now on.
+         */
+        default void shown(@Nullable File tried) {
+        }
     }
 
     /**
@@ -1113,6 +1120,8 @@ public final class EditWallpaper implements ThingProvider {
     private void watchShown(@Nullable File tried) {
         PhotoWatcher watcher = mWatcher;
         if (watcher != null) watcher.shown(tried);
+        Motion motion = mMotion;
+        if (motion != null) motion.shown(tried);
     }
 
     private void changed() {

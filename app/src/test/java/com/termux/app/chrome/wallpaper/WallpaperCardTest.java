@@ -254,6 +254,81 @@ public class WallpaperCardTest {
         assertEquals(0, mEnv.copies());
     }
 
+    /**
+     * Emulator 12-05: with the crop up, a photo tried showed the previous picture in the framing.
+     * The crop frames the picture the live screen shows: the one just tried.
+     */
+    @Test
+    public void cropFramesTheTriedPhoto() throws IOException {
+        mEnv.kept = picked("pink.png");
+        cardUp();
+        mCard.framer().start();
+        assertEquals("nothing tried: the current photo", mEnv.kept, mCard.framer().photo());
+        mWallpaper.show(picked("blue.png"), false, null);
+        mEnv.drain();
+        File tried = mEngine.candidate();
+        assertNotNull(tried);
+        assertTrue("the crop stays up", mCard.framer().isOn());
+        assertEquals("the crop frames the photo just tried", tried, mCard.framer().photo());
+        assertNotNull("over the live screen", mHost.mounted);
+    }
+
+    /**
+     * Emulator 12-05: one-finger drags with the crop up moved nothing. Through the real path, edit
+     * mode's touch owner hands the drag to the crop's view, which moves the framing.
+     */
+    @Test
+    public void cropDragMovesTheFraming() throws IOException {
+        mEnv.kept = picked("tall.png");
+        cardUp();
+        mCard.framer().start();
+        View crop = mHost.mounted;
+        assertNotNull(crop);
+        int width = 1080;
+        int height = 2400;
+        crop.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        crop.layout(0, 0, width, height);
+        com.termux.app.things.ThingTouchView touch =
+            new com.termux.app.things.ThingTouchView(mContext, new NoThings());
+        touch.layout(0, 0, width, height);
+        touch.setTwoFingerTarget(crop);
+        assertFalse(mCard.framer().moved());
+        long down = android.os.SystemClock.uptimeMillis();
+        touch(touch, down, down, android.view.MotionEvent.ACTION_DOWN, 540, 1200);
+        for (int i = 1; i <= 10; i++) {
+            touch(touch, down, down + i * 16L, android.view.MotionEvent.ACTION_MOVE, 540 + i * 10, 1200 + i * 40);
+        }
+        touch(touch, down, down + 200L, android.view.MotionEvent.ACTION_UP, 640, 1600);
+        assertTrue("a one-finger drag moved the framing", mCard.framer().moved());
+    }
+
+    private static void touch(@NonNull View view, long down, long at, int action, float x, float y) {
+        android.view.MotionEvent event = android.view.MotionEvent.obtain(down, at, action, x, y, 0);
+        view.onTouchEvent(event);
+        event.recycle();
+    }
+
+    /** Edit mode's things with none under the finger. */
+    private static final class NoThings implements com.termux.app.things.TouchDispatch.Target {
+        @Nullable @Override public com.termux.app.things.ThingRegistry.Hit hit(float x, float y) { return null; }
+        @Override public boolean isSelected(@NonNull String id) { return false; }
+        @Override public boolean hasSelection() { return false; }
+        @Override public void select(@NonNull com.termux.app.things.ThingRegistry.Hit hit) { }
+        @Override public void add(@NonNull com.termux.app.things.ThingRegistry.Hit hit) { }
+        @Override public boolean beginMove(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) {
+            return false;
+        }
+        @Override public void move(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) { }
+        @Override public void endMove(@NonNull com.termux.app.things.ThingRegistry.Hit hit, boolean canceled) { }
+        @Override public boolean beginSize(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) {
+            return false;
+        }
+        @Override public void size(@NonNull com.termux.app.things.ThingRegistry.Hit hit, float x, float y) { }
+        @Override public void endSize(@NonNull com.termux.app.things.ThingRegistry.Hit hit, boolean canceled) { }
+        @Override public void pinchIn() { }
+    }
+
     @Test
     public void doneWithCropOnCommitsTheCut() throws IOException {
         // No photo tried this visit: the crop frames the current photo's kept original.

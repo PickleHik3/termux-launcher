@@ -133,6 +133,11 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
                 AppearanceSurfaceController.OverviewPage page = mPage;
                 if (page != null) page.commit(() -> { }, () -> { });
             }
+
+            // A photo tried (or undone) while the crop is up: the crop frames the one now shown.
+            @Override public void shown(@Nullable File tried) {
+                mFramer.reframe();
+            }
         });
     }
 

@@ -66,6 +66,13 @@ public class TerlGlassWearTest {
         @Nullable @Override public Object frameNow() {
             return frame;
         }
+
+        /** Whether the cache is blurring the frame {@link #frame} does not answer yet. */
+        boolean coming;
+
+        @Override public boolean frameComing() {
+            return coming;
+        }
     }
 
     @Before
@@ -222,6 +229,47 @@ public class TerlGlassWearTest {
         builder.frame = landed;
         wear.refreshStored();
         assertTrue(wear.holds(landed));
+    }
+
+    /**
+     * Emulator 12-05: every photo try cleared the cache and the sheets were dressed with no frame,
+     * see-through until the new one landed. A sheet keeps its frame while the new one is blurred,
+     * through the clear and every pass before it lands, and swaps to it once it does.
+     */
+    @Test
+    public void aWallpaperChangeKeepsTheSheetsFrameUntilTheNewOneLands() {
+        View sheet = attached();
+        Counting builder = new Counting();
+        Object old = builder.frame;
+        wear.wear(sheet, TerlGlassWear.element(false, "SHEETS", 1), WindowLayer.SHEETS, 24f, true,
+            builder);
+        assertEquals(1, builder.builds);
+        // The wallpaper changed: the cache is empty and blurring the new picture.
+        builder.frame = null;
+        builder.coming = true;
+        wear.refreshStored();
+        wear.onCacheCleared();
+        wear.refreshStored();
+        assertEquals("never dressed with no frame", 1, builder.builds);
+        assertTrue("the old frame still drawn", wear.holds(old));
+        Object landed = new Object();
+        builder.frame = landed;
+        builder.coming = false;
+        wear.refreshStored();
+        assertEquals("dressed once with the new frame", 2, builder.builds);
+        assertTrue(wear.holds(landed));
+        assertFalse("the old frame let go at the swap", wear.holds(old));
+        wear.refreshStored();
+        assertEquals(2, builder.builds);
+    }
+
+    /** Nothing coming after a clear (no frame can be made): the glass lets the old frame go. */
+    @Test
+    public void aClearWithNoFrameComingDressesBare() {
+        assertFalse(TerlGlassWear.keepsHeld(false, new Object(), null, false));
+        assertFalse("a Live glass holds no frame", TerlGlassWear.keepsHeld(true, new Object(), null, true));
+        assertFalse("a frame landed: swap", TerlGlassWear.keepsHeld(false, new Object(), new Object(), true));
+        assertTrue(TerlGlassWear.keepsHeld(false, new Object(), null, true));
     }
 
     /** Review P1: a glass that loses its Live grant lets its recording go. */
