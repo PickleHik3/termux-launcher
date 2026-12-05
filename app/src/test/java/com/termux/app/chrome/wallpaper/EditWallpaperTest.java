@@ -496,8 +496,9 @@ public class EditWallpaperTest {
                 heard.add("shown " + (tried == null ? null : tried.getName()));
             }
 
-            @Override public void committed(File photo) {
-                heard.add("committed " + (photo == null ? null : photo.getName()) + " exists="
+            @Override public void committed(EditWallpaper.Outcome outcome) {
+                File photo = outcome.photo;
+                heard.add("committed " + (photo == null ? outcome.kind : photo.getName()) + " exists="
                     + (photo != null && photo.isFile()));
             }
         });
@@ -520,7 +521,7 @@ public class EditWallpaperTest {
         wallpaper.attach(journal);
         close(true);
         env.drain();
-        assertEquals(Arrays.asList("committed null exists=false"), heard);
+        assertEquals(Arrays.asList("committed KEPT exists=false"), heard);
 
         // Revert, then Back: the committed picture.
         heard.clear();
@@ -531,9 +532,10 @@ public class EditWallpaperTest {
         env.drain();
         close(false);
         env.drain();
-        assertEquals(3, heard.size());
+        assertEquals(4, heard.size());
         assertEquals("shown null", heard.get(1));
         assertEquals("shown null", heard.get(2));
+        assertEquals("Back reports the committed picture kept", "committed KEPT exists=false", heard.get(3));
 
         // A failed set: the screen goes back and Done set nothing.
         heard.clear();
@@ -544,7 +546,7 @@ public class EditWallpaperTest {
         close(true);
         env.drain();
         assertEquals("shown null", heard.get(1));
-        assertEquals("committed null exists=false", heard.get(2));
+        assertEquals("committed FAILED exists=false", heard.get(2));
         assertEquals("the phone's picture is back", port.phone, port.onScreen);
     }
 
@@ -613,7 +615,8 @@ public class EditWallpaperTest {
             @Override public void shown(File tried) {
             }
 
-            @Override public void committed(File photo) {
+            @Override public void committed(EditWallpaper.Outcome outcome) {
+                File photo = outcome.photo;
                 if (photo == null) return;
                 heard[0] = photo;
                 existed[0] = photo.isFile();

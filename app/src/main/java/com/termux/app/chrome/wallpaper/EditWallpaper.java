@@ -81,11 +81,53 @@ public final class EditWallpaper implements ThingProvider {
         void shown(@Nullable File tried);
 
         /**
-         * Done set {@code photo} on Home; null when Done set no photo of ours. After the set
-         * landed. {@code photo} is the tried copy, deleted after this call returns; the photo's kept
-         * original is {@link PhotoOriginals#current}.
+         * How the visit ended, on every Done and Back, after the set landed. A {@link Outcome#photo}
+         * is the tried copy, deleted after this call returns; the photo's kept original is
+         * {@link PhotoOriginals#current}.
          */
-        void committed(@Nullable File photo);
+        void committed(@NonNull Outcome outcome);
+    }
+
+    /** Bumped on each photo Done sets on Home: a kept original's identity changes with it. */
+    private static final java.util.concurrent.atomic.AtomicInteger sCommitGeneration =
+        new java.util.concurrent.atomic.AtomicInteger();
+
+    /** How many photos Done has set on Home in this process; a make's source identity includes it. */
+    public static int commitGeneration() {
+        return sCommitGeneration.get();
+    }
+
+    /** What a Done or Back left on Home. */
+    public static final class Outcome {
+        public enum Kind {
+            /** Done set {@link Outcome#photo} on Home. */
+            SET,
+            /** The committed picture stays and nothing else won (also every Back). */
+            KEPT,
+            /** A video or shader chosen last won. */
+            MOTION,
+            /** Setting the photo failed; the phone keeps its wallpaper. */
+            FAILED,
+            /** The preview was another visit's or another app's: Done set nothing. */
+            NOT_OURS
+        }
+
+        @NonNull public final Kind kind;
+        /** The photo set; non-null only for {@link Kind#SET}. */
+        @Nullable public final File photo;
+
+        private Outcome(@NonNull Kind kind, @Nullable File photo) {
+            this.kind = kind;
+            this.photo = photo;
+        }
+
+        public static Outcome set(@NonNull File photo) {
+            return new Outcome(Kind.SET, photo);
+        }
+
+        public static Outcome of(@NonNull Kind kind) {
+            return new Outcome(kind, null);
+        }
     }
 
     /** What a visit needs from the process; the Android one in the app, a fake in tests. */
@@ -319,10 +361,15 @@ public final class EditWallpaper implements ThingProvider {
         mMotion = motion;
     }
 
-    /** Hears what the live screen shows and what Done set (Depth effects); null stops it. */
+    /**
+     * Hears what the live screen shows and what Done set (Depth effects); null stops it. A watcher
+     * let go hears {@link Outcome.Kind#FAILED} so it keeps nothing waiting for a Done.
+     */
     @MainThread
     public void setPhotoWatcher(@Nullable PhotoWatcher watcher) {
+        PhotoWatcher old = mWatcher;
         mWatcher = watcher;
+        if (old != null && old != watcher) old.committed(Outcome.of(Outcome.Kind.FAILED));
     }
 
     /**
@@ -333,6 +380,7 @@ public final class EditWallpaper implements ThingProvider {
     @MainThread
     public void release() {
         endVisit();
+        setPhotoWatcher(null);
         mChanged = null;
         mWatcher = null;
         if (sNewest == this) sNewest = null;
@@ -380,6 +428,7 @@ public final class EditWallpaper implements ThingProvider {
         if (motion != null) motion.beforeLeaving(done);
         final boolean motionWins = done && motion != null && !photoIsLast() && motion.pending();
         final boolean commit = done && !motionWins;
+        final boolean motionWon = motionWins;
         final int closing = mVisit;
         final VisitToken token = mVisitToken;
         endVisit();
@@ -391,9 +440,12 @@ public final class EditWallpaper implements ThingProvider {
             // A preview an earlier visit left is not this Done's to set.
             boolean ours = owner == null || owner == token;
             File set = null;
+            boolean failed = false;
             if (commit && ours) {
                 PendingWallpaper.Committed outcome = mEngine.commitShown(this::doneFlags);
                 set = outcome.photo;
+                if (set != null) sCommitGeneration.incrementAndGet();
+                failed = outcome.error != null;
                 if (outcome.error != null) {
                     // The phone keeps its wallpaper; the screen goes back to it (below).
                     Logger.logError(LOG_TAG, "Setting the wallpaper failed: " + outcome.error);
@@ -405,6 +457,10 @@ public final class EditWallpaper implements ThingProvider {
             File now = mEngine.candidate();
             if (mEngine.candidateFiles().isEmpty()) mEngine.setOwner(null);
             final File committed = set;
+            final Outcome result = committed != null ? Outcome.set(committed)
+                : Outcome.of(motionWon ? Outcome.Kind.MOTION
+                    : commit && !ours ? Outcome.Kind.NOT_OURS
+                    : failed ? Outcome.Kind.FAILED : Outcome.Kind.KEPT);
             // The set photo's copy stays until the watcher has heard of it.
             if (committed != null) sPinned.add(committed.getAbsolutePath());
             pruneCopies();
@@ -415,11 +471,11 @@ public final class EditWallpaper implements ThingProvider {
                 if (committed != null) mEnv.photoChosen();
                 if (!done) {
                     watchShown(now);
-                } else {
-                    if (committed == null && wasPending) watchShown(now);
-                    PhotoWatcher watcher = mWatcher;
-                    if (watcher != null) watcher.committed(committed);
+                } else if (committed == null && wasPending) {
+                    watchShown(now);
                 }
+                PhotoWatcher watcher = mWatcher;
+                if (watcher != null) watcher.committed(result);
                 if (committed != null) {
                     mEnv.onWorker(() -> {
                         sPinned.remove(committed.getAbsolutePath());

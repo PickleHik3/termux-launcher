@@ -448,7 +448,7 @@ public class DepthEffectsTest {
         // Done keeps B: A's make and choices are never written or set.
         env.worker.clear();
         depth.leaving(true);
-        depth.committed(b);
+        depth.committed(EditWallpaper.Outcome.set(b));
         assertTrue("nothing was queued for A", env.worker.isEmpty());
         assertEquals("", LayeredPhotoWallpaper.activeId(prefs));
         assertEquals(0, host.landed);
@@ -461,7 +461,7 @@ public class DepthEffectsTest {
         env.worker.clear();
         depth.leaving(true);
         assertTrue("it waits for the photo's set", env.worker.isEmpty());
-        depth.committed(a);
+        depth.committed(EditWallpaper.Outcome.set(a));
         assertEquals("it writes once the photo is set", 1, env.worker.size());
     }
 
@@ -471,7 +471,7 @@ public class DepthEffectsTest {
         makeFor(a, "m1");
         env.worker.clear();
         depth.leaving(true);
-        depth.committed(null);
+        depth.committed(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.KEPT));
         assertTrue(env.worker.isEmpty());
         assertFalse(host.layered.previewing());
     }
@@ -812,7 +812,7 @@ public class DepthEffectsTest {
         env.worker.clear();
         depth.leaving(true);
         // B reached the worker before its preview reached the main thread: Done set B.
-        depth.committed(b);
+        depth.committed(EditWallpaper.Outcome.set(b));
         drain();
         assertTrue("A's layers are not put on B", writes.calls.isEmpty());
         assertFalse("the preview is let go", host.layered.previewing());
@@ -875,6 +875,164 @@ public class DepthEffectsTest {
         assertEquals("act", depth.values().id);
         runTaps(tapsQueue);
         assertTrue(java.util.Arrays.equals(edgeA, depth.outlineForTest()));
+    }
+
+    @Test public void motionWinDropsCommittedPictureDraft() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        depth.change(depth.values().withLevel(0.3f));
+        drain();
+        // A video or shader chosen last wins Done: the committed picture is not what stays.
+        wallpaper.setMotion(new EditWallpaper.Motion() {
+            @Override public boolean pending() {
+                return true;
+            }
+
+            @Override public void commit() {
+            }
+        });
+        close(true);
+        drain();
+        assertTrue("no layers over the video", writes.calls.isEmpty());
+        assertEquals(0, host.landed);
+        assertFalse("the preview is let go", host.layered.previewing());
+        assertEquals("act", LayeredPhotoWallpaper.activeId(prefs));
+    }
+
+    @Test public void failedSetDropsDraft() throws IOException {
+        File a = photo("a.jpg");
+        open();
+        makeFor(a, "m1");
+        env.worker.clear();
+        depth.leaving(true);
+        depth.committed(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.FAILED));
+        assertTrue(env.worker.isEmpty());
+        assertFalse(host.layered.previewing());
+    }
+
+    @Test public void notOursSetDropsDraft() throws IOException {
+        File a = photo("a.jpg");
+        open();
+        makeFor(a, "m1");
+        env.worker.clear();
+        depth.leaving(true);
+        depth.committed(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.NOT_OURS));
+        assertTrue(env.worker.isEmpty());
+        assertTrue(writes.calls.isEmpty());
+        assertEquals(0, host.landed);
+    }
+
+    @Test public void visitEndClearsPendingWrite() throws IOException {
+        File a = photo("a.jpg");
+        open();
+        makeFor(a, "m1");
+        env.worker.clear();
+        depth.leaving(true);
+        // The visit ends before Done's outcome comes: it still lands (the write waits for it).
+        depth.attach(null);
+        // A Done that never reports back is not carried into the next visit.
+        depth.attach(journal);
+        drain();
+        env.worker.clear();
+        depth.committed(EditWallpaper.Outcome.set(a));
+        assertTrue("a late outcome writes nothing", env.worker.isEmpty());
+        assertFalse(host.layered.previewing());
+        assertTrue(writes.calls.isEmpty());
+    }
+
+    @Test public void releasedWatcherHearsFailedAndKeepsNothingPending() throws IOException {
+        File a = photo("a.jpg");
+        open();
+        makeFor(a, "m1");
+        env.worker.clear();
+        depth.leaving(true);
+        wallpaper.release();
+        drain();
+        assertFalse("nothing waits for a Done that cannot report", host.layered.previewing());
+        assertTrue(writes.calls.isEmpty());
+    }
+
+    @Test public void makeIdentityFollowsHomeCommits() throws IOException {
+        File a = photo("a.jpg");
+        String before = DepthEffects.identity(a);
+        assertTrue(before.endsWith(":" + EditWallpaper.commitGeneration()));
+        assertFalse(before.isEmpty());
+    }
+
+    @Test public void aFailedFrontRemakeKeepsThePictures() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[16 * 16];
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        host.layered.setFrontLoader((id, dir, placement, budget, front) ->
+            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null));
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        depth.change(depth.values().withLevel(0.3f));
+        drain();
+        LayeredPhotoPictures stored = host.layered.pictures();
+        assertNotNull(stored);
+        depth.change(depth.values().withLevel(0.2f));
+        drain();
+        assertTrue("the subject is not lost to a failed remake", host.layered.pictures() == stored);
+    }
+
+    @Test public void theFrontPlaneIsNotHeldOnceItsPicturesAreMade() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[16 * 16];
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        host.layered.setFrontLoader((id, dir, placement, budget, front) ->
+            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.MADE,
+                frontPictures(id, front, placement.frameWidth, placement.frameHeight)));
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        depth.change(depth.values().withLevel(0.3f));
+        drain();
+        assertNull("the plane is let go", host.layered.previewFront());
+        assertTrue(host.layered.frontActive());
+        // Undo asks for the stored subject even though no plane is held.
+        assertTrue(journal.undo());
+        drain();
+        assertFalse(host.layered.frontActive());
+    }
+
+    @Test public void aFrontCutWhileParkedIsDrawnWhenTheDraftGoesLive() throws IOException {
+        ArrayDeque<Runnable> tapsQueue = new ArrayDeque<>();
+        depth = new DepthEffects(app, host, wallpaper, maker, planes, tapsQueue::add, writes);
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[16 * 16];
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        List<LayeredPhotoPictures.Front> fronts = new ArrayList<>();
+        host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
+            fronts.add(front);
+            return new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.MADE,
+                frontPictures(id, front, placement.frameWidth, placement.frameHeight));
+        });
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        runTaps(tapsQueue);
+        fronts.clear();
+        depth.change(depth.values().withLevel(0.2f));
+        drain();
+        // Another photo is tried while the cut runs: the draft is parked when the cut lands.
+        depth.shown(photo("t.jpg"));
+        drain();
+        runTaps(tapsQueue);
+        assertTrue("nothing is drawn for a parked draft", fronts.isEmpty());
+        depth.shown(null);
+        drain();
+        assertFalse("the cut waits no longer once the draft is live", fronts.isEmpty());
     }
 
     private void runTaps(ArrayDeque<Runnable> queue) {

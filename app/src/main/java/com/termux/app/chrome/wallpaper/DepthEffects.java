@@ -165,12 +165,17 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
     }
 
-    /** A file's identity for a make's source: its path, length and time; empty for none. */
+    /**
+     * A file's identity for a make's source: its path, length and time, and how many photos Done has
+     * set on Home so far (an equal-size replacement in the same time window still differs); empty
+     * for none.
+     */
     @WorkerThread
     @NonNull
     static String identity(@Nullable File file) {
         if (file == null || !file.isFile()) return "";
-        return file.getAbsolutePath() + ':' + file.length() + ':' + file.lastModified();
+        return file.getAbsolutePath() + ':' + file.length() + ':' + file.lastModified()
+            + ':' + EditWallpaper.commitGeneration();
     }
 
     /** The makes' sources, by id, for the notice's way back; the newest few. */
@@ -480,16 +485,28 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @MainThread
     @Override
-    public void committed(@Nullable File photo) {
+    public void committed(@NonNull EditWallpaper.Outcome outcome) {
         Runnable write = mPendingWrite;
         File wanted = mPendingFor;
         mPendingWrite = null;
         mPendingFor = null;
         if (write == null) return;
-        if (!sameFile(photo, wanted)) {
-            // Done set another photo than the draft's (a pick that landed late, none at all, or
-            // one over the committed picture): its layers are not put on it.
-            mWaiting--;
+        // Layers go on only when Done set the draft's own photo, or kept the committed picture the
+        // draft is for. A video or shader chosen last, a failed or foreign set, or another photo
+        // than the draft's: nothing is written and the preview goes.
+        boolean ours;
+        switch (outcome.kind) {
+            case SET:
+                ours = wanted != null && sameFile(outcome.photo, wanted);
+                break;
+            case KEPT:
+                ours = wanted == null;
+                break;
+            default:
+                ours = false;
+        }
+        if (!ours) {
+            mWaiting = 0;
             endPreview(true);
             return;
         }
@@ -625,6 +642,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     public void attach(@Nullable EditJournal journal) {
         mJournal = journal;
         mVisit++;
+        if (journal != null) {
+            // A Done that never reported back leaves nothing waiting into the next visit. (The
+            // visit's end itself keeps a write Done just queued: its outcome comes after.)
+            boolean stale = mPendingWrite != null;
+            mPendingWrite = null;
+            mPendingFor = null;
+            mWaiting = 0;
+            if (stale) endPreview(true);
+        }
         if (journal == null) {
             mMaker.listen(null);
             LayeredPhotoNotice.showing(mApp, null);
@@ -1068,6 +1094,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         layered.setPreviewLoaded(this::previewLoaded);
         layered.setPreview(id, tilt);
         if (changed) mHost.syncLayered();
+        pushHeldFront();
         applyClock();
         applyOutline();
     }
@@ -1132,6 +1159,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     private void dropFront() {
         mFrontId = "";
+        mFrontUnsent = false;
+        mUnsentFront = null;
         mFrontGen++;
         mFrontSeq++;
         mTapSession = null;
@@ -1297,12 +1326,36 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     private void showFront(@Nullable LayeredPhotoPictures.Front drawn, @Nullable Edge outline) {
         LayeredPhotoWallpaper layered = mHost.layered();
-        if (layered != null && layered.previewing() && live(mDraft.now())) layered.setPreviewFront(drawn);
+        if (layered != null && layered.previewing() && live(mDraft.now())) {
+            mFrontUnsent = false;
+            mUnsentFront = null;
+            layered.setPreviewFront(drawn);
+        } else {
+            // Not drawn now: the latest front waits for the draft to go live (one plane, the newest).
+            mFrontUnsent = true;
+            mUnsentFront = drawn;
+        }
         // The old picture is not recycled: the view may still draw it for a frame.
         mOutline = outline;
         mOutlineBitmap = null;
         mOutlineFailed = false;
         applyOutline();
+    }
+
+    /** A front is held for the draft's live moment: cut while not previewing or not live, pushed then. */
+    private boolean mFrontUnsent;
+    @Nullable private LayeredPhotoPictures.Front mUnsentFront;
+
+    /** Pushes a front that was cut when nothing could draw it, once the draft is live and previewing. */
+    @MainThread
+    private void pushHeldFront() {
+        if (!mFrontUnsent) return;
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered == null || !layered.previewing() || !live(mDraft.now())) return;
+        LayeredPhotoPictures.Front front = mUnsentFront;
+        mFrontUnsent = false;
+        mUnsentFront = null;
+        layered.setPreviewFront(front);
     }
 
     /** The outline's pixels go: nothing shows it any more. */
