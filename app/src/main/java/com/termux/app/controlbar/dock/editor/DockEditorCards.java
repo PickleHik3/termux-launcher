@@ -340,11 +340,24 @@ public final class DockEditorCards {
         column.addView(row);
     }
 
+    /** A control that cannot act now: Material's disabled emphasis. */
+    static final float DISABLED_ALPHA = 0.38f;
+
     static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
                                 @NonNull String value, @NonNull Runnable less, @NonNull Runnable more) {
+        stepper(context, column, label, value, true, less, more);
+    }
+
+    /** A stepper whose "−" is dimmed and does nothing when {@code canLess} is false (at its least). */
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
+                        @NonNull String value, boolean canLess, @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
         minus.setContentDescription(context.getString(R.string.dock_editor_less));
+        if (!canLess) {
+            minus.setEnabled(false);
+            minus.setAlpha(DISABLED_ALPHA);
+        }
         TextView shown = DockEditorLook.text(context, value, 15);
         shown.setGravity(android.view.Gravity.CENTER);
         shown.setMinWidth(DockEditorLook.dp(context, 56));

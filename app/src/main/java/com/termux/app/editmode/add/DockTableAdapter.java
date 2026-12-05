@@ -27,13 +27,17 @@ import java.util.List;
 /**
  * The Add sheet's Dock buttons as a table: key caps of equal width, as many across as fit, under a
  * small header per group. A tap picks; a hold carries the entry out, as the list's rows do. An
- * action with a glyph shows only the glyph; the name is its description.
+ * action's cap shows its glyph over its name (actions' glyphs repeat); a key shows its face.
  */
 final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_CAP = 1;
+    /** An action's cap: its glyph over its name, so actions with like glyphs tell apart at a glance. */
+    private static final int TYPE_NAMED_CAP = 2;
     private static final int CAP_HEIGHT_DP = 40;
+    private static final int NAMED_CAP_HEIGHT_DP = 56;
+    private static final int NAME_SP = 11;
     private static final int CAP_GAP_DP = 3;
     private static final int CAP_RADIUS_DP = 12;
     private static final int GLYPH_DP = 18;
@@ -82,7 +86,10 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     @Override
     public int getItemViewType(int position) {
-        return cells.get(position).isHeader() ? TYPE_HEADER : TYPE_CAP;
+        DockTable.Cell cell = cells.get(position);
+        if (cell.isHeader()) return TYPE_HEADER;
+        // Every cap of the Actions group is named, glyph or not, so its rows keep one height.
+        return DockTable.NAMED_GROUP.equals(cell.group) ? TYPE_NAMED_CAP : TYPE_CAP;
     }
 
     @NonNull
@@ -110,22 +117,40 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         cap.setBackground(EditSurfaceLook.chipBackground(
             EditSurfaceLook.raisedPill(context, false, CAP_RADIUS_DP * density),
             (ink & 0x00FFFFFF) | (0x33 << 24), gap, 0));
+        boolean named = viewType == TYPE_NAMED_CAP;
         TextView face = new TextView(context);
         face.setSingleLine(true);
         face.setEllipsize(TextUtils.TruncateAt.END);
         face.setGravity(Gravity.CENTER);
         face.setTextColor(ink);
-        face.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        face.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, named ? NAME_SP : 14);
         face.setPadding(gap + Math.round(4 * density), 0, gap + Math.round(4 * density), 0);
-        cap.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
+        int size = Math.round(GLYPH_DP * density);
         ImageView glyph = new ImageView(context);
         glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
         glyph.setImageTintList(ColorStateList.valueOf(ink));
-        int size = Math.round(GLYPH_DP * density);
-        cap.addView(glyph, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        if (named) {
+            // The glyph and the name as one centred column.
+            android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+            column.setOrientation(android.widget.LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER);
+            android.widget.LinearLayout.LayoutParams glyphParams =
+                new android.widget.LinearLayout.LayoutParams(size, size);
+            glyphParams.gravity = Gravity.CENTER_HORIZONTAL;
+            glyphParams.bottomMargin = Math.round(2 * density);
+            column.addView(glyph, glyphParams);
+            column.addView(face, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            cap.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            cap.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+            cap.addView(glyph, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        }
         cap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            Math.round(CAP_HEIGHT_DP * density)));
+            Math.round((named ? NAMED_CAP_HEIGHT_DP : CAP_HEIGHT_DP) * density)));
+        cap.setTag(named);
         return new CapHolder(cap, face, glyph);
     }
 
@@ -142,7 +167,8 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         Drawable glyph = icons.iconOf(item);
         cap.glyph.setImageDrawable(glyph);
         cap.glyph.setVisibility(glyph == null ? View.GONE : View.VISIBLE);
-        cap.face.setText(glyph == null ? item.label : "");
+        boolean named = Boolean.TRUE.equals(cap.itemView.getTag());
+        cap.face.setText(named || glyph == null ? item.label : "");
         cap.itemView.setContentDescription(item.label);
         cap.itemView.setOnClickListener(view -> listener.onPick(item));
         cap.itemView.setOnTouchListener((view, event) -> {

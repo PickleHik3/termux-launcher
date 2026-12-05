@@ -2243,8 +2243,10 @@ public final class EditModeController {
                 }
                 mSession.set(setting, next);
                 if (setting.changesGlassLegibility()) scheduleMeter();
-                // The look store's listener refreshes its own settings; the others refresh here.
-                if (!setting.writesLookStore()) refresh();
+                // The look store's listener refreshes its own settings during a drag (it fires inside
+                // the write, before the step is kept); a key press is a whole step, so the bar's Undo
+                // refreshes here once it is kept, as the drag's lift does.
+                if (!setting.writesLookStore() || !row.dragging) refresh();
             }
 
             @Override public void onStopTrackingTouch(SeekBar seekBar) {
