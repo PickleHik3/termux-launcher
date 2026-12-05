@@ -39,7 +39,8 @@
 
     <!-- The page line under the rows. -->
     <string name="dock_editor_page">Page %1$d of %2$d</string>
-    <string name="dock_editor_add_page">+ Add page</string>
+    <string name="dock_editor_add_row">+ Add row</string>
+    <string name="dock_editor_add_page">Add page</string>
     <string name="dock_editor_go_to_page">Go to page %1$d</string>
 
     <!-- The Button card. -->

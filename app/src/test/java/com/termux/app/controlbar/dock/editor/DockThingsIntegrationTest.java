@@ -659,16 +659,17 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void thePageLineOffersAddPageAndNamesThePages() {
+    public void thePageLineOffersAddRowAndNamesThePages() {
         open();
         layout();
         DockEditorOverlay overlay = things.overlay();
         assertNotNull(overlay);
         assertEquals(1, controller().pageCount());
         assertTrue(overlay.pageLineShown());
-        assertEquals("+ Add page", overlay.addPageText());
+        assertEquals("+ Add row", overlay.addRowText());
         assertNull("one page: nothing to name", overlay.getContentDescription());
-        controller().addPage();
+        editMode.select(DockThings.rowId(0));
+        controller().addPageToRow();
         stage.land();
         layout();
         assertEquals(2, controller().pageCount());

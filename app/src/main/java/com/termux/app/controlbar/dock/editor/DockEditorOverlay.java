@@ -84,8 +84,8 @@ final class DockEditorOverlay extends View {
     /** The page line: shown, its words, the add-page word's rectangle, the dots' centres. */
     private boolean mPageLine;
     @NonNull private String mPageText = "";
-    @NonNull private String mAddPageText = "";
-    private final RectF mAddPage = new RectF();
+    @NonNull private String mAddRowText = "";
+    private final RectF mAddRow = new RectF();
     @NonNull private float[] mPageDotX = new float[0];
     private float mPageLineY;
     private int mPageInFront;
@@ -114,7 +114,7 @@ final class DockEditorOverlay extends View {
     @Nullable private DockEditorGestures.Span mSpan;
     private int mRowTarget = -1;
     private int mDownPageDot = -1;
-    private boolean mDownAddPage;
+    private boolean mDownAddRow;
     /** An unselected item pressed while others are selected: a hold that long adds it. */
     @Nullable private Target mLongPressTarget;
     private boolean mLongPressed;
@@ -188,7 +188,7 @@ final class DockEditorOverlay extends View {
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
-        mAddPageText = context.getString(R.string.dock_editor_add_page);
+        mAddRowText = context.getString(R.string.dock_editor_add_row);
         mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
         mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
@@ -359,11 +359,11 @@ final class DockEditorOverlay extends View {
             float top = last == null ? geometry.card.top : last.bounds.bottom;
             float line = PAGE_LINE_DP * mDensity;
             mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
-            // One page has nothing to count or turn to: only "+ Add page" shows.
+            // One page has nothing to count or turn to: only "+ Add row" shows.
             mPageText = pages < 2 ? "" : getContext().getString(R.string.dock_editor_page, page + 1, pages);
             float right = geometry.card.right - ROW_HANDLE_DP * mDensity;
-            float width = mAccentText.measureText(mAddPageText);
-            mAddPage.set(right - width - 8 * mDensity, mPageLineY - line / 2f, right + 8 * mDensity, mPageLineY + line / 2f);
+            float width = mAccentText.measureText(mAddRowText);
+            mAddRow.set(right - width - 8 * mDensity, mPageLineY - line / 2f, right + 8 * mDensity, mPageLineY + line / 2f);
             int dotCount = pages < 2 ? 0 : pages;
             mPageDotX = new float[dotCount];
             float gap = PAGE_DOT_GAP_DP * mDensity;
@@ -428,7 +428,7 @@ final class DockEditorOverlay extends View {
                 mPageDotPaint.setAlpha(i == mPageInFront ? 0xFF : 0x66);
                 canvas.drawCircle(mPageDotX[i], mPageLineY, dot, mPageDotPaint);
             }
-            canvas.drawText(mAddPageText, mAddPage.right - 8 * mDensity, baseline, mAccentText);
+            canvas.drawText(mAddRowText, mAddRow.right - 8 * mDensity, baseline, mAccentText);
         }
         if (mSaid != null) drawSaid(canvas);
     }
@@ -478,8 +478,8 @@ final class DockEditorOverlay extends View {
                 mLastY = y;
                 if (mPageLine && Math.abs(y - mPageLineY) <= PAGE_LINE_DP * mDensity / 2f
                     && mGeometry.card.contains(x, y)) {
-                    if (mAddPage.contains(x, y)) {
-                        mDownAddPage = true;
+                    if (mAddRow.contains(x, y)) {
+                        mDownAddRow = true;
                         return true;
                     }
                     int dot = pageDotAt(x);
@@ -530,9 +530,9 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
-                if (mDownAddPage && mAddPage.contains(x, y)) {
+                if (mDownAddRow && mAddRow.contains(x, y)) {
                     resetTouch();
-                    mController.addPage();
+                    mController.addRow();
                     return true;
                 }
                 if (mDownPageDot >= 0) {
@@ -570,9 +570,9 @@ final class DockEditorOverlay extends View {
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }
 
-    @VisibleForTesting @NonNull RectF addPageRect() { return mAddPage; }
+    @VisibleForTesting @NonNull RectF addRowRect() { return mAddRow; }
 
-    @VisibleForTesting @NonNull String addPageText() { return mAddPageText; }
+    @VisibleForTesting @NonNull String addRowText() { return mAddRowText; }
 
     private int pageDotAt(float x) {
         float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
@@ -663,7 +663,7 @@ final class DockEditorOverlay extends View {
         mSpan = null;
         mRowTarget = -1;
         mDownPageDot = -1;
-        mDownAddPage = false;
+        mDownAddRow = false;
         removeCallbacks(mLongPress);
         mLongPressTarget = null;
         mLongPressed = false;

@@ -414,15 +414,36 @@ public final class DockEditorController {
         refresh();
     }
 
-    /** Adds a page to the row that turns (the selected row, else the first turning row in front) and turns to it. */
-    public void addPage() {
-        int row = turningRow();
-        if (row < 0) {
+    /**
+     * Adds a row below the selected row, else below the last row showing, as one step, and selects
+     * it. The Dock's row limits refuse it in the model's words, as every step does.
+     */
+    public void addRow() {
+        if (!isOpen() || railed()) return;
+        List<DockRow> rows = layout().rows();
+        int after = mSelection.row >= 0 && mSelection.row < rows.size() ? mSelection.row : lastShowingRow();
+        DockRow.Show show = mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
+        if (step(DockEdit.addRow(layouts(), mKind, after, show), null, row -> row > after ? row + 1 : row)) {
+            select(Selection.row(after + 1));
+        }
+    }
+
+    /** The last row that shows in front now, or the last row when none does (-1 with no rows). */
+    private int lastShowingRow() {
+        List<DockRow> rows = layout().rows();
+        for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).shows(mTyping)) return i;
+        return rows.size() - 1;
+    }
+
+    /** The Row card's Add page: a page for the selected row, turned to; a row that stays on every page has none. */
+    public void addPageToRow() {
+        DockRow selected = selectedRow();
+        if (selected == null || !com.termux.app.controlbar.DockPages.turns(selected)) {
             say(Say.NO_ROW_FOR_PAGE);
             return;
         }
-        int pages = layout().rows().get(row).pageCount();
-        if (step(DockEdit.addPage(layouts(), mKind, row), null)) turnTo(pages);
+        int pages = selected.pageCount();
+        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) turnTo(pages);
     }
 
     /** The row a new page goes to, or -1 when every row in front stays on every page. */
@@ -1127,6 +1148,18 @@ public final class DockEditorController {
     /** The Grid card's "Cells across" stepper. */
     public void stepCells(int delta) {
         step(DockEdit.setCells(layouts(), mKind, layout().cells() + delta), null);
+    }
+
+    /** The Dock card's "Cells across" slider: one step to {@code cells}. */
+    public void setCells(int cells) {
+        if (cells == layout().cells()) return;
+        step(DockEdit.setCells(layouts(), mKind, cells), null);
+    }
+
+    /** The Dock card's "Row height" slider: one step to {@code dp}. */
+    public void setRowHeight(int dp) {
+        if (dp == layout().rowHeightDp()) return;
+        step(DockEdit.setRowHeight(layouts(), mKind, dp), null);
     }
 
     /** The Grid card's "Row height" stepper. */
