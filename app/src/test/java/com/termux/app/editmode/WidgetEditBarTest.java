@@ -82,4 +82,22 @@ public class WidgetEditBarTest {
         assertEquals(bar.undoButton().getTop(), done.getTop());
         assertEquals(bar.revertButton().getTop(), done.getTop());
     }
+
+    @Test public void pathNamesTakeTheAccentPillsOnColour() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        int onPrimary = com.google.android.material.color.MaterialColors.getColor(activity,
+            com.google.android.material.R.attr.colorOnPrimary, 0);
+        WidgetEditBar bar = bar(activity);
+        bar.setPath(path("Home", "Dock", "Row 3"));
+        ViewGroup row = bar.pathView();
+        TextView parent = (TextView) row.getChildAt(0);
+        TextView last = (TextView) row.getChildAt(row.getChildCount() - 1);
+        assertEquals("the current name is the on-colour in full", onPrimary, last.getCurrentTextColor());
+        assertEquals("a parent is the same on-colour, quieter", WidgetEditBar.parentInk(onPrimary),
+            parent.getCurrentTextColor());
+        assertEquals(onPrimary & 0x00FFFFFF, parent.getCurrentTextColor() & 0x00FFFFFF);
+        assertTrue(android.graphics.Color.alpha(parent.getCurrentTextColor())
+            < android.graphics.Color.alpha(last.getCurrentTextColor()));
+    }
 }

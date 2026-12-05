@@ -104,8 +104,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         if (key.equals(mPathShown) && path.getChildCount() > 0) return;
         mPathShown = key;
         path.removeAllViews();
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int faint = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, ink);
+        // The path sits on the lit (accent) pill: names take its on-colour, parents at a lower emphasis.
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        int faint = parentInk(ink);
         for (int i = 0; i < segments.size(); i++) {
             com.termux.app.things.BarPath.Segment segment = segments.get(i);
             if (i > 0) {
@@ -134,6 +135,16 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             name.setOnClickListener(view -> actions.onPathSegment(segment));
             path.addView(name);
         }
+    }
+
+    /** Parents' emphasis on the pill, of the on-colour's own alpha. */
+    static final float PARENT_ALPHA = 0.7f;
+
+    /** {@code ink} at the parents' lower emphasis (its alpha scaled, the hue kept). */
+    @androidx.annotation.ColorInt
+    static int parentInk(@androidx.annotation.ColorInt int ink) {
+        int alpha = Math.round(android.graphics.Color.alpha(ink) * PARENT_ALPHA);
+        return (ink & 0x00FFFFFF) | (alpha << 24);
     }
 
     /**
