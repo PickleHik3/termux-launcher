@@ -40,6 +40,7 @@ import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -134,6 +135,52 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         @Nullable @WorkerThread LayeredPhotoActivity.Gray depth(@NonNull File dir);
     }
 
+    /** Done's writes to a made Layered photo and the wallpaper; the real ones in the app, fakes in tests. Worker thread. */
+    interface Writes {
+        /** {@link LayeredRecut#commit}: the front cut again at {@code level}, the background filled behind it. */
+        @WorkerThread boolean recut(@NonNull Context app, @NonNull String id, float level);
+
+        /** {@link LayeredTapping#commit}: the taps' front and its background. */
+        @WorkerThread boolean taps(@NonNull Context app, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps);
+
+        /** {@link LayeredPhotoWallpaper#applyNow}: null when it is the wallpaper now, else why not. */
+        @WorkerThread @Nullable String apply(@NonNull Context app, @NonNull String id);
+
+        /** {@link LayeredPhotoWallpaper#clearNow}. */
+        @WorkerThread void clear(@NonNull Context app);
+    }
+
+    /**
+     * Which photo a make was made from: the tried copy, or (null) the committed picture as its
+     * kept original was then ({@link #identity}). A make is taken only for the photo it was made
+     * from.
+     */
+    static final class Source {
+        @Nullable final File tried;
+        @NonNull final String identity;
+
+        Source(@Nullable File tried, @NonNull String identity) {
+            this.tried = tried;
+            this.identity = identity;
+        }
+    }
+
+    /** A file's identity for a make's source: its path, length and time; empty for none. */
+    @WorkerThread
+    @NonNull
+    static String identity(@Nullable File file) {
+        if (file == null || !file.isFile()) return "";
+        return file.getAbsolutePath() + ':' + file.length() + ':' + file.lastModified();
+    }
+
+    /** The makes' sources, by id, for the notice's way back; the newest few. */
+    private static final java.util.Map<String, Source> SOURCES = java.util.Collections.synchronizedMap(
+        new java.util.LinkedHashMap<String, Source>() {
+            @Override protected boolean removeEldestEntry(Map.Entry<String, Source> eldest) {
+                return size() > 4;
+            }
+        });
+
     /** The tap model and the depth cuts run here, one at a time, never on the main thread. */
     private static final ExecutorService TAPS = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "depth-taps");
@@ -176,15 +223,20 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mPhotoSeq;
     /** The Layered photo on the phone when edit mode opened; empty for none. */
     @NonNull private String mActiveId = "";
-    /** Its front is a depth cut (the In front slider) or the subject model's (taps). */
-    private boolean mDepthCut;
-    private boolean mTappable;
+    /**
+     * Each Layered photo of this visit as its folder holds it (its kind of front, its level and
+     * taps): the draft can move between them (a make, its Undo), and each keeps its own.
+     */
+    @NonNull private final java.util.Map<String, LayeredStore.Choices> mFolders = new java.util.HashMap<>();
     /** There is a photo to make Depth effects from. */
     private boolean mHasPhoto;
 
     // The make started in this visit.
     @Nullable private String mMakeId;
+    /** The tried photo the switch asked a make for (null: the committed picture); the make reads this one. */
     @Nullable private File mMakeFor;
+    /** What the running make was made from, as the worker read it when it started. */
+    @Nullable private Source mMakeSource;
     @Nullable private LayeredMaking.Make mMake;
     @Nullable private String mStartFailure;
     /** Bytes the first download fetches; negative while not known. */
@@ -211,7 +263,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** The id {@link LayeredPhotoWallpaper#setPreview} holds for this visit; null while not previewing. */
     @Nullable private String mPreviewId;
 
-    // The front: the tap tool's state, or the depth map to cut.
+    // The front: the tap tool's state, or the depth map to cut, for one Layered photo.
+    /** The Layered photo the front below was loaded for; empty while none. */
+    @NonNull private String mFrontId = "";
+    /** Bumped whenever the front is let go: a load or cut asked for before is dropped. */
+    private int mFrontGen;
     @Nullable private LayeredTapSession mTapSession;
     private boolean mTapsLoading;
     /** A plain reason for the last tap that found nothing, or 0. */
@@ -229,7 +285,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private boolean mOutlineFailed;
 
     /** The edge of a front (255 on the line) at the front's own resolution. */
-    private static final class Edge {
+    static final class Edge {
         @NonNull final byte[] pixels;
         final int width;
         final int height;
@@ -241,18 +297,55 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
     }
 
-    /** What Done writes once the wallpaper has set its photo (when the draft is for a tried one). */
+    /**
+     * The most pixels the outline keeps (its edge, and the same again as its picture): a front
+     * larger than this is outlined at a smaller size, which the view scales up.
+     */
+    @VisibleForTesting
+    static final int OUTLINE_PIXEL_BUDGET = 1024 * 1024;
+
+    /** What Done writes once the wallpaper has said which photo it set. */
     @Nullable private Runnable mPendingWrite;
+    /** The photo {@link #mPendingWrite} is for: the tried copy, or null for the committed picture. */
+    @Nullable private File mPendingFor;
     /** Writes queued or waiting: the preview stays until they have landed. */
-    private int mWrites;
+    private int mWaiting;
+    @NonNull private final Writes mWrites;
+
+    private static final Writes REAL_WRITES = new Writes() {
+        @Override public boolean recut(@NonNull Context app, @NonNull String id, float level) {
+            return LayeredRecut.commit(app, id, level);
+        }
+
+        @Override public boolean taps(@NonNull Context app, @NonNull String id,
+                                      @NonNull List<LayeredTaps.Tap> taps) {
+            return LayeredTapping.commit(app, id, taps);
+        }
+
+        @Nullable @Override public String apply(@NonNull Context app, @NonNull String id) {
+            return LayeredPhotoWallpaper.applyNow(app, id);
+        }
+
+        @Override public void clear(@NonNull Context app) {
+            LayeredPhotoWallpaper.clearNow(app);
+        }
+    };
 
     public DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper) {
-        this(context, host, wallpaper, realMaker(context.getApplicationContext()), realPlanes(), TAPS);
+        this(context, host, wallpaper, realMaker(context.getApplicationContext()), realPlanes(), TAPS, REAL_WRITES);
     }
 
     @VisibleForTesting
     DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
                  @NonNull Maker maker, @NonNull Planes planes, @NonNull Executor taps) {
+        this(context, host, wallpaper, maker, planes, taps, REAL_WRITES);
+    }
+
+    @VisibleForTesting
+    DepthEffects(@NonNull Context context, @NonNull Host host, @NonNull EditWallpaper wallpaper,
+                 @NonNull Maker maker, @NonNull Planes planes, @NonNull Executor taps,
+                 @NonNull Writes writes) {
+        mWrites = writes;
         mApp = context.getApplicationContext();
         mHost = host;
         mWallpaper = wallpaper;
@@ -292,7 +385,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     boolean depthCut() {
-        return mDepthCut;
+        return frontIs(LayeredStore.Front.DEPTH);
+    }
+
+    /** The draft's Layered photo's front is of {@code kind} (a depth cut, or the subject model's taps). */
+    private boolean frontIs(@NonNull LayeredStore.Front kind) {
+        DepthDraft.Values now = mDraft.now();
+        LayeredStore.Choices folder = now == null ? null : mFolders.get(now.id);
+        return folder != null && folder.front == kind;
     }
 
     /** The level the slider shows: the draft's, or what the depth map gives when it has none; NaN until known. */
@@ -303,7 +403,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     boolean tappable() {
-        return mTappable && mTapSession != null;
+        return frontIs(LayeredStore.Front.SUBJECT) && mTapSession != null;
     }
 
     int tapFailure() {
@@ -337,7 +437,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         DepthDraft.Values now = mDraft.now();
         if (now == null) return;
         change(now.withTaps(Collections.<LayeredTaps.Tap>emptyList())
-            .withLevel(mDepthCut ? DepthDraft.Values.DEFAULT_LEVEL : now.level));
+            .withLevel(depthCut() ? DepthDraft.Values.DEFAULT_LEVEL : now.level));
     }
 
     // ---- Which photo ---------------------------------------------------------------------------
@@ -382,11 +482,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Override
     public void committed(@Nullable File photo) {
         Runnable write = mPendingWrite;
+        File wanted = mPendingFor;
         mPendingWrite = null;
+        mPendingFor = null;
         if (write == null) return;
-        if (photo == null) {
-            // Done set no photo: the draft was for the one that was tried, which did not land.
-            mWrites--;
+        if (!sameFile(photo, wanted)) {
+            // Done set another photo than the draft's (a pick that landed late, none at all, or
+            // one over the committed picture): its layers are not put on it.
+            mWaiting--;
             endPreview(true);
             return;
         }
@@ -452,9 +555,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
+            // Deselected: the outline's pixels go; selected again: it is drawn again.
             applyOutline();
+            if (depth) loadFront();
+        } else if (depth && mOutline == null) {
+            loadFront();
         }
-        if (mDepthSelected) loadFront();
     }
 
     @Override
@@ -534,22 +640,28 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final String active = mActiveId;
         final String resume = sResume;
         sResume = null;
+        final Source resumeSource = resume == null ? null : SOURCES.get(resume);
         mWallpaper.queue(() -> {
             boolean hasPhoto = mWallpaper.depthPhoto() != null;
             LayeredStore.Choices choices = active.isEmpty() ? null : choicesOf(active);
-            LayeredStore.Choices resumed = resume == null ? null : choicesOf(resume);
+            // Only a make of the committed picture as it is now comes back: one of a photo that
+            // was tried and let go, or of a picture Home has since replaced, is not this photo's.
+            boolean ours = resumeSource != null && resumeSource.tried == null
+                && !resumeSource.identity.isEmpty()
+                && resumeSource.identity.equals(identity(mWallpaper.keptOriginal()));
+            LayeredStore.Choices resumed = resume == null || !ours ? null : choicesOf(resume);
             mMain.post(() -> {
                 if (visit != mVisit) return;
                 mHasPhoto = hasPhoto;
                 if (choices != null && choices.made) {
-                    readKind(choices);
+                    mFolders.put(active, choices);
                     mDraft.open(DepthDraft.Values.of(true, active, null, choices));
                 } else {
                     mActiveId = "";
                 }
                 if (resumed != null && resumed.made) {
                     // A make the user left finished: its Depth card, set on Done, nothing made again.
-                    readKind(resumed);
+                    mFolders.put(resume, resumed);
                     mHasPhoto = true;
                     mMadeId = resume;
                     DepthDraft.Values now = mDraft.now();
@@ -582,39 +694,39 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         final String id = now.on ? now.id : "";
         final boolean wasOn = saved.on;
-        final boolean depthCut = mDepthCut;
-        final List<LayeredTaps.Tap> folderTaps = saved.on && !saved.id.isEmpty() && saved.id.equals(now.id)
-            ? saved.taps : Collections.<LayeredTaps.Tap>emptyList();
+        final boolean depthCut = depthCut();
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        final List<LayeredTaps.Tap> folderTaps = folder != null
+            ? folder.taps : Collections.<LayeredTaps.Tap>emptyList();
         final Context app = mApp;
+        final Writes writes = mWrites;
         Runnable job = () -> {
             boolean ok = true;
             if (!id.isEmpty()) {
-                ok = writeChoices(app, id, now, folderTaps, depthCut);
-                String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "write_failed";
+                ok = writeChoices(app, writes, id, now, folderTaps, depthCut);
+                String error = ok ? writes.apply(app, id) : "write_failed";
                 if (error != null) Logger.logError(LOG_TAG, "Setting Depth effects failed: " + error);
                 ok = error == null;
             } else if (wasOn) {
-                LayeredPhotoWallpaper.clearNow(app);
+                writes.clear(app);
             }
             final boolean landed = ok || wasOn;
             mMain.post(() -> {
-                mWrites--;
+                mWaiting--;
                 endPreview(!landed);
                 if (landed) mHost.landed();
             });
         };
-        mWrites++;
-        if (mShown == null) {
-            // No photo of the wallpaper's own to wait for: after its commit on the same worker.
-            mWallpaper.queue(job);
-        } else {
-            // The tried photo this draft is for is set first; committed() says whether it was.
-            mPendingWrite = job;
-        }
+        mWaiting++;
+        // The wallpaper's commit runs first; committed() says which photo it set (none: the
+        // committed picture stays), and only the draft's own photo gets its layers.
+        mPendingWrite = job;
+        mPendingFor = now.photo;
     }
 
     @WorkerThread
-    private boolean writeChoices(@NonNull Context app, @NonNull String id, @NonNull DepthDraft.Values now,
+    private boolean writeChoices(@NonNull Context app, @NonNull Writes writes, @NonNull String id,
+                                 @NonNull DepthDraft.Values now,
                                  @NonNull List<LayeredTaps.Tap> folderTaps, boolean depthCut) {
         File dir;
         try {
@@ -625,9 +737,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         boolean ok = true;
         if (depthCut && !Float.isNaN(now.level)) {
             float level = levelToWrite(now, now.defaultLevel() ? mPlanes.depth(dir) : null);
-            if (!Float.isNaN(level)) ok = LayeredRecut.commit(app, id, level);
+            if (!Float.isNaN(level)) ok = writes.recut(app, id, level);
         }
-        if (ok && !now.taps.equals(folderTaps)) ok = LayeredTapping.commit(app, id, now.taps);
+        if (ok && !now.taps.equals(folderTaps)) ok = writes.taps(app, id, now.taps);
         if (ok) ok = LayeredStore.writeClock(dir, now.clock);
         if (ok) ok = LayeredStore.writeTilt(dir, now.tilt);
         if (ok) ok = LayeredStore.writeLock(dir, now.lock);
@@ -646,21 +758,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     private void endVisit() {
         mDraft.close();
-        mTapSession = null;
-        mTapsLoading = false;
-        mTapFailure = 0;
-        mTapRunning = false;
-        mDepthMap = null;
-        mDepthLoading = false;
-        mDefaultLevel = Float.NaN;
-        mFrontSeq++;
-        mOutline = null;
-        mOutlineBitmap = null;
+        dropFront();
+        mFolders.clear();
         mMaking = false;
         mRequest++;
         mMake = null;
         mMakeId = null;
         mMakeFor = null;
+        mMakeSource = null;
         mMadeId = null;
         mStartFailure = null;
         mAgreed = false;
@@ -668,7 +773,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDepthSelected = false;
         mShown = null;
         mMoving = null;
-        if (mPendingWrite == null && mWrites <= 0) endPreview(true);
+        if (mPendingWrite == null && mWaiting <= 0) endPreview(true);
         applyOutline();
         if (mClockSelected) {
             mClockSelected = false;
@@ -731,16 +836,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (!mMaking) return;
         final int visit = mVisit;
         final int request = mRequest;
+        // The photo the switch was turned on for, whatever shows by the time the worker runs.
+        final File tried = mMakeFor;
         mWallpaper.queue(() -> {
+            File photo = tried != null ? tried : mWallpaper.keptOriginal();
+            Source source = new Source(tried, identity(photo));
             // The tried copy can go when its step is dropped: the make reads its own copy of it.
-            File own = copyForMake(mWallpaper.depthPhoto());
+            File own = copyForMake(photo);
             Started started = own == null ? new Started(false, "", "not_found") : mMaker.start(own, null);
-            mMain.post(() -> madeStarted(visit, request, own, started));
+            if (started.accepted) SOURCES.put(started.id, source);
+            mMain.post(() -> madeStarted(visit, request, own, started, source));
         });
     }
 
     @MainThread
-    private void madeStarted(int visit, int request, @Nullable File own, @NonNull Started started) {
+    private void madeStarted(int visit, int request, @Nullable File own, @NonNull Started started,
+                             @NonNull Source source) {
         if (started.accepted) {
             mSourceCopy = own;
             LayeredPhotoNotice.watch(mApp);
@@ -758,6 +869,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             mStartFailure = started.code;
         } else {
             mMakeId = started.id;
+            mMakeSource = source;
             mStartFailure = null;
             // The notice stays quiet while this screen shows the make.
             LayeredPhotoNotice.showing(mApp, started.id);
@@ -837,9 +949,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             && (before == null || before.phase != LayeredMaker.Phase.DONE)) {
             final int visit = mVisit;
             final int request = mRequest;
+            final Source source = mMakeSource;
             mWallpaper.queue(() -> {
+                // A make of the committed picture is its only while Home still holds that picture.
+                boolean same = source != null && (source.tried != null
+                    || source.identity.equals(identity(mWallpaper.keptOriginal())));
                 LayeredStore.Choices choices = choicesOf(id);
-                mMain.post(() -> adopt(visit, request, id, choices));
+                mMain.post(() -> adopt(visit, request, id, same ? choices : null, same));
             });
         }
         if (make.phase != LayeredMaker.Phase.RUNNING && make.phase != LayeredMaker.Phase.DONE) dropSourceCopy();
@@ -848,14 +964,20 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     /** The make finished and its choices are read: they become the draft, shown on the live screen. */
     @MainThread
-    private void adopt(int visit, int request, @NonNull String id, @Nullable LayeredStore.Choices choices) {
+    private void adopt(int visit, int request, @NonNull String id, @Nullable LayeredStore.Choices choices,
+                       boolean sameSource) {
         // A switch that went off since, or another visit, answers nothing.
         if (visit != mVisit || request != mRequest || !mMaking || !id.equals(mMakeId)) return;
         mMaking = false;
         mMake = null;
-        mMadeId = id;
         dropSourceCopy();
-        if (choices != null) readKind(choices);
+        if (!sameSource) {
+            // Home changed while it was made: it is not this photo's.
+            renderRow();
+            return;
+        }
+        mMadeId = id;
+        if (choices != null) mFolders.put(id, choices);
         if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices));
         renderRow();
         notifyChanged();
@@ -869,11 +991,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             //noinspection ResultOfMethodCallIgnored
             copy.delete();
         }
-    }
-
-    private void readKind(@NonNull LayeredStore.Choices choices) {
-        mDepthCut = choices.front == LayeredStore.Front.DEPTH;
-        mTappable = choices.front == LayeredStore.Front.SUBJECT;
     }
 
     @Nullable
@@ -907,13 +1024,20 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** A change or its undo: the live screen shows it, and the cards follow. */
     @MainThread
     private void onDraftChanged(@NonNull DepthDraft.Values now, @NonNull DepthDraft.Values was) {
+        // Another Layered photo (a make, its Undo): the front loaded for the last one is not its.
+        boolean other = !now.id.equals(was.id);
+        if (other) dropFront();
         updateScreen();
-        if (!now.taps.equals(was.taps)) {
-            LayeredTapSession session = mTapSession;
-            if (session != null && !session.draft().taps().equals(now.taps)) session.draft().restore(now.taps);
-            combine();
+        if (other) {
+            if (mDepthSelected) loadFront();
+        } else {
+            if (!now.taps.equals(was.taps)) {
+                LayeredTapSession session = mTapSession;
+                if (session != null && !session.draft().taps().equals(now.taps)) session.draft().restore(now.taps);
+                combine();
+            }
+            if (Float.compare(now.level, was.level) != 0) cutFront();
         }
-        if (Float.compare(now.level, was.level) != 0 || !now.id.equals(was.id)) cutFront();
         renderRow();
         mDepthCard.refresh();
         mClockCard.refresh();
@@ -986,20 +1110,50 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     // ---- The front and its outline -------------------------------------------------------------
 
-    /** Loads what the front is drawn from, once per visit, off the main thread. */
+    /**
+     * Loads what the draft's Layered photo's front is drawn from, once per photo, off the main
+     * thread; when it is loaded already, its outline is drawn again.
+     */
     @MainThread
     private void loadFront() {
-        if (mDepthCut) loadDepth();
-        else loadTaps();
+        DepthDraft.Values now = mDraft.now();
+        String id = now == null ? "" : now.id;
+        if (!id.equals(mFrontId)) dropFront();
+        if (depthCut()) {
+            if (mDepthMap != null) cutFront();
+            else loadDepth();
+        } else if (frontIs(LayeredStore.Front.SUBJECT)) {
+            if (mTapSession != null) combine();
+            else loadTaps();
+        }
+    }
+
+    /** Lets go of the front, its outline and anything asked for it: another photo, or the visit ends. */
+    @MainThread
+    private void dropFront() {
+        mFrontId = "";
+        mFrontGen++;
+        mFrontSeq++;
+        mTapSession = null;
+        mTapsLoading = false;
+        mTapFailure = 0;
+        mTapRunning = false;
+        mDepthMap = null;
+        mDepthLoading = false;
+        mDefaultLevel = Float.NaN;
+        dropOutline();
+        applyOutline();
     }
 
     @MainThread
     private void loadTaps() {
         DepthDraft.Values now = mDraft.now();
         String id = now == null ? "" : now.id;
-        if (mTapSession != null || mTapsLoading || id.isEmpty() || !mTappable) return;
+        if (mTapSession != null || mTapsLoading || id.isEmpty()) return;
         mTapsLoading = true;
+        mFrontId = id;
         final int visit = mVisit;
+        final int gen = mFrontGen;
         mTaps.execute(() -> {
             LayeredPhotoActivity.Loaded loaded = null;
             LayeredStore.Choices choices = choicesOf(id);
@@ -1010,7 +1164,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             }
             final LayeredPhotoActivity.Loaded read = loaded;
             mMain.post(() -> {
-                if (visit != mVisit) return;
+                // Read for another visit or another photo: not this front's.
+                if (visit != mVisit || gen != mFrontGen) return;
                 mTapsLoading = false;
                 if (read == null || read.autoPlane == null || read.objects == null) return;
                 DepthDraft.Values current = mDraft.now();
@@ -1031,7 +1186,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         String id = now == null ? "" : now.id;
         if (mDepthMap != null || mDepthLoading || id.isEmpty()) return;
         mDepthLoading = true;
+        mFrontId = id;
         final int visit = mVisit;
+        final int gen = mFrontGen;
         mTaps.execute(() -> {
             LayeredPhotoActivity.Gray depth = null;
             try {
@@ -1042,7 +1199,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             final LayeredPhotoActivity.Gray read = depth;
             final float level = read == null ? Float.NaN : LayeredRecut.defaultLevel(read.pixels);
             mMain.post(() -> {
-                if (visit != mVisit) return;
+                if (visit != mVisit || gen != mFrontGen) return;
                 mDepthLoading = false;
                 if (read == null) return;
                 mDepthMap = read;
@@ -1053,24 +1210,31 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         });
     }
 
-    /** The front of a depth cut at the draft's level, as an outline; the newest ask wins. */
+    /** The front of a depth cut at the draft's level, on the live screen and as an outline; the newest ask wins. */
     @MainThread
     private void cutFront() {
         final LayeredPhotoActivity.Gray depth = mDepthMap;
         DepthDraft.Values now = mDraft.now();
-        if (depth == null || now == null || !mDepthCut) return;
+        if (depth == null || now == null || !depthCut() || !now.id.equals(mFrontId)) return;
         float wanted = now.level;
         final float level = Float.isNaN(wanted) || now.defaultLevel() ? mDefaultLevel : wanted;
         if (Float.isNaN(level)) return;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        // The folder's own front is what the screen draws already.
+        final boolean own = folder != null && !Float.isNaN(folder.level)
+            && Math.abs(folder.level - level) < 1e-4f;
         final int seq = ++mFrontSeq;
         final int visit = mVisit;
+        final int gen = mFrontGen;
         mTaps.execute(() -> {
             if (seq != mFrontSeq) return;
             byte[] front = LayeredRecut.cut(depth.pixels, depth.width, depth.height, level);
             Edge outline = outlineOf(front, depth.width, depth.height);
+            LayeredPhotoPictures.Front drawn = own ? null
+                : new LayeredPhotoPictures.Front(front, depth.width, depth.height);
             mMain.post(() -> {
-                if (visit != mVisit || seq != mFrontSeq) return;
-                showOutline(outline);
+                if (visit != mVisit || gen != mFrontGen || seq != mFrontSeq) return;
+                showFront(drawn, outline);
             });
         });
     }
@@ -1079,32 +1243,61 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     private void combine() {
         LayeredTapSession session = mTapSession;
-        if (session == null) return;
+        DepthDraft.Values now = mDraft.now();
+        if (session == null || now == null) return;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        final boolean own = folder != null && folder.taps.equals(now.taps);
         LayeredTapSession.Plan plan = session.plan();
         final int seq = ++mFrontSeq;
         final int visit = mVisit;
+        final int gen = mFrontGen;
         final int w = session.width();
         final int h = session.height();
         mTaps.execute(() -> {
             byte[] plane = plan.make();
             Edge outline = outlineOf(plane, w, h);
+            LayeredPhotoPictures.Front drawn = own ? null : new LayeredPhotoPictures.Front(plane, w, h);
             mMain.post(() -> {
-                if (visit != mVisit || session != mTapSession) return;
+                if (visit != mVisit || gen != mFrontGen || session != mTapSession) return;
                 session.shown(plane);
-                if (seq == mFrontSeq) showOutline(outline);
+                if (seq == mFrontSeq) showFront(drawn, outline);
             });
         });
     }
 
-    /** The line round {@code front}; null when nothing is in front. */
+    /**
+     * The line round {@code front}, at most {@link #OUTLINE_PIXEL_BUDGET} pixels (a larger front
+     * is outlined at a smaller size); null when nothing is in front.
+     */
+    @VisibleForTesting
     @Nullable
-    private static Edge outlineOf(@NonNull byte[] front, int width, int height) {
-        byte[] edge = SubjectOutline.edgeOf(front, width, height);
-        return SubjectOutline.any(edge) ? new Edge(edge, width, height) : null;
+    static Edge outlineOf(@NonNull byte[] front, int width, int height) {
+        int step = 1;
+        while ((long) ceilDiv(width, step) * ceilDiv(height, step) > OUTLINE_PIXEL_BUDGET) step++;
+        byte[] plane = front;
+        int w = width;
+        int h = height;
+        if (step > 1) {
+            w = ceilDiv(width, step);
+            h = ceilDiv(height, step);
+            plane = SubjectOutline.shrink(front, width, height, step);
+        }
+        byte[] edge = SubjectOutline.edgeOf(plane, w, h);
+        return SubjectOutline.any(edge) ? new Edge(edge, w, h) : null;
     }
 
+    private static int ceilDiv(int value, int by) {
+        return (value + by - 1) / by;
+    }
+
+    /**
+     * A front was cut or combined: the live screen draws its subject ({@code drawn}; null for the
+     * folder's own), and its outline goes round it.
+     */
     @MainThread
-    private void showOutline(@Nullable Edge outline) {
+    private void showFront(@Nullable LayeredPhotoPictures.Front drawn, @Nullable Edge outline) {
+        LayeredPhotoWallpaper layered = mHost.layered();
+        if (layered != null && layered.previewing() && live(mDraft.now())) layered.setPreviewFront(drawn);
         // The old picture is not recycled: the view may still draw it for a frame.
         mOutline = outline;
         mOutlineBitmap = null;
@@ -1112,7 +1305,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         applyOutline();
     }
 
-    /** The picture of {@link #mOutline}; null when there is none or it could not be made. */
+    /** The outline's pixels go: nothing shows it any more. */
+    private void dropOutline() {
+        mOutline = null;
+        mOutlineBitmap = null;
+        mOutlineFailed = false;
+    }
+
+    /** The picture of {@link #mOutline}, row by row at the picture's own stride; null when there is none or it could not be made. */
     @Nullable
     private Bitmap outlineBitmap() {
         Edge edge = mOutline;
@@ -1120,7 +1320,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (mOutlineBitmap == null) {
             try {
                 Bitmap bitmap = Bitmap.createBitmap(edge.width, edge.height, Bitmap.Config.ALPHA_8);
-                bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(edge.pixels));
+                byte[] rows = SubjectOutline.rows(edge.pixels, edge.width, edge.height, bitmap.getRowBytes());
+                bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rows));
                 mOutlineBitmap = bitmap;
             } catch (RuntimeException | OutOfMemoryError e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Drawing the subject's outline failed", e);
@@ -1130,15 +1331,19 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return mOutlineBitmap;
     }
 
-    /** The subject's outline is on the live screen while Depth effects is selected and its photo shows. */
+    /**
+     * The subject's outline is on the live screen while Depth effects is selected and its photo
+     * shows; while it is not, its picture is let go (the edge stays until the front changes).
+     */
     @MainThread
     private void applyOutline() {
         WallpaperBackdropView backdrop = mHost.backdrop();
-        if (backdrop == null) return;
         LayeredPhotoWallpaper layered = mHost.layered();
         LayeredPhotoPictures.Placement placement = layered == null ? null : layered.placement();
-        if (mOutline == null || !mDepthSelected || !live(mDraft.now()) || placement == null) {
-            backdrop.setSubjectOutline(null, null, 0);
+        if (backdrop == null || mOutline == null || !mDepthSelected || !live(mDraft.now()) || placement == null) {
+            if (backdrop != null) backdrop.setSubjectOutline(null, null, 0);
+            mOutlineBitmap = null;
+            if (!mDepthSelected) mOutline = null;
             return;
         }
         Bitmap outline = outlineBitmap();
@@ -1152,6 +1357,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     byte[] outlineForTest() {
         Edge edge = mOutline;
         return edge == null ? null : edge.pixels;
+    }
+
+    /** The bytes the outline holds now: its edge and its picture. For tests. */
+    @VisibleForTesting
+    long outlineBytesForTest() {
+        Edge edge = mOutline;
+        Bitmap bitmap = mOutlineBitmap;
+        return (edge == null ? 0L : edge.pixels.length)
+            + (bitmap == null || bitmap.isRecycled() ? 0L : bitmap.getAllocationByteCount());
     }
 
     // ---- Taps on the picture ------------------------------------------------------------------

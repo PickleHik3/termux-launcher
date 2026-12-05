@@ -10,6 +10,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.os.Looper;
@@ -141,6 +142,8 @@ public class DepthEffectsTest {
     private final class FakePlanes implements DepthEffects.Planes {
         @Nullable LayeredPhotoActivity.Gray depth;
         @Nullable LayeredPhotoActivity.Loaded taps;
+        /** A depth map of its own for a Layered photo, by id; else {@link #depth}. */
+        final java.util.Map<String, LayeredPhotoActivity.Gray> depths = new java.util.HashMap<>();
 
         @Nullable @Override public LayeredPhotoActivity.Loaded taps(@NonNull File dir,
                                                                    @NonNull LayeredStore.Choices choices) {
@@ -148,7 +151,32 @@ public class DepthEffectsTest {
         }
 
         @Nullable @Override public LayeredPhotoActivity.Gray depth(@NonNull File dir) {
-            return depth;
+            LayeredPhotoActivity.Gray own = depths.get(dir.getName());
+            return own != null ? own : depth;
+        }
+    }
+
+    /** Done's writes as calls, each with how many photos the phone had been set to by then. */
+    private final class FakeWrites implements DepthEffects.Writes {
+        final List<String> calls = new ArrayList<>();
+
+        @Override public boolean recut(@NonNull Context c, @NonNull String id, float level) {
+            calls.add("recut " + id + " " + level);
+            return true;
+        }
+
+        @Override public boolean taps(@NonNull Context c, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps) {
+            calls.add("taps " + id + " " + taps.size());
+            return true;
+        }
+
+        @Nullable @Override public String apply(@NonNull Context c, @NonNull String id) {
+            calls.add("apply " + id + " after " + port.phoneSets + " set");
+            return null;
+        }
+
+        @Override public void clear(@NonNull Context c) {
+            calls.add("clear");
         }
     }
 
@@ -202,6 +230,8 @@ public class DepthEffectsTest {
     private EditWallpaper wallpaper;
     private DepthEffects depth;
     private EditJournal journal;
+    private FakeWallpaperPort port;
+    private FakeWrites writes;
 
     @Before public void setUp() {
         app = ApplicationProvider.getApplicationContext();
@@ -211,11 +241,21 @@ public class DepthEffectsTest {
         maker = new FakeMaker();
         planes = new FakePlanes();
         host = new FakeHost();
-        FakeWallpaperPort port = new FakeWallpaperPort();
+        port = new FakeWallpaperPort();
+        writes = new FakeWrites();
         wallpaper = new EditWallpaper(new PendingWallpaper(port), env, () -> { });
         journal = new EditJournal();
         wallpaper.attach(journal);
-        depth = new DepthEffects(app, host, wallpaper, maker, planes, Runnable::run);
+        depth = new DepthEffects(app, host, wallpaper, maker, planes, Runnable::run, writes);
+    }
+
+    /** Edit mode closes as its controller closes it: each provider leaves, then lets go, the wallpaper first. */
+    private void close(boolean done) {
+        wallpaper.leaving(done);
+        wallpaper.attach(null);
+        depth.leaving(done);
+        depth.attach(null);
+        journal.clear();
     }
 
     // ---- Fixtures ----
@@ -242,9 +282,28 @@ public class DepthEffectsTest {
     }
 
     private File photo(String name) throws IOException {
+        return photo(name, (byte) 1);
+    }
+
+    /** A photo whose bytes say which one it is. */
+    private File photo(String name, byte mark) throws IOException {
         File file = tmp.newFile(name);
-        Files.write(file.toPath(), new byte[] {1, 2, 3});
+        Files.write(file.toPath(), new byte[] {mark, 2, 3});
         return file;
+    }
+
+    private static byte markOf(@Nullable File file) throws IOException {
+        assertNotNull(file);
+        return Files.readAllBytes(file.toPath())[0];
+    }
+
+    /** Asks for a make with the switch, agrees to the download; the maker has started {@code id}. */
+    private void startMake(String id) {
+        rowSwitch().setChecked(true);
+        drain();
+        maker.nextId = id;
+        agreeDownload();
+        drain();
     }
 
     /** Runs the worker and main queues and the main looper until nothing is left. */
@@ -259,6 +318,7 @@ public class DepthEffectsTest {
     }
 
     private void open() {
+        wallpaper.attach(journal);
         depth.attach(journal);
         drain();
     }
@@ -436,7 +496,16 @@ public class DepthEffectsTest {
         byte[] ramp = new byte[16 * 16];
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) ramp[y * 16 + x] = (byte) (x * 16);
         planes.depth = new LayeredPhotoActivity.Gray(ramp, 16, 16);
+        // The pictures a front makes are told apart by their bounds: the front's own.
+        List<LayeredPhotoPictures.Front> fronts = new ArrayList<>();
+        host.layered.setFrontLoader((id, dir, placement, budget, front) -> {
+            fronts.add(front);
+            return new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.MADE,
+                frontPictures(id, front, placement.frameWidth, placement.frameHeight));
+        });
         open();
+        host.syncLayered();
+        Rect stored = new Rect(host.layered.pictures().subjectBounds);
         select(ThingIds.DEPTH);
         drain();
         byte[] was = depth.outlineForTest();
@@ -447,13 +516,40 @@ public class DepthEffectsTest {
         byte[] cut = depth.outlineForTest();
         assertNotNull(cut);
         assertFalse("a depth cut moves the displayed foreground", java.util.Arrays.equals(was, cut));
+        assertEquals("the cut-out subject is made again from the new front", 1, fronts.size());
+        assertTrue(java.util.Arrays.equals(com.termux.ai.LayeredRecut.cut(ramp, 16, 16, 0.3f), fronts.get(0).plane));
+        assertEquals("the live screen draws it in front of the clock", boundsOf(fronts.get(0)),
+            host.layered.pictures().subjectBounds);
+        assertTrue(host.backdrop.layeredPictures() == host.layered.pictures());
         assertEquals("not committed", 0.7f, LayeredStore.readChoices(
             LayeredStore.dirIn(LayeredStore.rootIn(app.getFilesDir()), "act")).level, 0f);
 
         assertTrue(journal.undo());
         drain();
         assertTrue("Undo restores the prior foreground", java.util.Arrays.equals(was, depth.outlineForTest()));
+        assertNull(host.layered.previewFront());
+        assertEquals("the stored subject is drawn again", stored, host.layered.pictures().subjectBounds);
         assertEquals("act", LayeredPhotoWallpaper.activeId(prefs));
+    }
+
+    /** Where {@code front} is not zero, as frame pixels (the test's frame is the photo's size). */
+    private static Rect boundsOf(LayeredPhotoPictures.Front front) {
+        Rect out = new Rect();
+        for (int y = 0; y < front.height; y++) {
+            for (int x = 0; x < front.width; x++) {
+                if (front.plane[y * front.width + x] == 0) continue;
+                if (out.isEmpty()) out.set(x, y, x + 1, y + 1);
+                else out.union(x, y, x + 1, y + 1);
+            }
+        }
+        return out;
+    }
+
+    private static LayeredPhotoPictures frontPictures(String id, LayeredPhotoPictures.Front front, int frameW,
+                                                      int frameH) {
+        Bitmap patch = Bitmap.createBitmap(30, 50, Bitmap.Config.ARGB_8888);
+        Bitmap mask = Bitmap.createBitmap(15, 25, Bitmap.Config.ALPHA_8);
+        return new LayeredPhotoPictures(id, patch, mask, new Matrix(), boundsOf(front), frameW, frameH);
     }
 
     @Test public void subjectTapsUpdateTheDisplayedForegroundAndUndo() throws IOException {
@@ -583,20 +679,285 @@ public class DepthEffectsTest {
     }
 
     @Test public void aMakeTheUserLeftComesBackFinishedOnItsDepthCard() throws IOException {
+        env.kept = photo("kept.jpg");
+        open();
+        startMake("m9");
+        assertEquals(1, maker.starts);
+        // Back while it makes; it finishes, and its notice brings edit mode back.
+        close(false);
+        drain();
         made("m9", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         DepthEffects.offerResume("m9");
         open();
-        assertEquals("no make runs again", 0, maker.starts);
+        assertEquals("no make runs again", 1, maker.starts);
         assertTrue(host.selected.contains(ThingIds.DEPTH));
         assertTrue(depth.values().on);
         assertEquals("m9", depth.values().id);
         assertEquals("set on Done, not before", "", LayeredPhotoWallpaper.activeId(prefs));
     }
 
+    @Test public void noticeDoesNotAdoptMakeForDifferentPhoto() throws IOException {
+        // A make of a tried photo, left with Back: the photo went with the visit.
+        open();
+        File tried = photo("tried.jpg");
+        depth.shown(tried);
+        drain();
+        startMake("m5");
+        close(false);
+        drain();
+        made("m5", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        DepthEffects.offerResume("m5");
+        open();
+        assertFalse("the tried photo's make is not this photo's", depth.values().on);
+        assertTrue(host.selected.isEmpty());
+        assertFalse("nothing previews", host.layered.previewing());
+        close(true);
+        drain();
+        assertTrue("Done sets nothing over Home", writes.calls.isEmpty());
+
+        // A make of Home's picture, and Home changed while it ran.
+        File kept = photo("kept.jpg", (byte) 7);
+        env.kept = kept;
+        open();
+        startMake("m6");
+        close(false);
+        drain();
+        Files.write(kept.toPath(), new byte[] {9, 9, 9, 9});
+        assertTrue(kept.setLastModified(kept.lastModified() + 5000L));
+        made("m6", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        DepthEffects.offerResume("m6");
+        open();
+        assertFalse("another picture is Home now", depth.values().on);
+        assertFalse(host.layered.previewing());
+        close(true);
+        drain();
+        assertTrue(writes.calls.isEmpty());
+    }
+
+    @Test public void photoChangeDuringMakeGateCannotMislabelSource() throws IOException {
+        File a = photo("a.jpg", (byte) 10);
+        File b = photo("b.jpg", (byte) 20);
+        open();
+        depth.shown(a);
+        drain();
+        rowSwitch().setChecked(true);
+        drain();
+        // The download is agreed for A; before the worker starts the make, B shows.
+        agreeDownload();
+        assertEquals(0, maker.starts);
+        depth.shown(b);
+        drain();
+        assertEquals(1, maker.starts);
+        assertEquals("the make reads A, the photo it was asked for", 10, markOf(maker.lastPhoto));
+
+        // It finishes: its layers are A's, and not drawn over B.
+        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        maker.fire("m1", LayeredMaker.Phase.DONE);
+        drain();
+        assertEquals(a, depth.values().photo);
+        assertEquals("", host.layered.wantedId());
+    }
+
     @Test public void theClockHeightIsAShareOfTheHomeView() {
         WallpaperClockScene scene = new WallpaperClockScene(LayeredStore.Clock.NEW_MAKE, 0xFFFFFFFF,
             new float[] {0f, 100f, 100f, 300f}, 100, 400);
         assertEquals(200f, scene.homeHeight(), 0f);
+    }
+
+    // ---- Round 3: the engine's watcher, which photo landed, the front ----
+
+    @Test public void pickerAndDoneNotifyDepth() throws IOException {
+        open();
+        assertFalse("no photo of ours yet", rowSwitch().isEnabled());
+
+        // A pick through the engine: once it shows, Depth effects can be made from it.
+        File picked = photo("a.jpg");
+        wallpaper.show(picked, false, null);
+        drain();
+        assertTrue("the preview reached Depth effects", rowSwitch().isEnabled());
+
+        // Its Undo through the journal: the committed picture again, which has none.
+        journal.undo();
+        drain();
+        assertFalse("the Undo reached Depth effects", rowSwitch().isEnabled());
+
+        // Picked again and made: the draft is for the copy the engine shows.
+        wallpaper.show(picked, false, null);
+        drain();
+        made("m1", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        startMake("m1");
+        maker.fire("m1", LayeredMaker.Phase.DONE);
+        drain();
+        File shown = depth.values().photo;
+        assertNotNull("made from the tried photo", shown);
+        assertTrue(shown.getName().startsWith("p-"));
+        assertEquals("its layers preview", "m1", host.layered.wantedId());
+        assertEquals(0, port.phoneSets);
+
+        // Done, as edit mode closes: the photo is set first, then its layers.
+        close(true);
+        assertTrue("nothing is written before the photo lands", writes.calls.isEmpty());
+        drain();
+        assertEquals(1, port.phoneSets);
+        assertEquals(Collections.singletonList("apply m1 after 1 set"), writes.calls);
+        assertEquals(1, host.landed);
+    }
+
+    @Test public void doneWithDifferentLandedPhotoSkipsWrite() throws IOException {
+        File a = photo("a.jpg");
+        File b = photo("b.jpg");
+        open();
+        makeFor(a, "m1");
+        assertTrue(host.layered.previewing());
+        env.worker.clear();
+        depth.leaving(true);
+        // B reached the worker before its preview reached the main thread: Done set B.
+        depth.committed(b);
+        drain();
+        assertTrue("A's layers are not put on B", writes.calls.isEmpty());
+        assertFalse("the preview is let go", host.layered.previewing());
+        assertEquals(0, host.landed);
+    }
+
+    @Test public void doneWritesTheCutAndSetsTheLayeredPhoto() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.7f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        depth.change(depth.values().withLevel(0.3f).withTilt(true));
+        drain();
+        close(true);
+        drain();
+        assertEquals(java.util.Arrays.asList("recut act 0.3", "apply act after 0 set"), writes.calls);
+        LayeredStore.Choices written = LayeredStore.readChoices(
+            LayeredStore.dirIn(LayeredStore.rootIn(app.getFilesDir()), "act"));
+        assertTrue("the choices Done owns are written beside the cut", written.tilt);
+        assertEquals(1, host.landed);
+        assertFalse(host.layered.previewing());
+    }
+
+    @Test public void switchingMakeReloadsForeground() throws IOException {
+        ArrayDeque<Runnable> tapsQueue = new ArrayDeque<>();
+        depth = new DepthEffects(app, host, wallpaper, maker, planes, tapsQueue::add, writes);
+        made("act", LayeredStore.Front.DEPTH, 0.5f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        // A's nearness rises left to right, B's top to bottom: their fronts differ.
+        byte[] across = new byte[16 * 16];
+        byte[] down = new byte[16 * 16];
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) {
+                across[y * 16 + x] = (byte) (x * 16);
+                down[y * 16 + x] = (byte) (y * 16);
+            }
+        }
+        planes.depths.put("act", new LayeredPhotoActivity.Gray(across, 16, 16));
+        planes.depths.put("m2", new LayeredPhotoActivity.Gray(down, 16, 16));
+        byte[] edgeA = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(across, 16, 16, 0.5f), 16, 16).pixels;
+        byte[] edgeB = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(down, 16, 16, 0.5f), 16, 16).pixels;
+        open();
+        select(ThingIds.DEPTH);
+        // A's front is being read when B is made and adopted.
+        assertEquals(1, tapsQueue.size());
+        File tried = photo("t.jpg");
+        depth.shown(tried);
+        drain();
+        made("m2", LayeredStore.Front.DEPTH, 0.5f, LayeredStore.Clock.NEW_MAKE);
+        startMake("m2");
+        maker.fire("m2", LayeredMaker.Phase.DONE);
+        drain();
+        assertEquals("m2", depth.values().id);
+        runTaps(tapsQueue);
+        assertTrue("B outlines its own front, not A's late one",
+            java.util.Arrays.equals(edgeB, depth.outlineForTest()));
+
+        // Undo of the make: A again, with A's front.
+        journal.undo();
+        drain();
+        assertEquals("act", depth.values().id);
+        runTaps(tapsQueue);
+        assertTrue(java.util.Arrays.equals(edgeA, depth.outlineForTest()));
+    }
+
+    private void runTaps(ArrayDeque<Runnable> queue) {
+        for (int i = 0; i < 20 && !queue.isEmpty(); i++) {
+            while (!queue.isEmpty()) queue.poll().run();
+            drain();
+        }
+    }
+
+    @Test public void outlineStaysWithinPixelBudget() throws IOException {
+        int w = 1500;
+        int h = 1000;
+        byte[] front = new byte[w * h];
+        for (int y = 200; y < 800; y++) for (int x = 300; x < 1200; x++) front[y * w + x] = (byte) 255;
+        DepthEffects.Edge edge = DepthEffects.outlineOf(front, w, h);
+        assertNotNull(edge);
+        assertTrue(edge.width + "x" + edge.height,
+            (long) edge.width * edge.height <= DepthEffects.OUTLINE_PIXEL_BUDGET);
+        assertTrue("the subject is still outlined", SubjectOutline.any(edge.pixels));
+
+        made("act", LayeredStore.Front.DEPTH, 0.5f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        byte[] ramp = new byte[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) ramp[y * w + x] = (byte) (x * 255 / w);
+        planes.depth = new LayeredPhotoActivity.Gray(ramp, w, h);
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        assertNotNull(depth.outlineForTest());
+        long held = depth.outlineBytesForTest();
+        assertTrue(held + " bytes", held > 0 && held <= 2L * DepthEffects.OUTLINE_PIXEL_BUDGET);
+
+        // Deselected, the outline's pixels go; so they do when edit mode closes.
+        select(ThingIds.WALLPAPER);
+        assertEquals(0L, depth.outlineBytesForTest());
+        assertNull(host.backdrop.subjectOutline());
+        select(ThingIds.DEPTH);
+        drain();
+        assertTrue(depth.outlineBytesForTest() > 0);
+        close(false);
+        drain();
+        assertEquals(0L, depth.outlineBytesForTest());
+    }
+
+    @Test public void outlineRowsFollowThePicturesStride() {
+        byte[] packed = {1, 2, 3, 4, 5, 6};
+        byte[] padded = SubjectOutline.rows(packed, 3, 2, 5);
+        assertTrue(java.util.Arrays.equals(new byte[] {1, 2, 3, 0, 0, 4, 5, 6, 0, 0}, padded));
+        assertTrue("unpadded rows are the same array", SubjectOutline.rows(packed, 3, 2, 3) == packed);
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void outlineRendersWithPaddedRows() throws IOException {
+        // An odd width: each row of the picture is laid out at the bitmap's own stride.
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        int w = 13;
+        int h = 9;
+        byte[] auto = new byte[w * h];
+        for (int y = 2; y < 7; y++) for (int x = 3; x < 10; x++) auto[y * w + x] = (byte) 255;
+        LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+        loaded.autoPlane = auto;
+        loaded.autoWidth = w;
+        loaded.autoHeight = h;
+        loaded.savedTaps = Collections.emptyList();
+        loaded.objects = new java.util.HashMap<>();
+        planes.taps = loaded;
+        open();
+        host.syncLayered();
+        select(ThingIds.DEPTH);
+        drain();
+        Bitmap shown = host.backdrop.subjectOutline();
+        assertNotNull("the backdrop draws the outline", shown);
+        assertEquals(w, shown.getWidth());
+        byte[] edge = SubjectOutline.edgeOf(auto, w, h);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int alpha = Color.alpha(shown.getPixel(x, y));
+                assertEquals(x + "," + y, edge[y * w + x] & 0xFF, alpha);
+            }
+        }
     }
 
     // ---- The cards ----

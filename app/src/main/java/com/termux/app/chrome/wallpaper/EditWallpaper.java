@@ -625,6 +625,13 @@ public final class EditWallpaper implements ThingProvider {
         return tried != null && tried.isFile() ? tried : mEnv.keptOriginal();
     }
 
+    /** The committed picture's kept original (whatever is tried); null when the wallpaper is no photo of ours. Blocking. */
+    @WorkerThread
+    @Nullable
+    public File keptOriginal() {
+        return mEnv.keptOriginal();
+    }
+
     /** Runs {@code work} on the wallpaper's worker, after anything already queued (Done's commit). */
     public void queue(@NonNull Runnable work) {
         mEnv.onWorker(work);
