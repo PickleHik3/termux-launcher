@@ -2027,6 +2027,7 @@ public final class EditModeController {
         row.addView(text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.Switch toggle = new android.widget.Switch(context);
+        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
         toggle.setContentDescription(context.getString(labelRes));
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (!mSettingSwitch) listener.changed(checked);
