@@ -76,12 +76,12 @@ final class PlaceDrawer {
 
     /**
      * The badge's width in a span giving it {@code room}: the label stays only when the whole
-     * label fits, otherwise the badge is its icon alone, never a clipped label, and never narrower
-     * than its icon.
+     * label fits, otherwise the badge is its icon alone, never a clipped label. The badge never
+     * leaves its span: with less room than the icon it is the room.
      */
     float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
         float full = fullWidth(rows);
-        return full <= room ? full : iconOnlyWidth(rows);
+        return full <= room ? full : Math.min(room, iconOnlyWidth(rows));
     }
 
     /**
@@ -91,8 +91,23 @@ final class PlaceDrawer {
      */
     void fitBadge(@NonNull ControlBarRows rows) {
         float room = mBadge.width();
+        if (room <= 0f) {
+            clearBadge();
+            return;
+        }
         mBadge.right = mBadge.left + badgeWidthWithin(rows, room);
         mLabelShown = fullWidth(rows) <= room;
+    }
+
+    /** Empties the badge (nothing drawn, nothing to hit) and forgets the label decision. */
+    void clearBadge() {
+        mBadge.setEmpty();
+        mLabelShown = true;
+    }
+
+    /** A badge set by a layout that does not fit it (a capsule, the rail): its label is as it reads. */
+    void unfitBadge() {
+        mLabelShown = true;
     }
 
     /** Whether the badge draws its label, as {@link #fitBadge} last decided. */

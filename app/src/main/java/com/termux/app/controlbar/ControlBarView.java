@@ -1647,6 +1647,7 @@ public final class ControlBarView extends View {
                     // The Workspaces capsule: as long as it needs, at most its span.
                     float length = placeCapsule(rows, false, centre, tool, from, room);
                     mBadge.set(cell(false, centre, ControlBarRows.Zone.TOOLS, tool, from, from + length));
+                    mPlace.unfitBadge();
                 }
                 break;
             case READINGS: {
@@ -3100,7 +3101,7 @@ public final class ControlBarView extends View {
         mPinnedCells.clear();
         mRunMore.setEmpty();
         mRunPages = 1;
-        mBadge.setEmpty();
+        mPlace.clearBadge();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
@@ -3659,6 +3660,7 @@ public final class ControlBarView extends View {
                 case PLACE:
                     mBadge.set(cells[i]);
                     if (!vertical && rows.home) mPlace.fitBadge(rows);
+                    else mPlace.unfitBadge();
                     break;
                 case READING:
                     mReading.set(cells[i]);

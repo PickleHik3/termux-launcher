@@ -415,7 +415,7 @@ final class TopStatusBarView extends View {
         float pillHeight = PageSegments.heightPx(height, mKit.density);
         float top = PageSegments.top(height / 2f, pillHeight);
         mValuesShown = false;
-        mBadge.setEmpty();
+        mPlace.clearBadge();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
@@ -525,24 +525,29 @@ final class TopStatusBarView extends View {
         return mFit.weather ? mWeatherTextPx : 0f;
     }
 
-    /** The indicators' pill as placed, in the bar's coordinates, for tests. */
+    /** The place badge as placed, for tests. */
     @NonNull
     RectF badgeBounds() {
         return new RectF(mBadge);
     }
 
+    /** Whether the place badge draws its label, for tests. */
     boolean badgeLabelShown() {
         return mPlace.labelShown();
     }
 
+    /** The place badge's width with its label, for tests. */
     float badgeFullWidth(@NonNull ControlBarRows rows) {
         return mPlace.fullWidth(rows);
     }
 
+    /** The place badge's width without its label, for tests. */
     float badgeIconOnlyWidth(@NonNull ControlBarRows rows) {
         return mPlace.iconOnlyWidth(rows);
     }
 
+    /** The indicators' pill as placed, in the bar's coordinates, for tests. */
+    @NonNull
     RectF readingBounds() {
         return new RectF(mReading);
     }

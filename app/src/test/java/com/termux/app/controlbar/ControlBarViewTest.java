@@ -545,7 +545,8 @@ public class ControlBarViewTest {
         float full = view.badgeWidthWithin(home, 10000f);
         assertTrue("Home reads wider than its icon", full > iconOnly);
         assertEquals("room one px short: the icon alone", iconOnly, view.badgeWidthWithin(home, full - 1f), 0.01f);
-        assertEquals("less room than the icon: still the icon's width", iconOnly, view.badgeWidthWithin(home, 5f), 0.01f);
+        assertEquals("less room than the icon: the badge stays within the room", 5f, view.badgeWidthWithin(home, 5f), 0.01f);
+        assertEquals("no room: no badge", 0f, view.badgeWidthWithin(home, 0f), 0.01f);
         assertEquals("room enough: the label stays", full, view.badgeWidthWithin(home, full), 0.01f);
     }
 
