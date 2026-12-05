@@ -674,6 +674,10 @@ public class LauncherCtlApiServer {
                     queryParameters(request.query).get("format"), request.body);
                 return new HttpResponse(linux.status, linux.contentType,
                     linux.body.getBytes(StandardCharsets.UTF_8), null);
+            } else if (DnsRoutes.handles(request.method, request.path)) {
+                LinuxAppsRoutes.Result dns = DnsRoutes.handle(context, request.path);
+                return new HttpResponse(dns.status, dns.contentType,
+                    dns.body.getBytes(StandardCharsets.UTF_8), null);
             } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)) {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
@@ -2160,6 +2164,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("GET:/v1/linux-apps", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/linux-apps/open", new SimpleRateLimiter(30, 60_000));
+        rateLimiters.put("GET:/v1/dns", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/dns/sync", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/motion-log/clear", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/volume", new SimpleRateLimiter(120, 60_000));
@@ -3293,11 +3299,12 @@ public class LauncherCtlApiServer {
             "  launcherctl x11 gpu [--env|--table]\n" +
             "  launcherctl linux-apps [--json]\n" +
             "  launcherctl linux-app open ID\n" +
+            "  launcherctl dns [sync]\n" +
             "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
             "\n" +
             "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app and media.\n" +
+            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns and media.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl launch whatsapp\n" +
@@ -3653,6 +3660,19 @@ public class LauncherCtlApiServer {
             "chose; an app that is already open comes forward. It prints opened ID once the launch\n" +
             "is handed over and does not wait for a window; it exits 1 with a reason when the id is\n" +
             "unknown or Linux apps are unavailable.\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    dns) cat <<'EOF'\n" +
+            "launcherctl dns - the DNS servers Linux programs follow\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl dns\n" +
+            "  launcherctl dns sync\n" +
+            "\n" +
+            "Linux programs read their DNS servers and search domains from a file the launcher keeps\n" +
+            "in step with Android's active network. dns shows the network it follows and the file;\n" +
+            "sync reads the active network again now and updates the file. With a private DNS host\n" +
+            "set in Android, the file holds 1.1.1.1 and 8.8.8.8 instead.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    media) cat <<'EOF'\n" +
@@ -4398,6 +4418,15 @@ public class LauncherCtlApiServer {
             "      echo 'usage: launcherctl linux-app open ID' >&2; exit 2\n" +
             "    fi\n" +
             "    ;;\n" +
+            "  dns)\n" +
+            "    if [ \"$#\" -eq 1 ]; then\n" +
+            "      api GET /v1/dns\n" +
+            "    elif [ \"$#\" -eq 2 ] && [ \"$2\" = sync ]; then\n" +
+            "      api POST /v1/dns/sync '{}'\n" +
+            "    else\n" +
+            "      echo 'usage: launcherctl dns [sync]' >&2; exit 2\n" +
+            "    fi\n" +
+            "    ;;\n" +
             "  media)\n" +
             "    shift || true\n" +
             "    sub=\"${1:-}\" name=\"${2:-}\"\n" +
@@ -4439,7 +4468,7 @@ public class LauncherCtlApiServer {
             "    ;;\n" +
             "  *)\n" +
             "    echo \"launcherctl: unknown command: $cmd\" >&2\n" +
-            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, media. For local AI use tai.\" >&2\n" +
+            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
             "    exit 2\n" +
             "    ;;\n" +
             "esac\n";
