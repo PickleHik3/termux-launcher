@@ -418,7 +418,7 @@ The word on screen and in the docs is **Dock** (ADR 0038's name was provisional 
 calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
 `TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
-_Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
+_Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. Superseded 2026-12-05: the Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the windows._
 _Dock layouts (ADR 0051): what the bar holds is no longer fixed: it shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them, not a row beside it._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 

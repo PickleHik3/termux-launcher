@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -200,5 +202,26 @@ public class ControlBarPlacementTest {
         assertEquals(96f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
             ControlBarPlacement.Place.WORKSPACE, false, true, 44f), 0f);
         assertEquals(0f, ControlBarPlacement.buttonRowsDp(ControlBarForm.ONE_ROW, -4f), 0f);
+    }
+
+    @Test
+    public void dockedFormRunsTheBarFlushWhateverMarginSays() {
+        assertEquals(0, ControlBarPlacement.barMarginDp(true, 12));
+        assertTrue(ControlBarPlacement.flush(ControlBarPlacement.barMarginDp(true, 12)));
+    }
+
+    @Test
+    public void floatingFormKeepsMarginsAir() {
+        assertEquals(12, ControlBarPlacement.barMarginDp(false, 12));
+        assertEquals(0, ControlBarPlacement.barMarginDp(false, 0));
+        assertFalse(ControlBarPlacement.flush(ControlBarPlacement.barMarginDp(false, 12)));
+    }
+
+    /** What a DOCK_FORM write changes: the bar's resolved margin, so its layout moves. */
+    @Test
+    public void formSwitchRelaysOutTheBar() {
+        int margin = 12;
+        assertEquals(0, ControlBarPlacement.barMarginDp(true, margin));
+        assertEquals(margin, ControlBarPlacement.barMarginDp(false, margin));
     }
 }

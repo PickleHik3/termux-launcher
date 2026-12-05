@@ -18115,6 +18115,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             ? com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING
                             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.DOCKED);
                         redressChromeFromState();
+                        // The bar's own margin follows Form: flush when Docked, Margin's air when Floating.
+                        if (mControlBarLayout != null && mControlBar != null) {
+                            mControlBarLayout.sync();
+                            mControlBar.restyle();
+                        }
                         // The arrangements read the new Style on their next ask; the Dock's height,
                         // the panes and the stack are laid out from them as the Style editor did.
                         updateAppLauncherBarHeight();
@@ -42191,7 +42196,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int marginDp() {
-            return controlBarMarginDp();
+            return com.termux.app.controlbar.ControlBarPlacement.barMarginDp(
+                mPreferences != null && mPreferences.getLayoutStyle()
+                    != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING,
+                controlBarMarginDp());
         }
 
         @NonNull @Override public com.termux.app.controlbar.ControlBarPlacement.RailSide railSide() {
