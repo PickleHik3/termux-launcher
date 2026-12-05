@@ -72,6 +72,20 @@ public class DockButtonLookTest {
     }
 
     @Test
+    public void aLabelReplacesAToolGlyphAndTheButtonLeavesTheToolCells() {
+        DockAct split = DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT));
+        DockButton bare = DockButton.of(split);
+        DockButton labelled = bare.withLabel("\uf002");
+        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolCellOf(bare));
+        assertEquals(null, DockButtonLook.toolCellOf(labelled));
+        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(labelled));
+        assertEquals("\uf002", DockButtonLook.legend(labelled));
+        // An empty label shows the default glyph again.
+        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolCellOf(bare.withLabel("")));
+        assertEquals(DockButtonLook.Face.TOOL_GLYPH, DockButtonLook.face(bare.withLabel("")));
+    }
+
+    @Test
     public void theSecondKeyIsItsDisplayName() {
         assertNull(DockButtonLook.upLegend(key("esc")));
         assertEquals("Tab", DockButtonLook.upLegend(key("esc").withUp(DockAct.key("tab"))));

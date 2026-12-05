@@ -1687,10 +1687,9 @@ public final class ControlBarView extends View {
      */
     private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order) {
         for (int k = from; k < mButtonItems.size(); ) {
-            com.termux.app.controlbar.dock.DockAct act = mButtonItems.get(k).button().tap();
-            // An Action naming a tool; the Text field only borrows the keyboard's glyph.
-            ControlBarTool each = act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
-                ? DockButtonLook.toolOf(act) : null;
+            // An Action naming a tool, with no label of its own (a label is the face: the button stays
+            // a button); the Text field only borrows the keyboard's glyph.
+            ControlBarTool each = DockButtonLook.toolCellOf(mButtonItems.get(k).button());
             if (each == null) {
                 k++;
                 continue;
