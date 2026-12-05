@@ -1713,6 +1713,8 @@ public final class LauncherToolRegistry {
 
     /** Whether {@code name} is listed with Terl's table in force or not. */
     private static boolean listedUnder(@NonNull String name, boolean terlTable) {
+        // The retired alias still resolves for a stored binding but is never offered beside its twin.
+        if (TOOL_WINDOW_NEW_LEFT.equals(name)) return false;
         return terlTable ? !retired(name, true) : !isTerlOnlyTool(name);
     }
 
