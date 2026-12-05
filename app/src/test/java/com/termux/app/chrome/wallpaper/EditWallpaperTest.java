@@ -44,6 +44,13 @@ public class EditWallpaperTest {
         final ArrayDeque<Runnable> main = new ArrayDeque<>();
         WallpaperSlots.Choice lock = WallpaperSlots.Choice.sameAsHome();
         int photoChosen;
+        /** What reached the phone's lock screen through {@link #setLock}, in order. */
+        final List<WallpaperSlots.Choice> lockSets = new ArrayList<>();
+
+        @Override public void setLock(@NonNull WallpaperSlots.Choice choice, @NonNull WallpaperSlots.Callback cb) {
+            lockSets.add(choice);
+            cb.onDone(true, null);
+        }
 
         @Override public void onWorker(@NonNull Runnable task) {
             worker.add(task);
@@ -168,6 +175,133 @@ public class EditWallpaperTest {
     private int copies() {
         String[] names = env.candidateDir().list();
         return names == null ? 0 : names.length;
+    }
+
+    /**
+     * The emulator round: a photo tried in edit mode, then the window rebuilt under it (a colour
+     * or configuration change: carry parks the visit, the activity's teardown releases it, the
+     * rebuilt window's instance attaches the restored journal), then a framing result delivered
+     * to the rebuilt window. Both tries are live and journaled, and Done sets the newest.
+     */
+    @Test public void editModePhotoPickSurvivesRecreate() throws IOException {
+        InnerSlots inner = new InnerSlots();
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.HOME, WallpaperSlots.Choice.photo(picked("a.png")), null);
+        env.drain();
+        File tried = engine.candidate();
+        assertNotNull(tried);
+
+        // The window is rebuilt: carry() parks, onDestroy releases, onCreate builds a new instance.
+        wallpaper.park();
+        wallpaper.release();
+        EditWallpaper rebuilt = new EditWallpaper(engine, env, () -> refreshes++);
+        EditJournal restored = new EditJournal();
+        rebuilt.attach(restored);
+        env.drain();
+        assertTrue("the try survives the rebuild", engine.isPending());
+        assertEquals(tried.getName(), port.onScreen);
+        assertEquals("its Undo step comes back", 1, restored.size());
+
+        // The framing result reaches the rebuilt window's picker.
+        List<String> results = new ArrayList<>();
+        rebuilt.slots(inner).apply(WallpaperSlots.Slot.HOME, WallpaperSlots.Choice.photo(picked("b.png")),
+            (ok, error) -> results.add(ok + ":" + error));
+        env.drain();
+        assertEquals("true:null", results.get(0));
+        assertEquals(2, restored.size());
+        File newest = engine.candidate();
+        assertEquals(newest.getName(), port.onScreen);
+        assertEquals("nothing reached the phone yet", 0, port.phoneSets);
+        assertEquals(0, inner.applies);
+
+        rebuilt.leaving(true);
+        rebuilt.attach(null);
+        env.drain();
+        assertEquals("Done sets the newest try", newest.getName(), port.phone);
+        assertEquals(1, port.phoneSets);
+        assertEquals(0, copies());
+    }
+
+    /** A window that saved its state but was not rebuilt (it resumed) puts the try back on Back. */
+    @Test public void aParkUndoneByResumeStillPutsTheTryBack() throws IOException {
+        wallpaper.show(picked("a.png"), false, null);
+        env.drain();
+        wallpaper.park();
+        wallpaper.unpark();
+        close(false);
+        env.drain();
+        assertEquals("committed", port.onScreen);
+        assertFalse(engine.isPending());
+        assertEquals(0, copies());
+    }
+
+    /** A Lock pick in edit mode is kept for Done: never set at pick time, set once on Done, gone on Back. */
+    @Test public void editModeLockPickWaitsForDone() throws IOException {
+        InnerSlots inner = new InnerSlots();
+        List<String> results = new ArrayList<>();
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.photo(picked("l.png")),
+            (ok, error) -> results.add(ok + ":" + error));
+        env.drain();
+        assertEquals("true:null", results.get(0));
+        assertEquals("the phone is untouched", 0, inner.applies);
+        assertEquals(0, port.phoneSets);
+        assertTrue(env.lockSets.isEmpty());
+        assertEquals("one Undo step", 1, journal.size());
+        assertEquals("its own copy is kept", 1, copies());
+
+        // Back: nothing reaches the lock screen and the copy goes.
+        close(false);
+        env.drain();
+        assertTrue(env.lockSets.isEmpty());
+        assertEquals(0, inner.applies);
+        assertEquals(0, copies());
+
+        // Undo takes a Lock try back: Done then sets nothing.
+        EditJournal second = new EditJournal();
+        wallpaper.attach(second);
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.photo(picked("m.png")), null);
+        env.drain();
+        assertTrue(second.undo());
+        close(true);
+        env.drain();
+        assertTrue(env.lockSets.isEmpty());
+        assertEquals(0, copies());
+
+        // Done sets the newest Lock try once, after Home, and its copy then goes.
+        EditJournal third = new EditJournal();
+        wallpaper.attach(third);
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.photo(picked("n.png")), null);
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.sameAsHome(), null);
+        env.drain();
+        assertEquals(2, third.size());
+        close(true);
+        env.drain();
+        assertEquals(1, env.lockSets.size());
+        assertTrue(env.lockSets.get(0).sameAsHome);
+        assertEquals(0, inner.applies);
+        assertEquals(0, copies());
+    }
+
+    /** A Lock photo tried before a rebuild is set by the rebuilt window's Done. */
+    @Test public void aLockTryRidesTheRebuild() throws IOException {
+        InnerSlots inner = new InnerSlots();
+        wallpaper.slots(inner).apply(WallpaperSlots.Slot.LOCK, WallpaperSlots.Choice.photo(picked("l.png")), null);
+        env.drain();
+        wallpaper.park();
+        wallpaper.release();
+        env.drain();
+        assertEquals("the copy stays for the rebuilt window", 1, copies());
+        EditWallpaper rebuilt = new EditWallpaper(engine, env, () -> { });
+        EditJournal restored = new EditJournal();
+        rebuilt.attach(restored);
+        env.drain();
+        assertEquals(1, restored.size());
+        rebuilt.leaving(true);
+        rebuilt.attach(null);
+        env.drain();
+        assertEquals(1, env.lockSets.size());
+        assertTrue(env.lockSets.get(0).photoFile.getName().startsWith("l-"));
+        assertEquals(0, inner.applies);
+        assertEquals(0, copies());
     }
 
     @Test public void reopeningPickerKeepsPreviewSource() throws IOException {

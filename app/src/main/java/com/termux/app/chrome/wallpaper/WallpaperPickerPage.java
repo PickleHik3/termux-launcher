@@ -661,7 +661,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshSameAsHomeThumb();
         centre(target);
         refreshSelection();
-        applyNow();
+        applyNow(target);
     }
 
     /**
@@ -679,7 +679,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         if (layered != null) layered.setVisibility(View.GONE);
         // Rebuilt while Android's picker or the framing was out: the photo it returned came back
         // as this page's pending choice, and is tried now like one handed to takePhoto.
-        if (mRestored && hasPendingChanges()) applyNow();
+        if (mRestored && hasPendingChanges()) applyNow(mCentred);
     }
 
     /** A pick is tried at once (the page sits in edit mode's card). */
@@ -690,8 +690,26 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         return mLauncherOnly && !mAlsoPhone.isChecked();
     }
 
-    private void applyNow() {
-        if (mApplyAtOnce && !mReleased) commitPending(() -> { }, () -> { });
+    /**
+     * Tries {@code slot}'s pick at once (the page sits in edit mode's card). Only that slot: the
+     * other one's pending choice is what the page last read, which a Home try may have moved (a
+     * Lock that follows Home reads as the phone's own under an app-only Home), and is no pick.
+     */
+    private void applyNow(@NonNull WallpaperSlots.Slot slot) {
+        if (!mApplyAtOnce || mReleased || mBusy) return;
+        if (mLauncherOnly) {
+            commitPending(() -> { }, () -> { });
+            return;
+        }
+        if (!WallpaperPickerLogic.pendingApplies(slot, mPending[slot.ordinal()], stored(slot))) return;
+        setBusy(true);
+        applyPending(slot, () -> {
+            if (mReleased) return;
+            setBusy(false);
+            refreshCards();
+            refreshSameAsHomeThumb();
+            refreshSelection();
+        }, () -> { });
     }
 
     /** Where the page is now, for {@link Listener#onOpenLook}. */
@@ -732,7 +750,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         refreshCards();
         refreshSameAsHomeThumb();
         refreshSelection();
-        applyNow();
+        applyNow(mCentred);
     }
 
     // --- state ---
@@ -990,6 +1008,8 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
                 return;
             }
             mListener.onApplied(slot, choice);
+            // In the card a pick is only tried: it leads the strip now, as a set photo would.
+            if (mApplyAtOnce && choice.photo && choice.photoFile != null) stripTried(choice.photoFile);
             reloadStored(next);
         };
         try {
@@ -1233,6 +1253,19 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
             });
         }
         stripChanged();
+    }
+
+    /** {@code photo}, tried in the card, leads the strip (once, the row still at most {@link RecentWallpapers#MAX}). */
+    private void stripTried(@NonNull File photo) {
+        if (mReleased) return;
+        List<File> recents = new java.util.ArrayList<>(RecentWallpapers.MAX);
+        recents.add(photo);
+        for (File f : mStripRecents) {
+            if (recents.size() >= RecentWallpapers.MAX) break;
+            if (!f.getAbsolutePath().equals(photo.getAbsolutePath())) recents.add(f);
+        }
+        buildStrip(recents);
+        applyCentred();
     }
 
     /**
