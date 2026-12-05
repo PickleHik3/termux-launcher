@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import android.content.Context;
@@ -29,6 +30,8 @@ public class DockEditorLookTest {
             assertNull(chip.getTransformationMethod());
             assertEquals(1, chip.getMaxLines());
             assertEquals(TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM, TextViewCompat.getAutoSizeTextType(chip));
+            // A shrunk word's baseline must not push its chip down out of the row.
+            assertFalse(controls.isBaselineAligned());
         }
     }
 }

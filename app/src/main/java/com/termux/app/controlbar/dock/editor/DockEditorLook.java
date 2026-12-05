@@ -239,6 +239,8 @@ final class DockEditorLook {
         params.rightMargin = dp(context, 4);
         // A word shrinks to its room, at any font scale; segment chips may shrink further.
         com.termux.app.editmode.ChipFit.apply(chip, segment ? SEGMENT_MIN_SP : CHIP_MIN_SP, 14);
+        // Chips line up by their boxes: a shrunk word's baseline would push its chip down, cut by the row.
+        controls.setBaselineAligned(false);
         controls.addView(chip, params);
         return chip;
     }
