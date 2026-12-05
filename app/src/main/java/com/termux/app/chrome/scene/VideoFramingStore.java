@@ -87,7 +87,9 @@ public final class VideoFramingStore {
     static File active(@NonNull Context context) {
         File video = VideoImport.dir(context);
         File own = new File(video, ACTIVE_FILE);
-        if (own.isFile() || !video.equals(VideoImport.root(context))) return own;
+        // A folder's video has its framing there, whatever is on disk: no stat on this path.
+        if (!video.equals(VideoImport.root(context))) return own;
+        if (own.isFile()) return own;
         // A video stored before folders keeps its framing beside the step's files.
         return new File(dir(context), "active.png");
     }

@@ -1,11 +1,14 @@
 package com.termux.app.chrome.scene;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
+
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
 import java.util.concurrent.atomic.AtomicLong;
@@ -31,6 +34,56 @@ public final class VideoStaging {
     public interface Choice {
         @WorkerThread
         boolean commit(@NonNull String id);
+    }
+
+    /**
+     * The choice a Done writes: the motion, when it applied, the folder, the hint line and the video
+     * rate, in one commit. When the commit does not land, the keys go back to what they were, in
+     * memory as well as on disk, so nothing reads the new choice while the old one is stored.
+     */
+    public static final class Write implements Choice {
+        private final SharedPreferences prefs;
+        private final String motion;
+        private final String hint;
+        private final String hintKey;
+        private final int rate;
+
+        /** {@code rate} is the video rate to store with the choice, or 0 to leave it. */
+        public Write(@NonNull SharedPreferences prefs, @NonNull String motion, @NonNull String hintKey,
+                     @NonNull String hint, int rate) {
+            this.prefs = prefs;
+            this.motion = motion;
+            this.hintKey = hintKey;
+            this.hint = hint;
+            this.rate = rate;
+        }
+
+        @WorkerThread
+        @Override
+        public boolean commit(@NonNull String id) {
+            final String[] keys = {TERMUX_APP.KEY_WALLPAPER_MOTION, ShaderStore.KEY_MOTION_APPLIED_AT,
+                VideoImport.KEY_VIDEO_FOLDER, hintKey, ShaderStore.KEY_VIDEO_RATE};
+            final java.util.Map<String, Object> before = new java.util.HashMap<>();
+            final java.util.Map<String, ?> all = prefs.getAll();
+            for (String k : keys) if (all.containsKey(k)) before.put(k, all.get(k));
+            SharedPreferences.Editor edit = prefs.edit()
+                .putString(keys[0], motion)
+                .putLong(keys[1], System.currentTimeMillis())
+                .putString(keys[2], id)
+                .putString(keys[3], hint);
+            if (rate != 0) edit.putInt(keys[4], rate);
+            if (edit.commit()) return true;
+            SharedPreferences.Editor undo = prefs.edit();
+            for (String k : keys) {
+                Object v = before.get(k);
+                if (v == null) undo.remove(k);
+                else if (v instanceof String) undo.putString(k, (String) v);
+                else if (v instanceof Long) undo.putLong(k, (Long) v);
+                else if (v instanceof Integer) undo.putInt(k, (Integer) v);
+            }
+            undo.commit();
+            return false;
+        }
     }
 
     @NonNull
@@ -83,7 +136,7 @@ public final class VideoStaging {
     @Nullable
     public static String promote(@NonNull Context context, @NonNull File staged, @NonNull Choice choice,
                                  @Nullable java.util.function.Consumer<File> moved) {
-        return promote(VideoImport.root(context), staged, VideoImport.storedId(context), choice, moved);
+        return promote(VideoImport.root(context), staged, VideoImport.storedIdNow(context), choice, moved);
     }
 
     @WorkerThread
@@ -98,9 +151,9 @@ public final class VideoStaging {
         if (!staged.renameTo(to)) return null;
         if (moved != null) moved.accept(to);
         if (!choice.commit(id)) {
-            // Not named: the stored video is still the old one; the try goes back to staging.
-            if (moved != null && to.renameTo(staged)) moved.accept(staged);
-            else if (!staged.exists()) deleteTree(to);
+            // Not named: the stored video is still the old one. The try goes back to staging; if
+            // that move fails the files stay where the preview now looks, never deleted.
+            if (to.renameTo(staged) && moved != null) moved.accept(staged);
             return null;
         }
         dropOld(videoRoot, oldId, id);
@@ -130,9 +183,26 @@ public final class VideoStaging {
     public static void sweepOnce(@NonNull Context context) {
         synchronized (VideoStaging.class) {
             if (sSwept) return;
+            // Preferences that cannot be read say nothing about the choice: try again next visit.
+            if (!sweepIfReadable(stagingRoot(context), VideoImport.root(context),
+                VideoVariants.prefs(context.getApplicationContext()))) return;
             sSwept = true;
         }
-        sweep(stagingRoot(context), VideoImport.root(context), VideoImport.storedId(context));
+    }
+
+    /**
+     * Sweeps only when the stored choice can be read: {@code prefs} built, and the folder key
+     * absent (files from before folders) or a valid id. False, with nothing deleted, otherwise.
+     */
+    @WorkerThread
+    static boolean sweepIfReadable(@NonNull File stagingRoot, @NonNull File videoRoot,
+                                   @Nullable SharedPreferences prefs) {
+        if (prefs == null) return false;
+        String raw = prefs.getString(VideoImport.KEY_VIDEO_FOLDER, null);
+        boolean named = raw != null && !raw.isEmpty();
+        if (named && !VideoImport.validId(raw)) return false;
+        sweep(stagingRoot, videoRoot, named ? raw : null);
+        return true;
     }
 
     @WorkerThread

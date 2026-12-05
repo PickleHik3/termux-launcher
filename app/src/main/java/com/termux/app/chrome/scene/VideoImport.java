@@ -98,8 +98,46 @@ public final class VideoImport {
     /** The folder id {@link #KEY_VIDEO_FOLDER} names, or null for the files from before folders. */
     @Nullable
     public static String storedId(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        Cached c = sCached;
+        if (c != null && c.app == app) return c.id;
+        // First read (or another app context): the preferences are read once and then watched, so
+        // the scene's reads on main never rebuild them.
+        SharedPreferences prefs = VideoVariants.prefs(app);
+        if (prefs == null) return null;
+        sCached = new Cached(app, readId(prefs));
+        prefs.registerOnSharedPreferenceChangeListener(WATCH);
+        return sCached.id;
+    }
+
+    /** The same, read from the preferences now, for a worker deciding what to delete. */
+    @Nullable
+    static String storedIdNow(@NonNull Context context) {
         SharedPreferences prefs = VideoVariants.prefs(context.getApplicationContext());
-        String id = prefs == null ? null : prefs.getString(KEY_VIDEO_FOLDER, null);
+        return prefs == null ? null : readId(prefs);
+    }
+
+    private static final class Cached {
+        final Context app;
+        @Nullable final String id;
+
+        Cached(@NonNull Context app, @Nullable String id) {
+            this.app = app;
+            this.id = id;
+        }
+    }
+
+    @Nullable private static volatile Cached sCached;
+
+    /** Strong, so the preferences keep it: the stored id follows the choice's write. */
+    private static final SharedPreferences.OnSharedPreferenceChangeListener WATCH = (prefs, key) -> {
+        Cached c = sCached;
+        if (c != null && (key == null || KEY_VIDEO_FOLDER.equals(key))) sCached = new Cached(c.app, readId(prefs));
+    };
+
+    @Nullable
+    private static String readId(@NonNull SharedPreferences prefs) {
+        String id = prefs.getString(KEY_VIDEO_FOLDER, null);
         return validId(id) ? id : null;
     }
 
@@ -265,7 +303,8 @@ public final class VideoImport {
             SharedPreferences prefs = VideoVariants.prefs(app);
             int rate = prefs == null ? SceneFramePolicy.DEFAULT_RATE_HZ : ShaderStore.readVideoRate(prefs);
             int clamped = VideoVariantRules.clampRate(fps, rate);
-            if (prefs != null && clamped != rate) ShaderStore.writeVideoRate(prefs, clamped);
+            // A card's staged import leaves the stored rate alone: Done writes it with the choice.
+            if (prefs != null && into == null && clamped != rate) ShaderStore.writeVideoRate(prefs, clamped);
             // A video's original tier is a copy of the source, made at import whatever the chosen
             // rate, so the source can go once every lower rate has its encode.
             if (!gif && !VideoVariants.makeVariant(app, dir, meta, VideoVariantRules.originalRate(fps), null,
@@ -284,6 +323,16 @@ public final class VideoImport {
             VideoVariants.LOCK.unlock();
         }
         return Result.success(name, hint);
+    }
+
+    /**
+     * The video rate Done stores with a staged video in {@code dir}: {@code rate} brought down to
+     * what the video's frame rate offers (the import used to write it at once).
+     */
+    @WorkerThread
+    public static int rateAfterImport(@NonNull File dir, int rate) {
+        VideoVariants.Meta meta = VideoVariants.Meta.read(dir);
+        return meta == null ? rate : VideoVariantRules.clampRate(meta.fps, rate);
     }
 
     /** Bytes copied, or -1 when the stream is longer than {@link #MAX_BYTES}. */

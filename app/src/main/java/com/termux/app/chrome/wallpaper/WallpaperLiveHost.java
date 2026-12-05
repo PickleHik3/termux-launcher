@@ -488,37 +488,57 @@ public final class WallpaperLiveHost {
             commitStaged(newest, onDone, onFailed);
             return;
         }
-        // Nothing staged is chosen: the visit's tries go, on the worker.
-        dropStaging();
+        // Nothing staged is chosen. The tries end, and their staging goes, only once the apply
+        // landed: a failed Done leaves the scene, the tries and the staging as they were.
+        final Runnable landed = () -> {
+            endPreview();
+            dropStaging();
+        };
         if (backToPhoto) {
+            final WallpaperMotion openedBefore = mOpened;
+            final boolean draftBefore = mDraftApplied;
             mOpened = WallpaperMotion.photo();
             mDraftApplied = false;
             LiveWallpaperApplier.backToPhoto(mContext, result -> {
                 if (result == LiveWallpaperApplier.Result.SET) mListener.onSystemWallpaperChanged();
                 if (result == LiveWallpaperApplier.Result.FAILED) {
+                    mOpened = openedBefore;
+                    mDraftApplied = draftBefore;
                     if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
-                    onFailed.run();
+                    doneFailed(onFailed);
                 } else {
+                    landed.run();
                     onDone.run();
                 }
             });
-            endPreview();
             return;
         }
         if (!work) {
-            endPreview();
+            landed.run();
             onDone.run();
             return;
         }
         commitMotion(current, result -> {
             if (result == LiveWallpaperApplier.Result.FAILED) {
-                mCommitted = false;
-                onFailed.run();
+                doneFailed(onFailed);
             } else {
+                landed.run();
                 onDone.run();
             }
         });
-        endPreview();
+    }
+
+    /**
+     * Done did not land: the choice and the files stay as they were and the tries stay in the card
+     * to retry. A card that was let go meanwhile has nobody to retry, so its preview and staging go.
+     */
+    private void doneFailed(@NonNull Runnable onFailed) {
+        mCommitted = false;
+        if (mReleased) {
+            endPreview();
+            dropStaging();
+        }
+        onFailed.run();
     }
 
     /**
@@ -536,32 +556,27 @@ public final class WallpaperLiveHost {
         final File visit = VideoStaging.visitDir(app, mVisit);
         final Object owner = this;
         if (prefs == null || staged == null) {
-            mCommitted = false;
-            toast(R.string.wallpaper_picker_apply_failed);
-            onFailed.run();
+            if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
+            doneFailed(onFailed);
             return;
         }
         mPrepCancel.set(true);
         setBusy(true);
         IO.execute(() -> {
+            // The rate the import's frame rate allows goes in with the choice, not before it.
+            final int rate = VideoImport.rateAfterImport(staged, ShaderStore.readVideoRate(prefs));
             final String id = VideoStaging.promote(app, staged,
-                folder -> prefs.edit()
-                    .putString(TERMUX_APP.KEY_WALLPAPER_MOTION, motion.format())
-                    .putLong(ShaderStore.KEY_MOTION_APPLIED_AT, System.currentTimeMillis())
-                    .putString(VideoImport.KEY_VIDEO_FOLDER, folder)
-                    .putString(KEY_VIDEO_HINT, hint)
-                    .commit(),
+                new VideoStaging.Write(prefs, motion.format(), KEY_VIDEO_HINT, hint, rate),
                 dir -> ScenePreview.retarget(owner, dir));
             // The other tries of the visit are not wanted once the newest is the stored video.
             if (id != null) VideoStaging.drop(visit);
             // A main handler, not the root's queue: the card may be detached by now, and Done must finish.
-            MAIN.post(() -> {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 if (!mReleased) setBusy(false);
                 if (id == null) {
                     Logger.logError(LOG_TAG, "Done: the tried video could not become the stored one");
-                    mCommitted = false;
                     if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
-                    onFailed.run();
+                    doneFailed(onFailed);
                     return;
                 }
                 mTried.clear();
@@ -577,8 +592,6 @@ public final class WallpaperLiveHost {
             });
         });
     }
-
-    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** Deletes the preview-only copies except the one {@code keep} names. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
@@ -1215,17 +1228,15 @@ public final class WallpaperLiveHost {
      * ({@link #commit}) and closing any other way puts the opened-with choice back. In edit
      * mode's card nothing is written: the pick is tried ({@link ScenePreview}), one Undo step.
      */
-    private void previewMotion(@NonNull WallpaperMotion motion) {
-        SharedPreferences prefs = prefs();
-        previewMotion(motion, null, null, prefs == null ? 30 : ShaderStore.readVideoRate(prefs));
+    void previewMotion(@NonNull WallpaperMotion motion) {
+        previewMotion(motion, null, null);
     }
 
     /**
      * The same; {@code staged} holds an imported video only tried (edit mode's card), whose Undo
-     * drops it; {@code rateBefore} is the video rate before the import moved it.
+     * drops it.
      */
-    private void previewMotion(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint,
-                               int rateBefore) {
+    private void previewMotion(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
         if (mReleased) return;
         setBusy(false);
         SharedPreferences prefs = prefs();
@@ -1236,7 +1247,7 @@ public final class WallpaperLiveHost {
         if (mSteps != null) {
             final WallpaperMotion before = readStored();
             if (staged != null || !before.format().equals(motion.format())) {
-                final Tried tried = new Tried(motion, staged, hint, rateBefore);
+                final Tried tried = new Tried(motion, staged, hint);
                 mTried.add(tried);
                 mSteps.accept(() -> undoTried(tried));
             }
@@ -1267,13 +1278,11 @@ public final class WallpaperLiveHost {
         @NonNull final WallpaperMotion motion;
         @Nullable final File staged;
         @Nullable final String hint;
-        final int rateBefore;
 
-        Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint, int rateBefore) {
+        Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
             this.motion = motion;
             this.staged = staged;
             this.hint = hint;
-            this.rateBefore = rateBefore;
         }
     }
 
@@ -1304,10 +1313,6 @@ public final class WallpaperLiveHost {
             mPrepCancel.set(true);
             final File staged = tried.staged;
             IO.execute(() -> VideoStaging.drop(staged));
-            SharedPreferences prefs = prefs();
-            if (prefs != null && ShaderStore.readVideoRate(prefs) != tried.rateBefore) {
-                ShaderStore.writeVideoRate(prefs, tried.rateBefore);
-            }
         }
         Tried newest = newestTried();
         if (newest == null) ScenePreview.clear(this);
@@ -1330,7 +1335,7 @@ public final class WallpaperLiveHost {
     private void commitMotion(@NonNull WallpaperMotion motion, @NonNull LiveWallpaperApplier.Callback cb) {
         if (!mReleased) setBusy(true);
         boolean also = mPicker.alsoPhone().isChecked();
-        LiveWallpaperApplier.useMotion(mContext, motion, mHomeApp, also, result -> {
+        final LiveWallpaperApplier.Callback applied = result -> {
             if (!mReleased) setBusy(false);
             if (result == LiveWallpaperApplier.Result.SET) mListener.onSystemWallpaperChanged();
             if (!mReleased) {
@@ -1347,8 +1352,13 @@ public final class WallpaperLiveHost {
                 mDraftApplied = false;
             }
             cb.onDone(result);
-        });
+        };
+        if (mApplyOverride != null) mApplyOverride.accept(motion, applied);
+        else LiveWallpaperApplier.useMotion(mContext, motion, mHomeApp, also, applied);
     }
+
+    /** Tests: answers Done's apply in place of the applier. */
+    @Nullable java.util.function.BiConsumer<WallpaperMotion, LiveWallpaperApplier.Callback> mApplyOverride;
 
     private void backToPhoto() {
         if (mReleased) return;
@@ -1801,7 +1811,7 @@ public final class WallpaperLiveHost {
                 WallpaperMotion imported = WallpaperMotion.video(done.name);
                 mVideo.endImport();
                 if (staged != null) {
-                    previewMotion(imported, staged, done.hint, rate);
+                    previewMotion(imported, staged, done.hint);
                 } else {
                     SharedPreferences prefs = prefs();
                     if (prefs != null) prefs.edit().putString(KEY_VIDEO_HINT, done.hint == null ? "" : done.hint).apply();

@@ -490,6 +490,71 @@ public class WallpaperLiveHostTest {
         assertEquals(null, mStore.getString(com.termux.app.chrome.scene.VideoImport.KEY_VIDEO_FOLDER, null));
     }
 
+    @Test
+    public void releasedDuringFailedDoneClearsPreviewAndStaging() throws Exception {
+        java.io.File a = storedVideo("a.mp4", "mine");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        importInCard(host, steps, "b.mp4");
+        java.io.File staged = ScenePreview.videoDir();
+        assertNotNull(staged);
+        java.io.File visit = staged.getParentFile();
+        // The try's folder is gone, so Done cannot move it in.
+        for (java.io.File f : staged.listFiles()) f.delete();
+        staged.delete();
+
+        boolean[] done = new boolean[2];
+        host.commit(() -> done[0] = true, () -> done[1] = true);
+        // The card goes while Done is in flight.
+        host.release();
+        await(() -> done[0] || done[1]);
+        assertTrue("Done failed", done[1]);
+        assertEquals("the scene is not left playing the try", null, ScenePreview.motion());
+        await(() -> !visit.exists());
+        assertTrue(a.isFile());
+        assertEquals(WallpaperMotion.video("a.mp4"), stored());
+        assertEquals(null, mStore.getString(com.termux.app.chrome.scene.VideoImport.KEY_VIDEO_FOLDER, null));
+    }
+
+    @Test
+    public void failedShaderDoneKeepsTriesAndPreview() throws Exception {
+        String id = savedShader("Waves");
+        WallpaperLiveHost host = open(true);
+        java.util.List<WallpaperSteps.Back> steps = new java.util.ArrayList<>();
+        host.setStepRecorder(steps::add);
+        host.previewMotion(WallpaperMotion.shader(id));
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+        assertTrue(host.hasPendingChanges());
+
+        // The apply fails: the scene keeps playing the try, which is still there to retry.
+        host.mApplyOverride = (motion, cb) -> cb.onDone(LiveWallpaperApplier.Result.FAILED);
+        boolean[] done = new boolean[2];
+        host.commit(() -> done[0] = true, () -> done[1] = true);
+        ShadowLooper.idleMainLooper();
+        assertTrue(done[1]);
+        assertFalse(done[0]);
+        assertEquals(WallpaperMotion.shader(id), ScenePreview.motion());
+        assertTrue("the try is still pending", host.hasPendingChanges());
+        assertEquals("nothing stored moved", WallpaperMotion.photo(), stored());
+
+        // The retry lands: the try ends only now.
+        host.mApplyOverride = (motion, cb) -> cb.onDone(LiveWallpaperApplier.Result.IN_APP_ONLY);
+        done[1] = false;
+        host.commit(() -> done[0] = true, () -> done[1] = true);
+        ShadowLooper.idleMainLooper();
+        assertTrue(done[0]);
+        assertEquals(null, ScenePreview.motion());
+        host.release();
+    }
+
+    @Test
+    public void noStaticMainHandlerAtClassLoad() throws Exception {
+        String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
+            "src/main/java/com/termux/app/chrome/wallpaper/WallpaperLiveHost.java")), java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(src.contains("static final android.os.Handler"));
+    }
+
     /**
      * The card's Undo, Back and Done never move or delete files on the main thread: those calls
      * sit inside the worker's tasks ({@code IO.execute}), and {@code VideoStaging} throws on main,
