@@ -13,6 +13,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 
 /** The kept originals: one current, one kept for undo, nothing older. */
 public class PhotoOriginalsTest {
@@ -31,6 +32,38 @@ public class PhotoOriginalsTest {
 
     private PhotoOriginals store() {
         return new PhotoOriginals(new File(tmp.getRoot(), "originals"));
+    }
+
+    @Test public void sourceIdentitySurvivesRestart() throws IOException {
+        assertEquals("none kept, no identity", "", store().identity());
+        assertTrue(store().adopt(pic("a.jpg", "AAA")));
+        String a = store().identity();
+        assertFalse(a.isEmpty());
+        // A new process reads the same folder: the same original, the same identity.
+        assertEquals(a, store().identity());
+
+        // Another original of the same size, in the same second: another identity.
+        assertTrue(store().adopt(pic("b.jpg", "BBB")));
+        String b = store().identity();
+        assertFalse(b.isEmpty());
+        assertFalse(a.equals(b));
+        assertEquals(b, store().identity());
+
+        // Undo brings the first original back, and its identity with it.
+        assertTrue(store().restorePrevious());
+        assertEquals(a, store().identity());
+
+        store().clear();
+        assertEquals("", store().identity());
+    }
+
+    @Test public void anOriginalKeptBeforeIdentitiesGetsOneThatStays() throws IOException {
+        File dir = new File(tmp.getRoot(), "originals");
+        assertTrue(dir.mkdirs());
+        Files.write(new File(dir, PhotoOriginals.CURRENT).toPath(), new byte[] {1});
+        String made = store().identity();
+        assertFalse(made.isEmpty());
+        assertEquals(made, store().identity());
     }
 
     @Test public void nothingKeptAtFirst() {
@@ -56,7 +89,10 @@ public class PhotoOriginalsTest {
         o.adopt(pic("three", "3"));
         assertEquals("3", text(o.current()));
         assertEquals("2", text(o.previous()));
-        assertEquals(2, new File(tmp.getRoot(), "originals").list().length);
+        // Two originals and their two identities, nothing older.
+        String[] names = new File(tmp.getRoot(), "originals").list();
+        java.util.Arrays.sort(names);
+        assertEquals(Arrays.asList("current", "current.id", "previous", "previous.id"), Arrays.asList(names));
     }
 
     @Test public void restorePreviousMakesItCurrent() throws IOException {
