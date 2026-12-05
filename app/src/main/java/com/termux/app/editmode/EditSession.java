@@ -960,11 +960,14 @@ public final class EditSession {
 
     // ---------------------------------------------------------------- history
 
+    /** Set while the journal's Revert drives the session: the step it takes is not reported. */
+    private boolean mQuiet;
+
     /** Keeps a step as the next Undo and tells the journal, which orders it among the other domains'. */
     private void pushStep(@NonNull Step step) {
         step.token = mNextToken++;
         mUndo.push(step);
-        if (mJournal != null) mJournal.recorded(mDomain, step.token);
+        if (mJournal != null && !mQuiet) mJournal.recorded(mDomain, step.token);
     }
 
     /**
@@ -1002,7 +1005,14 @@ public final class EditSession {
         }
 
         @Override public boolean revertAll() {
-            revert();
+            // The journal's Revert ends the history at the start: it is no step of its own.
+            mQuiet = true;
+            try {
+                revert();
+            } finally {
+                mQuiet = false;
+            }
+            mUndo.clear();
             return true;
         }
 

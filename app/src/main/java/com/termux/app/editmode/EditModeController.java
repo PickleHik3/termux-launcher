@@ -987,13 +987,6 @@ public final class EditModeController {
             WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
             WindowInsetsCompat all = root != null ? root : insets;
             if (mOutlines != null) mOutlines.setTopInset(EditOutlinesView.topRoom(all));
-            // A system keyboard over the cards (a text field on one has focus): they stand above it.
-            int ime = all.isVisible(WindowInsetsCompat.Type.ime())
-                ? all.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
-            if (ime != mImeBottomPx) {
-                mImeBottomPx = ime;
-                view.post(this::place);
-            }
             return insets;
         });
 
@@ -1005,6 +998,9 @@ public final class EditModeController {
             Insets bars = known.getInsets(WindowInsetsCompat.Type.systemBars());
             overlay.setPadding(bars.left, 0, bars.right, bars.bottom);
         }
+        // A system keyboard already up when edit mode opens; its moves after come through onImeMoved.
+        mImeBottomPx = known != null && known.isVisible(WindowInsetsCompat.Type.ime())
+            ? known.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
 
         // Bottom of the overlay: the live labels, under the keyboard's door, the cards and the strip.
         mOutlines = new EditOutlinesView(context, accentOf(context), () -> tapThing(ThingIds.WALLPAPER));
@@ -3287,6 +3283,21 @@ public final class EditModeController {
                 }
             }
         }
+    }
+
+    /**
+     * The system keyboard moved: {@code imeBottomPx} is its reach up from the window's bottom, 0
+     * while it is down. The activity calls this from its one inset dispatch: the overlay's own
+     * listener never hears the keyboard, because the editor layer stands beside the root view,
+     * which consumes the insets, and under targetSdk 28 a consumed dispatch stops at the first
+     * sibling. The open card then stands above the keyboard (a text field on it has focus).
+     */
+    public void onImeMoved(int imeBottomPx) {
+        int ime = Math.max(0, imeBottomPx);
+        if (ime == mImeBottomPx) return;
+        mImeBottomPx = ime;
+        FrameLayout overlay = mOverlay;
+        if (overlay != null) overlay.post(this::place);
     }
 
     /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */

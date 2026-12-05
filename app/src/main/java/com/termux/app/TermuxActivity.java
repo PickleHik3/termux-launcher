@@ -2887,6 +2887,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     View root = v.getRootView();
                     v.post(() -> popups.onImeMoved(imeBottomPx, root.getHeight()));
                 }
+                // So do edit mode's cards: its layer stands beside the root, which consumed them.
+                mEditMode.onImeMoved(imeBottomPx);
                 // Dispatched ahead of this traversal's measure: the grid is held from here, so
                 // the window resizing for a system keyboard reflows nothing until the geometry
                 // pass this books has laid the chrome out around it — one resize, not two.

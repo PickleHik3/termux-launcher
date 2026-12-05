@@ -118,6 +118,16 @@ final class DockButtonLook {
     }
 
     /**
+     * What a tool's cell draws for {@code button} instead of the tool's glyph: its Label, which is its
+     * face. Null when it has none, and the cell keeps the glyph. The tool cell keeps every gesture.
+     */
+    @Nullable
+    static String toolCellLabel(@NonNull DockButton button) {
+        String label = button.label();
+        return label == null || label.isEmpty() ? null : label;
+    }
+
+    /**
      * The tool whose glyph {@code act} draws: a tool action, and the Text field the keyboard's
      * glyph (it opens a line typed with the phone's keyboard). Null for anything else.
      */

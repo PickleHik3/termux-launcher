@@ -546,6 +546,14 @@ public final class DockEditorController {
         return mSession;
     }
 
+    /** Continues a visit parked over a rebuild of the window ({@link DockEditSession#takeBack}). */
+    public void takeBack(@NonNull DockEditSession.Parked parked) {
+        if (mSession == null) return;
+        mSession.takeBack(parked);
+        clampPage();
+        refresh();
+    }
+
     /** Moves row {@code from} to {@code to}; the row stays selected. */
     public boolean moveRow(int from, int to) {
         if (from == to) return true;

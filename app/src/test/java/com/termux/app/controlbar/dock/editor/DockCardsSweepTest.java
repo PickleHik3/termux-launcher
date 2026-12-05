@@ -105,7 +105,7 @@ public class DockCardsSweepTest extends SweepBase {
     /** A rig with the Dock editor registered; Home shows the Home layout, Workspace 1 Terminal, 2 Linux apps. */
     private final class DockRig extends Rig {
         final Stage stage = new Stage();
-        final DockThings things;
+        DockThings things;
         DockLayoutKind kind;
 
         DockRig(int front) {
@@ -114,6 +114,11 @@ public class DockCardsSweepTest extends SweepBase {
             kind = front == 0 ? DockLayoutKind.HOME : front == 1 ? DockLayoutKind.TERMINAL : DockLayoutKind.LINUX_APPS;
             DockLayoutStore.shared(activity).resetAll();
             store(testLayout());
+            wire();
+        }
+
+        /** The Dock's provider, made and registered as the activity does for each window. */
+        private void wire() {
             things = new DockThings(() -> new LauncherDockEditorHost(activity, stage, () -> kind, () -> false,
                 () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, null),
                 new DockThings.EditMode() {
@@ -135,6 +140,10 @@ public class DockCardsSweepTest extends SweepBase {
             controller.registerCard(DockThings.KIND_ROW, things.rowCard());
             controller.setDockSection(things.dockSection());
             controller.setAddSheet((selected, replacing) -> opened.add("addSheet replacing=" + replacing));
+        }
+
+        @Override protected void rebuilt() {
+            wire();
         }
 
         /** Swipes to place {@code to} (0 Home, 1 Terminal, 2 Linux apps) while edit mode stays open. */
@@ -569,5 +578,80 @@ public class DockCardsSweepTest extends SweepBase {
         } catch (Throwable e) {
             gesture(section, name, "NOT HOSTED here: " + e, false);
         }
+    }
+
+    /**
+     * A visit's Dock edits, a look and the Theme, then the window is rebuilt (the theme change
+     * recreates it): Undo, one press per change, and Revert still reach everything back to how the
+     * visit found it, the Dock included (round 3: the counter dropped to 2 and the Dock was lost).
+     */
+    @Test public void undoAndRevertReachAcrossARebuild() {
+        String section = "Dock: rebuild";
+        for (boolean revert : new boolean[] {false, true}) {
+            String name = "Dock edits, a look, Theme Dark, rebuild, then " + (revert ? "Revert" : "Undo each");
+            scenario(section, name, 0, rig -> {
+                Map<String, String> s0 = rig.snapshot();
+                dockEdits(rig);
+                rig.controller.setKeyedChoice(EditSession.Keyed.TITLE_BAR, "bottom");
+                rig.idle();
+                themeChip(rig, "Dark").performClick();
+                rig.idle();
+                if (!"true".equals(rig.snapshot().get("wallpaper.theme"))) throw new AssertionError("Dark not worn");
+                // Cells, Row height, the drag, the Tap, the Label, the look, the Theme.
+                int steps = 7;
+                rig.rebuild();
+                rig.stage.land(rig.activity);
+                rig.idle();
+                WidgetEditBar bar = stripOf(rig);
+                if (bar == null) throw new AssertionError("no strip after the rebuild");
+                if (revert) {
+                    Map<String, String[]> left = revertTo(rig, s0);
+                    gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left),
+                        left.isEmpty());
+                    // One Revert ends the visit's history: nothing counted, nothing to Undo.
+                    gesture(section, "Revert after the rebuild leaves the counter at 0",
+                        "badge '" + bar.doneBadge() + "', undo " + bar.canUndo(),
+                        bar.doneBadge().length() == 0 && !bar.canUndo());
+                    return;
+                }
+                int clicks = 0;
+                Map<String, String> before = rig.snapshot();
+                bar.undoButton().performClick();
+                rig.idle();
+                clicks++;
+                Map<String, String[]> first = diff(before, rig.snapshot());
+                gesture(section, "the first Undo after the rebuild takes the Theme back, alone", describe(first),
+                    first.size() == 1 && first.containsKey("wallpaper.theme"));
+                while (clicks < 20 && !diff(s0, rig.snapshot()).isEmpty() && bar.canUndo()) {
+                    bar.undoButton().performClick();
+                    rig.idle();
+                    clicks++;
+                }
+                Map<String, String[]> left = diff(s0, rig.snapshot());
+                gesture(section, name, (left.isEmpty() ? "restored" : "NOT restored: " + describe(left))
+                    + " in " + clicks + " Undos", left.isEmpty() && clicks == steps);
+            });
+        }
+    }
+
+    /** The Wallpaper card's Theme chip named {@code label}, as the card shows it. */
+    @NonNull
+    private static android.view.View themeChip(@NonNull DockRig rig, @NonNull String label) {
+        android.view.View chip = withText(rig.controller.wallpaperTheme(rig.activity), label);
+        if (chip == null) throw new AssertionError("no Theme chip " + label);
+        return chip;
+    }
+
+    @Nullable
+    private static android.view.View withText(@NonNull android.view.View view, @NonNull String text) {
+        if (view instanceof android.widget.TextView
+            && text.contentEquals(((android.widget.TextView) view).getText())) return view;
+        if (!(view instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            android.view.View found = withText(group.getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
     }
 }

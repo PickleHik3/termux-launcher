@@ -195,4 +195,34 @@ public class EditCardsSweepTest extends SweepBase {
             SWEPT.put(section, names.size());
         }
     }
+    // ------------------------------------------------------------------------------ the system keyboard
+
+    /**
+     * The system keyboard reaches edit mode through the activity's dispatch ({@code onImeMoved}),
+     * not the overlay's own insets listener, which never hears it on the phone (the editor layer
+     * stands beside the root, which consumes the insets). The open card stands above it, and
+     * goes back down when it hides.
+     */
+    @Test public void theOpenCardStandsAboveTheSystemKeyboard() throws Exception {
+        Rig rig = newRig(0);
+        rig.open(ThingIds.WALLPAPER);
+        java.lang.reflect.Method open = EditModeController.class.getDeclaredMethod("openCardView");
+        open.setAccessible(true);
+        View card = (View) open.invoke(rig.controller);
+        org.junit.Assert.assertNotNull("the Wallpaper card is open", card);
+        int restMargin = ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin;
+        int windowHeight = card.getRootView().getHeight();
+        int ime = windowHeight / 3;
+        rig.controller.onImeMoved(ime);
+        rig.idle();
+        int[] at = new int[2];
+        card.getLocationInWindow(at);
+        org.junit.Assert.assertTrue("the card's foot " + (at[1] + card.getHeight())
+                + " stands above the keyboard's top " + (windowHeight - ime),
+            at[1] + card.getHeight() <= windowHeight - ime);
+        rig.controller.onImeMoved(0);
+        rig.idle();
+        org.junit.Assert.assertEquals("the card goes back down with the keyboard", restMargin,
+            ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin);
+    }
 }

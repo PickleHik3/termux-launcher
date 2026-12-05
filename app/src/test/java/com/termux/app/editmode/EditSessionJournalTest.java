@@ -123,7 +123,7 @@ public class EditSessionJournalTest {
     }
 
     @Test
-    public void revertPutsEveryDomainBackAndLooksKeepsItsRevertAsAStep() {
+    public void revertPutsEveryDomainBackAndLeavesNoStep() {
         EditSession looks = EditSession.begin(store);
         looks.attachJournal(journal);
         Dock dock = new Dock();
@@ -135,12 +135,28 @@ public class EditSessionJournalTest {
 
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
         assertFalse(dock.session.dirty());
-        // Each domain's revert is its own step, so Undo right after Revert brings the change back.
+        // The journal's Revert is no step of any domain: the history ends at the start.
+        assertEquals(0, journal.size());
+        assertFalse(journal.undo());
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+        assertFalse(dock.session.dirty());
+    }
+
+    @Test
+    public void aRevertThatPutsTheDockBackLeavesNoStepAndNothingToUndoOrRevert() {
+        Dock dock = new Dock();
+        dock.session.attachJournal(journal);
+        dock.addKey("esc");
+        dock.addKey("tab");
         assertEquals(2, journal.size());
-        assertTrue(journal.undo());
-        assertTrue(journal.undo());
-        assertEquals(40, store.value(KEYBOARD, OPACITY));
-        assertTrue(dock.session.dirty());
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals(0, journal.size());
+        assertFalse(journal.canUndo());
+        assertFalse(dock.session.dirty());
+        assertEquals(0, dock.session.changes());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
     }
 
     @Test

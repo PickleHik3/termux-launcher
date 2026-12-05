@@ -72,6 +72,18 @@ public class DockButtonLookTest {
     }
 
     @Test
+    public void aToolCellDrawsItsLabelAsItsFaceAndKeepsTheToolAndItsGestures() {
+        DockAct split = DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT));
+        DockButton bare = DockButton.of(split);
+        DockButton labelled = bare.withLabel("\uf002");
+        assertEquals(null, DockButtonLook.toolCellLabel(bare));
+        assertEquals(null, DockButtonLook.toolCellLabel(bare.withLabel("")));
+        assertEquals("\uf002", DockButtonLook.toolCellLabel(labelled));
+        // Still the tool's button: it stays in the tool cells.
+        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolOf(labelled.tap()));
+    }
+
+    @Test
     public void theSecondKeyIsItsDisplayName() {
         assertNull(DockButtonLook.upLegend(key("esc")));
         assertEquals("Tab", DockButtonLook.upLegend(key("esc").withUp(DockAct.key("tab"))));

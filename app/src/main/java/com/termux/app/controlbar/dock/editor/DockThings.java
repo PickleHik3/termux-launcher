@@ -15,6 +15,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
@@ -220,9 +221,30 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             close();
             return;
         }
-        if (mController == null || !mController.isOpen()) open();
+        // A visit carried over a rebuild of the window continues here (the first attach after the
+        // park takes it, whoever parked it).
+        DockEditSession.Parked parked = sParked;
+        sParked = null;
+        boolean opening = mController == null || !mController.isOpen();
+        if (opening) open();
         DockEditorController controller = mController;
-        if (controller != null && controller.session() != null) controller.session().attachJournal(journal);
+        if (controller == null || controller.session() == null) return;
+        if (opening && parked != null && journal.awaits(EditJournal.DOMAIN_DOCK)) controller.takeBack(parked);
+        controller.session().attachJournal(journal);
+    }
+
+    /** The visit parked over a rebuild of the window, for the rebuilt window's Dock ({@link #park}). */
+    @Nullable private static DockEditSession.Parked sParked;
+
+    /**
+     * Edit mode is carried over a rebuild of the window: the Dock's steps and the visit's start stay
+     * for the rebuilt window's session, so Undo and Revert still reach the Dock as it was before.
+     */
+    @Override
+    public void park() {
+        DockEditorController controller = mController;
+        DockEditSession session = controller == null ? null : controller.session();
+        sParked = session == null ? null : session.park();
     }
 
     private void open() {
