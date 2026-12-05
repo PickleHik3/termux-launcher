@@ -276,11 +276,27 @@ public final class TerlGlassWear {
         boolean wasLive = worn.live;
         worn.live = live != null;
         worn.heldFrame = live != null ? null : worn.builder.frameNow();
+        logCardGlass(worn, "dress live=" + worn.live + " wasLive=" + wasLive + " refused=" + worn.refused
+            + " samples=" + worn.samples + " frame=" + (worn.heldFrame != null) + " attached="
+            + worn.anchor.isAttachedToWindow());
         Drawable built = worn.builder.build(live);
         SwappingGlass target = worn.glass;
         if (target != null) target.show(built);
         // A recording let go frees a slot: a glass refused one asks again.
         if (wasLive && !worn.live) retryRefused(worn);
+    }
+
+    /** TEMPORARY (tag CARDGLASS): what each dress of a Terl glass decided, with six caller frames. */
+    private static void logCardGlass(@NonNull Worn worn, @NonNull String what) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("t=").append(android.os.SystemClock.uptimeMillis()).append(' ').append(worn.element)
+            .append(' ').append(what).append(" from");
+        StackTraceElement[] st = new Throwable().getStackTrace();
+        for (int i = 2; i < Math.min(st.length, 8); i++) {
+            sb.append(' ').append(st[i].getClassName().substring(st[i].getClassName().lastIndexOf('.') + 1))
+                .append('.').append(st[i].getMethodName()).append(':').append(st[i].getLineNumber());
+        }
+        com.termux.shared.logger.Logger.logInfo("CARDGLASS", sb.toString());
     }
 
     /** Every glass granted Live but refused a picture asks for it again (a slot freed), but {@code except}. */
