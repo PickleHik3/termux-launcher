@@ -54,6 +54,22 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         notifyDataSetChanged();
     }
 
+    /**
+     * The list's side padding for the table: the sheet's inset less a cap's own gap, so a cap's face
+     * starts where the search field does.
+     */
+    static int listSidePx(@NonNull Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.round((com.termux.app.launcher.widget.WidgetPickerSheetView.SIDE_DP - CAP_GAP_DP) * density);
+    }
+
+    /** A header's start padding: its text lands where the search field's text does. */
+    private static int headerStartPx(@NonNull Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.round((com.termux.app.launcher.widget.WidgetPickerSheetView.FIELD_TEXT_INSET_DP
+            + CAP_GAP_DP) * density);
+    }
+
     /** Headers run the full width, caps take one column. */
     @NonNull
     GridLayoutManager.SpanSizeLookup spans(@NonNull GridLayoutManager manager) {
@@ -80,7 +96,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             header.setEllipsize(TextUtils.TruncateAt.END);
             header.setTextColor(M3.onSurfaceVariant(context));
             M3.textAppearance(header, com.google.android.material.R.attr.textAppearanceLabelLarge);
-            header.setPadding(Math.round(4 * density), Math.round(12 * density), 0, Math.round(4 * density));
+            header.setPadding(headerStartPx(context), Math.round(12 * density), 0, Math.round(4 * density));
             header.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             return new HeaderHolder(header);
