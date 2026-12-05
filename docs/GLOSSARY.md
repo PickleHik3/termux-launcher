@@ -1324,9 +1324,10 @@ window's card has two tabs: Window (its glass) and Text (font, size, colours, cu
 for every terminal).
 The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
 picker, a crop glyph for framing on the live screen), Dim, Drift, the **Depth effects** switch, the
-theme and Colours from wallpaper. The live screen is the preview. A picked picture shows in the
-launcher at once and is set on the phone once, on Done; Back leaves and puts the old picture back.
-Every other change stays as soon as it is made.
+theme and Colours from wallpaper. The live screen is the preview. A picked photo, video or shader,
+and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
+plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
+change stays as soon as it is made.
 The Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Cells across, Row height, Form
 (Docked or Floating), the pages, the link and keyboard glyphs and Copy as terl.conf. A Dock row's
 card holds when it shows and On every page; a drag on its left handle reorders it. A Dock button's
