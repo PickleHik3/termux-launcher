@@ -77,17 +77,34 @@ public class WallpaperPickerGridTest {
     }
 
     @Test
-    public void fiveRecentsWrapAndThePlusTileIsLast() {
+    public void atRestTheGridIsOneRowOfFourPicturesAndThePlusTile() {
         LinearLayout strip = strip(page(5, true));
-        assertEquals(2, strip.getChildCount());
-        LinearLayout first = (LinearLayout) strip.getChildAt(0);
-        LinearLayout second = (LinearLayout) strip.getChildAt(1);
-        assertEquals(WallpaperPickerPage.GRID_COLUMNS, first.getChildCount());
-        for (int i = 0; i < first.getChildCount(); i++) {
-            assertNotNull(first.getChildAt(i).getContentDescription());
+        assertEquals("one row", 1, strip.getChildCount());
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        assertEquals(WallpaperPickerPage.GRID_COLUMNS, row.getChildCount());
+        for (int i = 0; i < WallpaperPickerPage.GRID_COLUMNS - 1; i++) {
+            assertNotNull("a picture", row.getChildAt(i).getContentDescription());
         }
-        assertEquals("Choose photo", ((ViewGroup) second.getChildAt(0)).getChildAt(0).getContentDescription());
-        assertTrue("padded cells keep the columns", second.getChildCount() == WallpaperPickerPage.GRID_COLUMNS);
+        assertEquals("the plus tile is last", "Choose photo",
+            ((ViewGroup) row.getChildAt(WallpaperPickerPage.GRID_COLUMNS - 1)).getChildAt(0)
+                .getContentDescription());
+    }
+
+    @Test
+    public void theRowStartsAtTheCardsEdgeAndTilesShareItEvenly() {
+        LinearLayout row = (LinearLayout) strip(page(5, true)).getChildAt(0);
+        row.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        row.layout(0, 0, row.getMeasuredWidth(), row.getMeasuredHeight());
+        assertEquals("the first tile starts at the edge", 0, row.getChildAt(0).getLeft());
+        assertEquals("the last tile ends at the other edge", 360,
+            row.getChildAt(row.getChildCount() - 1).getRight());
+        int width = row.getChildAt(0).getWidth();
+        int gap = row.getChildAt(1).getLeft() - row.getChildAt(0).getRight();
+        for (int i = 1; i < row.getChildCount(); i++) {
+            assertEquals("equal tiles", width, row.getChildAt(i).getWidth(), 1);
+            assertEquals("equal gaps", gap, row.getChildAt(i).getLeft() - row.getChildAt(i - 1).getRight(), 1);
+        }
     }
 
     @Test

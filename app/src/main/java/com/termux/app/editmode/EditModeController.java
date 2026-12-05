@@ -1659,14 +1659,14 @@ public final class EditModeController {
     }
 
     /**
-     * The Wallpaper card's looks (Dim, Drift, Theme, Colours from wallpaper) as rows of their own,
-     * for the card a slice registers over this one; empty while the host has no wallpaper.
+     * The Wallpaper card's Dim and Drift rows, for the card a slice registers over this one (its
+     * Theme rows are {@link #wallpaperTheme}); empty while the host has no wallpaper.
      */
     @NonNull
     public View wallpaperLooks(@NonNull Context context) {
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);
-        if (mHost.wallpaper() != null) addWallpaperLooks(context, rows);
+        if (mHost.wallpaper() != null) addWallpaperDimAndDrift(context, rows);
         return rows;
     }
 
@@ -1699,16 +1699,37 @@ public final class EditModeController {
     }
 
     private void addWallpaperLooks(@NonNull Context context, @NonNull LinearLayout card) {
+        if (mHost.wallpaper() == null) return;
+        addWallpaperDimAndDrift(context, card);
+        addWallpaperTheme(context, card);
+    }
+
+    private void addWallpaperDimAndDrift(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return;
+        // Dim on one line (label, slider, value), as the Dock card's sliders are.
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
+            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim, true));
         mDriftSwitch = addSwitchRow(context, card, R.string.edit_mode_drift, on -> {
             if (mSession == null) return;
             mSession.setDrift(on);
             refresh();
         });
+    }
 
+    /**
+     * The Wallpaper card's Theme (System, Light, Dark, Black) and Colours from wallpaper rows,
+     * which follow Depth effects on the card; empty while the host has no wallpaper.
+     */
+    @NonNull
+    public View wallpaperTheme(@NonNull Context context) {
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        if (mHost.wallpaper() != null) addWallpaperTheme(context, rows);
+        return rows;
+    }
+
+    private void addWallpaperTheme(@NonNull Context context, @NonNull LinearLayout card) {
         card.addView(rowLabel(context, R.string.edit_mode_theme));
         LinearLayout themes = new LinearLayout(context);
         themes.setOrientation(LinearLayout.HORIZONTAL);
@@ -2437,6 +2458,20 @@ public final class EditModeController {
         return bar == null ? null : bar.readings();
     }
 
+    /** Where status stands ({@code StatusPlacement}: dock, top or hidden), or null with no bar. */
+    @Nullable
+    public String barStatusPlace() {
+        EditSession.Bar bar = barSettings();
+        return bar == null ? null : com.termux.app.controlbar.StatusPlacement.of(bar.statusPlace());
+    }
+
+    /** Moves status into the Dock, to the top or hides it, as one step of the visit (the Dock card's Status row). */
+    public void setBarStatusPlace(@NonNull String place) {
+        if (!isOpen() || mSession == null) return;
+        mSession.setBarStatusPlace(place);
+        refresh();
+    }
+
     /** Changes the readings status shows as one step of the visit (a Readings block's card). */
     public void setBarReadings(@NonNull String shown) {
         if (!isOpen() || mSession == null) return;
@@ -2885,7 +2920,9 @@ public final class EditModeController {
                 out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, place,
                     context.getString(R.string.edit_mode_card_control_bar), this::barBox));
             }
-            if (barSettings() != null) {
+            // In the Dock status is the Dock's blocks, edited there: no Status bar thing then. On top
+            // or hidden it is listed (hidden, so Stands can bring it back).
+            if (barSettings() != null && !com.termux.app.controlbar.StatusPlacement.DOCK.equals(barStatusPlace())) {
                 out.add(new Thing(ThingIds.STATUS, ThingIds.STATUS, null,
                     context.getString(R.string.edit_mode_card_status), this::statusBox));
             }

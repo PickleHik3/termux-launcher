@@ -637,6 +637,26 @@ public class DockThingsIntegrationTest {
         assertTrue(labelled(view, docked).isSelected());
     }
 
+    @Test
+    public void statusRowOnTheDockCardMovesStatusOut() {
+        open();
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        assertNotNull(labelled(view, activity.getString(R.string.edit_mode_status)));
+        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_dock)).isSelected());
+        labelled(view, activity.getString(R.string.edit_mode_status_top)).performClick();
+        assertEquals("top", editMode.bar.place);
+        section.refresh();
+        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_top)).isSelected());
+        assertNull("the Dock's blocks carry style and readings", labelled(view,
+            activity.getString(R.string.edit_mode_status_style)));
+        editMode.session.undo();
+        section.refresh();
+        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_dock)).isSelected());
+    }
+
     // ------------------------------------------------------------------------------ the overlay and the sheet
 
     @Test
@@ -768,6 +788,9 @@ public class DockThingsIntegrationTest {
     /** The readings switched on, as the bar keeps them. */
     private static final class Bar implements EditSession.Bar {
         String shown = "cpu,ram,battery,weather,media";
+        String place = "dock";
+        @NonNull @Override public String statusPlace() { return place; }
+        @Override public void setStatusPlace(@NonNull String value) { place = value; }
         @NonNull @Override public String readings() { return shown; }
         @Override public void setReadings(@NonNull String value) { shown = value; }
         @Override public boolean reading() { return true; }
@@ -802,6 +825,8 @@ public class DockThingsIntegrationTest {
 
         @Nullable @Override public String readings() { return bar.readings(); }
         @Override public void setReadings(@NonNull String shown) { session.setBarReadings(shown); }
+        @Nullable @Override public String statusPlace() { return bar.place; }
+        @Override public void setStatusPlace(@NonNull String place) { session.setBarStatusPlace(place); }
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
         @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
 
