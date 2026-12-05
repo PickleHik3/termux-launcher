@@ -5,6 +5,7 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.text.Layout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,6 +31,7 @@ final class ToolDrawer {
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons;
     @NonNull private final List<RectF> mToolCells;
     @NonNull private final List<ControlBarTool> mToolOrder;
+    @NonNull private final Map<ControlBarTool, Layout> mToolLabels;
     @NonNull private final List<RectF> mPinnedCells;
     @NonNull private final float[] mDotXY = new float[2];
     @NonNull private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,8 +39,16 @@ final class ToolDrawer {
     /** How far the lit tool's disc stands in from its cell: a capsule's cells fill its height. */
     private float mLitInsetPx;
 
+    /** A drawer whose tools carry no Label: they draw their glyphs. */
     ToolDrawer(@NonNull BarDrawKit kit, @NonNull Map<ControlBarTool, Drawable> toolIcons,
                @NonNull List<RectF> toolCells, @NonNull List<ControlBarTool> toolOrder,
+               @NonNull List<RectF> pinnedCells) {
+        this(kit, toolIcons, toolCells, toolOrder, new java.util.EnumMap<>(ControlBarTool.class), pinnedCells);
+    }
+
+    ToolDrawer(@NonNull BarDrawKit kit, @NonNull Map<ControlBarTool, Drawable> toolIcons,
+               @NonNull List<RectF> toolCells, @NonNull List<ControlBarTool> toolOrder,
+               @NonNull Map<ControlBarTool, Layout> toolLabels,
                @NonNull List<RectF> pinnedCells) {
         mKit = kit;
         mFill = kit.fill;
@@ -46,6 +56,7 @@ final class ToolDrawer {
         mToolIcons = toolIcons;
         mToolCells = toolCells;
         mToolOrder = toolOrder;
+        mToolLabels = toolLabels;
         mPinnedCells = pinnedCells;
     }
 
@@ -76,8 +87,18 @@ final class ToolDrawer {
                 mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
                 canvas.drawRoundRect(mLit, r, r, mFill);
             }
-            drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP),
-                lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220));
+            int ink = lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220);
+            Layout label = mToolLabels.get(mToolOrder.get(i));
+            if (label != null) {
+                RectF cell = mToolCells.get(i);
+                label.getPaint().setColor(ink);
+                int save = canvas.save();
+                canvas.translate(cell.centerX() - label.getWidth() / 2f, cell.centerY() - label.getHeight() / 2f);
+                label.draw(canvas);
+                canvas.restoreToCount(save);
+                continue;
+            }
+            drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP), ink);
         }
         if (!pinnedToo) return;
         for (int i = 0; i < mPinnedCells.size() && first + i < pinned.size(); i++) {

@@ -118,13 +118,13 @@ final class DockButtonLook {
     }
 
     /**
-     * The tool whose own cell {@code button} takes: an Action naming a tool, unless it has a label, which
-     * is its face and keeps it an ordinary button. Null for anything else.
+     * What a tool's cell draws for {@code button} instead of the tool's glyph: its Label, which is its
+     * face. Null when it has none, and the cell keeps the glyph. The tool cell keeps every gesture.
      */
     @Nullable
-    static ControlBarTool toolCellOf(@NonNull DockButton button) {
-        if (button.label() != null && !button.label().isEmpty()) return null;
-        return button.tap().kind() == DockAct.Kind.ACTION ? toolOf(button.tap()) : null;
+    static String toolCellLabel(@NonNull DockButton button) {
+        String label = button.label();
+        return label == null || label.isEmpty() ? null : label;
     }
 
     /**

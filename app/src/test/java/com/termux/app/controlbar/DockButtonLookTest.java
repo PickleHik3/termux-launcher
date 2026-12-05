@@ -72,17 +72,15 @@ public class DockButtonLookTest {
     }
 
     @Test
-    public void aLabelReplacesAToolGlyphAndTheButtonLeavesTheToolCells() {
+    public void aToolCellDrawsItsLabelAsItsFaceAndKeepsTheToolAndItsGestures() {
         DockAct split = DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT));
         DockButton bare = DockButton.of(split);
         DockButton labelled = bare.withLabel("\uf002");
-        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolCellOf(bare));
-        assertEquals(null, DockButtonLook.toolCellOf(labelled));
-        assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(labelled));
-        assertEquals("\uf002", DockButtonLook.legend(labelled));
-        // An empty label shows the default glyph again.
-        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolCellOf(bare.withLabel("")));
-        assertEquals(DockButtonLook.Face.TOOL_GLYPH, DockButtonLook.face(bare.withLabel("")));
+        assertEquals(null, DockButtonLook.toolCellLabel(bare));
+        assertEquals(null, DockButtonLook.toolCellLabel(bare.withLabel("")));
+        assertEquals("\uf002", DockButtonLook.toolCellLabel(labelled));
+        // Still the tool's button: it stays in the tool cells.
+        assertEquals(ControlBarTool.SPLIT, DockButtonLook.toolOf(labelled.tap()));
     }
 
     @Test

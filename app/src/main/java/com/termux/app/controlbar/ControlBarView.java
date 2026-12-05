@@ -587,6 +587,8 @@ public final class ControlBarView extends View {
     private boolean mStripRail;
     @NonNull private final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
+    /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
+    @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
     @NonNull private final Runnable mHold = this::fireHold;
@@ -788,7 +790,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
-        mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
+        mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mToolLabels, mPinnedCells);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
@@ -1687,9 +1689,11 @@ public final class ControlBarView extends View {
      */
     private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order) {
         for (int k = from; k < mButtonItems.size(); ) {
-            // An Action naming a tool, with no label of its own (a label is the face: the button stays
-            // a button); the Text field only borrows the keyboard's glyph.
-            ControlBarTool each = DockButtonLook.toolCellOf(mButtonItems.get(k).button());
+            com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(k).button();
+            com.termux.app.controlbar.dock.DockAct act = button.tap();
+            // An Action naming a tool; the Text field only borrows the keyboard's glyph.
+            ControlBarTool each = act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+                ? DockButtonLook.toolOf(act) : null;
             if (each == null) {
                 k++;
                 continue;
@@ -1702,6 +1706,12 @@ public final class ControlBarView extends View {
             cell.bottom = centre + half;
             cells.add(cell);
             order.add(each);
+            // A Label is the tool cell's face; the gestures stay the tool's.
+            String label = DockButtonLook.toolCellLabel(button);
+            if (label != null) {
+                mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
+                    Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
+            }
             mButtonItems.remove(k);
         }
     }
@@ -3057,6 +3067,7 @@ public final class ControlBarView extends View {
         int height = contentHeightPx();
         mToolCells.clear();
         mToolOrder.clear();
+        mToolLabels.clear();
         mPinnedCells.clear();
         mRunMore.setEmpty();
         mRunPages = 1;

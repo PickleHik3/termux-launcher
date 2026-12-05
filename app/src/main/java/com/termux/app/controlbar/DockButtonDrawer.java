@@ -163,6 +163,19 @@ final class DockButtonDrawer {
         return legend == null ? null : legend.getText();
     }
 
+    /**
+     * A tool cell's Label as one line {@code width} wide, drawn in place of the tool's glyph: the same
+     * sizes, face and Nerd Font spans as an ordinary button's legend. Made when placing, never per frame.
+     */
+    @NonNull
+    Layout toolLabel(@NonNull DockButton button, @NonNull String label, int width) {
+        mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
+        mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
+        mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
+        return line(label, new TextPaint(paintFor(DockButtonLook.size(button, label))), width,
+            Layout.Alignment.ALIGN_CENTER);
+    }
+
     @NonNull
     private TextPaint paintFor(@NonNull DockButtonLook.Size size) {
         switch (size) {
