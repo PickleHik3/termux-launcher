@@ -103,4 +103,6 @@ oneway interface ILinuxWindowsCallback {
      * a change, and replayed with the window once it is known.
      */
     void onWindowOpaque(long id, boolean opaque);
+    /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
+    void onIdleStopRefused();
 }

@@ -22,8 +22,8 @@ use smithay::reexports::wayland_server::{
 };
 
 use crate::text_field::{
-    bytes_after, bytes_before, split_text, truncate_text, utf16_to_byte, FieldTracker, InputState,
-    MAX_TEXT_BYTES,
+    bytes_after, bytes_before, sends_leave, split_text, truncate_text, utf16_to_byte, FieldTracker,
+    InputState, MAX_TEXT_BYTES,
 };
 
 use super::host::State;
@@ -72,11 +72,18 @@ impl State {
         if ti.focus == surface {
             return;
         }
-        if let Some(old) = ti.focus.take().filter(|s| s.is_alive()) {
-            for i in ti.instances.iter_mut().filter(|i| i.input.entered) {
-                i.object.leave(&old);
-                i.input.leave();
+        // Every entered text input leaves, also when the old surface is gone: one left entered
+        // would be told to leave the next focus, a surface of another client, which the
+        // protocol library refuses by ending the compositor.
+        let old = ti.focus.take().filter(|s| s.is_alive());
+        for i in ti.instances.iter_mut().filter(|i| i.input.entered) {
+            let same_client = old.as_ref().is_some_and(|o| i.object.id().same_client_as(&o.id()));
+            if sends_leave(old.is_some(), same_client) {
+                if let Some(old) = old.as_ref() {
+                    i.object.leave(old);
+                }
             }
+            i.input.leave();
         }
         if let Some(new) = surface.as_ref() {
             let id = new.id();

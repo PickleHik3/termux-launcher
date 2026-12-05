@@ -78,6 +78,10 @@ public class LorieView extends SurfaceView implements InputStub {
      */
     private long lastClipboardTimestamp = 0;
     private long mNativeContext;
+    private boolean zeroContextWarned = false;
+    /** What the native side was last told, kept so a new context can be told again. */
+    private boolean stylusEnabled = false;
+    private int lockKeysState = 0;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -315,7 +319,8 @@ public class LorieView extends SurfaceView implements InputStub {
         @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
 
         @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int f, int width, int height) {
-            LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
+            if (live("surfaceChanged"))
+                LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
             width = getMeasuredWidth();
             height = getMeasuredHeight();
 
@@ -324,7 +329,8 @@ public class LorieView extends SurfaceView implements InputStub {
         }
 
         @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            LorieView.this.surfaceChanged(mNativeContext, null);
+            if (live("surfaceDestroyed"))
+                LorieView.this.surfaceChanged(mNativeContext, null);
         }
     };
 
@@ -348,14 +354,80 @@ public class LorieView extends SurfaceView implements InputStub {
         });
     }
 
+    /**
+     * The launcher reuses one view across windows (a closed Display tile parks it, the wall hands
+     * it to a tile), and the context dies on every detach, so an attach that finds none makes a
+     * new one. Upstream makes a new view per activity and never needs this. The new context holds
+     * no connection, no size and no preferences: the controller connects it, and a surface the
+     * holder already has is handed over here rather than waiting for a callback that may have run.
+     */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!NativeContextState.needsNewContext(mNativeContext))
+            return;
+        mNativeContext = nativeInit();
+        zeroContextWarned = false;
+        // The new context has heard no size.
+        windowChangeGate.forget();
+        replayNativeState();
+        Surface surface = getHolder().getSurface();
+        if (surface != null && surface.isValid()) {
+            surfaceChanged(mNativeContext, surface);
+            updateViewport();
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         // The page can go without anyone telling us; a listener left on the clipboard manager
         // would outlive the native context it announces into.
         setClipboardSyncActive(false);
-        nativeDestroy(mNativeContext);
+        if (mNativeContext != 0)
+            nativeDestroy(mNativeContext);
         mNativeContext = 0;
+    }
+
+    /**
+     * True when a call into native reaches a live context. A zero context drops the call, so it
+     * is said once per detach instead of going silently nowhere.
+     */
+    private boolean live(String what) {
+        if (NativeContextState.canTakeConnection(mNativeContext))
+            return true;
+        if (!zeroContextWarned) {
+            zeroContextWarned = true;
+            Log.w("LorieView", what + " dropped: the view has no native context (not attached)");
+        }
+        return false;
+    }
+
+    /**
+     * Tells a new native context what the old one had been told. Only values that differ from a
+     * fresh context's are sent, so a view that was never zoomed, stylus-enabled or lock-keyed
+     * makes no extra calls. Run on attach, and again once connected, because the native side may
+     * hold these only for a connected client. What is not replayed needs none: the viewport and
+     * its hidden bottom are recomputed by {@link #updateViewport()}, the filtering and clipboard
+     * flags by {@link #reloadPreferences}, and a pinch's zoom anchor is a gesture's own and starts
+     * cleared in a new context, as it is when a pinch ends.
+     */
+    private void replayNativeState() {
+        if (mNativeContext == 0)
+            return;
+        // A frozen (floating) window shows 100 whatever the zoom is, as onPictureInPictureModeChanged does.
+        int zoom = dimensionsFrozen ? 100 : Math.round(rendererZoom);
+        if (zoom != 100)
+            setRendererZoom(mNativeContext, zoom);
+        if (stylusEnabled)
+            requestStylusEnabled(mNativeContext, true);
+        if (lockKeysState != 0)
+            sendLockKeysState(mNativeContext, lockKeysState);
+    }
+
+    /** True when the view can take a connection now: it is attached and holds a native context. */
+    public boolean canTakeConnection() {
+        return NativeContextState.canTakeConnection(mNativeContext);
     }
 
     public void setCallback(Callback callback) {
@@ -467,7 +539,8 @@ public class LorieView extends SurfaceView implements InputStub {
 
         if (!windowChangeGate.shouldSend(p.x, p.y, framerate, name))
             return;
-        sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
+        if (live("sendWindowChange"))
+            sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
     }
 
     @Keep
@@ -564,7 +637,8 @@ public class LorieView extends SurfaceView implements InputStub {
             inputSourceWidth = p.x;
             inputSourceHeight = p.y;
         }
-        setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
+        if (live("setViewport"))
+            setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
 
         updateInputTransform();
         if (!dimensionsFrozen)
@@ -654,10 +728,12 @@ public class LorieView extends SurfaceView implements InputStub {
 
     public void reloadPreferences(Prefs p) {
         String filtering = p.displayFilteringMode.get();
-        setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
+        if (live("reloadPreferences"))
+            setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
         clipboardSyncEnabled = p.clipboardEnable.get();
-        setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
+        if (live("reloadPreferences"))
+            setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
         if (activity != null && activity.mInputHandler != null)
             activity.mInputHandler.refreshInputDevices();
     }
@@ -684,7 +760,8 @@ public class LorieView extends SurfaceView implements InputStub {
 
         // A requesting X11 client blocks on a SelectionNotify, so this must always answer, even
         // with an empty string, or the request is left unresolved.
-        sendClipboardEvent(mNativeContext, text.getBytes(UTF_8));
+        if (mNativeContext != 0)
+            sendClipboardEvent(mNativeContext, text.getBytes(UTF_8));
         if (!text.isEmpty())
             Log.d("CLIP", "sending clipboard contents: " + text);
     }
@@ -928,7 +1005,11 @@ public class LorieView extends SurfaceView implements InputStub {
     public void connect(int fd) {
         // A new connection (or none) has heard no size yet.
         windowChangeGate.forget();
-        connect(mNativeContext, fd);
+        if (live("connect")) {
+            connect(mNativeContext, fd);
+            if (fd >= 0)
+                replayNativeState();
+        }
     }
     @FastNative private static native void connect(long ptr, int fd);
 
@@ -937,33 +1018,43 @@ public class LorieView extends SurfaceView implements InputStub {
     public boolean connected() { return mNativeContext != 0 && connected(mNativeContext); }
     @CriticalNative private static native boolean connected(long ptr);
 
-    public void startLogcat(int fd) { startLogcat(mNativeContext, fd); }
+    public void startLogcat(int fd) { if (mNativeContext != 0) startLogcat(mNativeContext, fd); }
     @FastNative private static native void startLogcat(long ptr, int fd);
 
     public void adjustRendererZoom(int delta) {
         rendererZoom = MathUtils.clamp(rendererZoom + delta, 100, 400);
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
     }
 
     /** Multiplies the current zoom by {@code factor}; returns the resulting percentage (100-400). */
     public int adjustRendererZoomByFactor(float factor) {
         rendererZoom = MathUtils.clamp(rendererZoom * factor, 100f, 400f);
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
         return Math.round(rendererZoom);
     }
 
     /** Pins a source point to a fraction of the viewport, so pan follows a pinch instead of the cursor. */
     public void setPinchZoomFocus(float sourceX, float sourceY, float fracX, float fracY) {
-        setZoomAnchor(mNativeContext, sourceX, sourceY, fracX, fracY);
+        if (mNativeContext != 0)
+            setZoomAnchor(mNativeContext, sourceX, sourceY, fracX, fracY);
     }
 
     /** Resumes normal cursor-following pan once a pinch ends. */
     public void clearPinchZoomFocus() {
-        clearZoomAnchor(mNativeContext);
+        if (mNativeContext != 0)
+            clearZoomAnchor(mNativeContext);
     }
 
-    /** The real X11 pointer position - unlike RenderData's copy, always accurate in trackpad mode. */
+    /**
+     * The real X11 pointer position - unlike RenderData's copy, always accurate in trackpad mode.
+     * A view with no native context has no pointer: it answers the middle of what it shows, which
+     * the pan-edge clamp leaves where it is.
+     */
     public PointF getRealCursorPosition() {
+        if (mNativeContext == 0)
+            return new PointF(inputSourceLeft + inputSourceWidth / 2f, inputSourceTop + inputSourceHeight / 2f);
         long packed = getCursorPosition(mNativeContext);
         return new PointF((float) (packed >>> 32), (float) (packed & 0xFFFFFFFFL));
     }
@@ -978,7 +1069,8 @@ public class LorieView extends SurfaceView implements InputStub {
 
     /** Asks the X server to echo {@code serial} back once every event sent before this one has actually been applied. */
     public void sendSync(int serial) {
-        sendSync(mNativeContext, serial);
+        if (mNativeContext != 0)
+            sendSync(mNativeContext, serial);
     }
 
     @Keep
@@ -1000,37 +1092,39 @@ public class LorieView extends SurfaceView implements InputStub {
 
     public void resetRendererZoom() {
         rendererZoom = 100f;
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
     }
 
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
         freezeDimensions(isInPictureInPictureMode);
         // Zooming a floating window makes no sense, but the zoom is restored along with the size.
-        setRendererZoom(mNativeContext, isInPictureInPictureMode ? 100 : Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, isInPictureInPictureMode ? 100 : Math.round(rendererZoom));
     }
 
-    public void sendMouseEvent(float x, float y, int whichButton, boolean buttonDown, boolean relative) { sendMouseEvent(mNativeContext, x, y, whichButton, buttonDown, relative); }
+    public void sendMouseEvent(float x, float y, int whichButton, boolean buttonDown, boolean relative) { if (mNativeContext != 0) sendMouseEvent(mNativeContext, x, y, whichButton, buttonDown, relative); }
     @FastNative private native void sendMouseEvent(long ptr, float x, float y, int whichButton, boolean buttonDown, boolean relative);
 
-    public void sendTouchEvent(int action, int id, int x, int y) { sendTouchEvent(mNativeContext, action, id, x, y); }
+    public void sendTouchEvent(int action, int id, int x, int y) { if (mNativeContext != 0) sendTouchEvent(mNativeContext, action, id, x, y); }
     @FastNative private native void sendTouchEvent(long ptr, int action, int id, int x, int y);
 
-    public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) { sendStylusEvent(mNativeContext, x, y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode); }
+    public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) { if (mNativeContext != 0) sendStylusEvent(mNativeContext, x, y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode); }
     @FastNative private native void sendStylusEvent(long ptr, float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode);
 
-    public void requestStylusEnabled(boolean enabled) { requestStylusEnabled(mNativeContext, enabled); }
+    public void requestStylusEnabled(boolean enabled) { stylusEnabled = enabled; if (mNativeContext != 0) requestStylusEnabled(mNativeContext, enabled); }
     @FastNative private native void requestStylusEnabled(long ptr, boolean enabled);
 
-    public void sendLockKeysState(int state) { sendLockKeysState(mNativeContext, state); }
+    public void sendLockKeysState(int state) { lockKeysState = state; if (mNativeContext != 0) sendLockKeysState(mNativeContext, state); }
     @FastNative private native void sendLockKeysState(long ptr, int state);
 
-    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
+    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return mNativeContext != 0 && sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
     @FastNative private native boolean sendKeyEvent(long ptr, int scanCode, int keyCode, boolean keyDown);
 
-    public void sendTextEvent(byte[] text) { sendTextEvent(mNativeContext, text); }
+    public void sendTextEvent(byte[] text) { if (mNativeContext != 0) sendTextEvent(mNativeContext, text); }
     @FastNative private native void sendTextEvent(long ptr, byte[] text);
 
-    public boolean requestConnection() { return requestConnection(mNativeContext); }
+    public boolean requestConnection() { return mNativeContext != 0 && requestConnection(mNativeContext); }
     @CriticalNative private static native boolean requestConnection(long ptr);
 
     @CriticalNative public static native long getLastInputTimestamp();

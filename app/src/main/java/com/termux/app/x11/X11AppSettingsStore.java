@@ -27,6 +27,8 @@ public final class X11AppSettingsStore {
     private static final String PREFS_KEY_V1 = "x11_app_settings_v1";
     /** One app's display choice is stored under this prefix plus its id. */
     private static final String PREFS_KEY_DISPLAY_PREFIX = "x11_app_display_";
+    /** One app's Run through X11 choice is stored under this prefix plus its id. */
+    private static final String PREFS_KEY_VIA_X11_PREFIX = "x11_app_via_x11_";
     /** One app's own Linux window opacity (percent) is stored under this prefix plus its id (#423). */
     public static final String PREFS_KEY_OPACITY_PREFIX = "x11_app_opacity_";
     /** The display's own paste shortcut; the settings page and the keyboard both read it here. */
@@ -124,6 +126,21 @@ public final class X11AppSettingsStore {
     public void setDisplay(@NonNull String appId,
                            @NonNull com.termux.app.wayland.LinuxDisplayBackend.Choice choice) {
         String key = PREFS_KEY_DISPLAY_PREFIX + appId;
+        if (choice.value == null) sharedPreferences.edit().remove(key).apply();
+        else sharedPreferences.edit().putString(key, choice.value).apply();
+    }
+
+    /** Whether the app runs through X11 inside Windows; Automatic when nothing is stored. */
+    @NonNull
+    public com.termux.app.wayland.LinuxAppX11Route.Stored viaX11(@NonNull String appId) {
+        return com.termux.app.wayland.LinuxAppX11Route.Stored.parse(
+            sharedPreferences.getString(PREFS_KEY_VIA_X11_PREFIX + appId, null));
+    }
+
+    /** Automatic clears the choice. Kept beside, not inside, the JSON overrides. */
+    public void setViaX11(@NonNull String appId,
+                          @NonNull com.termux.app.wayland.LinuxAppX11Route.Stored choice) {
+        String key = PREFS_KEY_VIA_X11_PREFIX + appId;
         if (choice.value == null) sharedPreferences.edit().remove(key).apply();
         else sharedPreferences.edit().putString(key, choice.value).apply();
     }

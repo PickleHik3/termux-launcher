@@ -103,7 +103,10 @@ use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
-use crate::window_class::{announces, waits_for_parent, WindowClass, WindowHints, WindowKind, PARENT_WAIT};
+use crate::window_class::{
+    announce_waiting_children, announces, arrive, idle_stop_allowed, opening_after, overdue, AnnounceState, Arrival, Lifecycle,
+    WindowClass, WindowHints, WindowKind, PARENT_WAIT,
+};
 use crate::protocol::*;
 use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
@@ -143,6 +146,9 @@ pub struct TouchPoints {
 
 /// What Java asks of the compositor thread. Times are Android uptime milliseconds.
 pub enum Command {
+    /// Stop unless a toplevel is announced or (without `announced_only`) opening; the answer
+    /// goes to `reply`. `signal` and `stopping` are the host handle's own.
+    IdleStop { announced_only: bool, signal: LoopSignal, stopping: Arc<AtomicBool>, reply: std::sync::mpsc::Sender<bool> },
     /// `token`: told back once the first frame reached the Surface (`HostEvents::surface_presented`); 0 for none.
     SetWindow { id: i64, window: Option<NativeWindow>, token: i32 },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
@@ -461,6 +467,9 @@ pub struct Toplevel {
     pub id: i64,
     pub shell: Shell,
     announced: bool,
+    /// On its way to the launcher's screen (`window_class::opening_after`): created or given a
+    /// first configure, and not yet announced or withdrawn. Holds off an idle stop.
+    opening: bool,
     /// The launcher was told this window holds an idle inhibitor (`State::refresh_inhibit`).
     pub inhibiting: bool,
     /// The launcher was told this X11 window's urgency hint is set (`activation::urgency_change`).
@@ -1135,6 +1144,7 @@ impl State {
             Command::SetPreedit { id, text, cursor } => self.set_preedit(id, text, cursor),
             Command::DeleteSurrounding { id, before, after } => self.delete_surrounding(id, before, after),
             Command::Dump { id, path } => self.dump(id, &path),
+            Command::IdleStop { announced_only, signal, stopping, reply } => self.idle_stop(announced_only, signal, stopping, reply),
         }
     }
 
@@ -2299,17 +2309,17 @@ impl State {
     /// parent's announce, which announces it too, at most `PARENT_WAIT`, after which
     /// `announce_overdue` announces it without a parent.
     fn announce_or_wait(&mut self, i: usize) {
-        let now = Instant::now();
-        let first = self.toplevels[i].parent_wait.is_none();
-        let since = *self.toplevels[i].parent_wait.get_or_insert(now);
-        if waits_for_parent(self.parent_pending(i), now.saturating_duration_since(since)) {
-            if first && !self.arm_parent_wait() {
-                // No timer, no wait: a window must never stay unannounced.
-                self.announce_classed(i);
+        let (since, arrival) = arrive(&self.announce_states(), i, Instant::now());
+        self.toplevels[i].parent_wait = Some(since);
+        match arrival {
+            Arrival::Announce => self.announce_classed(i),
+            Arrival::Wait { first } => {
+                if first && !self.arm_parent_wait() {
+                    // No timer, no wait: a window must never stay unannounced.
+                    self.announce_classed(i);
+                }
             }
-            return;
         }
-        self.announce_classed(i);
     }
 
     /// Classes an xdg toplevel from its hints, then announces it; it no longer waits.
@@ -2321,12 +2331,22 @@ impl State {
         self.announce(i);
     }
 
-    /// Whether toplevel `i` names an xdg parent that is a toplevel not yet announced.
-    fn parent_pending(&self, i: usize) -> bool {
-        let Shell::Xdg(s) = &self.toplevels[i].shell else { return false };
-        s.parent().is_some_and(|p| {
-            self.toplevels.iter().any(|t| !t.announced && t.shell.wl_surface().as_ref() == Some(&p))
-        })
+    /// What the announce decision reads of every toplevel (`window_class::AnnounceState`): its
+    /// xdg parent is the toplevel that owns that surface.
+    fn announce_states(&self) -> Vec<AnnounceState> {
+        self.toplevels
+            .iter()
+            .map(|t| AnnounceState {
+                announced: t.announced,
+                wait_since: t.parent_wait,
+                parent: match &t.shell {
+                    Shell::Xdg(s) => s
+                        .parent()
+                        .and_then(|p| self.toplevels.iter().position(|o| o.shell.wl_surface().as_ref() == Some(&p))),
+                    _ => None,
+                },
+            })
+            .collect()
     }
 
     /// One timer, `PARENT_WAIT` from now, for the windows that started waiting now. False when it
@@ -2347,32 +2367,36 @@ impl State {
 
     /// Announces every window whose wait for its parent ran out, without a parent.
     fn announce_overdue(&mut self) {
-        let now = Instant::now();
-        for i in 0..self.toplevels.len() {
-            let t = &self.toplevels[i];
-            let Some(since) = t.parent_wait else { continue };
-            if !t.announced && now.saturating_duration_since(since) >= PARENT_WAIT {
-                linfo!("window waited {} ms for its parent, which never mapped: announced alone", PARENT_WAIT.as_millis());
-                self.announce_classed(i);
-            }
+        for i in overdue(&self.announce_states(), Instant::now()) {
+            linfo!("window waited {} ms for its parent, which never mapped: announced alone", PARENT_WAIT.as_millis());
+            self.announce_classed(i);
         }
     }
 
     /// Announces the windows waiting for toplevel `i`, just announced, as their parent.
     fn announce_waiting_children(&mut self, i: usize) {
-        let Some(parent) = self.toplevels[i].shell.wl_surface() else { return };
-        for j in 0..self.toplevels.len() {
-            let t = &self.toplevels[j];
-            if t.announced || t.parent_wait.is_none() {
-                continue;
+        if self.toplevels[i].shell.wl_surface().is_none() {
+            return;
+        }
+        // The planned announces go out here, each without its own look for waiters: the plan
+        // already holds the waiters of the waiters, in the order the nested calls gave.
+        for a in announce_waiting_children(&mut self.announce_states(), i) {
+            self.toplevels[a.index].parent_wait = None;
+            if matches!(self.toplevels[a.index].shell, Shell::Xdg(_)) {
+                self.set_class(a.index);
             }
-            if matches!(&t.shell, Shell::Xdg(s) if s.parent().as_ref() == Some(&parent)) {
-                self.announce_classed(j);
-            }
+            self.announce_one(a.index);
         }
     }
 
     pub fn announce(&mut self, i: usize) {
+        self.announce_one(i);
+        // A dialog that drew before this window did is announced now, as its dialog.
+        self.announce_waiting_children(i);
+    }
+
+    /// Tells the launcher about toplevel `i`.
+    fn announce_one(&mut self, i: usize) {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (title, app_id) = self.toplevels[i].shell.names();
         let pid = self.toplevels[i].shell.client_pid(&self.display_handle);
@@ -2387,6 +2411,7 @@ impl State {
         let t = &mut self.toplevels[i];
         t.id = id;
         t.announced = true;
+        t.opening = opening_after(Lifecycle::Announced);
         t.reported_size = (0, 0);
         if let Some(surface) = t.shell.wl_surface() {
             self.output.enter(&surface);
@@ -2404,8 +2429,6 @@ impl State {
         }
         // An inhibitor made before the window was announced counts from now.
         self.refresh_inhibit();
-        // A dialog that drew before this window did is announced now, as its dialog.
-        self.announce_waiting_children(i);
     }
 
     /// The pane toplevel `i` is shown in, in the units its client is configured in: the view
@@ -2459,6 +2482,10 @@ impl State {
     /// their own size. A window sized from the page takes the page's scale with it. The class is
     /// decided again at the first buffer, when the window is announced (`announces`).
     fn send_first_configure(&mut self, i: usize) {
+        // Also a withdrawn toplevel that starts to map again: it is opening once more.
+        if !self.toplevels[i].announced {
+            self.toplevels[i].opening = opening_after(Lifecycle::FirstConfigure);
+        }
         if matches!(self.toplevels[i].shell, Shell::Layer(..)) {
             self.send_layer_configure(i);
             return;
@@ -2560,11 +2587,33 @@ impl State {
         found.map(|t| t.id).unwrap_or(0)
     }
 
+    /// An idle stop asked for by the launcher, decided here among the clients' own requests: no
+    /// toplevel can appear between the answer and the stop. `LoopSignal::stop` only ends the loop
+    /// after the current round, and every source ready in that round (client requests, Xwayland,
+    /// timers, later commands) still runs, so the decision waits for the round's end as an idle
+    /// callback: a window those sources create or announce counts, and once the answer is yes
+    /// nothing else is dispatched. A client whose request comes later sees its socket close, as
+    /// if it had connected just after the stop. Allowed: the loop is told to end (as `nativeStop`
+    /// tells it) before the answer goes.
+    fn idle_stop(&mut self, announced_only: bool, signal: LoopSignal, stopping: Arc<AtomicBool>, reply: std::sync::mpsc::Sender<bool>) {
+        // An idle that never runs (the loop ended with an error first) drops `reply`, which the
+        // launcher reads as a host that is gone.
+        self.loop_handle.insert_idle(move |state| {
+            let allowed = idle_stop_allowed(state.toplevels.iter().map(|t| (t.announced, t.opening)), announced_only);
+            if allowed {
+                stopping.store(true, Ordering::SeqCst);
+                signal.stop();
+            }
+            let _ = reply.send(allowed);
+        });
+    }
+
     pub fn add_toplevel(&mut self, shell: Shell) {
         self.toplevels.push(Toplevel {
             id: 0,
             shell,
             announced: false,
+            opening: opening_after(Lifecycle::Created),
             parent_wait: None,
             inhibiting: false,
             urgent: false,
@@ -2616,6 +2665,7 @@ impl State {
         let id = t.id;
         let was_announced = t.announced;
         t.announced = false;
+        t.opening = opening_after(Lifecycle::Withdrawn);
         t.parent_wait = None;
         t.inhibiting = false;
         t.urgent = false;

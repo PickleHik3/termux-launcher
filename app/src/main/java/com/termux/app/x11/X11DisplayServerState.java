@@ -38,6 +38,8 @@ public final class X11DisplayServerState {
     @Nullable private static String waylandDisplay;
     /** The Wayland host's Xwayland display while it runs and has said it; null otherwise. */
     @Nullable private static String xwaylandDisplay;
+    /** Xwayland's display for as long as the host runs, independent of what shells get. */
+    @Nullable private static String xwaylandTaken;
 
     /** A server announced itself with {@code binder}. A dead one changes nothing. */
     static synchronized void onServerAnnounced(@NonNull IBinder binder) {
@@ -79,6 +81,21 @@ public final class X11DisplayServerState {
         applyDisplayEnv();
     }
 
+    /**
+     * The display Xwayland holds while the Wayland host runs, whatever new shells are given:
+     * the launcher's own X server is never this one. Null until it has said, and once the host
+     * stops. {@code WaylandAppRunner} says it just before {@link #setWaylandDisplays}, which tells
+     * new shells: one recompute for both.
+     */
+    public static synchronized void setXwaylandTaken(@Nullable String display) {
+        xwaylandTaken = display;
+    }
+
+    @Nullable
+    static synchronized String xwaylandTaken() {
+        return xwaylandTaken;
+    }
+
     private static void applyDisplayEnv() {
         Map<String, String> env = LinuxWindowsEnv.forSession(displayEnvWanted,
             running ? X11DisplayHostController.displayName() : null, waylandDisplay, xwaylandDisplay);
@@ -93,6 +110,8 @@ public final class X11DisplayServerState {
         displayEnvWanted = false;
         waylandDisplay = null;
         xwaylandDisplay = null;
+        xwaylandTaken = null;
+        X11DisplayHostController.liveDisplaysForTest = null;
         TermuxShellEnvironment.setDisplayForNewSessions(null);
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(null);
     }

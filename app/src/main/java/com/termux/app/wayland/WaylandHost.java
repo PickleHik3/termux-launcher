@@ -93,6 +93,19 @@ public final class WaylandHost {
     public static native boolean nativeStart(String socketDir, @Nullable String xkbConfigRoot,
                                              @Nullable String xwaylandBinary, int outputWidth, int outputHeight,
                                              float scale, long framePeriodNanos, int listenFd);
+    /**
+     * {@link #stop()}, unless a client has a window open ({@link Listener#onWindowCreated}) or,
+     * without {@code announcedOnly}, one it created and has not drawn yet. The compositor decides
+     * on its own thread, among its clients' requests. True when the host is stopped, false when
+     * it was left running.
+     */
+    @MainThread
+    public static boolean stopIfIdle(boolean announcedOnly) {
+        if (!nativeStopIfIdle(announcedOnly)) return false;
+        sGeneration = sGeneration + 1;
+        return true;
+    }
+
     /** Use {@link #stop()}. */
     private static native void nativeStop();
     /** {@code token}: told back through {@link Listener#onSurfacePresented} after the first frame on it; 0 for none. */
@@ -104,6 +117,8 @@ public final class WaylandHost {
     public static native void nativeSetPixelClient(int pid, boolean on);
     public static native void nativeSetVisible(long id, boolean visible);
     public static native void nativeSetFocus(long id);
+    /** Use {@link #stopIfIdle}. */
+    private static native boolean nativeStopIfIdle(boolean announcedOnly);
     public static native void nativeSetFullscreen(long id, boolean fullscreen);
     public static native void nativeTouch(long id, int action, int actionIndex, long eventTimeMs, int count,
                                           int[] pointerIds, float[] xs, float[] ys);

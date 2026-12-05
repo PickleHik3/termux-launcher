@@ -145,6 +145,37 @@ public class X11AppPreferencesFragmentTest {
     }
 
     @Test
+    public void runThroughX11SitsUnderOpensInAndShowsOnlyInWindows() {
+        store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
+        X11AppPreferencesFragment page = launch(forApp());
+        ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
+        assertNotNull(row);
+        assertTrue(row.isVisible());
+        assertEquals(X11AppPreferencesFragment.VIA_AUTOMATIC, row.getValue());
+        assertEquals(page.getPreferenceScreen().findPreference(X11AppPreferencesFragment.KEY_DISPLAY).getOrder() + 1,
+            row.getOrder());
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "on");
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.ON, store.viaX11(ID));
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "off");
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.OFF, store.viaX11(ID));
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, X11AppPreferencesFragment.VIA_AUTOMATIC);
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.AUTOMATIC, store.viaX11(ID));
+        // Opens in Single screen: the row goes, and its value is kept.
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "on");
+        pick(page, X11AppPreferencesFragment.KEY_DISPLAY, com.termux.app.x11.LinuxAppDisplayRow.VALUE_X11);
+        ShadowLooper.idleMainLooper();
+        assertFalse(row.isVisible());
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.ON, store.viaX11(ID));
+    }
+
+    @Test
+    public void aDesktopPageHasNoRunThroughX11() {
+        Bundle args = forApp();
+        args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
+        assertNull(launch(args).findPreference(X11AppPreferencesFragment.KEY_VIA_X11));
+    }
+
+    @Test
     public void aContainerDesktopPageHasNoGraphics() {
         Bundle args = new Bundle();
         args.putString(X11AppPreferencesFragment.ARG_ID,

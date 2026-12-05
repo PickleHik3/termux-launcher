@@ -1375,6 +1375,97 @@ public class PaneWallControllerTest {
         assertEquals("HOME home=true terminal=false off=1", seen.get(1));
     }
 
+    // ---- The display's frame lent to a tiling window (#419) ------------------------------------
+
+    /** A Display window on the tiling desktop, holding the frame the way the activity lends it. */
+    private static com.termux.app.tiling.desktop.DisplayContent displayContentLending(
+            PaneWallController row) {
+        return new com.termux.app.tiling.desktop.DisplayContent(
+            new com.termux.app.tiling.desktop.DisplayContent.Host() {
+                @Override public View frame() { return row.lendDisplayWindow(); }
+                @Override public void focus(boolean focused) { }
+                @Override public void parked() { }
+                @Override public boolean toggleMouseMode() { return false; }
+                @Override public boolean toggleKeyboard() { return false; }
+            });
+    }
+
+    /** A tiling window's frame on the activity's window, as the desktop holds its windows. */
+    private FrameLayout tileOnTheWindow() {
+        FrameLayout tile = new FrameLayout(activity);
+        activity.addContentView(tile, new FrameLayout.LayoutParams(1000, 900));
+        return tile;
+    }
+
+    @Test public void aFrameLentToItsWindowIsShownThereAndItsSurfaceComesUp() {
+        PaneWallController row = laidOutOnAWindow(host);
+        com.termux.app.x11.X11PaneFrame frame =
+            row.attachDisplayWindow(new com.termux.app.x11.X11PaneFrame(activity));
+        idle();
+        // The row has no Display cell (the tiling desktop's), so the wall puts the frame away.
+        assertEquals(View.GONE, frame.getVisibility());
+        FrameLayout tile = tileOnTheWindow();
+
+        assertTrue(displayContentLending(row).attach(7L, 7L, tile));
+
+        assertSame(tile, frame.getParent());
+        assertEquals(View.VISIBLE, frame.getVisibility());
+        assertEquals(0f, frame.getTranslationX(), 0f);
+        assertTrue(frame.isShown());
+        frame.applyRunning(true);
+        assertEquals("the X view's surface is up in the window", View.VISIBLE,
+            com.termux.app.x11.X11PaneFrameTestAccess.displaySurfaceVisibility(frame));
+        tile.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.EXACTLY));
+        tile.layout(0, 0, 1000, 900);
+        assertEquals("the frame fills its window", 1000, frame.getWidth());
+        assertEquals(900, frame.getHeight());
+    }
+
+    @Test public void aParkedFrameLeavesItsWindowAndComesBackShownOnTheNextOpen() {
+        PaneWallController row = laidOutOnAWindow(host);
+        com.termux.app.x11.X11PaneFrame frame =
+            row.attachDisplayWindow(new com.termux.app.x11.X11PaneFrame(activity));
+        idle();
+        com.termux.app.tiling.desktop.DisplayContent content = displayContentLending(row);
+        assertTrue(content.attach(7L, 7L, tileOnTheWindow()));
+        frame.applyRunning(true);
+
+        content.park(7L, 7L);
+        assertNull("parked, the frame stands nowhere", frame.getParent());
+        assertSame("and stays the controller's display window", frame, row.displayWindow());
+        // The wall's Display page holds no view: nothing the wall places is the lent frame.
+        row.refreshPages();
+        idle();
+        assertNull(frame.getParent());
+
+        FrameLayout next = tileOnTheWindow();
+        assertTrue(content.attach(8L, 8L, next));
+        assertSame(next, frame.getParent());
+        assertEquals(View.VISIBLE, frame.getVisibility());
+        assertEquals(View.VISIBLE,
+            com.termux.app.x11.X11PaneFrameTestAccess.displaySurfaceVisibility(frame));
+    }
+
+    @Test public void aFrameLentFromAnOffscreenDisplayCellLosesItsWallOffset() {
+        host.pages = WallPagesMigration.seed("home", 0, "home", 2, true);
+        host.homePages = 2;
+        com.termux.app.x11.X11PaneFrame frame =
+            controller.attachDisplayWindow(new com.termux.app.x11.X11PaneFrame(activity));
+        controller.refreshPages();
+        controller.goTo(PageKind.TERMINAL, false);
+        idle();
+        assertEquals(4, host.boundDisplay);
+        assertEquals("off screen, the wall hides the bound Display cell", View.INVISIBLE,
+            frame.getVisibility());
+        assertTrue("and slides it out", frame.getTranslationX() != 0f);
+
+        assertSame(frame, controller.lendDisplayWindow());
+
+        assertEquals(View.VISIBLE, frame.getVisibility());
+        assertEquals(0f, frame.getTranslationX(), 0f);
+    }
+
     private static void idle() {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
             .idleFor(java.time.Duration.ofMillis(3000L));

@@ -71,6 +71,17 @@ public final class LinuxWindowRow {
         }
     }
 
+    /**
+     * Whether a dialog that opens over {@code parentId} takes the keys: the user is in that window
+     * or in another dialog over it, or is in none and the window is in front. A terminal or
+     * another tile the user is in keeps them.
+     */
+    public static boolean dialogTakesFocus(long focusedId, long parentId, boolean focusedIsDialogOfParent,
+                                           boolean parentInFront) {
+        if (parentId == 0L) return false;
+        return focusedId == parentId || focusedIsDialogOfParent || focusedId == 0L && parentInFront;
+    }
+
     /** Whether a window of {@code windowClass} gets a page of its own in the row. */
     public static boolean ownsPage(int windowClass, long parentId, boolean parentOpen) {
         return placement(windowClass, parentId, parentOpen) == PLACE_ROW;
@@ -122,6 +133,16 @@ public final class LinuxWindowRow {
         out[1] = Math.max(0, (parentH - h) / 2);
         out[2] = Math.max(0, w);
         out[3] = Math.max(0, h);
+    }
+
+    /**
+     * {@code px} drawn at scale {@code from}, restated at scale {@code to}: the same logical size.
+     * Unchanged when either scale is unknown (not above 0), they are equal, or {@code px} is not
+     * a size yet.
+     */
+    public static int rescaledPx(int px, float from, float to) {
+        if (px <= 0 || !(from > 0f) || !(to > 0f) || from == to) return px;
+        return Math.max(1, Math.round(px * to / from));
     }
 
     /**
