@@ -141,6 +141,14 @@ public final class AppearanceSurfaceController {
          */
         default void restoreSide(@NonNull String side, int scrollY) {}
 
+        /** Photo is showing with no picture strip: the card holds it shorter. False by default. */
+        default boolean showsShortPicker() {
+            return false;
+        }
+
+        /** Runs {@code listener} when the page changes side (Photo, Video, Shader); null stops it. */
+        default void setSideChangedListener(@Nullable Runnable listener) {}
+
         /**
          * Whether a pick or framing step the page launched has not answered yet: whoever hosts it
          * keeps it up while the launcher is stopped under that step. False by default.

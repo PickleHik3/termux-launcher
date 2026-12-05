@@ -73,6 +73,8 @@ public class WallpaperCardTest {
         final View root;
         boolean pending;
         boolean consumesBack;
+        boolean shortPicker;
+        @Nullable Runnable sideChanged;
         int shown;
         int released;
         int committed;
@@ -106,6 +108,14 @@ public class WallpaperCardTest {
 
         @Override public boolean hasPendingChanges() {
             return pending;
+        }
+
+        @Override public boolean showsShortPicker() {
+            return shortPicker;
+        }
+
+        @Override public void setSideChangedListener(@Nullable Runnable listener) {
+            sideChanged = listener;
         }
 
         @Override public void commit(@NonNull Runnable done, @NonNull Runnable failed) {
@@ -325,6 +335,55 @@ public class WallpaperCardTest {
         assertFalse("Back reaches the visible card", mCard.back());
         mCard.shown(mThing);
         assertTrue(mCard.back());
+    }
+
+    private int pickerFrameHeight(FakePage page) {
+        return ((View) page.root.getParent()).getLayoutParams().height;
+    }
+
+    private int dp(int dp) {
+        return Math.round(dp * mContext.getResources().getDisplayMetrics().density);
+    }
+
+    @Test
+    public void thePickerHoldsNoEmptyBandWhenPhotoHasNoStrip() {
+        mCard.build(mContext, mThing);
+        mCard.shown(mThing);
+        FakePage page = new FakePage(mContext);
+        page.shortPicker = true;
+        mHost.ready.accept(page);
+        assertEquals(dp(WallpaperCard.PICKER_SHORT_HEIGHT_DP), pickerFrameHeight(page));
+        assertTrue(WallpaperCard.pickerHeightDp(true) < WallpaperCard.pickerHeightDp(false));
+
+        // Video or Shader needs the full height back; Photo with no strip again is short.
+        page.shortPicker = false;
+        assertNotNull(page.sideChanged);
+        page.sideChanged.run();
+        assertEquals(dp(WallpaperCard.PICKER_HEIGHT_DP), pickerFrameHeight(page));
+        page.shortPicker = true;
+        page.sideChanged.run();
+        assertEquals(dp(WallpaperCard.PICKER_SHORT_HEIGHT_DP), pickerFrameHeight(page));
+    }
+
+    @Test
+    public void thePickerKeepsItsFullHeightWithRecentPictures() {
+        FakePage page = cardUp();
+        assertEquals(dp(WallpaperCard.PICKER_HEIGHT_DP), pickerFrameHeight(page));
+    }
+
+    @Test
+    public void depthSwitchIsDisabledWithoutAPhotoAndSaysWhy() {
+        DepthEffectsRow row = new DepthEffectsRow(mContext);
+        row.show(DepthRow.of(false, false, null));
+        Switch toggle = firstSwitch(row);
+        assertNotNull(toggle);
+        assertFalse(toggle.isEnabled());
+        assertEquals(mContext.getString(com.termux.R.string.depth_effects_needs_photo), row.lineText().toString());
+        assertEquals(View.VISIBLE, row.getChildAt(1).getVisibility());
+
+        row.show(DepthRow.of(false, true, null));
+        assertTrue(toggle.isEnabled());
+        assertEquals(View.GONE, row.getChildAt(1).getVisibility());
     }
 
     @Test

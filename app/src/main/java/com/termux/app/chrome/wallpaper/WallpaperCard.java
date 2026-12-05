@@ -64,6 +64,13 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
 
     /** The picker's height in the card, dp: its tabs and one strip of pictures. */
     static final int PICKER_HEIGHT_DP = 280;
+    /** The picker's height when Photo has no strip of pictures: its tabs and Choose photo only. */
+    static final int PICKER_SHORT_HEIGHT_DP = 184;
+
+    /** The picker frame's height, dp: short only while Photo shows no strip, so no band stands empty. */
+    static int pickerHeightDp(boolean shortPicker) {
+        return shortPicker ? PICKER_SHORT_HEIGHT_DP : PICKER_HEIGHT_DP;
+    }
     private static final int CRIMP_DP = 8;
 
     @NonNull private final Host mHost;
@@ -217,11 +224,25 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         }
         mLoading = false;
         mPage = page;
+        page.setSideChangedListener(this::fitPickerHeight);
         View root = page.root();
         if (root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
         frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        fitPickerHeight();
         page.onShown();
+    }
+
+    /** Sets the picker frame's height for what Photo shows; compared first, so nothing relays out for the same one. */
+    private void fitPickerHeight() {
+        FrameLayout frame = mPickerFrame;
+        AppearanceSurfaceController.OverviewPage page = mPage;
+        if (frame == null || page == null) return;
+        int height = dp(frame.getContext(), pickerHeightDp(page.showsShortPicker()));
+        ViewGroup.LayoutParams params = frame.getLayoutParams();
+        if (params == null || params.height == height) return;
+        params.height = height;
+        frame.setLayoutParams(params);
     }
 
     @Override public void hidden() {
@@ -241,6 +262,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         AppearanceSurfaceController.OverviewPage page = mPage;
         mPage = null;
         if (page != null) {
+            page.setSideChangedListener(null);
             View root = page.root();
             if (root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
             page.onHidden();

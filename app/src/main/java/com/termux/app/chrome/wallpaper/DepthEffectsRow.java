@@ -40,6 +40,9 @@ public final class DepthEffectsRow extends LinearLayout {
         void onRetry();
     }
 
+    /** The switch's alpha while there is no photo to make it from. */
+    static final float DISABLED_ALPHA = 0.38f;
+
     @NonNull private final CompoundButton mSwitch;
     @NonNull private final LinearLayout mLine;
     @NonNull private final TextView mText;
@@ -116,6 +119,10 @@ public final class DepthEffectsRow extends LinearLayout {
             mSetting = false;
         }
         if (mSwitch.isEnabled() != row.enabled) mSwitch.setEnabled(row.enabled);
+        // The disabled switch reads as unavailable: dimmed, with the reason under it.
+        float alpha = row.enabled ? 1f : DISABLED_ALPHA;
+        if (mSwitch.getAlpha() != alpha) mSwitch.setAlpha(alpha);
+        boolean needsPhoto = !row.enabled && row.line == DepthRow.Line.NONE;
         Context context = getContext();
         switch (row.line) {
             case ASK:
@@ -136,9 +143,13 @@ public final class DepthEffectsRow extends LinearLayout {
                 mAction.setVisibility(VISIBLE);
                 break;
             default:
+                if (needsPhoto) {
+                    mText.setText(R.string.depth_effects_needs_photo);
+                    mAction.setVisibility(GONE);
+                }
                 break;
         }
-        int visibility = row.line == DepthRow.Line.NONE ? GONE : VISIBLE;
+        int visibility = row.line == DepthRow.Line.NONE && !needsPhoto ? GONE : VISIBLE;
         if (mLine.getVisibility() != visibility) mLine.setVisibility(visibility);
     }
 

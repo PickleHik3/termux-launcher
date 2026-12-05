@@ -811,6 +811,20 @@ public final class WallpaperLiveHost {
             mPage = null;
             showList();
         }
+        Runnable changed = mSideChanged;
+        if (changed != null) changed.run();
+    }
+
+    @Nullable private Runnable mSideChanged;
+
+    /** Runs when Photo, Video or Shader is shown (the card re-fits its height); null stops it. */
+    public void setSideChangedListener(@Nullable Runnable listener) {
+        mSideChanged = listener;
+    }
+
+    /** Photo is showing with nothing in its strip: the picker needs only its controls' height. */
+    public boolean showsShortPicker() {
+        return !mReleased && mKind == WallpaperMotion.Kind.PHOTO && mPicker.stripShowsNothing();
     }
 
     private void hidePages() {

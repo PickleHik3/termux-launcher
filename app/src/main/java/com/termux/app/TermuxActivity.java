@@ -28481,6 +28481,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (bare) liveHost.commit(done, failed);
                         else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
+                    @Override public boolean showsShortPicker() { return liveHost.showsShortPicker(); }
+                    @Override public void setSideChangedListener(@Nullable Runnable listener) {
+                        liveHost.setSideChangedListener(listener);
+                    }
                     @Override public boolean awaitingResult() { return liveHost.awaitingResult(); }
                     @Override public boolean tookFramedVideo() { return liveHost.tookFramedVideo(); }
                 });

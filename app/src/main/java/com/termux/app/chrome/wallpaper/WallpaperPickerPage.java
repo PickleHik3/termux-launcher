@@ -1349,6 +1349,11 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         return mTiles.size();
     }
 
+    /** Whether the strip shows no tile at all: no recent photo, and Same as Home is Lock's alone. */
+    public boolean stripShowsNothing() {
+        return mRecentTiles == 0 && !WallpaperPickerLogic.showsSameAsHome(mCentred);
+    }
+
     @VisibleForTesting
     int recentTileCount() {
         return mRecentTiles;
