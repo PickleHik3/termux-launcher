@@ -548,6 +548,7 @@ public class ControlBarViewTest {
         assertEquals("less room than the icon: the badge stays within the room", 5f, view.badgeWidthWithin(home, 5f), 0.01f);
         assertEquals("no room: no badge", 0f, view.badgeWidthWithin(home, 0f), 0.01f);
         assertEquals("room enough: the label stays", full, view.badgeWidthWithin(home, full), 0.01f);
+        assertEquals("a rounding shortfall keeps the label", full, view.badgeWidthWithin(home, full - 0.3f), 0.01f);
     }
 
     @Test public void aNamedWorkspacesBadgeReadsItsNameAndAnUnnamedOneItsNumberAlone() {

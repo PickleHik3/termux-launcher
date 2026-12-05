@@ -81,8 +81,18 @@ final class PlaceDrawer {
      */
     float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
         float full = fullWidth(rows);
-        return full <= room ? full : Math.min(room, iconOnlyWidth(rows));
+        return fits(full, room) ? full : Math.min(room, iconOnlyWidth(rows));
     }
+
+    /**
+     * Whether a width fits a room read back from a laid-out rect: half a pixel of slack, so a span
+     * sized to the full width never loses the label to float rounding.
+     */
+    private static boolean fits(float width, float room) {
+        return width <= room + FIT_SLACK_PX;
+    }
+
+    private static final float FIT_SLACK_PX = 0.5f;
 
     /**
      * Settles the badge in {@link #mBadge}, whose width is the room its span gives: shortens it to
@@ -96,7 +106,7 @@ final class PlaceDrawer {
             return;
         }
         mBadge.right = mBadge.left + badgeWidthWithin(rows, room);
-        mLabelShown = fullWidth(rows) <= room;
+        mLabelShown = fits(fullWidth(rows), room);
     }
 
     /** Empties the badge (nothing drawn, nothing to hit) and forgets the label decision. */
