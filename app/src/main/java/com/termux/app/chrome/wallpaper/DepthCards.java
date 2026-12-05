@@ -133,7 +133,8 @@ final class DepthCards {
         }
 
         /** Shows the draft as it is now; touches only what differs. */
-        void refresh() {
+        @Override
+        public void refresh() {
             DepthDraft.Values now = mOwner.values();
             if (now == null || mHint == null) return;
             mSetting = true;
@@ -269,7 +270,8 @@ final class DepthCards {
             mDate = null;
         }
 
-        void refresh() {
+        @Override
+        public void refresh() {
             DepthDraft.Values now = mOwner.values();
             if (now == null || mFaces == null || mColours == null) return;
             mSetting = true;
