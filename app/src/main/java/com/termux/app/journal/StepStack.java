@@ -83,6 +83,11 @@ public final class StepStack<T> {
         return mTokens.contains(token);
     }
 
+    /** Puts {@code change} of each step in its place; tokens and order stay. */
+    public void replaceAll(@NonNull java.util.function.UnaryOperator<T> change) {
+        mSteps.replaceAll(change);
+    }
+
     /** Drops the step with this token, wherever it is; false when it is not here. */
     public boolean forget(long token) {
         int index = mTokens.indexOf(token);

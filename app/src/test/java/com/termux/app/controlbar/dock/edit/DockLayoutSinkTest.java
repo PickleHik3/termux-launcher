@@ -64,14 +64,14 @@ public class DockLayoutSinkTest {
         DockLayoutSink sink = sink();
         DockEditSession session = new DockEditSession(sink.live(), shipped, sink);
         assertNull(session.apply(DockEdit.setRowHeight(session.current(), DockLayoutKind.TERMINAL, 50)));
-        int lines = file.size();
         shippedNow = shipped.with(DockLayoutKind.HOME, shipped.of(DockLayoutKind.HOME).withRowHeightDp(52));
         store.refresh();
         assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
-        assertNotNull(session.undo());
+        // Undo takes the session's own step back and keeps the Home the setting derived.
+        assertNull(session.undo());
         assertEquals(0, session.changes());
         assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
-        assertEquals(50, sink.live().of(DockLayoutKind.TERMINAL).rowHeightDp());
-        assertEquals(lines, file.size());
+        assertEquals(shipped.of(DockLayoutKind.TERMINAL).rowHeightDp(),
+            sink.live().of(DockLayoutKind.TERMINAL).rowHeightDp());
     }
 }

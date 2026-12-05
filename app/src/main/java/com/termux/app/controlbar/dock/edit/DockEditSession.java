@@ -3,6 +3,8 @@ package com.termux.app.controlbar.dock.edit;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 
 import com.termux.app.journal.EditJournal;
@@ -65,6 +67,24 @@ public final class DockEditSession {
         if (journal != null) journal.register(mDomain);
     }
 
+    /**
+     * Who takes the journal's Undo and Revert for this session: the editor, so what it shows and a
+     * label being typed follow the step. Null: the session's own {@link #undo} and {@link #revert}.
+     */
+    public interface JournalSteps {
+        /** As {@link #undo}: null when done, else why not. */
+        @Nullable String undo();
+
+        /** As {@link #revert}: null when done, else why not. */
+        @Nullable String revert();
+    }
+
+    @Nullable private JournalSteps mJournalSteps;
+
+    public void setJournalSteps(@Nullable JournalSteps steps) {
+        mJournalSteps = steps;
+    }
+
     private final EditJournal.Domain mDomain = new EditJournal.Domain() {
         @NonNull @Override public String id() {
             return EditJournal.DOMAIN_DOCK;
@@ -75,11 +95,13 @@ public final class DockEditSession {
         }
 
         @Override public boolean undoLast() {
-            return undo() == null;
+            JournalSteps steps = mJournalSteps;
+            return (steps != null ? steps.undo() : undo()) == null;
         }
 
         @Override public boolean revertAll() {
-            return revert() == null;
+            JournalSteps steps = mJournalSteps;
+            return (steps != null ? steps.revert() : revert()) == null;
         }
 
         @Override public void forget(long token) {
@@ -124,10 +146,9 @@ public final class DockEditSession {
      */
     @Nullable
     public String applyJoining(@Nullable DockEdit.Result result, @NonNull Object key) {
-        String moved = syncWithStore();
-        if (moved != null) {
+        if (syncWithStore()) {
             mJoinKey = null;
-            return moved;
+            return CHANGED_ELSEWHERE;
         }
         if (result == null) return "There is nothing to change.";
         DockLayouts next = result.layouts();
@@ -156,8 +177,8 @@ public final class DockEditSession {
 
     @Nullable
     private String applyStep(@Nullable DockEdit.Result result) {
-        String moved = syncWithStore();
-        if (moved != null) return moved;
+        // A step worked out from the layouts before the store moved would put back what changed elsewhere.
+        if (syncWithStore()) return CHANGED_ELSEWHERE;
         if (result == null) return "There is nothing to change.";
         DockLayouts next = result.layouts();
         if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
@@ -188,8 +209,7 @@ public final class DockEditSession {
     @Nullable
     public String undo() {
         mJoinKey = null;
-        String moved = syncWithStore();
-        if (moved != null) return moved;
+        syncWithStore();
         DockLayouts previous = mUndo.peekLast();
         if (previous == null) return "There is nothing to undo.";
         if (!mSink.save(previous)) return REFUSED_BY_SINK;
@@ -209,8 +229,7 @@ public final class DockEditSession {
     @Nullable
     public String revert() {
         mJoinKey = null;
-        String moved = syncWithStore();
-        if (moved != null) return moved;
+        syncWithStore();
         if (!dirty()) return null;
         return commit(mStart);
     }
@@ -229,23 +248,45 @@ public final class DockEditSession {
 
     /**
      * When the store no longer holds what this session saved or loaded (a layout followed a
-     * setting that changed, or a file was applied), takes what it holds now as the current state:
-     * Undo history is cleared, the count restarts at 0 and {@link #start} becomes those layouts, so
-     * Revert has nothing to go back to. Nothing is saved. Returns the message, or null when in step.
+     * setting that changed, or a file was applied), takes what it holds now as the current state.
+     * Only the parts that changed elsewhere (a layout, Linux apps' own one or the link, the named
+     * buttons) are taken, into {@link #start} and every Undo step too: what changed elsewhere stays
+     * through Undo and Revert, and what this session changed still goes back. Nothing is saved;
+     * Undo and Revert go on from there; a step worked out from the layouts before is refused
+     * ({@link #CHANGED_ELSEWHERE}), as the editor now shows what the store holds. True when the
+     * store had moved.
      */
-    @Nullable
-    private String syncWithStore() {
+    private boolean syncWithStore() {
         DockLayouts live = mSink.live();
-        if (live.equals(mKnown)) return null;
-        mUndo.clear();
-        mPosition = 0;
-        mStart = live;
-        mCurrent = live;
+        if (live.equals(mKnown)) return false;
+        DockLayouts known = mKnown;
+        mStart = adopt(mStart, known, live);
+        mUndo.replaceAll(step -> adopt(step, known, live));
+        mCurrent = adopt(mCurrent, known, live);
         mKnown = live;
-        return CHANGED_ELSEWHERE;
+        return true;
     }
 
     private static final String CHANGED_ELSEWHERE = "The Dock was changed elsewhere. The editor now shows it.";
+
+    /** {@code into} with each part that differs between {@code known} and {@code live} taken from {@code live}. */
+    @NonNull
+    static DockLayouts adopt(@NonNull DockLayouts into, @NonNull DockLayouts known, @NonNull DockLayouts live) {
+        DockLayout home = pick(into, known, live, DockLayoutKind.HOME);
+        DockLayout terminal = pick(into, known, live, DockLayoutKind.TERMINAL);
+        DockLayout linuxApps = java.util.Objects.equals(known.ownLinuxApps(), live.ownLinuxApps())
+            ? into.ownLinuxApps() : live.ownLinuxApps();
+        java.util.Map<String, com.termux.app.controlbar.dock.DockButton> buttons =
+            known.buttons().equals(live.buttons()) ? into.buttons() : live.buttons();
+        DockLayouts out = new DockLayouts(home, terminal, linuxApps, buttons);
+        return out.equals(into) ? into : out;
+    }
+
+    @NonNull
+    private static DockLayout pick(@NonNull DockLayouts into, @NonNull DockLayouts known, @NonNull DockLayouts live,
+                                   @NonNull DockLayoutKind kind) {
+        return known.of(kind).equals(live.of(kind)) ? into.of(kind) : live.of(kind);
+    }
 
     private static final String REFUSED_BY_SINK = "The Dock could not be saved. Nothing was changed.";
 }
