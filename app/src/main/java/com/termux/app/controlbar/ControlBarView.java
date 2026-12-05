@@ -1639,7 +1639,7 @@ public final class ControlBarView extends View {
         switch (block) {
             case PLACE:
                 if (rows.home) {
-                    mBadge.set(from, centre - badge / 2f, from + Math.min(room, badgeRowWidth(rows)),
+                    mBadge.set(from, centre - badge / 2f, from + mPlace.badgeRowWidth(rows, room),
                         centre + badge / 2f);
                     mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, bottom - top, badge);
                 } else {
@@ -3490,6 +3490,16 @@ public final class ControlBarView extends View {
     }
 
     static final float BADGE_LABEL_GAP_DP = 8f;
+
+    /** The badge's width in a span giving it {@code room} ({@link PlaceDrawer#badgeRowWidth(ControlBarRows, float)}). */
+    float badgeWidthIn(@NonNull ControlBarRows rows, float room) {
+        return mPlace.badgeRowWidth(rows, room);
+    }
+
+    /** Whether a badge {@code width} wide reads its label ({@link PlaceDrawer#labelFits}). */
+    boolean badgeLabelFits(@NonNull ControlBarRows rows, float width) {
+        return mPlace.labelFits(rows, width);
+    }
 
     /** What the badge reads after its icon in two rows ({@link PlaceDrawer#badgeLabel}). */
     @Nullable

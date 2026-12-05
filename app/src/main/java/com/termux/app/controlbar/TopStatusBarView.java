@@ -429,7 +429,7 @@ final class TopStatusBarView extends View {
             switch (item.block()) {
                 case PLACE:
                     if (home) {
-                        float length = Math.min(span.length(), mPlace.badgeRowWidth(rows));
+                        float length = mPlace.badgeRowWidth(rows, span.length());
                         mBadge.set(span.from, top, span.from + length, top + pillHeight);
                         used = Math.max(used, mBadge.right);
                     }

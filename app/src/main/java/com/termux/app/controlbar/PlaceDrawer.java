@@ -64,12 +64,31 @@ final class PlaceDrawer {
      * label ("Home", or the Workspace's own name) after them, as the prototype's pill reads.
      */
     float badgeRowWidth(@NonNull ControlBarRows rows) {
+        return badgeRowWidth(rows, true);
+    }
+
+    /**
+     * The badge's width in a row whose span gives it {@code room}: the label stays only when the
+     * whole label fits, otherwise the badge is its icon alone, never a clipped label. The draw
+     * reads the same answer through {@link #labelFits}.
+     */
+    float badgeRowWidth(@NonNull ControlBarRows rows, float room) {
+        float full = badgeRowWidth(rows, true);
+        return full <= room ? full : Math.min(badgeRowWidth(rows, false), room);
+    }
+
+    /** Whether a badge this wide has room for its whole label. */
+    boolean labelFits(@NonNull ControlBarRows rows, float width) {
+        return width >= badgeRowWidth(rows, true) - 0.5f;
+    }
+
+    private float badgeRowWidth(@NonNull ControlBarRows rows, boolean withLabel) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
         if (!rows.home) {
             badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
             if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
         }
-        String label = badgeLabel(rows);
+        String label = withLabel ? badgeLabel(rows) : null;
         if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
         return badgeWidth;
     }
@@ -130,7 +149,7 @@ final class PlaceDrawer {
             x += iconSize;
         }
         String label = badgeLabel(rows);
-        if (label != null) {
+        if (label != null && labelFits(rows, mBadge.width())) {
             mText.setColor(mKit.ink);
             Paint.FontMetrics metrics = mText.getFontMetrics();
             canvas.drawText(label, x + dp(BADGE_LABEL_GAP_DP),
