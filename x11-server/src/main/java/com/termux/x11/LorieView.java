@@ -79,6 +79,9 @@ public class LorieView extends SurfaceView implements InputStub {
     private long lastClipboardTimestamp = 0;
     private long mNativeContext;
     private boolean zeroContextWarned = false;
+    /** What the native side was last told, kept so a new context can be told again. */
+    private boolean stylusEnabled = false;
+    private int lockKeysState = 0;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -367,6 +370,7 @@ public class LorieView extends SurfaceView implements InputStub {
         zeroContextWarned = false;
         // The new context has heard no size.
         windowChangeGate.forget();
+        replayNativeState();
         Surface surface = getHolder().getSurface();
         if (surface != null && surface.isValid()) {
             surfaceChanged(mNativeContext, surface);
@@ -397,6 +401,28 @@ public class LorieView extends SurfaceView implements InputStub {
             Log.w("LorieView", what + " dropped: the view has no native context (not attached)");
         }
         return false;
+    }
+
+    /**
+     * Tells a new native context what the old one had been told. Only values that differ from a
+     * fresh context's are sent, so a view that was never zoomed, stylus-enabled or lock-keyed
+     * makes no extra calls. Run on attach, and again once connected, because the native side may
+     * hold these only for a connected client. What is not replayed needs none: the viewport and
+     * its hidden bottom are recomputed by {@link #updateViewport()}, the filtering and clipboard
+     * flags by {@link #reloadPreferences}, and a pinch's zoom anchor is a gesture's own and starts
+     * cleared in a new context, as it is when a pinch ends.
+     */
+    private void replayNativeState() {
+        if (mNativeContext == 0)
+            return;
+        // A frozen (floating) window shows 100 whatever the zoom is, as onPictureInPictureModeChanged does.
+        int zoom = dimensionsFrozen ? 100 : Math.round(rendererZoom);
+        if (zoom != 100)
+            setRendererZoom(mNativeContext, zoom);
+        if (stylusEnabled)
+            requestStylusEnabled(mNativeContext, true);
+        if (lockKeysState != 0)
+            sendLockKeysState(mNativeContext, lockKeysState);
     }
 
     /** True when the view can take a connection now: it is attached and holds a native context. */
@@ -978,8 +1004,11 @@ public class LorieView extends SurfaceView implements InputStub {
     public void connect(int fd) {
         // A new connection (or none) has heard no size yet.
         windowChangeGate.forget();
-        if (live("connect"))
+        if (live("connect")) {
             connect(mNativeContext, fd);
+            if (fd >= 0)
+                replayNativeState();
+        }
     }
     @FastNative private static native void connect(long ptr, int fd);
 
@@ -1069,10 +1098,10 @@ public class LorieView extends SurfaceView implements InputStub {
     public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) { sendStylusEvent(mNativeContext, x, y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode); }
     @FastNative private native void sendStylusEvent(long ptr, float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode);
 
-    public void requestStylusEnabled(boolean enabled) { requestStylusEnabled(mNativeContext, enabled); }
+    public void requestStylusEnabled(boolean enabled) { stylusEnabled = enabled; requestStylusEnabled(mNativeContext, enabled); }
     @FastNative private native void requestStylusEnabled(long ptr, boolean enabled);
 
-    public void sendLockKeysState(int state) { sendLockKeysState(mNativeContext, state); }
+    public void sendLockKeysState(int state) { lockKeysState = state; sendLockKeysState(mNativeContext, state); }
     @FastNative private native void sendLockKeysState(long ptr, int state);
 
     public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
