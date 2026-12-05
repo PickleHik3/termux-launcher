@@ -6,6 +6,12 @@
     <!-- Groups: each place and everything about it (decided 2026-11-28, round 3). -->
     <string name="terl_settings_group_home">Home</string>
     <string name="terl_settings_group_home_summary">Home pages, icons, drawer, notifications and AI page</string>
+    <string name="terl_settings_group_gestures">Gestures</string>
+    <string name="terl_settings_group_gestures_summary">Swipes and taps on the Dock, Home and terminal</string>
+    <string name="terl_settings_heading_gestures_dock">Dock</string>
+    <string name="terl_settings_heading_gestures_home">Home</string>
+    <string name="terl_settings_home_gestures_title">Swipes and taps</string>
+    <string name="terl_settings_home_gestures_summary">On a Home page and across the terminal</string>
     <string name="terl_settings_group_workspace">Workspace</string>
     <string name="terl_settings_group_workspace_summary">Windows, terminals and Linux apps</string>
     <string name="terl_settings_group_ai">AI features</string>

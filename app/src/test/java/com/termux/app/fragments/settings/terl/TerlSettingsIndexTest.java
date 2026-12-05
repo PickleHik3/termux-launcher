@@ -106,6 +106,22 @@ public class TerlSettingsIndexTest {
     }
 
     @Test
+    public void theGestureRowsAreFoundOnGesturesOwnPage() {
+        TerlSettingsSearch search = TerlSettingsIndex.build(context);
+        TerlSettingsSearch.Entry dock = first(search, "swipe on the dock");
+        assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, dock.id);
+        assertEquals(TerlSettingsTree.Group.GESTURES, dock.group);
+        for (String query : new String[] {"swipe on the terminal", "double tap", "two-finger"}) {
+            TerlSettingsSearch.Entry hit = null;
+            for (TerlSettingsSearch.Entry entry : search.search(query, 10)) {
+                if (entry.page != null && entry.page.endsWith("HomeGesturesPreferencesFragment")) hit = entry;
+            }
+            assertNotNull(query, hit);
+            assertEquals(query, TerlSettingsTree.Group.GESTURES, hit.group);
+        }
+    }
+
+    @Test
     public void aCardRowIsFoundAsEditModeOnItsCard() {
         TerlSettingsSearch.Entry pack = null;
         for (TerlSettingsSearch.Entry entry : TerlSettingsIndex.build(context).search("icon pack", 20)) {
