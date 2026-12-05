@@ -27,13 +27,21 @@ public final class AddItem {
     @NonNull public final String label;
     /** The source's own object for the target, or null when the key says enough. */
     @Nullable public final Object payload;
+    /** The group a table shows it under (a Dock entry's catalogue group), or null for none. */
+    @Nullable public final String group;
 
     public AddItem(@NonNull String kind, @NonNull String key, @NonNull String label,
                    @Nullable Object payload) {
+        this(kind, key, label, payload, null);
+    }
+
+    public AddItem(@NonNull String kind, @NonNull String key, @NonNull String label,
+                   @Nullable Object payload, @Nullable String group) {
         this.kind = kind;
         this.key = key;
         this.label = label;
         this.payload = payload;
+        this.group = group;
     }
 
     @NonNull

@@ -58,6 +58,7 @@
     <string name="dock_editor_act_keys">Keys</string>
     <string name="dock_editor_act_modifier">Modifier</string>
     <string name="dock_editor_act_text">Text</string>
+    <string name="dock_editor_kind_combo">Combo</string>
     <string name="dock_editor_act_action">Action</string>
     <string name="dock_editor_act_app">App</string>
     <string name="dock_editor_act_field">Text field</string>

@@ -111,17 +111,16 @@ public final class DockEditorCards {
     private static void buttonCard(@NonNull Context context, @NonNull ViewGroup holder,
                                    @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
         DockButton button = controller.selectedButton();
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_button));
+        LinearLayout column = DockEditorLook.card(context, holder, button == null
+            ? context.getString(R.string.dock_editor_card_button) : kindName(context, button.tap().kind()));
         if (button == null) return;
-        LinearLayout tap = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_tap), false);
-        DockEditorLook.chip(context, tap, describe(context, button.tap()), false, v -> controller.pickFor(Slot.TAP));
-        LinearLayout up = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_swipe_up), false);
-        DockEditorLook.chip(context, up, button.up() == null ? context.getString(R.string.dock_editor_nothing)
-            : describe(context, button.up()), false, v -> controller.pickFor(Slot.UP));
-        if (button.up() != null) {
-            DockEditorLook.chip(context, up, context.getString(R.string.dock_editor_clear), false, v -> controller.clearUp());
-        }
-        LinearLayout label = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        valueRow(context, column, context.getString(R.string.dock_editor_tap), describe(context, button.tap()),
+            false, v -> controller.pickFor(Slot.TAP), null);
+        valueRow(context, column, context.getString(R.string.dock_editor_swipe_up), button.up() == null
+            ? context.getString(R.string.dock_editor_nothing) : describe(context, button.up()),
+            button.up() != null, v -> controller.pickFor(Slot.UP), v -> controller.clearUp());
+        column.addView(DockEditorLook.text(context, context.getString(R.string.dock_editor_label), 15),
+            new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         EditText field = DockEditorLook.field(context, button.label(), buttonName(context, button));
         // Committed to the button this card was built for, whatever is selected by then.
         DockEdit.Spot spot = controller.selection().single();
@@ -137,8 +136,72 @@ public final class DockEditorCards {
                 }
             });
         }
-        label.addView(field);
+        field.setMinWidth(0);
+        LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        fieldParams.topMargin = DockEditorLook.dp(context, 4);
+        column.addView(field, fieldParams);
         column.addView(labelHelp(context));
+    }
+
+    /** The card's title for a button of {@code kind}: what it is. */
+    @NonNull
+    private static String kindName(@NonNull Context context, @NonNull DockAct.Kind kind) {
+        switch (kind) {
+            case KEYS: return context.getString(R.string.dock_editor_kind_combo);
+            case MODIFIER: return context.getString(R.string.dock_editor_act_modifier);
+            case TEXT: return context.getString(R.string.dock_editor_act_text);
+            case ACTION: return context.getString(R.string.dock_editor_act_action);
+            case APP: return context.getString(R.string.dock_editor_act_app);
+            case TEXT_FIELD: return context.getString(R.string.dock_editor_act_field);
+            case KEY:
+            default: return context.getString(R.string.dock_editor_act_key);
+        }
+    }
+
+    /**
+     * A choice on a card: its name on one line (with a glyph that clears it, when {@code clearable}),
+     * and under it a full-width field showing the value, a chevron at its end; a tap opens the chooser.
+     */
+    private static void valueRow(@NonNull Context context, @NonNull LinearLayout column, @NonNull CharSequence name,
+                                 @NonNull CharSequence value, boolean clearable, @NonNull View.OnClickListener open,
+                                 @Nullable View.OnClickListener clear) {
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        LinearLayout head = new LinearLayout(context);
+        head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        head.addView(DockEditorLook.text(context, name, 15), new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (clearable && clear != null) {
+            android.widget.ImageButton erase = DockEditorLook.glyphButton(context, R.drawable.ic_rl_close,
+                context.getString(R.string.dock_editor_clear), DockEditorLook.ink(context));
+            erase.setOnClickListener(clear);
+            head.addView(erase, new LinearLayout.LayoutParams(touch, touch));
+        }
+        column.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            clearable ? ViewGroup.LayoutParams.WRAP_CONTENT : touch));
+        TextView field = DockEditorLook.text(context, value, 15);
+        field.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        field.setMinHeight(touch);
+        field.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
+            DockEditorLook.dp(context, 12)));
+        int pad = DockEditorLook.dp(context, 12);
+        field.setPadding(pad, 0, pad / 2, 0);
+        android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(context,
+            R.drawable.ic_editor_chevron_right);
+        if (chevron != null) {
+            chevron = chevron.mutate();
+            chevron.setTint(DockEditorLook.ink(context));
+            int size = DockEditorLook.dp(context, 24);
+            chevron.setBounds(0, 0, size, size);
+            field.setCompoundDrawablesRelative(null, null, chevron, null);
+        }
+        field.setContentDescription(name + ", " + value);
+        field.setClickable(true);
+        field.setOnClickListener(open);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = DockEditorLook.dp(context, 4);
+        column.addView(field, params);
     }
 
     /** Where the label's icons come from. */

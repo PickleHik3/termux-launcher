@@ -1,0 +1,201 @@
+package com.termux.app.editmode.add;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.termux.R;
+import com.termux.app.material.M3;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.AddItem;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The Add sheet's Dock buttons as a table: key caps of equal width, as many across as fit, under a
+ * small header per group. A tap picks; a hold carries the entry out, as the list's rows do. An
+ * action with a glyph shows only the glyph; the name is its description.
+ */
+final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_CAP = 1;
+    private static final int CAP_HEIGHT_DP = 40;
+    private static final int CAP_GAP_DP = 3;
+    private static final int CAP_RADIUS_DP = 12;
+    private static final int GLYPH_DP = 18;
+
+    private final AddEntryAdapter.Listener listener;
+    private final AddEntryAdapter.Icons icons;
+    private final List<DockTable.Cell> cells = new ArrayList<>();
+    private float downRawX, downRawY;
+
+    DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons) {
+        this.listener = listener;
+        this.icons = icons;
+    }
+
+    void submit(@NonNull List<DockTable.Cell> next) {
+        cells.clear();
+        cells.addAll(next);
+        notifyDataSetChanged();
+    }
+
+    /** Headers run the full width, caps take one column. */
+    @NonNull
+    GridLayoutManager.SpanSizeLookup spans(@NonNull GridLayoutManager manager) {
+        return new GridLayoutManager.SpanSizeLookup() {
+            @Override public int getSpanSize(int position) {
+                return cells.get(position).isHeader() ? manager.getSpanCount() : 1;
+            }
+        };
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return cells.get(position).isHeader() ? TYPE_HEADER : TYPE_CAP;
+    }
+
+    @NonNull
+    @Override
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        Context context = parent.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        if (viewType == TYPE_HEADER) {
+            TextView header = new TextView(context);
+            header.setSingleLine(true);
+            header.setEllipsize(TextUtils.TruncateAt.END);
+            header.setTextColor(M3.onSurfaceVariant(context));
+            M3.textAppearance(header, com.google.android.material.R.attr.textAppearanceLabelLarge);
+            header.setPadding(Math.round(4 * density), Math.round(12 * density), 0, Math.round(4 * density));
+            header.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            return new HeaderHolder(header);
+        }
+        FrameLayout cap = new FrameLayout(context);
+        cap.setClickable(true);
+        cap.setFocusable(true);
+        cap.setFocusableInTouchMode(false);
+        int gap = Math.round(CAP_GAP_DP * density);
+        int ink = EditSurfaceLook.ink(context);
+        cap.setBackground(EditSurfaceLook.chipBackground(
+            EditSurfaceLook.raisedPill(context, false, CAP_RADIUS_DP * density),
+            (ink & 0x00FFFFFF) | (0x33 << 24), gap, 0));
+        TextView face = new TextView(context);
+        face.setSingleLine(true);
+        face.setEllipsize(TextUtils.TruncateAt.END);
+        face.setGravity(Gravity.CENTER);
+        face.setTextColor(ink);
+        face.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        face.setPadding(gap + Math.round(4 * density), 0, gap + Math.round(4 * density), 0);
+        cap.addView(face, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        ImageView glyph = new ImageView(context);
+        glyph.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        glyph.setImageTintList(ColorStateList.valueOf(ink));
+        int size = Math.round(GLYPH_DP * density);
+        cap.addView(glyph, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        cap.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            Math.round(CAP_HEIGHT_DP * density)));
+        return new CapHolder(cap, face, glyph);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        DockTable.Cell cell = cells.get(position);
+        if (holder instanceof HeaderHolder) {
+            ((TextView) holder.itemView).setText(groupName(holder.itemView.getContext(), cell.group));
+            return;
+        }
+        CapHolder cap = (CapHolder) holder;
+        AddItem item = cell.item;
+        if (item == null) return;
+        Drawable glyph = icons.iconOf(item);
+        cap.glyph.setImageDrawable(glyph);
+        cap.glyph.setVisibility(glyph == null ? View.GONE : View.VISIBLE);
+        cap.face.setText(glyph == null ? item.label : "");
+        cap.itemView.setContentDescription(item.label);
+        cap.itemView.setOnClickListener(view -> listener.onPick(item));
+        cap.itemView.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                downRawX = event.getRawX();
+                downRawY = event.getRawY();
+            }
+            return false;
+        });
+        cap.itemView.setOnLongClickListener(view -> {
+            listener.onHold(item, downRawX, downRawY);
+            return true;
+        });
+    }
+
+    @Override
+    public int getItemCount() {
+        return cells.size();
+    }
+
+    /** The header's words for a catalogue group's name (KEYS, MODIFIERS...). */
+    private static String groupName(@NonNull Context context, String group) {
+        if (group == null) return "";
+        switch (group) {
+            case "MODIFIERS": return context.getString(R.string.add_dock_group_modifiers);
+            case "ACTIONS": return context.getString(R.string.add_dock_group_actions);
+            case "BLOCKS": return context.getString(R.string.add_dock_group_blocks);
+            case "CUSTOM": return context.getString(R.string.add_dock_group_custom);
+            default: return context.getString(R.string.add_dock_group_keys);
+        }
+    }
+
+    private static final class HeaderHolder extends RecyclerView.ViewHolder {
+        HeaderHolder(@NonNull View itemView) {
+            super(itemView);
+        }
+    }
+
+    private static final class CapHolder extends RecyclerView.ViewHolder {
+        final TextView face;
+        final ImageView glyph;
+
+        CapHolder(@NonNull View itemView, @NonNull TextView face, @NonNull ImageView glyph) {
+            super(itemView);
+            this.face = face;
+            this.glyph = glyph;
+        }
+    }
+
+    /**
+     * The table's grid: its columns are as many caps as fit the width, set where the width is
+     * known (as it lays out), only when that changes.
+     */
+    static final class Grid extends GridLayoutManager {
+        private final float density;
+
+        Grid(@NonNull Context context) {
+            super(context, 4);
+            density = Math.max(0.1f, context.getResources().getDisplayMetrics().density);
+        }
+
+        @Override
+        public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
+            int width = getWidth() - getPaddingLeft() - getPaddingRight();
+            if (width > 0) {
+                int columns = DockTable.columns(width / density);
+                if (columns != getSpanCount()) setSpanCount(columns);
+            }
+            super.onLayoutChildren(recycler, state);
+        }
+    }
+}
