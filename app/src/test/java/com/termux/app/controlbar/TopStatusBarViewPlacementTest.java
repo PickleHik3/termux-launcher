@@ -107,6 +107,24 @@ public class TopStatusBarViewPlacementTest {
         assertTrue("the values stand beside the glyphs", bar.valuesShown());
     }
 
+    /** A chip too narrow for "Home" gives the icon alone: no clipped label, the icon's own width. */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void homesBadgeIsTheIconAloneWhenItsSpanCannotHoldTheLabel() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        bar.setItems(java.util.Collections.singletonList(DockItem.block(DockBlock.PLACE, 0, 2)), cells);
+        ControlBarRows home = ControlBarRows.of(ControlBarFront.home(3, 0));
+        bar.setRows(home);
+        float density = activity.getResources().getDisplayMetrics().density;
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), density);
+        float span = new DockGrid(pad, BAR_W - pad, 0f, cells)
+            .span(DockItem.block(DockBlock.PLACE, 0, 2)).length();
+        assertTrue("the label does not fit the 2-cell span", bar.badgeFullWidth(home) > span);
+        assertEquals(bar.badgeIconOnlyWidth(home), bar.badgeBounds().width(), 0.5f);
+        assertFalse(bar.badgeLabelShown());
+    }
+
     /** A long media title is cut to the pill: the pill holds the icon, the gap and the drawn title. */
     @Test public void longMediaTitleStaysInsideReadingPill() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

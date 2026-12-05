@@ -429,8 +429,8 @@ final class TopStatusBarView extends View {
             switch (item.block()) {
                 case PLACE:
                     if (home) {
-                        float length = mPlace.badgeRowWidth(rows, span.length());
-                        mBadge.set(span.from, top, span.from + length, top + pillHeight);
+                        mBadge.set(span.from, top, span.to, top + pillHeight);
+                        mPlace.fitBadge(rows);
                         used = Math.max(used, mBadge.right);
                     }
                     break;
@@ -527,6 +527,22 @@ final class TopStatusBarView extends View {
 
     /** The indicators' pill as placed, in the bar's coordinates, for tests. */
     @NonNull
+    RectF badgeBounds() {
+        return new RectF(mBadge);
+    }
+
+    boolean badgeLabelShown() {
+        return mPlace.labelShown();
+    }
+
+    float badgeFullWidth(@NonNull ControlBarRows rows) {
+        return mPlace.fullWidth(rows);
+    }
+
+    float badgeIconOnlyWidth(@NonNull ControlBarRows rows) {
+        return mPlace.iconOnlyWidth(rows);
+    }
+
     RectF readingBounds() {
         return new RectF(mReading);
     }

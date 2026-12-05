@@ -1639,8 +1639,9 @@ public final class ControlBarView extends View {
         switch (block) {
             case PLACE:
                 if (rows.home) {
-                    mBadge.set(from, centre - badge / 2f, from + mPlace.badgeRowWidth(rows, room),
+                    mBadge.set(from, centre - badge / 2f, from + room,
                         centre + badge / 2f);
+                    mPlace.fitBadge(rows);
                     mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, bottom - top, badge);
                 } else {
                     // The Workspaces capsule: as long as it needs, at most its span.
@@ -3484,21 +3485,20 @@ public final class ControlBarView extends View {
         }
     }
 
-    /** The badge's width in a row ({@link PlaceDrawer#badgeRowWidth}). */
+    /** The badge's wanted width in a row ({@link PlaceDrawer#fullWidth}). */
     private float badgeRowWidth(@NonNull ControlBarRows rows) {
-        return mPlace.badgeRowWidth(rows);
+        return mPlace.fullWidth(rows);
     }
 
     static final float BADGE_LABEL_GAP_DP = 8f;
 
-    /** The badge's width in a span giving it {@code room} ({@link PlaceDrawer#badgeRowWidth(ControlBarRows, float)}). */
-    float badgeWidthIn(@NonNull ControlBarRows rows, float room) {
-        return mPlace.badgeRowWidth(rows, room);
+    /** The badge's width in a span giving it {@code room} ({@link PlaceDrawer#badgeWidthWithin}). */
+    float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
+        return mPlace.badgeWidthWithin(rows, room);
     }
 
-    /** Whether a badge {@code width} wide reads its label ({@link PlaceDrawer#labelFits}). */
-    boolean badgeLabelFits(@NonNull ControlBarRows rows, float width) {
-        return mPlace.labelFits(rows, width);
+    float badgeIconOnlyWidth(@NonNull ControlBarRows rows) {
+        return mPlace.iconOnlyWidth(rows);
     }
 
     /** What the badge reads after its icon in two rows ({@link PlaceDrawer#badgeLabel}). */
@@ -3658,6 +3658,7 @@ public final class ControlBarView extends View {
             switch (zone) {
                 case PLACE:
                     mBadge.set(cells[i]);
+                    if (!vertical && rows.home) mPlace.fitBadge(rows);
                     break;
                 case READING:
                     mReading.set(cells[i]);

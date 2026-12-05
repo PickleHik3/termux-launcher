@@ -539,14 +539,14 @@ public class ControlBarViewTest {
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void homesBadgeDropsItsLabelWhenTheChipIsTooNarrowForIt() {
         ControlBarRows home = ControlBarRows.of(ControlBarFront.home(1, 0));
-        float full = view.badgeWidthIn(home, 10000f);
-        float room = full - 1f;
-        float narrow = view.badgeWidthIn(home, room);
-        assertTrue("a chip too narrow for Home gives the icon alone", narrow < room);
-        assertEquals("the icon, its padding and no label", 8f + 17f + 10f, narrow, 8f);
-        assertEquals("a chip with room keeps the label", full, view.badgeWidthIn(home, full), 0.01f);
-        assertEquals("the label is drawn only at the full width", true, view.badgeLabelFits(home, full));
-        assertEquals(false, view.badgeLabelFits(home, narrow));
+        float density = activity.getResources().getDisplayMetrics().density;
+        float iconOnly = view.badgeIconOnlyWidth(home);
+        assertEquals("the icon and its padding", (8f + ControlBarView.BADGE_ICON_DP + 10f) * density, iconOnly, 1f);
+        float full = view.badgeWidthWithin(home, 10000f);
+        assertTrue("Home reads wider than its icon", full > iconOnly);
+        assertEquals("room one px short: the icon alone", iconOnly, view.badgeWidthWithin(home, full - 1f), 0.01f);
+        assertEquals("less room than the icon: still the icon's width", iconOnly, view.badgeWidthWithin(home, 5f), 0.01f);
+        assertEquals("room enough: the label stays", full, view.badgeWidthWithin(home, full), 0.01f);
     }
 
     @Test public void aNamedWorkspacesBadgeReadsItsNameAndAnUnnamedOneItsNumberAlone() {
