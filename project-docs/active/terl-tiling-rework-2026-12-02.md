@@ -35,8 +35,9 @@ switch for automatic tiling.
    pip filled solid. The other Workspaces follow as plain numbers in the same capsule; a tap goes
    there. The capsule's corners are concentric with the bar (inner radius = bar radius minus the
    inset), so it sits in the bar instead of looking pasted on. No separate pip row.
-7. **Folded tabs are glass and live in the bar.** With the keyboard up the folded tabs take the
-   bar's place (the bar's other buttons step aside) and wear the bar's glass; no extra row above it.
+7. **Folded tabs are glass pills next to the bar.** With the keyboard up the folded tabs float as
+   glass pills next to the bar, above a row, beside a rail, and the bar keeps all its buttons
+   (amended 2026-12-06: the rail kept Search).
 8. **Drawer.** The ring around the drawer's bottom pill goes. The app picked by a search wears a
    soft glass plate behind its icon and label, with no outline (today: a capsule whose top edge is
    a thick, too-white border).

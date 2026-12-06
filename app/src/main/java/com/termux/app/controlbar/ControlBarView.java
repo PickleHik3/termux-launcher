@@ -578,7 +578,7 @@ public final class ControlBarView extends View {
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
     /** The folded windows' tabs in the Workspace's row while the keyboard is up (#487). */
     @NonNull private final FoldTabDrawer mFoldTabs;
-    /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail keeps them inline. */
+    /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail's float beside it. */
     @NonNull private final FoldTabRowView mFoldRow;
     @Nullable private Runnable mFoldRowListener;
     @Nullable private Runnable mFoldPillsMoved;
@@ -981,7 +981,7 @@ public final class ControlBarView extends View {
         return mFoldRow;
     }
 
-    /** What the pills' row takes above the bar, px: 0 when none float (Home, a rail, no folded tabs). */
+    /** What the pills take above a row or beside a rail (the column and its gap), px: 0 when none float (Home, no folded tabs). */
     int foldRowPx() {
         return mFoldRowPx;
     }
@@ -991,7 +991,9 @@ public final class ControlBarView extends View {
         // Held while the closing palette's outline still stands above the row, so its content
         // never drops onto the pills before the morph ends.
         boolean standing = mPalettePx > 0f || (mMorph != null && outlineHeightPx() > mRoomPx);
-        return FoldTabRow.paletteClearPx(standing, mFoldRowPx);
+        // Beside a rail the palette stands in its own glass, which clears the column by its place
+        // (TermuxActivity's bar bounds), not by a lift in the bar's glass.
+        return FoldTabRow.paletteClearPx(standing && !mKit.form.isRail(), mFoldRowPx);
     }
 
     /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
@@ -1004,9 +1006,9 @@ public final class ControlBarView extends View {
         mFoldPillsMoved = listener;
     }
 
-    /** Whether the folded tabs float above the bar now: a Workspace's row, shown. */
+    /** Whether the folded tabs float next to the bar now (above a row, beside a rail): a Workspace's, shown. */
     private boolean foldFloats() {
-        return mRows != null && mRows.folded() && !mKit.form.isRail() && getVisibility() != GONE;
+        return mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
     /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
@@ -1018,16 +1020,23 @@ public final class ControlBarView extends View {
         boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
+        boolean column = mKit.form.isRail();
         mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
-            height, gap);
+            height, gap, column);
         int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
         if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
-        if (on && params != null && params.height != Math.round(height)) {
-            params.height = Math.round(height);
+        // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
+        // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).
+        int wantWidth = column ? Math.round(dp(FoldTabRow.COLUMN_DP)) : android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        int wantHeight = column ? android.view.ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(height);
+        if (on && params != null && (params.height != wantHeight || params.width != wantWidth)) {
+            params.height = wantHeight;
+            params.width = wantWidth;
             mFoldRow.setLayoutParams(params);
         }
-        int room = on ? Math.round(FoldTabRow.roomPx(height, gap)) : 0;
+        int room = !on ? 0 : column ? Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap))
+            : Math.round(FoldTabRow.roomPx(height, gap));
         if (room == mFoldRowPx) return;
         mFoldRowPx = room;
         if (mPalettePx > 0f) retargetMorph(true);
@@ -3474,8 +3483,6 @@ public final class ControlBarView extends View {
                 RectF first = new RectF();
                 stripCell(0, first);
                 return first;
-            case FOLD_TABS:
-                return mFoldTabs.cells.isEmpty() ? new RectF() : new RectF(mFoldTabs.cells.get(0));
             case TOOLS:
                 if (!mPinnedCells.isEmpty()) return new RectF(mPinnedCells.get(0));
                 for (int i = 0; i < mToolOrder.size(); i++) {
@@ -3704,16 +3711,6 @@ public final class ControlBarView extends View {
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
                     break;
-                case FOLD_TABS: {
-                    // The folded tabs take the row whole (decision 7), the tools' breadth across it.
-                    RectF across = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, start, end);
-                    float from = vertical ? across.left : across.top;
-                    float to = vertical ? across.right : across.bottom;
-                    mFoldTabs.place(rows.foldTabs, vertical, start, end, from, to, gap, start,
-                        acrossInset(vertical, from, to));
-                    mFoldTabs.followCorner(topCornerPx(), dp(1f));
-                    break;
-                }
                 default:
                     break;
             }
@@ -3993,10 +3990,6 @@ public final class ControlBarView extends View {
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
     private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        if (rows.folded() && mKit.form.isRail()) {
-            mFoldTabs.draw(canvas);
-            return;
-        }
         if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
@@ -4659,7 +4652,7 @@ public final class ControlBarView extends View {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             // Home's badge has no menu: its hold is the bar's, Overview.
-            if (badgeHoldable() && (mRows == null || !(mRows.folded() && mKit.form.isRail()))) mListener.onPlaceHeld();
+            if (badgeHoldable()) mListener.onPlaceHeld();
             else mListener.onBarHeld();
             return;
         }

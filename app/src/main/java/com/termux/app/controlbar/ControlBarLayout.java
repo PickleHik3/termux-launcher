@@ -418,8 +418,9 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The folded tabs' pills above the bar took {@code px} (0 for none): the Workspaces end above
-     * them, so a window's last line is not under a pill. Laid out only when it changed.
+     * The folded tabs' pills took {@code px} (0 for none) above the bar or, beside a rail, the
+     * column and its gap: the Workspaces end above them or stop short of them, so a window's last
+     * line is not under a pill. Laid out only when it changed.
      */
     public void setFoldRow(int px) {
         int room = Math.max(0, px);
@@ -428,7 +429,7 @@ public final class ControlBarLayout {
         syncWorkspaces(mBar.form());
     }
 
-    /** The pills' row: as wide as the bar's room, stood above it by {@link #syncFoldRowAnchor}. */
+    /** The pills' view: a row as wide as the bar's room above it, a column beside a rail ({@link #syncFoldRowAnchor}). */
     @NonNull
     public RelativeLayout.LayoutParams foldRowParams() {
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
@@ -438,28 +439,68 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The pills stand one gap above the bar's rest: its settled bottom (the number the bar's own
-     * place comes from) plus its room, so they follow the keyboard and insets even while the
-     * palette holds the Workspaces' room anchor still, and the palette's growth never moves them.
+     * Above a row the pills stand one gap above the bar's rest: its settled bottom (the number the
+     * bar's own place comes from) plus its room, so they follow the keyboard and insets even while
+     * the palette holds the Workspaces' room anchor still, and the palette's growth never moves
+     * them. Beside a rail they stand in a column on the terminal's side, from the rail's top to
+     * its bottom, one gap from it.
      */
     private void syncFoldRowAnchor() {
         View row = mBar.foldRowView();
         if (!(row.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) row.getLayoutParams();
         ControlBarForm form = mBar.form();
+        if (form.isRail()) {
+            syncFoldColumnAnchor(row, params);
+            return;
+        }
         int side = marginPx();
-        int bottom = form.isRail() ? 0
-            : settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
+        int bottom = settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
+        int[] rules = params.getRules();
         if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
-            && params.getRules()[RelativeLayout.ABOVE] == 0
-            && params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) return;
+            && params.topMargin == 0
+            && rules[RelativeLayout.ABOVE] == 0 && rules[RelativeLayout.ALIGN_TOP] == 0
+            && rules[RelativeLayout.ALIGN_BOTTOM] == 0 && rules[RelativeLayout.LEFT_OF] == 0
+            && rules[RelativeLayout.RIGHT_OF] == 0
+            && rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) return;
         params.addRule(RelativeLayout.ABOVE, 0);
+        params.addRule(RelativeLayout.ALIGN_TOP, 0);
+        params.addRule(RelativeLayout.ALIGN_BOTTOM, 0);
+        params.addRule(RelativeLayout.LEFT_OF, 0);
+        params.addRule(RelativeLayout.RIGHT_OF, 0);
         params.addRule(RelativeLayout.ALIGN_LEFT, 0);
         params.addRule(RelativeLayout.ALIGN_RIGHT, 0);
         params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         params.bottomMargin = bottom;
+        params.topMargin = 0;
         params.leftMargin = side;
         params.rightMargin = side;
+        row.setLayoutParams(params);
+    }
+
+    private void syncFoldColumnAnchor(@NonNull View row, @NonNull RelativeLayout.LayoutParams params) {
+        boolean onLeft = mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
+        int bar = mBar.view().getId();
+        int gap = px(FoldTabRow.GAP_DP);
+        int[] rules = params.getRules();
+        if (rules[RelativeLayout.ALIGN_TOP] == bar && rules[RelativeLayout.ALIGN_BOTTOM] == bar
+            && rules[RelativeLayout.LEFT_OF] == (onLeft ? 0 : bar)
+            && rules[RelativeLayout.RIGHT_OF] == (onLeft ? bar : 0)
+            && rules[RelativeLayout.ALIGN_PARENT_BOTTOM] == 0
+            && params.leftMargin == (onLeft ? gap : 0) && params.rightMargin == (onLeft ? 0 : gap)
+            && params.topMargin == 0 && params.bottomMargin == 0) return;
+        rule(params, RelativeLayout.ABOVE, 0);
+        rule(params, RelativeLayout.ALIGN_PARENT_BOTTOM, 0);
+        rule(params, RelativeLayout.ALIGN_LEFT, 0);
+        rule(params, RelativeLayout.ALIGN_RIGHT, 0);
+        rule(params, RelativeLayout.ALIGN_TOP, bar);
+        rule(params, RelativeLayout.ALIGN_BOTTOM, bar);
+        rule(params, RelativeLayout.LEFT_OF, onLeft ? 0 : bar);
+        rule(params, RelativeLayout.RIGHT_OF, onLeft ? bar : 0);
+        params.leftMargin = onLeft ? gap : 0;
+        params.rightMargin = onLeft ? 0 : gap;
+        params.topMargin = 0;
+        params.bottomMargin = 0;
         row.setLayoutParams(params);
     }
 
@@ -872,16 +913,24 @@ public final class ControlBarLayout {
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
             standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
+        // Beside a rail the folded tabs' column stands between it and the windows
+        // (FoldTabRow#columnRoomPx, the one number the column's view reads too).
+        int column = rail && !over ? mFoldRowPx : 0;
+        int leftMargin = onLeft ? column : 0;
+        int rightMargin = rail && !onLeft ? column : 0;
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
             && rules[RelativeLayout.RIGHT_OF] == rightOf
             && (rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) == standOnStack
-            && params.bottomMargin == bottom) return;
+            && params.bottomMargin == bottom && params.leftMargin == leftMargin
+            && params.rightMargin == rightMargin) return;
         rule(params, RelativeLayout.ABOVE, above);
         rule(params, RelativeLayout.LEFT_OF, leftOf);
         rule(params, RelativeLayout.RIGHT_OF, rightOf);
         rule(params, RelativeLayout.ALIGN_PARENT_BOTTOM, standOnStack ? RelativeLayout.TRUE : 0);
         params.bottomMargin = bottom;
+        params.leftMargin = leftMargin;
+        params.rightMargin = rightMargin;
         mWorkspaces.setLayoutParams(params);
     }
 

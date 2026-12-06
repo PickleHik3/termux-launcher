@@ -155,6 +155,42 @@ final class FoldTabDrawer {
     }
 
     /**
+     * Places {@code tabs} as floating pills in a column ({@link FoldTabRow#columnLayout}):
+     * {@code columnPx} wide, from the top of a view {@code availPx} tall, in the view's own
+     * coordinates. Their glass is their own views'.
+     */
+    void placeColumn(@NonNull List<ControlBarFront.FoldTab> tabs, float columnPx, float availPx, float heightPx,
+                     float gapPx) {
+        clear();
+        mFloating = true;
+        mRail = false;
+        float density = mKit.density;
+        noteStates(tabs);
+        int count = tabs.size();
+        if (mNumbers.length < count) mNumbers = new int[count];
+        for (int i = 0; i < count; i++) mNumbers[i] = tabs.get(i).number;
+        FoldTabRow.Layout layout = FoldTabRow.columnLayout(count, FoldTabs.anchor(mNumbers, count), availPx, heightPx,
+            gapPx, FoldTabRow.MIN_COLUMN_PILL_DP * density);
+        float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
+        float shortest = heightPx;
+        for (int i = 0; i < layout.slots(); i++) shortest = Math.min(shortest, layout.widths[i]);
+        mCorner = shortest / 2f;
+        for (int i = 0; i < layout.shown; i++) {
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+            cells.add(new RectF(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]));
+            mTabs.add(tab);
+            float room = columnPx - fixed - FoldTabs.LABEL_GAP_DP * density
+                - (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+            mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
+        }
+        if (layout.hidden > 0) {
+            int i = layout.shown;
+            more.set(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]);
+            hidden = layout.hidden;
+        }
+    }
+
+    /**
      * Starts an arrival for each tab whose window just began needing attention, after being seen
      * in another state (a tab first shown already marked rests without one), when motion is
      * allowed; forgets windows no longer here.

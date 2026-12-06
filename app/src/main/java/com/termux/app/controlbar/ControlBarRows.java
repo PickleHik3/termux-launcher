@@ -67,12 +67,7 @@ public final class ControlBarRows {
         /** Navigation mode. */
         NAVIGATION,
         /** Search. */
-        SEARCH,
-        /**
-         * The folded windows' tabs (#487): with the keyboard up and Fold into tabs, they take the
-         * Workspace's row whole and its other parts step aside.
-         */
-        FOLD_TABS
+        SEARCH
     }
 
     private static final List<List<Zone>> TWO_ROW_LINES = Collections.unmodifiableList(Arrays.asList(
@@ -96,19 +91,15 @@ public final class ControlBarRows {
      */
     private static final List<List<Zone>> WORKSPACE_ROW_LINES = Collections.singletonList(
         Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH)));
-    /** A Workspace's row while its windows are folded into tabs (#487): the tabs alone. */
-    private static final List<List<Zone>> FOLD_LINES = Collections.singletonList(
-        Collections.singletonList(Zone.FOLD_TABS));
 
     /**
      * {@link #lines(ControlBarForm, boolean, boolean, boolean)} for {@code rows}: a Workspace whose
-     * windows are folded into tabs (#487) holds the tabs alone down the rail; a row keeps its
-     * content and the tabs float above it ({@link FoldTabRow}).
+     * windows are folded into tabs (#487) keeps all its zones: the tabs float beside the bar, above
+     * a row and beside a rail ({@link FoldTabRow}), and never replace it.
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarRows rows, @NonNull ControlBarForm form, boolean reading,
                                          boolean statusInDock) {
-        if (rows.folded() && form.isRail()) return FOLD_LINES;
         return lines(form, reading, rows.home, statusInDock);
     }
 

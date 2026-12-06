@@ -90,4 +90,48 @@ public class FoldTabRowTest {
         assertEquals(0, FoldTabRow.paletteClearPx(false, 32));
         assertEquals(0, FoldTabRow.paletteClearPx(true, 0));
     }
+
+    @Test
+    public void aColumnStacksFullPillsFromTheTopWhenTheyFit() {
+        FoldTabRow.Layout l = FoldTabRow.columnLayout(3, 1, 300f, 28f, 4f, 20f);
+        assertEquals(3, l.shown);
+        assertEquals(0, l.hidden);
+        for (int i = 0; i < 3; i++) {
+            assertEquals(28f, l.widths[i], 1e-3f);
+            assertEquals(i * 32f, l.lefts[i], 1e-3f);
+        }
+    }
+
+    @Test
+    public void aColumnShrinksItsPillsBeforeItWindows() {
+        // Three 28 px pills and two gaps need 92 px; 80 px shrinks them, none below 20.
+        FoldTabRow.Layout l = FoldTabRow.columnLayout(3, 1, 80f, 28f, 4f, 20f);
+        assertEquals(3, l.shown);
+        assertEquals(0, l.hidden);
+        assertEquals(0f, l.lefts[0], 1e-3f);
+        for (int i = 0; i < 3; i++) assertTrue(l.widths[i] < 28f && l.widths[i] >= 20f - 1e-3f);
+        assertTrue(l.lefts[2] + l.widths[2] <= 80f + 1e-2f);
+    }
+
+    @Test
+    public void aColumnTooShortWindowsAroundTheFocusedTabWithAMoreCell() {
+        FoldTabRow.Layout l = FoldTabRow.columnLayout(6, 3, 100f, 28f, 4f, 20f);
+        assertTrue(l.hidden > 0);
+        assertEquals(6, l.shown + l.hidden);
+        assertEquals(0f, l.lefts[0], 1e-3f);
+        int last = l.slots() - 1;
+        assertTrue("the +n cell closes the column", last == l.shown);
+        assertTrue(l.lefts[last] + l.widths[last] <= 100f + 1e-2f);
+        for (int i = 1; i < l.slots(); i++) {
+            assertEquals("a gap between two", l.lefts[i - 1] + l.widths[i - 1] + 4f, l.lefts[i], 1e-2f);
+        }
+    }
+
+    @Test
+    public void theColumnRoomIsItsWidthAndTheGapOneNumberForViewPlaceAndWorkspaces() {
+        assertEquals(108f, FoldTabRow.columnRoomPx(104f, 4f), 0f);
+        assertEquals(4f, FoldTabRow.columnRoomPx(-3f, 4f), 0f);
+        // The row's room above a bar is its own number, untouched.
+        assertEquals(32f, FoldTabRow.roomPx(28f, 4f), 0f);
+    }
 }

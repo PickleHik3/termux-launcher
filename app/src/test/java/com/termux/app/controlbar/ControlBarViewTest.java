@@ -584,23 +584,6 @@ public class ControlBarViewTest {
         assertTrue("the plate nests in the capsule", corners[1] <= corners[0]);
     }
 
-    @Test public void theFoldedTabsAreRoundedConcentricWithAFloatingBar() {
-        view.setForm(ControlBarForm.RAIL);
-        view.setCornerRadiusPx(26f);
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
-            new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
-                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
-                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)))));
-        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 52, 388);
-        float[] tab = view.foldTabCornerPx();
-        assertTrue("a tab was placed", tab[1] > 0f);
-        assertTrue("the tabs are rounded: " + tab[0], tab[0] > 0f);
-        assertEquals(com.termux.app.chrome.ConcentricCorner.radiusPx(26f, 6f, tab[1], 1f), tab[0], 0.01f);
-    }
-
     @Test public void aRowBarFloatsItsFoldedTabsAboveItAndARailKeepsThemInline() {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
@@ -611,7 +594,29 @@ public class ControlBarViewTest {
         assertTrue("a row floats them above", view.foldRowPx() > 0);
         assertEquals("the pills' row shows", android.view.View.VISIBLE, view.foldRow().getVisibility());
         view.setForm(ControlBarForm.RAIL);
-        assertEquals("a rail keeps them in the bar", 0, view.foldRowPx());
+        // Beside a rail the same pills stand in a column: its width and the gap, the one number
+        // the Workspaces' room and the palette's clearance read (FoldTabRow#columnRoomPx).
+        float density = view.getResources().getDisplayMetrics().density;
+        assertEquals("a rail floats them beside it", Math.round(FoldTabRow.columnRoomPx(
+            FoldTabRow.COLUMN_DP * density, FoldTabRow.GAP_DP * density)), view.foldRowPx());
+        assertEquals("the column shows", android.view.View.VISIBLE, view.foldRow().getVisibility());
+        assertEquals("the palette in the bar's glass has no lift beside a rail", 0, view.paletteClearPx());
+        view.setForm(ControlBarForm.ONE_ROW);
+        assertEquals("a row's room is the pills' height and the gap", Math.round(FoldTabRow.roomPx(
+            FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), view.foldRowPx());
+    }
+
+    @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.RAIL);
+        view.setRows(folded);
+        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 52, 388);
+        assertTrue("Search is placed on a folded rail", view.zoneBounds(ControlBarRows.Zone.SEARCH).height() > 0f);
     }
 
     @Test public void theOpenPaletteStandsAboveTheFoldedTabsPills() {

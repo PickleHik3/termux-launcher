@@ -43021,6 +43021,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The row, not the grown bounds: the palette stands in what the morph adds above it.
             int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
             out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
+            // Beside a rail the folded tabs' column stands between it and the free room: the
+            // palette, beside the rail in its own glass, clears it as it clears the rail.
+            if (mControlBar.form().isRail() && mControlBar.foldRowPx() > 0) {
+                boolean onLeft = at[0] + bar.getWidth() / 2 < bar.getRootView().getWidth() / 2;
+                if (onLeft) out.right += mControlBar.foldRowPx();
+                else out.left -= mControlBar.foldRowPx();
+            }
             return true;
         }
 

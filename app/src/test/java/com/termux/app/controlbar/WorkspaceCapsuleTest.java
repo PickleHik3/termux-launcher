@@ -246,20 +246,19 @@ public class WorkspaceCapsuleTest {
     // ---- folded tabs take the row
 
     @Test
-    public void foldedTabsTakeTheRailWholeAndFloatAboveARow() {
+    public void foldedTabsNeverReplaceTheBarOnARailOrARow() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(3, -1, WindowStateMark.NONE), 1).withFoldTabs(Arrays.asList(
                 new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", WindowStateMark.NONE),
                 new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", WindowStateMark.NONE))));
         assertTrue(rows.folded());
-        List<List<ControlBarRows.Zone>> expected = Collections.singletonList(
-            Collections.singletonList(ControlBarRows.Zone.FOLD_TABS));
-        // Down the rail they take it whole; a row keeps its content and the tabs float above it.
-        assertEquals(expected, ControlBarRows.lines(rows, ControlBarForm.RAIL, false, true));
+        // The tabs float next to the bar in every form; the bar keeps all its zones, Search among them.
         for (ControlBarForm form : ControlBarForm.values()) {
-            if (form.isRail()) continue;
-            assertEquals(ControlBarRows.lines(form, false, rows.home, true),
-                ControlBarRows.lines(rows, form, false, true));
+            List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, form, false, true);
+            assertEquals(ControlBarRows.lines(form, false, rows.home, true), lines);
+            boolean search = false;
+            for (List<ControlBarRows.Zone> line : lines) search |= line.contains(ControlBarRows.Zone.SEARCH);
+            assertTrue(form + " keeps Search", search);
         }
     }
 
