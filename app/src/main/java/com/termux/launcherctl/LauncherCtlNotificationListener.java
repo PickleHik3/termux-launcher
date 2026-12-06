@@ -1111,11 +1111,17 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         String artist = metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST);
         long duration = metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
         Bitmap art = metadata == null ? null : extractAlbumArt(metadata);
+        String mediaId = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        MediaSession.Token token = controller.getSessionToken();
         TopPaneFeed.setMedia(new TopPaneMediaState(controller.getPackageName(), title, artist,
             appLabel(controller.getPackageName()), art,
             state == null ? 0L : state.getPosition(), duration,
-            value == PlaybackState.STATE_PLAYING,
-            state == null ? 0L : state.getLastPositionUpdateTime()));
+            MediaSessionPick.playsOn(value),
+            state == null ? 0L : state.getLastPositionUpdateTime(),
+            token == null ? 0 : token.hashCode(), mediaId, canSeek(state),
+            value == PlaybackState.STATE_PLAYING && state != null ? state.getPlaybackSpeed() : 0f,
+            state != null && state.getPosition() != PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+            value != PlaybackState.STATE_PLAYING && MediaSessionPick.playsOn(value)));
     }
 
     @Nullable
@@ -1146,6 +1152,45 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         MediaController controller = mTopPaneController;
         if (controller == null) return false;
         controller.getTransportControls().skipToNext();
+        return true;
+    }
+
+    /** Whether a session in {@code state} takes a seek. */
+    private static boolean canSeek(@Nullable PlaybackState state) {
+        return state != null && (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0;
+    }
+
+    @Override
+    public boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
+        MediaController controller = mTopPaneController;
+        if (controller == null) return false;
+        // The request was drawn for one session and track: read what the session holds now, and
+        // send nothing if it has moved on since.
+        MediaMetadata metadata;
+        MediaSession.Token token;
+        try {
+            metadata = controller.getMetadata();
+            token = controller.getSessionToken();
+        } catch (Throwable throwable) {
+            return false;
+        }
+        if (!TopPaneMediaState.stillOn(on, controller.getPackageName(), token == null ? 0 : token.hashCode(),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_TITLE),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST),
+            metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
+            metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))) {
+            return false;
+        }
+        // A session that does not take a seek is not sent one, and the bar is told nothing moved.
+        PlaybackState playback = readPlaybackState(controller);
+        // Stopped, errored or stateless sessions take no seek, whatever actions they last listed.
+        if (!MediaSessionPick.showsRow(stateOf(playback)) || !canSeek(playback)) return false;
+        try {
+            controller.getTransportControls().seekTo(positionMs);
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Failed to seek a media session: " + throwable.getMessage());
+            return false;
+        }
         return true;
     }
 

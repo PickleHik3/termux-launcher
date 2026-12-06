@@ -104,15 +104,30 @@ public final class StatusPopoverPage {
         this.spanMs = spanMs;
     }
 
+    /** The tab of what is playing: last in the row, there only while something plays. */
+    public static final ReadingKind MEDIA_TAB = ReadingKind.MEDIA;
+
+    /** Whether {@code tab} stands in the row now; {@code media} is whether something plays. */
+    public static boolean hasTab(@NonNull ReadingKind tab, boolean media) {
+        return tab.isGlyph() || (tab == MEDIA_TAB && media);
+    }
+
     /**
-     * The tab the popover opens on: the glyph tapped, else the reading the status group shows when
-     * it is one of the four, else the first.
+     * The tab the popover opens on: the glyph tapped (what is playing, while it plays), else the
+     * reading the status group shows when it has a tab, else the first.
      */
     @NonNull
-    public static ReadingKind openingTab(@Nullable ReadingKind tapped, @NonNull ReadingKind shown) {
-        if (tapped != null && tapped.isGlyph()) return tapped;
-        if (shown.isGlyph()) return shown;
+    public static ReadingKind openingTab(@Nullable ReadingKind tapped, @NonNull ReadingKind shown,
+                                         boolean media) {
+        if (tapped != null && hasTab(tapped, media)) return tapped;
+        if (hasTab(shown, media)) return shown;
         return TABS[0];
+    }
+
+    /** The tab to stay on once the row changes: {@code current}, or the first when it has gone. */
+    @NonNull
+    public static ReadingKind settledTab(@NonNull ReadingKind current, boolean media) {
+        return hasTab(current, media) ? current : TABS[0];
     }
 
     /**
