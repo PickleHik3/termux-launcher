@@ -637,13 +637,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             boolean due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
             // A video draws when the decoder delivered a frame, not on every tick of the rate cap.
             if (due && video != null && !video.frameWaiting()) due = false;
-            if (due || mSurfaceBlank || touchFrame) {
+            boolean eventFrame = mSurfaceBlank || touchFrame;
+            if (due || eventFrame) {
                 mSurfaceBlank = false;
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) mIn.advance(nowMs);
                 else mIn.deltaSec = 0f;
                 boolean glass = mGlassLowRes && !held
-                    && SceneFramePolicy.shouldDraw(false, mGlassPeriodNs, mLastLowNs, frameTimeNanos);
+                    && SceneFramePolicy.glassDue(mPeriodNs == Long.MAX_VALUE, eventFrame,
+                        mGlassPeriodNs, mLastLowNs, frameTimeNanos);
                 if (glass) mLastLowNs = frameTimeNanos;
                 FRAMES.tick();
                 mDrawCount++;

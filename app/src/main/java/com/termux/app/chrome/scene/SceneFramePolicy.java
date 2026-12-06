@@ -77,6 +77,18 @@ public final class SceneFramePolicy {
     }
 
     /**
+     * Whether a drawn frame also redraws the low-res glass pass. The glass keeps its own period
+     * ({@link #shouldDraw}); in addition, at Still (no ambient period) every frame drawn for an
+     * event, a pan change, a touch, or a look or size change, refreshes it too, or the glass over
+     * the scene would show a stale picture while the pages slide.
+     */
+    public static boolean glassDue(boolean sceneStill, boolean eventFrame, long glassPeriodNs,
+                                   long lastGlassNs, long nowNs) {
+        return (sceneStill && eventFrame)
+            || shouldDraw(false, glassPeriodNs, lastGlassNs, nowNs);
+    }
+
+    /**
      * The low-resolution glass pass's own rate: 0..90; unset, empty or unreadable (or negative)
      * reads as half {@code sceneRateHz}.
      */
