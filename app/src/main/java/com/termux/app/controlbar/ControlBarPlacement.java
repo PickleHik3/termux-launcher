@@ -73,6 +73,17 @@ public final class ControlBarPlacement {
         return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
     }
 
+    /**
+     * Where a block in the span {@code spanFrom} to {@code spanTo} starts when the pill before it
+     * in its row ends at {@code previousEndPx} (NaN: none): one {@code gapPx} after that pill, so a
+     * badge narrower than its span (Home's house, its label hidden) leaves no hole before the
+     * marks. A pill that ends past {@code spanFrom} is not before the block, and the span is kept.
+     */
+    public static float afterPreviousPx(float spanFrom, float spanTo, float previousEndPx, float gapPx) {
+        if (Float.isNaN(previousEndPx) || previousEndPx > spanFrom) return spanFrom;
+        return Math.min(spanTo, previousEndPx + gapPx);
+    }
+
     /** The bottom row's height of a two-row bar in {@code place}, in dp. */
     public static float bottomRowDp(@NonNull Place place) {
         return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;

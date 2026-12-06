@@ -224,4 +224,30 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.barMarginDp(true, margin));
         assertEquals(margin, ControlBarPlacement.barMarginDp(false, margin));
     }
+
+    // pong 12-06: Home's house badge took a third of its span and the marks stood 28dp off it.
+    @Test
+    public void marksStartOneGapAfterABadgeNarrowerThanItsSpan() {
+        assertEquals(42f, ControlBarPlacement.afterPreviousPx(80f, 200f, 34f, 8f), 0f);
+    }
+
+    @Test
+    public void marksTouchingTheBadgeKeepTheGap() {
+        assertEquals(88f, ControlBarPlacement.afterPreviousPx(80f, 200f, 80f, 8f), 0f);
+    }
+
+    @Test
+    public void withNoPillBeforeTheMarksTheSpanIsKept() {
+        assertEquals(80f, ControlBarPlacement.afterPreviousPx(80f, 200f, Float.NaN, 8f), 0f);
+    }
+
+    @Test
+    public void aPillEndingPastTheSpanIsNotBeforeIt() {
+        assertEquals(80f, ControlBarPlacement.afterPreviousPx(80f, 200f, 120f, 8f), 0f);
+    }
+
+    @Test
+    public void theStartNeverPassesTheSpansEnd() {
+        assertEquals(84f, ControlBarPlacement.afterPreviousPx(80f, 84f, 80f, 8f), 0f);
+    }
 }

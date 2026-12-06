@@ -1607,6 +1607,8 @@ public final class ControlBarView extends View {
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
+            // Where Home's badge ends in this row: the marks after it start one gap later.
+            float badgeEnd = Float.NaN;
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
@@ -1617,7 +1619,11 @@ public final class ControlBarView extends View {
                     mReservedCells.add(new RectF(span.from, centre - half, span.to, centre + half));
                     continue;
                 }
-                placeBlock(rows, item.block(), span.from, span.to, y, bottom, cardPad, tool, capsule);
+                float from = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS
+                    ? ControlBarPlacement.afterPreviousPx(span.from, span.to, badgeEnd, gap) : span.from;
+                placeBlock(rows, item.block(), from, span.to, y, bottom, cardPad, tool, capsule);
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE && rows.home
+                    && !mBadge.isEmpty()) badgeEnd = mBadge.right;
             }
             y = bottom;
         }

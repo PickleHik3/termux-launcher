@@ -437,10 +437,12 @@ final class TopStatusBarView extends View {
                 case MARKS: {
                     int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
-                    mStripLeft = span.from;
+                    // One gap after the badge, however much of its span the house leaves.
+                    mStripLeft = ControlBarPlacement.afterPreviousPx(span.from, span.to,
+                        used < 0f ? Float.NaN : used, dp(TopStatusBar.GAP_DP));
                     mStripRight = span.to;
-                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), span.length());
-                    if (shown > 0) used = Math.max(used, span.from + mStrip.packedLength());
+                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), mStripRight - mStripLeft);
+                    if (shown > 0) used = Math.max(used, mStripLeft + mStrip.packedLength());
                     break;
                 }
                 case READINGS:
