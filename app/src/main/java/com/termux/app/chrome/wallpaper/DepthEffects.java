@@ -231,6 +231,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @Nullable private EditJournal mJournal;
     @Nullable private Runnable mChanged;
+    /** The next attach takes this object's own park back ({@link #keepParkForReopen}). */
+    private boolean mTakeOwnPark;
     /** Bumped on every attach, so a worker's answer for an older visit is dropped. */
     private int mVisit;
     /** Bumped when the switch is turned off or a make is asked again: an answer for an older ask is dropped. */
@@ -758,11 +760,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     /**
+     * Edit mode is rebuilt in this same window (a theme change or a turn of the phone): the visit
+     * just parked is this object's own, and the next attach takes it back instead of letting it go
+     * as a visit that resumed. Cleared by that attach, or by {@link #unpark}.
+     */
+    @MainThread
+    public void keepParkForReopen() {
+        mTakeOwnPark = true;
+    }
+
+    /**
      * The window that parked this visit came back without being rebuilt (it resumed, or edit mode
      * left for good): the park is let go, so a later window never takes a dead visit back.
      */
     @MainThread
     public void unpark() {
+        mTakeOwnPark = false;
         Parked parked = sParked;
         if (parked != null && parked.owner == mInstance) sParked = null;
     }
@@ -785,8 +798,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         // instead of being rebuilt) is let go.
         Parked taken = null;
         if (journal != null) {
-            if (sParked != null && sParked.owner != mInstance) taken = sParked;
+            if (sParked != null && (sParked.owner != mInstance || mTakeOwnPark)) taken = sParked;
             sParked = null;
+            mTakeOwnPark = false;
         }
         final Parked parked = taken;
         if (journal == null) {
