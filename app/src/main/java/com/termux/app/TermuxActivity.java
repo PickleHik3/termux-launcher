@@ -2733,6 +2733,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mChrome.ink().attachLegibility(mGlass.legibility());
         mChrome.ink().setMeasureFreeze(mCrossing::crossing);
         mChrome.ink().setFrontHome(() -> mPages.isCommitted(com.termux.app.page.PageKind.HOME));
+        // A new wallpaper moves the windows' contrast floor: dress them again, posted (this may run in a draw).
+        mChrome.ink().setOnFramesCleared(() -> mArrangementAutosaveHandler.post(this::applyWindowLook));
         mChrome.ink().setOnWidgetPolarityChanged(() -> {
             com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
                 : mPaneWallController.widgetsPage();
@@ -8375,13 +8377,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The drawer's blur radius: the sheets' under Terl (while the wallpaper can be sampled), else
+     * The drawer's blur radius: its floored sheet glass under Terl ({@link
+     * com.termux.app.chrome.SheetLook#drawer}, while the wallpaper can be sampled), else
      * the dock's as {@link #getEffectiveExtraKeysBlurRadius()} gives it.
      */
     private int drawerBlurDp() {
         if (mPreferences != null && wallpaperSampleable()
             && com.termux.app.chrome.SheetLook.terlLook(mPreferences) != null) {
-            return Math.max(0, com.termux.app.chrome.SheetLook.sheets(mPreferences).blurDp);
+            return Math.max(0, com.termux.app.chrome.SheetLook.drawer(mPreferences).blurDp);
         }
         return getEffectiveExtraKeysBlurRadius();
     }
@@ -41295,8 +41298,67 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }, () -> runOnUiThread(this::applyWindowLook));
             mWindowLook.setGlass(this::windowGlass);
             mWindowLook.setGroundTint(windowGroundTint());
+            mWindowLook.setInkFloor(this::windowGroundFloor);
+            mWindowLook.setFloorGeneration(() ->
+                (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mWindowFloorEpoch);
         }
         mTilingDesktop.setWindowLook(mWindowLook);
+    }
+
+    /** Moves when a window is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
+    private int mWindowFloorEpoch;
+    private boolean mWindowFloorRedressPosted;
+    @NonNull private final Rect mWindowFloorRect = new Rect();
+    @NonNull private final android.graphics.RectF mWindowFloorBounds = new android.graphics.RectF();
+    @NonNull private final com.termux.app.chrome.GlassAnchor.Placement mWindowFloorPlace =
+        new com.termux.app.chrome.GlassAnchor.Placement();
+
+    /**
+     * A shell window's ground alpha under the contrast floor: where Terl holds the windows to pale
+     * ink (the dark theme), at least what its text needs to read on the wallpaper under the window where
+     * it stands ({@link com.termux.app.tiling.desktop.WindowInkFloor}); {@code lookAlpha} otherwise.
+     * The wallpaper is read through the ink engine's per-rect memo; asked when a pane is dressed.
+     */
+    private int windowGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+        if (mChrome == null || lookAlpha >= 255) return lookAlpha;
+        boolean night = (getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (!com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(isTerlDesktopOn(), night))
+            return lookAlpha;
+        // A frame dressed before its first layout has no place to measure: it keeps the look's
+        // alpha, and is dressed once more, posted, when it has one.
+        if (frame.getWidth() <= 0 || frame.getHeight() <= 0) {
+            dressWindowAfterLayout(frame);
+            return lookAlpha;
+        }
+        // Through the glass's own matrix, so a window in a scrolled Workspace column is measured where it stands.
+        com.termux.app.chrome.GlassAnchor.place(frame, mWindowFloorPlace);
+        mWindowFloorBounds.set(0f, 0f, frame.getWidth(), frame.getHeight());
+        mWindowFloorPlace.toScreen.mapRect(mWindowFloorBounds);
+        mWindowFloorRect.set(Math.round(mWindowFloorBounds.left), Math.round(mWindowFloorBounds.top),
+            Math.round(mWindowFloorBounds.right), Math.round(mWindowFloorBounds.bottom));
+        int backdrop = mChrome.ink().windowWallpaper(mWindowFloorRect);
+        return com.termux.app.tiling.desktop.WindowInkFloor.groundAlpha(true, lookAlpha, backdrop,
+            ground, foreground);
+    }
+
+    /** Dresses the windows again once, after {@code frame}'s first layout; posted, so it never loops a layout. */
+    private void dressWindowAfterLayout(@NonNull View frame) {
+        frame.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                 int ol, int ot, int or, int ob) {
+                if (r - l <= 0 || b - t <= 0) return;
+                v.removeOnLayoutChangeListener(this);
+                if (mWindowFloorRedressPosted) return;
+                mWindowFloorRedressPosted = true;
+                v.post(() -> {
+                    mWindowFloorRedressPosted = false;
+                    mWindowFloorEpoch++;
+                    applyWindowLook();
+                });
+            }
+        });
     }
 
     @Nullable private com.termux.app.tiling.desktop.WindowGroundTint mWindowGroundTint;
@@ -42215,8 +42277,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mTipCard = new com.termux.app.tips.TipCardView(TermuxActivity.this,
                             new com.termux.app.tips.TipCardView.Style() {
                                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                                    // A hint stands over windows as a sheet does: the sheets' glass (round 4).
-                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+                                    // A hint stands over windows as a sheet does, floored so its words
+                                    // read over a busy terminal (resolveFloored).
+                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
                                 }
                                 @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
                                 @Override public int ink() { return style.ink(); }
@@ -43130,7 +43193,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveEdit).
+                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveFloored).
                 return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
             }
 
@@ -43153,14 +43216,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return terlGlass(surface, radiusPx, anchor, false);
     }
 
-    /** {@link #terlGlass} for {@code edit}: an edit surface wears {@link com.termux.app.look.TerlGlass#resolveEdit}. */
+    /** {@link #terlGlass}; a {@code floored} sheet wears {@link com.termux.app.look.TerlGlass#resolveFloored}. */
     @Nullable
     private Drawable terlGlass(@NonNull com.termux.app.look.TerlSurface surface, float radiusPx,
-                           @NonNull View anchor, boolean edit) {
+                           @NonNull View anchor, boolean floored) {
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
-        com.termux.app.look.TerlGlass.Worn worn = edit ? com.termux.app.look.TerlGlass.resolveEdit(terlLooks())
+        com.termux.app.look.TerlGlass.Worn worn = floored ? com.termux.app.look.TerlGlass.resolveFloored(terlLooks())
             : com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;

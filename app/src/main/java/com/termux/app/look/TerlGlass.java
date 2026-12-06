@@ -27,10 +27,10 @@ public final class TerlGlass {
     public static final int READABLE_OPACITY_FLOOR_PERCENT = 30;
 
     /**
-     * The least Blur an edit surface wears, dp: Frost's Mist stop, a stop the wallpaper blur cache
-     * already holds, so the widgets behind a card turn soft in every Look.
+     * The least Blur a floored sheet wears ({@link #resolveFloored}), dp: Frost's Mist stop, a stop
+     * the wallpaper blur cache already holds, so what is behind it turns soft in every Look.
      */
-    public static final int EDIT_BLUR_FLOOR_DP =
+    public static final int FLOOR_BLUR_DP =
         com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
             com.termux.shared.termux.settings.preferences.FrostStops.MIST);
 
@@ -98,15 +98,16 @@ public final class TerlGlass {
     }
 
     /**
-     * What edit mode's surfaces (cards, bar, Add sheet, Dock editor) wear: the sheets' glass with
-     * its Opacity at the sheets' floor whole (no fade under a clear Look) and its Blur at least
-     * {@link #EDIT_BLUR_FLOOR_DP}, so the widgets behind never read through a card. Other sheets use
-     * {@link #resolve}.
+     * What a sheet that carries text over busy content wears: edit mode's surfaces (cards, bar, Add
+     * sheet, Dock editor), the first-run tip card and the drawer. The sheets' glass with its Opacity
+     * at the sheets' floor whole (no fade under a clear Look) and its Blur at least
+     * {@link #FLOOR_BLUR_DP}, so widgets, terminals and notices behind never read through it.
+     * Other sheets use {@link #resolve}; windows keep their own glass.
      */
     @NonNull
-    public static Worn resolveEdit(@NonNull TerlLookStore look) {
+    public static Worn resolveFloored(@NonNull TerlLookStore look) {
         Worn w = resolve(TerlSurface.SHEETS, look);
-        int blur = TerlBlurStops.snap(Math.max(w.blurDp, EDIT_BLUR_FLOOR_DP));
+        int blur = TerlBlurStops.snap(Math.max(w.blurDp, FLOOR_BLUR_DP));
         int opacity = Math.max(SHEETS_OPACITY_FLOOR_PERCENT, w.opacityPercent);
         if (blur == w.blurDp && opacity == w.opacityPercent) return w;
         return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), w.tintHue,

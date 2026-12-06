@@ -103,6 +103,33 @@ public final class WindowLookSettings implements WindowLook.Source {
         return mGroundTint == null ? background : mGroundTint.shell(background);
     }
 
+    /** The contrast floor of a shell window's ground; the activity gives it ({@link WindowInkFloor}). */
+    public interface InkFloor {
+        int groundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground, int foreground);
+    }
+
+    @Nullable private InkFloor mInkFloor;
+
+    public void setInkFloor(@Nullable InkFloor floor) {
+        mInkFloor = floor;
+    }
+
+    @Nullable private java.util.function.IntSupplier mFloorGeneration;
+
+    /** What the floor was measured on moving ({@link WindowLook.Source#floorGeneration}); the activity gives it. */
+    public void setFloorGeneration(@Nullable java.util.function.IntSupplier generation) {
+        mFloorGeneration = generation;
+    }
+
+    @Override public int floorGeneration() {
+        return mFloorGeneration == null ? 0 : mFloorGeneration.getAsInt();
+    }
+
+    @Override public int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
+                                          int foreground) {
+        return mInkFloor == null ? lookAlpha : mInkFloor.groundAlpha(frame, lookAlpha, ground, foreground);
+    }
+
     @Override public int groundColour(int surface) {
         return mGroundTint == null ? surface : mGroundTint.flat(surface);
     }

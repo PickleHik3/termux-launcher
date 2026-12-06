@@ -57,6 +57,30 @@ public class SheetLookTest {
     }
 
     @Test
+    public void theDrawerUnderTerlWearsTheFloorAndTheFrostInEveryLook() {
+        for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.FROSTED, TerlLooks.TINTED,
+                TerlLooks.SOLID, TerlLooks.LIQUID}) {
+            terl.pick(id, true);
+            SheetLook.Look sheets = SheetLook.sheets(terl, v1);
+            SheetLook.Look drawer = SheetLook.drawer(terl, v1);
+            assertEquals(id, Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent),
+                drawer.opacityPercent);
+            assertEquals(id, Math.max(sheets.blurDp, com.termux.app.look.TerlGlass.FLOOR_BLUR_DP),
+                drawer.blurDp);
+            assertEquals(id, sheets.cornersDp, drawer.cornersDp);
+            assertEquals(id, sheets.tintPercent, drawer.tintPercent);
+        }
+    }
+
+    @Test
+    public void theDrawerWithTerlOffKeepsTheSheetsAnswers() {
+        SheetLook.Look drawer = SheetLook.drawer(null, v1);
+        assertEquals(v1.opacityPercent, drawer.opacityPercent);
+        assertEquals(v1.blurDp, drawer.blurDp);
+        assertNull(drawer.cornersDp);
+    }
+
+    @Test
     public void shippedLooksMoveTheSheets() {
         terl.pick(TerlLooks.SOLID, true);
         assertEquals(terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);

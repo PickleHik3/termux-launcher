@@ -4622,6 +4622,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override public int groundAlpha() {
             return WindowLook.glassAlpha(mLook.glassOpacity());
         }
+
+        /** {@link #groundAlpha()}, darkened where pale ink is held and would not read ({@link WindowInkFloor}). */
+        @Override public int groundAlpha(int paletteBackground, int paletteForeground) {
+            return mLook.shellGroundAlpha(this, groundAlpha(), groundColour(paletteBackground),
+                paletteForeground);
+        }
     }
 
     // ---- Floats (#421) ---------------------------------------------------------------------------
