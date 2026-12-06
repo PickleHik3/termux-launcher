@@ -9,6 +9,7 @@
     android:overScrollMode="never">
 
     <LinearLayout
+        android:id="@+id/shader_list_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -27,6 +28,7 @@
 
         <!-- Two ways to start, equal width: each is one line that ellipsizes before it wraps. -->
         <LinearLayout
+            android:id="@+id/shader_list_buttons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
@@ -63,6 +65,7 @@
             android:id="@+id/shader_list_row_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fillViewport="true"
             android:overScrollMode="never"
             android:scrollbars="none">
 

@@ -5,6 +5,7 @@ import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -77,16 +78,22 @@ public final class ShaderListPage {
         }
     }
 
-    /** A tile's thumbnail width: the row shows about four across the card, and a phone-tall one fits the picker's height. */
-    private static final int TILE_W_DP = 64;
+    /** A tile is as tall as the page has room for; its width follows the phone's aspect, up to this. */
+    private static final int TILE_MAX_W_DP = 72;
+    /** Never shorter than this thumbnail, whatever the font scale leaves. */
+    private static final int TILE_MIN_H_DP = 88;
     private static final int TILE_GAP_DP = 8;
-    private static final int EDIT_DP = 40;
+    private static final int EDIT_DP = 32;
+    private static final int LABEL_GAP_DP = 8;
+    /** The page's height before it is laid out: the picker's room under the kind row. */
+    private static final int FALLBACK_ROOM_DP = 228;
 
     private final Context mContext;
     private final Listener mListener;
     private final View mRoot;
     private final ScrollView mScroll;
     private final LinearLayout mGrid;
+    private final HorizontalScrollView mRowScroll;
     private final MaterialButton mBack;
     private final float mRatio;
     private final List<View> mTiles = new ArrayList<>();
@@ -95,6 +102,10 @@ public final class ShaderListPage {
     private boolean mReleased;
     /** An apply is running: the tiles wait. */
     private boolean mBusy;
+    /** A horizontal offset waiting for the tiles and their layout; -1 none. */
+    private int mWantX = -1;
+    /** The page height the tiles were last sized for. */
+    private int mFitRoom = -1;
 
     public ShaderListPage(@NonNull Context context, @NonNull Listener listener) {
         mContext = context;
@@ -102,12 +113,17 @@ public final class ShaderListPage {
         mRoot = LayoutInflater.from(context).inflate(R.layout.shader_list_page, null, false);
         mScroll = mRoot.findViewById(R.id.shader_list_scroll);
         mGrid = mRoot.findViewById(R.id.shader_list_row);
+        mRowScroll = mRoot.findViewById(R.id.shader_list_row_scroll);
         mBack = mRoot.findViewById(R.id.shader_list_back_to_photo);
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
         mRatio = LiveSceneLogic.frameHeight(1000, dm.widthPixels, dm.heightPixels) / 1000f;
         mRoot.findViewById(R.id.shader_new).setOnClickListener(v -> mListener.onNew());
         mRoot.findViewById(R.id.shader_from_photo).setOnClickListener(v -> mListener.onFromPhoto());
         mBack.setOnClickListener(v -> mListener.onBackToPhoto());
+        // A height that arrives or changes later resizes the tiles (posted: no layout from layout).
+        mRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != mFitRoom && !mTiles.isEmpty()) v.post(this::fitTiles);
+        });
     }
 
     @NonNull
@@ -126,31 +142,62 @@ public final class ShaderListPage {
         for (View t : mTiles) t.setEnabled(!busy);
     }
 
-    /** How far the list is scrolled, to put back when it returns from the editor. */
+    /**
+     * Where the list stands, to put back when it returns from the editor or a relaunch: the
+     * vertical offset in the low 16 bits, the row's horizontal offset above them.
+     */
     int scrollY() {
-        return mScroll.getScrollY();
+        int x = mWantX >= 0 ? mWantX : mRowScroll.getScrollX();
+        return (Math.min(Math.max(x, 0), 0x7FFF) << 16) | Math.min(Math.max(mScroll.getScrollY(), 0), 0xFFFF);
     }
 
-    /** Scrolls the list to {@code y}; a no-op when it is already there. */
-    void restoreScrollY(int y) {
+    /** Puts the list at {@code position} ({@link #scrollY}); the row follows once it has its tiles. */
+    void restoreScrollY(int position) {
+        int y = position & 0xFFFF;
         if (mScroll.getScrollY() != y) mScroll.scrollTo(0, y);
+        mWantX = position >>> 16;
+        applyWantedX();
+    }
+
+    private void applyWantedX() {
+        if (mWantX < 0 || mTiles.isEmpty()) return;
+        if (mRowScroll.isLaidOut() && !mRowScroll.isLayoutRequested()) {
+            scrollRowToWanted();
+            return;
+        }
+        mRowScroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b,
+                                       int ol, int ot, int or, int ob) {
+                v.removeOnLayoutChangeListener(this);
+                // The row has its size now (its layout flag clears only after this call).
+                scrollRowToWanted();
+            }
+        });
+    }
+
+    private void scrollRowToWanted() {
+        int x = mWantX;
+        mWantX = -1;
+        if (x >= 0 && mRowScroll.getScrollX() != x) mRowScroll.scrollTo(x, 0);
     }
 
     /**
      * {@link #restoreScrollY} once the list has its size: a relaunch's list is not laid out yet,
      * and a scroll before then is clamped to nothing.
      */
-    void restoreScrollYWhenLaidOut(int y) {
+    void restoreScrollYWhenLaidOut(int position) {
         if (mScroll.isLaidOut() && !mScroll.isLayoutRequested()) {
-            restoreScrollY(y);
+            restoreScrollY(position);
             return;
         }
+        mWantX = position >>> 16;
         mScroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override
             public void onLayoutChange(View v, int l, int t, int r, int b,
                                        int ol, int ot, int or, int ob) {
                 v.removeOnLayoutChangeListener(this);
-                restoreScrollY(y);
+                restoreScrollY(position);
             }
         });
     }
@@ -182,6 +229,8 @@ public final class ShaderListPage {
     private void show(@NonNull List<Loaded> loaded, @NonNull List<Loaded> examples,
                       @NonNull WallpaperMotion stored) {
         LayoutInflater inflater = LayoutInflater.from(mContext);
+        // A rebuild keeps where the row stood.
+        if (mWantX < 0) mWantX = mRowScroll.getScrollX();
         mGrid.removeAllViews();
         mTiles.clear();
         // Fixed-width tiles in one row: the row scrolls sideways, so the picker keeps its height.
@@ -200,7 +249,7 @@ public final class ShaderListPage {
                 heading.setSingleLine(true);
                 heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 heading.setAccessibilityHeading(true);
-                heading.setPadding(0, 0, Math.round(TILE_GAP_DP * dm.density), 0);
+                heading.setPaddingRelative(0, 0, Math.round(TILE_GAP_DP * dm.density), 0);
                 mGrid.addView(heading, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 continue;
@@ -241,19 +290,90 @@ public final class ShaderListPage {
                 if (example) mListener.onOpenExample(id);
                 else mListener.onOpen(id);
             });
-            // Padding only after the tile, so the first thumbnail sits on the card's inset.
+            // Padding only after the tile (its trailing side), so the first thumbnail sits on the card's inset.
             int gap = Math.round(TILE_GAP_DP * dm.density);
-            tile.setPadding(0, 0, gap, 0);
-            ViewGroup.LayoutParams editLp = edit.getLayoutParams();
-            editLp.width = editLp.height = Math.round(EDIT_DP * dm.density);
-            edit.setLayoutParams(editLp);
+            tile.setPaddingRelative(0, 0, gap, 0);
             mGrid.addView(tile, new LinearLayout.LayoutParams(
-                Math.round(TILE_W_DP * dm.density) + gap, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             mTiles.add(tile);
+        }
+        fitTiles();
+        applyWantedX();
+    }
+
+    private int blockHeight(@NonNull View v, int width) {
+        v.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        return v.getMeasuredHeight() + m.topMargin + m.bottomMargin;
+    }
+
+    /**
+     * Sizes every tile from the height the page has: that room less the heading, the two buttons
+     * and one name line (at this font scale) is the thumbnail's height, and its width follows the
+     * phone's aspect. Sets a tile's size only when it differs.
+     */
+    private void fitTiles() {
+        if (mReleased || mTiles.isEmpty()) return;
+        float density = mContext.getResources().getDisplayMetrics().density;
+        int room = mRoot.getHeight() > 0 ? mRoot.getHeight() : Math.round(FALLBACK_ROOM_DP * density);
+        mFitRoom = mRoot.getHeight();
+        int width = mRoot.getWidth() > 0 ? mRoot.getWidth()
+            : mContext.getResources().getDisplayMetrics().widthPixels;
+        View content = mRoot.findViewById(R.id.shader_list_content);
+        int fixed = content.getPaddingTop() + content.getPaddingBottom()
+            + blockHeight(mRoot.findViewById(R.id.shader_list_heading), width)
+            + blockHeight(mRoot.findViewById(R.id.shader_list_buttons), width);
+        // The name's block is what a tile is taller than its thumbnail by, at this font scale.
+        View probe = mTiles.get(0);
+        probe.measure(View.MeasureSpec.makeMeasureSpec(Math.round(TILE_MAX_W_DP * density) + Math.round(TILE_GAP_DP * density),
+            View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int label = probe.getMeasuredHeight() - probe.findViewById(R.id.live_scene_frame).getMeasuredHeight();
+        int frameH = Math.max(Math.round(TILE_MIN_H_DP * density), room - fixed - label);
+        int frameW = Math.max(1, Math.min(Math.round(TILE_MAX_W_DP * density), (int) ((frameH - 1) / mRatio)));
+        int tileW = frameW + Math.round(TILE_GAP_DP * density);
+        int edit = Math.min(Math.round(EDIT_DP * density), frameW);
+        for (View tile : mTiles) {
+            ViewGroup.LayoutParams lp = tile.getLayoutParams();
+            if (lp.width != tileW) {
+                lp.width = tileW;
+                tile.setLayoutParams(lp);
+            }
+            View editView = tile.findViewById(R.id.live_scene_edit);
+            ViewGroup.LayoutParams elp = editView.getLayoutParams();
+            if (elp.width != edit || elp.height != edit) {
+                elp.width = elp.height = edit;
+                editView.setLayoutParams(elp);
+            }
         }
     }
 
-    // --- tests ---
+    /** Fills the row with these saved names, for tests (no read off the main thread). */
+    void showForTest(@NonNull List<String> names, @NonNull WallpaperMotion stored) {
+        List<Loaded> loaded = new ArrayList<>();
+        for (String n : names) loaded.add(new Loaded(new ShaderStore.Entry(n, n), null, null, null));
+        show(loaded, new ArrayList<>(), stored);
+    }
+
+    int rowScrollX() {
+        return mRowScroll.getScrollX();
+    }
+
+    @NonNull
+    View rowScroll() {
+        return mRowScroll;
+    }
+
+    @NonNull
+    View tile(int i) {
+        return mTiles.get(i);
+    }
+
+    @NonNull
+    View scrollContent() {
+        return mRoot.findViewById(R.id.shader_list_content);
+    }
+
 
     int tileCount() {
         return mTiles.size();

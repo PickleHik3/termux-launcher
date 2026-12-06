@@ -76,6 +76,76 @@ public class PhotoShaderPickerLayoutTest {
         assertEquals(a.getTop(), b.getTop());
     }
 
+    private ShaderListPage shaderPage() {
+        return new ShaderListPage(mThemed, new ShaderListPage.Listener() {
+            @Override public void onPick(@NonNull String id) {}
+            @Override public void onPickExample(@NonNull String slug) {}
+            @Override public void onOpen(@NonNull String id) {}
+            @Override public void onOpenExample(@NonNull String slug) {}
+            @Override public void onNew() {}
+            @Override public void onFromPhoto() {}
+            @Override public void onBackToPhoto() {}
+        });
+    }
+
+    private void layOutPage(@NonNull View v, int widthDp, int heightDp) {
+        int w = Math.round(widthDp * mDensity);
+        int h = Math.round(heightDp * mDensity);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+    }
+
+    @Test
+    public void shaderRowFitsInsideCard() {
+        int[][] phones = {{360, 780}, {411, 919}};
+        float[] scales = {1f, 1.3f};
+        for (int[] phone : phones) {
+            for (float scale : scales) {
+                RuntimeEnvironment.setFontScale(scale);
+                ShaderListPage page = shaderPage();
+                // The picker's 280dp less the kind row: what the page is laid out in.
+                layOutPage(page.root(), phone[0], 228);
+                page.showForTest(java.util.Arrays.asList("Waves", "A rather long shader name", "Rain"),
+                    com.termux.app.chrome.scene.WallpaperMotion.photo());
+                layOutPage(page.root(), phone[0], 228);
+                String what = phone[0] + "dp, font " + scale;
+                assertTrue(what + ": no vertical swipe, content " + page.scrollContent().getMeasuredHeight()
+                        + " page " + page.root().getHeight() + " tile " + page.tile(0).getHeight()
+                        + " w " + page.tile(0).getWidth(),
+                    page.scrollContent().getMeasuredHeight() <= page.root().getHeight());
+                for (int i = 0; i < page.tileCount(); i++) {
+                    View tile = page.tile(i);
+                    assertTrue(what + ": tile and its name end inside the page",
+                        page.scrollContent().getTop() + ((View) page.rowScroll()).getTop()
+                            + tile.getBottom() <= page.root().getHeight());
+                    assertTrue(what + ": a thumbnail still shows", tile.getWidth() > 0);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void firstShaderTileStartsOnTheLeadingEdge() {
+        for (int dir : new int[] {View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
+            ShaderListPage page = shaderPage();
+            page.root().setLayoutDirection(dir);
+            layOutPage(page.root(), 360, 228);
+            page.showForTest(java.util.Arrays.asList("Waves", "Rain"),
+                com.termux.app.chrome.scene.WallpaperMotion.photo());
+            layOutPage(page.root(), 360, 228);
+            View first = page.tile(0);
+            View frame = first.findViewById(R.id.live_scene_frame);
+            View row = (View) first.getParent();
+            if (dir == View.LAYOUT_DIRECTION_LTR) {
+                assertEquals("LTR: the first thumbnail is on the row's left", 0, first.getLeft() + frame.getLeft());
+            } else {
+                assertEquals("RTL: the first thumbnail is on the row's right",
+                    row.getWidth(), first.getLeft() + frame.getRight());
+            }
+        }
+    }
+
     @Test
     public void depthRowWithItsSecondLineKeepsLabelAndButtonsApart() {
         View row = LayoutInflater.from(mThemed).inflate(R.layout.shader_image_row, null, false);

@@ -688,4 +688,38 @@ public class WallpaperLiveHostTest {
         assertEquals(null, ScenePreview.motion());
         host.release();
     }
+
+    @Test
+    public void shaderCarouselRestoresAfterRebuild() {
+        java.util.List<String> names = java.util.Arrays.asList("a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
+        WallpaperLiveHost first = open(true);
+        ShaderListPage list = first.list();
+        layOutAt(list.root());
+        list.showForTest(names, WallpaperMotion.photo());
+        layOutAt(list.root());
+        int max = list.rowScroll().getScrollX();
+        ((android.widget.HorizontalScrollView) list.rowScroll()).scrollTo(150, 0);
+        int x = list.rowScrollX();
+        assertTrue("the row is wider than the page and scrolled", x > 0);
+        int position = first.gridScrollY();
+        first.release();
+
+        WallpaperLiveHost second = open(true);
+        second.restoreSide(true, position);
+        ShaderListPage again = second.list();
+        layOutAt(again.root());
+        again.showForTest(names, WallpaperMotion.photo());
+        layOutAt(again.root());
+        assertEquals("the carousel is where it was", x, again.rowScrollX());
+        second.release();
+    }
+
+    private void layOutAt(@NonNull View v) {
+        float d = mThemed.getResources().getDisplayMetrics().density;
+        int w = Math.round(360 * d);
+        int h = Math.round(228 * d);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+    }
 }
