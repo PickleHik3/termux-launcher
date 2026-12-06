@@ -243,16 +243,21 @@ final class DeckDrawer {
         canvas.drawRenderNode(window);
     }
 
-    /** Each icon node's shift and hide for the carry, or back to rest once it is over. */
+    /**
+     * Each icon node's shift and hide for the carry, or back to rest once it is over. Every node
+     * kept is put back, not only the {@code count} shown now: a lifted last pin that left the deck
+     * leaves its node past the count, and a pin added back later (the move's Undo) reuses it.
+     */
     @RequiresApi(api = Build.VERSION_CODES.Q)
     private void placeCarried(int count) {
         float[] shifts = mShifts;
-        int n = Math.min(count, mIconNodes.length);
+        int n = mIconNodes.length;
         for (int i = 0; i < n; i++) {
             if (!(mIconNodes[i] instanceof RenderNode)) continue;
             RenderNode node = (RenderNode) mIconNodes[i];
-            node.setTranslationX(shifts != null && i < mShiftCount ? shifts[i] : 0f);
-            node.setAlpha(i == mHidden || picked(i) ? 0f : 1f);
+            boolean shown = i < count;
+            node.setTranslationX(shown && shifts != null && i < mShiftCount ? shifts[i] : 0f);
+            node.setAlpha(shown && (i == mHidden || picked(i)) ? 0f : 1f);
         }
         mNodesShifted = shifts != null || mPicked != null;
     }

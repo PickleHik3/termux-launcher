@@ -138,6 +138,38 @@ public class HomeDockMoveTest {
         assertFalse(fixture.pane.widgetDragLayer().isLifted());
     }
 
+    @Test public void aDockFolderCarriedOverHomeIsDrawnInTheCellUnderTheFinger() {
+        Fixture fixture = new Fixture(new FakeDock(false));
+        List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>();
+        apps.add(new LauncherWidgetRecord.FolderApp(MAPS, "Maps"));
+        apps.add(new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        boolean[] placed = new boolean[1];
+        IconCarry carry = new IconCarry(fixture.pane, LiftDropPolicy.Item.DOCK_FOLDER,
+            new HomeAppDrop(MAPS, "Tools", new ColorDrawable(0xFF00FF00), 48)
+                .asFolder(apps, null, null),
+            Collections.emptyList(), new IconCarry.Host() {
+                @Override @Nullable public HomeAppDrop.Target home() { return fixture.homeTarget; }
+                @Override public void onPlacedOnHome() { placed[0] = true; }
+                @Override public boolean reducedMotion() { return true; }
+            });
+        float[] at = fixture.screenCentreOf(cell(3, 3));
+
+        assertTrue("it lifted", carry.begin(new ColorDrawable(0xFF00FF00), 48, -24f, -24f,
+            at[0], at[1]));
+        carry.move(at[0] + 2f, at[1] + 2f);
+        carry.end(at[0] + 2f, at[1] + 2f, false);
+        idle();
+
+        assertTrue(placed[0]);
+        LauncherWidgetRecord folder = null;
+        for (LauncherWidgetRecord record : fixture.repository.records()) {
+            if (record.isFolder()) folder = record;
+        }
+        assertNotNull("the folder is on Home", folder);
+        assertEquals(cell(3, 3), folder.cell);
+        assertNotNull("the page draws it", fixture.pane.grid().cellForId(folder.appWidgetId));
+    }
+
     @Test public void aDockIconLetGoOffTheGridPutsNothingDown() {
         Fixture fixture = new Fixture(new FakeDock(false));
         boolean[] returned = new boolean[1];
