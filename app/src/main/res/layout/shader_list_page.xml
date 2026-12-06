@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Shader half of the wallpaper picker: the saved shaders in two columns (ShaderListPage
+<!-- The Shader half of the wallpaper picker: the saved shaders in one sideways row (ShaderListPage
      adds the tiles), New shader beside From a photo, and Back to photo while a video or a shader is in use. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/shader_list_scroll"
@@ -12,17 +12,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="@dimen/settings_gutter"
-        android:paddingTop="8dp"
-        android:paddingEnd="@dimen/settings_gutter"
-        android:paddingBottom="24dp">
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/shader_list_heading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="4dp"
             android:accessibilityHeading="true"
             android:text="@string/shader_list_heading"
             android:textAppearance="?attr/textAppearanceTitleMedium"
@@ -32,7 +29,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -62,11 +59,19 @@
                 android:text="@string/shader_from_photo" />
         </LinearLayout>
 
-        <GridLayout
-            android:id="@+id/shader_list_grid"
+        <HorizontalScrollView
+            android:id="@+id/shader_list_row_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:columnCount="3" />
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/shader_list_row"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/shader_list_back_to_photo"

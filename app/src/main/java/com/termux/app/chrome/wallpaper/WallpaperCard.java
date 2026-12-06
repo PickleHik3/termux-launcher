@@ -280,6 +280,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
         int content = page.contentHeightPx(width);
         int height = content >= 0 ? content : dp(context, PICKER_HEIGHT_DP);
+        // Depth effects is built from a photo's cut-out: its row shows with Photo only.
+        LinearLayout depth = mDepthHolder;
+        int depthVisibility = showsDepthRow(content) ? View.VISIBLE : View.GONE;
+        if (depth != null && depth.getVisibility() != depthVisibility) depth.setVisibility(depthVisibility);
         ViewGroup.LayoutParams params = frame.getLayoutParams();
         if (params == null || params.height == height) return;
         params.height = height;
@@ -314,6 +318,11 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mDepthHolder = null;
         mTrailHolder = null;
         mCrop = null;
+    }
+
+    /** Depth effects shows on the Photo tab only: {@code pickerContentPx} is -1 on Video and Shader. */
+    static boolean showsDepthRow(int pickerContentPx) {
+        return pickerContentPx >= 0;
     }
 
     /** Mounts Depth effects' row under the photo controls (it may register after the card is built). */

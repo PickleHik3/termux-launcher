@@ -5,7 +5,7 @@ import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.GridLayout;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Shader half of the wallpaper picker: the saved shaders in three columns, each a
+ * The Shader half of the wallpaper picker: the saved shaders in one sideways-scrolling row, each a
  * phone-proportioned {@link SceneThumbView} with its name under it and a border on the one in
  * use, then New shader beside From a photo, and Back to photo while a video or a shader is in use. Tapping a shader
  * applies it ({@link Listener#onPick}); its pencil opens the editor ({@link Listener#onOpen}). The shaders are read off the main thread.
@@ -77,13 +77,16 @@ public final class ShaderListPage {
         }
     }
 
-    private static final int COLUMNS = 3;
+    /** A tile's thumbnail width: the row shows about four across the card, and a phone-tall one fits the picker's height. */
+    private static final int TILE_W_DP = 64;
+    private static final int TILE_GAP_DP = 8;
+    private static final int EDIT_DP = 40;
 
     private final Context mContext;
     private final Listener mListener;
     private final View mRoot;
     private final ScrollView mScroll;
-    private final GridLayout mGrid;
+    private final LinearLayout mGrid;
     private final MaterialButton mBack;
     private final float mRatio;
     private final List<View> mTiles = new ArrayList<>();
@@ -98,7 +101,7 @@ public final class ShaderListPage {
         mListener = listener;
         mRoot = LayoutInflater.from(context).inflate(R.layout.shader_list_page, null, false);
         mScroll = mRoot.findViewById(R.id.shader_list_scroll);
-        mGrid = mRoot.findViewById(R.id.shader_list_grid);
+        mGrid = mRoot.findViewById(R.id.shader_list_row);
         mBack = mRoot.findViewById(R.id.shader_list_back_to_photo);
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
         mRatio = LiveSceneLogic.frameHeight(1000, dm.widthPixels, dm.heightPixels) / 1000f;
@@ -181,14 +184,8 @@ public final class ShaderListPage {
         LayoutInflater inflater = LayoutInflater.from(mContext);
         mGrid.removeAllViews();
         mTiles.clear();
-        // Three phone-aspect columns at explicit widths: a weighted column measures its tile before
-        // the grid has a width, and the frame then takes the whole page.
-        int gridW = mGrid.getWidth();
-        if (gridW <= 0) {
-            gridW = mContext.getResources().getDisplayMetrics().widthPixels
-                - 2 * mContext.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
-        }
-        final int tileW = Math.max(1, gridW / COLUMNS);
+        // Fixed-width tiles in one row: the row scrolls sideways, so the picker keeps its height.
+        // A thumbnail draws only while its tile is attached; each is small and owned by its view.
         final DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
         final float radius = 16f * dm.density;
         final int accent = com.google.android.material.color.MaterialColors.getColor(mContext,
@@ -203,19 +200,15 @@ public final class ShaderListPage {
                 heading.setSingleLine(true);
                 heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 heading.setAccessibilityHeading(true);
-                heading.setPadding(Math.round(6f * dm.density), Math.round(16f * dm.density), 0,
-                    Math.round(8f * dm.density));
-                GridLayout.LayoutParams hp = new GridLayout.LayoutParams(
-                    GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(0, COLUMNS));
-                hp.width = tileW * COLUMNS;
-                hp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-                mGrid.addView(heading, hp);
+                heading.setPadding(0, 0, Math.round(TILE_GAP_DP * dm.density), 0);
+                mGrid.addView(heading, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 continue;
             }
             final boolean example = slot.kind == ShaderEditorLogic.Slot.EXAMPLE;
             final Loaded l = example ? examples.get(slot.index) : loaded.get(slot.index);
             final String id = l.entry.id;
-            View tile = inflater.inflate(R.layout.live_scene_tile, mGrid, false);
+            View tile = inflater.inflate(R.layout.live_scene_tile, null, false);
             ((LiveAspectFrame) tile.findViewById(R.id.live_scene_frame)).setRatio(mRatio);
             ((SceneThumbView) tile.findViewById(R.id.live_scene_thumb)).setShader(l.source, l.texture, l.depth);
             TextView name = tile.findViewById(R.id.live_scene_name);
@@ -248,10 +241,14 @@ public final class ShaderListPage {
                 if (example) mListener.onOpenExample(id);
                 else mListener.onOpen(id);
             });
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = tileW;
-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            mGrid.addView(tile, lp);
+            // Padding only after the tile, so the first thumbnail sits on the card's inset.
+            int gap = Math.round(TILE_GAP_DP * dm.density);
+            tile.setPadding(0, 0, gap, 0);
+            ViewGroup.LayoutParams editLp = edit.getLayoutParams();
+            editLp.width = editLp.height = Math.round(EDIT_DP * dm.density);
+            edit.setLayoutParams(editLp);
+            mGrid.addView(tile, new LinearLayout.LayoutParams(
+                Math.round(TILE_W_DP * dm.density) + gap, ViewGroup.LayoutParams.WRAP_CONTENT));
             mTiles.add(tile);
         }
     }

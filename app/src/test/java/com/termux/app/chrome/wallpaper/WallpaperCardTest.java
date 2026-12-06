@@ -214,6 +214,13 @@ public class WallpaperCardTest {
     }
 
     @Test
+    public void depthEffectsShowsOnThePhotoTabOnly() {
+        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(300));
+        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(0));
+        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(-1));
+    }
+
+    @Test
     public void doneDuringPhotoPreviewCommitsLatestPick() throws IOException {
         cardUp();
         WallpaperPickerPage.Slots slots = mWallpaper.slots(new EditWallpaperTestSlots());
