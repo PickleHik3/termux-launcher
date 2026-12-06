@@ -17,6 +17,13 @@ public final class EmptyWorkspaceEnter {
     /** The device of that press. */
     private int mTakenDevice;
 
+    /** Whether a repeat or the release of the claimed press is this one (a fresh press never is). */
+    public boolean owns(int deviceId, int action, int keyCode, int repeatCount) {
+        return mTaken != 0 && mTaken == keyCode && mTakenDevice == deviceId
+            && (action == KeyEvent.ACTION_UP
+            || (action == KeyEvent.ACTION_DOWN && repeatCount > 0));
+    }
+
     /**
      * @param terl         the Terl desktop is on
      * @param emptyWorkspaceInFront the place in front is a Workspace with no windows
@@ -33,6 +40,8 @@ public final class EmptyWorkspaceEnter {
             return Step.SWALLOW;
         }
         if (action != KeyEvent.ACTION_DOWN) return Step.PASS;
+        // A fresh press of the claimed key on the claimed device: its release was lost.
+        if (mTaken == keyCode && mTakenDevice == deviceId) mTaken = 0;
         int blocking = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_META_ON
             | KeyEvent.META_SHIFT_ON;
         if (!terl || !emptyWorkspaceInFront || layerOpen || textFocus

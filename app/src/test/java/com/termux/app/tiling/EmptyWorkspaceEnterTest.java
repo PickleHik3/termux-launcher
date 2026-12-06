@@ -103,4 +103,25 @@ public class EmptyWorkspaceEnterTest {
         assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, e.onKey(0, KeyEvent.ACTION_UP,
             KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
     }
+
+    @Test public void ownsRepeatsAndReleaseOfTheClaimedPressOnly() {
+        EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
+        assertEquals(false, e.owns(0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
+        plain(e);
+        assertEquals(true, e.owns(0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 2));
+        assertEquals(true, e.owns(0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
+        assertEquals(false, e.owns(0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0));
+        assertEquals(false, e.owns(3, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0));
+        assertEquals(false, e.owns(0, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_NUMPAD_ENTER, 0));
+    }
+
+    @Test public void freshPressDoesNotInheritLostRelease() {
+        EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
+        assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
+        // The release never came; a fresh press on a workspace that holds windows now passes.
+        assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_ENTER, 0, 0,
+            true, false, false, false));
+        assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,
+            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+    }
 }

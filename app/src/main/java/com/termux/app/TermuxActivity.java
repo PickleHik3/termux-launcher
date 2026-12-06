@@ -33703,6 +33703,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
         if (takeBackBeforeWindows(event)) return true;
+        // A held Enter that opened a terminal stays ours, even if a Linux window is now in front.
+        if (mEmptyWorkspaceEnter.owns(event.getDeviceId(), event.getAction(), event.getKeyCode(),
+            event.getRepeatCount()) && takeEnterInEmptyWorkspace(event)) return true;
         if (routeKeyToTerlLinuxWindow(event)) return true;
         if (takeEnterInEmptyWorkspace(event)) return true;
         if (routeKeyNobodyHolds(event)) {
