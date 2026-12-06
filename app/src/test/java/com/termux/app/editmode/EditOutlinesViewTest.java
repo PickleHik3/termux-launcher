@@ -27,4 +27,13 @@ public class EditOutlinesViewTest {
         assertEquals(20f, EditOutlinesView.labelRoom(20f, "Home layout", 500f), 0f);
         assertEquals(Float.MAX_VALUE, EditOutlinesView.labelRoom(20f, "Dock", 0f), 0f);
     }
+
+    @Test
+    public void longWindowNameFitsInsideNarrowPane() {
+        // A pane's one-word name is cut to the pane's room even where the view has more; at a
+        // larger font scale the room is smaller still and the cut is shorter.
+        assertEquals(60f, EditOutlinesView.labelRoom(60f, "supercalifragilistic", 900f, true), 0f);
+        assertEquals(30f, EditOutlinesView.labelRoom(30f, "supercalifragilistic", 900f, true), 0f);
+        assertEquals(900f, EditOutlinesView.labelRoom(60f, "supercalifragilistic", 900f, false), 0f);
+    }
 }

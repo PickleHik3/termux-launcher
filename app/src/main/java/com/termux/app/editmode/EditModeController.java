@@ -839,6 +839,7 @@ public final class EditModeController {
         mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
+        mTallThingCard = null;
         mThingCardOpen = null;
         mThingCardView = null;
         mList = null;
@@ -2775,7 +2776,10 @@ public final class EditModeController {
                 look().forget(view);
                 overlay.removeView(view);
             }
-            ScrollView panel = scrollPanel(mHost.context());
+            // The registered Wallpaper card stands for the built-in one: it reaches as far up.
+            boolean tall = ThingIds.WALLPAPER.equals(key);
+            ScrollView panel = scrollPanel(mHost.context(), tall);
+            if (tall) mTallThingCard = panel;
             panel.addView(card.build(mHost.context(), thing));
             overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
             mThingCardViews.put(key, panel);
@@ -3381,6 +3385,9 @@ public final class EditModeController {
      */
     private int mTallCardTopPx = Integer.MAX_VALUE;
 
+    /** The registered Wallpaper card's panel, measured against {@link #mTallCardTopPx} too. */
+    @Nullable private View mTallThingCard;
+
     /** Reads where the Wallpaper card may reach to; measures it again only when that changed. */
     private void placeTallCardTop(@NonNull FrameLayout overlay) {
         View strip = mHost instanceof BarHost ? ((BarHost) mHost).statusStrip() : null;
@@ -3397,6 +3404,8 @@ public final class EditModeController {
         mTallCardTopPx = top;
         View card = mWallpaperCard;
         if (card != null && card.getVisibility() == View.VISIBLE) card.requestLayout();
+        View thingCard = mTallThingCard;
+        if (thingCard != null && thingCard.getVisibility() == View.VISIBLE) thingCard.requestLayout();
     }
 
     /** Puts the outline on the keyboard and the card above it; moves a view only when it changed. */

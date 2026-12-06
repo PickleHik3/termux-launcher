@@ -326,7 +326,10 @@ public final class EditOutlines {
                         || fit(out, i, left, box.top - gap - h, w, h, 0f, topInset, viewWidth, viewHeight,
                         false, false, obstacles, owners, count, gap)
                         || fit(out, i, left, box.bottom + gap, w, h, 0f, topInset, viewWidth, viewHeight,
-                        false, false, obstacles, owners, count, gap);
+                        false, false, obstacles, owners, count, gap)
+                        // A rail running top to bottom has no room above or below: its inner side.
+                        || fit(out, i, box.left - gap - w, Math.max(topInset, box.top) + gap, w, h, 0f,
+                        topInset, box.left, viewHeight, false, true, obstacles, owners, count, gap);
                     break;
                 }
                 case STATUS: {
@@ -406,7 +409,16 @@ public final class EditOutlines {
                 continue;
             }
             if (!down) return false;
-            y = obstacles[hit + 3] + gap;
+            // The next row opens where the first obstacle in the way ends, not the one just hit:
+            // a shorter neighbour frees its column sooner.
+            float nextY = Float.MAX_VALUE;
+            for (int k = 0; k < count; k++) {
+                if (owners[k] == self) continue;
+                float below = obstacles[4 * k + 3] + gap;
+                if (below > y && below < nextY) nextY = below;
+            }
+            if (nextY == Float.MAX_VALUE) return false;
+            y = nextY;
             x = start;
         }
         return false;

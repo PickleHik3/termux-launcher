@@ -176,7 +176,8 @@ public class EditOutlinesTest {
                         || other.surface == EditOutlines.Surface.KEYBOARD;
                     float half = (out[at + 3] - out[at + 1]) / 2f;
                     if (rides) assertTrue(name + " covers at most its own top edge",
-                        out[at + 3] <= box.top + half + 0.001f || out[at + 1] >= box.bottom);
+                        out[at + 3] <= box.top + half + 0.001f || out[at + 1] >= box.bottom
+                            || out[at + 2] <= box.left);
                     else if (other.surface == EditOutlines.Surface.STATUS)
                         assertFalse(name + " on its own chips", overlaps(out, at, box.left, box.top, box.right, box.bottom));
                     continue;
@@ -277,7 +278,23 @@ public class EditOutlinesTest {
             float[] out = place(outlines, NONE, 0, w, h, scale);
             assertClear(outlines, out, NONE, 0, w, h);
             assertFalse(Float.isNaN(out[4 * index(outlines, EditOutlines.Surface.WALLPAPER)]));
+            // The rail runs top to bottom: the Dock's pill stands on its inner side, off the rail.
+            int dock = 4 * index(outlines, EditOutlines.Surface.BAR);
+            assertFalse("the Dock pill is drawn", Float.isNaN(out[dock]));
+            assertTrue("the Dock pill is off the rail", out[dock + 2] <= rail.left);
         }
+    }
+
+    @Test
+    public void wallpaperChipUsesSpaceBelowTheShorterWidget() {
+        List<EditOutlines.Outline> outlines = pongHome(null, new EditOutlines.Box(0, 1782, W, 2165), null, W, H);
+        // A short widget on the right, a tall one on the left with no room between them.
+        float[] widgets = {0f, 100f, 590f, 1500f, 600f, 100f, W, 400f};
+        float[] out = place(outlines, widgets, 2, W, H, 1f);
+        assertClear(outlines, out, widgets, 2, W, H);
+        int chip = 4 * index(outlines, EditOutlines.Surface.WALLPAPER);
+        assertFalse("the chip is drawn", Float.isNaN(out[chip]));
+        assertEquals(400f + 6f * D, out[chip + 1], 0.001f);
     }
 
     @Test

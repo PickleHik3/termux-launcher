@@ -168,7 +168,8 @@ final class EditOutlinesView extends View {
             mText.setTextSize((chip ? CHIP_SP : LABEL_SP) * scaled);
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
             float room = Math.max(0f, outline.box.width() - 2f * EditOutlines.INSIDE_LEFT_DP * d - 2f * padX);
-            String shown = ellipsize(outline.label, labelRoom(room, outline.label, getWidth() - 2f * padX));
+            String shown = ellipsize(outline.label, labelRoom(room, outline.label, getWidth() - 2f * padX,
+                outline.surface == EditOutlines.Surface.WINDOW));
             mShown[i] = shown;
             if (shown.isEmpty()) {
                 mSizes[2 * i] = 0f;
@@ -281,7 +282,15 @@ final class EditOutlinesView extends View {
      * on screen is never cut ("Do...").
      */
     static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom) {
-        if (label.indexOf(' ') >= 0) return outlineRoom;
+        return labelRoom(outlineRoom, label, viewRoom, false);
+    }
+
+    /**
+     * As above; a {@code pane} (a window's name, which may have to stand inside it) never goes
+     * past its own width, so the inside spot can always hold the pill.
+     */
+    static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom, boolean pane) {
+        if (pane || label.indexOf(' ') >= 0) return outlineRoom;
         return Math.max(outlineRoom, viewRoom > 0f ? viewRoom : Float.MAX_VALUE);
     }
 
