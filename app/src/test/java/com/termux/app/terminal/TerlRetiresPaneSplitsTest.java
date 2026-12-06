@@ -104,6 +104,17 @@ public class TerlRetiresPaneSplitsTest {
     }
 
     @Test
+    public void aLineNamingTheRetiredNewLeftOverridesNothingUnderTerl() {
+        int shiftCtrlAlt = CTRL_ALT | KeyEvent.META_SHIFT_ON;
+        TerminalKeyBindingResolver resolver = install(
+            "map ctrl+alt+shift+enter window.new_left\n", true);
+        TerminalKeyBindingResolver.Match match = resolver.resolve(
+            key(KeyEvent.KEYCODE_ENTER, shiftCtrlAlt), SPLITS_ON);
+        resolver.cancelPendingSequence();
+        assertEquals("window.new_bay", match == null ? null : match.toolName);
+    }
+
+    @Test
     public void theHintCardListsWhatFires() {
         TerminalKeyBindingResolver resolver = install(V1_FILE, true);
         Map<String, TerminalKeyBindingResolver.Hint> hints = resolver.hintsForPrefix(

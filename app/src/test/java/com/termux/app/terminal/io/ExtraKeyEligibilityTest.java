@@ -273,6 +273,8 @@ public class ExtraKeyEligibilityTest {
             field.setAccessible(true);
             String tool = (String) field.get(null);
             declared++;
+            // Retired alias (ADR 0050): no list offers it, so it has no band; a stored key still runs.
+            if (LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool)) continue;
             if (!ExtraKeyEligibility.classifies(tool))
                 unclassified.add(field.getName() + " (\"" + tool + "\")");
         }
