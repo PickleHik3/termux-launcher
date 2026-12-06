@@ -19522,6 +19522,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean offerEnterToEmptyWorkspace(@NonNull KeyEvent event) {
+            return takeEnterInEmptyWorkspace(event);
+        }
+
+        @Override
         public boolean offerLeaderKey(@NonNull KeyEvent down) {
             return mTermuxTerminalViewClient != null
                 && mTermuxTerminalViewClient.consumeTerlKeyChord(down);
@@ -33698,7 +33703,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
         if (takeBackBeforeWindows(event)) return true;
+        // A held Enter that opened a terminal stays ours, even if a Linux window is now in front.
+        if (mEmptyWorkspaceEnter.owns(event.getDeviceId(), event.getAction(), event.getKeyCode(),
+            event.getRepeatCount()) && takeEnterInEmptyWorkspace(event)) return true;
         if (routeKeyToTerlLinuxWindow(event)) return true;
+        if (takeEnterInEmptyWorkspace(event)) return true;
         if (routeKeyNobodyHolds(event)) {
             // DIAG(back-path): revert before merge.
             if (MotionLog.enabled && event.getKeyCode() == KeyEvent.KEYCODE_BACK)
@@ -33872,6 +33881,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 isAppDrawerOpen(), isDisplayWindowTyping(), true)
             != com.termux.app.terminal.inappkeyboard.TypingClaim.Owner.ASSISTANT) return false;
         return mLinuxWindows.hardwareKey(event);
+    }
+
+    private final com.termux.app.tiling.EmptyWorkspaceEnter mEmptyWorkspaceEnter =
+        new com.termux.app.tiling.EmptyWorkspaceEnter();
+
+    /** Enter on a Workspace with no windows opens its first terminal; true when the key is spent. */
+    private boolean takeEnterInEmptyWorkspace(@NonNull KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_ENTER
+            && event.getKeyCode() != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+        boolean terl = mTilingDesktop != null;
+        View focus = getCurrentFocus();
+        com.termux.app.tiling.EmptyWorkspaceEnter.Step step = mEmptyWorkspaceEnter.onKey(
+            event.getDeviceId(), event.getAction(), event.getKeyCode(), event.getRepeatCount(), event.getMetaState(),
+            terl, terl && mTilingDesktop.isEmptyWorkspaceInFront(),
+            terl && (isLayerOpen() || isAppDrawerOpen() || mSheets.isCommandPaletteOpen()),
+            focus instanceof android.widget.EditText);
+        if (step == com.termux.app.tiling.EmptyWorkspaceEnter.Step.OPEN) openTerlTerminal();
+        return step != com.termux.app.tiling.EmptyWorkspaceEnter.Step.PASS;
     }
 
     private boolean routeKeyNobodyHolds(@NonNull KeyEvent event) {

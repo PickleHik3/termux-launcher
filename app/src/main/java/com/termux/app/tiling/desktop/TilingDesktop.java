@@ -559,6 +559,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return !mStack.current().isHome();
     }
 
+    /** Whether the place in front is a Workspace holding no windows (the waiting Workspace). */
+    public boolean isEmptyWorkspaceInFront() {
+        com.termux.app.tiling.Place place = mStack.current();
+        if (place.isHome()) return false;
+        com.termux.app.tiling.TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        return workspace != null && workspace.isEmpty();
+    }
+
     /** The Workspace last in front (by number, as it stood then), 0 before any was. */
     private int mLastWorkspace;
 

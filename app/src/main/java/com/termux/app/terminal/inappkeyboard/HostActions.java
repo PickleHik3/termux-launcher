@@ -30,6 +30,11 @@ public interface HostActions {
         return false;
     }
 
+    /** Enter from the launcher's keyboard, offered to an empty Workspace (it opens a terminal). */
+    default boolean offerEnterToEmptyWorkspace(@androidx.annotation.NonNull android.view.KeyEvent event) {
+        return false;
+    }
+
     /**
      * A typed character the terminal has no session to take (Home under Terl), offered to the
      * overlays' code point channel, where typing on Home opens the palette. Only reached when the
