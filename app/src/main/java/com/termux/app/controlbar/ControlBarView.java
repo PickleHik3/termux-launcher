@@ -1399,6 +1399,10 @@ public final class ControlBarView extends View {
         if (!mStaged) return;
         place();
         invalidate();
+        // The stage keeps its bounds and cells, so the geometry pass hears nothing: tell the
+        // listener here, or the editor's outlines keep the old status cells.
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (listener != null) listener.onGeometryChanged();
     }
 
     /** Who hears that {@link #stageGeometry} changed; null for none. */

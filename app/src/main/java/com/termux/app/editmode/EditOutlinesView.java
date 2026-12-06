@@ -221,6 +221,11 @@ final class EditOutlinesView extends View {
         // The Wallpaper chip keeps its place (it takes a tap); the others keep clear of it.
         if (!chip && !placeApart(boxes, index, getWidth(), LABEL_GAP_DP * d)) return;
         left = boxes[4 * index];
+        // Standing beside another label never lifts the Status label back under the top inset.
+        if (outline.surface == EditOutlines.Surface.STATUS && boxes[4 * index + 1] < mTopInset) {
+            boxes[4 * index + 1] = top;
+            boxes[4 * index + 3] = top + height;
+        }
         top = boxes[4 * index + 1];
         mScratch.set(left, top, left + width, top + height);
         mPill.setColor(chip && outline.lit ? mAccent : withAlpha(mSurface, PILL_ALPHA));
