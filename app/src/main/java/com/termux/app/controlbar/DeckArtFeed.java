@@ -37,7 +37,9 @@ final class DeckArtFeed {
 
     @NonNull private final Context mContext;
     @NonNull private final Sink mSink;
-    private final float mDensity;
+    /** The density the art is rendered at: the screen's, times the deck's scale in a tall apps block. */
+    private float mDensity;
+    @NonNull private List<ControlBarView.PinnedApp> mApps = java.util.Collections.emptyList();
     @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
     @Nullable private DockIconCache mSource;
     @Nullable private AppDeckArtCache mCache;
@@ -76,6 +78,7 @@ final class DeckArtFeed {
 
     /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
     void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
+        mApps = apps;
         mGeneration++;
         mArt = new AppDeckArt[apps.size()];
         boolean any = false;
@@ -120,6 +123,25 @@ final class DeckArtFeed {
                 });
             }
         });
+    }
+
+    /**
+     * Renders the art at {@code density} from now on ({@link AppDeckLayout.Geometry#iconDensity}):
+     * a tall apps block draws bigger icons. Art at the old size is dropped from the cache, so the
+     * budget holds one size at a time, and the apps last set, the shadow and the bead are asked
+     * again. Nothing happens when the density is unchanged, so a one-line deck holds what it did.
+     */
+    void setDensity(float density) {
+        if (!(density > 0f) || density == mDensity) return;
+        mDensity = density;
+        if (mCache != null) mCache.invalidateAll();
+        mShadow = null;
+        mShadowAsked = false;
+        mBead = null;
+        boolean bead = mBeadAsked;
+        mBeadAsked = false;
+        setApps(mApps);
+        if (bead) askBead(mBeadAccent);
     }
 
     /** The bead for {@code accent}: rendered off the main thread once per accent. */

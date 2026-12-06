@@ -1625,7 +1625,9 @@ public final class ControlBarView extends View {
                     // (the stage's rows and drops follow the layout), nothing is drawn in them.
                     continue;
                 }
-                placeBlock(rows, item.block(), span.from, span.to, blockTop, blockBottom, cardPad, tool, capsule);
+                float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
+                placeBlock(rows, item.block(), span.from, span.to, blockTop, blockBottom, cardPad, tool,
+                    capsule, scale);
             }
             y = bottom;
         }
@@ -1640,7 +1642,7 @@ public final class ControlBarView extends View {
      */
     private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
-                            boolean capsule) {
+                            boolean capsule, float appsScale) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
         float badge = dp(BADGE_HEIGHT_DP);
@@ -1702,7 +1704,8 @@ public final class ControlBarView extends View {
                 // The deck fills its span: no leading tools and no tools pill of its own (the
                 // layout's buttons beside it are those).
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
-                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
+                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
+                    appsScale);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
                 settleDeck();
@@ -3453,6 +3456,8 @@ public final class ControlBarView extends View {
         }
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
+        // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
+        mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
     }
 
@@ -3464,7 +3469,7 @@ public final class ControlBarView extends View {
         int shown = mDeck.shownOn(mAppPage);
         float cy = mDeck.iconCentreY;
         // A wide spread's cell owns its share of the row across, never more than a target down.
-        float half = Math.min(mDeck.targetPx, dp(AppDeckLayout.TARGET_DP)) / 2f;
+        float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);
             mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
@@ -3979,7 +3984,8 @@ public final class ControlBarView extends View {
         int local = mSearchFocus - mPinnedFirst;
         if (!mSearchShown || local < 0 || local >= mPinnedCells.size()) return;
         RectF cell = mPinnedCells.get(local);
-        float half = Math.min(Math.min(cell.width(), cell.height()), dp(AppDeckLayout.TARGET_DP)) / 2f;
+        float half = Math.min(Math.min(cell.width(), cell.height()),
+            AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
         mSearchFocusPaint.setStyle(Paint.Style.STROKE);
         mSearchFocusPaint.setStrokeWidth(dp(2f));
         mSearchFocusPaint.setColor(mKit.accent);
@@ -5015,7 +5021,7 @@ public final class ControlBarView extends View {
         for (int local = 0; local < mPinnedCells.size(); local++) {
             if (!key.equals(pinnedKey(mPinnedFirst + local))) continue;
             RectF cell = mPinnedCells.get(local);
-            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             getLocationOnScreen(mPlaceAt);
             int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
             int top = Math.round(mPlaceAt[1] + mDeck.iconCentreY - size / 2f);
@@ -5249,7 +5255,7 @@ public final class ControlBarView extends View {
             return;
         }
         RectF cell = mPinnedCells.get(local);
-        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
         // The picture leaves from where the icon stands: its corner, from the finger.
         float dx = cell.centerX() - size / 2f - x;
         float dy = mDeck.iconCentreY - size / 2f - y;

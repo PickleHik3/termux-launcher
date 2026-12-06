@@ -330,7 +330,8 @@ final class DeckDrawer {
      */
     private void drawIcon(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
                           @NonNull Source source, int index, float x) {
-        int d = AppDeckGeometry.diameterPx(mKit.density);
+        float density = g.iconDensity(mKit.density);
+        int d = AppDeckGeometry.diameterPx(density);
         float ox = x + (g.targetPx - d) / 2f;
         float oy = g.iconCentreY - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
@@ -338,12 +339,12 @@ final class DeckDrawer {
         if (art != null) {
             Bitmap shadow = source.shadow();
             if (shadow != null) {
-                float pad = AppDeckArtRenderer.shadowPadPx(mKit.density);
+                float pad = AppDeckArtRenderer.shadowPadPx(density);
                 canvas.drawBitmap(shadow, ox - pad, oy - pad, mBitmap);
             }
             canvas.drawBitmap(art.icon, ox, oy, mBitmap);
             if (reflections) {
-                canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(mKit.density),
+                canvas.drawBitmap(art.reflection, ox, oy + d + AppDeckGeometry.reflectionGapPx(density),
                     mReflection);
             }
         } else {
@@ -365,7 +366,7 @@ final class DeckDrawer {
         // The plain dot while the bead renders, or over a plain icon.
         NotificationDots.centre(ox, oy, ox + d, oy + d, mDotXY);
         mDot.setColor(mKit.accent);
-        canvas.drawCircle(mDotXY[0], mDotXY[1], NotificationDots.radiusPx(d, mKit.density), mDot);
+        canvas.drawCircle(mDotXY[0], mDotXY[1], NotificationDots.radiusPx(d, density), mDot);
     }
 
     /** The app-page rail at page position {@code pagePos}: hidden with one page. */

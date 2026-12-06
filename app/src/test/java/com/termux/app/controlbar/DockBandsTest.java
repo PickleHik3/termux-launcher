@@ -75,4 +75,17 @@ public class DockBandsTest {
         assertEquals(bandDp / ControlBarPlacement.HOME_BOTTOM_ROW_DP, DockBands.appsScale(bandDp), EPS);
         assertEquals(1f, DockBands.appsScale(ControlBarPlacement.HOME_BOTTOM_ROW_DP), EPS);
     }
+
+    @Test
+    public void aOneLineDeckKeepsItsSizeAndATallOneGrows() {
+        // One line: exactly 1 whatever span the deck is given, so it renders and holds today's art.
+        assertEquals(1f, DockBands.appsScale(1, 120f), 0f);
+        assertEquals(1f, DockBands.appsScale(1, ControlBarPlacement.HOME_BOTTOM_ROW_DP), 0f);
+        // Two lines of 44 dp: the band against a one-line apps row.
+        float band = 2 * 44f + DockButtonRows.ROW_GAP_DP;
+        assertEquals(band / ControlBarPlacement.HOME_BOTTOM_ROW_DP, DockBands.appsScale(2, band), EPS);
+        // Never smaller than today.
+        assertEquals(1f, DockBands.appsScale(2, 40f), 0f);
+        assertEquals(1f, DockBands.appsScale(2, 0f), 0f);
+    }
 }

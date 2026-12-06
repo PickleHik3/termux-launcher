@@ -74,4 +74,13 @@ public final class DockBands {
         if (!(spanDp > 0f)) return 1f;
         return Math.max(1f, spanDp / ControlBarPlacement.HOME_BOTTOM_ROW_DP);
     }
+
+    /**
+     * The Pinned apps' scale for a block {@code lines} lines tall drawn in a span {@code spanDp}
+     * tall: exactly 1 for a one-line block whatever its span, so a one-line deck renders and holds
+     * the art it always has; {@link #appsScale(float)} for a taller one.
+     */
+    public static float appsScale(int lines, float spanDp) {
+        return lines <= 1 ? 1f : appsScale(spanDp);
+    }
 }

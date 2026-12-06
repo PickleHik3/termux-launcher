@@ -70,4 +70,39 @@ public class AppDeckPerPageTest {
     public void reflectionScalesWithTheIcon() {
         assertEquals(2 * AppDeckGeometry.reflectionHeightPx(60), AppDeckGeometry.reflectionHeightPx(120));
     }
+
+    @Test
+    public void aScaledDeckHoldsFewerBiggerTargetsAndKeepsTheMostUsedPage() {
+        float density = 2.75f;
+        AppDeckLayout.Geometry today = new AppDeckLayout.Geometry();
+        today.place(0f, 380f * density, 0f, 68f * density, 44f * density, 8f * density, 0, 0, 10,
+            density, 0, 3);
+        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
+        one.place(0f, 380f * density, 0f, 68f * density, 44f * density, 8f * density, 0, 0, 10,
+            density, 0, 3, 1f);
+        // Scale 1 is today's deck to the pixel, icons at the screen's density.
+        assertTrue(one.samePlace(today));
+        assertEquals(density, today.iconDensity, 0f);
+        assertEquals(today.perPage, one.perPage);
+
+        float scale = 1.4f;
+        AppDeckLayout.Geometry tall = new AppDeckLayout.Geometry();
+        tall.place(0f, 380f * density, 0f, 92f * density, 44f * density, 8f * density, 0, 0, 10,
+            density, 0, 3, scale);
+        assertEquals(density * scale, tall.iconDensity, 1e-4f);
+        // Apps per page follow from the width at the grown target, through the same count.
+        float innerDp = (380f - 2f * AppDeckLayout.PAD_DP * scale) / scale;
+        assertEquals(AppDeckLayout.perPage(innerDp), tall.perPage);
+        assertTrue(tall.perPage < today.perPage);
+        assertTrue(tall.targetPx >= AppDeckLayout.COMPACT_TARGET_DP * density * scale - 1e-3f);
+        // The pins fill their pages and the Most-used apps still stand alone on the page after.
+        assertEquals(AppDeckLayout.pageCount(10, tall.perPage) + 1, tall.pages);
+        assertEquals(tall.pinnedPages(), tall.pageOf(10));
+        assertEquals(3, tall.shownOn(tall.pinnedPages()));
+        // Below 1 reads as 1.
+        AppDeckLayout.Geometry small = new AppDeckLayout.Geometry();
+        small.place(0f, 380f * density, 0f, 68f * density, 44f * density, 8f * density, 0, 0, 10,
+            density, 0, 3, 0.5f);
+        assertTrue(small.samePlace(today));
+    }
 }

@@ -190,6 +190,9 @@ public final class AppDeckLayout {
         /** The rail's centre line, in the deck's bottom band. */
         public float railCentreY;
         public float radiusPx;
+        /** How much the targets and icons grow (1 in a one-line apps row) and the density the icons are drawn at. */
+        public float scale = 1f;
+        public float iconDensity;
         /** The plane's inside, between its padding, that the cells share. */
         private float innerPx;
         private float padPx;
@@ -228,6 +231,20 @@ public final class AppDeckLayout {
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
                           int mostUsed) {
+            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, leading, apps, density,
+                wanted, mostUsed, 1f);
+        }
+
+        /**
+         * As above at {@code scale} ({@link DockBands#appsScale(int, float)}, 1 or more): the
+         * targets, the padding and the icons grow by it, so a page holds the targets that fit at
+         * that size and the icons are drawn {@link #iconDensity} big.
+         */
+        public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
+                          float gapPx, int pillCells, int leading, int apps, float density, int wanted,
+                          int mostUsed, float scale) {
+            this.scale = scale >= 1f ? scale : 1f;
+            iconDensity = density * this.scale;
             float pillWidth = pillCells > 0 ? pillCells * toolPx + 2f * PILL_PAD_DP * density : 0f;
             pillRight = right;
             pillLeft = right - pillWidth;
@@ -238,9 +255,10 @@ public final class AppDeckLayout {
             float band = RAIL_BAND_DP * density;
             iconCentreY = deckTop + Math.max(0f, deckBottom - deckTop - band) / 2f;
             railCentreY = deckBottom - band / 2f;
-            padPx = PAD_DP * density;
+            padPx = PAD_DP * iconDensity;
             innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
-            float innerDp = density > 0f ? innerPx / density : 0f;
+            // Counted in scaled dp, so a page holds the targets that fit at the grown size.
+            float innerDp = iconDensity > 0f ? innerPx / iconDensity : 0f;
             this.leading = Math.max(0, leading);
             int most = Math.max(0, perPage(innerDp) - this.leading);
             perPage = wanted <= 0 ? most : Math.min(wanted, most);
@@ -248,9 +266,14 @@ public final class AppDeckLayout {
             pinned = Math.max(0, apps);
             trailing = Math.max(0, Math.min(mostUsed, perPage));
             pages = pageCount(pinned, trailing, perPage);
-            fallbackTargetPx = targetDp(innerDp, wanted) * density;
+            fallbackTargetPx = targetDp(innerDp, wanted) * iconDensity;
             radiusPx = RADIUS_DP * density;
             spread(pinned + trailing);
+        }
+
+        /** The density the icons are drawn at: {@link #iconDensity}, or {@code density} before the deck is placed. */
+        public float iconDensity(float density) {
+            return iconDensity > 0f ? iconDensity : density;
         }
 
         /** How many pages the pins take, before the Most-used page. */
@@ -325,7 +348,7 @@ public final class AppDeckLayout {
                 && firstSlotLeft == other.firstSlotLeft && perPage == other.perPage
                 && pages == other.pages && pinned == other.pinned && trailing == other.trailing
                 && railCentreY == other.railCentreY
-                && radiusPx == other.radiusPx;
+                && radiusPx == other.radiusPx && iconDensity == other.iconDensity;
         }
 
         /** Takes {@code other}'s place. */
@@ -352,6 +375,8 @@ public final class AppDeckLayout {
             trailing = other.trailing;
             railCentreY = other.railCentreY;
             radiusPx = other.radiusPx;
+            scale = other.scale;
+            iconDensity = other.iconDensity;
         }
 
         /** The tools pill's vertical centre: its capsule spans the deck's top to bottom, rail band included. */
