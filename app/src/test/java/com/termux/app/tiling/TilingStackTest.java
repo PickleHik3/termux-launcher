@@ -22,6 +22,30 @@ public class TilingStackTest {
     // ---- places and the waiting Workspace -------------------------------------------------------
 
     @Test
+    public void openInNewWorkspaceFromAWorkspaceLeavesOneWindowInANewWorkspaceInFront() {
+        TilingStack stack = TilingStack.firstStart(2, "/data/home");
+        stack.goTo(Place.workspace(1));
+
+        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+
+        assertEquals(Place.workspace(2), stack.current());
+        assertEquals(1, stack.workspace(2).windows().size());
+        assertEquals(1, stack.workspace(1).windows().size());
+        assertEquals(3, stack.workspaceCount());
+        assertTrue(stack.workspace(3).isEmpty());
+    }
+
+    @Test
+    public void openInNewWorkspaceFromHomeGoesToTheNewWorkspace() {
+        TilingStack stack = TilingStack.firstStart(2, "/data/home");
+
+        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+
+        assertEquals(Place.workspace(2), stack.current());
+        assertEquals(1, stack.workspace(2).windows().size());
+    }
+
+    @Test
     public void firstStartIsHomeThenWorkspaceOneWithOneTerminalAndTheWaitingOne() {
         TilingStack stack = TilingStack.firstStart(2, "/data/home");
 

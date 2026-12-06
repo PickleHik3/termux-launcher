@@ -57,6 +57,9 @@ public final class Switcher {
         /** Goes to {@code place}. */
         boolean goTo(@NonNull Place place);
 
+        /** Opens a terminal in a new Workspace and goes there (the New Workspace pill). */
+        default void openNewWorkspace() {}
+
         /** Focuses window {@code windowId}, going to its place. */
         boolean focusWindow(long windowId);
 
@@ -624,6 +627,14 @@ public final class Switcher {
         return new Drop(picked.place, after, before);
     }
 
+    /** What a deliberate pick does. */
+    enum Pick { GO, NEW_WORKSPACE }
+
+    /** The waiting row (it has no windows) opens a new Workspace; anything else goes. */
+    static Pick pickOf(@NonNull StackOverviewModel.Row row, int stop) {
+        return row.waiting && !row.isHome() ? Pick.NEW_WORKSPACE : Pick.GO;
+    }
+
     /** A tap on place {@code place}'s pill ({@code stop} -1) or on stop {@code stop} of its row. */
     private void tapped(int place, int stop) {
         close();
@@ -637,6 +648,10 @@ public final class Switcher {
     private void goTo(int place, int stop) {
         if (place < 0 || place >= mRows.size()) return;
         StackOverviewModel.Row picked = mRows.get(place);
+        if (pickOf(picked, stop) == Pick.NEW_WORKSPACE) {
+            mHost.openNewWorkspace();
+            return;
+        }
         if (picked.isHome()) {
             SwitcherMap.Row home = mMapRows[place];
             int page = home.pageOf(stop < 0 ? home.pillStop : stop);

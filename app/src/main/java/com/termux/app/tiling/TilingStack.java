@@ -255,6 +255,15 @@ public final class TilingStack {
     }
 
     /**
+     * Opens a window in the empty Workspace waiting at the end, which becomes a Workspace, and
+     * goes there; from Home or from any Workspace alike (the Switcher's New Workspace).
+     */
+    public long openInNewWorkspace(@NonNull WindowSpec spec) {
+        setCurrent(workspaces.size() - 1);
+        return openIn(current(), spec, false);
+    }
+
+    /**
      * Opens a window in {@code place} without going there; it becomes that place's focused
      * window. On a Workspace it tiles after the focused window unless {@code asFloat}; on a Home
      * page it is always a Float. A Workspace past the end means the waiting one.
