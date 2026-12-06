@@ -24,6 +24,22 @@ import java.util.Map;
 /** Which keys can act on which place, and the promise that no tool we ship goes unclassified. */
 public class ExtraKeyEligibilityTest {
 
+    @Test
+    public void thePickerListsNoToolTheTerlTableRetires() {
+        LauncherToolRegistry.setTerlDesktop(true);
+        try {
+            for (List<LauncherToolRegistry.ToolMetadata> group
+                : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+                for (LauncherToolRegistry.ToolMetadata tool : group) {
+                    assertFalse(tool.name + " is retired", LauncherToolRegistry.retiredNow(tool.name));
+                    assertFalse(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool.name));
+                }
+            }
+        } finally {
+            LauncherToolRegistry.setTerlDesktop(false);
+        }
+    }
+
     // ----------------------------------------------------------------------------- the table
 
     @Test

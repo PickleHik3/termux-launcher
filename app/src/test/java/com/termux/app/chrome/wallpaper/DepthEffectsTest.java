@@ -650,6 +650,20 @@ public class DepthEffectsTest {
         assertEquals("every step is the reopened visit's", 2, rebuilt.size());
     }
 
+    @Test public void aKeepAskedForButNeverReopenedDoesNotOutliveTheLeave() throws IOException {
+        openedAndEdited();
+        depth.park();
+        depth.keepParkForReopen();
+        // Edit mode left without the rebuilt window reopening it: the ask is cleared by the leave.
+        close(false);
+
+        EditJournal later = new EditJournal();
+        wallpaper.attach(later);
+        depth.attach(later);
+        drain();
+        assertEquals("a stale ask does not take the park back", 0, later.size());
+    }
+
     @Test public void aParkTheSameWindowDidNotAskToKeepIsStillLetGo() throws IOException {
         openedAndEdited();
         depth.park();

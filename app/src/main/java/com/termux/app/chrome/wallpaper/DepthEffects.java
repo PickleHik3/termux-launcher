@@ -804,6 +804,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         final Parked parked = taken;
         if (journal == null) {
+            mTakeOwnPark = false;
             mMaker.listen(null);
             LayeredPhotoNotice.showing(mApp, null);
             endVisit();
