@@ -3,6 +3,8 @@ package com.termux.app.editmode;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.OverlayRegistry;
+
 /**
  * What edit mode carries over a rebuilt window. A rebuild (a colour scheme or theme pick) stops the
  * old window before it saves its state, and the stop closes edit mode, which drops the carry; so a
@@ -11,6 +13,16 @@ import androidx.annotation.Nullable;
 public final class EditModeCarry {
 
     private EditModeCarry() { }
+
+    /**
+     * Whether a close for {@code reason} rebuilds edit mode in place, on the same card and session,
+     * rather than leaving it: a new look (the theme) or a turn of the phone (rotation) keeps the
+     * visit; every other reason leaves.
+     */
+    public static boolean reopensInPlace(@NonNull OverlayRegistry.CloseReason reason) {
+        return reason == OverlayRegistry.CloseReason.THEME
+            || reason == OverlayRegistry.CloseReason.ROTATION;
+    }
 
     /**
      * The carry to hold after the window stops: during a rebuild with edit mode open, the visit as it

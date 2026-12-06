@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.chrome.OverlayRegistry;
+
 import org.junit.Test;
 
 public class EditModeCarryTest {
@@ -53,5 +55,13 @@ public class EditModeCarryTest {
     @Test
     public void closedEditModeCarriesNothing() {
         assertNull(EditModeCarry.afterStop(true, false, null, "old"));
+    }
+
+    @Test
+    public void aTurnOfThePhoneOrANewLookRebuildsEditModeInPlace() {
+        assertTrue(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.ROTATION));
+        assertTrue(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.THEME));
+        assertFalse(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.STOP));
+        assertFalse(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.HOME));
     }
 }

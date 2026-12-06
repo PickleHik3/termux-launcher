@@ -24986,14 +24986,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mWallpaperCard != null && mWallpaperCard.page() != null,
                         mWallpaperPhotoReturn != null, mVideoFramingTrip.isOut(),
                         mWallpaperCard != null && mWallpaperCard.awaitingResult())) return;
-                // The look moved (a new wallpaper's colours): edit mode is built again in it,
-                // on the same card and session, so the picker's Done still lands on the card.
-                if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.THEME
+                // The look moved (a new wallpaper's colours) or the phone turned: edit mode is
+                // built again in the new look or geometry, on the same card and session, so the
+                // picker's Done still lands on the card.
+                if (com.termux.app.editmode.EditModeCarry.reopensInPlace(reason)
                     && mEditMode.isOpen()) {
                     String carried = mEditMode.carry();
-                    mEditMode.leaveForRebuild();
-                    mEditMode.reopen(carried);
-                    return;
+                    // A visit that could not be saved leaves as on every other way out.
+                    if (carried != null) {
+                        mEditMode.leaveForRebuild();
+                        mEditMode.reopen(carried);
+                        return;
+                    }
                 }
                 // The stop of a rebuild (a scheme pick) closes edit mode before the window saves its
                 // state: the visit is kept across it, so the new window reopens on the same card.
