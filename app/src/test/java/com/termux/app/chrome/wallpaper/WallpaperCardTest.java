@@ -218,6 +218,9 @@ public class WallpaperCardTest {
         org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(300));
         org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(0));
         org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(-1));
+        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.PHOTO));
+        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.VIDEO));
+        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.SHADER));
     }
 
     @Test
