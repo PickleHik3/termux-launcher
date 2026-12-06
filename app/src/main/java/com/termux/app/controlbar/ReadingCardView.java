@@ -25,6 +25,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.widget.TextViewCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -64,6 +65,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     private static final float SMALL_SP = 12f;
     private static final float FOOT_SP = 13f;
     private static final float TAB_SP = 11.5f;
+    /** The smallest a tab label shrinks to when five of them share the card. */
+    private static final float TAB_MIN_SP = 6f;
     /** How many facts a foot can hold. */
     private static final int FOOT_ROWS = 3;
     /** What a reading with no value shows. */
@@ -227,6 +230,11 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             tab.setText(nameOf(kind));
             tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tab.setGravity(Gravity.CENTER);
+            // Five labels share the card: they shrink to fit one line (never wrap or ellipsize) at any font scale.
+            tab.setMinWidth(0);
+            tab.setMinimumWidth(0);
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(tab, (int) TAB_MIN_SP, (int) TAB_SP, 1,
+                TypedValue.COMPLEX_UNIT_SP);
             tab.setFocusable(true);
             tab.setClickable(true);
             tab.setOnClickListener(v -> {
@@ -425,6 +433,19 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         return getParent() != null && !mClosing;
     }
 
+    /** The tab label at {@code index} of the row. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    TextView tabAt(int index) {
+        return mTabs[index];
+    }
+
+    /** Whether the Media panel holds playback or art. */
+    @androidx.annotation.VisibleForTesting
+    boolean mediaPanelHoldsPlayback() {
+        return mMedia.holdsPlayback() || mMedia.holdsArt();
+    }
+
     /** Takes the popover off the screen, shrinking back into the status group. */
     public void close() {
         if (!isOpen()) return;
@@ -548,6 +569,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             refreshReadings();
         }
         if (media != null) mMedia.bind(media, ownerIcon(media.packageName));
+        else mMedia.clear();
         updateLive();
     }
 

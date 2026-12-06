@@ -52,6 +52,8 @@ final class MediaSeekView extends View {
     @Nullable private TopPaneMediaState mState;
     /** Where playback stands for the times: the report, or where a seek was let go until the next report. */
     private long mPositionMs;
+    private boolean mPositionKnown;
+    private float mSpeed;
     private long mUpdatedAtMs;
     /** The width each time is given: the widest the length can be written, so the track holds still. */
     private float mTimeWidth;
@@ -88,9 +90,13 @@ final class MediaSeekView extends View {
         setContentDescription(context.getString(R.string.status_popover_media_position));
     }
 
-    /** What is playing: where it stood when, whether it plays, how long it is and whether it seeks. */
-    void setPlayback(@NonNull TopPaneMediaState state) {
+    /**
+     * What is playing: where it stood when, how fast it moves, how long it is and whether it seeks.
+     * Only that is kept (the state without its artwork), so the bar never holds the bitmap.
+     */
+    void setPlayback(@NonNull TopPaneMediaState incoming) {
         TopPaneMediaState was = mState;
+        TopPaneMediaState state = incoming;
         // A drag begun on another track (or session) is dropped: it must not seek this one.
         if (mDragOn != null && !mDragOn.sameTrackAs(state)) {
             mDragOn = null;
@@ -101,12 +107,14 @@ final class MediaSeekView extends View {
         if (was != null && was.positionMs == state.positionMs
             && was.positionUpdatedAtElapsedMs == state.positionUpdatedAtElapsedMs
             && was.playing == state.playing && was.durationMs == state.durationMs
+            && was.speed == state.speed && was.positionKnown == state.positionKnown
             && was.canSeek == state.canSeek && was.sameTrackAs(state)) {
-            mState = state;
             return;
         }
-        mState = state;
+        mState = state.withoutArt();
         mPositionMs = state.positionMs;
+        mPositionKnown = state.positionKnown;
+        mSpeed = state.speed;
         mUpdatedAtMs = state.positionUpdatedAtElapsedMs;
         if (was == null || was.durationMs != state.durationMs) {
             mTimeWidth = state.durationMs > 0L
@@ -117,6 +125,20 @@ final class MediaSeekView extends View {
         if (!seekable) mDragOn = null;
         invalidate();
         syncTick();
+    }
+
+    /** Lets go of the playback and any drag; the bar shows nothing until it is given one again. */
+    void clear() {
+        mState = null;
+        mDragOn = null;
+        mShownSecond = -1L;
+        mShownDuration = -1L;
+        setTicking(false);
+    }
+
+    @VisibleForTesting
+    boolean holdsPlayback() {
+        return mState != null;
     }
 
     /** Whether the times move on by themselves: the tab is shown and something plays. */
@@ -191,11 +213,27 @@ final class MediaSeekView extends View {
         return state == null ? 0L : state.durationMs;
     }
 
+    /** Where playback stands: {@link MediaSeek#UNKNOWN} when the session reported no position. */
     private long now() {
         TopPaneMediaState state = mState;
         if (state == null) return 0L;
-        return MediaSeek.positionAt(mPositionMs, mUpdatedAtMs, state.playing, state.durationMs,
+        return MediaSeek.positionAt(mPositionMs, mPositionKnown, mUpdatedAtMs, mSpeed, state.durationMs,
             SystemClock.elapsedRealtime());
+    }
+
+    /** {@link #now} for stepping from: an unknown position steps from the start. */
+    private long nowOrStart() {
+        return Math.max(0L, now());
+    }
+
+    private float cy() {
+        return getHeight() / 2f;
+    }
+
+    /** Whether a touch is on the drawn track (a little slop around it), not on a time or a collapsed track. */
+    private boolean onTrack(float x, float y) {
+        return MediaSeek.onTrack(x, y, trackLeft(), trackRight(), cy(),
+            MediaSeek.TRACK_SLOP_X_DP * mDensity, MediaSeek.TRACK_SLOP_Y_DP * mDensity);
     }
 
     private float trackLeft() {
@@ -207,10 +245,11 @@ final class MediaSeekView extends View {
     }
 
     /** Sends a seek to {@code targetMs}; where the session takes it, shows it there until the next report. */
-    private boolean commit(long targetMs) {
-        if (!seekable()) return false;
-        if (!TopPaneFeed.seekTo(targetMs)) return false;
+    private boolean commit(long targetMs, @Nullable TopPaneMediaState on) {
+        if (!seekable() || on == null) return false;
+        if (!TopPaneFeed.seekTo(on, targetMs)) return false;
         mPositionMs = targetMs;
+        mPositionKnown = true;
         mUpdatedAtMs = SystemClock.elapsedRealtime();
         invalidate();
         return true;
@@ -222,20 +261,20 @@ final class MediaSeekView extends View {
         long duration = durationMs();
         boolean dragging = mDragOn != null;
         long at = dragging ? MediaSeek.timeAt(mDragFraction, duration) : now();
-        long second = at / 1000L;
+        long second = at < 0L ? Long.MIN_VALUE : at / 1000L;
         if (second != mShownSecond || duration != mShownDuration) {
             mShownSecond = second;
             mShownDuration = duration;
-            mElapsed = MediaSeek.clock(at);
-            mLeft = duration > 0L ? MediaSeek.remaining(at, duration) : "";
+            mElapsed = at < 0L ? "--:--" : MediaSeek.clock(at);
+            mLeft = duration > 0L && at >= 0L ? MediaSeek.remaining(at, duration) : "";
         }
-        float cy = getHeight() / 2f;
+        float cy = cy();
         float baseline = cy - (mText.ascent() + mText.descent()) / 2f;
         mText.setTextAlign(Paint.Align.LEFT);
         canvas.drawText(mElapsed, getPaddingLeft(), baseline, mText);
         if (duration <= 0L) return;
         mText.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText(mLeft, getWidth() - getPaddingRight(), baseline, mText);
+        if (!mLeft.isEmpty()) canvas.drawText(mLeft, getWidth() - getPaddingRight(), baseline, mText);
 
         float left = trackLeft();
         float right = trackRight();
@@ -262,6 +301,11 @@ final class MediaSeekView extends View {
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                // Only a touch on the drawn track is the bar's: not the times, not a collapsed track.
+                if (!onTrack(event.getX(), event.getY())) {
+                    mDragOn = null;
+                    return false;
+                }
                 mDragOn = mState;
                 // The popover scrolls: a drag along the track is the track's.
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -280,7 +324,7 @@ final class MediaSeekView extends View {
                 // Only the track the drag began on is sought; a replaced one was dropped above.
                 if (on == null || !on.sameTrackAs(mState)) return on != null;
                 commit(MediaSeek.timeAt(
-                    MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight()), durationMs()));
+                    MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight()), durationMs()), on);
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
@@ -296,7 +340,8 @@ final class MediaSeekView extends View {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (seekable() && (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             long step = MediaSeek.stepMs(durationMs());
-            commit(MediaSeek.stepped(now(), keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? step : -step, durationMs()));
+            commit(MediaSeek.stepped(nowOrStart(), keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? step : -step,
+                durationMs()), mState);
             return true;
         }
         return super.onKeyDown(keyCode, event);
@@ -310,7 +355,7 @@ final class MediaSeekView extends View {
         info.setClassName(SeekBar.class.getName());
         // The range in seconds, so a reader speaks how far along playback is.
         info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT,
-            0f, duration / 1000f, now() / 1000f));
+            0f, duration / 1000f, nowOrStart() / 1000f));
         if (!seekable()) return;
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
@@ -326,13 +371,13 @@ final class MediaSeekView extends View {
                 if (arguments == null
                     || !arguments.containsKey(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE)) return false;
                 float seconds = arguments.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE);
-                return commit(MediaSeek.stepped(0L, Math.round(seconds * 1000.0), duration));
+                return commit(MediaSeek.stepped(0L, Math.round(seconds * 1000.0), duration), mState);
             }
             if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) {
-                return commit(MediaSeek.stepped(now(), step, duration));
+                return commit(MediaSeek.stepped(nowOrStart(), step, duration), mState);
             }
             if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
-                return commit(MediaSeek.stepped(now(), -step, duration));
+                return commit(MediaSeek.stepped(nowOrStart(), -step, duration), mState);
             }
         }
         return super.performAccessibilityAction(action, arguments);

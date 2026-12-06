@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -15,6 +16,7 @@ import android.widget.FrameLayout;
 
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
+import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
 
 import org.junit.Test;
@@ -44,10 +46,73 @@ public class StatusMediaPanelTest {
         root.layout(0, 0, 400, 800);
         root.draw(new Canvas(Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)));
         assertTrue(panel.holdsArt());
+        assertTrue(panel.holdsPlayback());
         assertNull(panel.artPaintShader());
 
         root.removeView(panel);
         assertFalse(panel.holdsArt());
+        assertFalse(panel.holdsPlayback());
         assertNull(panel.artPaintShader());
+    }
+
+    private static ReadingCardView card(Activity activity, float fontScale) {
+        android.content.res.Configuration config = new android.content.res.Configuration(
+            activity.getResources().getConfiguration());
+        config.fontScale = fontScale;
+        android.content.Context scaled = activity.createConfigurationContext(config);
+        TopPaneFeed.setListenerConnected(true);
+        ReadingCardView card = new ReadingCardView(scaled, () -> { });
+        FrameLayout root = new FrameLayout(activity);
+        root.addView(card, new FrameLayout.LayoutParams(400, 800));
+        activity.setContentView(root, new ViewGroup.LayoutParams(400, 800));
+        return card;
+    }
+
+    private static void lay(View root) {
+        root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 400, 800);
+    }
+
+    @Test
+    public void stoppingPlaybackClearsMediaPanel() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ReadingCardView card = card(activity, 1f);
+        Bitmap art = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        TopPaneFeed.setMedia(new TopPaneMediaState("com.music", "Title", "Artist", "Music", art, 0L, 60_000L,
+            true, 0L, 1, "a", true));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        lay((View) card.getParent());
+        assertTrue(card.mediaPanelHoldsPlayback());
+
+        // Playback stops: the tab goes, and neither the panel nor its seek bar keeps the track or its art.
+        TopPaneFeed.setMedia(null);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse(card.mediaPanelHoldsPlayback());
+        TopPaneFeed.setListenerConnected(false);
+    }
+
+    @Test
+    public void mediaTabRowFitsAtMaximumFontScale() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        for (float scale : new float[] {1f, 1.3f, 2f}) {
+            ReadingCardView card = card(activity, scale);
+            TopPaneFeed.setMedia(new TopPaneMediaState("com.music", "Title", "Artist", "Music", null, 0L,
+                60_000L, true, 0L, 1, "a", true));
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            lay((View) card.getParent());
+            for (int i = 0; i < 5; i++) {
+                android.widget.TextView tab = card.tabAt(i);
+                assertEquals(0, tab.getMinWidth());
+                assertEquals(androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM,
+                    androidx.core.widget.TextViewCompat.getAutoSizeTextType(tab));
+                assertTrue("tab " + i + " at " + scale + " is single line", tab.getMaxLines() == 1);
+                assertTrue("tab " + i + " at " + scale + " has a layout", tab.getLayout() != null);
+                assertEquals("tab " + i + " at font scale " + scale + " is not ellipsized", 0,
+                    tab.getLayout().getEllipsisCount(0));
+            }
+            TopPaneFeed.setMedia(null);
+        }
+        TopPaneFeed.setListenerConnected(false);
     }
 }

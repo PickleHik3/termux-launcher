@@ -50,7 +50,7 @@ public class MediaSeekViewTest {
         @Override public boolean openPinned(@NonNull String key) { return false; }
         @Override public void refreshPinned() { }
         @Override public void resyncMedia() { }
-        @Override public boolean seekTo(long positionMs) {
+        @Override public boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
             seeks.add(positionMs);
             return true;
         }
@@ -103,6 +103,42 @@ public class MediaSeekViewTest {
         assertTrue(touch(MotionEvent.ACTION_DOWN, 200f));
         mView.setPlayback(track("b", true));
         touch(MotionEvent.ACTION_UP, 200f);
+        assertEquals(1, mControls.seeks.size());
+    }
+
+    @Test
+    public void clockAndCollapsedTrackDoNotSeek() {
+        mView.setPlayback(track("a", true));
+        // On the elapsed time at the left and the time left at the right: not the bar's touch.
+        assertFalse(touch(MotionEvent.ACTION_DOWN, 4f));
+        touch(MotionEvent.ACTION_UP, 4f);
+        assertFalse(touch(MotionEvent.ACTION_DOWN, 396f));
+        touch(MotionEvent.ACTION_UP, 396f);
+        // Above the line by more than the slop: not on the track either.
+        long now = SystemClock.uptimeMillis();
+        MotionEvent high = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, -40f, 0);
+        assertFalse(mView.onTouchEvent(high));
+        high.recycle();
+        assertTrue(mControls.seeks.isEmpty());
+        // On the track it still seeks.
+        assertTrue(touch(MotionEvent.ACTION_DOWN, 200f));
+        touch(MotionEvent.ACTION_UP, 200f);
+        assertEquals(1, mControls.seeks.size());
+
+        // A view too narrow for its times leaves the track nothing: no touch seeks.
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        MediaSeekView narrow = new MediaSeekView(activity, Color.BLACK, Color.GRAY);
+        FrameLayout root = new FrameLayout(activity);
+        root.addView(narrow, new FrameLayout.LayoutParams(10, 28));
+        activity.setContentView(root, new ViewGroup.LayoutParams(400, 800));
+        root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 400, 800);
+        narrow.setPlayback(track("a", true));
+        long t = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 5f, 14f, 0);
+        assertFalse("w=" + narrow.getWidth(), narrow.onTouchEvent(down));
+        down.recycle();
         assertEquals(1, mControls.seeks.size());
     }
 

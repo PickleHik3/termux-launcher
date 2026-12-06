@@ -174,7 +174,8 @@ final class StatusMediaPanel extends LinearLayout {
 
     /** Shows {@code state}; {@code icon} is the playing app's, drawn when there is no art. */
     void bind(@NonNull TopPaneMediaState state, @Nullable Drawable icon) {
-        mState = state;
+        // Only the art tile holds the bitmap; the state kept for the play toggle does not.
+        mState = state.withoutArt();
         mArt.set(state.art, icon);
         setText(mTitle, state.title.isEmpty() ? state.appLabel : state.title);
         setText(mArtist, state.artist.isEmpty() ? (state.title.isEmpty() ? "" : state.appLabel) : state.artist);
@@ -193,7 +194,11 @@ final class StatusMediaPanel extends LinearLayout {
      * capture and the times move on only then.
      */
     void setLive(boolean live) {
-        if (live && !mLive) mSeek.setLazy(lazyMode());
+        if (live && !mLive) {
+            boolean lazy = lazyMode();
+            mSeek.setLazy(lazy);
+            mBars.setLazy(lazy);
+        }
         mLive = live;
         mBars.setLive(live);
         mSeek.setTicking(live);
@@ -207,6 +212,21 @@ final class StatusMediaPanel extends LinearLayout {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** Lets go of what was bound: the art, the playback the seek bar holds, and the live feeds. */
+    void clear() {
+        mState = null;
+        mShownPlaying = null;
+        mArt.set(null, null);
+        mSeek.clear();
+        setLive(false);
+    }
+
+    /** Whether the panel or its seek bar still holds a playback state. */
+    @VisibleForTesting
+    boolean holdsPlayback() {
+        return mState != null || mSeek.holdsPlayback();
     }
 
     /** Whether the art tile still holds a bitmap or its shader. */
@@ -229,8 +249,7 @@ final class StatusMediaPanel extends LinearLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         // The popover is kept between openings: it lets go of the art until it is bound again.
-        mState = null;
-        mArt.set(null, null);
+        clear();
     }
 
     /** The art tile: the bitmap centre-cropped into the concentric corner, else the app's icon on a tile. */

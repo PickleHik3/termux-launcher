@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -8,12 +10,32 @@ import org.junit.Test;
 public class MediaSeekTest {
 
     @Test public void playingCountsForwardFromTheLastReportAndStopsAtTheEnd() {
-        assertEquals(15_000L, MediaSeek.positionAt(10_000L, 1_000L, true, 60_000L, 6_000L));
-        assertEquals(60_000L, MediaSeek.positionAt(59_000L, 1_000L, true, 60_000L, 9_000L));
-        assertEquals(10_000L, MediaSeek.positionAt(10_000L, 1_000L, false, 60_000L, 6_000L));
+        assertEquals(15_000L, MediaSeek.positionAt(10_000L, true, 1_000L, 1f, 60_000L, 6_000L));
+        assertEquals(60_000L, MediaSeek.positionAt(59_000L, true, 1_000L, 1f, 60_000L, 9_000L));
+        assertEquals(10_000L, MediaSeek.positionAt(10_000L, true, 1_000L, 0f, 60_000L, 6_000L));
         // An unknown report time, or a stream with no length, still holds or counts as it can.
-        assertEquals(10_000L, MediaSeek.positionAt(10_000L, 0L, true, 60_000L, 6_000L));
-        assertEquals(15_000L, MediaSeek.positionAt(10_000L, 1_000L, true, 0L, 6_000L));
+        assertEquals(10_000L, MediaSeek.positionAt(10_000L, true, 0L, 1f, 60_000L, 6_000L));
+        assertEquals(15_000L, MediaSeek.positionAt(10_000L, true, 1_000L, 1f, 0L, 6_000L));
+    }
+
+    @Test public void positionAtUsesReportedSpeedAndKeepsUnknownPositionUnknown() {
+        // Twice as fast counts twice as far; half speed half as far.
+        assertEquals(20_000L, MediaSeek.positionAt(10_000L, true, 1_000L, 2f, 60_000L, 6_000L));
+        assertEquals(12_500L, MediaSeek.positionAt(10_000L, true, 1_000L, 0.5f, 60_000L, 6_000L));
+        // Buffering reports speed 0: it holds.
+        assertEquals(10_000L, MediaSeek.positionAt(10_000L, true, 1_000L, 0f, 60_000L, 600_000L));
+        // No reported position stays unknown, playing or not, and never counts up from 0.
+        assertEquals(MediaSeek.UNKNOWN, MediaSeek.positionAt(0L, false, 1_000L, 1f, 60_000L, 6_000L));
+        assertEquals(MediaSeek.UNKNOWN, MediaSeek.positionAt(0L, false, 1_000L, 0f, 60_000L, 6_000L));
+    }
+
+    @Test public void onlyTheDrawnTrackTakesATouch() {
+        assertTrue(MediaSeek.onTrack(100f, 14f, 50f, 350f, 14f, 8f, 14f));
+        assertTrue(MediaSeek.onTrack(44f, 20f, 50f, 350f, 14f, 8f, 14f));
+        assertFalse(MediaSeek.onTrack(20f, 14f, 50f, 350f, 14f, 8f, 14f));
+        assertFalse(MediaSeek.onTrack(100f, 40f, 50f, 350f, 14f, 8f, 14f));
+        assertFalse(MediaSeek.onTrack(50f, 14f, 50f, 50f, 14f, 8f, 14f));
+        assertFalse(MediaSeek.onTrack(50f, 14f, 60f, 50f, 14f, 8f, 14f));
     }
 
     @Test public void aPointOnTheTrackIsATimeAndBack() {
