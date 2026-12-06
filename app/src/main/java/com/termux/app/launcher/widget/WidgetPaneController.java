@@ -4947,7 +4947,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (folder != null) {
             // A dock folder carried off Terl's App deck: the same folder on Home (FolderTransfer),
             // with an Undo that takes it off Home and puts the pin back.
-            LauncherWidgetRecord placed = widgets.repository().addFolderAt(drop.label, folder,
+            LauncherWidgetRecord placed = widgets.addFolderAt(drop.label, folder,
                 page, cell, drop.folderOptions());
             if (placed == null) return false;
             com.termux.app.launcher.items.FolderTransfer.PutBack undone = drop.folderUndone();

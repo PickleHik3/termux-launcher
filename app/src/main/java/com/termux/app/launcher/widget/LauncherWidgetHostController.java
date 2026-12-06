@@ -635,6 +635,21 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     }
 
     /**
+     * {@link LauncherWidgetRepository#addFolderAt} (a dock folder carried onto Home), told to the
+     * pane as {@link #addAppAt} is, so the page draws it. The folder as placed, or null when
+     * nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                            @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                            int page, @NonNull WidgetCellRect cell,
+                                            @Nullable Bundle options) {
+        LauncherWidgetRecord placed = repository.addFolderAt(name, apps, page, cell, options);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /**
      * Puts a shortcut on Home ({@link LauncherWidgetRepository#addShortcut}). The record as placed,
      * or null when the write failed and nothing changed.
      */
