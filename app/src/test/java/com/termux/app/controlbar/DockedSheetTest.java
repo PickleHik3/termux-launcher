@@ -85,4 +85,14 @@ public class DockedSheetTest {
         assertEquals(model, DockedSheet.keyboardRimEdges(false, model));
         assertEquals(ChromeEdgeRule.NONE, DockedSheet.keyboardRimEdges(true, ChromeEdgeRule.TOP));
     }
+
+    /** Terl off draws as before: the sheet (its hairlines, the plain keyboard top) is Terl's only. */
+    @Test
+    public void sheetOnlyUnderTerlAndDocked() {
+        assertTrue(DockedSheet.on(true, true));
+        assertFalse(DockedSheet.on(false, true));
+        assertFalse(DockedSheet.on(true, false));
+        assertFalse(DockedSheet.paletteSeam(DockedSheet.on(false, true), false, true));
+        assertFalse(DockedSheet.keyboardSeam(DockedSheet.on(false, true), false, false, 1f));
+    }
 }

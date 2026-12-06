@@ -8818,8 +8818,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Under Terl's Docked sheet the bar stands on its top edge: plain there, the bar's glass
         // carries the sheet's rim and its hairline marks the seam (DockedSheet).
         int modelRim = capsule ? com.termux.app.chrome.ChromeEdgeRule.ALL
-            : com.termux.app.controlbar.DockedSheet.keyboardRimEdges(isTerlDesktopOn()
-                && com.termux.app.controlbar.DockedSheet.keyboardJoins(isDockedForm(),
+            : com.termux.app.controlbar.DockedSheet.keyboardRimEdges(
+                com.termux.app.controlbar.DockedSheet.keyboardJoins(isDockedSheet(),
                     isKeyboardFloating()), chromeRimEdges(KEYBOARD_PIECES));
         return com.termux.app.chrome.GlassStack.keyboard(
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
@@ -8977,6 +8977,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean isDockedForm() {
         return mPreferences != null && mPreferences.getLayoutStyle()
             != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING;
+    }
+
+    /** Whether Docked's one sheet is worn: Terl on and the Form Docked (DockedSheet.on). */
+    private boolean isDockedSheet() {
+        return com.termux.app.controlbar.DockedSheet.on(isTerlDesktopOn(), isDockedForm());
     }
 
     /** True while the keyboard is hosted in its floating frame rather than in the dock. */
@@ -42259,7 +42264,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean docked() {
-            return isDockedForm();
+            return isDockedSheet();
         }
 
         @Override public boolean keyboardFloating() {
