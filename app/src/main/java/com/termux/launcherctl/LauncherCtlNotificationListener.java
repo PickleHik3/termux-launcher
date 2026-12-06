@@ -1150,6 +1150,19 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     }
 
     @Override
+    public boolean seekTo(long positionMs) {
+        MediaController controller = mTopPaneController;
+        if (controller == null) return false;
+        try {
+            controller.getTransportControls().seekTo(positionMs);
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Failed to seek a media session: " + throwable.getMessage());
+            return false;
+        }
+        return true;
+    }
+
+    @Override
     public boolean dismissPinned(@NonNull String key, boolean clear) {
         mUnpinned.add(key);
         // The card goes as a whole: the slot dismisses every key folded into it, and whichever

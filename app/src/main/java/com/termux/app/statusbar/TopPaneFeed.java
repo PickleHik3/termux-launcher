@@ -31,6 +31,11 @@ public final class TopPaneFeed {
 
         boolean skipNext();
 
+        /** Moves what is playing to {@code positionMs}; false when nothing can be moved. */
+        default boolean seekTo(long positionMs) {
+            return false;
+        }
+
         /** Unpin {@code key}, cancelling the source notification when {@code clear} is set. */
         boolean dismissPinned(@NonNull String key, boolean clear);
 
@@ -133,6 +138,11 @@ public final class TopPaneFeed {
     public static boolean skipNext() {
         Controls current = controls;
         return current != null && current.skipNext();
+    }
+
+    public static boolean seekTo(long positionMs) {
+        Controls current = controls;
+        return current != null && current.seekTo(Math.max(0L, positionMs));
     }
 
     public static boolean dismissPinned(@NonNull String key, boolean clear) {
