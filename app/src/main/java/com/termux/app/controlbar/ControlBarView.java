@@ -2417,6 +2417,12 @@ public final class ControlBarView extends View {
     /** The tint correction layer's colour, alpha included ({@link ControlBarTint}); alpha 0 is none. */
     @androidx.annotation.ColorInt private int mTint;
     private final Paint mTintPaint = new Paint();
+    /** The sheet's hairlines (DockedSheet): the bar's ink at the capsules' border alpha. */
+    private final Paint mSeamPaint = new Paint();
+    /** Whether the bar is part of Docked's one sheet: a hairline where the palette meets its row. */
+    private boolean mSheet;
+    /** Whether the launcher's keyboard stands under the bar in that sheet: a hairline along its bottom. */
+    private boolean mKeyboardSeam;
 
     /** The layer drawn over the glass: set at a page's rest, or blended on a crossing's frames; allocates nothing. */
     public void setTint(@androidx.annotation.ColorInt int tint) {
@@ -2485,6 +2491,14 @@ public final class ControlBarView extends View {
         mLitTool = tool;
         invalidate();
         mAccess.invalidateRoot();
+    }
+
+    /** Docked's one sheet ({@link DockedSheet}): whether the bar joins it, and the keyboard's seam. */
+    public void setSheet(boolean joins, boolean keyboardSeam) {
+        if (mSheet == joins && mKeyboardSeam == keyboardSeam) return;
+        mSheet = joins;
+        mKeyboardSeam = keyboardSeam;
+        invalidate();
     }
 
     /** Whether the bar stands flush with the screen's bottom: its bottom corners are square. */
@@ -3827,6 +3841,22 @@ public final class ControlBarView extends View {
             : new RectF(a, centre - across / 2f, b, centre + across / 2f);
     }
 
+    /**
+     * Docked's one sheet: a 1 px hairline where the palette in the glass meets the bar's row, and
+     * one along the bottom while the launcher's keyboard stands under the bar. Over the glass and
+     * the tint, under the parts, inside the outline the view clips to. Allocates nothing.
+     */
+    private void drawSheetSeams(@NonNull Canvas canvas) {
+        boolean palette = DockedSheet.paletteSeam(mSheet, mForm.isRail(), paletteDrawnPx() > 0f);
+        if (!palette && !mKeyboardSeam) return;
+        mSeamPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, CapsuleLook.borderAlpha()));
+        if (palette) {
+            float y = paletteRowTopPx();
+            canvas.drawRect(0f, y, getWidth(), y + 1f, mSeamPaint);
+        }
+        if (mKeyboardSeam) canvas.drawRect(0f, getHeight() - 1f, getWidth(), getHeight(), mSeamPaint);
+    }
+
     private float textHeight() {
         return mKit.textHeight();
     }
@@ -3842,6 +3872,7 @@ public final class ControlBarView extends View {
             mTintPaint.setColor(mTint);
             canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
         }
+        drawSheetSeams(canvas);
         if (mRows == null) return;
         if (mPlaceStartMs >= 0L) {
             long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();

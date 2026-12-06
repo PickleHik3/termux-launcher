@@ -85,4 +85,23 @@ public class TerlKeyboardLookTest {
         assertTrue("never past the keys' ceiling", look.keyCornerRadiusDp(7.5f) <= com.termux.shared
             .termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
     }
+
+    @Test
+    public void inDockedsSheetTheKeyboardWearsTheBarsOpacityAndBlur() {
+        on = true;
+        boolean[] docked = {true};
+        TerlKeyboardLook sheet = new TerlKeyboardLook(() -> on,
+            () -> com.termux.app.controlbar.DockedSheet.keyboardLook(docked[0], false), store);
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 55);
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR, 36);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 80);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 5);
+        assertEquals(55, sheet.opacityPercent(71));
+        assertEquals(store.value(TerlSurface.CONTROL_BAR, TerlProperty.BLUR), sheet.blurDp(18));
+        assertEquals(TerlBlurStops.grainPercent(36), sheet.grainPercent(18));
+        // Floating: the Keyboard look again.
+        docked[0] = false;
+        assertEquals(80, sheet.opacityPercent(71));
+        assertEquals(5, sheet.blurDp(18));
+    }
 }

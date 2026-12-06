@@ -85,6 +85,19 @@ public final class ControlBarLayout {
      */
     public interface Stack {
         /**
+         * Whether the Dock card's Form is Docked: the bar, the palette and the keyboard in the
+         * stack are one sheet ({@link DockedSheet}).
+         */
+        default boolean docked() {
+            return false;
+        }
+
+        /** Whether the launcher's keyboard stands in its own floating card, out of the stack. */
+        default boolean keyboardFloating() {
+            return false;
+        }
+
+        /**
          * How far the stack's laid-out top stands above the top of what it draws
          * ({@link ControlBarPlacement#emptyTopPx}): room the stack keeps for rows it does not show
          * (v1's lanes and cards, which stand down under the bar). The bar stands on what is drawn,
@@ -236,6 +249,7 @@ public final class ControlBarLayout {
         addRoomAnchor();
         syncRoomAnchor(mBar.form());
         mBar.setFlush(!mBar.form().isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        syncSheet(mBar.form());
         syncWorkspaces(mBar.form());
         return params;
     }
@@ -471,6 +485,18 @@ public final class ControlBarLayout {
         syncWorkspaces(mBar.form());
     }
 
+    /**
+     * Docked's one sheet (DockedSheet): whether the bar is part of it, and whether the launcher's
+     * keyboard stands under it now (the hairline along the bar's bottom). A keyboard coming or going
+     * posts a sync ({@link #ride}), so this follows it after the frame.
+     */
+    private void syncSheet(@NonNull ControlBarForm form) {
+        Stack stack = mLauncher.stack();
+        boolean docked = stack.docked();
+        mBar.setSheet(DockedSheet.barJoins(docked, form.isRail()),
+            DockedSheet.keyboardSeam(docked, form.isRail(), mTypingSeen, stack.keyboardFloating()));
+    }
+
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
         mSyncPosted = false;
@@ -486,6 +512,7 @@ public final class ControlBarLayout {
         syncRoomAnchor(form);
         syncFoldRowAnchor();
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        syncSheet(form);
         syncWorkspaces(form);
         syncHandle();
         syncKeyboardPeek();
