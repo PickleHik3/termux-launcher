@@ -43818,9 +43818,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         String title = session.getTitle();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(TermuxActivity.this)
-            .setTitle(getString(R.string.session_browser_close_title,
-                title == null || title.isEmpty()
-                    ? getString(R.string.pane_corner_tab_close_description) : title))
+            .setTitle(title == null || title.isEmpty()
+                ? getString(R.string.session_browser_close_unnamed)
+                : getString(R.string.session_browser_close_title, title))
             .setMessage(R.string.termux_window_close_running_message)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())

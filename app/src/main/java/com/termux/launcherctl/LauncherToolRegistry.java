@@ -1693,11 +1693,12 @@ public final class LauncherToolRegistry {
 
     /**
      * The tools Terl retires: every shell is a window there (ADR 0037), so no pane is split
-     * inside one. Whether they are retired now is {@link #retired}'s to say.
+     * inside one, and {@code window.new_left} is gone for {@code window.new_bay} (ADR 0050).
+     * Whether they are retired now is {@link #retired}'s to say.
      */
     public static boolean isRetiredUnderTerl(@Nullable String name) {
         return TOOL_PANE_SPLIT.equals(name) || TOOL_PANE_SPLIT_VERTICAL.equals(name)
-            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name);
+            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name) || TOOL_WINDOW_NEW_LEFT.equals(name);
     }
 
     /**

@@ -66,6 +66,9 @@ public final class ExtraKeyActionPicker {
     private static final int TILE_MIN_DP = 56;
     private static final int GAP_DP = 8;
 
+    /** A key tile's label shrinks within these bounds (the segmented pills' floor and ceiling). */
+    private static final int TILE_AUTOSIZE_MIN_SP = 10;
+    private static final int TILE_AUTOSIZE_MAX_SP = 14;
     private static final int CELL_HEADER = 0;
     private static final int CELL_TILE = 1;
     private static final int CELL_WIDE = 2;
@@ -516,11 +519,15 @@ public final class ExtraKeyActionPicker {
                 M3.textAppearance(view, com.google.android.material.R.attr.textAppearanceLabelLarge);
                 view.setTextColor(colorText);
                 view.setMinHeight(pad(TILE_MIN_DP));
-                view.setMaxLines(type == CELL_TILE ? 2 : 3);
+                view.setMaxLines(type == CELL_TILE ? 1 : 3);
                 view.setEllipsize(TextUtils.TruncateAt.END);
                 params.setMargins(pad(GAP_DP / 2f), pad(GAP_DP / 2f), pad(GAP_DP / 2f),
                     pad(GAP_DP / 2f));
                 if (type == CELL_TILE) {
+                    // A key name reads whole on one line: it shrinks to fit the cell, never wraps.
+                    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                        view, TILE_AUTOSIZE_MIN_SP, TILE_AUTOSIZE_MAX_SP, 1,
+                        android.util.TypedValue.COMPLEX_UNIT_SP);
                     view.setGravity(Gravity.CENTER);
                     view.setPadding(pad(4), pad(4), pad(4), pad(4));
                 } else {

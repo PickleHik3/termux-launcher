@@ -57,4 +57,4 @@ card or leader+J still go down to the least pane.
 - Rotating keeps a bay's tree (stored in its portrait form), so a portrait T becomes left, top
   right, bottom right; a landscape bay of four rotated to portrait holds four.
 - A window shown again (unminimised, tiled from a Float, moved in) goes where a new window would.
-- `window.new_left` is gone; a bindings file naming it no longer binds anything.
+- `window.new_left` is gone: it is retired like the pane splits, so no list or Settings row offers it and a bindings line naming it overrides nothing, so Terl's default for that key stands. A stored extra key that still names it opens a new window to the right.
