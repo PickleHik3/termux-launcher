@@ -52,6 +52,16 @@ public final class DockShippedLayouts {
         default String statusPlace() {
             return null;
         }
+
+        /**
+         * The Drawer item and A-Z edge switches as they stand now; null when they cannot be told.
+         * The store carries a switch flip into a Home layout the user already edited
+         * ({@link DockSwitchPolicy}).
+         */
+        @Nullable
+        default DockSwitchPolicy.Switches switches() {
+            return null;
+        }
     }
 
     /** The settings the shipped layouts derive from: a change of any of them derives them again. */
@@ -122,6 +132,15 @@ public final class DockShippedLayouts {
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX));
+        }
+
+        @Nullable
+        @Override
+        public DockSwitchPolicy.Switches switches() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return null;
+            return new DockSwitchPolicy.Switches(preferences.isTerlDrawerToolShown(),
+                TerlHomeAz.edgeOf(preferences.getTerlHomeAzEdge()) == com.termux.app.place.PlaceLayout.Edge.BOTTOM);
         }
 
         @Nullable

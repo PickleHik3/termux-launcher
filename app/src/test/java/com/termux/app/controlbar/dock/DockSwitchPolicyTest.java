@@ -1,0 +1,139 @@
+package com.termux.app.controlbar.dock;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.controlbar.dock.DockSwitchPolicy.Switches;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** A switch flip reaches an edited Home layout: Drawer item and A-Z edge, nothing else moves. */
+public class DockSwitchPolicyTest {
+
+    private static final Switches OFF = new Switches(false, false);
+    private static final Switches DRAWER = new Switches(true, false);
+    private static final Switches AZ = new Switches(false, true);
+
+    private static DockLayout withButtonRow(DockLayout home) {
+        List<DockRow> rows = new ArrayList<>(home.rows());
+        rows.add(0, DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0)));
+        return home.withRows(rows);
+    }
+
+    @Test
+    public void drawerOnGoesWhereTheShippedRowPutsIt() {
+        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, false, false));
+        DockLayout out = DockSwitchPolicy.apply(edited, OFF, DRAWER);
+        // Every other row is kept; the apps row reads exactly as shipped with the drawer.
+        assertEquals(edited.rows().get(0), out.rows().get(0));
+        assertEquals(DockLayoutDefaults.home(false, true, false).rows().get(0), out.rows().get(1));
+        assertFalse(DockLimits.check(DockLayoutDefaults.shipped(false, true, false)
+            .with(DockLayoutKind.HOME, out)).isProblem());
+    }
+
+    @Test
+    public void drawerOnTakesTheNearestFreeSlot() {
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 5);
+        DockLayout edited = DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, DockTestKit.items(apps, DockTestKit.key("esc", 6)))));
+        DockLayout out = DockSwitchPolicy.apply(edited, OFF, DRAWER);
+        List<DockItem> items = out.rows().get(0).itemsOf(0);
+        assertEquals(apps, items.get(0));
+        assertEquals(5, items.get(1).first());
+        assertEquals(6, items.get(2).first());
+    }
+
+    @Test
+    public void drawerOnWithoutAnyRoomShrinksTheAppsFromTheLeft() {
+        DockLayout out = DockSwitchPolicy.apply(DockLayoutDefaults.home(false, false, false), OFF, DRAWER);
+        assertEquals(DockLayoutDefaults.home(false, true, false), out);
+    }
+
+    @Test
+    public void drawerOnTwiceAddsOnce() {
+        DockLayout home = DockLayoutDefaults.home(false, true, false);
+        assertSame(home, DockSwitchPolicy.apply(home, OFF, DRAWER));
+    }
+
+    @Test
+    public void drawerOffRemovesOnlyTheDrawer() {
+        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, true, false));
+        DockLayout out = DockSwitchPolicy.apply(edited, DRAWER, OFF);
+        assertEquals(edited.rows().get(0), out.rows().get(0));
+        List<DockItem> before = edited.rows().get(1).itemsOf(0);
+        List<DockItem> after = out.rows().get(1).itemsOf(0);
+        assertEquals(before.size() - 1, after.size());
+        for (DockItem item : after) assertTrue(before.contains(item));
+    }
+
+    @Test
+    public void azFollowsTheSwitch() {
+        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, false, false));
+        DockLayout on = DockSwitchPolicy.apply(edited, OFF, AZ);
+        assertTrue(on.rows().get(on.rows().size() - 1).isAzStrip());
+        assertEquals(edited.rows().size() + 1, on.rows().size());
+        DockLayout off = DockSwitchPolicy.apply(on, AZ, OFF);
+        assertEquals(edited, off);
+    }
+
+    @Test
+    public void unchangedSwitchesChangeNothing() {
+        DockLayout home = withButtonRow(DockLayoutDefaults.home(false, true, true));
+        assertSame(home, DockSwitchPolicy.apply(home, DRAWER, DRAWER));
+    }
+
+    @Test
+    public void storeCarriesAFlipIntoAStoredHome() {
+        Map<String, String> file = new LinkedHashMap<>();
+        DockLayoutStore.Storage storage = new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return new LinkedHashMap<>(file); }
+            @Override public void write(Map<String, String> lines) { file.clear(); file.putAll(lines); }
+        };
+        final Switches[] now = {OFF};
+        DockShippedLayouts.Source source = new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() {
+                return DockLayoutDefaults.shipped(true, now[0].drawerItem, now[0].azStrip);
+            }
+            @Override public Switches switches() { return now[0]; }
+        };
+        DockLayoutStore store = new DockLayoutStore(storage, source, Runnable::run);
+        DockLayouts edited = store.current().with(DockLayoutKind.HOME,
+            withButtonRow(store.current().of(DockLayoutKind.HOME)));
+        assertEquals(null, store.update(edited));
+        assertTrue(store.isStored(DockLayoutKind.HOME));
+
+        now[0] = new Switches(true, true);
+        store.refresh();
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        assertTrue(home.rows().get(0).itemsOf(0).size() == 1);
+        assertTrue(home.rows().get(home.rows().size() - 1).isAzStrip());
+        boolean drawer = false;
+        for (DockRow row : home.rows()) {
+            for (DockItem item : row.itemsOf(0)) drawer |= !item.isBlock() && item.button().tap().value().equals("drawer");
+        }
+        assertTrue(drawer);
+
+        // Rebuilt from the saved lines (a new store) it reads the same.
+        assertEquals(home, new DockLayoutStore(storage, source, Runnable::run).current().of(DockLayoutKind.HOME));
+
+        now[0] = OFF;
+        store.refresh();
+        // The drawer and the strip are gone; the Pinned apps block keeps the cells it has.
+        DockLayout gone = store.current().of(DockLayoutKind.HOME);
+        assertEquals(edited.of(DockLayoutKind.HOME).rows().size(), gone.rows().size());
+        for (DockRow row : gone.rows()) {
+            assertFalse(row.isAzStrip());
+            for (DockItem item : row.itemsOf(0)) {
+                assertTrue(item.isBlock() || !item.button().tap().value().equals("drawer"));
+            }
+        }
+    }
+}
