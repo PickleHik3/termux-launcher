@@ -1134,6 +1134,13 @@ public final class ChromeInk {
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWidgets =
         new java.util.LinkedHashMap<>(MAX_WIDGET_ANSWERS, 0.75f, true);
 
+    /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
+    static final int MAX_WINDOW_ANSWERS = 8;
+
+    /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
+    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
+        new java.util.LinkedHashMap<>(MAX_WINDOW_ANSWERS, 0.75f, true);
+
     /**
      * One Home widget's answer ({@link GlassBackdropCache.Band#WIDGET}): the veil its card lays
      * over its body so the card's inks read on the wallpaper measured for it (the whole picture, or the rect behind
@@ -1262,7 +1269,7 @@ public final class ChromeInk {
     @ColorInt
     public int windowWallpaper(@NonNull Rect rootRect) {
         readMode();
-        WidgetAnswer answer = widgetSample(rootRect);
+        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
         if (!answer.sampled) return Color.TRANSPARENT;
         return OnGlass.backdrop(answer.wallpaper, dimUnder(rootRect), Color.TRANSPARENT);
     }
@@ -1318,15 +1325,21 @@ public final class ChromeInk {
     /** The widget's remembered entry at {@code rootRect}, sampled when it has not been read yet. */
     @NonNull
     private WidgetAnswer widgetSample(@NonNull Rect rootRect) {
-        WidgetAnswer answer = mWidgets.get(rootRect);
+        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, rootRect);
+    }
+
+    @NonNull
+    private WidgetAnswer sampleIn(@NonNull java.util.LinkedHashMap<Rect, WidgetAnswer> memo, int cap,
+                                  @NonNull Rect rootRect) {
+        WidgetAnswer answer = memo.get(rootRect);
         if (answer == null) {
             answer = new WidgetAnswer();
-            if (mWidgets.size() >= MAX_WIDGET_ANSWERS) {
-                java.util.Iterator<Rect> eldest = mWidgets.keySet().iterator();
+            if (memo.size() >= cap) {
+                java.util.Iterator<Rect> eldest = memo.keySet().iterator();
                 eldest.next();
                 eldest.remove();
             }
-            mWidgets.put(new Rect(rootRect), answer);
+            memo.put(new Rect(rootRect), answer);
         }
         if (!answer.sampled) {
             int read = mCache.sampleUncached(rootRect);
@@ -1341,6 +1354,11 @@ public final class ChromeInk {
     /** Widgets remembered right now, for tests. */
     int widgetAnswerCountForTests() {
         return mWidgets.size();
+    }
+
+    /** Windows remembered right now, for tests. */
+    int windowAnswerCountForTests() {
+        return mWindows.size();
     }
 
     /**
@@ -3061,6 +3079,7 @@ public final class ChromeInk {
         mVotes.clear();
         mPanes.clear();
         mWidgets.clear();
+        mWindows.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;

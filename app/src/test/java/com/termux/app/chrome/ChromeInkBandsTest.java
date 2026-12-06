@@ -408,6 +408,18 @@ public class ChromeInkBandsTest {
         assertEquals(2, ink.widgetAnswerCountForTests());
     }
 
+    /** A window's rects have a memo of their own: many of them evict no widget, and are bounded. */
+    @Test
+    public void windowRectsNeverEvictWidgets() {
+        dayGlassWidget(WIDGET_A);
+        dayGlassWidget(WIDGET_B);
+        for (int i = 0; i < 40; i++) ink.windowWallpaper(new android.graphics.Rect(0, i, 100, 200 + i));
+        assertEquals(2, ink.widgetAnswerCountForTests());
+        assertEquals(ChromeInk.MAX_WINDOW_ANSWERS, ink.windowAnswerCountForTests());
+        ink.invalidate();
+        assertEquals(0, ink.windowAnswerCountForTests());
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {
