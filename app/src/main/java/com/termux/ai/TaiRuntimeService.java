@@ -62,6 +62,8 @@ public final class TaiRuntimeService extends Service {
      */
     static final int MSG_IDLE_EXIT = 5;
     private static final long MIB = 1024L * 1024L;
+    /** Bumped on every create and destroy of the service in this process; a pending orphan exit holds the value it saw. */
+    private static final AtomicInteger lifecycle = new AtomicInteger();
 
     /**
      * The serial lane for native work: chat and completion generations with their ids and
@@ -179,6 +181,7 @@ public final class TaiRuntimeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        lifecycle.incrementAndGet();
         // Before any MNN or LiteRT library loads in this process: MNN prints prompts at DEBUG.
         TaiNativeLog.silenceDebugOnce();
         // Self-heal for builds where the category sort posted under this same id: its last frame
@@ -245,6 +248,7 @@ public final class TaiRuntimeService extends Service {
         depthExecutor.shutdownNow();
         pressureExecutor.shutdownNow();
         super.onDestroy();
+        exitAfterLastUnbindIfIdle(lifecycle.incrementAndGet());
         if (idleExitAnnounced) {
             // The client unbound on the notice, so nothing binds this process any more and Android
             // would keep it around as an empty cached process, baseline and all, until it needed the
@@ -530,7 +534,9 @@ public final class TaiRuntimeService extends Service {
             if (image) imageInFlight.decrementAndGet();
             if (depth) depthInFlight.decrementAndGet();
             deleteBodyFile(bodyFile);
-            if (!isStatusOperation(operation) && !TaiRuntimeIpc.OP_GPU_PROBE.equals(operation)) lastActivityMs = System.currentTimeMillis();
+            // The GPU probe request is work: a process that only ever ran it has nothing else to
+            // wait for, and leaves under the same idle rule (see onDestroy).
+            if (!isStatusOperation(operation)) lastActivityMs = System.currentTimeMillis();
             inFlight.decrementAndGet();
             updateForegroundAfterOperation();
         }
@@ -1074,8 +1080,8 @@ public final class TaiRuntimeService extends Service {
         MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
         if (router == null || router.residency().hasModels()) return;
         if (router.residency().snapshot().isEmpty() && lastActivityMs <= 0L) return;
-        long after = TaiPressureWatch.idleExitAfterMs(router.residency().snapshot());
-        long delay = Math.max(1_000L, idleSinceMs() + after - System.currentTimeMillis());
+        long delay = Math.max(1_000L, TaiPressureWatch.idleExitDelayMs(router.residency().snapshot(),
+            idleSinceMs(), System.currentTimeMillis()));
         idleExitCheck = watchScheduler.schedule(this::checkIdleExit, delay, TimeUnit.MILLISECONDS);
     }
 
@@ -1122,9 +1128,12 @@ public final class TaiRuntimeService extends Service {
             Log.i(LOG_TAG, "idle exit due, but no client has spoken to this service; staying");
             return;
         }
+        MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
+        long limitMs = router == null ? TaiPressureWatch.IDLE_EXIT_MS
+            : TaiPressureWatch.idleExitAfterMs(router.residency().snapshot());
         Log.i(LOG_TAG, String.format(Locale.US,
-            "idle exit: no model resident (baseline %d MB) past the idle limit; asking the client to unbind",
-            TaiResidency.RUNTIME_BASELINE_BYTES / MIB));
+            "idle exit: no model resident (baseline %d MB) past the %d s idle limit; asking the client to unbind",
+            TaiResidency.RUNTIME_BASELINE_BYTES / MIB, limitMs / 1000L));
         idleExitAnnounced = true;
         TaiEventLog.log(this, TaiEventLog.IDLE_EXIT, "no model resident past the idle limit");
         try {
@@ -1135,6 +1144,29 @@ public final class TaiRuntimeService extends Service {
             lastClient = null;
             Log.i(LOG_TAG, "idle exit: the last client is gone (" + message(e) + "); staying");
         }
+    }
+
+    /**
+     * A process whose last binding went and that no client is left to tell (it only answered the
+     * start-up GPU probe for a one-off client) would stay as a cached process for good, baseline
+     * and all. It exits once it has been idle as long as {@link TaiPressureWatch#idleExitAfterMs}
+     * says, unless a service is created in it first ({@code mark} no longer current).
+     */
+    private void exitAfterLastUnbindIfIdle(int mark) {
+        if (idleExitAnnounced) return;
+        MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
+        List<TaiResidency.Entry> residents = router == null ? Collections.<TaiResidency.Entry>emptyList()
+            : router.residency().snapshot();
+        if (!TaiPressureWatch.exitsAfterLastUnbind(residents, inFlight.get(), lastActivityMs > 0L,
+            lastClient != null)) return;
+        long delay = TaiPressureWatch.idleExitDelayMs(residents, idleSinceMs(), System.currentTimeMillis());
+        Log.i(LOG_TAG, String.format(Locale.US,
+            "idle exit: no client left; process exits in %d s unless a client binds", delay / 1000L));
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (lifecycle.get() != mark) return;
+            Log.i(LOG_TAG, "idle exit: no client came back, process exiting");
+            Process.killProcess(Process.myPid());
+        }, delay);
     }
 
     private void ensureForeground(@NonNull String title, @NonNull String text) {
