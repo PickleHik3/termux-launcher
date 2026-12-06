@@ -145,6 +145,12 @@ public class StatusMediaPanelTest {
         assertTrue(card.mediaPanelHoldsPlayback());
         card.tabAt(0).performClick();
         assertFalse(card.mediaPanelHoldsPlayback());
+
+        // Open on Media, then close (detach): nothing is held by the kept card.
+        card.tabAt(4).performClick();
+        assertTrue(card.mediaPanelHoldsPlayback());
+        ((ViewGroup) card.getParent()).removeView(card);
+        assertFalse(card.mediaPanelHoldsPlayback());
         TopPaneFeed.setMedia(null);
         TopPaneFeed.setListenerConnected(false);
     }

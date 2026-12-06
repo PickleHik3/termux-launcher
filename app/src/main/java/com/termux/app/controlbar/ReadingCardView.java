@@ -600,7 +600,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     @Override
     protected void onDetachedFromWindow() {
         TopPaneFeed.removeObserver(this);
-        mMedia.setLive(false);
+        // The card is kept between openings: it lets go of the art and the playback until shown again.
+        mMedia.clear();
         super.onDetachedFromWindow();
     }
 
