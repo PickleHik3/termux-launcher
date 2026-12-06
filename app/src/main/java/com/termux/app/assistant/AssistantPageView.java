@@ -69,6 +69,9 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     private boolean slabWorn;
     /** The Look's blur radius the slab asks its picture at. */
     private int liveBlurDp;
+    /** Watches battery saver, outline text and contrast while attached. */
+    @Nullable private com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemWatch
+        systemWatch;
     /** The visibility the last dress was made for ({@link #onVisibilityAggregated}). */
     private boolean shownDressed;
     /** Whether the slab holds a glass entry. */
@@ -495,6 +498,12 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        // Battery saver, outline text and high contrast re-dress the pane as they do Home's cards.
+        if (systemWatch == null) {
+            systemWatch = new com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass
+                .SystemWatch(getContext(), () -> applyStyle(style));
+        }
+        systemWatch.start();
         // A dress may have come before there was a window to read the theme from.
         applyStyle(style);
     }
@@ -503,6 +512,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         rim.cancel();
+        if (systemWatch != null) systemWatch.stop();
         holdLook(null);
         // Detached: the slab gives its entry back; the next attach dresses it again.
         syncLiveGlass(false);
