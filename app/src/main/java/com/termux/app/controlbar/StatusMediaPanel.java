@@ -25,6 +25,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
 
@@ -32,6 +33,7 @@ import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The status popover's Media tab: the album art (or the playing app's icon) beside the title and
@@ -65,6 +67,7 @@ final class StatusMediaPanel extends LinearLayout {
     @Nullable private TopPaneMediaState mState;
     /** The play glyph shown now: null before the first bind. */
     @Nullable private Boolean mShownPlaying;
+    private boolean mLive;
 
     /**
      * @param artRadiusPx the art's corner, concentric with the popover's
@@ -175,7 +178,7 @@ final class StatusMediaPanel extends LinearLayout {
         mArt.set(state.art, icon);
         setText(mTitle, state.title.isEmpty() ? state.appLabel : state.title);
         setText(mArtist, state.artist.isEmpty() ? (state.title.isEmpty() ? "" : state.appLabel) : state.artist);
-        mSeek.setPlayback(state.positionMs, state.positionUpdatedAtElapsedMs, state.playing, state.durationMs);
+        mSeek.setPlayback(state);
         if (mShownPlaying == null || mShownPlaying != state.playing) {
             mShownPlaying = state.playing;
             mPlay.setImageDrawable(AppCompatResources.getDrawable(getContext(),
@@ -190,8 +193,32 @@ final class StatusMediaPanel extends LinearLayout {
      * capture and the times move on only then.
      */
     void setLive(boolean live) {
+        if (live && !mLive) mSeek.setLazy(lazyMode());
+        mLive = live;
         mBars.setLive(live);
         mSeek.setTicking(live);
+    }
+
+    /** Lazy mode, read each time the panel goes live; off when the store cannot be read. */
+    private boolean lazyMode() {
+        try {
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(getContext());
+            return prefs != null && prefs.isLazyModeEnabled();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Whether the art tile still holds a bitmap or its shader. */
+    @VisibleForTesting
+    boolean holdsArt() {
+        return mArt.mBitmap != null || mArt.mShader != null;
+    }
+
+    @VisibleForTesting
+    @Nullable
+    Shader artPaintShader() {
+        return mArt.mPaint.getShader();
     }
 
     private static void setText(@NonNull TextView view, @NonNull String text) {
@@ -233,6 +260,8 @@ final class StatusMediaPanel extends LinearLayout {
                 && bitmap.getHeight() > 0 ? bitmap : null;
             if (usable == mBitmap && icon == mIcon) return;
             if (usable != mBitmap) {
+                // The paint lets go of the old shader too, so it pins no old art.
+                mPaint.setShader(null);
                 mBitmap = usable;
                 mShader = usable == null ? null
                     : new BitmapShader(usable, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -268,6 +297,8 @@ final class StatusMediaPanel extends LinearLayout {
             if (mShader != null && bitmap != null && !bitmap.isRecycled()) {
                 mPaint.setShader(mShader);
                 canvas.drawRoundRect(mRect, mRadius, mRadius, mPaint);
+                // Held only for the draw: the paint never keeps the art between frames.
+                mPaint.setShader(null);
                 return;
             }
             canvas.drawRoundRect(mRect, mRadius, mRadius, mTile);

@@ -10,7 +10,35 @@ import java.util.Locale;
  */
 public final class MediaSeek {
 
+    /** How often the times move on while shown and playing. */
+    static final long TICK_MS = 1000L;
+    /**
+     * How much slower they move in lazy mode: the stats sampler's stretch ({@code
+     * TermuxActivity.STATS_LAZY_MULTIPLIER}), the one docs/agents/performance.md names.
+     */
+    static final long LAZY_MULTIPLIER = 3L;
+    /** The smallest step a key or an accessibility scroll moves playback by. */
+    static final long MIN_STEP_MS = 5_000L;
+    /** How many steps span a track: as a SeekBar's keys step a twentieth. */
+    static final int STEPS = 20;
+
     private MediaSeek() {}
+
+    /** The ticker's interval: {@link #TICK_MS}, stretched in lazy mode. */
+    public static long tickMs(boolean lazy) {
+        return lazy ? TICK_MS * LAZY_MULTIPLIER : TICK_MS;
+    }
+
+    /** How far one key press or accessibility scroll moves playback in a track of {@code durationMs}. */
+    public static long stepMs(long durationMs) {
+        return Math.max(MIN_STEP_MS, durationMs / STEPS);
+    }
+
+    /** {@code positionMs} moved by {@code deltaMs}, kept within the track. */
+    public static long stepped(long positionMs, long deltaMs, long durationMs) {
+        long at = Math.max(0L, positionMs + deltaMs);
+        return durationMs > 0L ? Math.min(at, durationMs) : at;
+    }
 
     /**
      * Where playback stands at {@code nowElapsedMs}: {@code positionMs} as reported at
