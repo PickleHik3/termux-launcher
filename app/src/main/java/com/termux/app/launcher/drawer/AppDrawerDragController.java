@@ -132,6 +132,14 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
             cleanup();
             return false;
         }
+        // Back from Home cancels the platform drag; its end reaches every listener as a cancel.
+        drop.setCarrierCancel(() -> {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) source.cancelDragAndDrop();
+            } catch (RuntimeException ignored) {
+                // The drag already ended with its window.
+            }
+        });
         host.onDragStateChanged(true);
         // Launcher3's way: an app picked up goes to Home at once, which closes the drawer and
         // shows Home and its dock under the finger. Where Home cannot take it, the drag stays the
@@ -427,6 +435,7 @@ public final class AppDrawerDragController implements AppDrawerPickupDelegate {
         resetHandOver();
         LocalState finished = active;
         active = null;
+        if (finished != null && finished.homeDrop != null) finished.homeDrop.setCarrierCancel(null);
         if (finished == null) overlay.clear();
         else overlay.finish(finished.accepted, finished.frozenSourceBounds);
         host.onDragStateChanged(false);

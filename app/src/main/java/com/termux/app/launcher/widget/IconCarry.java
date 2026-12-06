@@ -66,6 +66,8 @@ public final class IconCarry {
          * its slot already, so this only ever undoes a hide that nothing else undid.
          */
         default void onEnded() { }
+        /** Back asked for the carry to be given up; the release that follows is a cancel. */
+        default void onCancelRequested() { }
         boolean reducedMotion();
     }
 
@@ -93,6 +95,7 @@ public final class IconCarry {
     private int over = -1;
     private boolean overDock;
     private boolean ended;
+    private float lastX, lastY;
     /** {@link Host#onEnded} ran. */
     private boolean overSaid;
 
@@ -130,6 +133,11 @@ public final class IconCarry {
         }
         LEDGER.begin(android.os.SystemClock.uptimeMillis());
         counted = true;
+        drop.setCarrierCancel(() -> {
+            if (ended) return;
+            host.onCancelRequested();
+            end(lastX, lastY, true);
+        });
         move(rawX, rawY);
         return true;
     }
@@ -149,6 +157,8 @@ public final class IconCarry {
     /** The finger moved to ({@code rawX}, {@code rawY}). */
     public void move(float rawX, float rawY) {
         if (ended) return;
+        lastX = rawX;
+        lastY = rawY;
         if (counted) LEDGER.touch(android.os.SystemClock.uptimeMillis());
         overlay.moveTo(rawX, rawY);
         int target = layout == null ? -1 : HomeDropTargets.hit(layout, rawX, rawY);
@@ -255,6 +265,7 @@ public final class IconCarry {
     private void finished() {
         if (overSaid) return;
         overSaid = true;
+        drop.setCarrierCancel(null);
         if (counted) {
             counted = false;
             LEDGER.end();

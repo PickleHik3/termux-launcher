@@ -86,6 +86,7 @@ public final class HomeAppDrop {
      */
     public final int liftPx;
     @Nullable private Follower follower;
+    @Nullable private Runnable carrierCancel;
     /** Whoever carries the icon draws it too; Home only outlines the cell it would take. */
     private boolean carriedOutside;
     @Nullable private Shortcut shortcut;
@@ -171,6 +172,27 @@ public final class HomeAppDrop {
     /** What the dock does when the app's move to Home is undone, or null. */
     @Nullable public com.termux.app.launcher.items.ItemUndo.PutBack appUndone() {
         return appUndone;
+    }
+
+    /**
+     * How whoever carries this icon ends the carry as a cancel (an {@link IconCarry} ends itself,
+     * a drawer drag cancels its platform drag), so Back can give it up from Home. Null when the
+     * carrier has none or has finished.
+     */
+    public void setCarrierCancel(@Nullable Runnable cancel) {
+        this.carrierCancel = cancel;
+    }
+
+    /**
+     * Asks the carrier to cancel the carry: its end follows from the carrier, which also ends
+     * Home's side of it, so a later move of the finger cannot start it again. False when there is
+     * no carrier to ask.
+     */
+    public boolean requestCancel() {
+        Runnable cancel = carrierCancel;
+        if (cancel == null) return false;
+        cancel.run();
+        return true;
     }
 
     /** Home took the drag over and follows it through {@code follower}; null once it ended. */

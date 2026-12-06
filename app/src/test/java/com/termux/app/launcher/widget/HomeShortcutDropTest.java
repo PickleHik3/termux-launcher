@@ -67,6 +67,38 @@ public class HomeShortcutDropTest {
         assertTrue("Home can take the next one", fixture.controller.canTakeAppDrop());
     }
 
+    @Test public void backWhileAShortcutIsCarriedOverHomeCancelsItAndALaterMoveDoesNotRestartIt() {
+        HomeDockMoveTest.Fixture fixture =
+            new HomeDockMoveTest.Fixture(new HomeDockMoveTest.FakeDock(true));
+        boolean[] placed = new boolean[1];
+        IconCarry carry = carry(fixture, () -> placed[0] = true);
+        float[] at = fixture.screenCentreOf(cell(3, 3));
+        assertTrue(carry.begin(new ColorDrawable(0xFF0000FF), 48, -24f, -24f, at[0], at[1]));
+        assertTrue("Home has the drag", !fixture.controller.canTakeAppDrop());
+
+        assertTrue("Back took the carry", fixture.controller.onBackPressed());
+        carry.move(at[0] + 5f, at[1] + 5f);
+        carry.end(at[0] + 5f, at[1] + 5f, false);
+        idle();
+
+        assertTrue("the carry ended at its source", carry.isEnded());
+        assertTrue("a later move did not hand it to Home again",
+            fixture.controller.canTakeAppDrop());
+        assertTrue(!placed[0]);
+        assertNull("nothing was pinned", find(fixture));
+    }
+
+    @Test public void aDropWithNoCarrierHasNothingToCancel() {
+        HomeAppDrop drop = new HomeAppDrop(MAPS, "Maps", new ColorDrawable(0), 48);
+        assertTrue(!drop.requestCancel());
+        int[] ran = new int[1];
+        drop.setCarrierCancel(() -> ran[0]++);
+        assertTrue(drop.requestCancel());
+        assertEquals(1, ran[0]);
+        drop.setCarrierCancel(null);
+        assertTrue(!drop.requestCancel());
+    }
+
     @NonNull
     private static IconCarry carry(@NonNull HomeDockMoveTest.Fixture fixture,
                                    @NonNull Runnable onPlaced) {

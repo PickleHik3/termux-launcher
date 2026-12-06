@@ -817,6 +817,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setSeam(seam);
     }
     public boolean onBackPressed() {
+        // Back during an app carried in from the dock, a shortcut or the drawer gives it up: the
+        // carrier ends the carry at its source, so its next move does not hand it to Home again.
+        AppDropState carried = appDrop;
+        if (!destroyed && carried != null && carried.drop.requestCancel()) return true;
         // Back during a carry is a cancelled carry: every carried item goes back to where it came
         // from (an app out of a folder flies back into it), as a lift that ended in a cancel does.
         if (!destroyed && edit != null && edit.dragStartBounds != null) {
