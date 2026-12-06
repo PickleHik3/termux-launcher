@@ -3358,6 +3358,24 @@ public final class EditModeController {
                     overlay.getPaddingBottom(), dp(GAP_DP));
             }
             FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
+            // EDITFIT: temporary, landscape card clip.
+            StackTraceElement[] frames = Thread.currentThread().getStackTrace();
+            StringBuilder callers = new StringBuilder();
+            for (int i = 3; i < 9 && i < frames.length; i++) callers.append(frames[i]).append('|');
+            int[] barAt = new int[2];
+            int[] overlayAt = new int[2];
+            View barForLog = mHost instanceof BarHost ? ((BarHost) mHost).barView() : null;
+            if (barForLog != null) barForLog.getLocationOnScreen(barAt);
+            overlay.getLocationOnScreen(overlayAt);
+            android.util.Log.i("EDITFIT", "t=" + android.os.SystemClock.uptimeMillis()
+                + " overlay=" + overlay.getWidth() + "x" + overlay.getHeight()
+                + " pad=" + overlay.getPaddingLeft() + "," + overlay.getPaddingRight() + "," + overlay.getPaddingBottom()
+                + " kbTop=" + top + " barTop=" + barTop + " mBarLift=" + mBarLift
+                + " barDrawnTop=" + (barAt[1] - overlayAt[1]) + " barTy=" + (barForLog == null ? -1 : barForLog.getTranslationY())
+                + " strip=" + mStrip.getHeight() + "+" + stripParams.bottomMargin
+                + " margin=" + margin + " oldMargin=" + cardParams.bottomMargin
+                + " card=" + card.getTop() + ".." + card.getBottom() + " h=" + card.getHeight()
+                + " callers=" + callers);
             if (cardParams.bottomMargin != margin) {
                 cardParams.bottomMargin = margin;
                 card.setLayoutParams(cardParams);
