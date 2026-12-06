@@ -75,6 +75,36 @@ public class StatusMediaPanelTest {
         assertFalse(panel.holdsArt());
     }
 
+    @Test
+    public void headerOpensCurrentPlayer() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PhysicalSurface.Spec spec = PhysicalSurfaceViews.spec(activity, PhysicalSurface.Level.RAISED);
+        StatusMediaPanel panel = new StatusMediaPanel(activity, spec, spec.ink, 8f);
+        org.robolectric.shadows.ShadowActivity shadow = org.robolectric.Shadows.shadowOf(activity);
+        // Nothing bound, or no launch intent: harmless.
+        panel.openPlayer();
+        panel.bind(new TopPaneMediaState("com.music", "Title", "Artist", "Music", null, 0L, 60_000L, true,
+            0L, 1, "a", true), null);
+        panel.openPlayer();
+        assertNull(shadow.getNextStartedActivity());
+
+        android.content.Intent query = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage("com.music");
+        android.content.pm.ResolveInfo info = new android.content.pm.ResolveInfo();
+        info.activityInfo = new android.content.pm.ActivityInfo();
+        info.activityInfo.packageName = "com.music";
+        info.activityInfo.name = "com.music.Main";
+        org.robolectric.Shadows.shadowOf(activity.getPackageManager()).addResolveInfoForIntent(query, info);
+        // The art tile and the words are the header's tap targets.
+        android.view.View head = (android.view.View) panel.getChildAt(0);
+        android.widget.LinearLayout row = (android.widget.LinearLayout) head;
+        assertTrue(row.getChildAt(0).performClick());
+        android.content.Intent started = shadow.getNextStartedActivity();
+        assertEquals("com.music", started.getComponent().getPackageName());
+        assertTrue(row.getChildAt(1).performClick());
+        assertEquals("com.music", shadow.getNextStartedActivity().getComponent().getPackageName());
+    }
+
     private static ReadingCardView card(Activity activity, float fontScale) {
         android.content.res.Configuration config = new android.content.res.Configuration(
             activity.getResources().getConfiguration());
