@@ -3331,16 +3331,37 @@ public class TilingDesktopTest {
         assertEquals(3, groups.get(1).active().id());
     }
 
-    @Test public void aTabCarriedIntoEmptySpaceGoesBackInItsGroup() {
+    private static com.termux.app.tiling.navigation.NavigationDrop.Drop emptySpaceDrop(long carried) {
+        return com.termux.app.tiling.navigation.NavigationDrop.at(
+            Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), carried, 5f, 5f, 30f,
+            new float[] {0f, 0f, 1000f, 2000f});
+    }
+
+    @Test public void aTabCarriedIntoEmptySpaceBecomesAWindowOfItsOwnThere() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         assertTrue(desktop.joinTab(2, 1));
         idle();
-        float[] span = {0f, 0f, 1000f, 2000f};
 
-        assertFalse(desktop.dropWindow(2, 1, com.termux.app.tiling.navigation.NavigationDrop.at(
-            Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), 2, 5f, 5f, 30f, span)));
+        assertTrue(desktop.dropFromHeader(2, false, 1, emptySpaceDrop(2), -1));
+        idle();
+
+        List<TileGroup> groups = desktop.stack().workspace(1).groups();
+        assertEquals(2, groups.size());
+        assertEquals(1, groups.get(0).windows().size());
+        assertEquals(1, groups.get(1).windows().size());
+        assertEquals(2, groups.get(1).active().id());
+    }
+
+    @Test public void aWholeStackCarriedIntoEmptySpaceStaysWhereItWas() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+
+        assertFalse(desktop.dropFromHeader(2, true, 1, emptySpaceDrop(2), -1));
 
         assertEquals(1, desktop.stack().workspace(1).groups().size());
         assertEquals(2, desktop.stack().workspace(1).groups().get(0).windows().size());
@@ -3410,6 +3431,31 @@ public class TilingDesktopTest {
         assertFalse("the release dropped it and ended the mode", desktop.isNavigating());
         assertEquals((Long) com.termux.app.tiling.navigation.NavigationDrop.NO_WINDOW,
             (Long) fieldOf(view(desktop), "mCarried"));
+    }
+
+    @Test public void aTornTabCarryRunsOnTheCarrysEdgeTickerAsAWindowDoes() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        android.graphics.Rect tab = new android.graphics.Rect();
+        top.mTabBar.tabBounds(0, tab);
+        int[] at = inRoot(top);
+        float x = at[0] + tab.exactCenterX();
+        float y = at[1] + tab.exactCenterY();
+        float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x + 40f, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x + 40f, y + tear + 40f);
+        assertTrue("the tear began a carry", desktop.isNavigating());
+        assertEquals("a tab is not the whole window", false, fieldOf(view(desktop), "mCarryWhole"));
+        assertEquals("the carry's edge ticker runs for the tab", true, fieldOf(view(desktop), "mEdgeFrameQueued"));
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 64, x + 40f, y + tear + 40f);
+        idle();
     }
 
     @Test public void aTabTornAndReleasedAtOnceEndsTheCarry() {

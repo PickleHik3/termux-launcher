@@ -189,12 +189,38 @@ final class TitleBar {
     @NonNull
     static Box closePill(float tabLeft, float tabRight, float width, @NonNull Box bar, float density,
                          boolean atBottom) {
-        float w = BUTTON_DP * density;
+        return tabControls(tabLeft, tabRight, width, bar, density, atBottom, 1);
+    }
+
+    /**
+     * The shown tab's {@code count} buttons (Move, Rename, Close): a row under the tab from
+     * {@code tabLeft} to {@code tabRight}, centred on it and kept inside the frame.
+     */
+    @NonNull
+    static Box tabControls(float tabLeft, float tabRight, float width, @NonNull Box bar, float density,
+                           boolean atBottom, int count) {
+        float w = buttonsWidthPx(density, count);
         float half = w / 2f;
         float frame = Math.max(0f, width);
         float cx = (tabLeft + tabRight) / 2f;
         if (frame >= w) cx = Math.max(half, Math.min(frame - half, cx));
         return floating(cx - half, cx + half, bar, density, atBottom);
+    }
+
+    /**
+     * The room the last tab of a tab group keeps at its trailing end for the window pill, px: from
+     * the pill's reach to the frame's right, and the gap before it. The pill sits inside that tab.
+     */
+    static float pillReservePx(float width, @NonNull Box pillTouch, float density) {
+        return Math.max(0f, Math.max(0f, width) - pillTouch.left + ROOM_GAP_DP * density);
+    }
+
+    /**
+     * The lit tab's corner radius, px: the window's own corner ({@code cornerPx}), so the tab's
+     * corners match the frame's, capped only by half the tab's {@code height}.
+     */
+    static float litRadiusPx(float cornerPx, float height) {
+        return Math.max(0f, Math.min(cornerPx, Math.max(0f, height) / 2f));
     }
 
     @NonNull

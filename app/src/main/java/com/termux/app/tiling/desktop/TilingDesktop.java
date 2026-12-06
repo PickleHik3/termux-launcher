@@ -2901,6 +2901,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             changed = mStack.joinTab(first, anchor, before);
         } else {
             changed = dropWindow(first, level, drop);
+            // One tab dragged out of its group and let go on empty space is a window of its own there
+            // (a whole window keeps where it was).
+            if (!changed && !wholeGroup && drop.type == NavigationDrop.Type.COLUMN
+                && drop.targetId == NavigationDrop.NO_WINDOW) {
+                changed = mStack.moveWithin(first, Integer.MAX_VALUE);
+            }
         }
         if (!changed) return false;
         long previous = first;
