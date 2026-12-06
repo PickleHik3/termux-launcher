@@ -957,7 +957,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             SurfacePresets.saveCustom(editing);
         PageKind page = useAs.editorPlace(place != null ? place : mHost.pageOnScreen());
         mScreen = page == null ? PageKind.TERMINAL
-            : SeamDress.editorLookScreenOf(page, useAs.showsHomePage());
+            : SeamDress.screenOf(SeamDress.editorLookScreenOf(page, useAs.showsHomePage()));
         mLayoutScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
         com.termux.app.place.PlaceLayoutStore scopePlaces = scopePlaces();
         // The page in front, as the host knows it (a Display page included), unless a door named
@@ -1104,7 +1104,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             android.util.Log.i(EditorDoor.LOG_TAG, useAs().doorLine("editor-home-half"));
             return;
         }
-        PageKind screen = SeamDress.editorLookScreenOf(place, useAs().showsHomePage());
+        PageKind screen = SeamDress.screenOf(
+            SeamDress.editorLookScreenOf(place, useAs().showsHomePage()));
         com.termux.app.place.PlaceLayoutStore places = scopePlaces();
         int pageId = places == null ? -1 : places.shownPageId(place);
         if (screen == mScreen && layoutScreen == mLayoutScreen

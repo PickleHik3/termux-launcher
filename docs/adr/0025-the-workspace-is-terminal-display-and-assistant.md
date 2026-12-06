@@ -95,8 +95,9 @@ darkened screen for the ai screen and keep the same look as home". Decided in a 
 - **The editor splits its screen.** Over the AI page the Appearance editor shows Home's look
   (Home's card, the frame's card, the cards that stand on Home), while its layout half stays the
   Workspace's (`SeamDress.editorLookScreenOf` for the look, `SeamDress.screenOf` for the
-  layout). Every other page has one screen for both, as before; with Use as Terminal only the
-  AI page keeps the Terminal's.
+  layout). Every other page has one screen for both, as before. With Use as Terminal only there is
+  no Home page, and the Terminal card does not edit the look the pane wears; so a door led by
+  the AI page opens the Look/Global card there, the look the pane wears.
 
 Its layout, dress (which bars show) and keyboard stay the Workspace's (§1, and ADR 0037 after
 it): only the look and the dim moved. Nothing stored is converted: a Terminal pane value the AI

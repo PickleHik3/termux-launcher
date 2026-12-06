@@ -145,7 +145,11 @@ public class SeamDressTest {
         assertSame(PageKind.HOME, SeamDress.screenOf(PageKind.HOME));
         assertSame(PageKind.TERMINAL, SeamDress.editorLookScreenOf(PageKind.TERMINAL, true));
         assertSame(PageKind.TERMINAL, SeamDress.screenOf(PageKind.TERMINAL));
-        // Terminal only shows no Home look.
-        assertSame(PageKind.TERMINAL, SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false));
+        // Terminal only has no Home page: the AI page keeps its own look (the Global one), and the
+        // editor's screen for it is the Terminal's.
+        assertSame(PageKind.ASSISTANT, SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false));
+        assertSame(PageKind.TERMINAL, SeamDress.screenOf(
+            SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false)));
+        assertSame(PageKind.TERMINAL, SeamDress.editorLookScreenOf(PageKind.TERMINAL, false));
     }
 }
