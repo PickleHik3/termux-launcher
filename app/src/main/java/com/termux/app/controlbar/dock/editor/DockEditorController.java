@@ -520,9 +520,13 @@ public final class DockEditorController {
      * hidden: its cells are kept for the row's return, drawn reserved, and nothing selects or moves it.
      */
     public boolean isReserved(@Nullable DockItem item) {
-        return item != null && item.isBlock() && item.block().isStatus() && mKind == DockLayoutKind.HOME
-            && com.termux.app.controlbar.StatusRow.holder(mStatusPlace.get())
-                != com.termux.app.controlbar.StatusRow.Bar.DOCK;
+        return item != null && item.isBlock() && item.block().isStatus() && statusReserved();
+    }
+
+    /** Whether Home's status cells are reserved: Home is edited and the Dock does not hold the row. */
+    public boolean statusReserved() {
+        return mKind == DockLayoutKind.HOME && com.termux.app.controlbar.StatusRow.holder(mStatusPlace.get())
+            != com.termux.app.controlbar.StatusRow.Bar.DOCK;
     }
 
     /** Whether the item at {@code spot} is {@link #isReserved reserved}. */

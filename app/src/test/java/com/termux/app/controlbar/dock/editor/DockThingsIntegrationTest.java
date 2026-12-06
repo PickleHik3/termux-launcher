@@ -582,6 +582,41 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void reservedStatusCellsStayOccupiedWithoutOutlines() {
+        front = DockLayoutKind.HOME;
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
+                DockItem.block(DockBlock.READINGS, 2, 2)))));
+        store(shipped.with(DockLayoutKind.HOME, home));
+        openAsStored();
+        // The activity wires the row's place to the controller; the test's host has none.
+        controller().setStatusPlaceSource(() -> editMode.bar.place);
+        layout();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        overlay.update();
+        assertEquals("status in the Dock: both items outlined", 2, overlay.cellRects().size());
+        int dots = overlay.dotCount();
+        editMode.setStatusPlace("top");
+        stage.land();
+        layout();
+        overlay.update();
+        assertEquals("status on top: only the key is outlined", 1, overlay.cellRects().size());
+        assertEquals("the reserved cells stay occupied: no free-cell dots", dots, overlay.dotCount());
+        editMode.setStatusPlace("hidden");
+        stage.land();
+        layout();
+        overlay.update();
+        assertEquals(1, overlay.cellRects().size());
+        editMode.setStatusPlace("dock");
+        stage.land();
+        layout();
+        overlay.update();
+        assertEquals("back in the Dock: outlines return", 2, overlay.cellRects().size());
+    }
+
+    @Test
     public void readingsCardChangesVisibleIndicators() {
         front = DockLayoutKind.HOME;
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
