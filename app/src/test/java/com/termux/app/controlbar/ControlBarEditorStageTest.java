@@ -231,7 +231,6 @@ public class ControlBarEditorStageTest {
             boolean dock = StatusPlacement.DOCK.equals(place);
             assertTrue(place, view.gridShows(DockBlock.PLACE));
             assertEquals(place, dock, !view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
-            assertEquals(place, dock ? 0 : 3, view.reservedCells().size());
             assertTrue(place, view.gridShows(DockBlock.PINNED_APPS));
             stage.clear();
         }
@@ -241,12 +240,11 @@ public class ControlBarEditorStageTest {
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         assertFalse(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
-        assertTrue(view.reservedCells().isEmpty());
     }
 
     /**
      * Under Top the staged status cells are not free drop targets: the stage lists them as items
-     * where they stand, draws them reserved over the same cells, and the model refuses a drop there.
+     * where they stand, draws nothing in them (no outline), and the model refuses a drop there.
      */
     @Test
     public void statusCellsAreNotShownAsFreeDropTargets() {
@@ -258,7 +256,6 @@ public class ControlBarEditorStageTest {
         DockEditorStage.Row row = geometry.row(0);
         assertNotNull(row);
         List<DockItem> status = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0);
-        assertEquals(3, view.reservedCells().size());
         for (int i = 0; i < status.size(); i++) {
             DockItem item = status.get(i);
             DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(0, 0, item.first()));
@@ -266,9 +263,6 @@ public class ControlBarEditorStageTest {
             assertEquals(item.width(), shown.width);
             // Every cell it covers is taken, not room.
             for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(c));
-            RectF reserved = view.reservedCells().get(i);
-            assertEquals(shown.bounds.left, Math.round(reserved.left));
-            assertEquals(shown.bounds.right, Math.round(reserved.right));
         }
         // The model the drop goes through holds them too: nothing lands in that row.
         DockEdit.Result added = DockEdit.add(shipped, DockLayoutKind.HOME, 0, 0, DockButton.of(DockAct.key("esc")));

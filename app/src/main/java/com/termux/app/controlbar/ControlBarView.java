@@ -1383,18 +1383,15 @@ public final class ControlBarView extends View {
         return mStaged;
     }
 
-    /** Staged, the status blocks stand as reserved cells: the row is drawn by another bar or hidden. */
+    /**
+     * Staged, the status blocks hold their cells but draw nothing: the row is drawn by another bar
+     * (its outline is that bar's, edit mode's) or hidden.
+     */
     private boolean mStatusReserved;
-    /** The reserved cells as placed, room coordinates; empty unless staged with the row elsewhere. */
-    @NonNull private final List<RectF> mReservedCells = new ArrayList<>();
-    @NonNull private final Paint mReservedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** A reserved cell's outline: thin, in the ink at this alpha, so it reads as taken but not live. */
-    private static final float RESERVED_STROKE_DP = 1f;
-    private static final int RESERVED_ALPHA = 0x60;
 
     /**
-     * Whether the staged layout's status blocks are drawn as reserved cells (their places kept, no
-     * live content) because the Dock does not hold the status row; read only while staged.
+     * Whether the staged layout's status blocks hold their cells without drawing (their places kept, no
+     * outline, no live content) because the Dock does not hold the status row; read only while staged.
      */
     void setStatusReserved(boolean reserved) {
         if (reserved == mStatusReserved) return;
@@ -1402,12 +1399,6 @@ public final class ControlBarView extends View {
         if (!mStaged) return;
         place();
         invalidate();
-    }
-
-    /** The reserved status cells as placed, room coordinates, for tests. */
-    @NonNull
-    List<RectF> reservedCells() {
-        return java.util.Collections.unmodifiableList(mReservedCells);
     }
 
     /** Who hears that {@link #stageGeometry} changed; null for none. */
@@ -1611,10 +1602,8 @@ public final class ControlBarView extends View {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
                 if (staged && mStatusReserved && item.block().isStatus()) {
-                    // Held for the status row while another bar draws it: its cells, nothing live.
-                    float centre = (y + bottom) / 2f;
-                    float half = Math.min(dp(BADGE_HEIGHT_DP), bottom - y) / 2f;
-                    mReservedCells.add(new RectF(span.from, centre - half, span.to, centre + half));
+                    // Held for the status row while another bar draws it: the cells keep their room
+                    // (the stage's rows and drops follow the layout), nothing is drawn in them.
                     continue;
                 }
                 placeBlock(rows, item.block(), span.from, span.to, y, bottom, cardPad, tool, capsule);
@@ -3135,7 +3124,6 @@ public final class ControlBarView extends View {
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
         mStageRowRects.clear();
-        mReservedCells.clear();
         mTopRowTopPx = 0f;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
@@ -3915,7 +3903,6 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
-        drawReservedCells(canvas);
         // Home's top row folds away over the keyboard: it fades as its height collapses, by its
         // alpha alone, and is not drawn once folded.
         float alpha = ControlBarFold.topRowAlpha(drawnFold());
@@ -3952,19 +3939,6 @@ public final class ControlBarView extends View {
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mButtonArt, mButtonPressed);
         drawTurning(canvas);
-    }
-
-    /** The staged status cells held for the row another bar draws: thin outlines, round at the ends. */
-    private void drawReservedCells(@NonNull Canvas canvas) {
-        if (mReservedCells.isEmpty()) return;
-        mReservedPaint.setStyle(Paint.Style.STROKE);
-        mReservedPaint.setStrokeWidth(dp(RESERVED_STROKE_DP));
-        mReservedPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, RESERVED_ALPHA));
-        for (int i = 0; i < mReservedCells.size(); i++) {
-            RectF cell = mReservedCells.get(i);
-            float radius = Math.min(cell.width(), cell.height()) / 2f;
-            canvas.drawRoundRect(cell, radius, radius, mReservedPaint);
-        }
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

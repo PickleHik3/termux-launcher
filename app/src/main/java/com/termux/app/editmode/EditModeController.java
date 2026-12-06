@@ -1023,7 +1023,8 @@ public final class EditModeController {
             context.getString(R.string.edit_mode_wallpaper_chip),
             context.getString(R.string.edit_mode_card_home),
             context.getString(R.string.edit_mode_card_control_bar),
-            context.getString(R.string.edit_mode_card_keyboard));
+            context.getString(R.string.edit_mode_card_keyboard),
+            context.getString(R.string.edit_mode_card_status));
         // Windows that scroll or move with no layout after them: the outlines follow at rest.
         if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onWindowsAtRest(this::place);
         overlay.addView(mOutlines, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3214,10 +3215,16 @@ public final class EditModeController {
         View bar = mHost instanceof BarHost ? ((BarHost) mHost).barView() : null;
         EditOutlines.Box barBox = bar != null && bar.isShown() ? boxOf(bar, origin, mOutlineAt) : null;
         EditOutlines.Box keyboardBox = keyboard != null ? boxOf(keyboard, origin, mOutlineAt) : null;
+        // The status bar's outline stands only while the strip is up on top (the Dock draws no
+        // status outline: there status is the Dock's blocks).
+        View strip = mHost instanceof BarHost ? ((BarHost) mHost).statusStrip() : null;
+        EditOutlines.Box statusBox = strip != null && strip.isShown() ? boxOf(strip, origin, mOutlineAt) : null;
         EditOutlines.Scene scene = new EditOutlines.Scene(screen, home, windows,
             barBox, barBox == null ? 0f : Math.min(dp(BAR_OUTLINE_RADIUS_DP), barBox.height() / 2f),
             keyboardBox, keyboardBox == null ? 0f
                 : Math.min(dp(KEYBOARD_OUTLINE_RADIUS_DP), keyboardBox.height() / 2f),
+            statusBox, statusBox == null ? 0f : Math.min(dp(BAR_OUTLINE_RADIUS_DP), statusBox.height() / 2f),
+            mStatusCardUp,
             mHost.context().getResources().getDisplayMetrics().density);
         view.setOutlines(EditOutlines.of(scene, labels, mOpenCard));
     }
@@ -3659,6 +3666,7 @@ public final class EditModeController {
 
         @Override public void shown(@NonNull Thing thing) {
             mStatusCardUp = true;
+            postOutlines();
             refreshStatus();
         }
 
@@ -3668,10 +3676,12 @@ public final class EditModeController {
 
         @Override public void hidden() {
             mStatusCardUp = false;
+            postOutlines();
         }
 
         @Override public void released() {
             mStatusCardUp = false;
+            postOutlines();
         }
     }
 
