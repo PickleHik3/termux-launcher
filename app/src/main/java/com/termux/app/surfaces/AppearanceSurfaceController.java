@@ -144,11 +144,21 @@ public final class AppearanceSurfaceController {
             return 0;
         }
 
+        /** How far the shown side's row is scrolled sideways, px from its leading edge. 0 by default. */
+        default int sideScrollX() {
+            return 0;
+        }
+
         /**
          * Shows {@code side} (a name {@link #shownSide} gave) scrolled to {@code scrollY} once it
          * is laid out: a relaunch's page as the last one stood. Nothing by default.
          */
         default void restoreSide(@NonNull String side, int scrollY) {}
+
+        /** {@link #restoreSide(String, int)} with the sideways offset too; drops it by default. */
+        default void restoreSide(@NonNull String side, int scrollX, int scrollY) {
+            restoreSide(side, scrollY);
+        }
 
         /**
          * The height the page needs at {@code widthPx} while it is the Photo side, px, measured from
@@ -773,7 +783,7 @@ public final class AppearanceSurfaceController {
         OverviewPage overview = mOverview;
         if (overview != null) {
             out.wallpaperSlot(overview.centredSlotName());
-            out.wallpaperSide(overview.shownSide(), overview.sideScrollY());
+            out.wallpaperSide(overview.shownSide(), overview.sideScrollX(), overview.sideScrollY());
         }
         return out.build(mHost.now());
     }
@@ -872,7 +882,7 @@ public final class AppearanceSurfaceController {
             AppearanceReturnState side = mCarriedSide;
             mCarriedSide = null;
             if (side != null && side.wallpaperSide != null && !built.tookFramedVideo())
-                built.restoreSide(side.wallpaperSide, side.wallpaperScrollY);
+                built.restoreSide(side.wallpaperSide, side.wallpaperScrollX, side.wallpaperScrollY);
             built.whenReady(() -> {
                 if (!live(token) || mOverview != built)
                     return;

@@ -28691,6 +28691,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return liveHost.showingLive() ? WALLPAPER_SIDE_LIVE : WALLPAPER_SIDE_PHOTO;
                     }
                     @Override public int sideScrollY() { return liveHost.gridScrollY(); }
+                    @Override public int sideScrollX() { return liveHost.gridScrollX(); }
+                    @Override public void restoreSide(@NonNull String side, int scrollX, int scrollY) {
+                        liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollX, scrollY);
+                    }
                     @Override public void restoreSide(@NonNull String side, int scrollY) {
                         liveHost.restoreSide(WALLPAPER_SIDE_LIVE.equals(side), scrollY);
                     }
