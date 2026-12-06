@@ -89,7 +89,14 @@ darkened screen for the ai screen and keep the same look as home". Decided in a 
   widget card that follows the page (`HomeCardDress`): the Look's glass (Global's values through
   the Widgets element, turned on and off by "Widgets on glass"), its tint, rim and corners, the
   widget card's lift and veil over it, and the widget card where a card wears its solid card.
-  The Terminal card's pane Opacity, Blur, Grain and tint no longer reach it.
+  The Terminal card's pane Opacity, Blur, Grain and tint no longer reach it. Like a Home widget
+  card's slab, the pane holds its own glass-service entry (ADR 0029 §1), declared through the
+  AI page, so with Live blur on it draws the same Live picture as the cards on Home.
+- **The editor splits its screen.** Over the AI page the Appearance editor shows Home's look
+  (Home's card, the frame's card, the cards that stand on Home), while its layout half stays the
+  Workspace's (`SeamDress.editorLookScreenOf` for the look, `SeamDress.screenOf` for the
+  layout). Every other page has one screen for both, as before; with Use as Terminal only the
+  AI page keeps the Terminal's.
 
 Its layout, dress (which bars show) and keyboard stay the Workspace's (§1, and ADR 0037 after
 it): only the look and the dim moved. Nothing stored is converted: a Terminal pane value the AI
