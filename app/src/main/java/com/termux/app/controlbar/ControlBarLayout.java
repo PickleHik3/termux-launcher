@@ -486,6 +486,14 @@ public final class ControlBarLayout {
     }
 
     /**
+     * The keyboard moved into its floating card or back into the stack: the sheet's seams are
+     * derived again once (the keyboard stays up, so nothing else re-reads them). Draw state only.
+     */
+    public void syncSheet() {
+        syncSheet(mBar.form());
+    }
+
+    /**
      * Docked's one sheet (DockedSheet): whether the bar is part of it, and whether the launcher's
      * keyboard stands under it now (the hairline along the bar's bottom). A keyboard coming or going
      * posts a sync ({@link #ride}), so this follows it after the frame.

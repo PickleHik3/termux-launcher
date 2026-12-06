@@ -19349,6 +19349,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The handle moved from the keyboard's glass to the card's top (or back).
             syncKeyboardGrip();
             syncKeyboardHandleApplies();
+            // Docked's sheet: the bar's bottom hairline comes or goes with the keyboard's place.
+            if (mControlBarLayout != null) mControlBarLayout.syncSheet();
         }
 
         @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
