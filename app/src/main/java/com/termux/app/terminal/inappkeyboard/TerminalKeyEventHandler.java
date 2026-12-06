@@ -406,6 +406,10 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             mHostActions.offerTrackpadKey(up);
             return;
         }
+        if (keyCode == KeyEvent.KEYCODE_ENTER && mHostActions.offerEnterToEmptyWorkspace(down)) {
+            mHostActions.offerEnterToEmptyWorkspace(up);
+            return;
+        }
         mTerminalSink.dispatchKeyEvent(keyCode, down, up);
     }
 
