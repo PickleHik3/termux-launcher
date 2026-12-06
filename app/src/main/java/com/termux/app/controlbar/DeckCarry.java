@@ -355,6 +355,10 @@ final class DeckCarry implements DockFolderDeck {
             return lifted != null && mView.pinPlaceOnScreen(lifted, outOnScreen);
         }
 
+        @Override public void onCancelRequested() {
+            mCanceled = true;
+        }
+
         @Override public void onEnded() {
             clear();
             mView.endDeckCarry();

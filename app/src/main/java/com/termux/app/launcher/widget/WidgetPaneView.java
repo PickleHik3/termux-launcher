@@ -312,6 +312,8 @@ public final class WidgetPaneView extends FrameLayout
     private float lastTapX, lastTapY;
     /** The press now down is the second of a double tap, fired on its lift. */
     private boolean secondTap;
+    /** A press on a widget began while an icon was carried in: its lift is claimed, no tap. */
+    private boolean widgetTapGuard;
     /** Two fingers set off on the free area, watched for a vertical swipe; then claimed. */
     private boolean twoFingerTracking;
     private boolean twoFingerDragging;
@@ -1164,7 +1166,28 @@ public final class WidgetPaneView extends FrameLayout
 
     public int currentPage() { return currentPage; }
 
+    private final int[] noticeAt = new int[2];
+
+    /** Keeps the notice below the status bar and cutout whatever the page's own top is. */
+    private void clearNoticeOfBars() {
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(this);
+        int barsTop = insets == null ? 0 : insets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.statusBars()
+            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            | androidx.core.view.WindowInsetsCompat.Type.captionBar()).top;
+        getLocationInWindow(noticeAt);
+        int top = com.termux.app.notice.AppNoticePlacement.placementTop(
+            com.termux.app.notice.AppNoticePlacement.insetFloor(barsTop, noticeAt[1]), 0,
+            getResources().getDisplayMetrics().density);
+        LayoutParams params = (LayoutParams) notice.getLayoutParams();
+        if (params.topMargin == top) return;
+        params.topMargin = top;
+        notice.setLayoutParams(params);
+    }
+
     public void showNotice(@NonNull String message) {
+        clearNoticeOfBars();
         notice.setText(message); notice.setContentDescription(message); notice.setVisibility(VISIBLE);
         notice.removeCallbacks(hideNotice); notice.postDelayed(hideNotice, 3500);
     }
@@ -1208,6 +1231,9 @@ public final class WidgetPaneView extends FrameLayout
                 verticalCandidate = onFreeSpace
                     || (pressedCell != null && !ownsVerticalSwipe(pressedCell, event));
                 freePress = onFreeSpace;
+                // An icon carried in from the dock or the drawer: a tap on a widget is not the
+                // widget's. The lift is claimed below, so the widget hears a cancel, not a tap.
+                widgetTapGuard = pressedCell != null && IconCarry.inProgress();
                 twoFingerTracking = false;
                 twoFingerDragging = false;
                 pinchTracking = false;
@@ -1343,6 +1369,14 @@ public final class WidgetPaneView extends FrameLayout
                 }
                 break;
             case MotionEvent.ACTION_UP:
+                if (widgetTapGuard) {
+                    widgetTapGuard = false;
+                    freePress = false;
+                    secondTap = false;
+                    pagingTracking = false;
+                    verticalCandidate = false;
+                    return true;
+                }
                 noteTapLift(event);
                 pagingTracking = false;
                 verticalCandidate = false;
@@ -1350,6 +1384,7 @@ public final class WidgetPaneView extends FrameLayout
                 pinchTracking = false;
                 break;
             case MotionEvent.ACTION_CANCEL:
+                widgetTapGuard = false;
                 pagingTracking = false;
                 verticalCandidate = false;
                 twoFingerTracking = false;

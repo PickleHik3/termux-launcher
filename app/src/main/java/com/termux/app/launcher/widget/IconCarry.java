@@ -66,8 +66,21 @@ public final class IconCarry {
          * its slot already, so this only ever undoes a hide that nothing else undid.
          */
         default void onEnded() { }
+        /** Back asked for the carry to be given up; the release that follows is a cancel. */
+        default void onCancelRequested() { }
         boolean reducedMotion();
     }
+
+    private static final com.termux.app.launcher.items.carry.CarryLedger LEDGER =
+        new com.termux.app.launcher.items.carry.CarryLedger();
+
+    /** Whether an icon is carried out of the dock or the drawer now; Home's taps wait for it. */
+    public static boolean inProgress() {
+        return LEDGER.active(android.os.SystemClock.uptimeMillis());
+    }
+
+    /** This carry has been counted in {@link #LEDGER}. */
+    private boolean counted;
 
     @NonNull private final View anchor;
     @NonNull private final LiftDropPolicy.Item item;
@@ -82,6 +95,7 @@ public final class IconCarry {
     private int over = -1;
     private boolean overDock;
     private boolean ended;
+    private float lastX, lastY;
     /** {@link Host#onEnded} ran. */
     private boolean overSaid;
 
@@ -117,6 +131,13 @@ public final class IconCarry {
             layout = null;
             return false;
         }
+        LEDGER.begin(android.os.SystemClock.uptimeMillis());
+        counted = true;
+        drop.setCarrierCancel(() -> {
+            if (ended) return;
+            host.onCancelRequested();
+            end(lastX, lastY, true);
+        });
         move(rawX, rawY);
         return true;
     }
@@ -136,6 +157,9 @@ public final class IconCarry {
     /** The finger moved to ({@code rawX}, {@code rawY}). */
     public void move(float rawX, float rawY) {
         if (ended) return;
+        lastX = rawX;
+        lastY = rawY;
+        if (counted) LEDGER.touch(android.os.SystemClock.uptimeMillis());
         overlay.moveTo(rawX, rawY);
         int target = layout == null ? -1 : HomeDropTargets.hit(layout, rawX, rawY);
         if (target != over) {
@@ -241,6 +265,11 @@ public final class IconCarry {
     private void finished() {
         if (overSaid) return;
         overSaid = true;
+        drop.setCarrierCancel(null);
+        if (counted) {
+            counted = false;
+            LEDGER.end();
+        }
         host.onEnded();
     }
 

@@ -817,6 +817,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setSeam(seam);
     }
     public boolean onBackPressed() {
+        // Back during an app carried in from the dock, a shortcut or the drawer gives it up: the
+        // carrier ends the carry at its source, so its next move does not hand it to Home again.
+        AppDropState carried = appDrop;
+        if (!destroyed && carried != null && carried.drop.requestCancel()) return true;
+        // Back during a carry is a cancelled carry: every carried item goes back to where it came
+        // from (an app out of a folder flies back into it), as a lift that ended in a cancel does.
+        if (!destroyed && edit != null && edit.dragStartBounds != null) {
+            endMoveDrag(true);
+            settleGesture();
+            return true;
+        }
         // Back keeps the edit, like Done; the cross is the only discard.
         if (pane.widgetEditActive()) { commitEditSession(); return true; }
         return pane.onBackPressed();
@@ -3304,6 +3315,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * to take it. The page is {@link PageTurn#page}, which is the widget's own until a turn
      * at the edge moves it on, so the same ghost and the same neighbour preview serve both.
      */
+    /** An icon, folder or shortcut: carried, it never pushes a widget aside. */
+    private static boolean isIconRecord(@NonNull LauncherWidgetRecord record) {
+        return record.isApp() || record.isFolder() || record.isShortcut();
+    }
+
     private void updateDragCandidate(@NonNull LauncherWidgetRecord record) {
         if (edit.dragStartBounds == null) return;
         Rect dragged = new Rect(edit.dragStartBounds);
@@ -3312,7 +3328,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetGridMetrics metrics = pane.grid().metrics();
         edit.moveCandidate = WidgetEditPolicy.snapMove(metrics,
             widgets.repository().recordsOnPage(edit.turn.page), edit.appWidgetId, record.cell,
-            dragged);
+            dragged, !isIconRecord(record));
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         LauncherWidgetRecord over = mergeTargetUnder(record, dragged.centerX(), dragged.centerY());
         if (over != null) {
@@ -3587,6 +3603,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void endMoveDrag(boolean canceled) {
+        // Back already ended this drag while the finger was down; its lift must not settle twice.
+        if (!WidgetEditPolicy.moveDragLive(edit.dragStartBounds != null)) return;
         if (stack != null && stack.size() > 1) {
             endStackDrop(canceled);
             return;
@@ -3691,7 +3709,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             pane.widgetDragLayer().drop(landed == null ? null : paneBounds(landed.cell),
                 !host.reducedMotion());
         }
-        if (blocked) {
+        // An icon let go where its page has no free cell goes back, and says why.
+        boolean noRoomHere = !canceled && !crossed && record != null && isIconRecord(record)
+            && candidate != null && !candidate.valid;
+        if (blocked || noRoomHere) {
             pane.showNotice(pane.getContext().getString(R.string.widget_no_room_on_page));
         }
     }
