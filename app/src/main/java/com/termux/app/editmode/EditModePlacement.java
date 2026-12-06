@@ -89,4 +89,24 @@ public final class EditModePlacement {
     public static int settledBarTopPx(int laidOutTopPx, float rideTyPx, int liftPx) {
         return laidOutTopPx + Math.round(rideTyPx) - liftPx;
     }
+
+    /**
+     * How high the Wallpaper card may reach, in the overlay: {@code gapPx} under the status bar's
+     * bottom while the status bar stands on top ({@code statusBottomPx}), else {@code gapPx} under
+     * the system bar ({@code topInsetPx}; the status bar off or at the bottom: {@link #OFF_SCREEN}).
+     */
+    public static int tallCardTopPx(int statusBottomPx, int topInsetPx, int gapPx) {
+        int top = Math.max(0, topInsetPx);
+        if (statusBottomPx != OFF_SCREEN) top = Math.max(top, statusBottomPx);
+        return top + gapPx;
+    }
+
+    /**
+     * The Wallpaper card's tallest: from its bottom up to {@code topPx} ({@link #tallCardTopPx}).
+     * {@code roomPx} is what its parent offers, from the overlay's top to the card's bottom; the
+     * room above the keyboard or the bar still wins, {@code gapPx} clear of the top as every card.
+     */
+    public static int tallCardMaxHeightPx(int roomPx, int topPx, int gapPx) {
+        return Math.max(0, Math.min(roomPx - gapPx, roomPx - topPx));
+    }
 }
