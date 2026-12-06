@@ -2734,7 +2734,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mChrome.ink().setMeasureFreeze(mCrossing::crossing);
         mChrome.ink().setFrontHome(() -> mPages.isCommitted(com.termux.app.page.PageKind.HOME));
         // A new wallpaper moves the windows' contrast floor: dress them again, posted (this may run in a draw).
-        mChrome.ink().setOnFramesCleared(() -> getWindow().getDecorView().post(this::applyWindowLook));
+        mChrome.ink().setOnFramesCleared(() -> mArrangementAutosaveHandler.post(this::applyWindowLook));
         mChrome.ink().setOnWidgetPolarityChanged(() -> {
             com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
                 : mPaneWallController.widgetsPage();
