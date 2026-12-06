@@ -13,7 +13,6 @@ import android.os.Looper;
 import android.os.Trace;
 import android.view.View;
 import android.view.ViewTreeObserver;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -1702,28 +1701,32 @@ public final class TermuxInAppKeyboard {
                 // Hide through the insets API first: it works at the window level, so it still
                 // lands when no view is served — the IMM hide alone fails there, and setting
                 // ALT_FOCUSABLE_IM before a successful hide strands the IME on screen for good.
+                Trace.beginSection("Keyboard.suppress.hide");
                 hideSystemImeViaInsets(activity);
                 KeyboardUtils.hideSoftKeyboard(activity, terminalView);
-                KeyboardUtils.setDisableSoftKeyboardFlags(activity);
-                int softInputMode = activity.getWindow().getAttributes().softInputMode;
-                softInputMode = (softInputMode & ~(WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
-                    | WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST))
-                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
-                activity.getWindow().setSoftInputMode(softInputMode);
+                Trace.endSection();
+                // Each written only when it differs: a window already suppressed (every show on a
+                // place that never held the IME, every return to the launcher) is not relayouted.
+                Trace.beginSection("Keyboard.suppress.window");
+                SystemImeWindowMode.applyAltFocusable(activity.getWindow(), true);
+                SystemImeWindowMode.applyMode(activity.getWindow(), SystemImeWindowMode.suppressed(
+                    activity.getWindow().getAttributes().softInputMode));
+                Trace.endSection();
                 if (mSystemImeFocusListener == null) {
                     mSystemImeFocusListener = (view, hasFocus) -> {
                         if (hasFocus) {
                             hideSystemImeViaInsets(activity);
                             KeyboardUtils.hideSoftKeyboard(activity, terminalView);
-                            KeyboardUtils.setDisableSoftKeyboardFlags(activity);
+                            SystemImeWindowMode.applyAltFocusable(activity.getWindow(), true);
                         }
                     };
                     terminalView.setOnFocusChangeListener(mSystemImeFocusListener);
                 }
                 // A text field of the place that is typed into with this keyboard (the Assistant's)
                 // keeps the focus it has: taking it back would end the typing it was shown for.
+                Trace.beginSection("Keyboard.suppress.focus");
                 if (!mTextFieldHoldsFocus) terminalView.requestFocus();
+                Trace.endSection();
             } finally {
                 Trace.endSection();
             }
@@ -1750,13 +1753,10 @@ public final class TermuxInAppKeyboard {
                 if (terminalView != null && mSystemImeFocusListener != null)
                     terminalView.setOnFocusChangeListener(null);
                 mSystemImeFocusListener = null;
-                KeyboardUtils.clearDisableSoftKeyboardFlags(activity);
-                int mode = activity.getWindow().getAttributes().softInputMode;
-                mode = (mode & ~(WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
-                    | WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST))
-                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
-                activity.getWindow().setSoftInputMode(mode);
+                SystemImeWindowMode.applyAltFocusable(activity.getWindow(), false);
+                SystemImeWindowMode.applyMode(activity.getWindow(),
+                    SystemImeWindowMode.releasedToPlace(
+                        activity.getWindow().getAttributes().softInputMode));
             } finally {
                 Trace.endSection();
             }
@@ -1795,13 +1795,9 @@ public final class TermuxInAppKeyboard {
             mSystemImeFocusListener = null;
             Activity activity = findActivity(requireContainer().getContext());
             if (activity == null) return;
-            KeyboardUtils.clearDisableSoftKeyboardFlags(activity);
-            int mode = activity.getWindow().getAttributes().softInputMode;
-            mode = (mode & ~(WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
-                | WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST))
-                | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
-                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-            activity.getWindow().setSoftInputMode(mode);
+            SystemImeWindowMode.applyAltFocusable(activity.getWindow(), false);
+            SystemImeWindowMode.applyMode(activity.getWindow(), SystemImeWindowMode.externalInput(
+                activity.getWindow().getAttributes().softInputMode));
         });
     }
 
