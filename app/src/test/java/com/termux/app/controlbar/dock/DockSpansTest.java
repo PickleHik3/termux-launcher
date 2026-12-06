@@ -169,4 +169,54 @@ public class DockSpansTest {
         assertTrue(crossed.crosses(1));
         assertEquals(Collections.singletonList(crossed), crossed.splitAtOpenLines());
     }
+
+    /** Home: a two-line band holding a tall esc, then {@code below}; Terminal one esc. */
+    private static DockLayouts dragged(DockRow below) {
+        DockRow upper = new DockRow(Collections.singletonList(Collections.singletonList(key("esc", 0).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, false, 2);
+        DockLayout home = DockLayout.of(Arrays.asList(upper, below));
+        return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("esc", 0))))));
+    }
+
+    @Test
+    public void aTallItemDraggedToAnotherRowKeepsItsHeightOnTheLineUnderTheFinger() {
+        DockRow band = new DockRow(Collections.singletonList(Collections.singletonList(key("tab", 0))),
+            DockRow.Show.KEYBOARD_DOWN, false, 2);
+        DockLayouts layouts = dragged(band);
+        com.termux.app.controlbar.dock.edit.DockEdit.Spot esc =
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0, 0);
+        com.termux.app.controlbar.dock.edit.DockEdit.Result moved =
+            com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 1, 0, 3, 0);
+        assertTrue(moved.message(), moved.isOk());
+        DockItem landed = moved.layouts().of(DockLayoutKind.HOME).rows().get(1).pages().get(0).get(1);
+        assertEquals(3, landed.first());
+        assertEquals(0, landed.line());
+        assertEquals(2, landed.height());
+        // On the band's second line its lines would run past the band: refused, in plain words.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result low =
+            com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 1, 0, 3, 1);
+        assertFalse(low.isOk());
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOO_TALL_THERE, low.message());
+        assertTrue(com.termux.app.controlbar.dock.editor.DockRefusals.of(low.message()) != null);
+    }
+
+    @Test
+    public void aTallItemDoesNotFitAOneLineRowAndKeepsItsLineInItsOwn() {
+        DockRow one = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.singletonList(key("tab", 0)));
+        DockLayouts layouts = dragged(one);
+        com.termux.app.controlbar.dock.edit.DockEdit.Spot esc =
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0, 0);
+        com.termux.app.controlbar.dock.edit.DockEdit.Result into =
+            com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 1, 0, 3, 0);
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOO_TALL_THERE, into.message());
+        // Along its own row it keeps its line and height.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result along =
+            com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 0, 0, 4);
+        assertTrue(along.message(), along.isOk());
+        DockItem kept = along.layouts().of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0);
+        assertEquals(4, kept.first());
+        assertEquals(0, kept.line());
+        assertEquals(2, kept.height());
+    }
 }

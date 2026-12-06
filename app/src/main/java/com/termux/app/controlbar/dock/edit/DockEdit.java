@@ -47,6 +47,10 @@ public final class DockEdit {
     private static final String NO_ROOM = "There is no room for it in that row: make a cell free or use another page.";
     private static final String NO_ROOM_THERE = "There is no room there: drop it on free cells, or on something as wide to swap places.";
     private static final String NO_ROOM_WIDTH = "There is no room to make it that wide.";
+    /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
+    public static final int KEEP_LINE = -1;
+    /** A tall item dropped where its lines run past the row's last line. */
+    public static final String TOO_TALL_THERE = "It is too tall to stand there: drop it higher, or make it shorter first.";
     private static final String NO_ROOM_HEIGHT = "There is no room to make it that tall.";
     private static final String ONE_ROW_LEAST = "It must be at least one row tall.";
     /** Stretching down past the last row. */
@@ -344,6 +348,17 @@ public final class DockEdit {
     @NonNull
     public static Result move(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
                               int toRow, int toPage, int toFirst) {
+        return move(layouts, kind, spot, toRow, toPage, toFirst, KEEP_LINE);
+    }
+
+    /**
+     * Moves the item as above onto line {@code toLine} of row {@code toRow}: a tall item keeps its
+     * height and must fit its lines there, else the move is refused ({@link #TOO_TALL_THERE}).
+     * {@link #KEEP_LINE} keeps its line in its own row and takes the first line in another.
+     */
+    @NonNull
+    public static Result move(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                              int toRow, int toPage, int toFirst, int toLine) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
@@ -364,10 +379,10 @@ public final class DockEdit {
         if (item.isBlock() && spot.page == 0 && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
         int width = item.width();
         if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(NO_ROOM_THERE);
-        // In its own row an item keeps its line; into another it goes to the first, and must fit its lines.
-        int toLine = spot.row == toRow ? item.line() : 0;
+        // It keeps its height and lands on the line asked for, all its lines inside the row.
+        if (toLine < 0) toLine = spot.row == toRow ? item.line() : 0;
         DockItem landed = item.withFirst(toFirst).withLine(toLine);
-        if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(NO_ROOM_THERE);
+        if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(TOO_TALL_THERE);
         int hit = -1;
         int hits = 0;
         for (int i = 0; i < target.size(); i++) {

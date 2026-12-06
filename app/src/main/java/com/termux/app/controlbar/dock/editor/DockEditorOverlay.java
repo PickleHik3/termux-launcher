@@ -605,7 +605,7 @@ final class DockEditorOverlay extends View {
         switch (mDrag) {
             case MOVE: {
                 if (item == null) return;
-                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, x, y);
+                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, down.line, x, y);
                 if (drop == null || drop.equals(mDrop)) return;
                 mDrop = drop;
                 Row row = mGeometry.row(drop.row);

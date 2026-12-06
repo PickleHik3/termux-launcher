@@ -551,7 +551,7 @@ public final class DockEditorController {
         if (overlapsReserved(drop.row, drop.page, drop.first, item.width())) {
             return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
         }
-        return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
+        return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
     /** Gives the item at {@code spot} the cells of {@code span}. */

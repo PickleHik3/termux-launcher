@@ -132,34 +132,43 @@ public final class DockEditorGestures {
         }
     }
 
-    /** Where a dragged item lands: a row, the page in front there, its new first cell. */
+    /**
+     * Where a dragged item lands: a row, the page in front there, its new first cell and the line
+     * its top stands on ({@link DockEdit#KEEP_LINE} for a place that names none).
+     */
     public static final class Drop {
         public final int row;
         public final int page;
         public final int first;
+        public final int line;
 
         Drop(int row, int page, int first) {
+            this(row, page, first, DockEdit.KEEP_LINE);
+        }
+
+        Drop(int row, int page, int first, int line) {
             this.row = row;
             this.page = page;
             this.first = first;
+            this.line = line;
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Drop)) return false;
             Drop o = (Drop) other;
-            return row == o.row && page == o.page && first == o.first;
+            return row == o.row && page == o.page && first == o.first && line == o.line;
         }
 
         @Override
         public int hashCode() {
-            return (row * 31 + page) * 31 + first;
+            return ((row * 31 + page) * 31 + first) * 31 + line;
         }
 
         @NonNull
         @Override
         public String toString() {
-            return "Drop{" + row + "/" + page + "/" + first + "}";
+            return "Drop{" + row + "/" + page + "/" + first + (line > 0 ? " line " + line : "") + "}";
         }
     }
 
@@ -304,13 +313,26 @@ public final class DockEditorGestures {
      */
     @Nullable
     public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, float x, float y) {
+        return drop(geometry, item, grabCell, item.spot.line, x, y);
+    }
+
+    /**
+     * As above, held by line {@code grabLine} of its row: the line it was grabbed on lands on the
+     * line under the finger, so a tall item keeps its height and its top follows (never above the
+     * row's first line). Whether its lines fit there is the model's answer.
+     */
+    @Nullable
+    public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, int grabLine,
+                            float x, float y) {
         Row row = nearestRow(geometry, y);
         if (row == null || row.cells.isEmpty()) return null;
         int cells = row.cells.size();
         int offset = Math.max(0, Math.min(item.width - 1, grabCell - item.spot.first));
         int first = nearestCell(row, x) - offset;
         first = Math.max(0, Math.min(cells - item.width, first));
-        return new Drop(row.index, row.page, Math.max(0, first));
+        int lineOffset = Math.max(0, Math.min(item.height - 1, grabLine - item.spot.line));
+        int line = Math.max(0, row.lineAt(y) - lineOffset);
+        return new Drop(row.index, row.page, Math.max(0, first), line);
     }
 
     /**

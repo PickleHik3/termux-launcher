@@ -172,6 +172,7 @@
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
     <string name="dock_refusal_no_room">No room in this row. Free a cell or use another page.</string>
     <string name="dock_refusal_no_room_there">No room there. Drop it on free cells, or on something as wide to swap.</string>
+    <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>
     <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
     <string name="dock_refusal_button_width">A button needs at least one cell.</string>

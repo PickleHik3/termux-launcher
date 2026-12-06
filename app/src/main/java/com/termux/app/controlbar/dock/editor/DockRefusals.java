@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.app.controlbar.dock.edit.DockEdit;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,6 +58,7 @@ public final class DockRefusals {
         {"Things under one pill must sit next to each other in one row.", R.string.dock_refusal_pill_apart},
         {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
         {STATUS_CELL, R.string.dock_refusal_status_cell},
+        {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
     };
 
     private static final Pattern BLOCK_WIDTH = Pattern.compile("^The .+ must be at least (\\d+) cells wide\\.$");
