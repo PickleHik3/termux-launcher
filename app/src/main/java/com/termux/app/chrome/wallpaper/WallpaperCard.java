@@ -205,8 +205,9 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         LinearLayout depth = new LinearLayout(context);
         depth.setOrientation(LinearLayout.VERTICAL);
         mDepthHolder = depth;
-        // Starts on the tab the card opens on; fitPickerHeight keeps it right after.
-        if (!showsDepthRow(openingKind(context))) depth.setVisibility(View.GONE);
+        // Hidden until the picker reports the tab it opened on (fitPickerHeight): a notification or a
+        // framing result can open Video or Shader, so the stored kind does not decide it.
+        depth.setVisibility(View.GONE);
         root.addView(depth, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mountDepthRow();
@@ -322,25 +323,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mCrop = null;
     }
 
-    /** The tab the card opens on: the stored wallpaper's kind where motion runs, else Photo; Photo when unreadable. */
-    @NonNull
-    private static com.termux.app.chrome.scene.WallpaperMotion.Kind openingKind(@NonNull Context context) {
-        try {
-            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences p =
-                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
-                    context.getApplicationContext(), false);
-            if (p == null) return com.termux.app.chrome.scene.WallpaperMotion.Kind.PHOTO;
-            return LiveSceneLogic.startKind(
-                com.termux.app.chrome.scene.ShaderStore.readMotion(p.getSharedPreferences()),
-                com.termux.app.chrome.scene.LiveWallpaperChoice.isSupported());
-        } catch (RuntimeException e) {
-            return com.termux.app.chrome.scene.WallpaperMotion.Kind.PHOTO;
-        }
-    }
-
-    /** Depth effects shows on the Photo tab only. */
-    static boolean showsDepthRow(@NonNull com.termux.app.chrome.scene.WallpaperMotion.Kind openingKind) {
-        return openingKind == com.termux.app.chrome.scene.WallpaperMotion.Kind.PHOTO;
+    /** The Depth effects holder's visibility, for tests. */
+    int depthVisibility() {
+        LinearLayout holder = mDepthHolder;
+        return holder == null ? View.GONE : holder.getVisibility();
     }
 
     /** Depth effects shows on the Photo tab only: {@code pickerContentPx} is -1 on Video and Shader. */

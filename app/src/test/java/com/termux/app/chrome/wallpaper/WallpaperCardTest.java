@@ -214,13 +214,27 @@ public class WallpaperCardTest {
     }
 
     @Test
+    public void depthRowFollowsActualPickerTab() {
+        mCard.build(mContext, mThing);
+        mCard.shown(mThing);
+        assertEquals("hidden until the picker reports its tab", View.GONE, mCard.depthVisibility());
+        FakePage page = new FakePage(mContext);
+        page.contentHeight = -1; // opened straight on Shader or Video
+        mHost.ready.accept(page);
+        assertEquals(View.GONE, mCard.depthVisibility());
+        page.contentHeight = 300; // back to Photo
+        page.contentChanged.run();
+        assertEquals(View.VISIBLE, mCard.depthVisibility());
+        page.contentHeight = -1; // a live tab opens later
+        page.contentChanged.run();
+        assertEquals(View.GONE, mCard.depthVisibility());
+    }
+
+    @Test
     public void depthEffectsShowsOnThePhotoTabOnly() {
         org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(300));
         org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(0));
         org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(-1));
-        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.PHOTO));
-        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.VIDEO));
-        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(com.termux.app.chrome.scene.WallpaperMotion.Kind.SHADER));
     }
 
     @Test
