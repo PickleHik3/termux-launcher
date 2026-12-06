@@ -1174,9 +1174,12 @@ public final class WidgetPaneView extends FrameLayout
             androidx.core.view.ViewCompat.getRootWindowInsets(this);
         int barsTop = insets == null ? 0 : insets.getInsets(
             androidx.core.view.WindowInsetsCompat.Type.statusBars()
-            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
+            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            | androidx.core.view.WindowInsetsCompat.Type.captionBar()).top;
         getLocationInWindow(noticeAt);
-        int top = com.termux.app.notice.AppNoticePlacement.insetFloor(barsTop, noticeAt[1]);
+        int top = com.termux.app.notice.AppNoticePlacement.placementTop(
+            com.termux.app.notice.AppNoticePlacement.insetFloor(barsTop, noticeAt[1]), 0,
+            getResources().getDisplayMetrics().density);
         LayoutParams params = (LayoutParams) notice.getLayoutParams();
         if (params.topMargin == top) return;
         params.topMargin = top;

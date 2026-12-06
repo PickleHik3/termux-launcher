@@ -299,7 +299,7 @@ public final class AppNoticePlacement implements View.OnLayoutChangeListener {
     }
 
     /** The row the pill lands in: clear of the bars and of the chrome, by a hair. */
-    static int placementTop(int insetFloorPx, int chromeBottomPx, float density) {
+    public static int placementTop(int insetFloorPx, int chromeBottomPx, float density) {
         return Math.max(insetFloorPx, chromeBottomPx) + Math.round(TOP_GAP_DP * density);
     }
 
