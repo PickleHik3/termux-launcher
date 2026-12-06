@@ -43024,7 +43024,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Beside a rail the folded tabs' column stands between it and the free room: the
             // palette, beside the rail in its own glass, clears it as it clears the rail.
             if (mControlBar.form().isRail() && mControlBar.foldRowPx() > 0) {
-                boolean onLeft = at[0] + bar.getWidth() / 2 < bar.getRootView().getWidth() / 2;
+                // The side the layout put the rail and the column on (one owner: the preference).
+                boolean onLeft = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
+                    mPreferences == null ? null : mPreferences.getTerlBarRailSide())
+                    == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT;
                 if (onLeft) out.right += mControlBar.foldRowPx();
                 else out.left -= mControlBar.foldRowPx();
             }
