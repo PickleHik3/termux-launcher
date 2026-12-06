@@ -41231,14 +41231,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Moves when a window is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
     private int mWindowFloorEpoch;
+    private boolean mWindowFloorRedressPosted;
     @NonNull private final Rect mWindowFloorRect = new Rect();
-    @NonNull private final int[] mWindowFloorOrigin = new int[2];
-    @NonNull private final int[] mWindowFloorRoot = new int[2];
+    @NonNull private final android.graphics.RectF mWindowFloorBounds = new android.graphics.RectF();
+    @NonNull private final com.termux.app.chrome.GlassAnchor.Placement mWindowFloorPlace =
+        new com.termux.app.chrome.GlassAnchor.Placement();
 
     /**
      * A shell window's ground alpha under the contrast floor: where Terl holds the windows to pale
-     * ink (the dark theme), at least what its text needs to read on the wallpaper under the window as
-     * laid out ({@link com.termux.app.tiling.desktop.WindowInkFloor}); {@code lookAlpha} otherwise.
+     * ink (the dark theme), at least what its text needs to read on the wallpaper under the window where
+     * it stands ({@link com.termux.app.tiling.desktop.WindowInkFloor}); {@code lookAlpha} otherwise.
      * The wallpaper is read through the ink engine's per-rect memo; asked when a pane is dressed.
      */
     private int windowGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
@@ -41254,9 +41256,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             dressWindowAfterLayout(frame);
             return lookAlpha;
         }
-        View measured = frame;
-        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(measured, mWindowFloorRect,
-            mWindowFloorOrigin, mWindowFloorRoot);
+        // Through the glass's own matrix, so a window in a scrolled Workspace column is measured where it stands.
+        com.termux.app.chrome.GlassAnchor.place(frame, mWindowFloorPlace);
+        mWindowFloorBounds.set(0f, 0f, frame.getWidth(), frame.getHeight());
+        mWindowFloorPlace.toScreen.mapRect(mWindowFloorBounds);
+        mWindowFloorRect.set(Math.round(mWindowFloorBounds.left), Math.round(mWindowFloorBounds.top),
+            Math.round(mWindowFloorBounds.right), Math.round(mWindowFloorBounds.bottom));
         int backdrop = mChrome.ink().windowWallpaper(mWindowFloorRect);
         return com.termux.app.tiling.desktop.WindowInkFloor.groundAlpha(true, lookAlpha, backdrop,
             ground, foreground);
@@ -41269,7 +41274,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                                  int ol, int ot, int or, int ob) {
                 if (r - l <= 0 || b - t <= 0) return;
                 v.removeOnLayoutChangeListener(this);
+                if (mWindowFloorRedressPosted) return;
+                mWindowFloorRedressPosted = true;
                 v.post(() -> {
+                    mWindowFloorRedressPosted = false;
                     mWindowFloorEpoch++;
                     applyWindowLook();
                 });
