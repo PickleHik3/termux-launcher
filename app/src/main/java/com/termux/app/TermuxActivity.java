@@ -38112,6 +38112,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             terlAiPageHost().goToPage();
             return true;
         }
+        @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
         @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
         /** The picked place: it is made ready ahead of the go (live window residency). */

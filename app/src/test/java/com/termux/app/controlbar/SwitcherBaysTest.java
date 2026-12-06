@@ -75,6 +75,16 @@ public class SwitcherBaysTest {
         });
     }
 
+    @Test
+    public void aPickOnTheWaitingRowOpensANewWorkspaceAndOnAnyOtherRowGoes() {
+        List<com.termux.app.overview.StackOverviewModel.Row> rows = com.termux.app.overview.StackOverviewModel.of(TilingStack.firstStart(2, "/home"), id -> null).rows();
+        com.termux.app.overview.StackOverviewModel.Row waiting = rows.get(rows.size() - 1);
+        com.termux.app.overview.StackOverviewModel.Row other = rows.get(rows.size() - 2);
+        assertEquals(Switcher.Pick.NEW_WORKSPACE, Switcher.pickOf(waiting, -1));
+        assertEquals(Switcher.Pick.NEW_WORKSPACE, Switcher.pickOf(waiting, 0));
+        assertEquals(Switcher.Pick.GO, Switcher.pickOf(other, -1));
+    }
+
     @Test public void aSidewaysFlickStepsOneBayAndLandsOnItsWindowFocusedLast() {
         stack.focusWindow(d);
         switcher.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
