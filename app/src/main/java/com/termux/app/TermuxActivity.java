@@ -14890,8 +14890,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Only a pass that moved something needs the frame's apply. The layout listeners that
             // drive this pass fire on every band resize during a page slide, and each one used to
             // book an apply whether or not the dock and the stack came out where they already were.
+            // Nested under Accessory.geometry.<reason>, so a trace splits the pass's cost.
+            Trace.beginSection("Geometry.dockHeight");
             boolean dockMoved = updateAppLauncherBarHeight();
+            Trace.endSection();
+            Trace.beginSection("Geometry.stack");
             boolean stackMoved = setTerminalToolbarHeight(true);
+            Trace.endSection();
             if (dockMoved || stackMoved)
                 mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         } finally {
@@ -21951,16 +21956,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's keyboard shown or put away at rest changes which bands stand under it (#307):
         // stand them before this pass measures the column, so its margin and the keyboard's foot
         // follow in the same pass.
-        if (!mCrossing.crossing() && mUnderKeyboardTakesTerminals != underKeyboardTakesTerminals())
+        if (!mCrossing.crossing() && mUnderKeyboardTakesTerminals != underKeyboardTakesTerminals()) {
+            Trace.beginSection("Toolbar.edgeStacks");
             applyEdgeStacksAndInvalidate(arrangement().layout());
+            Trace.endSection();
+        }
         // Not before setTerminalToolbarView() has read the pager's XML height: a pass this early
         // (a wall page restored during creation, an insets dispatch) would write a zero height
         // that the capture then reads back, and the row would stay collapsed for the session.
         if (mTerminalToolbarDefaultHeight <= 0)
             return false;
+        // Nested sections split the pass's cost in a trace (Place.toolbar, Accessory.geometry.*).
+        Trace.beginSection("Toolbar.spec");
         applyExtraKeysBarRowMetrics();
         int measuredToolbarHeightPx = measuredExtraKeysRowPx();
         ChromeSpec state = buildChromeSpec();
+        Trace.endSection();
         // The Linux display is floated over rather than squeezed: the keyboard's height is given
         // straight back to the content root as a negative bottom margin, so the display keeps the
         // bounds it has with the keyboard closed and the stack draws over it. Everywhere else, and
@@ -21989,8 +22000,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         // The keyboard coming and going is also when the place's claim on the system IME changes.
+        Trace.beginSection("Toolbar.imeOwner");
         applyPlaceSystemImeOwner();
+        Trace.endSection();
         int toolbarHeightPx = state.extraKeysRowEnabled ? measuredToolbarHeightPx : 0;
+        Trace.beginSection("Toolbar.stack");
         // The row the other side's lane stands is laid out at its height too, front or not.
         com.termux.app.dock.DockRows.Union rowsUnion = dockRowsUnion();
         boolean toolbarHeightChanged = mDockRows.setExtraKeysHeight(
@@ -22038,6 +22052,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stackIn.flush = mPassFlushRule;
         com.termux.app.place.StackLayout.Result stack =
             com.termux.app.place.StackLayout.layout(stackIn, mDock.dockGeometry());
+        Trace.endSection();
         // The last pass's squeeze, an input to every snapshot asked between two passes.
         mDock.setDockSqueezePx(stack.squeezePx);
         mAppliedTerminalFlushPaddingPx = stack.flushPaddingPx;
@@ -22046,14 +22061,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTerminalRestFlushKnown = true;
         }
 
+        Trace.beginSection("Toolbar.dock");
         noteLanes(stackIn.dock);
         boolean dockMoved = mDock.applyDockLayout(stack.dock, stackIn.dock.arrangement);
         dockMoved |= applyUnderKeyboardBandAir(stack.underKeyboardTopMarginPx,
             stack.underKeyboardBottomMarginPx);
+        Trace.endSection();
         // The dock's surface reaches the screen's bottom edge while it owns the foot (DockSpec,
         // D8); the rows and the keyboard stand where they did (BottomInsets). Mid-crossing the
         // keyboard it answers to is the one of the half whose rows the stack stands
         // (SeamCrossing#footKeyboardUp), so Home's rows arrive with their foot.
+        Trace.beginSection("Toolbar.foot");
         boolean dockFoot = com.termux.app.dock.DockSpec.footExists(mDockRows.surfaceShown(),
             mDock.dockFloats(), mCrossing.seam().footKeyboardUp(state.keyboardShown), isImeVisible(),
             mBottomKeptPx);
@@ -22066,7 +22084,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // pads nothing and the renderer draws the Terminal's side its lift higher (SideCards).
         boolean sideCardsMoved = !mCrossing.crossing() && mSideCards.update(stackIn);
         applyDockFootLayout(accessoryStackContainer, bottomInsets);
+        Trace.endSection();
         int accessoryBottomMarginPx = bottomInsets.stackMarginPx;
+        Trace.beginSection("Toolbar.container");
         // The in-app keyboard stays laid out while it is down: the container is as tall as
         // the keyboard-up stack, and the scene translates it down (StackScene#keyboardTranslationPx).
         // Also while nothing else keeps the stack up (the keyboard alone on it): the container
@@ -22126,8 +22146,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || keyboardDownPx > 0 || keyboardDownChanged || laneSlackChanged)) {
             applyAccessoryStackTranslation();
         }
+        Trace.endSection();
         // Home floats are laid out between the status bar and the dock, and lifted over the
         // keyboard: they hear the stack's rows from this pass.
+        Trace.beginSection("Toolbar.homeFloats");
         mHomeFloatDockPx = stack.homeFloatDockPx;
         mHomeFloatStackPx = stack.stackHeightPx;
         mHomeFloatKeyboardShown = state.keyboardShown;
@@ -22137,6 +22159,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mStackRenderer.setHomeCover(homeRowsCovered(), systemImeTakePx());
         syncHomeFloatObstructions();
         mCrossing.heldOverlap(stack.contentOverlapPx);
+        Trace.endSection();
         // The kept band this pass stood the stack on, so the next inset dispatch answers a band
         // that moves as well as the take (noteRootFitBottom).
         mHomeContentImeReachPx = com.termux.app.place.BottomInsets.homeContentReachPx(
@@ -22163,6 +22186,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The content column fills the window to its bottom; what each page leaves of it is that
         // page's own rest (applyPageRooms). All it keeps of its old bottom margin is the system
         // keyboard's reach on Home.
+        Trace.beginSection("Toolbar.rooms");
         boolean overlapChanged = applyContentImeReach(stack.homeImeReachPx);
         boolean contentReservationChanged =
             stack.contentReservationPx != appliedContentReservationPx();
@@ -22177,6 +22201,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         overlapChanged |= applyPageRooms(stack.stackShown
             ? stack.stackHeightPx + bottomInsets.containerExtraPx() + accessoryBottomMarginPx : 0,
             stack.sideStackOverlapPx);
+        Trace.endSection();
         // While the slide holds the content, the room it gives back is laid out under a grid the
         // travel has paused (preRollTravelContent); the settle sends the PTY its one size.
         // A crossing never resizes the terminal: every page's room is its own rest's, written at rest.
@@ -36916,7 +36941,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View host = findViewById(R.id.terminal_window_bar_host);
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
         if (host == null || bar == null) return;
+        // Nested sections split Bar.refresh in a trace; the bar put away (Terl) takes the
+        // Bar.hidden branch.
+        Trace.beginSection("Bar.bandLook");
         syncHomeBandLook();
+        Trace.endSection();
         // Status bar › Place changed (the editor's row, a settings return): the reach, the
         // Terminal's top and the top pane's row are re-read on the one arrangement pass.
         if (mStatusRow.placeChanged()) {
@@ -36924,31 +36953,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // Re-applied here, not only at setup, so a lazy-mode toggle takes effect on the
         // settings-return refresh instead of waiting for the activity to be recreated.
+        Trace.beginSection("Bar.lazyClock");
         applyLazyMode();
         // The Wall strip's clock is the bar's, in the face just picked, whether or not the bar
         // is shown.
         applyWallStripClockFace(mWallStripRow);
+        Trace.endSection();
         boolean visible = isSplitPanesEnabled()
             && !arrangement().layout().slot(Element.STATUS).hidden;
         host.setVisibility(visible ? View.VISIBLE : View.GONE);
         int chips = com.termux.app.wall.PaneWallPolicy.showsWindowChips(mLastWallPage)
             && !mStatusRow.chipsKeptAway(mMarksLine.marksLookShown()) ? View.VISIBLE : View.GONE;
         if (bar.getVisibility() != chips) bar.setVisibility(chips);
+        Trace.beginSection("Bar.borderSwipe");
         mStatusBar.syncBorderStatusSwipe(visible);
+        Trace.endSection();
         if (!visible) {
             // With the bar put away the Wall strip's tiles still read
             // the same windows, on Home as on a window.
+            Trace.beginSection("Bar.hidden.chips");
             if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) ? homeWallStrip()
                 : wallStripOn(mLastWallPage))
                 syncWindowBarItems(bar);
+            Trace.endSection();
+            Trace.beginSection("Bar.hidden.surface");
             applyTerminalSurfaceAppearance();
+            Trace.endSection();
             // Idempotence: the widgets live inside the GONE host here, so nothing is shown either
             // way — but updateStatusWidgets also owns starting and stopping the sampler, and
             // skipping it would make that depend on which mode the user happens to be in.
+            Trace.beginSection("Bar.widgets");
             mStatusBar.updateStatusWidgets();
+            Trace.endSection();
             // Terl's shells are read whether or not the legacy bar is shown.
+            Trace.beginSection("Bar.hidden.labelPoll");
             java.util.List<Integer> terlPids = terlShellPids();
             if (!terlPids.isEmpty()) scheduleWindowLabelPoll(terlPids);
+            Trace.endSection();
             return;
         }
 
