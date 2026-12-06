@@ -62,8 +62,21 @@ public final class HomeCardDress {
     public static void solve(@NonNull Context context, @NonNull WidgetInkSource ink,
                              @NonNull Rect rootRect, boolean glassWorn, boolean dark,
                              @ColorInt int tint, @NonNull WidgetBody.Answer out) {
-        WidgetBody.solve(ink, rootRect, glassWorn, card(context, dark), tint,
+        solve(context, ink, rootRect, glassWorn, dark, tint,
             BuiltinWidgetStyle.textInkOn(context, dark), BuiltinWidgetStyle.primaryOn(context, dark),
+            out);
+    }
+
+    /**
+     * {@link #solve} for a card whose text is not the widget's ink: the veil is solved against
+     * {@code textInk} (its weakest text) and {@code graphicInk} (its accent), so the AI pane holds
+     * the inks it draws to the target.
+     */
+    public static void solve(@NonNull Context context, @NonNull WidgetInkSource ink,
+                             @NonNull Rect rootRect, boolean glassWorn, boolean dark,
+                             @ColorInt int tint, @ColorInt int textInk, @ColorInt int graphicInk,
+                             @NonNull WidgetBody.Answer out) {
+        WidgetBody.solve(ink, rootRect, glassWorn, card(context, dark), tint, textInk, graphicInk,
             out);
     }
 

@@ -257,6 +257,8 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     private void measureInk(@Nullable com.termux.app.chrome.LookGlassStyle look, boolean slab,
                             boolean dark, float radiusPx, @NonNull AssistantUi.Palette dressed) {
         int card = com.termux.app.chrome.HomeCardDress.card(getContext(), dark);
+        // On the solid card the bubbles must read apart from it; the dress below rebinds on change.
+        AssistantInk.apart(dressed, card);
         int fill = slab ? com.termux.app.chrome.WidgetBody.lift(card, look.paneGlassTintColor())
             : android.graphics.Color.TRANSPARENT;
         boolean edge = false;
@@ -266,7 +268,8 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             inkRect.set(inkLocation[0], inkLocation[1], inkLocation[0] + getWidth(),
                 inkLocation[1] + getHeight());
             com.termux.app.chrome.HomeCardDress.solve(getContext(), look, inkRect, slab, dark,
-                slab ? look.paneGlassTintColor() : android.graphics.Color.TRANSPARENT, body);
+                slab ? look.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
+                dressed.onSurfaceVariant, dressed.primary, body);
             if (slab) {
                 fill = body.fill;
                 glass.setEvenOut(body.evenOut);
