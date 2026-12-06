@@ -145,31 +145,31 @@ public class TerlGlassTest {
     }
 
     @Test
-    public void editSurfacesKeepTheSheetsFloorAndAFrostInEveryLook() {
+    public void flooredSheetsKeepTheSheetsFloorAndAFrostInEveryLook() {
         for (String id : SHIPPED) {
             store.pick(id, true);
             TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, store);
-            TerlGlass.Worn edit = TerlGlass.resolveEdit(store);
+            TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
             assertEquals(id, Math.max(60, sheet.opacityPercent), edit.opacityPercent);
-            assertEquals(id, Math.max(sheet.blurDp, TerlGlass.EDIT_BLUR_FLOOR_DP), edit.blurDp);
+            assertEquals(id, Math.max(sheet.blurDp, TerlGlass.FLOOR_BLUR_DP), edit.blurDp);
             assertEquals(id, TerlBlurStops.grainPercent(edit.blurDp), edit.grainPercent);
             assertEquals(id, true, SheetGlass.samplesBackdrop(edit.blurDp, edit.opacityPercent));
         }
     }
 
     @Test
-    public void liquidEditSurfacesWearTheFloorAndTheFrost() {
+    public void liquidFlooredSheetsWearTheFloorAndTheFrost() {
         store.pick(TerlLooks.LIQUID, true);
-        TerlGlass.Worn edit = TerlGlass.resolveEdit(store);
+        TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
         assertEquals(60, edit.opacityPercent);
-        assertEquals(TerlGlass.EDIT_BLUR_FLOOR_DP, edit.blurDp);
+        assertEquals(TerlGlass.FLOOR_BLUR_DP, edit.blurDp);
     }
 
     @Test
-    public void aLookAboveTheEditFloorIsUnchanged() {
+    public void aLookAboveTheFloorIsUnchanged() {
         store.pick(TerlLooks.FROSTED, true);
         TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, store);
-        TerlGlass.Worn edit = TerlGlass.resolveEdit(store);
+        TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
         assertEquals(sheet.opacityPercent, edit.opacityPercent);
         assertEquals(sheet.blurDp, edit.blurDp);
     }

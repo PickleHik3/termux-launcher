@@ -113,7 +113,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     /** The sheets' look as {@code AppDrawerController.prepareOverlay} reads it for the plane. */
     @NonNull
     private SheetLook.Look sheets() {
-        return SheetLook.sheets(mHost.preferences());
+        return SheetLook.drawer(mHost.preferences());
     }
 
     /** The switch's tint opacity from the sheets' look: the plane's number; 0.5 with no store. */

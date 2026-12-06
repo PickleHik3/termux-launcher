@@ -118,6 +118,26 @@ public final class SheetLook {
             worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
     }
 
+    /**
+     * The drawer's glass: {@link #sheets(TerlLookStore, ElementGlass)}, floored under Terl
+     * ({@link TerlGlass#resolveFloored}) so a notice or a terminal behind it never reads through.
+     * With Terl off, the sheets' as they are.
+     */
+    @NonNull
+    public static Look drawer(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
+        if (terl == null) return sheets(null, v1);
+        TerlGlass.Worn worn = TerlGlass.resolveFloored(terl);
+        return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,
+            worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
+    }
+
+    /** {@link #drawer(TerlLookStore, ElementGlass)} over the live preferences. */
+    @NonNull
+    public static Look drawer(@Nullable TermuxAppSharedPreferences preferences) {
+        TerlLookStore terl = terlLook(preferences);
+        return drawer(terl, terl != null ? null : SheetGlass.of(preferences));
+    }
+
     /** {@link #sheets(TerlLookStore, ElementGlass)} over the live preferences. */
     @NonNull
     public static Look sheets(@Nullable TermuxAppSharedPreferences preferences) {

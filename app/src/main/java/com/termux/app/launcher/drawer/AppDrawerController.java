@@ -2102,13 +2102,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /** Raises the overlay and picks its backdrop material for this open. */
     /**
      * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
-     * section 2), with Terl on or off: the drawer draws layered Live glass of what is beneath it,
-     * windows included, so it needs no floor of its own. What {@link #prepareOverlay} paints the
-     * plane with.
+     * section 2), with Terl on or off; under Terl floored with a frost as well
+     * ({@link com.termux.app.chrome.SheetLook#drawer}), so a notice behind never reads through.
+     * What {@link #prepareOverlay} paints the plane with.
      */
     public static float overlayOpacity(@Nullable TermuxAppSharedPreferences preferences) {
         if (preferences == null) return 0.5f;
-        return com.termux.app.chrome.SheetLook.sheets(preferences).tintAlpha();
+        return com.termux.app.chrome.SheetLook.drawer(preferences).tintAlpha();
     }
 
     private void prepareOverlay() {
@@ -2118,7 +2118,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031), Terl's drawer too.
-        com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.sheets(preferences);
+        com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN

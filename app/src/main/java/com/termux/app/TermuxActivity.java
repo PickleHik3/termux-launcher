@@ -8375,13 +8375,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The drawer's blur radius: the sheets' under Terl (while the wallpaper can be sampled), else
+     * The drawer's blur radius: its floored sheet glass under Terl ({@link
+     * com.termux.app.chrome.SheetLook#drawer}, while the wallpaper can be sampled), else
      * the dock's as {@link #getEffectiveExtraKeysBlurRadius()} gives it.
      */
     private int drawerBlurDp() {
         if (mPreferences != null && wallpaperSampleable()
             && com.termux.app.chrome.SheetLook.terlLook(mPreferences) != null) {
-            return Math.max(0, com.termux.app.chrome.SheetLook.sheets(mPreferences).blurDp);
+            return Math.max(0, com.termux.app.chrome.SheetLook.drawer(mPreferences).blurDp);
         }
         return getEffectiveExtraKeysBlurRadius();
     }
@@ -42139,8 +42140,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mTipCard = new com.termux.app.tips.TipCardView(TermuxActivity.this,
                             new com.termux.app.tips.TipCardView.Style() {
                                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                                    // A hint stands over windows as a sheet does: the sheets' glass (round 4).
-                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+                                    // A hint stands over windows as a sheet does, floored so its words
+                                    // read over a busy terminal (resolveFloored).
+                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
                                 }
                                 @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
                                 @Override public int ink() { return style.ink(); }
@@ -43054,7 +43056,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveEdit).
+                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveFloored).
                 return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
             }
 
@@ -43077,14 +43079,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return terlGlass(surface, radiusPx, anchor, false);
     }
 
-    /** {@link #terlGlass} for {@code edit}: an edit surface wears {@link com.termux.app.look.TerlGlass#resolveEdit}. */
+    /** {@link #terlGlass}; a {@code floored} sheet wears {@link com.termux.app.look.TerlGlass#resolveFloored}. */
     @Nullable
     private Drawable terlGlass(@NonNull com.termux.app.look.TerlSurface surface, float radiusPx,
-                           @NonNull View anchor, boolean edit) {
+                           @NonNull View anchor, boolean floored) {
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
-        com.termux.app.look.TerlGlass.Worn worn = edit ? com.termux.app.look.TerlGlass.resolveEdit(terlLooks())
+        com.termux.app.look.TerlGlass.Worn worn = floored ? com.termux.app.look.TerlGlass.resolveFloored(terlLooks())
             : com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;
