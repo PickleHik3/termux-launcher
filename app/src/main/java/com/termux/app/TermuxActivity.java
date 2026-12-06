@@ -24992,9 +24992,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (com.termux.app.editmode.EditModeCarry.reopensInPlace(reason)
                     && mEditMode.isOpen()) {
                     String carried = mEditMode.carry();
-                    mEditMode.leaveForRebuild();
-                    mEditMode.reopen(carried);
-                    return;
+                    // A visit that could not be saved leaves as on every other way out.
+                    if (carried != null) {
+                        mEditMode.leaveForRebuild();
+                        mEditMode.reopen(carried);
+                        return;
+                    }
                 }
                 // The stop of a rebuild (a scheme pick) closes edit mode before the window saves its
                 // state: the visit is kept across it, so the new window reopens on the same card.
