@@ -149,6 +149,7 @@ public final class IconCarry {
     /** The finger moved to ({@code rawX}, {@code rawY}). */
     public void move(float rawX, float rawY) {
         if (ended) return;
+        if (counted) LEDGER.touch(android.os.SystemClock.uptimeMillis());
         overlay.moveTo(rawX, rawY);
         int target = layout == null ? -1 : HomeDropTargets.hit(layout, rawX, rawY);
         if (target != over) {
