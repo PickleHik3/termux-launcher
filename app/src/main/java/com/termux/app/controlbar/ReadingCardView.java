@@ -294,7 +294,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     @NonNull
     private TextView text(@NonNull Context context, float sp, int color) {
-        TextView text = new TextView(context);
+        // AppCompat's text view: TextViewCompat autosizes only these before API 27.
+        TextView text = new androidx.appcompat.widget.AppCompatTextView(context);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         text.setTextColor(color);
         text.setSingleLine(true);
@@ -568,8 +569,13 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             select(settled);
             refreshReadings();
         }
-        if (media != null) mMedia.bind(media, ownerIcon(media.packageName));
-        else mMedia.clear();
+        // The art is bound only while the Media page is in a window: not under another tab, and
+        // not for a popover that never opened.
+        if (media != null && mTab == StatusPopoverPage.MEDIA_TAB && getParent() != null) {
+            mMedia.bind(media, ownerIcon(media.packageName));
+        } else {
+            mMedia.clear();
+        }
         updateLive();
     }
 
@@ -594,7 +600,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     @Override
     protected void onDetachedFromWindow() {
         TopPaneFeed.removeObserver(this);
-        mMedia.setLive(false);
+        // The card is kept between openings: it lets go of the art and the playback until shown again.
+        mMedia.clear();
         super.onDetachedFromWindow();
     }
 

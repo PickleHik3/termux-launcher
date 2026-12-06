@@ -75,6 +75,36 @@ public class StatusMediaPanelTest {
         assertFalse(panel.holdsArt());
     }
 
+    @Test
+    public void headerOpensCurrentPlayer() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PhysicalSurface.Spec spec = PhysicalSurfaceViews.spec(activity, PhysicalSurface.Level.RAISED);
+        StatusMediaPanel panel = new StatusMediaPanel(activity, spec, spec.ink, 8f);
+        org.robolectric.shadows.ShadowActivity shadow = org.robolectric.Shadows.shadowOf(activity);
+        // Nothing bound, or no launch intent: harmless.
+        panel.openPlayer();
+        panel.bind(new TopPaneMediaState("com.music", "Title", "Artist", "Music", null, 0L, 60_000L, true,
+            0L, 1, "a", true), null);
+        panel.openPlayer();
+        assertNull(shadow.getNextStartedActivity());
+
+        android.content.Intent query = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage("com.music");
+        android.content.pm.ResolveInfo info = new android.content.pm.ResolveInfo();
+        info.activityInfo = new android.content.pm.ActivityInfo();
+        info.activityInfo.packageName = "com.music";
+        info.activityInfo.name = "com.music.Main";
+        org.robolectric.Shadows.shadowOf(activity.getPackageManager()).addResolveInfoForIntent(query, info);
+        // The art tile and the words are the header's tap targets.
+        android.view.View head = (android.view.View) panel.getChildAt(0);
+        android.widget.LinearLayout row = (android.widget.LinearLayout) head;
+        assertTrue(row.getChildAt(0).performClick());
+        android.content.Intent started = shadow.getNextStartedActivity();
+        assertEquals("com.music", started.getComponent().getPackageName());
+        assertTrue(row.getChildAt(1).performClick());
+        assertEquals("com.music", shadow.getNextStartedActivity().getComponent().getPackageName());
+    }
+
     private static ReadingCardView card(Activity activity, float fontScale) {
         android.content.res.Configuration config = new android.content.res.Configuration(
             activity.getResources().getConfiguration());
@@ -95,6 +125,37 @@ public class StatusMediaPanelTest {
     }
 
     @Test
+    public void hiddenMediaDoesNotRetainArt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Bitmap art = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        TopPaneFeed.setListenerConnected(true);
+        // A failed open: bound, never attached.
+        ReadingCardView unopened = new ReadingCardView(activity, () -> { });
+        TopPaneFeed.setMedia(new TopPaneMediaState("com.music", "Title", "Artist", "Music", art, 0L, 60_000L,
+            true, 0L, 1, "a", true));
+        unopened.bind(new ReadingDetails(), false);
+        assertFalse(unopened.mediaPanelHoldsPlayback());
+
+        // A hidden tab: another page chosen while media plays.
+        ReadingCardView card = card(activity, 1f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        lay((View) card.getParent());
+        assertFalse(card.mediaPanelHoldsPlayback());
+        card.tabAt(4).performClick();
+        assertTrue(card.mediaPanelHoldsPlayback());
+        card.tabAt(0).performClick();
+        assertFalse(card.mediaPanelHoldsPlayback());
+
+        // Open on Media, then close (detach): nothing is held by the kept card.
+        card.tabAt(4).performClick();
+        assertTrue(card.mediaPanelHoldsPlayback());
+        ((ViewGroup) card.getParent()).removeView(card);
+        assertFalse(card.mediaPanelHoldsPlayback());
+        TopPaneFeed.setMedia(null);
+        TopPaneFeed.setListenerConnected(false);
+    }
+
+    @Test
     public void stoppingPlaybackClearsMediaPanel() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ReadingCardView card = card(activity, 1f);
@@ -103,6 +164,7 @@ public class StatusMediaPanelTest {
             true, 0L, 1, "a", true));
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         lay((View) card.getParent());
+        card.tabAt(4).performClick();
         assertTrue(card.mediaPanelHoldsPlayback());
 
         // Playback stops: the tab goes, and neither the panel nor its seek bar keeps the track or its art.
@@ -114,6 +176,17 @@ public class StatusMediaPanelTest {
 
     @Test
     public void mediaTabRowFitsAtMaximumFontScale() {
+        assertTabRowFits();
+    }
+
+    /** Android 8.0 has no platform autosizing: the tab labels must still fit whole. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.O)
+    public void mediaTabRowFitsAtMaximumFontScaleOnApi26() {
+        assertTabRowFits();
+    }
+
+    private void assertTabRowFits() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         for (float scale : new float[] {1f, 1.3f, 2f}) {
             ReadingCardView card = card(activity, scale);

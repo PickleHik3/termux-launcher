@@ -209,6 +209,29 @@ public class MediaSeekViewTest {
     }
 
     @Test
+    public void clocksArePreparedBeforeDrawing() {
+        // The label is ready as soon as the playback is set; onDraw only paints it.
+        mView.setPlayback(track("a", true));
+        assertEquals(MediaSeek.clock(10_000L), mView.elapsedLabel());
+        mView.setPlayback(new TopPaneMediaState("com.music", "Title a", "Artist", "Music", null, 20_000L,
+            LENGTH, false, 1L, 7, "a", true, 0f, true));
+        assertEquals(MediaSeek.clock(20_000L), mView.elapsedLabel());
+    }
+
+    @Test
+    public void unknownPositionDoesNotScheduleTicks() {
+        mView.dispatchWindowVisibilityChanged(View.VISIBLE);
+        mView.setTicking(true);
+        mView.setPlayback(new TopPaneMediaState("com.music", "Title a", "Artist", "Music", null, -1L, 0L,
+            true, 1L, 7, "a", false, 1f, false));
+        assertFalse(mView.isTickPosted());
+        // The first usable position starts the ticker.
+        mView.setPlayback(new TopPaneMediaState("com.music", "Title a", "Artist", "Music", null, 5_000L, 0L,
+            true, 2L, 7, "a", false, 1f, true));
+        assertTrue(mView.isTickPosted());
+    }
+
+    @Test
     public void tickerFollowsWindowVisibilityAndLazyMode() {
         mView.setPlayback(track("a", true));
         // The test window is not shown on its own; the launcher's window is.

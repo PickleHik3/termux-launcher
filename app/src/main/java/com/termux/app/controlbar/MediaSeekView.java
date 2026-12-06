@@ -76,7 +76,7 @@ final class MediaSeekView extends View {
     private final Runnable mTick = new Runnable() {
         @Override public void run() {
             mTickPosted = false;
-            invalidate();
+            redraw();
             syncTick();
         }
     };
@@ -102,7 +102,7 @@ final class MediaSeekView extends View {
         // A drag begun on another track (or session) is dropped: it must not seek this one.
         if (mDragOn != null && !mDragOn.sameTrackAs(state)) {
             mDragOn = null;
-            invalidate();
+            redraw();
         }
         // Compared with what was last reported, not what is shown, so a report that has not moved
         // since a seek does not pull the point back before the player answers.
@@ -125,7 +125,7 @@ final class MediaSeekView extends View {
         boolean seekable = seekable();
         if (isFocusable() != seekable) setFocusable(seekable);
         if (!seekable) mDragOn = null;
-        invalidate();
+        redraw();
         syncTick();
     }
 
@@ -147,6 +147,7 @@ final class MediaSeekView extends View {
     void setTicking(boolean ticking) {
         if (mTicking == ticking) return;
         mTicking = ticking;
+        prepareLabels();
         syncTick();
     }
 
@@ -173,8 +174,9 @@ final class MediaSeekView extends View {
 
     /** Posts the next tick exactly while ticking, attached and in a visible window. */
     private void syncTick() {
-        // A frozen position (paused, buffering) has nothing to repaint.
-        boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f;
+        // A frozen position (paused, buffering) or an unknown one (a livestream) has nothing to repaint.
+        boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f
+            && mPositionKnown;
         if (want && !mTickPosted) {
             mTickPosted = true;
             postDelayed(mTick, MediaSeek.tickMs(mLazy));
@@ -188,6 +190,7 @@ final class MediaSeekView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         mWindowVisible = getWindowVisibility() == VISIBLE;
+        prepareLabels();
         syncTick();
     }
 
@@ -229,6 +232,34 @@ final class MediaSeekView extends View {
         return Math.max(0L, now());
     }
 
+    /** Prepares the clocks for what is shown now, then asks for a repaint. */
+    private void redraw() {
+        prepareLabels();
+        invalidate();
+    }
+
+    /**
+     * Writes the two clocks when the shown second or the length changes; {@link #onDraw} only paints
+     * them, so a repaint formats nothing.
+     */
+    private void prepareLabels() {
+        if (mState == null) return;
+        long duration = durationMs();
+        long at = mDragOn != null ? MediaSeek.timeAt(mDragFraction, duration) : now();
+        long second = at < 0L ? Long.MIN_VALUE : at / 1000L;
+        if (second == mShownSecond && duration == mShownDuration) return;
+        mShownSecond = second;
+        mShownDuration = duration;
+        mElapsed = at < 0L ? "--:--" : MediaSeek.clock(at);
+        mLeft = duration > 0L && at >= 0L ? MediaSeek.remaining(at, duration) : "";
+    }
+
+    @VisibleForTesting
+    @NonNull
+    String elapsedLabel() {
+        return mElapsed;
+    }
+
     private float cy() {
         return getHeight() / 2f;
     }
@@ -254,7 +285,7 @@ final class MediaSeekView extends View {
         mPositionMs = targetMs;
         mPositionKnown = true;
         mUpdatedAtMs = SystemClock.elapsedRealtime();
-        invalidate();
+        redraw();
         return true;
     }
 
@@ -264,13 +295,6 @@ final class MediaSeekView extends View {
         long duration = durationMs();
         boolean dragging = mDragOn != null;
         long at = dragging ? MediaSeek.timeAt(mDragFraction, duration) : now();
-        long second = at < 0L ? Long.MIN_VALUE : at / 1000L;
-        if (second != mShownSecond || duration != mShownDuration) {
-            mShownSecond = second;
-            mShownDuration = duration;
-            mElapsed = at < 0L ? "--:--" : MediaSeek.clock(at);
-            mLeft = duration > 0L && at >= 0L ? MediaSeek.remaining(at, duration) : "";
-        }
         float cy = cy();
         float baseline = cy - (mText.ascent() + mText.descent()) / 2f;
         mText.setTextAlign(Paint.Align.LEFT);
@@ -314,26 +338,26 @@ final class MediaSeekView extends View {
                 // The popover scrolls: a drag along the track is the track's.
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 mDragFraction = MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight());
-                invalidate();
+                redraw();
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (mDragOn == null) return false;
                 int move = event.findPointerIndex(mDragPointer);
                 if (move < 0) return true;
                 mDragFraction = MediaSeek.fractionAt(event.getX(move), trackLeft(), trackRight());
-                invalidate();
+                redraw();
                 return true;
             case MotionEvent.ACTION_POINTER_UP:
                 // The drag's own finger leaving ends it unsent; another finger leaving changes nothing.
                 if (mDragOn != null && event.getPointerId(event.getActionIndex()) == mDragPointer) {
                     mDragOn = null;
-                    invalidate();
+                    redraw();
                 }
                 return true;
             case MotionEvent.ACTION_UP: {
                 TopPaneMediaState on = mDragOn;
                 mDragOn = null;
-                invalidate();
+                redraw();
                 // Only the track the drag began on is sought; a replaced one was dropped above.
                 int up = event.findPointerIndex(mDragPointer);
                 if (on == null || up < 0 || !on.sameTrackAs(mState)) return on != null;
@@ -343,7 +367,7 @@ final class MediaSeekView extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 mDragOn = null;
-                invalidate();
+                redraw();
                 return true;
             default:
                 return mDragOn != null;

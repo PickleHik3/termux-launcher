@@ -101,6 +101,9 @@ final class StatusMediaPanel extends LinearLayout {
         LayoutParams wordsParams = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         wordsParams.setMarginStart(px(TEXT_GAP_DP));
         head.addView(words, wordsParams);
+        // The art and the words open the player, as the old media strip did.
+        mArt.setOnClickListener(v -> openPlayer());
+        words.setOnClickListener(v -> openPlayer());
         addView(head, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -167,6 +170,22 @@ final class StatusMediaPanel extends LinearLayout {
 
     private int px(float dp) {
         return Math.round(dp * mDensity);
+    }
+
+    /** Opens the app that is playing; nothing happens when it has no launch intent. */
+    @VisibleForTesting
+    void openPlayer() {
+        TopPaneMediaState state = mState;
+        if (state == null) return;
+        try {
+            android.content.Intent launch = getContext().getPackageManager()
+                .getLaunchIntentForPackage(state.packageName);
+            if (launch == null) return;
+            launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(launch);
+        } catch (RuntimeException ignored) {
+            // A player that cannot be opened is not worth a crash on the home screen.
+        }
     }
 
     private void togglePlay() {
