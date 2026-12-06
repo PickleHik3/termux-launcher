@@ -173,8 +173,9 @@ final class MediaSeekView extends View {
 
     /** Posts the next tick exactly while ticking, attached and in a visible window. */
     private void syncTick() {
-        // A frozen position (paused, buffering) has nothing to repaint.
-        boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f;
+        // A frozen position (paused, buffering) or an unknown one (a livestream) has nothing to repaint.
+        boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f
+            && mPositionKnown;
         if (want && !mTickPosted) {
             mTickPosted = true;
             postDelayed(mTick, MediaSeek.tickMs(mLazy));
