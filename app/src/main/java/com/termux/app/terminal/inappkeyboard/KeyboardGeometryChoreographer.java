@@ -195,8 +195,13 @@ public final class KeyboardGeometryChoreographer {
             return 0;
         // The host's margins and padding are part of the height; measured undressed, the stack
         // reserves a keyboard shorter than the one it lays out and the dock rows are squeezed.
-        if (mSurface.dressKeyboardHost())
-            mHeightDirty = true;
+        android.os.Trace.beginSection("Keyboard.dressHost");
+        try {
+            if (mSurface.dressKeyboardHost())
+                mHeightDirty = true;
+        } finally {
+            android.os.Trace.endSection();
+        }
         HostReference floating = mSurface.floatingKeyboardReference();
         int width = boundsWidthPx(floating);
         int availableHeight = boundsHeightPx(floating);
@@ -223,9 +228,17 @@ public final class KeyboardGeometryChoreographer {
         // current exact height may have been computed from an older keyboard measurement, so using
         // its normal parent-provided spec here creates a shrinking feedback loop. This AT_MOST spec
         // is always based on the full content root and lets Keyboard2View apply its orientation cap.
-        keyboardContainer.measure(
-            View.MeasureSpec.makeMeasureSpec(Math.max(0, width), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(Math.max(0, availableHeight), View.MeasureSpec.AT_MOST));
+        // Its own section: a synchronous measure of the whole keyboard, inside whichever geometry
+        // pass asked for the height.
+        android.os.Trace.beginSection("Keyboard.measure");
+        try {
+            keyboardContainer.measure(
+                View.MeasureSpec.makeMeasureSpec(Math.max(0, width), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.max(0, availableHeight),
+                    View.MeasureSpec.AT_MOST));
+        } finally {
+            android.os.Trace.endSection();
+        }
         mDesiredHeightPx = Math.max(0, keyboardContainer.getMeasuredHeight());
         mMeasureWidthPx = width;
         mAvailableHeightPx = availableHeight;
