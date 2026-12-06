@@ -2078,6 +2078,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
+        @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
+            // Null before the pages and the glass service exist: the page then draws the stored frame.
+            final com.termux.app.page.Pages pages = mPages;
+            if (mGlass == null || pages == null) return null;
+            return new com.termux.app.chrome.DeclaredSlabs(mGlass, pages::declareGlass);
+        }
         @Override public void showPhoneKeyboard(@NonNull View view) {
             onSystemImeRequested();
             KeyboardUtils.showSoftKeyboard(TermuxActivity.this, view);
@@ -6269,15 +6275,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * One wall page's ground in wallpaper mode: Home's is the wallpaper as it is (Home's pages
-     * have no dim, ADR 0031 §4); every page of the Terminal wears the Terminal's one Wallpaper
-     * dim, and the Terminal page's (and a display window's) folds the canvas tint in when the
-     * panes are not glass. Opaque mode has the one ground it always had.
+     * One wall page's ground in wallpaper mode: Home's and the Assistant page's are the wallpaper
+     * as it is (no dim, ADR 0031 §4 and ADR 0025 amended 2026-12-06); the Workspace's windows wear
+     * the Terminal's one Wallpaper dim, and the Terminal page's (and a display window's) folds the
+     * canvas tint in when the panes are not glass. Opaque mode has the one ground it always had.
      */
     private int groundOfWallPage(@NonNull com.termux.app.page.PageKind wallPage) {
         if (!shouldUseWallpaperPassthroughMode()) return mWallGroundColor;
-        // The Assistant page is of the Terminal (ADR 0025) but its pane is its own glass, never
-        // the terminal's tint (ADR 0022): its ground is its dim alone.
+        // The Assistant page's pane is its own glass, dressed like a Home card, never the
+        // terminal's tint (ADR 0022): its ground carries nothing.
         boolean terminal = com.termux.app.wall.PaneWallPolicy.isTerminalPlace(wallPage)
             && wallPage != com.termux.app.page.PageKind.ASSISTANT;
         int dim = com.termux.app.terminal.TerminalSurfacePolicy.dimColor(
@@ -6335,9 +6341,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The Terminal's Wallpaper dim, black over the wallpaper behind everything else on its pages
-     * (Display and Assistant pages included): 0% shows the wallpaper untouched. Home's pages have
-     * none ({@link #groundOfWallPage}).
+     * The Terminal's Wallpaper dim, black over the wallpaper behind everything else on the
+     * Workspace's pages (Display pages included): 0% shows the wallpaper untouched. Home's pages
+     * and the Assistant page have none ({@link #groundOfWallPage}).
      */
     private int resolveWallpaperBackdropDimColor() {
         return com.termux.app.terminal.TerminalSurfacePolicy.dimColor(terminalWallpaperDimPercent());
@@ -18493,7 +18499,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                        @Nullable Element bar) {
             if (door.cardFor(null, null) == com.termux.app.surfaces.EditorCard.DOCK)
                 mSurfaceEditor.expandDockBar(bar);
-            openSurfaceEditor(door.route(currentWallPlace(), null));
+            openSurfaceEditor(door.route(editorDoorPlace(), null));
         }
 
         @Nullable @Override public PlaceLayoutStore places() {
@@ -20094,6 +20100,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * shows.
      */
     @NonNull
+    /**
+     * The page a page-led door names its card by: the wall page in front, but Home over the AI
+     * page while Home is shown (it wears Home's look); with Use as Terminal only the AI page
+     * itself ({@link com.termux.app.place.SeamDress#editorLookScreenOf}).
+     */
+    @Nullable
+    private com.termux.app.page.PageKind editorDoorPlace() {
+        com.termux.app.page.PageKind place = currentWallPlace();
+        return place == null ? null : com.termux.app.place.SeamDress.editorLookScreenOf(
+            place, useAs().showsHomePage());
+    }
+
     private com.termux.app.page.PageKind currentWallPlace() {
         return mPaneWallController == null
             ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
@@ -29325,7 +29343,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * page-led door: the page's own object), and logs the door's line.
      */
     void openSurfaceEditor(@NonNull com.termux.app.surfaces.EditorDoor door) {
-        com.termux.app.surfaces.EditorCard card = door.route(currentWallPlace(), null);
+        com.termux.app.surfaces.EditorCard card = door.route(editorDoorPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
             resumeWallpaper(null);

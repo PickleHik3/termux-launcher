@@ -100,14 +100,17 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * A wall page's wallpaper dim, percent (ADR 0031 §4): the Terminal's one dim on every page of
-     * the Terminal (a terminal window, a Display page, the Assistant page), none on Home's.
+     * A wall page's wallpaper dim, percent (ADR 0031 §4): the Terminal's one dim on the
+     * Workspace's windows (a terminal window, a Display or Linux page), none on Home's and none on
+     * the Assistant page, which wears Home's look so Home and it read as one wall (ADR 0025,
+     * amended 2026-12-06).
      *
      * @param page the page's kind, or null for none (no dim)
      * @param terminalDim the Terminal card's Wallpaper dim, percent
      */
     public static int pageDimPercent(@Nullable PageKind page, int terminalDim) {
         return com.termux.app.wall.PaneWallPolicy.isTerminalPlace(page)
+            && page != PageKind.ASSISTANT
             ? Math.max(0, Math.min(100, terminalDim)) : 0;
     }
 

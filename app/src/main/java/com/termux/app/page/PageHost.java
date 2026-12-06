@@ -48,6 +48,13 @@ public interface PageHost {
      */
     @Nullable default FramePipeline frames() { return null; }
 
+    /**
+     * A new set of glass slabs for a page's own glass, declared to the glass service through the
+     * page ({@link Page#declareGlass}); null when the host has no glass service, and the page's
+     * glass then draws the stored frame.
+     */
+    @Nullable default com.termux.app.chrome.DeclaredSlabs glassSlabs() { return null; }
+
     /** A host that does nothing. */
     /**
      * Whether a text field in a Linux app or a pane's program raises the keyboard when it takes focus (the "keyboard

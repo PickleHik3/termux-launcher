@@ -134,6 +134,7 @@ public enum EditorDoor {
                 return EditorCard.STATUS;
             case EDITOR_PAGE_LABEL:
             case EDITOR_PAGE_SWIPE:
+                if (onScreen == PageKind.ASSISTANT) return EditorCard.APPEARANCE;
                 return EditorCard.forScreen(onScreen == null ? PageKind.TERMINAL : onScreen);
             case PANE_CONTROLS:
                 // The Terminal or Display pane corner opens the Terminal card.
@@ -190,11 +191,14 @@ public enum EditorDoor {
 
     /**
      * The page's own object, as the page-led doors have always opened it: Home's card on Home,
-     * the terminal's over a terminal, the editor at rest over the display.
+     * the terminal's over a terminal, the editor at rest over the display. Over the AI page the
+     * caller passes {@code SeamDress.editorLookScreenOf}: Home while Home is shown (Home's card),
+     * else the page itself, whose look is the Global one.
      */
     @Nullable
     static EditorCard pageCard(@Nullable PageKind page) {
         if (page == PageKind.HOME) return EditorCard.HOME;
+        if (page == PageKind.ASSISTANT) return EditorCard.APPEARANCE;
         if (page == PageKind.TERMINAL) return EditorCard.TERMINAL;
         return null;
     }

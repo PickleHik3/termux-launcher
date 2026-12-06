@@ -451,9 +451,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /**
      * The kind of page the editor shows, Home's or the Terminal's, fixed for the visit: the page
      * in front at the open, or the one a door names (ADR 0015 §6: no halves to switch between).
-     * Cards write at {@link #scopeFor}.
+     * Cards write at {@link #scopeFor}. This is the look's screen ({@link
+     * SeamDress#editorLookScreenOf}): Home's over the AI page, which wears Home's look.
      */
     @NonNull private PageKind mScreen = PageKind.TERMINAL;
+    /**
+     * The layout half's screen ({@link SeamDress#screenOf}), which differs from {@link #mScreen}
+     * only over the AI page: it wears the Workspace's layout.
+     */
+    @NonNull private PageKind mLayoutScreen = PageKind.TERMINAL;
     /** The two kinds of page a screen is: Home's and the Terminal's. */
     private static final PageKind[] SCREENS = {PageKind.HOME, PageKind.TERMINAL};
 
@@ -895,7 +901,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
         // A card that stands on one screen opens on it: Home's card over a Terminal left on
         // screen would be refused by cardRefusal, leaving the editor with no card.
-        place = useAs.editorPlace(EditorDoor.placeFor(card, place, mHost.pageOnScreen()));
+        // The page on screen counts as the screen whose look it wears: Home's card stands over
+        // the AI page.
+        PageKind onScreen = mHost.pageOnScreen();
+        place = useAs.editorPlace(EditorDoor.placeFor(card, place, onScreen == null ? null
+            : SeamDress.editorLookScreenOf(onScreen, useAs.showsHomePage())));
         if (mOpen) {
             if (place != null)
                 showPage(place, true);
@@ -946,7 +956,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 || AppearanceLooks.isCustomStop(matchingStop(PageKind.TERMINAL))))
             SurfacePresets.saveCustom(editing);
         PageKind page = useAs.editorPlace(place != null ? place : mHost.pageOnScreen());
-        mScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
+        mScreen = page == null ? PageKind.TERMINAL
+            : SeamDress.screenOf(SeamDress.editorLookScreenOf(page, useAs.showsHomePage()));
+        mLayoutScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
         com.termux.app.place.PlaceLayoutStore scopePlaces = scopePlaces();
         // The page in front, as the host knows it (a Display page included), unless a door named
         // another page of the wall.
@@ -1087,25 +1099,29 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private void showPage(@NonNull PageKind place, boolean animate) {
         if (!mOpen)
             return;
-        PageKind screen = SeamDress.screenOf(place);
-        if (screen == PageKind.HOME && !useAs().showsHomePage()) {
+        PageKind layoutScreen = SeamDress.screenOf(place);
+        if (layoutScreen == PageKind.HOME && !useAs().showsHomePage()) {
             android.util.Log.i(EditorDoor.LOG_TAG, useAs().doorLine("editor-home-half"));
             return;
         }
+        PageKind screen = SeamDress.screenOf(
+            SeamDress.editorLookScreenOf(place, useAs().showsHomePage()));
         com.termux.app.place.PlaceLayoutStore places = scopePlaces();
         int pageId = places == null ? -1 : places.shownPageId(place);
-        if (screen == mScreen && (pageId < 0 || pageId == mScopePageId))
+        if (screen == mScreen && layoutScreen == mLayoutScreen
+                && (pageId < 0 || pageId == mScopePageId))
             return;
         if (animate)
             fadeRingAcross();
         mScreen = screen;
+        mLayoutScreen = layoutScreen;
         if (pageId >= 0 && pageId != mScopePageId) {
             mScopePageId = pageId;
             mChips = chipsFor(mCard);
         }
         LayoutEditorController layout = mHost.layoutEditor();
         if (layout != null)
-            layout.showHome(screen == PageKind.HOME, animate);
+            layout.showHome(layoutScreen == PageKind.HOME, animate);
         if (mBar != null)
             mBar.setPageName(pageName());
         if (mCard != null && !mCard.standsOn(screen)) {
@@ -4718,7 +4734,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
         @Override public boolean terminalMetrics(@NonNull int[] out) {
             // Only a Workspace page has a terminal; Home reads no rows.
-            if (mScreen != PageKind.TERMINAL)
+            if (mLayoutScreen != PageKind.TERMINAL)
                 return false;
             com.termux.view.TerminalView view =
                 firstTerminalView(mHost.findView(R.id.terminal_pane_wall));

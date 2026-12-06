@@ -104,3 +104,7 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   row. The Workspace, Widgets and Menus and dialogs cards go.
 - A dock that is clear on Home and solid around the terminal is no longer possible, nor a surface
   with its own tint, grain, rim or corners.
+
+- 2026-12-06 (ADR 0025, amended): the AI page is no longer one of the Terminal's pages for §4.
+  It has no wallpaper dim, as Home's pages have none, and its pane wears a Home widget card's
+  glass, not the terminal panes' Opacity and Blur.
