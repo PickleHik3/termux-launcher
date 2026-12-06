@@ -1,0 +1,172 @@
+package com.termux.app.controlbar.dock;
+
+import static com.termux.app.controlbar.dock.DockTestKit.key;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Rows as bands of lines and items more than one line tall (spec "Rows × columns and tall items"). */
+public class DockSpansTest {
+
+    private static Map<String, String> lines(String... pairs) {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("bar.home.cells", "10");
+        map.put("bar.terminal.cells", "10");
+        map.put("bar.linux_apps", "follow");
+        for (int i = 0; i < pairs.length; i += 2) map.put(pairs[i], pairs[i + 1]);
+        return map;
+    }
+
+    private static DockLayouts parsed(Map<String, String> lines) {
+        DockLayoutText.Result result = DockLayoutText.parse(lines);
+        assertTrue(result.problems().toString(), result.ok());
+        return result.layouts();
+    }
+
+    /** Home: a band of two lines, the apps two lines tall beside a pill on each line, and a second page. */
+    private static DockLayouts tall() {
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2);
+        List<DockItem> page1 = Arrays.asList(apps,
+            key("esc", 6, 1, 1), key("tab", 7, 1, 1),
+            key("up", 6).withLine(1), key("down", 7, 1, 2).withLine(1), key("left", 8, 1, 2).withLine(1),
+            key("enter", 9, 1, DockItem.NO_PILL).withLine(1).withHeight(1));
+        List<DockItem> page2 = Arrays.asList(key("f1", 0).withHeight(2), key("f2", 1).withLine(1));
+        DockRow band = new DockRow(Arrays.asList(page1, page2), DockRow.Show.ALWAYS, false, 2);
+        DockLayout home = DockLayout.of(Collections.singletonList(band));
+        return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("esc", 0))))));
+    }
+
+    @Test
+    public void anOldLineReadsAsOneLineRowsOfOneLineItems() {
+        DockLayouts layouts = parsed(lines(
+            "bar.home.row.1", "apps*4 (esc tab) . search",
+            "bar.home.row.1.page.2", "f1 f2",
+            "bar.terminal.row.1", "esc"));
+        DockRow row = layouts.of(DockLayoutKind.HOME).rows().get(0);
+        assertEquals(1, row.lines());
+        for (List<DockItem> page : row.pages()) {
+            for (DockItem item : page) {
+                assertEquals(0, item.line());
+                assertEquals(1, item.height());
+            }
+        }
+        assertEquals(DockItem.block(DockBlock.PINNED_APPS, 0, 4), row.pages().get(0).get(0));
+    }
+
+    @Test
+    public void aBandOfLinesRoundTripsExactly() {
+        DockLayouts layouts = tall();
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        Map<String, String> text = DockLayoutText.format(layouts);
+        assertEquals("apps*6x2 (esc tab)", text.get("bar.home.row.1"));
+        assertEquals(". . . . . . up (down left) enter", text.get("bar.home.row.1.line.2"));
+        assertEquals("f1*1x2", text.get("bar.home.row.1.page.2"));
+        assertEquals(". f2", text.get("bar.home.row.1.page.2.line.2"));
+        DockLayoutText.Result back = DockLayoutText.parse(text);
+        assertTrue(back.problems().toString(), back.ok());
+        assertEquals(layouts, back.layouts());
+        assertEquals(text, DockLayoutText.format(back.layouts()));
+    }
+
+    @Test
+    public void aOneLineLayoutFormatsWithNoLineKeys() {
+        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, false, false));
+        for (String key : text.keySet()) assertFalse(key, key.contains(".line."));
+        for (String value : text.values()) assertFalse(value, value.matches(".*\\*\\d+x\\d+.*"));
+    }
+
+    @Test
+    public void anEmptySecondLineStillCountsTowardTheBand() {
+        DockLayouts layouts = parsed(lines(
+            "bar.home.row.1", "apps*4x2",
+            "bar.home.row.1.line.2", "",
+            "bar.terminal.row.1", "esc"));
+        assertEquals(2, layouts.of(DockLayoutKind.HOME).rows().get(0).lines());
+    }
+
+    @Test
+    public void aLineAfterAGapIsAProblem() {
+        DockLayoutText.Result result = DockLayoutText.parse(lines(
+            "bar.home.row.1", "esc",
+            "bar.home.row.1.line.3", "tab",
+            "bar.terminal.row.1", "esc"));
+        assertFalse(result.ok());
+        assertEquals("bar.home.row.1.line.3", result.problems().get(0).id());
+    }
+
+    @Test
+    public void aBadHeightIsAProblem() {
+        assertFalse(DockLayoutText.parse(lines("bar.home.row.1", "apps*4x0", "bar.terminal.row.1", "esc")).ok());
+        assertFalse(DockLayoutText.parse(lines("bar.home.row.1", "apps*4x", "bar.terminal.row.1", "esc")).ok());
+    }
+
+    @Test
+    public void theRowLimitCountsLines() {
+        DockRow band = new DockRow(Collections.singletonList(Collections.<DockItem>emptyList()),
+            DockRow.Show.KEYBOARD_DOWN, false, 2);
+        DockRow one = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.<DockItem>emptyList());
+        assertFalse(DockLimits.check(DockLayout.of(Arrays.asList(band, one, one))).isProblem());
+        assertEquals(DockLimits.Reason.TOO_MANY_ROWS_KEYBOARD_DOWN,
+            DockLimits.check(DockLayout.of(Arrays.asList(band, one, one, one))).reason());
+    }
+
+    @Test
+    public void aTallItemCoversTheCellsUnderIt() {
+        DockRow row = new DockRow(Collections.singletonList(Arrays.asList(
+            key("esc", 0).withHeight(2), key("tab", 0).withLine(1))), DockRow.Show.ALWAYS, false, 2);
+        assertEquals(DockLimits.Reason.ITEMS_OVERLAP, DockLimits.check(DockLayout.of(Collections.singletonList(row))).reason());
+    }
+
+    @Test
+    public void anItemPastTheBandsLastLineIsOutside() {
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("esc", 0).withHeight(2)));
+        assertEquals(DockLimits.Reason.ITEM_OUTSIDE_CELLS, DockLimits.check(DockLayout.of(Collections.singletonList(row))).reason());
+    }
+
+    @Test
+    public void onlyButtonsAndThePinnedAppsAreTall() {
+        DockRow chip = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.PLACE, 0, 2).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+        assertEquals(DockLimits.Reason.ONE_LINE, DockLimits.check(DockLayout.of(Collections.singletonList(chip))).reason());
+    }
+
+    @Test
+    public void aPillStaysInOneLine() {
+        DockRow row = new DockRow(Collections.singletonList(Arrays.asList(
+            key("esc", 0, 1, 1), key("tab", 0, 1, 1).withLine(1))), DockRow.Show.ALWAYS, false, 2);
+        assertEquals(DockLimits.Reason.PILL_NOT_NEIGHBOURS,
+            DockLimits.check(DockLayout.of(Collections.singletonList(row))).reason());
+    }
+
+    @Test
+    public void twoRowsJoinIntoABandAndSplitBackWhereNothingCrosses() {
+        DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1)));
+        DockRow lower = new DockRow(Arrays.asList(Arrays.asList(key("up", 0, 1, 1)),
+            Collections.singletonList(key("f1", 0))), DockRow.Show.ALWAYS, false);
+        assertTrue(upper.joinsWith(lower));
+        assertFalse(upper.joinsWith(lower.withShow(DockRow.Show.TYPING)));
+        DockRow band = upper.joinedWith(lower);
+        assertEquals(2, band.lines());
+        assertEquals(2, band.pages().size());
+        assertEquals(1, band.pages().get(0).get(2).line());
+        assertEquals(2, band.pages().get(0).get(2).pill());
+        assertFalse(band.crosses(1));
+        List<DockRow> parts = band.splitAtOpenLines();
+        assertEquals(2, parts.size());
+        assertEquals(upper.pages().get(0), parts.get(0).pages().get(0));
+        assertEquals(lower.pages(), parts.get(1).pages());
+        // A tall item across the line keeps the band whole.
+        DockRow crossed = band.withPage(0, Arrays.asList(key("esc", 5).withHeight(2)));
+        assertTrue(crossed.crosses(1));
+        assertEquals(Collections.singletonList(crossed), crossed.splitAtOpenLines());
+    }
+}
