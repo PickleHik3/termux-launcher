@@ -886,6 +886,25 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
+    public void otherTouchDoesNotReleaseClaimedEnter() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHost.enterOpensTerminal = false;
+        // A second finger types a letter while Enter is still held.
+        KeyValue a = KeyValue.makeCharKey('a');
+        mHandler.key_down(a, false);
+        mHandler.key_up(a, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.codePointCalls.size());
+        // The held Enter repeats and releases: none reaches the terminal.
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertEquals(1, mHost.enterOffers);
+    }
+
+    @Test
     public void dispatchKeyValueUnderCtrlGoesToTheInterceptorFirst() {
         List<Boolean> ctrls = new ArrayList<>();
         mHandler.setKeyValueInterceptor((value, ctrl, alt, shift) -> {

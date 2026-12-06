@@ -57,8 +57,10 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
     @Override
     public void key_down(KeyValue value, boolean isSwipe) {
-        // A new finger down ends the claim of an Enter that opened a terminal.
-        mEnterClaimed = false;
+        // Only a new press of Enter itself ends the claim of an Enter that opened a terminal; a
+        // second finger on another key leaves it be.
+        if (value != null && (isEnterKey(value)))
+            mEnterClaimedUntil = 0;
         // Pointers legitimately delivers null for valueless gestures (e.g. a swipe that
         // resolves to an empty corner); upstream's handler tolerates null the same way.
         if (value == null)
@@ -397,16 +399,32 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             codePoint, modifiers.isCtrl(), modifiers.isAlt());
     }
 
+    /** How long an Enter's claim outlives its last call: more than the keyboard's repeat gap. */
+    private static final long ENTER_CLAIM_QUIET_MS = 300L;
+
     /**
-     * Set when an Enter opened a terminal on an empty Workspace, until the next finger goes down:
-     * the keyboard calls key_up for each repeat of a held key and for its release, so every one of
-     * them is spent here and no newline reaches the terminal that just opened.
+     * Uptime until which the Enter that opened a terminal on an empty Workspace is still claimed.
+     * The keyboard calls key_up for each repeat of a held key and for its release, and cannot say
+     * which, so each Enter call inside the claim is spent here (and extends it) and the claim
+     * lapses after a quiet gap, or when Enter is pressed again. Other keys never touch it.
      */
-    private boolean mEnterClaimed;
+    private long mEnterClaimedUntil;
+
+    private static boolean isEnterKey(KeyValue value) {
+        return (value.getKind() == KeyValue.Kind.Keyevent
+            && value.getKeyevent() == KeyEvent.KEYCODE_ENTER)
+            || (value.getKind() == KeyValue.Kind.Event && value.getEvent() == KeyValue.Event.ACTION);
+    }
 
     private void dispatchKeyEvent(int keyCode, TerminalModifiers modifiers) {
-        if (keyCode == KeyEvent.KEYCODE_ENTER && mEnterClaimed)
-            return;
+        if (keyCode == KeyEvent.KEYCODE_ENTER && mEnterClaimedUntil != 0) {
+            long now = SystemClock.uptimeMillis();
+            if (now < mEnterClaimedUntil) {
+                mEnterClaimedUntil = now + ENTER_CLAIM_QUIET_MS;
+                return;
+            }
+            mEnterClaimedUntil = 0;
+        }
         long eventTime = SystemClock.uptimeMillis();
         int metaState = modifiers.toKeyEventMetaState();
         KeyEvent down = new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0,
@@ -419,7 +437,7 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         }
         if (keyCode == KeyEvent.KEYCODE_ENTER && mHostActions.offerEnterToEmptyWorkspace(down)) {
             mHostActions.offerEnterToEmptyWorkspace(up);
-            mEnterClaimed = true;
+            mEnterClaimedUntil = SystemClock.uptimeMillis() + ENTER_CLAIM_QUIET_MS;
             return;
         }
         mTerminalSink.dispatchKeyEvent(keyCode, down, up);

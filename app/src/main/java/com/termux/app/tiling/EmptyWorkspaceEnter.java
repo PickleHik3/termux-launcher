@@ -14,6 +14,8 @@ public final class EmptyWorkspaceEnter {
 
     /** The key code of the press that opened a terminal and is still down, else 0. */
     private int mTaken;
+    /** The device of that press. */
+    private int mTakenDevice;
 
     /**
      * @param terl         the Terl desktop is on
@@ -21,12 +23,12 @@ public final class EmptyWorkspaceEnter {
      * @param layerOpen    an overlay, sheet, drawer or palette is open
      * @param textFocus    focus is in a text field
      */
-    public Step onKey(int action, int keyCode, int repeatCount, int metaState, boolean terl,
+    public Step onKey(int deviceId, int action, int keyCode, int repeatCount, int metaState, boolean terl,
                       boolean emptyWorkspaceInFront, boolean layerOpen, boolean textFocus) {
         if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER)
             return Step.PASS;
         if (action == KeyEvent.ACTION_UP || (action == KeyEvent.ACTION_DOWN && repeatCount > 0)) {
-            if (mTaken != keyCode) return Step.PASS;
+            if (mTaken != keyCode || mTakenDevice != deviceId) return Step.PASS;
             if (action == KeyEvent.ACTION_UP) mTaken = 0;
             return Step.SWALLOW;
         }
@@ -36,6 +38,7 @@ public final class EmptyWorkspaceEnter {
         if (!terl || !emptyWorkspaceInFront || layerOpen || textFocus
             || (metaState & blocking) != 0) return Step.PASS;
         mTaken = keyCode;
+        mTakenDevice = deviceId;
         return Step.OPEN;
     }
 }

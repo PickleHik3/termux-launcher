@@ -33890,7 +33890,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean terl = mTilingDesktop != null;
         View focus = getCurrentFocus();
         com.termux.app.tiling.EmptyWorkspaceEnter.Step step = mEmptyWorkspaceEnter.onKey(
-            event.getAction(), event.getKeyCode(), event.getRepeatCount(), event.getMetaState(),
+            event.getDeviceId(), event.getAction(), event.getKeyCode(), event.getRepeatCount(), event.getMetaState(),
             terl, terl && mTilingDesktop.isEmptyWorkspaceInFront(),
             terl && (isLayerOpen() || isAppDrawerOpen() || mSheets.isCommandPaletteOpen()),
             focus instanceof android.widget.EditText);
