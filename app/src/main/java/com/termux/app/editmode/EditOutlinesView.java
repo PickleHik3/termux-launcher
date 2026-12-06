@@ -183,7 +183,8 @@ final class EditOutlinesView extends View {
             mText.setTextSize((chip ? CHIP_SP : LABEL_SP) * scaled);
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
             float room = Math.max(0f, outline.box.width() - 2f * INSIDE_LEFT_DP * d - 2f * padX);
-            mShown[i] = ellipsize(outline.label, room);
+            mShown[i] = ellipsize(outline.label,
+                labelRoom(room, outline.label, getWidth() - 2f * padX));
         }
         invalidate();
     }
@@ -251,7 +252,7 @@ final class EditOutlinesView extends View {
             left = chipLeft(width, height, top, getWidth() - CHIP_RIGHT_DP * d, mAvoid, mAvoidCount,
                 LABEL_GAP_DP * d, 0f);
         } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
-            left = outline.box.left + EDGE_LEFT_DP * d;
+            left = labelLeft(outline.box.left + EDGE_LEFT_DP * d, width, getWidth(), LABEL_GAP_DP * d);
             top = outline.surface == EditOutlines.Surface.STATUS
                 ? statusLabelTop(outline.box.top, outline.box.bottom, height, INSIDE_TOP_DP * d, mTopInset)
                 : outline.box.top - height / 2f;
@@ -341,6 +342,22 @@ final class EditOutlinesView extends View {
         float onEdge = boxTop - height / 2f;
         if (onEdge >= topInset) return onEdge;
         return Math.max(boxTop, Math.min(boxTop + gap, boxBottom - height));
+    }
+
+    /**
+     * The room a label has before it is cut: its outline's, or for a one-word tag the whole view's
+     * ({@code viewRoom}, 0 or less while the view is not laid out: no limit), so a word that fits
+     * on screen is never cut ("Do...").
+     */
+    static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom) {
+        if (label.indexOf(' ') >= 0) return outlineRoom;
+        return Math.max(outlineRoom, viewRoom > 0f ? viewRoom : Float.MAX_VALUE);
+    }
+
+    /** A label's left, kept inside the view: {@code gap} from the right edge at most, never left of 0. */
+    static float labelLeft(float left, float width, float viewWidth, float gap) {
+        if (viewWidth <= 0f) return left;
+        return Math.max(0f, Math.min(left, viewWidth - gap - width));
     }
 
     @NonNull

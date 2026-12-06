@@ -74,4 +74,19 @@ public class EditModePlacementTest {
         // A bar the keyboard carries above the strip needs no lift.
         assertEquals(0, EditModePlacement.barLiftPx(EditModePlacement.riddenBottomPx(2100, -400f), 2028, 8));
     }
+
+    @Test
+    public void aFreshConfigurationGetsTheSettledCardMarginAtOnce() {
+        // After a turn the bar's translation is reset (0) while the old lift (90) is remembered:
+        // the bar is laid out with its top at 1900, lifted by 90 it stands at 1810.
+        int settledTop = EditModePlacement.settledBarTopPx(1900, 0f, 90);
+        assertEquals(1810, settledTop);
+        int fresh = EditModePlacement.cardBottomMarginPx(2000, settledTop, 120, 16);
+        assertEquals(2000 - 1810 + 16, fresh);
+    }
+
+    @Test
+    public void theSettledBarTopCountsTheRideAndNotTheDrawnTranslation() {
+        assertEquals(1900 - 400 - 90, EditModePlacement.settledBarTopPx(1900, -400f, 90));
+    }
 }

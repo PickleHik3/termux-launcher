@@ -79,4 +79,14 @@ public final class EditModePlacement {
         if (bTopPx == OFF_SCREEN) return aTopPx;
         return Math.min(aTopPx, bTopPx);
     }
+
+    /**
+     * Where the bar's top stands once lifted by {@code liftPx}: from where it is laid out
+     * ({@code laidOutTopPx}, its translation taken out) and its ride, never from where it happens
+     * to be drawn now. After a turn the bar's translation is reset while the previous lift is
+     * still remembered, so reading the drawn place put the card's first layout under the bar.
+     */
+    public static int settledBarTopPx(int laidOutTopPx, float rideTyPx, int liftPx) {
+        return laidOutTopPx + Math.round(rideTyPx) - liftPx;
+    }
 }

@@ -580,6 +580,18 @@ public final class EditModeController {
      * keyboard moved.
      */
     private final ViewTreeObserver.OnGlobalLayoutListener mPlaceListener = this::place;
+    /** The card's margin changed in the last {@link #place}: a layout is owed before it draws. */
+    private boolean mPlaceRelaid;
+    /**
+     * A frame never draws the card at a margin the next layout moves (a turn's first layout stood
+     * the card under the bar): where {@link #place} changed it, this frame is skipped and the
+     * layout it asked for lands first. It only compares, so it settles in one pass.
+     */
+    private final ViewTreeObserver.OnPreDrawListener mPlaceBeforeDraw = () -> {
+        mPlaceRelaid = false;
+        place();
+        return !mPlaceRelaid;
+    };
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
@@ -865,7 +877,10 @@ public final class EditModeController {
         mUnderTouch = null;
         if (overlay != null) {
             ViewTreeObserver observer = overlay.getViewTreeObserver();
-            if (observer.isAlive()) observer.removeOnGlobalLayoutListener(mPlaceListener);
+            if (observer.isAlive()) {
+                observer.removeOnGlobalLayoutListener(mPlaceListener);
+                observer.removeOnPreDrawListener(mPlaceBeforeDraw);
+            }
             if (overlay.getParent() instanceof ViewGroup) {
                 ((ViewGroup) overlay.getParent()).removeView(overlay);
             }
@@ -1122,6 +1137,7 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
+        overlay.getViewTreeObserver().addOnPreDrawListener(mPlaceBeforeDraw);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
@@ -3268,6 +3284,17 @@ public final class EditModeController {
             }
         }
         mOutlineThings.clear();
+        // A rail along the side (taller than wide) is kept clear of as well: its top icons.
+        if (barBox != null && barBox.height() > barBox.width()) {
+            if (mOutlineAvoid.length < 4 * (count + 1)) {
+                mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
+            }
+            mOutlineAvoid[4 * count] = barBox.left;
+            mOutlineAvoid[4 * count + 1] = barBox.top;
+            mOutlineAvoid[4 * count + 2] = barBox.right;
+            mOutlineAvoid[4 * count + 3] = barBox.bottom;
+            count++;
+        }
         view.setAvoid(mOutlineAvoid, count);
     }
 
@@ -3361,6 +3388,7 @@ public final class EditModeController {
             if (cardParams.bottomMargin != margin) {
                 cardParams.bottomMargin = margin;
                 card.setLayoutParams(cardParams);
+                mPlaceRelaid = true;
             }
             if (mMeter != null && mMeter.getVisibility() == View.VISIBLE) {
                 // Above the card, so it never moves a slider under the finger.
@@ -3432,8 +3460,9 @@ public final class EditModeController {
                     stripTop, dp(GAP_DP / 2));
                 // Where the bar is drawn once lifted: its ride on the keyboard counted, so a card
                 // stands above a bar the keyboard carries up as well.
-                barTop = at[1] - origin[1] - Math.round(bar.getTranslationY())
-                    + Math.round(bar.getTranslationY() + mBarLift - lift);
+                barTop = EditModePlacement.settledBarTopPx(
+                    at[1] - origin[1] - Math.round(bar.getTranslationY()),
+                    ((BarHost) mHost).barRideTyPx(), lift);
             } else if (openCardView() != null) {
                 int barLeft = at[0] - origin[0];
                 int barRight = barLeft + bar.getWidth();
