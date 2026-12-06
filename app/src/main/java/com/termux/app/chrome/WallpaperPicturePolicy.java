@@ -47,4 +47,13 @@ public final class WallpaperPicturePolicy {
     public static boolean sampleable(boolean wallpaperShown, @NonNull WallpaperPicture picture) {
         return wallpaperShown && picture.blurs();
     }
+
+    /**
+     * Whether a sheet may draw the wallpaper scene's published frame: Show wallpaper is on (as
+     * for the still), the glass samples a backdrop at all, and a frame is out. The picture's kind
+     * does not matter: a scene has no still to be blurred.
+     */
+    public static boolean sceneStands(boolean wallpaperShown, boolean samples, boolean sceneOut) {
+        return wallpaperShown && samples && sceneOut;
+    }
 }
