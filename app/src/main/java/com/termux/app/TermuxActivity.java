@@ -43295,11 +43295,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : com.termux.app.window.WindowLayer.CHROME;
         float density = getResources().getDisplayMetrics().density;
         boolean samples = com.termux.app.chrome.SheetGlass.samplesBackdrop(blurDp, opacityPercent);
-        return terlGlassWear().wear(anchor, element, layer, blurDp * density, samples,
+        // A floored sheet stands on the stored wallpaper frame, never Live (TerlGlass.flooredWearsLive).
+        boolean liveAllowed = !floored || com.termux.app.look.TerlGlass.flooredWearsLive();
+        return terlGlassWear().wear(anchor, element, layer,
+            com.termux.app.glass.GlassEntry.PRIORITY_DOCK, blurDp * density, samples, liveAllowed,
             new com.termux.app.chrome.TerlGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable com.termux.app.chrome.LivePicture live) {
-                    return buildTerlGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar);
+                    return buildTerlGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
+                        floored);
                 }
 
                 @Nullable @Override public Object frameNow() {
@@ -43317,14 +43321,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private Drawable buildTerlGlass(@NonNull com.termux.app.look.TerlSurface surface, int blurDp,
                                     int opacityPercent, float radiusPx, @NonNull View anchor,
-                                    @Nullable com.termux.app.chrome.LivePicture live, boolean bar) {
+                                    @Nullable com.termux.app.chrome.LivePicture live, boolean bar,
+                                    boolean floored) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
         // Global's material at the surface's Opacity and Blur as terlGlass resolved them, mixing in
         // the Terl Tint read now (Auto mixes none).
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
+        Bitmap frame = live != null ? null : terlGlassFrame(blurDp, opacityPercent);
+        // A floored sheet with no frame to stand on covers with its fill alone (coverOpacityPercent).
+        int fillPercent = floored && live == null
+            ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent, frame != null)
+            : opacityPercent;
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TerlGlassSpecs.surface(
-            global, radiusPx, mFancierGlassLook, blurDp, opacityPercent, worn.tintAmountPercent,
+            global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
             worn.rim);
         com.termux.app.chrome.GlassSurfaceFactory glass =
             terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(worn));
@@ -43334,7 +43344,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // their plain picture under the material's rim, as v1's panels.
             return com.termux.app.chrome.TerlGlassWear.overLive(glass, spec, density, live, bar);
         }
-        Bitmap frame = terlGlassFrame(blurDp, opacityPercent);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame == null ? null
             : new com.termux.app.chrome.SharedFrameDrawable(frame,
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
