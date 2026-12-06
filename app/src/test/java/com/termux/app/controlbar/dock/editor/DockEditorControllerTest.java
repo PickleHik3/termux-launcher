@@ -471,20 +471,27 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void theSelectedRowFollowsItsRowWhenOneAboveIsRemoved() {
+    public void onlyAnEmptyBottomRowIsRemovedAndTheSelectedRowFollows() {
+        // Rows × columns (spec "Rows × columns and tall items"): Rows takes only an empty bottom row.
         emptyRowAboveButtons();
         controller.select(Selection.row(1));
+        assertFalse(controller.canStepRows(-1));
         controller.stepRows(-1);
-        assertEquals(1, controller.layout().rows().size());
-        assertEquals(0, controller.selection().row);
+        assertEquals(2, controller.layout().rows().size());
+        assertEquals(1, controller.selection().row);
+        controller.stepRows(1);
+        assertTrue(controller.canStepRows(-1));
+        controller.stepRows(-1);
+        assertEquals(2, controller.layout().rows().size());
+        assertEquals(1, controller.selection().row);
     }
 
     @Test
-    public void theSelectedButtonFollowsItsRowWhenOneAboveIsRemoved() {
+    public void theSelectedButtonStaysWhenAFilledBottomRowIsKept() {
         emptyRowAboveButtons();
         controller.select(Selection.item(DockEdit.Spot.of(1, 0, 0)));
         controller.stepRows(-1);
-        assertEquals(DockEdit.Spot.of(0, 0, 0), controller.selection().single());
+        assertEquals(DockEdit.Spot.of(1, 0, 0), controller.selection().single());
         assertNotNull(controller.selectedButton());
     }
 

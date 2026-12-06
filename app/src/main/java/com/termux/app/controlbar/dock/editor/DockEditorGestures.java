@@ -110,12 +110,19 @@ public final class DockEditorGestures {
         public final int cell;
         /** The item, for {@link Kind#ITEM} and the handles. */
         @Nullable public final Item item;
+        /** The line of the row under the finger (0 for a one-line row). */
+        public final int line;
 
         Target(@NonNull Kind kind, int row, int cell, @Nullable Item item) {
+            this(kind, row, cell, item, 0);
+        }
+
+        Target(@NonNull Kind kind, int row, int cell, @Nullable Item item, int line) {
             this.kind = kind;
             this.row = row;
             this.cell = cell;
             this.item = item;
+            this.line = line;
         }
 
         @NonNull
@@ -223,9 +230,10 @@ public final class DockEditorGestures {
             if (x < rowHandleRight(geometry, row)) return new Target(Kind.ROW_HANDLE, row.index, -1, null);
             int cell = cellAt(row, x);
             if (cell < 0) return new Target(Kind.CARD, row.index, -1, null);
-            Item item = row.itemAt(cell);
-            return item != null ? new Target(Kind.ITEM, row.index, cell, item)
-                : new Target(Kind.EMPTY_CELL, row.index, cell, null);
+            int line = row.lineAt(y);
+            Item item = row.itemAt(line, cell);
+            return item != null ? new Target(Kind.ITEM, row.index, cell, item, line)
+                : new Target(Kind.EMPTY_CELL, row.index, cell, null, line);
         }
         return new Target(Kind.CARD, -1, -1, null);
     }

@@ -47,11 +47,18 @@ public final class DockEdit {
     private static final String NO_ROOM = "There is no room for it in that row: make a cell free or use another page.";
     private static final String NO_ROOM_THERE = "There is no room there: drop it on free cells, or on something as wide to swap places.";
     private static final String NO_ROOM_WIDTH = "There is no room to make it that wide.";
+    private static final String NO_ROOM_HEIGHT = "There is no room to make it that tall.";
+    private static final String ONE_ROW_LEAST = "It must be at least one row tall.";
+    /** Stretching down past the last row. */
+    public static final String NO_ROW_UNDER = "There is no row under it: add a row first.";
+    /** Stretching down into a row that shows or turns differently. */
+    public static final String ROWS_SHOW_APART = "It can reach only into a row that shows and turns like its own.";
 
     private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
         @Override
         public int compare(DockItem a, DockItem b) {
-            return Integer.compare(a.first(), b.first());
+            int byLine = Integer.compare(a.line(), b.line());
+            return byLine != 0 ? byLine : Integer.compare(a.first(), b.first());
         }
     };
 
@@ -61,38 +68,50 @@ public final class DockEdit {
     // Values
     // ----------------------------------------------------------------------------------------
 
-    /** Where an item sits: row, page and a cell it covers. */
+    /** Where an item sits: row, page, a cell it covers and the line of its row that cell is on. */
     public static final class Spot {
         public final int row;
         public final int page;
         public final int first;
+        /** The line inside the row (a band of lines), 0-based; 0 for a one-line row. */
+        public final int line;
 
         public Spot(int row, int page, int first) {
+            this(row, page, first, 0);
+        }
+
+        public Spot(int row, int page, int first, int line) {
             this.row = row;
             this.page = page;
             this.first = first;
+            this.line = line;
         }
 
         @NonNull
         public static Spot of(int row, int page, int first) {
-            return new Spot(row, page, first);
+            return new Spot(row, page, first, 0);
+        }
+
+        @NonNull
+        public static Spot of(int row, int page, int first, int line) {
+            return new Spot(row, page, first, line);
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Spot)) return false;
             Spot that = (Spot) other;
-            return row == that.row && page == that.page && first == that.first;
+            return row == that.row && page == that.page && first == that.first && line == that.line;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(row, page, first);
+            return Objects.hash(row, page, first, line);
         }
 
         @Override
         public String toString() {
-            return "Spot{row " + row + " page " + page + " cell " + first + "}";
+            return "Spot{row " + row + " page " + page + " cell " + first + (line == 0 ? "" : " line " + line) + "}";
         }
     }
 
@@ -184,11 +203,58 @@ public final class DockEdit {
         if (items == null) return Result.refused(row(layout, row) == null ? NO_ROW : NO_PAGE);
         // The first-page rule is named before "no room": a full later page would hide the real reason.
         if (template.isBlock() && page > 0) return Result.refused(BLOCK_FIRST_PAGE);
-        int first = firstFreeRun(items, layout.cells(), width, -1);
-        if (first < 0) return Result.refused(NO_ROOM);
+        // The first line of the band with room, top to bottom.
+        int lines = layout.rows().get(row).lines();
+        for (int line = 0; line < Math.max(1, lines); line++) {
+            int first = firstFreeRun(items, layout.cells(), width, -1, line);
+            if (first < 0) continue;
+            List<DockItem> next = new ArrayList<>(items);
+            next.add(template.withFirst(first).withWidth(width).withLine(line));
+            return finish(layouts, kind, setPage(layout, row, page, next), Spot.of(row, page, first, line));
+        }
+        return Result.refused(NO_ROOM);
+    }
+
+    /**
+     * Adds {@code button} (named when it needs a name) at {@code at}: its cell and line, one cell
+     * wide; refused when the cell is taken. The tap on an empty cell in edit mode.
+     */
+    @NonNull
+    public static Result addAt(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot at,
+                               @Nullable DockButton button) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        if (button == null || at == null) return Result.refused(NO_LAYOUT);
+        DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
+        return addItemAt(named.layouts, kind, at, DEFAULT_BUTTON_WIDTH, DockItem.button(named.button, 0));
+    }
+
+    /** Adds {@code block} at {@code at}, at its smallest width; refused when those cells are not free. */
+    @NonNull
+    public static Result addAt(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot at,
+                               @Nullable DockBlock block) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        if (block == null || at == null) return Result.refused(NO_LAYOUT);
+        return addItemAt(layouts, kind, at, block.minCells(), DockItem.block(block, 0, block.minCells()));
+    }
+
+    /** {@link #addAt} for an item {@code width} cells wide: at the spot's cell, or ending at the row's last cell when it would pass it. */
+    @NonNull
+    public static Result addItemAt(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull Spot at,
+                                   int width, @NonNull DockItem template) {
+        DockLayout layout = layouts.of(kind);
+        List<DockItem> items = pageOf(layout, at.row, at.page);
+        if (items == null) return Result.refused(row(layout, at.row) == null ? NO_ROW : NO_PAGE);
+        if (template.isBlock() && at.page > 0) return Result.refused(BLOCK_FIRST_PAGE);
+        if (at.line < 0 || at.line >= layout.rows().get(at.row).lines()) return Result.refused(NO_ROOM_THERE);
+        int first = Math.max(0, Math.min(at.first, layout.cells() - width));
+        DockItem placed = template.withFirst(first).withWidth(width).withLine(at.line);
+        if (placed.end() > layout.cells() || !placed.covers(at.line, at.first)) return Result.refused(NO_ROOM_THERE);
+        for (DockItem other : items) if (other.overlaps(placed)) return Result.refused(NO_ROOM_THERE);
         List<DockItem> next = new ArrayList<>(items);
-        next.add(template.withFirst(first).withWidth(width));
-        return finish(layouts, kind, setPage(layout, row, page, next), Spot.of(row, page, first));
+        next.add(placed);
+        return finish(layouts, kind, setPage(layout, at.row, at.page, next), Spot.of(at.row, at.page, first, at.line));
     }
 
     /**
@@ -204,7 +270,70 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> next = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         next.remove(at);
-        return finish(layouts, kind, setPage(layout, spot.row, spot.page, next), null);
+        return finish(layouts, kind, splitBand(setPage(layout, spot.row, spot.page, next), spot.row), null);
+    }
+
+    /**
+     * Makes the item at {@code spot} {@code height} lines tall (spec "Rows × columns and tall
+     * items"). Reaching past its row's last line joins the rows under it into one band, only rows
+     * that show and turn as its own; shrinking splits the band wherever no item crosses any more.
+     * Only buttons and the Pinned apps grow.
+     */
+    @NonNull
+    public static Result setHeight(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                                   int height) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(NO_ITEM);
+        DockItem item = pageOf(layout, spot.row, spot.page).get(at);
+        if (height < 1) return Result.refused(ONE_ROW_LEAST);
+        if (height > 1 && item.isBlock() && !DockLimits.mayBeTall(item.block())) {
+            return Result.refused("The " + blockName(item.block()) + " is one row tall.");
+        }
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        DockRow band = rows.get(spot.row);
+        while (band.lines() < item.line() + height) {
+            int below = spot.row + 1;
+            if (below >= rows.size() || rows.get(below).isAzStrip()) return Result.refused(NO_ROW_UNDER);
+            if (!band.joinsWith(rows.get(below))) return Result.refused(ROWS_SHOW_APART);
+            band = band.joinedWith(rows.remove(below));
+        }
+        List<DockItem> items = new ArrayList<>(band.pages().get(spot.page));
+        int index = items.indexOf(item);
+        DockItem taller = item.withHeight(height);
+        for (int i = 0; i < items.size(); i++) {
+            if (i != index && items.get(i).overlaps(taller)) return Result.refused(NO_ROOM_HEIGHT);
+        }
+        items.set(index, taller);
+        rows.set(spot.row, band.withPage(spot.page, healPills(items)));
+        DockLayout next = splitBand(layout.withRows(rows), spot.row);
+        return finish(layouts, kind, next, spotAfterSplit(next, spot, item));
+    }
+
+    /** Row {@code row} of {@code layout} cut where no item crosses between two of its lines ({@link DockRow#splitAtOpenLines}). */
+    @NonNull
+    private static DockLayout splitBand(@NonNull DockLayout layout, int row) {
+        if (row < 0 || row >= layout.rows().size()) return layout;
+        List<DockRow> parts = layout.rows().get(row).splitAtOpenLines();
+        if (parts.size() == 1) return layout;
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        rows.remove(row);
+        rows.addAll(row, parts);
+        return layout.withRows(rows);
+    }
+
+    /** Where {@code item}, at {@code spot} before a split of its row, stands after it. */
+    @NonNull
+    private static Spot spotAfterSplit(@NonNull DockLayout layout, @NonNull Spot spot, @NonNull DockItem item) {
+        int line = item.line();
+        int row = spot.row;
+        while (row < layout.rows().size() && line >= layout.rows().get(row).lines()) {
+            line -= layout.rows().get(row).lines();
+            row++;
+        }
+        return Spot.of(row, spot.page, item.first(), line);
     }
 
     /**
@@ -235,19 +364,23 @@ public final class DockEdit {
         if (item.isBlock() && spot.page == 0 && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
         int width = item.width();
         if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(NO_ROOM_THERE);
+        // In its own row an item keeps its line; into another it goes to the first, and must fit its lines.
+        int toLine = spot.row == toRow ? item.line() : 0;
+        DockItem landed = item.withFirst(toFirst).withLine(toLine);
+        if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(NO_ROOM_THERE);
         int hit = -1;
         int hits = 0;
         for (int i = 0; i < target.size(); i++) {
             if (samePage && i == at) continue;
             DockItem other = target.get(i);
-            if (other.first() < toFirst + width && other.end() > toFirst) {
+            if (other.overlaps(landed)) {
                 hit = i;
                 hits++;
             }
         }
         DockLayout next;
         if (hits == 0) {
-            DockItem moved = item.withFirst(toFirst).withPill(samePage ? item.pill() : DockItem.NO_PILL);
+            DockItem moved = landed.withPill(samePage ? item.pill() : DockItem.NO_PILL);
             if (samePage) {
                 source.set(at, moved);
             } else {
@@ -256,18 +389,19 @@ public final class DockEdit {
             }
             next = setPage(layout, spot.row, spot.page, source);
             if (!samePage) next = setPage(next, toRow, toPage, target);
-        } else if (hits == 1 && target.get(hit).width() == width && target.get(hit).first() == toFirst) {
+        } else if (hits == 1 && target.get(hit).width() == width && target.get(hit).first() == toFirst
+            && target.get(hit).line() == toLine && target.get(hit).height() == item.height()) {
             DockItem other = target.get(hit);
             int itemPill = samePage ? item.pill() : DockItem.NO_PILL;
             int otherPill = samePage ? other.pill() : DockItem.NO_PILL;
-            source.set(at, other.withFirst(item.first()).withPill(itemPill));
-            target.set(hit, item.withFirst(toFirst).withPill(otherPill));
+            source.set(at, other.withFirst(item.first()).withLine(item.line()).withPill(itemPill));
+            target.set(hit, landed.withPill(otherPill));
             next = setPage(layout, spot.row, spot.page, source);
             if (!samePage) next = setPage(next, toRow, toPage, target);
         } else {
             return Result.refused(NO_ROOM_THERE);
         }
-        return finish(layouts, kind, next, Spot.of(toRow, toPage, toFirst));
+        return finish(layouts, kind, next, Spot.of(toRow, toPage, toFirst, toLine));
     }
 
     /** Gives the item the cells {@code first} to {@code first + width - 1}: free cells inside the grid. */
@@ -290,13 +424,14 @@ public final class DockEdit {
         if (first < 0 || (long) first + width > layout.cells()) {
             return Result.refused("It cannot be wider than the row: the row has " + layout.cells() + " cells.");
         }
+        DockItem resized = item.withFirst(first).withWidth(width);
         for (int i = 0; i < items.size(); i++) {
             if (i == at) continue;
-            DockItem other = items.get(i);
-            if (other.first() < first + width && other.end() > first) return Result.refused(NO_ROOM_WIDTH);
+            if (items.get(i).overlaps(resized)) return Result.refused(NO_ROOM_WIDTH);
         }
-        items.set(at, item.withFirst(first).withWidth(width));
-        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), Spot.of(spot.row, spot.page, first));
+        items.set(at, resized);
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items),
+            Spot.of(spot.row, spot.page, first, item.line()));
     }
 
     /**
@@ -616,23 +751,32 @@ public final class DockEdit {
         return found.pages().get(page);
     }
 
-    /** The index on its page of the item that covers {@code spot.first}, or -1. */
+    /** The index on its page of the item that covers {@code spot.first} on {@code spot.line}, or -1. */
     private static int indexOf(@NonNull DockLayout layout, @Nullable Spot spot) {
         if (spot == null) return -1;
         List<DockItem> items = pageOf(layout, spot.row, spot.page);
         if (items == null) return -1;
         for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).first() <= spot.first && spot.first < items.get(i).end()) return i;
+            if (items.get(i).covers(spot.line, spot.first)) return i;
         }
         return -1;
     }
 
-    /** The first cell of the first run of {@code width} free cells, or -1; {@code skip} is an index counted as free. */
+    /** {@link #firstFreeRun(List, int, int, int, int)} on the first line. */
     private static int firstFreeRun(@NonNull List<DockItem> items, int cells, int width, int skip) {
+        return firstFreeRun(items, cells, width, skip, 0);
+    }
+
+    /**
+     * The first cell of the first run of {@code width} free cells on {@code line}, or -1; {@code skip}
+     * is an index counted as free. A tall item from a line above takes its cells on this one.
+     */
+    private static int firstFreeRun(@NonNull List<DockItem> items, int cells, int width, int skip, int line) {
         boolean[] used = new boolean[Math.max(0, cells)];
         for (int i = 0; i < items.size(); i++) {
             if (i == skip) continue;
             DockItem item = items.get(i);
+            if (line < item.line() || line >= item.lineEnd()) continue;
             for (int c = Math.max(0, item.first()); c < Math.min(cells, item.end()); c++) used[c] = true;
         }
         int run = 0;
@@ -664,8 +808,16 @@ public final class DockEdit {
         Set<Integer> closed = new HashSet<>();
         int open = DockItem.NO_PILL;
         int previousEnd = Integer.MIN_VALUE;
+        int line = Integer.MIN_VALUE;
         for (DockItem item : sorted) {
             int pill = item.pill();
+            if (item.line() != line) {
+                // A new line closes the pill open on the line above.
+                line = item.line();
+                if (open != DockItem.NO_PILL) closed.add(open);
+                open = DockItem.NO_PILL;
+                previousEnd = Integer.MIN_VALUE;
+            }
             if (pill != open) {
                 if (open != DockItem.NO_PILL) closed.add(open);
                 open = pill;

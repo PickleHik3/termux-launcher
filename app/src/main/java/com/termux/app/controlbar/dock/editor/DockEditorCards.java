@@ -142,6 +142,8 @@ public final class DockEditorCards {
         fieldParams.topMargin = DockEditorLook.dp(context, 4);
         column.addView(field, fieldParams);
         column.addView(labelHelp(context));
+        com.termux.app.controlbar.dock.DockItem item = controller.itemAt(spot);
+        if (spot != null && item != null) DockThingCards.height(context, column, controller, spot, item);
     }
 
     /** The card's title for a button of {@code kind}: what it is. */
@@ -354,6 +356,12 @@ public final class DockEditorCards {
     /** A stepper whose "−" is dimmed and does nothing when {@code canLess} is false (at its least). */
     static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
                         @NonNull String value, boolean canLess, @NonNull Runnable less, @NonNull Runnable more) {
+        stepper(context, column, label, value, canLess, true, less, more);
+    }
+
+    /** A stepper whose "−" and "+" are dimmed and do nothing when they cannot step ({@code canLess}, {@code canMore}). */
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label, @NonNull String value,
+                        boolean canLess, boolean canMore, @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
         minus.setContentDescription(context.getString(R.string.dock_editor_less));
@@ -367,6 +375,10 @@ public final class DockEditorCards {
         controls.addView(shown);
         TextView plus = DockEditorLook.chip(context, controls, "+", false, v -> more.run());
         plus.setContentDescription(context.getString(R.string.dock_editor_more));
+        if (!canMore) {
+            plus.setEnabled(false);
+            plus.setAlpha(DISABLED_ALPHA);
+        }
     }
 
     // ------------------------------------------------------------------------------ forms

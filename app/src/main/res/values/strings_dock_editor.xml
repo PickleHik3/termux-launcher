@@ -199,6 +199,12 @@
     <!-- The Dock edited in edit mode, like widgets. -->
     <string name="dock_things_replace">Replace</string>
     <string name="dock_things_width">Width</string>
+    <string name="dock_things_height">Height</string>
+    <string name="dock_things_add">Add to the Dock</string>
+    <plurals name="dock_editor_rows_tall">
+        <item quantity="one">%d row</item>
+        <item quantity="other">%d rows</item>
+    </plurals>
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>

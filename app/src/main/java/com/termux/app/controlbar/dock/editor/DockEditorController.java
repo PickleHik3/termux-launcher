@@ -311,9 +311,33 @@ public final class DockEditorController {
         return mStage.geometry();
     }
 
-    /** The rows that show in the keyboard state in front. */
+    /**
+     * The rows of the grid that show in the keyboard state in front: lines, so a band of two counts
+     * two; the A-Z strip is not counted, as the row limits do not count it.
+     */
     public int rowsShown() {
-        return layout().rowsShown(mTyping).size();
+        int lines = 0;
+        for (DockRow row : layout().rowsShown(mTyping)) if (!row.isAzStrip()) lines += Math.max(1, row.lines());
+        return lines;
+    }
+
+    /** Opens the one Add sheet on the Dock (edit mode's); set by the edit mode that hosts the editor. */
+    @Nullable private Runnable mAddOpener;
+    /** The empty cell the Add sheet was opened on: the next item added lands there. Null for the first free cell. */
+    @Nullable private DockEdit.Spot mAddAt;
+
+    public void setAddOpener(@Nullable Runnable opener) {
+        mAddOpener = opener;
+    }
+
+    /**
+     * Opens the Add sheet aimed at {@code at} (a tap on an empty cell), or at the first free cell
+     * for null (the Dock card's Add).
+     */
+    public void openAddAt(@Nullable DockEdit.Spot at) {
+        if (!isOpen() || mAddOpener == null) return;
+        mAddAt = at;
+        mAddOpener.run();
     }
 
     /** The "Add button" sheet's entries for the layout being arranged. */
@@ -327,7 +351,7 @@ public final class DockEditorController {
     public DockItem itemAt(@Nullable DockEdit.Spot spot) {
         if (spot == null) return null;
         for (DockItem item : layout().itemsOf(spot.row, spot.page)) {
-            if (spot.first >= item.first() && spot.first < item.end()) return item;
+            if (item.covers(spot.line, spot.first)) return item;
         }
         return null;
     }
@@ -473,9 +497,33 @@ public final class DockEditorController {
         refresh();
     }
 
-    /** A tap on the Dock at {@code target}. */
+    /**
+     * A tap on the Dock at {@code target}. An empty cell, with nothing selected, opens the Add
+     * sheet aimed at it (its row, line and cell on the page in front); with a selection the tap
+     * clears it first, as before.
+     */
     public void tap(@NonNull DockEditorGestures.Target target) {
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL && mSelection.equals(Selection.NONE)
+            && target.row >= 0 && !railed()) {
+            openAddAt(DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line));
+            return;
+        }
         select(DockEditorGestures.tap(mSelection, target));
+    }
+
+    /** Whether the item at {@code spot} could be {@code height} rows tall: the Height stepper's "+" is dimmed otherwise. */
+    public boolean canSetHeight(@NonNull DockEdit.Spot spot, int height) {
+        DockItem item = itemAt(spot);
+        return item != null && !isReserved(item) && DockEdit.setHeight(layouts(), mKind, spot, height).isOk();
+    }
+
+    /** Makes the item at {@code spot} {@code height} rows tall: reaching down joins the row under it. */
+    public boolean setHeight(@NonNull DockEdit.Spot spot, int height) {
+        DockItem item = itemAt(spot);
+        if (item != null && item.height() == height) return true;
+        if (item == null || isReserved(item)) return step(DockEdit.Result.refused(DockRefusals.STATUS_CELL), null);
+        DockEdit.Result result = DockEdit.setHeight(layouts(), mKind, spot, height);
+        return step(result, result.spot());
     }
 
     /** A long press on the Dock at {@code target}: with items selected, that item joins them. */
@@ -915,7 +963,8 @@ public final class DockEditorController {
         if (entry.block != null) {
             if (mPick != null) return;
             DockBlock block = entry.block;
-            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
+                (base, at) -> DockEdit.addAt(base, mKind, at, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -960,7 +1009,8 @@ public final class DockEditorController {
             }
             return done;
         }
-        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
+        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button),
+            (base, at) -> DockEdit.addAt(base, mKind, at, button));
         if (done) closeCardQuietly();
         return done;
     }
@@ -968,7 +1018,8 @@ public final class DockEditorController {
     /** Adds {@code block} as the sheet's tap does: the selected row or the first row with room, the page in front. */
     public boolean placeBlock(@NonNull DockBlock block) {
         if (!isOpen()) return false;
-        return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+        return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
+            (base, at) -> DockEdit.addAt(base, mKind, at, block));
     }
 
     /**
@@ -984,26 +1035,22 @@ public final class DockEditorController {
             say(Say.BUTTON_GONE);
             return false;
         }
-        DockEdit.Spot at = DockEdit.Spot.of(spot.row, spot.page, old.first());
+        DockEdit.Spot at = DockEdit.Spot.of(spot.row, spot.page, old.first(), old.line());
         if (button != null && !old.isBlock()) {
             return step(DockEdit.setButton(layouts(), mKind, at, button), at);
         }
+        // The old one goes and the new one comes in at its first cell and line, as wide as it was
+        // (a block at least its least width); one line tall, so a band the old one held may split.
         DockEdit.Result result = DockEdit.remove(layouts(), mKind, at);
+        int width = block != null ? Math.max(block.minCells(), old.width()) : old.width();
         if (result.isOk()) {
             DockLayouts removed = result.layouts();
-            result = block != null ? DockEdit.add(removed, mKind, at.row, at.page, block)
-                : DockEdit.add(removed, mKind, at.row, at.page, button);
-        }
-        if (result.isOk() && result.spot() != null && result.spot().first != at.first) {
-            result = DockEdit.move(result.layouts(), mKind, result.spot(), at.row, at.page, at.first);
-        }
-        int width = block != null ? Math.max(block.minCells(), old.width()) : old.width();
-        if (result.isOk() && result.spot() != null) {
-            DockItem placed = null;
-            for (DockItem item : result.layouts().of(mKind).itemsOf(at.row, at.page)) {
-                if (item.first() == result.spot().first) placed = item;
-            }
-            if (placed != null && placed.width() != width) {
+            DockEdit.Spot into = DockEdit.Spot.of(at.row, at.page, at.first, Math.min(at.line,
+                removed.of(mKind).rows().get(at.row).lines() - 1));
+            result = block != null
+                ? DockEdit.addItemAt(removed, mKind, into, width, DockItem.block(block, 0, width))
+                : DockEdit.addAt(removed, mKind, into, button);
+            if (result.isOk() && button != null && width > 1 && result.spot() != null) {
                 result = DockEdit.resize(result.layouts(), mKind, result.spot(), result.spot().first, width);
             }
         }
@@ -1013,6 +1060,23 @@ public final class DockEditorController {
     /** One try at adding into a row and page of {@code base}. */
     private interface Adding {
         @NonNull DockEdit.Result into(@NonNull DockLayouts base, int row, int page);
+    }
+
+    /** Adding at one cell of {@code base}: the empty cell the Add sheet was opened on. */
+    private interface AddingAt {
+        @NonNull DockEdit.Result at(@NonNull DockLayouts base, @NonNull DockEdit.Spot at);
+    }
+
+    /**
+     * {@link #place(Adding)}, or at the empty cell the Add sheet was opened on: the item lands
+     * there, or the refusal says why. The aim is used once.
+     */
+    private boolean place(@NonNull Adding adding, @NonNull AddingAt addingAt) {
+        DockEdit.Spot aim = mAddAt;
+        mAddAt = null;
+        if (aim == null) return place(adding);
+        DockEdit.Result result = addingAt.at(layouts(), aim);
+        return step(result, result.isOk() ? result.spot() : null);
     }
 
     /**
@@ -1211,7 +1275,23 @@ public final class DockEditorController {
         step(DockEdit.setRowHeight(layouts(), mKind, layout().rowHeightDp() + delta * ROW_HEIGHT_STEP_DP), null);
     }
 
-    /** The Grid card's "Rows" stepper: a row at the bottom, or the last empty row goes. */
+    /** Whether the "Rows" stepper can step by {@code delta}: a row fits at the bottom, or the bottom row is empty. */
+    public boolean canStepRows(int delta) {
+        if (!isOpen()) return false;
+        List<DockRow> rows = layout().rows();
+        if (delta > 0) {
+            DockRow.Show show = mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
+            return DockEdit.addRow(layouts(), mKind, rows.size() - 1, show).isOk();
+        }
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            DockRow row = rows.get(i);
+            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            return empty(row);
+        }
+        return false;
+    }
+
+    /** The "Rows" stepper: an empty row at the bottom, or the empty bottom row goes (a filled one is refused). */
     public void stepRows(int delta) {
         List<DockRow> rows = layout().rows();
         if (delta > 0) {
@@ -1219,13 +1299,26 @@ public final class DockEditorController {
             step(DockEdit.addRow(layouts(), mKind, rows.size() - 1, show), null);
             return;
         }
+        // Only the bottom row goes, and only when it is empty (the A-Z strip is not a row of the grid).
         for (int i = rows.size() - 1; i >= 0; i--) {
-            if (rows.get(i).shows(mTyping) && empty(rows.get(i))) {
+            DockRow row = rows.get(i);
+            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            if (!empty(row)) break;
+            if (row.lines() > 1) {
+                step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, row.withLines(row.lines() - 1))))), null);
+            } else {
                 step(DockEdit.removeRow(layouts(), mKind, i), null, removedRow(i));
-                return;
             }
+            return;
         }
         say(Say.NO_EMPTY_ROW);
+    }
+
+    @NonNull
+    private static List<DockRow> withRow(@NonNull List<DockRow> rows, int index, @NonNull DockRow row) {
+        List<DockRow> next = new ArrayList<>(rows);
+        next.set(index, row);
+        return next;
     }
 
     private static boolean empty(@NonNull DockRow row) {

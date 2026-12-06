@@ -21,6 +21,7 @@ import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
@@ -53,7 +54,7 @@ final class DockThingCards {
             if (item == null) return;
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
             else DockEditorCards.build(Card.BUTTON, holder, controller, apps);
-            head(holder, glyph(context, R.drawable.ic_ms_swap_horiz, R.string.dock_things_replace, replace),
+            head(holder, glyph(context, R.drawable.ic_ms_find_replace, R.string.dock_things_replace, replace),
                 glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
             return;
         }
@@ -82,7 +83,22 @@ final class DockThingCards {
             width > item.block().minCells(),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
+        if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
         if (item.block() == DockBlock.READINGS) readings(context, column, editMode);
+    }
+
+    /**
+     * The Height stepper of a button's or the Pinned apps' card: rows tall. Reaching down joins the
+     * row under it when that row shows and turns like its own; the refusal says so otherwise.
+     */
+    static void height(@NonNull Context context, @NonNull LinearLayout column,
+                       @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot, @NonNull DockItem item) {
+        int height = item.height();
+        DockEditorCards.stepper(context, column, R.string.dock_things_height,
+            context.getResources().getQuantityString(R.plurals.dock_editor_rows_tall, height, height),
+            height > 1, controller.canSetHeight(spot, height + 1),
+            () -> controller.setHeight(spot, Math.max(1, height - 1)),
+            () -> controller.setHeight(spot, height + 1));
     }
 
     /** The readings' names, in {@link BarReadingSwitches#SWITCHED}'s order. */
@@ -133,13 +149,15 @@ final class DockThingCards {
         View keyboard = glyph(context, typing ? R.drawable.ic_rl_keyboard : R.drawable.ic_rl_keyboard_hide,
             typing ? R.string.dock_editor_show_down : R.string.dock_editor_show_typing, controller::toggleTyping);
         View[] glyphs;
+        // Add opens the one Add sheet; what is picked lands in the first free cell.
+        View add = glyph(context, R.drawable.ic_rl_add, R.string.dock_things_add, () -> controller.openAddAt(null));
         if (kind == DockLayoutKind.HOME) {
-            glyphs = new View[] {keyboard};
+            glyphs = new View[] {add, keyboard};
         } else {
             boolean linked = controller.linked();
             glyphs = new View[] {glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
                 linked ? R.string.dock_editor_linked_label : R.string.dock_editor_unlinked_label,
-                controller::tapLink), keyboard};
+                controller::tapLink), add, keyboard};
         }
         titleLine(context, stack, context.getString(R.string.edit_mode_card_control_bar),
             DockThings.layoutWords(context, kind), glyphs);
@@ -153,6 +171,10 @@ final class DockThingCards {
         DockEditorCards.slider(context, stack, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
             DockLayout.MAX_CELLS, 1, layout.cells(), String::valueOf, controller::setCells,
             () -> controller.layout().cells());
+        // Rows × columns: the rows of the grid (lines), a row added at the bottom, the empty bottom one taken.
+        DockEditorCards.stepper(context, stack, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
+            controller.canStepRows(-1), controller.canStepRows(1),
+            () -> controller.stepRows(-1), () -> controller.stepRows(1));
         DockEditorCards.slider(context, stack, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
             DockLayout.MAX_ROW_HEIGHT_DP, DockEditorController.ROW_HEIGHT_STEP_DP, layout.rowHeightDp(),
             dp -> context.getString(R.string.dock_editor_dp, dp), controller::setRowHeight,

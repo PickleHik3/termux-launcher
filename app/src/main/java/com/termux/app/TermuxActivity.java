@@ -17283,6 +17283,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void openAddReplacing(@NonNull String id) {
                         mEditMode.openAddReplacing(id);
                     }
+                    @Override public void openAddFor(@NonNull String id) {
+                        mEditMode.openAddFor(id);
+                    }
                     @Nullable @Override public String statusPlace() {
                         return mEditMode.barStatusPlace();
                     }

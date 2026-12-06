@@ -2716,6 +2716,16 @@ public final class EditModeController {
         mAddSheet.open(mThings.find(thingId), thingId);
     }
 
+    /**
+     * Opens the Add sheet on {@code thingId}'s things, adding: the Dock's empty-cell tap and its
+     * card's Add. Does nothing until the one Add sheet registers.
+     */
+    public void openAddFor(@NonNull String thingId) {
+        if (mAddSheet == null) return;
+        Thing found = mThings.find(thingId);
+        mAddSheet.open(found != null ? found : new Thing(thingId, thingId, null, thingId, null), null);
+    }
+
     /** The place in front as a thing: Home or the Workspace. */
     @NonNull
     private String placeThing() {

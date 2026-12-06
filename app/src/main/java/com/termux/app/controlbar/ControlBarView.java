@@ -1501,15 +1501,19 @@ public final class ControlBarView extends View {
                 boxes.add(stageBox(span.from, band.top, span.to, band.bottom, dx, dy));
             }
             List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
+            // The band's lines, as placeGrid placed them: an item stands in its own lines.
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, band.top, band.bottom, gap);
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
-                if (item.first() < 0 || item.end() > cells) continue;
+                if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
-                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first()),
-                    stageBox(span.from, band.top, span.to, band.bottom, dx, dy), item.width()));
+                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
+                    stageBox(span.from, linesGrid.from(item.line()), span.to,
+                        linesGrid.to(item.line(), item.height()), dx, dy), item.width(), item.height()));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
-                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items));
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items,
+                row.lines()));
         }
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
             stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
@@ -1606,15 +1610,22 @@ public final class ControlBarView extends View {
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
-                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
+                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
+                    || item.lineEnd() > row.lines()) {
+                    continue;
+                }
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                // A block stands in its own lines of the band; one line is the whole band.
+                float blockTop = linesGrid.from(item.line());
+                float blockBottom = linesGrid.to(item.line(), item.height());
                 if (staged && mStatusReserved && item.block().isStatus()) {
                     // Held for the status row while another bar draws it: the cells keep their room
                     // (the stage's rows and drops follow the layout), nothing is drawn in them.
                     continue;
                 }
-                placeBlock(rows, item.block(), span.from, span.to, y, bottom, cardPad, tool, capsule);
+                placeBlock(rows, item.block(), span.from, span.to, blockTop, blockBottom, cardPad, tool, capsule);
             }
             y = bottom;
         }
@@ -2171,10 +2182,11 @@ public final class ControlBarView extends View {
     private float placeButtonBand(@NonNull List<com.termux.app.controlbar.dock.DockRow> rows, float top,
                                   float left, float right, @NonNull RectF band) {
         if (rows.isEmpty()) return top;
-        float row = dp(mButtonRows.rowDp());
         float gap = dp(DockButtonRows.ROW_GAP_DP);
         float y = top;
         for (com.termux.app.controlbar.dock.DockRow r : rows) {
+            // A band of buttons is its lines tall (DockBands), as the measure pass counts it.
+            float row = dp(mButtonRows.buttonRowDp(r));
             placeRow(r, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP));
             y += row + gap;
         }
