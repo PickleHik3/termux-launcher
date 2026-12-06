@@ -209,6 +209,16 @@ public class MediaSeekViewTest {
     }
 
     @Test
+    public void clocksArePreparedBeforeDrawing() {
+        // The label is ready as soon as the playback is set; onDraw only paints it.
+        mView.setPlayback(track("a", true));
+        assertEquals(MediaSeek.clock(10_000L), mView.elapsedLabel());
+        mView.setPlayback(new TopPaneMediaState("com.music", "Title a", "Artist", "Music", null, 20_000L,
+            LENGTH, false, 1L, 7, "a", true, 0f, true));
+        assertEquals(MediaSeek.clock(20_000L), mView.elapsedLabel());
+    }
+
+    @Test
     public void unknownPositionDoesNotScheduleTicks() {
         mView.dispatchWindowVisibilityChanged(View.VISIBLE);
         mView.setTicking(true);
