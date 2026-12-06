@@ -375,7 +375,10 @@ public final class DockLayoutStore {
         DockLayout next = DockSwitchPolicy.apply(home, was, now);
         if (next.equals(home)) return;
         String refused = store(mCurrent.with(DockLayoutKind.HOME, next));
-        if (refused != null) warn("a switch change could not reach the stored Home: " + refused);
+        if (refused == null) return;
+        // Keep the flip pending: the next refresh tries it again rather than losing it.
+        mSwitches = was;
+        warn("a switch change could not reach the stored Home: " + refused);
     }
 
     public void addListener(@NonNull Listener listener) {
