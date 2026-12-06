@@ -107,7 +107,7 @@ Pane, window, session-browser and terminal actions need **Multiplexer** on, exce
 | `window.move` | Move window to… | `to`: `left`, `right`, or a place in the row counted from 1 (required) | |
 | `window.move_left` | Move window left | | |
 | `window.move_right` | Move window right | | |
-| `window.rename` | Rename window | `name`: up to 14 characters; empty restores the automatic label (required) | |
+| `window.rename` | Rename window | `name`: empty restores the automatic label (required) | |
 | `window.rename_prompt` | Rename window… | | `Ctrl+Alt+R` (on) |
 
 The row counts the [display window](X11_Display.md) where it stands, so `window.select`,

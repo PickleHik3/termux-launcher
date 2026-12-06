@@ -33,9 +33,6 @@ final class PlaceDrawer {
     @NonNull private final RectF mBadge;
     /** Whether the badge draws its label: decided at layout by {@link #fitBadge}. */
     private boolean mLabelShown = true;
-    /** The rows {@link #mLabelShown} was decided for, and the room they were fitted in; null while unfitted. */
-    @Nullable private ControlBarRows mFittedRows;
-    private float mFitRoom;
     @Nullable private final Drawable mHomeIcon;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
@@ -108,37 +105,19 @@ final class PlaceDrawer {
             clearBadge();
             return;
         }
-        mFittedRows = rows;
-        mFitRoom = room;
         mBadge.right = mBadge.left + badgeWidthWithin(rows, room);
         mLabelShown = fits(fullWidth(rows), room);
-    }
-
-    /**
-     * The label decision is keyed to the rows it was made for: rows that changed since the last
-     * {@link #fitBadge} (a Workspace's new name, Home to a Workspace) are fitted again in the same
-     * room before they draw, so a stale answer never clips a longer label or hides a shorter one.
-     */
-    private void refitIfRowsChanged(@NonNull ControlBarRows rows) {
-        if (rows == mFittedRows || mFitRoom <= 0f) return;
-        mFittedRows = rows;
-        mBadge.right = mBadge.left + badgeWidthWithin(rows, mFitRoom);
-        mLabelShown = fits(fullWidth(rows), mFitRoom);
     }
 
     /** Empties the badge (nothing drawn, nothing to hit) and forgets the label decision. */
     void clearBadge() {
         mBadge.setEmpty();
         mLabelShown = true;
-        mFittedRows = null;
-        mFitRoom = 0f;
     }
 
     /** A badge set by a layout that does not fit it (a capsule, the rail): its label is as it reads. */
     void unfitBadge() {
         mLabelShown = true;
-        mFittedRows = null;
-        mFitRoom = 0f;
     }
 
     /** Whether the badge draws its label, as {@link #fitBadge} last decided. */
@@ -186,7 +165,6 @@ final class PlaceDrawer {
      */
     void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows, int placeBacking) {
         if (mBadge.isEmpty()) return;
-        refitIfRowsChanged(rows);
         float half = Math.min(mBadge.width(), mBadge.height()) / 2f;
         float corner = mCornerPx < 0f ? half : Math.min(mCornerPx, half);
         mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);

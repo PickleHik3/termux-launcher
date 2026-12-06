@@ -1320,11 +1320,11 @@ public final class LauncherToolRegistry {
         // renamed the shell — which made every stroke and every palette row read as a lie and left
         // the window itself unnameable.
         addUi(map, TOOL_WINDOW_RENAME,
-            "Rename the current window, the tab it occupies in the window bar. Names are capped"
-                + " at 14 characters; an empty name restores the automatic process/directory label.",
+            "Rename the current window, the tab it occupies in the window bar."
+                + " An empty name restores the automatic process/directory label.",
             schemaObject()
                 .withString("name",
-                    "New name, capped at 14 characters. Empty restores the automatic label.", true)
+                    "New name. Empty restores the automatic label.", true)
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_rename, 0, null, REQUIRES_SPLITS);
