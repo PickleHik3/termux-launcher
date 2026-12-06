@@ -26,6 +26,14 @@ public final class TerlGlass {
      */
     public static final int READABLE_OPACITY_FLOOR_PERCENT = 30;
 
+    /**
+     * The least Blur an edit surface wears, dp: Frost's Mist stop, a stop the wallpaper blur cache
+     * already holds, so the widgets behind a card turn soft in every Look.
+     */
+    public static final int EDIT_BLUR_FLOOR_DP =
+        com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
+            com.termux.shared.termux.settings.preferences.FrostStops.MIST);
+
     private TerlGlass() { }
 
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
@@ -87,5 +95,21 @@ public final class TerlGlass {
         String hue = TerlLookStore.tintAmountPercent(tint) == 0 ? null : tint;
         return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), hue,
             look.tintAmountPercent(), look.cornerRadiusDp(), true);
+    }
+
+    /**
+     * What edit mode's surfaces (cards, bar, Add sheet, Dock editor) wear: the sheets' glass with
+     * its Opacity at the sheets' floor whole (no fade under a clear Look) and its Blur at least
+     * {@link #EDIT_BLUR_FLOOR_DP}, so the widgets behind never read through a card. Other sheets use
+     * {@link #resolve}.
+     */
+    @NonNull
+    public static Worn resolveEdit(@NonNull TerlLookStore look) {
+        Worn w = resolve(TerlSurface.SHEETS, look);
+        int blur = TerlBlurStops.snap(Math.max(w.blurDp, EDIT_BLUR_FLOOR_DP));
+        int opacity = Math.max(SHEETS_OPACITY_FLOOR_PERCENT, w.opacityPercent);
+        if (blur == w.blurDp && opacity == w.opacityPercent) return w;
+        return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), w.tintHue,
+            w.tintAmountPercent, w.cornersDp, w.rim);
     }
 }
