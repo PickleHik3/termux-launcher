@@ -294,7 +294,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     @NonNull
     private TextView text(@NonNull Context context, float sp, int color) {
-        TextView text = new TextView(context);
+        // AppCompat's text view: TextViewCompat autosizes only these before API 27.
+        TextView text = new androidx.appcompat.widget.AppCompatTextView(context);
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         text.setTextColor(color);
         text.setSingleLine(true);

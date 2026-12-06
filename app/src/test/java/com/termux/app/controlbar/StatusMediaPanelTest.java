@@ -144,6 +144,17 @@ public class StatusMediaPanelTest {
 
     @Test
     public void mediaTabRowFitsAtMaximumFontScale() {
+        assertTabRowFits();
+    }
+
+    /** Android 8.0 has no platform autosizing: the tab labels must still fit whole. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.O)
+    public void mediaTabRowFitsAtMaximumFontScaleOnApi26() {
+        assertTabRowFits();
+    }
+
+    private void assertTabRowFits() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         for (float scale : new float[] {1f, 1.3f, 2f}) {
             ReadingCardView card = card(activity, scale);
