@@ -112,6 +112,10 @@ public class TopPaneModelsTest {
         assertFalse(TopPaneMediaState.stillOn(drawn, "com.music", 8, "A", "Band", 100_000L, "id-a"));
         assertFalse(TopPaneMediaState.stillOn(drawn, "com.other", 7, "A", "Band", 100_000L, "id-a"));
         assertFalse(TopPaneMediaState.stillOn(null, "com.music", 7, "A", "Band", 100_000L, "id-a"));
+        // One Linux bridge session: another player or track under the same session key sends nothing,
+        // and a track named on one side only is not the same track.
+        assertFalse(TopPaneMediaState.stillOn(drawn, "com.music", 7, "A", "Band", 100_000L, "other#id-a"));
+        assertFalse(TopPaneMediaState.stillOn(drawn, "com.music", 7, "A", "Band", 100_000L, null));
         // Without ids it falls back to the text and the length.
         TopPaneMediaState plain = new TopPaneMediaState("com.music", "A", "Band", "Music", null, 0L, 100_000L,
             true, 0L, 7, null, true);

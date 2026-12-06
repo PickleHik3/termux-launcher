@@ -61,7 +61,7 @@ public class MediaSeekViewTest {
 
     private static TopPaneMediaState track(String id, boolean canSeek) {
         return new TopPaneMediaState("com.music", "Title " + id, "Artist", "Music", null, 10_000L, LENGTH,
-            false, 0L, 7, id, canSeek);
+            true, 0L, 7, id, canSeek);
     }
 
     @Before
@@ -156,6 +156,56 @@ public class MediaSeekViewTest {
         args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 30f);
         mView.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(), args);
         assertTrue(mControls.seeks.isEmpty());
+    }
+
+    @Test
+    public void aSecondFingerNeverTakesOverTheDrag() {
+        mView.setPlayback(track("a", true));
+        long now = SystemClock.uptimeMillis();
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = i;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].y = 14f;
+        }
+        coords[0].x = 100f;
+        coords[1].x = 300f;
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1, props, coords, 0, 0, 1f, 1f,
+            0, 0, 0, 0);
+        assertTrue(mView.onTouchEvent(down));
+        // The second finger goes down and moves; the drag stays with the first.
+        MotionEvent second = MotionEvent.obtain(now, now, MotionEvent.ACTION_POINTER_DOWN
+            | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        mView.onTouchEvent(second);
+        coords[0].x = 100f;
+        coords[1].x = 350f;
+        MotionEvent move = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 2, props, coords, 0, 0, 1f, 1f,
+            0, 0, 0, 0);
+        mView.onTouchEvent(move);
+        // The first finger lifts: the drag ends unsent, whatever the second finger does after.
+        MotionEvent firstUp = MotionEvent.obtain(now, now, MotionEvent.ACTION_POINTER_UP, 2, props, coords, 0, 0,
+            1f, 1f, 0, 0, 0, 0);
+        mView.onTouchEvent(firstUp);
+        MotionEvent.PointerProperties[] one = {props[1]};
+        MotionEvent.PointerCoords[] oneCoords = {coords[1]};
+        MotionEvent up = MotionEvent.obtain(now, now, MotionEvent.ACTION_UP, 1, one, oneCoords, 0, 0, 1f, 1f,
+            0, 0, 0, 0);
+        mView.onTouchEvent(up);
+        assertTrue(mControls.seeks.isEmpty());
+        for (MotionEvent event : new MotionEvent[] {down, second, move, firstUp, up}) event.recycle();
+    }
+
+    @Test
+    public void bufferingHoldsThePositionAndStopsTheTicker() {
+        mView.dispatchWindowVisibilityChanged(View.VISIBLE);
+        mView.setTicking(true);
+        mView.setPlayback(track("a", true));
+        assertTrue(mView.isTickPosted());
+        mView.setPlayback(new TopPaneMediaState("com.music", "Title a", "Artist", "Music", null, 10_000L,
+            LENGTH, true, 1L, 7, "a", true, 0f, true, true));
+        assertFalse(mView.isTickPosted());
     }
 
     @Test

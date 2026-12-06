@@ -55,6 +55,26 @@ public class StatusMediaPanelTest {
         assertNull(panel.artPaintShader());
     }
 
+    @Test
+    public void artIsKeptAtTileSizeOnly() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PhysicalSurface.Spec spec = PhysicalSurfaceViews.spec(activity, PhysicalSurface.Level.RAISED);
+        StatusMediaPanel panel = new StatusMediaPanel(activity, spec, spec.ink, 8f);
+        Bitmap art = Bitmap.createBitmap(3000, 3000, Bitmap.Config.ARGB_8888);
+        panel.bind(new TopPaneMediaState("com.music", "Title", "Artist", "Music", art, 0L, 60_000L, true,
+            0L, 1, "a", true), null);
+        int side = Math.round(StatusMediaPanel.ART_DP * activity.getResources().getDisplayMetrics().density);
+        assertEquals(side, panel.heldArtWidth());
+        assertEquals(side, panel.heldArtHeight());
+        assertTrue(panel.heldArtBytes() <= side * side * 4);
+        // The same art again keeps the one copy.
+        panel.bind(new TopPaneMediaState("com.music", "Title", "Artist", "Music", art, 5L, 60_000L, true,
+            0L, 1, "a", true), null);
+        assertEquals(side, panel.heldArtWidth());
+        panel.clear();
+        assertFalse(panel.holdsArt());
+    }
+
     private static ReadingCardView card(Activity activity, float fontScale) {
         android.content.res.Configuration config = new android.content.res.Configuration(
             activity.getResources().getConfiguration());
@@ -101,8 +121,12 @@ public class StatusMediaPanelTest {
                 60_000L, true, 0L, 1, "a", true));
             org.robolectric.shadows.ShadowLooper.idleMainLooper();
             lay((View) card.getParent());
+            int cell = card.tabAt(0).getWidth();
+            assertTrue("cells have a real width at " + scale, cell > 0);
             for (int i = 0; i < 5; i++) {
                 android.widget.TextView tab = card.tabAt(i);
+                assertTrue("tab " + i + " is one of five equal cells (to a pixel of rounding)",
+                    Math.abs(cell - tab.getWidth()) <= 1);
                 assertEquals(0, tab.getMinWidth());
                 assertEquals(androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_UNIFORM,
                     androidx.core.widget.TextViewCompat.getAutoSizeTextType(tab));
@@ -110,6 +134,10 @@ public class StatusMediaPanelTest {
                 assertTrue("tab " + i + " at " + scale + " has a layout", tab.getLayout() != null);
                 assertEquals("tab " + i + " at font scale " + scale + " is not ellipsized", 0,
                     tab.getLayout().getEllipsisCount(0));
+                assertEquals("tab " + i + " is one line", 1, tab.getLayout().getLineCount());
+                float room = tab.getWidth() - tab.getTotalPaddingLeft() - tab.getTotalPaddingRight();
+                assertTrue("tab " + i + " text " + tab.getLayout().getLineWidth(0) + " fits its cell " + room
+                    + " at font scale " + scale, tab.getLayout().getLineWidth(0) <= room);
             }
             TopPaneFeed.setMedia(null);
         }

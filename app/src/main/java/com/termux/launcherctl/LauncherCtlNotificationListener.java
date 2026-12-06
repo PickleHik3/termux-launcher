@@ -1120,7 +1120,8 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
             state == null ? 0L : state.getLastPositionUpdateTime(),
             token == null ? 0 : token.hashCode(), mediaId, canSeek(state),
             value == PlaybackState.STATE_PLAYING && state != null ? state.getPlaybackSpeed() : 0f,
-            state != null && state.getPosition() != PlaybackState.PLAYBACK_POSITION_UNKNOWN));
+            state != null && state.getPosition() != PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+            value != PlaybackState.STATE_PLAYING && MediaSessionPick.playsOn(value)));
     }
 
     @Nullable
@@ -1181,7 +1182,9 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
             return false;
         }
         // A session that does not take a seek is not sent one, and the bar is told nothing moved.
-        if (!canSeek(readPlaybackState(controller))) return false;
+        PlaybackState playback = readPlaybackState(controller);
+        // Stopped, errored or stateless sessions take no seek, whatever actions they last listed.
+        if (!MediaSessionPick.showsRow(stateOf(playback)) || !canSeek(playback)) return false;
         try {
             controller.getTransportControls().seekTo(positionMs);
         } catch (Throwable throwable) {

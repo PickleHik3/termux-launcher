@@ -65,6 +65,8 @@ final class MediaSeekView extends View {
     /** The track a drag began on; null with no drag. */
     @Nullable private TopPaneMediaState mDragOn;
     private float mDragFraction;
+    /** The finger the drag follows: the first down; a second finger never takes it over. */
+    private int mDragPointer = -1;
     /** The times last written and the second they were written for, so a repaint allocates nothing new. */
     private long mShownSecond = -1L;
     private long mShownDuration = -1L;
@@ -107,7 +109,7 @@ final class MediaSeekView extends View {
         if (was != null && was.positionMs == state.positionMs
             && was.positionUpdatedAtElapsedMs == state.positionUpdatedAtElapsedMs
             && was.playing == state.playing && was.durationMs == state.durationMs
-            && was.speed == state.speed && was.positionKnown == state.positionKnown
+            && was.speed == state.speed && was.waiting == state.waiting && was.positionKnown == state.positionKnown
             && was.canSeek == state.canSeek && was.sameTrackAs(state)) {
             return;
         }
@@ -171,7 +173,8 @@ final class MediaSeekView extends View {
 
     /** Posts the next tick exactly while ticking, attached and in a visible window. */
     private void syncTick() {
-        boolean want = mTicking && mWindowVisible && isAttachedToWindow();
+        // A frozen position (paused, buffering) has nothing to repaint.
+        boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f;
         if (want && !mTickPosted) {
             mTickPosted = true;
             postDelayed(mTick, MediaSeek.tickMs(mLazy));
@@ -307,6 +310,7 @@ final class MediaSeekView extends View {
                     return false;
                 }
                 mDragOn = mState;
+                mDragPointer = event.getPointerId(0);
                 // The popover scrolls: a drag along the track is the track's.
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 mDragFraction = MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight());
@@ -314,17 +318,27 @@ final class MediaSeekView extends View {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (mDragOn == null) return false;
-                mDragFraction = MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight());
+                int move = event.findPointerIndex(mDragPointer);
+                if (move < 0) return true;
+                mDragFraction = MediaSeek.fractionAt(event.getX(move), trackLeft(), trackRight());
                 invalidate();
+                return true;
+            case MotionEvent.ACTION_POINTER_UP:
+                // The drag's own finger leaving ends it unsent; another finger leaving changes nothing.
+                if (mDragOn != null && event.getPointerId(event.getActionIndex()) == mDragPointer) {
+                    mDragOn = null;
+                    invalidate();
+                }
                 return true;
             case MotionEvent.ACTION_UP: {
                 TopPaneMediaState on = mDragOn;
                 mDragOn = null;
                 invalidate();
                 // Only the track the drag began on is sought; a replaced one was dropped above.
-                if (on == null || !on.sameTrackAs(mState)) return on != null;
+                int up = event.findPointerIndex(mDragPointer);
+                if (on == null || up < 0 || !on.sameTrackAs(mState)) return on != null;
                 commit(MediaSeek.timeAt(
-                    MediaSeek.fractionAt(event.getX(), trackLeft(), trackRight()), durationMs()), on);
+                    MediaSeek.fractionAt(event.getX(up), trackLeft(), trackRight()), durationMs()), on);
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:

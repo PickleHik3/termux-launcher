@@ -33,6 +33,8 @@ public final class TopPaneMediaState {
     public final float speed;
     /** Whether {@link #positionMs} is a real report; false when the session says the position is unknown. */
     public final boolean positionKnown;
+    /** Playing but waiting (buffering, connecting, skipping): the position holds still and the glyph shows it. */
+    public final boolean waiting;
 
     public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
                              @Nullable String artist, @Nullable String appLabel,
@@ -64,6 +66,17 @@ public final class TopPaneMediaState {
                              boolean playing, long positionUpdatedAtElapsedMs, int sessionKey,
                              @Nullable String mediaId, boolean canSeek, float speed,
                              boolean positionKnown) {
+        this(packageName, title, artist, appLabel, art, positionMs, durationMs, playing,
+            positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek, speed, positionKnown, false);
+    }
+
+    public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
+                             @Nullable String artist, @Nullable String appLabel,
+                             @Nullable Bitmap art, long positionMs, long durationMs,
+                             boolean playing, long positionUpdatedAtElapsedMs, int sessionKey,
+                             @Nullable String mediaId, boolean canSeek, float speed,
+                             boolean positionKnown, boolean waiting) {
+        this.waiting = playing && waiting;
         this.speed = Math.max(0f, speed);
         this.positionKnown = positionKnown;
         this.sessionKey = sessionKey;
@@ -105,7 +118,7 @@ public final class TopPaneMediaState {
     public TopPaneMediaState withPlaying(boolean nowPlaying) {
         return new TopPaneMediaState(packageName, title, artist, appLabel, art, positionMs,
             durationMs, nowPlaying, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek,
-            nowPlaying ? (speed > 0f ? speed : 1f) : 0f, positionKnown);
+            nowPlaying ? (speed > 0f ? speed : 1f) : 0f, positionKnown, false);
     }
 
     /** The same state without the artwork, for a reader that must not keep the bitmap alive. */
@@ -114,7 +127,7 @@ public final class TopPaneMediaState {
         if (art == null) return this;
         return new TopPaneMediaState(packageName, title, artist, appLabel, null, positionMs,
             durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek, speed,
-            positionKnown);
+            positionKnown, waiting);
     }
 
     /**
@@ -132,12 +145,13 @@ public final class TopPaneMediaState {
 
     /**
      * Whether {@code other} is the same track of the same session: a gesture begun on one must not
-     * land on the other. By media id where both have one, else by title, artist and length.
+     * land on the other. By media id where either has one, else by title, artist and length.
      */
     public boolean sameTrackAs(@Nullable TopPaneMediaState other) {
         if (other == null) return false;
         if (sessionKey != other.sessionKey || !Objects.equals(packageName, other.packageName)) return false;
-        if (!mediaId.isEmpty() && !other.mediaId.isEmpty()) return mediaId.equals(other.mediaId);
+        // One bridge session carries every Linux player: if either side names the track, both must name the same one.
+        if (!mediaId.isEmpty() || !other.mediaId.isEmpty()) return mediaId.equals(other.mediaId);
         return title.equals(other.title) && artist.equals(other.artist) && durationMs == other.durationMs;
     }
 
@@ -160,6 +174,7 @@ public final class TopPaneMediaState {
             && canSeek == that.canSeek
             && speed == that.speed
             && positionKnown == that.positionKnown
+            && waiting == that.waiting
             && mediaId.equals(that.mediaId)
             && Objects.equals(packageName, that.packageName)
             && title.equals(that.title)
@@ -171,6 +186,6 @@ public final class TopPaneMediaState {
     public int hashCode() {
         return Objects.hash(packageName, title, artist, appLabel, System.identityHashCode(art),
             positionMs, durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek,
-            speed, positionKnown);
+            speed, positionKnown, waiting);
     }
 }

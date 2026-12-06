@@ -35,11 +35,14 @@ import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import java.lang.ref.WeakReference;
+
 /**
  * The status popover's Media tab: the album art (or the playing app's icon) beside the title and
  * artist, the live bars ({@link MediaBarsView}), the seek bar ({@link MediaSeekView}) and previous,
- * play or pause, and next as glyphs. Inked from the popover's surface spec. It holds the feed's art
- * bitmap as it is (drawn through a shader, never copied) and lets go of it when it leaves the window.
+ * play or pause, and next as glyphs. Inked from the popover's surface spec. It keeps at most one
+ * copy of the art, scaled to the tile's own pixels (never the feed's bitmap), and lets go of it when
+ * it leaves the window.
  */
 final class StatusMediaPanel extends LinearLayout {
 
@@ -56,6 +59,8 @@ final class StatusMediaPanel extends LinearLayout {
     private static final float TRANSPORT_GAP_DP = 16f;
     /** How strong the tile under an icon is against the ink. */
     private static final int TILE_ALPHA = 18;
+    /** The play glyph while the player is waiting on its stream. */
+    private static final float WAITING_ALPHA = 0.5f;
 
     @NonNull private final ArtView mArt;
     @NonNull private final TextView mTitle;
@@ -81,7 +86,7 @@ final class StatusMediaPanel extends LinearLayout {
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        mArt = new ArtView(context, ColorUtils.setAlphaComponent(ink, TILE_ALPHA), artRadiusPx);
+        mArt = new ArtView(context, ColorUtils.setAlphaComponent(ink, TILE_ALPHA), artRadiusPx, px(ART_DP));
         head.addView(mArt, new LayoutParams(px(ART_DP), px(ART_DP)));
         LinearLayout words = new LinearLayout(context);
         words.setOrientation(VERTICAL);
@@ -180,6 +185,8 @@ final class StatusMediaPanel extends LinearLayout {
         setText(mTitle, state.title.isEmpty() ? state.appLabel : state.title);
         setText(mArtist, state.artist.isEmpty() ? (state.title.isEmpty() ? "" : state.appLabel) : state.artist);
         mSeek.setPlayback(state);
+        // Buffering is playing but waiting: the pause glyph, dimmed, while the position holds still.
+        mPlay.setAlpha(state.waiting ? WAITING_ALPHA : 1f);
         if (mShownPlaying == null || mShownPlaying != state.playing) {
             mShownPlaying = state.playing;
             mPlay.setImageDrawable(AppCompatResources.getDrawable(getContext(),
@@ -236,6 +243,21 @@ final class StatusMediaPanel extends LinearLayout {
     }
 
     @VisibleForTesting
+    int heldArtWidth() {
+        return mArt.mBitmap == null ? 0 : mArt.mBitmap.getWidth();
+    }
+
+    @VisibleForTesting
+    int heldArtHeight() {
+        return mArt.mBitmap == null ? 0 : mArt.mBitmap.getHeight();
+    }
+
+    @VisibleForTesting
+    int heldArtBytes() {
+        return mArt.mBitmap == null ? 0 : mArt.mBitmap.getAllocationByteCount();
+    }
+
+    @VisibleForTesting
     @Nullable
     Shader artPaintShader() {
         return mArt.mPaint.getShader();
@@ -263,31 +285,64 @@ final class StatusMediaPanel extends LinearLayout {
         private final Matrix mMatrix = new Matrix();
         private final RectF mRect = new RectF();
         private final float mRadius;
+        private final int mSidePx;
+        /** The one copy kept, tile-sized; never the feed's bitmap. */
         @Nullable private Bitmap mBitmap;
+        /** The feed's bitmap this copy was made from, held weakly so it is never kept alive. */
+        @Nullable private WeakReference<Bitmap> mSource;
         @Nullable private BitmapShader mShader;
         @Nullable private Drawable mIcon;
 
-        ArtView(@NonNull Context context, int tile, float radiusPx) {
+        ArtView(@NonNull Context context, int tile, float radiusPx, int sidePx) {
             super(context);
+            mSidePx = Math.max(1, sidePx);
             mTile.setColor(tile);
             mRadius = radiusPx;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
         void set(@Nullable Bitmap bitmap, @Nullable Drawable icon) {
-            Bitmap usable = bitmap != null && !bitmap.isRecycled() && bitmap.getWidth() > 0
+            Bitmap source = bitmap != null && !bitmap.isRecycled() && bitmap.getWidth() > 0
                 && bitmap.getHeight() > 0 ? bitmap : null;
-            if (usable == mBitmap && icon == mIcon) return;
-            if (usable != mBitmap) {
-                // The paint lets go of the old shader too, so it pins no old art.
-                mPaint.setShader(null);
-                mBitmap = usable;
-                mShader = usable == null ? null
-                    : new BitmapShader(usable, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                fit();
+            Bitmap was = mSource == null ? null : mSource.get();
+            if (source == null ? mBitmap == null : (source == was && mBitmap != null)) {
+                if (icon != mIcon) {
+                    mIcon = icon;
+                    invalidate();
+                }
+                return;
             }
+            // The paint lets go of the old shader and copy, so nothing pins old art.
+            mPaint.setShader(null);
+            Bitmap old = mBitmap;
+            mBitmap = source == null ? null : tileCopy(source);
+            mSource = mBitmap == null ? null : new WeakReference<>(source);
+            mShader = mBitmap == null ? null
+                : new BitmapShader(mBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            if (old != null && old != mBitmap) old.recycle();
+            fit();
             mIcon = icon;
             invalidate();
+        }
+
+        /**
+         * The art centre-cropped into one square of the tile's own pixels, drawn straight from the
+         * source so no intermediate larger than the tile is made; null when it cannot be drawn.
+         */
+        @Nullable
+        private Bitmap tileCopy(@NonNull Bitmap source) {
+            try {
+                Bitmap copy = Bitmap.createBitmap(mSidePx, mSidePx, Bitmap.Config.ARGB_8888);
+                float scale = mSidePx / (float) Math.min(source.getWidth(), source.getHeight());
+                Matrix matrix = new Matrix();
+                matrix.setScale(scale, scale);
+                matrix.postTranslate((mSidePx - source.getWidth() * scale) / 2f,
+                    (mSidePx - source.getHeight() * scale) / 2f);
+                new Canvas(copy).drawBitmap(source, matrix, mPaint);
+                return copy;
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
 
         @Override
