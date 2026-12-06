@@ -41,7 +41,7 @@ import androidx.core.view.WindowInsetsCompat;
  * completely hidden behind the surface editor that raised it. The band this class positions gives
  * the pill the terminal's geometry from the window's topmost layer.
  */
-final class AppNoticePlacement implements View.OnLayoutChangeListener {
+public final class AppNoticePlacement implements View.OnLayoutChangeListener {
 
     /**
      * The chrome a host that names none hangs from, in order of preference. The container comes
@@ -282,7 +282,7 @@ final class AppNoticePlacement implements View.OnLayoutChangeListener {
     }
 
     /** The bars' reach into the anchor: nothing for a screen whose content already starts below them. */
-    static int insetFloor(int barsTopPx, int anchorTopInWindowPx) {
+    public static int insetFloor(int barsTopPx, int anchorTopInWindowPx) {
         return Math.max(0, barsTopPx - anchorTopInWindowPx);
     }
 

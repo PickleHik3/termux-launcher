@@ -1164,7 +1164,25 @@ public final class WidgetPaneView extends FrameLayout
 
     public int currentPage() { return currentPage; }
 
+    private final int[] noticeAt = new int[2];
+
+    /** Keeps the notice below the status bar and cutout whatever the page's own top is. */
+    private void clearNoticeOfBars() {
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(this);
+        int barsTop = insets == null ? 0 : insets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.statusBars()
+            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
+        getLocationInWindow(noticeAt);
+        int top = com.termux.app.notice.AppNoticePlacement.insetFloor(barsTop, noticeAt[1]);
+        LayoutParams params = (LayoutParams) notice.getLayoutParams();
+        if (params.topMargin == top) return;
+        params.topMargin = top;
+        notice.setLayoutParams(params);
+    }
+
     public void showNotice(@NonNull String message) {
+        clearNoticeOfBars();
         notice.setText(message); notice.setContentDescription(message); notice.setVisibility(VISIBLE);
         notice.removeCallbacks(hideNotice); notice.postDelayed(hideNotice, 3500);
     }
