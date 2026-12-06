@@ -116,6 +116,8 @@ public final class DockPickerCatalogue {
             for (String action : launcherActions) {
                 if (action == null || DockAct.isToolAction(action) || !DockAct.isWord(action)) continue;
                 if (LauncherToolRegistry.isPaletteOnly(action)) continue;
+                // A tool the table in force retires is not offered, as in the palette and Settings.
+                if (LauncherToolRegistry.retiredNow(action)) continue;
                 String id = "action:" + action;
                 boolean seen = false;
                 for (Entry e : out) if (e.id.equals(id)) { seen = true; break; }

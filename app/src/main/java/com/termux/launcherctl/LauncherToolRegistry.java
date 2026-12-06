@@ -1712,6 +1712,14 @@ public final class LauncherToolRegistry {
         return terlTable && isRetiredUnderTerl(name);
     }
 
+    /**
+     * Whether {@code name} is retired by the table in force now ({@link #setTerlDesktop}): for a
+     * list built outside {@link #getUiTools()}, such as the Dock's picker.
+     */
+    public static boolean retiredNow(@Nullable String name) {
+        return retired(name, sTerlTools);
+    }
+
     /** Whether {@code name} is listed with Terl's table in force or not. */
     private static boolean listedUnder(@NonNull String name, boolean terlTable) {
         return terlTable ? !retired(name, true) : !isTerlOnlyTool(name);
