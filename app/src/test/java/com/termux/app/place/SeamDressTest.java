@@ -135,4 +135,17 @@ public class SeamDressTest {
         assertEquals(5, SeamDress.lookPageId(PageKind.TERMINAL, 7, 5, 2));
         assertEquals(2, SeamDress.lookPageId(PageKind.TERMINAL, 7, -1, 2));
     }
+
+    @Test
+    public void editorShowsHomesLookOverTheAiPageAndTheWorkspacesLayout() {
+        // (look screen, layout screen) per page.
+        assertSame(PageKind.HOME, SeamDress.editorLookScreenOf(PageKind.ASSISTANT, true));
+        assertSame(PageKind.TERMINAL, SeamDress.screenOf(PageKind.ASSISTANT));
+        assertSame(PageKind.HOME, SeamDress.editorLookScreenOf(PageKind.HOME, true));
+        assertSame(PageKind.HOME, SeamDress.screenOf(PageKind.HOME));
+        assertSame(PageKind.TERMINAL, SeamDress.editorLookScreenOf(PageKind.TERMINAL, true));
+        assertSame(PageKind.TERMINAL, SeamDress.screenOf(PageKind.TERMINAL));
+        // Terminal only shows no Home look.
+        assertSame(PageKind.TERMINAL, SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false));
+    }
 }

@@ -179,6 +179,19 @@ public final class SeamDress {
     }
 
     /**
+     * The screen whose look the Appearance editor shows over {@code page}: Home's for Home and for
+     * the AI page, which wears Home's look (ADR 0025), while Home is shown ({@code homeShown});
+     * else {@link #screenOf}. The editor's layout half keeps {@link #screenOf}: the AI page wears
+     * the Workspace's layout.
+     */
+    @NonNull
+    public static PageKind editorLookScreenOf(@NonNull PageKind page, boolean homeShown) {
+        if (homeShown && page == PageKind.ASSISTANT)
+            return PageKind.HOME;
+        return screenOf(page);
+    }
+
+    /**
      * The id a page's look values are read under: the wall (Global) for Home's pages, which hold no
      * look of their own, and the Terminal page's id for any other page.
      */
