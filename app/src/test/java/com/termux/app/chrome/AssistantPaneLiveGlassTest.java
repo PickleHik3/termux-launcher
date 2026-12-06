@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -68,6 +69,41 @@ public class AssistantPaneLiveGlassTest {
 
         root.removeView(view);
         assertEquals(0, glass.size());
+    }
+
+    @Test
+    public void aPageHeldOffScreenHoldsNoEntryAndNoBlurFrame() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        GlassService glass = new GlassService(new FramePipeline());
+        Pages pages = new Pages(PageHost.NONE, () -> { });
+        pages.setGlass(glass);
+        PageHost host = new PageHost() {
+            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
+            @Override public DeclaredSlabs glassSlabs() {
+                return new DeclaredSlabs(glass, pages::declareGlass);
+            }
+        };
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root, new ViewGroup.LayoutParams(1080, 1800));
+        AssistantPageView view = new AssistantPageView(activity, host);
+        pages.put(7, view);
+        root.addView(view, new FrameLayout.LayoutParams(1080, 1800));
+        LookGlassStyle look = look(activity);
+        view.applyStyle(style(look));
+        assertEquals(1, glass.size());
+        assertTrue(look.isWorn());
+
+        // The wall hides a page it is not on; the view tree here has no window to aggregate it.
+        view.setVisibility(View.INVISIBLE);
+        view.onVisibilityAggregated(false);
+        assertEquals("off-screen: no entry", 0, glass.size());
+        assertFalse("off-screen: no blur frame held", look.isWorn());
+
+        view.setVisibility(View.VISIBLE);
+        view.onVisibilityAggregated(true);
+        assertEquals("shown again: one entry", 1, glass.size());
+        assertTrue(look.isWorn());
     }
 
     @NonNull private static LookGlassStyle look(@NonNull Activity activity) {

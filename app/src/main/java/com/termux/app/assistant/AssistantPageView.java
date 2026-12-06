@@ -69,6 +69,8 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     private boolean slabWorn;
     /** The Look's blur radius the slab asks its picture at. */
     private int liveBlurDp;
+    /** The visibility the last dress was made for ({@link #onVisibilityAggregated}). */
+    private boolean shownDressed;
     /** Whether the slab holds a glass entry. */
     private boolean liveAsked;
     /** The service moved the slab's kind: ask again. */
@@ -158,11 +160,13 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
      */
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         this.style = style;
+        shownDressed = isShown();
         com.termux.app.chrome.LookGlassStyle look = com.termux.app.chrome.HomeCardDress.look(style);
         com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks asks =
             com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks.current(getContext());
-        holdLook(isAttachedToWindow() && com.termux.app.chrome.HomeCardDress.holdsFrame(asks)
-            ? look : null);
+        // Held and declared only while the page is shown: the wall keeps off-screen pages attached.
+        holdLook(isAttachedToWindow() && isShown()
+            && com.termux.app.chrome.HomeCardDress.holdsFrame(asks) ? look : null);
         float density = getResources().getDisplayMetrics().density;
         float radiusPx = look == null ? 24f * density : PaneGlass.radiusPx(look, density);
         boolean slab = look != null && com.termux.app.chrome.HomeCardDress.glassWorn(look,
@@ -198,7 +202,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
 
     /** {@code attached} is false from onDetachedFromWindow, where the view still reads attached. */
     private void syncLiveGlass(boolean attached) {
-        boolean want = attached && glass.getVisibility() == VISIBLE
+        boolean want = attached && isShown() && glass.getVisibility() == VISIBLE
             && com.termux.app.launcher.widget.builtin.WidgetLiveGlass.wants(
                 android.os.Build.VERSION.SDK_INT, slabWorn);
         if (want && liveSlabs == null) liveSlabs = host.glassSlabs();
@@ -469,6 +473,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (controller == null) return;
+        // The pane's glass entry and blur frame follow the page's visibility, as a Home widget's.
+        if (isVisible != shownDressed) {
+            shownDressed = isVisible;
+            applyStyle(style);
+        }
         if (bot != null) bot.setActive(isVisible);
         if (isVisible) controller.onShown();
         else controller.onHidden();
