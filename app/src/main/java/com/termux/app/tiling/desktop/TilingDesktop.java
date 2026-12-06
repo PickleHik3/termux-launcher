@@ -16,7 +16,6 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.StackAxis;
@@ -244,9 +243,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private static final String LOG_TAG = "TilingDesktop";
-    /** The smallest a window of another kind is usable at when it reports no minimum of its own, in dp. */
-    static final float DEFAULT_MIN_WIDTH_DP = 240f;
-    static final float DEFAULT_MIN_HEIGHT_DP = 200f;
     /** A terminal cell when no terminal is shown to measure, in dp (the default font's). */
     private static final float DEFAULT_CELL_WIDTH_DP = 7.2f;
     private static final float DEFAULT_CELL_HEIGHT_DP = 15f;
@@ -2026,26 +2022,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private long openQuietly(@NonNull WindowSpec spec) {
         Place place = quietPlace();
         return mStack.openIn(place, spec, false);
-    }
-
-    /**
-     * The smallest window {@code windowId} is usable at, in px: a terminal of
-     * {@link DwindleTilingPolicy#TERMINAL_MIN_COLUMNS} by {@link DwindleTilingPolicy#TERMINAL_MIN_ROWS}
-     * cells; another kind's own minimum where its content reports one, else
-     * {@link #DEFAULT_MIN_WIDTH_DP} by {@link #DEFAULT_MIN_HEIGHT_DP}.
-     */
-    @NonNull
-    private float[] minimumOf(long windowId, @NonNull float[] cell) {
-        TilingWindow window = mStack.window(windowId);
-        if (window == null || window.kind() == WindowKind.SHELL) {
-            return new float[] {
-                DwindleTilingPolicy.minWidthForColumns(DwindleTilingPolicy.TERMINAL_MIN_COLUMNS, cell[0]),
-                DwindleTilingPolicy.minHeightForRows(DwindleTilingPolicy.TERMINAL_MIN_ROWS, cell[1])};
-        }
-        TilingWindowContent content = mHost.content(window.kind());
-        int[] own = content == null ? null : content.minimumSizePx(windowId, contentIdOf(window));
-        if (own != null && own.length == 2 && own[0] > 0 && own[1] > 0) return new float[] {own[0], own[1]};
-        return new float[] {DEFAULT_MIN_WIDTH_DP * mDensity, DEFAULT_MIN_HEIGHT_DP * mDensity};
     }
 
     /** A terminal cell's width and height in px, from a shown terminal, else the default font's. */
