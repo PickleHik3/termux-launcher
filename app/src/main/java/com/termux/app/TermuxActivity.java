@@ -41248,15 +41248,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         if (!com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(isTerlDesktopOn(), night))
             return lookAlpha;
-        // A frame dressed before its first layout is measured on the desktop it will stand in.
-        View measured = frame.getWidth() > 0 && frame.getHeight() > 0 ? frame
-            : mTilingDesktop != null ? mTilingDesktop.view() : null;
-        if (measured == null || measured.getWidth() <= 0 || measured.getHeight() <= 0) return lookAlpha;
+        // A frame dressed before its first layout has no place to measure: it keeps the look's
+        // alpha, and is dressed once more, posted, when it has one.
+        if (frame.getWidth() <= 0 || frame.getHeight() <= 0) {
+            dressWindowAfterLayout(frame);
+            return lookAlpha;
+        }
+        View measured = frame;
         com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(measured, mWindowFloorRect,
             mWindowFloorOrigin, mWindowFloorRoot);
         int backdrop = mChrome.ink().windowWallpaper(mWindowFloorRect);
         return com.termux.app.tiling.desktop.WindowInkFloor.groundAlpha(true, lookAlpha, backdrop,
             ground, foreground);
+    }
+
+    /** Dresses the windows again once, after {@code frame}'s first layout; posted, so it never loops a layout. */
+    private void dressWindowAfterLayout(@NonNull View frame) {
+        frame.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b,
+                                                 int ol, int ot, int or, int ob) {
+                if (r - l <= 0 || b - t <= 0) return;
+                v.removeOnLayoutChangeListener(this);
+                v.post(() -> {
+                    mWindowFloorEpoch++;
+                    applyWindowLook();
+                });
+            }
+        });
     }
 
     @Nullable private com.termux.app.tiling.desktop.WindowGroundTint mWindowGroundTint;
