@@ -83,7 +83,10 @@ public final class ShaderListPage {
     /** Never shorter than this thumbnail, whatever the font scale leaves. */
     private static final int TILE_MIN_H_DP = 56;
     private static final int TILE_GAP_DP = 8;
-    /** The pencil's touch target; its artwork is sized on its own, and its width is the thumbnail's when that is narrower. */
+    /**
+     * The pencil's touch target: 48dp where the thumbnail is large enough, else at most half the
+     * thumbnail each way, in its corner, so the picture's centre always applies the shader.
+     */
     private static final int EDIT_DP = 48;
     private static final int LABEL_GAP_DP = 8;
     /** The page's height before it is laid out: the picker's room under the kind row. */
@@ -370,8 +373,9 @@ public final class ShaderListPage {
         int frameH = Math.max(Math.round(TILE_MIN_H_DP * density), room - fixed - label);
         int frameW = Math.max(1, Math.min(Math.round(TILE_MAX_W_DP * density), (int) ((frameH - 1) / mRatio)));
         int tileW = frameW + Math.round(TILE_GAP_DP * density);
-        int editH = Math.round(EDIT_DP * density);
-        int edit = Math.min(editH, frameW);
+        int editMax = Math.round(EDIT_DP * density);
+        int edit = Math.min(editMax, frameW / 2);
+        int editH = Math.min(editMax, (int) (frameW * mRatio) / 2);
         for (View tile : mTiles) {
             ViewGroup.LayoutParams lp = tile.getLayoutParams();
             if (lp.width != tileW) {

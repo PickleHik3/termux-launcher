@@ -179,12 +179,68 @@ public class PhotoShaderPickerLayoutTest {
             View pencil = page.tile(0).findViewById(R.id.live_scene_edit);
             View frame = page.tile(0).findViewById(R.id.live_scene_frame);
             int target = Math.round(48 * mDensity);
-            assertEquals("the pencil is 48dp tall", target, pencil.getHeight());
-            assertEquals("and 48dp wide or the thumbnail's width", Math.min(target, frame.getWidth()),
-                pencil.getWidth());
+            assertEquals("the pencil is 48dp tall, or half the thumbnail", Math.min(target, frame.getHeight() / 2),
+                pencil.getHeight(), 1);
+            assertEquals("and 48dp wide, or half the thumbnail", Math.min(target, frame.getWidth() / 2),
+                pencil.getWidth(), 1);
             View art = ((android.view.ViewGroup) pencil).getChildAt(0);
             assertEquals("its artwork keeps its own 28dp", Math.round(28 * mDensity), art.getLayoutParams().width);
         }
+    }
+
+    private int picked;
+    private int opened;
+
+    /** Where {@code v}'s point (x, y) is in {@code root}, px. */
+    private static float[] inRoot(@NonNull View v, float x, float y, @NonNull View root) {
+        float px = x;
+        float py = y;
+        View cur = v;
+        while (cur != root) {
+            View parent = (View) cur.getParent();
+            px += cur.getLeft() - parent.getScrollX();
+            py += cur.getTop() - parent.getScrollY();
+            cur = parent;
+        }
+        return new float[] {px, py};
+    }
+
+    private void tapAt(@NonNull View root, float[] at) {
+        long t = android.os.SystemClock.uptimeMillis();
+        root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, at[0], at[1], 0));
+        root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_UP, at[0], at[1], 0));
+    }
+
+    @Test
+    public void compactShaderTileRoutesPreviewAndPencilTapsSeparately() {
+        RuntimeEnvironment.setFontScale(1.3f);
+        ShaderListPage page = new ShaderListPage(mThemed, new ShaderListPage.Listener() {
+            @Override public void onPick(@NonNull String id) { picked++; }
+            @Override public void onPickExample(@NonNull String slug) {}
+            @Override public void onOpen(@NonNull String id) { opened++; }
+            @Override public void onOpenExample(@NonNull String slug) {}
+            @Override public void onNew() {}
+            @Override public void onFromPhoto() {}
+            @Override public void onBackToPhoto() {}
+        });
+        // Attached, so a tap's click (posted by the view) runs when the looper idles.
+        mActivity.setContentView(page.root());
+        layOutPage(page.root(), 411, 228);
+        page.showForTest(java.util.Arrays.asList("Waves", "Rain"),
+            com.termux.app.chrome.scene.WallpaperMotion.shader("Waves"));
+        layOutPage(page.root(), 411, 228);
+        View frame = page.tile(0).findViewById(R.id.live_scene_frame);
+        View pencil = page.tile(0).findViewById(R.id.live_scene_edit);
+        picked = 0;
+        opened = 0;
+        tapAt(page.root(), inRoot(frame, frame.getWidth() / 2f, frame.getHeight() / 2f, page.root()));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("a centre tap applies", 1, picked);
+        assertEquals(0, opened);
+        tapAt(page.root(), inRoot(pencil, pencil.getWidth() / 2f, pencil.getHeight() / 2f, page.root()));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("a corner tap edits", 1, opened);
+        assertEquals(1, picked);
     }
 
     @Test
