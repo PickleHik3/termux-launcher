@@ -74,14 +74,18 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * Where a block in the span {@code spanFrom} to {@code spanTo} starts when the pill before it
-     * in its row ends at {@code previousEndPx} (NaN: none): one {@code gapPx} after that pill, so a
-     * badge narrower than its span (Home's house, its label hidden) leaves no hole before the
-     * marks. A pill that ends past {@code spanFrom} is not before the block, and the span is kept.
+     * Where the marks start in their span {@code spanFrom} to {@code spanTo}, from cell
+     * {@code marksFirstCell}, after Home's badge, which ends at {@code badgeRightPx} (NaN: none)
+     * and whose span ends at cell {@code badgeEndCell}: one pill gap {@code gapPx} after the badge,
+     * so a badge narrower than its span (the house, its label hidden) leaves no hole before them.
+     * Only when the two spans meet: anything the layout puts between them keeps its room.
      */
-    public static float afterPreviousPx(float spanFrom, float spanTo, float previousEndPx, float gapPx) {
-        if (Float.isNaN(previousEndPx) || previousEndPx > spanFrom) return spanFrom;
-        return Math.min(spanTo, previousEndPx + gapPx);
+    public static float marksAfterBadgePx(float spanFrom, float spanTo, int marksFirstCell,
+                                          int badgeEndCell, float badgeRightPx, float gapPx) {
+        if (Float.isNaN(badgeRightPx) || badgeEndCell != marksFirstCell || badgeRightPx > spanFrom) {
+            return spanFrom;
+        }
+        return Math.min(spanTo, badgeRightPx + gapPx);
     }
 
     /** The bottom row's height of a two-row bar in {@code place}, in dp. */

@@ -1607,8 +1607,10 @@ public final class ControlBarView extends View {
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
-            // Where Home's badge ends in this row: the marks after it start one gap later.
-            float badgeEnd = Float.NaN;
+            // Home's badge in this row (where its pill ends, the cell after its span): marks right
+            // after it start one pill gap later. Not while staged: the editor picks by cells.
+            float badgeRight = Float.NaN;
+            int badgeEnd = -1;
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
@@ -1619,11 +1621,16 @@ public final class ControlBarView extends View {
                     mReservedCells.add(new RectF(span.from, centre - half, span.to, centre + half));
                     continue;
                 }
-                float from = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS
-                    ? ControlBarPlacement.afterPreviousPx(span.from, span.to, badgeEnd, gap) : span.from;
+                float from = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS && !staged
+                    ? ControlBarPlacement.marksAfterBadgePx(span.from, span.to, item.first(), badgeEnd,
+                        badgeRight, dp(TopStatusBar.GAP_DP))
+                    : span.from;
                 placeBlock(rows, item.block(), from, span.to, y, bottom, cardPad, tool, capsule);
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE && rows.home
-                    && !mBadge.isEmpty()) badgeEnd = mBadge.right;
+                    && !mBadge.isEmpty()) {
+                    badgeRight = mBadge.right;
+                    badgeEnd = item.end();
+                }
             }
             y = bottom;
         }
