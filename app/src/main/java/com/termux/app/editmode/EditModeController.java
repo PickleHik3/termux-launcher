@@ -580,18 +580,6 @@ public final class EditModeController {
      * keyboard moved.
      */
     private final ViewTreeObserver.OnGlobalLayoutListener mPlaceListener = this::place;
-    /** The card's margin changed in the last {@link #place}: a layout is owed before it draws. */
-    private boolean mPlaceRelaid;
-    /**
-     * A frame never draws the card at a margin the next layout moves (a turn's first layout stood
-     * the card under the bar): where {@link #place} changed it, this frame is skipped and the
-     * layout it asked for lands first. It only compares, so it settles in one pass.
-     */
-    private final ViewTreeObserver.OnPreDrawListener mPlaceBeforeDraw = () -> {
-        mPlaceRelaid = false;
-        place();
-        return !mPlaceRelaid;
-    };
 
     public EditModeController(@NonNull Host host) {
         mHost = host;
@@ -877,10 +865,7 @@ public final class EditModeController {
         mUnderTouch = null;
         if (overlay != null) {
             ViewTreeObserver observer = overlay.getViewTreeObserver();
-            if (observer.isAlive()) {
-                observer.removeOnGlobalLayoutListener(mPlaceListener);
-                observer.removeOnPreDrawListener(mPlaceBeforeDraw);
-            }
+            if (observer.isAlive()) observer.removeOnGlobalLayoutListener(mPlaceListener);
             if (overlay.getParent() instanceof ViewGroup) {
                 ((ViewGroup) overlay.getParent()).removeView(overlay);
             }
@@ -1137,7 +1122,6 @@ public final class EditModeController {
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
-        overlay.getViewTreeObserver().addOnPreDrawListener(mPlaceBeforeDraw);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
         mHost.looks().addListener(mLookListener);
@@ -3388,7 +3372,6 @@ public final class EditModeController {
             if (cardParams.bottomMargin != margin) {
                 cardParams.bottomMargin = margin;
                 card.setLayoutParams(cardParams);
-                mPlaceRelaid = true;
             }
             if (mMeter != null && mMeter.getVisibility() == View.VISIBLE) {
                 // Above the card, so it never moves a slider under the finger.
