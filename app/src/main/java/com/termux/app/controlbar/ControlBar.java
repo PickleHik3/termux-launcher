@@ -2560,7 +2560,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadingCard == null) mReadingCard = new ReadingCardView(mView.getContext(), this::closeReadingCard);
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
-        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind());
+        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind(),
+            com.termux.app.statusbar.TopPaneFeed.getMedia() != null);
         // The dock stands above its reading cell by its padding: the gap is kept from the dock's
         // drawn top, not the cell's.
         android.graphics.Rect anchor = new android.graphics.Rect(cell);

@@ -31,7 +31,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
-import com.termux.app.statusbar.MediaWidgetView;
 import com.termux.app.statusbar.TopPaneFeed;
 import com.termux.app.statusbar.TopPaneMediaState;
 import com.termux.app.window.WindowLayer;
@@ -44,14 +43,15 @@ import java.util.Locale;
 /**
  * The status popover (#494), which replaced the card a held reading slot opened (#428): a tab per
  * glyph of the status group (CPU, RAM, battery, weather), each with its two large readings, a short
- * line of its recent samples (the weather's: the hours ahead) and a few facts at the foot; under them
- * the media widget while something plays. It wears the {@link PhysicalSurface} at {@code RAISED}.
+ * line of its recent samples (the weather's: the hours ahead) and a few facts at the foot; and, last
+ * and only while something plays, a Media tab ({@link StatusMediaPanel}). It wears the {@link
+ * PhysicalSurface} at {@code RAISED}.
  * A sheet in the SHEETS layer: a clear scrim takes a touch outside as "close". It stands where
  * {@link StatusPopoverPlacement} says, opening in {@value StatusPopoverPlacement#OPEN_MS} ms and
  * closing in {@value StatusPopoverPlacement#CLOSE_MS} ms. It reads only what {@link ReadingSlot}
  * keeps ({@link ReadingDetails}): no source of its own.
  */
-public final class ReadingCardView extends FrameLayout {
+public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Observer {
 
     /** The surface's width, its corners, its padding and the air between its parts, dp (the board). */
     static final float WIDTH_DP = 300f;
@@ -98,7 +98,13 @@ public final class ReadingCardView extends FrameLayout {
     private final float mDensity;
     @NonNull private final FrameLayout mCard;
     @NonNull private final int[] mInsets;
-    @NonNull private final TextView[] mTabs = new TextView[StatusPopoverPage.TABS.length];
+    /** The row of tabs: the four glyphs, then what is playing. */
+    private static final ReadingKind[] ROW = {ReadingKind.CPU, ReadingKind.RAM, ReadingKind.BATTERY,
+        ReadingKind.WEATHER, StatusPopoverPage.MEDIA_TAB};
+
+    @NonNull private final TextView[] mTabs = new TextView[ROW.length];
+    /** The readings' part of the body; it keeps its room under the Media tab, so every tab is one height. */
+    @NonNull private final LinearLayout mReadings;
     @NonNull private final LinearLayout mFirst;
     @NonNull private final LinearLayout mSecond;
     @NonNull private final SparklineView mLine;
@@ -106,7 +112,7 @@ public final class ReadingCardView extends FrameLayout {
     @NonNull private final TextView mLineEnd;
     @NonNull private final LinearLayout[] mFoot = new LinearLayout[FOOT_ROWS];
     @NonNull private final View mFootRule;
-    @NonNull private final MediaWidgetView mMedia;
+    @NonNull private final StatusMediaPanel mMedia;
     @Nullable private Drawable mMediaIcon;
     @Nullable private String mMediaIconPackage;
 
@@ -144,6 +150,13 @@ public final class ReadingCardView extends FrameLayout {
 
         body.addView(tabs(context), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout pages = new FrameLayout(context);
+        body.addView(pages, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mReadings = new LinearLayout(context);
+        mReadings.setOrientation(LinearLayout.VERTICAL);
+        pages.addView(mReadings, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout big = new LinearLayout(context);
         big.setOrientation(LinearLayout.HORIZONTAL);
@@ -155,10 +168,10 @@ public final class ReadingCardView extends FrameLayout {
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         second.setMarginStart(px(24f));
         big.addView(mSecond, second);
-        body.addView(big, spaced(ViewGroup.LayoutParams.WRAP_CONTENT, GAP_DP));
+        mReadings.addView(big, spaced(ViewGroup.LayoutParams.WRAP_CONTENT, GAP_DP));
 
         mLine = new SparklineView(context, mSpec.ink, mAccent);
-        body.addView(mLine, spaced(px(LINE_HEIGHT_DP), GAP_DP));
+        mReadings.addView(mLine, spaced(px(LINE_HEIGHT_DP), GAP_DP));
         LinearLayout ends = new LinearLayout(context);
         ends.setOrientation(LinearLayout.HORIZONTAL);
         ends.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -167,21 +180,24 @@ public final class ReadingCardView extends FrameLayout {
         mLineEnd.setGravity(Gravity.END);
         ends.addView(mLineStart, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ends.addView(mLineEnd, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        body.addView(ends, spaced(ViewGroup.LayoutParams.WRAP_CONTENT, 6f));
+        mReadings.addView(ends, spaced(ViewGroup.LayoutParams.WRAP_CONTENT, 6f));
 
         mFootRule = new View(context);
         mFootRule.setBackgroundColor(mSpec.divider);
         mFootRule.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        body.addView(mFootRule, spaced(Math.max(1, px(1f)), 12f));
+        mReadings.addView(mFootRule, spaced(Math.max(1, px(1f)), 12f));
         for (int i = 0; i < FOOT_ROWS; i++) {
             mFoot[i] = footRow(context);
-            body.addView(mFoot[i], spaced(ViewGroup.LayoutParams.WRAP_CONTENT, i == 0 ? 10f : 6f));
+            mReadings.addView(mFoot[i], spaced(ViewGroup.LayoutParams.WRAP_CONTENT, i == 0 ? 10f : 6f));
         }
 
-        mMedia = new MediaWidgetView(context);
-        mMedia.setForm(MediaWidgetView.Form.FULL);
+        // Concentric with the card: its corner less the padding the art stands in by.
+        mMedia = new StatusMediaPanel(context, mSpec, dim(), px(RADIUS_DP - PAD_DP));
         mMedia.setVisibility(GONE);
-        body.addView(mMedia, spaced(px(MediaWidgetView.FULL_HEIGHT_DP), GAP_DP));
+        LayoutParams media = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        media.topMargin = px(GAP_DP);
+        pages.addView(mMedia, media);
 
         addView(mCard, new LayoutParams(px(WIDTH_DP) + mInsets[0] + mInsets[2],
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -206,7 +222,7 @@ public final class ReadingCardView extends FrameLayout {
         track.setColor(ColorUtils.setAlphaComponent(mSpec.ink, 18));
         row.setBackground(track);
         for (int i = 0; i < mTabs.length; i++) {
-            ReadingKind kind = StatusPopoverPage.TABS[i];
+            ReadingKind kind = ROW[i];
             TextView tab = text(context, TAB_SP, mSpec.ink);
             tab.setText(nameOf(kind));
             tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -217,6 +233,7 @@ public final class ReadingCardView extends FrameLayout {
                 select(kind);
                 refresh();
             });
+            if (kind == StatusPopoverPage.MEDIA_TAB) tab.setVisibility(GONE);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, px(TAB_HEIGHT_DP), 1f);
             if (i > 0) params.setMarginStart(px(4f));
             row.addView(tab, params);
@@ -309,7 +326,7 @@ public final class ReadingCardView extends FrameLayout {
         }
         ViewGroup host = WindowLayers.host(id -> bar.getRootView().findViewById(id), WindowLayer.SHEETS);
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
-        select(tab);
+        select(StatusPopoverPage.settledTab(tab, TopPaneFeed.getMedia() != null));
         refresh();
         int[] bl = new int[2];
         int[] hl = new int[2];
@@ -341,6 +358,7 @@ public final class ReadingCardView extends FrameLayout {
         mCard.setLayoutParams(params);
         host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        updateLive();
 
         // It grows out of the status group: from the anchor's end, at the side it opened from.
         mCard.setPivotX(Math.max(0, Math.min(params.width, anchor.right - params.leftMargin)));
@@ -411,6 +429,7 @@ public final class ReadingCardView extends FrameLayout {
     public void close() {
         if (!isOpen()) return;
         mClosing = true;
+        updateLive();
         mCard.animate().alpha(0f)
             .scaleX(StatusPopoverPlacement.START_SCALE).scaleY(StatusPopoverPlacement.START_SCALE)
             .setDuration(StatusPopoverPlacement.CLOSE_MS)
@@ -453,8 +472,12 @@ public final class ReadingCardView extends FrameLayout {
 
     private void select(@NonNull ReadingKind tab) {
         mTab = tab;
+        boolean media = tab == StatusPopoverPage.MEDIA_TAB;
+        mReadings.setVisibility(media ? INVISIBLE : VISIBLE);
+        mMedia.setVisibility(media ? VISIBLE : GONE);
+        updateLive();
         for (int i = 0; i < mTabs.length; i++) {
-            boolean on = StatusPopoverPage.TABS[i] == tab;
+            boolean on = ROW[i] == tab;
             TextView view = mTabs[i];
             view.setSelected(on);
             view.setTextColor(on ? mSpec.fill : ColorUtils.setAlphaComponent(mSpec.ink, 0xD0));
@@ -470,6 +493,11 @@ public final class ReadingCardView extends FrameLayout {
     }
 
     private void refresh() {
+        refreshReadings();
+        refreshMedia();
+    }
+
+    private void refreshReadings() {
         ReadingDetails details = mDetails;
         if (details == null) details = new ReadingDetails();
         Context context = getContext();
@@ -503,9 +531,49 @@ public final class ReadingCardView extends FrameLayout {
             if (shown) bindFoot(mFoot[i], page.foot[i]);
         }
         mFootRule.setVisibility(page.foot.length > 0 ? VISIBLE : GONE);
+    }
+
+    /**
+     * The Media tab: in the row only while something plays; the popover falls back to the first tab
+     * when playback ends under it.
+     */
+    private void refreshMedia() {
         TopPaneMediaState media = TopPaneFeed.getMedia();
-        mMedia.setVisibility(media != null ? VISIBLE : GONE);
-        if (media != null) mMedia.setState(media, ownerIcon(media.packageName));
+        TextView tab = mTabs[ROW.length - 1];
+        int shown = media != null ? VISIBLE : GONE;
+        if (tab.getVisibility() != shown) tab.setVisibility(shown);
+        ReadingKind settled = StatusPopoverPage.settledTab(mTab, media != null);
+        if (settled != mTab) {
+            select(settled);
+            refreshReadings();
+        }
+        if (media != null) mMedia.bind(media, ownerIcon(media.packageName));
+        updateLive();
+    }
+
+    /** The Media tab is live (bars capturing, times moving) only while it is open, chosen and playing. */
+    private void updateLive() {
+        TopPaneMediaState media = TopPaneFeed.getMedia();
+        mMedia.setLive(isOpen() && mTab == StatusPopoverPage.MEDIA_TAB && media != null && media.playing);
+    }
+
+    @Override
+    public void onTopPaneFeedChanged() {
+        if (getParent() != null) refreshMedia();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        TopPaneFeed.addObserver(this);
+        refreshMedia();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        TopPaneFeed.removeObserver(this);
+        mMedia.setLive(false);
+        super.onDetachedFromWindow();
     }
 
     private void bindBig(@NonNull LinearLayout column, @NonNull StatusPopoverPage.Stat stat) {

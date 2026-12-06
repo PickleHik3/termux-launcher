@@ -443,8 +443,8 @@ final class ReadingDrawer {
         mHitRamRight = Float.NaN;
         mHitBatteryRight = Float.NaN;
         mHitTailRight = Float.NaN;
-        // The popover has no tab of its own for what is playing: the weather's place opens the weather's.
-        mHitTail = ReadingKind.WEATHER;
+        // The tail opens the tab of what it shows: what is playing, or the weather.
+        mHitTail = ReadingGlyphHit.tailKind(glyphs.media());
         if (glyphs.cpuOn() && mFitCpu) {
             float left = x + line[CalmStatusLayout.CPU_LEFT];
             mHitCpuX = left;
