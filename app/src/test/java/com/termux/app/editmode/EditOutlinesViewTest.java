@@ -100,4 +100,33 @@ public class EditOutlinesViewTest {
             }
         }
     }
+
+    @Test
+    public void chipStandsAtItsRestingPlaceWithNoWidgetUnderIt() {
+        float[] none = new float[0];
+        assertEquals(1000f - 100f, EditOutlinesView.chipLeft(100f, 26f, 60f, 1000f, none, 0, 6f, 0f), 0f);
+        // A widget below the chip's line is no hindrance.
+        float[] below = {800f, 200f, 1000f, 400f};
+        assertEquals(900f, EditOutlinesView.chipLeft(100f, 26f, 60f, 1000f, below, 1, 6f, 0f), 0f);
+    }
+
+    @Test
+    public void chipStandsLeftOfATopRightWidget() {
+        float[] widget = {700f, 40f, 1000f, 300f};
+        float left = EditOutlinesView.chipLeft(100f, 26f, 60f, 1000f, widget, 1, 6f, 0f);
+        assertEquals(700f - 6f - 100f, left, 0f);
+    }
+
+    @Test
+    public void chipClearsTwoWidgetsInARow() {
+        float[] widgets = {800f, 40f, 1000f, 300f, 500f, 40f, 790f, 300f};
+        float left = EditOutlinesView.chipLeft(100f, 26f, 60f, 1000f, widgets, 2, 6f, 0f);
+        assertEquals(500f - 6f - 100f, left, 0f);
+    }
+
+    @Test
+    public void chipKeepsItsPlaceWhenNoFreeSpotLies() {
+        float[] wall = {0f, 40f, 1000f, 300f};
+        assertEquals(900f, EditOutlinesView.chipLeft(100f, 26f, 60f, 1000f, wall, 1, 6f, 0f), 0f);
+    }
 }

@@ -1032,6 +1032,23 @@ public final class EditModeController {
         // The one touch owner, over the labels and under every card and the bar: those take their
         // own touches first, then it claims presses on things, and the rest falls to the desktop.
         mTouch = new ThingTouchView(context, mTouchTarget);
+        // The Wallpaper chip answers its own press even where a widget stands under it (the touch
+        // owner is above the outlines): its gesture goes to the outlines view, same bounds.
+        mTouch.setOnTouchListener(new View.OnTouchListener() {
+            private boolean mOnChip;
+            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
+                int action = event.getActionMasked();
+                EditOutlinesView outlines = mOutlines;
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    mOnChip = outlines != null && outlines.hitsChip(event.getX(), event.getY());
+                }
+                if (!mOnChip || outlines == null) return false;
+                outlines.dispatchTouchEvent(event);
+                if (action == android.view.MotionEvent.ACTION_UP
+                    || action == android.view.MotionEvent.ACTION_CANCEL) mOnChip = false;
+                return true;
+            }
+        });
         overlay.addView(mTouch, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOutline = buildOutline(context);
@@ -3231,7 +3248,31 @@ public final class EditModeController {
             mStatusCardUp,
             mHost.context().getResources().getDisplayMetrics().density);
         view.setOutlines(EditOutlines.of(scene, labels, mOpenCard));
+        // The Wallpaper chip keeps clear of the widgets on screen.
+        int count = 0;
+        for (ThingProvider provider : mThings.providers()) {
+            mOutlineThings.clear();
+            provider.things(mOutlineThings);
+            for (Thing thing : mOutlineThings) {
+                if (!ThingIds.WIDGET.equals(thing.kind)) continue;
+                Thing.Box box = thing.onScreen();
+                if (box == null || box.right <= box.left || box.bottom <= box.top) continue;
+                if (mOutlineAvoid.length < 4 * (count + 1)) {
+                    mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
+                }
+                mOutlineAvoid[4 * count] = box.left - origin[0];
+                mOutlineAvoid[4 * count + 1] = box.top - origin[1];
+                mOutlineAvoid[4 * count + 2] = box.right - origin[0];
+                mOutlineAvoid[4 * count + 3] = box.bottom - origin[1];
+                count++;
+            }
+        }
+        mOutlineThings.clear();
+        view.setAvoid(mOutlineAvoid, count);
     }
+
+    private final List<Thing> mOutlineThings = new ArrayList<>();
+    @NonNull private float[] mOutlineAvoid = new float[16];
 
     /** The keyboard the outlines last framed, or null; read again when the bar moves. */
     @Nullable private View mOutlineKeyboard;
