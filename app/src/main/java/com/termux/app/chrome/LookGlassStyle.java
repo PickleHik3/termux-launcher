@@ -22,8 +22,9 @@ import java.util.List;
  * exactly as a terminal pane is, from the same shared blur frames, film grain, rim, Fancier Glass
  * look and wallpaper pan. Only the numbers differ: these are Global's, never a detached surface's.
  *
- * <p>One per activity. It asks the blur cache for a frame only while a widget wears it
- * ({@link #setWorn}), so a Home with no glass widget holds no frame for them; the frame it handed
+ * <p>One per activity. It asks the blur cache for a frame only while a widget or the AI page's
+ * pane wears it ({@link #setWorn}, {@link #setPaneWorn}), so a Home with no glass widget holds no
+ * frame for them; the frame it handed
  * out is remembered ({@link #holds}) for the cache's in-use scan, as the panes' is.</p>
  */
 public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
@@ -56,6 +57,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @NonNull private final ChromeRenderer mChrome;
     @NonNull private final Host mHost;
     private boolean mWorn;
+    private boolean mPaneWorn;
     @Nullable private Bitmap mFrame;
     @Nullable private Bitmap mClearFrame;
 
@@ -85,13 +87,27 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     public void setWorn(boolean worn) {
         if (mWorn == worn) return;
         mWorn = worn;
-        if (mWorn) return;
+        letGoUnlessWorn();
+    }
+
+    /**
+     * Whether the AI page's pane wears this glass ({@link HomeCardDress}): a wearer beside Home's
+     * widgets, so neither puts the other's frame down.
+     */
+    public void setPaneWorn(boolean worn) {
+        if (mPaneWorn == worn) return;
+        mPaneWorn = worn;
+        letGoUnlessWorn();
+    }
+
+    private void letGoUnlessWorn() {
+        if (worn()) return;
         mFrame = null;
         mClearFrame = null;
     }
 
     private boolean worn() {
-        return mWorn;
+        return mWorn || mPaneWorn;
     }
 
     public boolean isWorn() {
