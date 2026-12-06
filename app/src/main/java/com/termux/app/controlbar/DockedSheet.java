@@ -27,11 +27,24 @@ public final class DockedSheet {
 
     /**
      * Whether a hairline runs along the bar's bottom, where the launcher's keyboard stands under
-     * it: only while that keyboard is up in the stack, never a floating one, never the phone's.
+     * it: while any of that keyboard is drawn under the bar in the stack ({@code keyboardReveal}
+     * above 0, the reveal {@link ControlBarFold#fraction} reads off the stack's translation for the
+     * fold and the ride), through a show and through a fall alike. Never a floating keyboard,
+     * never the phone's.
      */
-    public static boolean keyboardSeam(boolean docked, boolean rail, boolean launcherKeyboardUp,
-                                       boolean keyboardFloating) {
-        return barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating) && launcherKeyboardUp;
+    public static boolean keyboardSeam(boolean docked, boolean rail, boolean keyboardFloating,
+                                       float keyboardReveal) {
+        return barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating) && keyboardReveal > 0f;
+    }
+
+    /**
+     * The launcher keyboard's reveal on a frame the stack is drawn {@code stackTranslationPx} down,
+     * 0 (none of it drawn) to 1: the fold's own number ({@link ControlBarFold#fraction}) without the
+     * other typing that folds the bar with no keyboard under it.
+     */
+    public static float keyboardReveal(boolean launcherUp, int downLaidOutPx, int keysPx,
+                                       float stackTranslationPx) {
+        return ControlBarFold.fraction(launcherUp, false, downLaidOutPx, keysPx, stackTranslationPx);
     }
 
     /** Whether the launcher's keyboard is part of the sheet: Docked and in the stack. */

@@ -24,17 +24,50 @@ public class DockedSheetTest {
     }
 
     @Test
-    public void docked_keyboardUp_hairlineAlongBarBottom() {
-        assertTrue(DockedSheet.keyboardSeam(true, false, true, false));
-        // Keyboard down (or the phone's keyboard up, which is not the launcher's): none.
-        assertFalse(DockedSheet.keyboardSeam(true, false, false, false));
+    public void docked_keyboardUnderTheBar_hairlineAlongBarBottom() {
+        assertTrue(DockedSheet.keyboardSeam(true, false, false, 1f));
+        assertTrue("a sliver of the keyboard still under the bar", DockedSheet.keyboardSeam(true, false, false, 0.01f));
+        // None of the keyboard drawn (or the phone's keyboard up, which is not the launcher's): none.
+        assertFalse(DockedSheet.keyboardSeam(true, false, false, 0f));
     }
 
     @Test
     public void keyboardHairline_notForFloatingFormRailOrFloatingKeyboard() {
-        assertFalse(DockedSheet.keyboardSeam(false, false, true, false));
-        assertFalse(DockedSheet.keyboardSeam(true, true, true, false));
-        assertFalse(DockedSheet.keyboardSeam(true, false, true, true));
+        assertFalse(DockedSheet.keyboardSeam(false, false, false, 1f));
+        assertFalse(DockedSheet.keyboardSeam(true, true, false, 1f));
+        assertFalse(DockedSheet.keyboardSeam(true, false, true, 1f));
+    }
+
+    /**
+     * Parity with the keyboard's travel: for every reveal a show, a fall and the rests draw
+     * ({@link com.termux.app.place.StackScene#keyboardTranslationPx}), the seam read back off the
+     * stack's translation shows exactly while the reveal is above 0, so the line stays on for the
+     * whole fall instead of going when the keyboard starts down.
+     */
+    @Test
+    public void keyboardSeam_showsExactlyWhileTheRevealIsAboveZero() {
+        int keys = 812;
+        float[] reveals = {0f, 0.002f, 0.1f, 0.37f, 0.5f, 0.93f, 0.999f, 1f};
+        for (boolean up : new boolean[] {true, false}) {
+            for (float reveal : reveals) {
+                float translation = com.termux.app.place.StackScene.keyboardTranslationPx(reveal, keys);
+                // Up (a show) or going down (a fall): the down keyboard stays laid out.
+                float read = DockedSheet.keyboardReveal(up, up ? 0 : keys, keys, translation);
+                assertEquals("up=" + up + " reveal=" + reveal, reveal > 0f,
+                    DockedSheet.keyboardSeam(true, false, false, read));
+            }
+        }
+        // Settled down: the down rest's translation is the keys' height, nothing under the bar.
+        float down = com.termux.app.place.StackScene.restKeyboardDownPx(
+            com.termux.app.place.StackEnd.PAGE_KEYBOARD_DOWN, keys, keys);
+        assertFalse(DockedSheet.keyboardSeam(true, false, false,
+            DockedSheet.keyboardReveal(false, keys, keys, down)));
+        // Down and not laid out: no keyboard is drawn at all.
+        assertFalse(DockedSheet.keyboardSeam(true, false, false,
+            DockedSheet.keyboardReveal(false, 0, keys, 0f)));
+        // Settled up.
+        assertTrue(DockedSheet.keyboardSeam(true, false, false,
+            DockedSheet.keyboardReveal(true, 0, keys, 0f)));
     }
 
     @Test
