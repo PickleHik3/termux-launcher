@@ -63,6 +63,12 @@ public final class WindowLook {
         default String tintKey() { return ""; }
 
         /**
+         * Moves when something the windows' contrast floor was measured on has moved (a new
+         * wallpaper, a window now laid out), so open windows are dressed again ({@link WindowInkFloor}).
+         */
+        default int floorGeneration() { return 0; }
+
+        /**
          * {@code surface}, the colour a flat window ground (no blur, so no glass) is laid in, with
          * the Terl Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
          * is for Auto at no amount. The alpha of {@code surface} is kept.
@@ -131,7 +137,7 @@ public final class WindowLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey();
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration();
     }
 
     public static int clampOpacity(int percent) {

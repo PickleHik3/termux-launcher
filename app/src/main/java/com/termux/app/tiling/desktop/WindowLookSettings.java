@@ -114,6 +114,17 @@ public final class WindowLookSettings implements WindowLook.Source {
         mInkFloor = floor;
     }
 
+    @Nullable private java.util.function.IntSupplier mFloorGeneration;
+
+    /** What the floor was measured on moving ({@link WindowLook.Source#floorGeneration}); the activity gives it. */
+    public void setFloorGeneration(@Nullable java.util.function.IntSupplier generation) {
+        mFloorGeneration = generation;
+    }
+
+    @Override public int floorGeneration() {
+        return mFloorGeneration == null ? 0 : mFloorGeneration.getAsInt();
+    }
+
     @Override public int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
                                           int foreground) {
         return mInkFloor == null ? lookAlpha : mInkFloor.groundAlpha(frame, lookAlpha, ground, foreground);

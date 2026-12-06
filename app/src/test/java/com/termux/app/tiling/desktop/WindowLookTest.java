@@ -88,6 +88,33 @@ public class WindowLookTest {
         org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(tinted("auto/50")));
     }
 
+    @Test public void aMovedFloorGenerationChangesTheFingerprint() {
+        com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
+            .WindowLookSettings(null, null, null, id -> "");
+        int[] generation = {0};
+        settings.setFloorGeneration(() -> generation[0]);
+        // The fingerprint reads preferences, so ask the generation's own term.
+        assertEquals(0, settings.floorGeneration());
+        generation[0] = 3;
+        assertEquals(3, settings.floorGeneration());
+        org.junit.Assert.assertTrue(WindowLook.fingerprint(floored(0)).endsWith("/0"));
+        org.junit.Assert.assertNotEquals(WindowLook.fingerprint(floored(0)), WindowLook.fingerprint(floored(1)));
+    }
+
+    private static WindowLook.Source floored(int generation) {
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 46; }
+            @Override public boolean rimOn() { return true; }
+            @androidx.annotation.NonNull @Override public String rimColour() { return "accent"; }
+            @androidx.annotation.NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@androidx.annotation.NonNull String appId) { return 100; }
+            @Override public int floorGeneration() { return generation; }
+        };
+    }
+
     @Test public void aFlatGroundKeepsItsSurfaceUntilTheTintMixesIn() {
         assertEquals(0xFF123456, WindowLook.DEFAULT.groundColour(0xFF123456));
         com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop

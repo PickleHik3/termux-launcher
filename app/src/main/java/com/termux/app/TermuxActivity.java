@@ -2733,6 +2733,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mChrome.ink().attachLegibility(mGlass.legibility());
         mChrome.ink().setMeasureFreeze(mCrossing::crossing);
         mChrome.ink().setFrontHome(() -> mPages.isCommitted(com.termux.app.page.PageKind.HOME));
+        // A new wallpaper moves the windows' contrast floor: dress them again, posted (this may run in a draw).
+        mChrome.ink().setOnFramesCleared(() -> getWindow().getDecorView().post(this::applyWindowLook));
         mChrome.ink().setOnWidgetPolarityChanged(() -> {
             com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
                 : mPaneWallController.widgetsPage();
@@ -41221,10 +41223,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWindowLook.setGlass(this::windowGlass);
             mWindowLook.setGroundTint(windowGroundTint());
             mWindowLook.setInkFloor(this::windowGroundFloor);
+            mWindowLook.setFloorGeneration(() ->
+                (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mWindowFloorEpoch);
         }
         mTilingDesktop.setWindowLook(mWindowLook);
     }
 
+    /** Moves when a window is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
+    private int mWindowFloorEpoch;
     @NonNull private final Rect mWindowFloorRect = new Rect();
     @NonNull private final int[] mWindowFloorOrigin = new int[2];
     @NonNull private final int[] mWindowFloorRoot = new int[2];

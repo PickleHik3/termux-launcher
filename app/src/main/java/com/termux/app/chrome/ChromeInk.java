@@ -1312,6 +1312,17 @@ public final class ChromeInk {
         mFramesGeneration++;
         mCache.forgetWholePicture();
         invalidate();
+        if (mOnFramesCleared != null) mOnFramesCleared.run();
+    }
+
+    @Nullable private Runnable mOnFramesCleared;
+
+    /**
+     * Runs {@code listener} each time the wallpaper's frames go ({@link #framesCleared}), possibly
+     * inside a draw pass: it must only post.
+     */
+    public void setOnFramesCleared(@Nullable Runnable listener) {
+        mOnFramesCleared = listener;
     }
 
     private int mFramesGeneration;
