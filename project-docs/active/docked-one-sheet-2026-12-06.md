@@ -4,9 +4,28 @@ Decided in the grill of 2026-12-06: with the **Docked** Form, the command palett
 bar and the in-app keyboard read as one edge-to-edge sheet of glass. Only the top edge of the
 topmost part is rounded, and thin hairlines run between the parts. **Floating does not change.**
 
-Status: **waiting for review before building.** The structure today has two glass pipelines
-under the sheet, not one (see "One glass or two"). This page proposes the closest honest version
-(A) and the renderer change a true single glass needs (B).
+Status: **A approved 2026-12-06 and built** (coordinator review of this page). B is not built.
+Decisions:
+
+1. **A, not B.** The developer approved "one sheet with hairlines between the parts". The
+   hairline covers the difference between the two separately blurred pictures.
+2. **On Docked the in-app keyboard wears the Control bar's Opacity and Blur** (and its grain,
+   which moves with Blur). The tint is already Global's for both, so the two halves are one
+   material. Floating keeps the Keyboard look, and so does a floating keyboard under Docked
+   (`DockedSheet.keyboardLook`, read by `TerlKeyboardLook`).
+3. **The Docked keyboard's top edge draws no rim light.** Under Terl the shape model knows
+   nothing of the bar, so the keyboard's top faced the opening and drew a rim. That edge is now
+   plain on Docked only (`DockedSheet.keyboardRimEdges`). Only the sheet's topmost edge keeps the
+   rim and the top corners: the bar's, or the palette's while it is open.
+4. **Hairlines:** 1 px, drawn by the bar (`ControlBarView.drawSheetSeams`):
+   - one where the palette meets the bar's row while the palette is open;
+   - one along the bar's bottom while the in-app keyboard is up under it.
+
+   Their colour is the bar's existing hairline role: its ink at the capsules' border alpha
+   (`CapsuleLook.borderAlpha`, the same role as the Workspaces capsule's hairlines). It follows
+   the theme and the scheme chrome; there is no new colour constant. Which seams show comes from
+   `DockedSheet.paletteSeam` and `DockedSheet.keyboardSeam`, given the Form, the rail, the
+   keyboard (up, floating) and the palette.
 
 ## What the code already does (read from the code, not yet seen on pong)
 
@@ -43,31 +62,21 @@ under the sheet, not one (see "One glass or two"). This page proposes the closes
   glass, with the bar and the keyboard host painting none. That is a renderer and structure
   change (B). With the palette already inside the bar, keyboard down is one glass today.
 
-## A: the closest honest version (proposed)
+## A: the closest honest version (built)
 
-Two glasses meet edge to edge on a hairline. They match as long as their numbers match.
+Two glasses meet edge to edge on a hairline, and wear the same numbers.
 
 1. **Geometry:** no change. The parts are already flush, square and gapless (above).
 2. **Corners:** the bar's outline keeps rounding only its top. With the palette open, that top
    is the palette's, because the outline has grown. The keyboard stays square.
-3. **Seam between bar and keyboard:** no rim or corner on either side of it. The bar's bottom
-   is already clipped (`FlushGlass`). Whether the keyboard's top edge draws rim light under Terl
-   is **not known from the code**. If it does, the Docked keyboard's top edge is made a join
-   edge (no rim), as v1's joined frame does (`ChromeShape.EdgeKind.JOIN`).
-4. **Hairlines:** 1 px, the palette's own hairline colour (`GlassTokens.HIGHLIGHT` at alpha 26,
-   as `CommandPaletteView` draws under its filter row).
-   - Palette and bar: drawn in the bar's glass at the bar row's top while the palette is held
-     (`ControlBar.rowTopPx`). It moves with the morph and costs nothing at rest.
-   - Bar and keyboard: drawn by the bar along its bottom edge while the in-app keyboard stands
-     under it. It rides with the bar, so it adds no new two-phase number.
-5. **Tone:** by default both surfaces follow the Look, and both have the same 30 % readable
-   floor (`TerlGlass.READABLE_OPACITY_FLOOR_PERCENT`), so they match. If a user gives the
-   Keyboard or the Control bar its own Opacity or Blur, the two parts differ, and the hairline
-   is where the change shows. Open question for the developer: on Docked, should the keyboard
-   wear the Control bar's values?
+3. **Seam:** the bar's bottom is clipped (`FlushGlass`); the keyboard's top is plain (decision 3).
+4. **Hairlines:** as decision 4. Both ride with the bar (its view, its translation), so A adds no
+   new two-phase number and no parity test.
+5. **Tone:** decision 2.
 6. **What differs from a true single glass:** the two pictures are blurred separately, so soft
    content beneath (a Home icon straddling the seam) can blur slightly differently on either
    side. The hairline sits exactly there.
+7. **The system IME:** the in-app keyboard is down, so the bar draws no bottom hairline.
 
 ## B: a true single glass (renderer change)
 
