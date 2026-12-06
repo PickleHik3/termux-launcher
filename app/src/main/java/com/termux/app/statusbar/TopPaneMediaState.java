@@ -23,6 +23,12 @@ public final class TopPaneMediaState {
      * 0 when unknown — so a reader that comes along later can count forward from it.
      */
     public final long positionUpdatedAtElapsedMs;
+    /** Which session this is, as the listener tells sessions apart (its token's hash); 0 when unknown. */
+    public final int sessionKey;
+    /** The track's media id as the session reports it; empty when it gives none. */
+    @NonNull public final String mediaId;
+    /** Whether the session takes a seek ({@code ACTION_SEEK_TO}); without it the position is shown only. */
+    public final boolean canSeek;
 
     public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
                              @Nullable String artist, @Nullable String appLabel,
@@ -35,6 +41,18 @@ public final class TopPaneMediaState {
                              @Nullable String artist, @Nullable String appLabel,
                              @Nullable Bitmap art, long positionMs, long durationMs,
                              boolean playing, long positionUpdatedAtElapsedMs) {
+        this(packageName, title, artist, appLabel, art, positionMs, durationMs, playing,
+            positionUpdatedAtElapsedMs, 0, null, false);
+    }
+
+    public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
+                             @Nullable String artist, @Nullable String appLabel,
+                             @Nullable Bitmap art, long positionMs, long durationMs,
+                             boolean playing, long positionUpdatedAtElapsedMs, int sessionKey,
+                             @Nullable String mediaId, boolean canSeek) {
+        this.sessionKey = sessionKey;
+        this.mediaId = mediaId == null ? "" : mediaId;
+        this.canSeek = canSeek;
         this.positionUpdatedAtElapsedMs = Math.max(0L, positionUpdatedAtElapsedMs);
         this.packageName = packageName;
         this.title = title == null ? "" : title;
@@ -70,7 +88,18 @@ public final class TopPaneMediaState {
     @NonNull
     public TopPaneMediaState withPlaying(boolean nowPlaying) {
         return new TopPaneMediaState(packageName, title, artist, appLabel, art, positionMs,
-            durationMs, nowPlaying, positionUpdatedAtElapsedMs);
+            durationMs, nowPlaying, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek);
+    }
+
+    /**
+     * Whether {@code other} is the same track of the same session: a gesture begun on one must not
+     * land on the other. By media id where both have one, else by title, artist and length.
+     */
+    public boolean sameTrackAs(@Nullable TopPaneMediaState other) {
+        if (other == null) return false;
+        if (sessionKey != other.sessionKey || !Objects.equals(packageName, other.packageName)) return false;
+        if (!mediaId.isEmpty() && !other.mediaId.isEmpty()) return mediaId.equals(other.mediaId);
+        return title.equals(other.title) && artist.equals(other.artist) && durationMs == other.durationMs;
     }
 
     /**
@@ -88,6 +117,9 @@ public final class TopPaneMediaState {
             && playing == that.playing
             && positionUpdatedAtElapsedMs == that.positionUpdatedAtElapsedMs
             && art == that.art
+            && sessionKey == that.sessionKey
+            && canSeek == that.canSeek
+            && mediaId.equals(that.mediaId)
             && Objects.equals(packageName, that.packageName)
             && title.equals(that.title)
             && artist.equals(that.artist)
@@ -97,6 +129,6 @@ public final class TopPaneMediaState {
     @Override
     public int hashCode() {
         return Objects.hash(packageName, title, artist, appLabel, System.identityHashCode(art),
-            positionMs, durationMs, playing, positionUpdatedAtElapsedMs);
+            positionMs, durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek);
     }
 }

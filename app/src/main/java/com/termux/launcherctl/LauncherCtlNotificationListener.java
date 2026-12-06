@@ -1111,11 +1111,14 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         String artist = metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST);
         long duration = metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
         Bitmap art = metadata == null ? null : extractAlbumArt(metadata);
+        String mediaId = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        MediaSession.Token token = controller.getSessionToken();
         TopPaneFeed.setMedia(new TopPaneMediaState(controller.getPackageName(), title, artist,
             appLabel(controller.getPackageName()), art,
             state == null ? 0L : state.getPosition(), duration,
-            value == PlaybackState.STATE_PLAYING,
-            state == null ? 0L : state.getLastPositionUpdateTime()));
+            MediaSessionPick.playsOn(value),
+            state == null ? 0L : state.getLastPositionUpdateTime(),
+            token == null ? 0 : token.hashCode(), mediaId, canSeek(state)));
     }
 
     @Nullable
@@ -1149,10 +1152,17 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         return true;
     }
 
+    /** Whether a session in {@code state} takes a seek. */
+    private static boolean canSeek(@Nullable PlaybackState state) {
+        return state != null && (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0;
+    }
+
     @Override
     public boolean seekTo(long positionMs) {
         MediaController controller = mTopPaneController;
         if (controller == null) return false;
+        // A session that does not take a seek is not sent one, and the bar is told nothing moved.
+        if (!canSeek(readPlaybackState(controller))) return false;
         try {
             controller.getTransportControls().seekTo(positionMs);
         } catch (Throwable throwable) {

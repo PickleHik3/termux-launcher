@@ -71,11 +71,32 @@ public class MediaSessionPickTest {
     }
 
     @Test
-    public void onlyPlayingAndPausedShowTheRow() {
+    public void playingPausedAndTheFollowedSessionsTransitionsShowTheRow() {
         assertTrue(MediaSessionPick.showsRow(PLAYING));
         assertTrue(MediaSessionPick.showsRow(PAUSED));
+        assertTrue(MediaSessionPick.showsRow(BUFFERING));
         assertFalse(MediaSessionPick.showsRow(NONE));
         assertFalse(MediaSessionPick.showsRow(STOPPED));
-        assertFalse(MediaSessionPick.showsRow(BUFFERING));
+    }
+
+    /**
+     * The followed session buffering (or skipping) keeps what is playing on the row and so the
+     * popover's Media tab chosen; stopping ends it and the popover falls back to the first tab.
+     */
+    @Test
+    public void mediaSelectionSurvivesBuffering() {
+        int followed = MediaSessionPick.choose(new int[] {BUFFERING}, 0);
+        assertEquals(0, followed);
+        boolean media = MediaSessionPick.showsRow(BUFFERING);
+        assertTrue(MediaSessionPick.playsOn(BUFFERING));
+        assertEquals(com.termux.app.controlbar.ReadingKind.MEDIA,
+            com.termux.app.controlbar.StatusPopoverPage.settledTab(com.termux.app.controlbar.ReadingKind.MEDIA, media));
+
+        int stopped = MediaSessionPick.choose(new int[] {STOPPED}, 0);
+        boolean after = stopped != MediaSessionPick.NONE && MediaSessionPick.showsRow(STOPPED);
+        assertFalse(after);
+        assertEquals(com.termux.app.controlbar.ReadingKind.CPU,
+            com.termux.app.controlbar.StatusPopoverPage.settledTab(com.termux.app.controlbar.ReadingKind.MEDIA, after));
+        assertFalse(MediaSessionPick.playsOn(PAUSED));
     }
 }
