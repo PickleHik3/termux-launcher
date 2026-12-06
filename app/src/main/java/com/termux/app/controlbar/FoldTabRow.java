@@ -10,6 +10,10 @@ import androidx.annotation.NonNull;
  * the window of tabs around the focused window plus a "+n" cell ({@link FoldTabs#window}), as the
  * row in the bar did. This row's height and gap are the one number the pills' view, its place and
  * the Workspaces' room above the bar all read.
+ *
+ * <p>Beside a rail the same pills stand in a column ({@link #columnLayout}), {@link #COLUMN_DP}
+ * wide, stacked from the rail's top on the terminal's side; {@link #columnRoomPx} is the one
+ * number the column's view, its place, the Workspaces' room and the palette's clearance read.
  */
 public final class FoldTabRow {
 
@@ -22,6 +26,11 @@ public final class FoldTabRow {
     /** The longest a pill grows to for a long name, dp. */
     public static final float MAX_DP = 168f;
 
+    /** The column's width beside a rail, dp: the same for every pill, so the room beside the rail does not move with the tabs. */
+    public static final float COLUMN_DP = 104f;
+    /** The least a pill shrinks to in a column that is too short for them whole, dp. */
+    public static final float MIN_COLUMN_PILL_DP = 20f;
+
     /** A pill's height for tabs that were {@code oldHeightPx} tall. */
     public static float heightPx(float oldHeightPx) {
         return Math.round(Math.max(0f, oldHeightPx) * HEIGHT_FACTOR);
@@ -30,6 +39,30 @@ public final class FoldTabRow {
     /** What the row takes above the bar: its pills and the air between it and the bar. */
     public static float roomPx(float pillHeightPx, float gapPx) {
         return Math.max(0f, pillHeightPx) + Math.max(0f, gapPx);
+    }
+
+    /** What the column takes beside a rail: its width and the air between it and the rail. */
+    public static float columnRoomPx(float columnWidthPx, float gapPx) {
+        return Math.max(0f, columnWidthPx) + Math.max(0f, gapPx);
+    }
+
+    /**
+     * The pills of a column {@code availPx} tall for {@code count} tabs: {@code pillPx} tall each,
+     * {@code gapPx} between two, from the top. Too many shrink towards {@code minPx}, then the
+     * window around the focused tab ({@code anchor}) and a "+n" cell stand. In the result
+     * {@code lefts} are the pills' tops and {@code widths} their heights.
+     */
+    @NonNull
+    public static Layout columnLayout(int count, int anchor, float availPx, float pillPx, float gapPx, float minPx) {
+        float[] natural = new float[Math.max(0, count)];
+        java.util.Arrays.fill(natural, pillPx);
+        float least = Math.min(minPx, pillPx);
+        Layout l = layout(natural, count, anchor, availPx, gapPx, least, pillPx);
+        if (l.slots() > 0) {
+            float shift = l.lefts[0];
+            for (int i = 0; i < l.lefts.length; i++) l.lefts[i] -= shift;
+        }
+        return l;
     }
 
     /**

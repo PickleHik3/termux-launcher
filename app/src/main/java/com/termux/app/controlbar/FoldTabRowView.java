@@ -71,6 +71,9 @@ final class FoldTabRowView extends FrameLayout {
     private float mHeightPx;
     private float mGapPx;
     private int mPlacedWidth = -1;
+    private int mPlacedHeight = -1;
+    /** Beside a rail the pills stand in a column; false in a row above the bar. */
+    private boolean mColumn;
     private boolean mDressAsked;
     private final float mDensity;
     @NonNull private final Runnable mRebuild = this::rebuild;
@@ -108,21 +111,29 @@ final class FoldTabRowView extends FrameLayout {
         return mPills;
     }
 
-    /** The tabs to show with pills {@code heightPx} tall and {@code gapPx} apart; none hides the row. */
+    /** The tabs to show with pills {@code heightPx} tall and {@code gapPx} apart in a row; none hides the row. */
     void setTabs(@NonNull List<ControlBarFront.FoldTab> tabs, float heightPx, float gapPx) {
-        boolean same = tabs.equals(mTabs) && heightPx == mHeightPx && gapPx == mGapPx;
+        setTabs(tabs, heightPx, gapPx, false);
+    }
+
+    /** As {@link #setTabs(List, float, float)}, in a column beside a rail when {@code column}. */
+    void setTabs(@NonNull List<ControlBarFront.FoldTab> tabs, float heightPx, float gapPx, boolean column) {
+        boolean same = tabs.equals(mTabs) && heightPx == mHeightPx && gapPx == mGapPx && column == mColumn;
         mTabs = new ArrayList<>(tabs);
         mHeightPx = heightPx;
         mGapPx = gapPx;
+        mColumn = column;
         if (same) return;
         if (mTabs.isEmpty()) {
             mDrawer.clear();
             removeAllViews();
             mPills.clear();
             mPlacedWidth = -1;
+            mPlacedHeight = -1;
             return;
         }
         mPlacedWidth = -1;
+        mPlacedHeight = -1;
         removeCallbacks(mRebuild);
         if (getWidth() > 0) rebuild();
     }
@@ -131,15 +142,19 @@ final class FoldTabRowView extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         // Placed after this pass: a layout never asks for another from inside itself.
-        if (w != mPlacedWidth && !mTabs.isEmpty()) post(mRebuild);
+        if ((w != mPlacedWidth || (mColumn && h != mPlacedHeight)) && !mTabs.isEmpty()) post(mRebuild);
     }
 
     /** Makes the pills for the tabs at the width now (after a size change, off the layout pass). */
     void rebuild() {
         int width = getWidth();
-        if (width <= 0 || mTabs.isEmpty() || width == mPlacedWidth) return;
+        int height = getHeight();
+        if (width <= 0 || mTabs.isEmpty() || (width == mPlacedWidth && (!mColumn || height == mPlacedHeight))) return;
+        if (mColumn && height <= 0) return;
         mPlacedWidth = width;
-        mDrawer.placeFloating(mTabs, width, mHeightPx, mGapPx);
+        mPlacedHeight = height;
+        if (mColumn) mDrawer.placeColumn(mTabs, width, height, mHeightPx, mGapPx);
+        else mDrawer.placeFloating(mTabs, width, mHeightPx, mGapPx);
         int slots = mDrawer.cells.size() + (mDrawer.more.isEmpty() ? 0 : 1);
         while (mPills.size() > slots) {
             View gone = mPills.remove(mPills.size() - 1);
