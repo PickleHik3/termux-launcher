@@ -89,28 +89,12 @@ final class DockPlacement {
      * field the status row's), the tallest when it holds several.
      */
     static float rowDp(@NonNull DockRow row, @NonNull DockLayout layout) {
-        float blocks = 0f;
-        boolean any = false;
-        for (List<DockItem> page : row.pages()) {
-            for (DockItem item : page) {
-                if (!item.isBlock()) continue;
-                any = true;
-                blocks = Math.max(blocks, blockRowDp(item.block()));
-            }
-        }
-        return any ? blocks : layout.rowHeightDp();
+        return DockBands.bandDp(row, layout);
     }
 
-    /** The height a row holding {@code block} takes, dp. */
+    /** The height a one-line row holding {@code block} takes, dp ({@link DockBands#blockRowDp}). */
     static float blockRowDp(@NonNull DockBlock block) {
-        switch (block) {
-            case PINNED_APPS:
-                return ControlBarPlacement.HOME_BOTTOM_ROW_DP;
-            case AZ:
-                return ControlBarPlacement.AZ_ROW_DP;
-            default:
-                return ControlBarPlacement.ROW_DP;
-        }
+        return DockBands.blockRowDp(block);
     }
 
     /**

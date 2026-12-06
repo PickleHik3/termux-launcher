@@ -306,12 +306,12 @@ public final class DockButtonRows {
 
     /** The band above the shipped rows, dp: its rows and the gap under it. */
     public float aboveDp(boolean typing) {
-        return bandDp(typing ? mAboveTyping.size() : mAboveDown.size());
+        return bandDp(typing ? mAboveTyping : mAboveDown);
     }
 
     /** The band under the shipped rows, dp: the gap over it and its rows. */
     public float belowDp(boolean typing) {
-        return bandDp(typing ? mBelowTyping.size() : mBelowDown.size());
+        return bandDp(typing ? mBelowTyping : mBelowDown);
     }
 
     /**
@@ -322,8 +322,15 @@ public final class DockButtonRows {
         return aboveDp(typing) + belowDp(typing);
     }
 
-    private float bandDp(int rows) {
-        return rows * (mRowDp + ROW_GAP_DP);
+    private float bandDp(@NonNull List<DockRow> rows) {
+        float dp = 0f;
+        for (int i = 0; i < rows.size(); i++) dp += buttonRowDp(rows.get(i)) + ROW_GAP_DP;
+        return dp;
+    }
+
+    /** A row of buttons' height, dp: its lines at the layout's row height ({@link DockBands#linesDp}). */
+    public float buttonRowDp(@NonNull DockRow row) {
+        return DockBands.linesDp(row.lines(), mRowDp, ROW_GAP_DP);
     }
 
     /** One row's height, dp: the layout's. */
@@ -349,21 +356,49 @@ public final class DockButtonRows {
     /**
      * Places page {@code page} of {@code row} between {@code left} and {@code right}, from
      * {@code top} to {@code bottom}: each button's target is its whole span of cells and the row's
-     * full height ({@code outCells}, beside {@code outItems}); each pill one run ({@code outPills}).
-     * Appends; allocates the rectangles it adds, so it runs on a change, never per frame.
+     * full height of its lines ({@code outCells}, beside {@code outItems}); each pill one run
+     * ({@code outPills}). The row's lines share {@code top} to {@code bottom} as its cells share
+     * its width ({@link #lines}). Appends; allocates the rectangles it adds, so it runs on a change,
+     * never per frame.
      */
     public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                       float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
                       @NonNull List<RectF> outPills) {
         DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        DockGrid lines = lines(row, top, bottom, cellGapPx);
         List<DockItem> items = row.itemsOf(page);
         for (DockItem item : items) {
-            if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
+            if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
             DockGrid.Span span = grid.span(item);
             outItems.add(item);
-            outCells.add(new RectF(span.from, top, span.to, bottom));
+            outCells.add(new RectF(span.from, lines.from(item.line()), span.to, lines.to(item.line(), item.height())));
         }
-        for (DockGrid.Span span : grid.pills(items)) outPills.add(new RectF(span.from, top, span.to, bottom));
+        // Pills stay in one line, their items as tall as each other (DockLimits): a run along it,
+        // the head's lines across.
+        int i = 0;
+        while (i < items.size()) {
+            DockItem head = items.get(i);
+            int last = i;
+            while (last + 1 < items.size() && head.pill() != DockItem.NO_PILL
+                && items.get(last + 1).pill() == head.pill()) {
+                last++;
+            }
+            if (head.pill() != DockItem.NO_PILL) {
+                DockItem tail = items.get(last);
+                outPills.add(new RectF(grid.from(head.first()), lines.from(head.line()),
+                    grid.to(tail.first(), tail.width()), lines.to(head.line(), head.height())));
+            }
+            i = last + 1;
+        }
+    }
+
+    /**
+     * The lines of {@code row} from {@code top} to {@code bottom}, px: the same grid as the cells,
+     * across the row ({@link DockBands}). One line is the whole band.
+     */
+    @NonNull
+    public static DockGrid lines(@NonNull DockRow row, float top, float bottom, float gapPx) {
+        return new DockGrid(top, bottom, gapPx, Math.max(1, row.lines()));
     }
 
     @Override
