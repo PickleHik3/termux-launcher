@@ -678,3 +678,4 @@ L281 and L285 (Terl-off v1 paths, being retired).
 Frame timing (developer-checks, measured with gfxinfo on pong at 90 Hz, adb-driven): L183, L40,
 L188, L277 and L115 all ran p90 24-32 ms with 4.9-15% long frames; a baseline to compare against,
 kept on developer-checks for the hand-and-eye verdict. L172, L106 and L89 were not measured.
+- 2026-12-06 · fix/home-carry-edges (icon over a widget) · Terl on, Home with the Weather widget: lift a Home icon and let it go on the widget. Passes when the widget stays where it is and the icon takes the nearest free cell; on a page with no free cell the icon goes back to its cell and the pill says "No room on this page." Not seen on a device. · emulator, pong

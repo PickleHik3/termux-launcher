@@ -3304,6 +3304,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * to take it. The page is {@link PageTurn#page}, which is the widget's own until a turn
      * at the edge moves it on, so the same ghost and the same neighbour preview serve both.
      */
+    /** An icon, folder or shortcut: carried, it never pushes a widget aside. */
+    private static boolean isIconRecord(@NonNull LauncherWidgetRecord record) {
+        return record.isApp() || record.isFolder() || record.isShortcut();
+    }
+
     private void updateDragCandidate(@NonNull LauncherWidgetRecord record) {
         if (edit.dragStartBounds == null) return;
         Rect dragged = new Rect(edit.dragStartBounds);
@@ -3312,7 +3317,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         WidgetGridMetrics metrics = pane.grid().metrics();
         edit.moveCandidate = WidgetEditPolicy.snapMove(metrics,
             widgets.repository().recordsOnPage(edit.turn.page), edit.appWidgetId, record.cell,
-            dragged);
+            dragged, !isIconRecord(record));
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         LauncherWidgetRecord over = mergeTargetUnder(record, dragged.centerX(), dragged.centerY());
         if (over != null) {
@@ -3691,7 +3696,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             pane.widgetDragLayer().drop(landed == null ? null : paneBounds(landed.cell),
                 !host.reducedMotion());
         }
-        if (blocked) {
+        // An icon let go where its page has no free cell goes back, and says why.
+        boolean noRoomHere = !canceled && !crossed && record != null && isIconRecord(record)
+            && candidate != null && !candidate.valid;
+        if (blocked || noRoomHere) {
             pane.showNotice(pane.getContext().getString(R.string.widget_no_room_on_page));
         }
     }

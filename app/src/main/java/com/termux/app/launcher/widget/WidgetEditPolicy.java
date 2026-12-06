@@ -71,6 +71,20 @@ public final class WidgetEditPolicy {
                                      @NonNull List<LauncherWidgetRecord> records,
                                      int appWidgetId, @NonNull WidgetCellRect span,
                                      @NonNull Rect draggedBounds) {
+        return snapMove(metrics, records, appWidgetId, span, draggedBounds, true);
+    }
+
+    /**
+     * {@link #snapMove(WidgetGridMetrics, List, int, WidgetCellRect, Rect)}; with
+     * {@code pushesWidgets} false (an icon or folder is carried) a real widget standing on the
+     * nearest cell is never pushed: the icon takes the nearest free cell instead, and the
+     * candidate is invalid when the page has none.
+     */
+    @NonNull
+    public static Candidate snapMove(@NonNull WidgetGridMetrics metrics,
+                                     @NonNull List<LauncherWidgetRecord> records,
+                                     int appWidgetId, @NonNull WidgetCellRect span,
+                                     @NonNull Rect draggedBounds, boolean pushesWidgets) {
         WidgetGridDefinition grid = metrics.definition();
         BitSet others = WidgetGridPlacementPolicy.occupancy(grid, records, appWidgetId);
         if (others == null) return new Candidate(span, false);
@@ -98,12 +112,27 @@ public final class WidgetEditPolicy {
         }
         if (nearest == null) return new Candidate(span, false);
         if (nearest.equals(nearestFree)) return new Candidate(nearest, true);
+        if (!pushesWidgets && coversWidget(records, appWidgetId, nearest)) {
+            return nearestFree == null
+                ? new Candidate(span, false)
+                : new Candidate(nearestFree, true);
+        }
         Map<Integer, WidgetCellRect> displaced = displace(metrics, records, appWidgetId, nearest);
         if (displaced != null) return new Candidate(nearest, true, displaced);
         Set<Integer> refusedBy = standingOn(records, appWidgetId, nearest);
         return nearestFree == null
             ? new Candidate(span, false, Collections.emptyMap(), refusedBy)
             : new Candidate(nearestFree, true, Collections.emptyMap(), refusedBy);
+    }
+
+    /** Whether a widget proper (not an icon, folder or shortcut) covers part of {@code target}. */
+    private static boolean coversWidget(List<LauncherWidgetRecord> records, int appWidgetId,
+                                        WidgetCellRect target) {
+        for (LauncherWidgetRecord record : records) {
+            if (record.appWidgetId == appWidgetId || !intersects(record.cell, target)) continue;
+            if (!record.isApp() && !record.isFolder() && !record.isShortcut()) return true;
+        }
+        return false;
     }
 
     /** Every widget but the one being edited that covers part of {@code target}, in page order. */
