@@ -121,4 +121,228 @@ public class EditOutlinesTest {
         assertEquals(EditOutlines.Surface.STATUS, status.surface);
         assertTrue(status.lit);
     }
+
+    // ------------------------------------------------------------------ where the labels stand
+
+    /** Pong: 1080 x 2412 at 420 dpi, the status bar and cutout 139 px. */
+    private static final float D = 2.625f;
+    private static final float W = 1080f;
+    private static final float H = 2412f;
+    private static final float INSET = 139f;
+    /** Label pills at 1x font: {width, height}. */
+    private static final float PILL_H = 46f;
+    private static final float CHIP_H = 68f;
+
+    private static float[] sizes(List<EditOutlines.Outline> outlines, float scale) {
+        float[] sizes = new float[2 * outlines.size()];
+        for (int i = 0; i < outlines.size(); i++) {
+            EditOutlines.Outline outline = outlines.get(i);
+            boolean chip = outline.labelAt == EditOutlines.LabelAt.CHIP;
+            sizes[2 * i] = (outline.label.length() * 20f + 40f) * scale;
+            sizes[2 * i + 1] = chip ? Math.max(CHIP_H, PILL_H * scale) : PILL_H * scale;
+        }
+        return sizes;
+    }
+
+    private static float[] place(List<EditOutlines.Outline> outlines, float[] avoid, int avoidCount,
+                                 float width, float height, float scale) {
+        float[] out = new float[4 * outlines.size()];
+        EditOutlines.placeLabels(outlines, sizes(outlines, scale), avoid, avoidCount, width, height, INSET, D, out);
+        return out;
+    }
+
+    private static boolean overlaps(float[] a, int at, float l, float t, float r, float b) {
+        return a[at] < r && l < a[at + 2] && a[at + 1] < b && t < a[at + 3];
+    }
+
+    /**
+     * Every placed pill: in the view, under the system bar, over no other surface's content, no
+     * widget, no other pill; its own surface's only where it rides the Dock's or keyboard's edge.
+     */
+    private static void assertClear(List<EditOutlines.Outline> outlines, float[] out, float[] avoid,
+                                    int avoidCount, float width, float height) {
+        for (int i = 0; i < outlines.size(); i++) {
+            int at = 4 * i;
+            if (Float.isNaN(out[at])) continue;
+            String name = outlines.get(i).surface + " label";
+            assertTrue(name + " in the view", out[at] >= 0f && out[at + 2] <= width && out[at + 3] <= height);
+            assertTrue(name + " under the system bar", out[at + 1] >= INSET);
+            for (int j = 0; j < outlines.size(); j++) {
+                EditOutlines.Outline other = outlines.get(j);
+                if (EditOutlines.isGround(other.surface)) continue;
+                EditOutlines.Box box = other.box;
+                if (j == i) {
+                    boolean rides = other.surface == EditOutlines.Surface.BAR
+                        || other.surface == EditOutlines.Surface.KEYBOARD;
+                    float half = (out[at + 3] - out[at + 1]) / 2f;
+                    if (rides) assertTrue(name + " covers at most its own top edge",
+                        out[at + 3] <= box.top + half + 0.001f || out[at + 1] >= box.bottom);
+                    else if (other.surface == EditOutlines.Surface.STATUS)
+                        assertFalse(name + " on its own chips", overlaps(out, at, box.left, box.top, box.right, box.bottom));
+                    continue;
+                }
+                assertFalse(name + " over " + other.surface,
+                    overlaps(out, at, box.left, box.top, box.right, box.bottom));
+            }
+            for (int k = 0; k < avoidCount; k++) {
+                assertFalse(name + " over widget " + k, overlaps(out, at, avoid[4 * k], avoid[4 * k + 1],
+                    avoid[4 * k + 2], avoid[4 * k + 3]));
+            }
+            for (int j = 0; j < i; j++) {
+                if (Float.isNaN(out[4 * j])) continue;
+                assertFalse(name + " over " + outlines.get(j).surface + " label",
+                    overlaps(out, at, out[4 * j], out[4 * j + 1], out[4 * j + 2], out[4 * j + 3]));
+            }
+        }
+    }
+
+    private static int index(List<EditOutlines.Outline> outlines, EditOutlines.Surface surface) {
+        for (int i = 0; i < outlines.size(); i++) if (outlines.get(i).surface == surface) return i;
+        return -1;
+    }
+
+    private static List<EditOutlines.Outline> pongHome(EditOutlines.Box status, EditOutlines.Box bar,
+                                                       EditOutlines.Box keyboard, float width, float height) {
+        EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, width, height),
+            new EditOutlines.Box(0, INSET, width, bar != null ? bar.top : height), Collections.emptyList(),
+            bar, 20f * D, keyboard, 0f, status, 12f * D, false, D);
+        return EditOutlines.of(scene, STATUS_LABELS, null);
+    }
+
+    private static final float[] NONE = new float[0];
+
+    @Test
+    public void pongsStatusBarOnTopKeepsEveryLabelOffItsChips() {
+        EditOutlines.Box status = new EditOutlines.Box(0, 150, W, 260);
+        List<EditOutlines.Outline> outlines = pongHome(status, new EditOutlines.Box(0, 1782, W, 2165), null, W, H);
+        for (float scale : new float[] {1f, 1.3f, 2f}) {
+            float[] out = place(outlines, NONE, 0, W, H, scale);
+            assertClear(outlines, out, NONE, 0, W, H);
+            for (EditOutlines.Surface surface : new EditOutlines.Surface[] {EditOutlines.Surface.WALLPAPER,
+                EditOutlines.Surface.HOME, EditOutlines.Surface.STATUS, EditOutlines.Surface.BAR}) {
+                assertFalse(surface + " labelled at " + scale + "x", Float.isNaN(out[4 * index(outlines, surface)]));
+            }
+            // The status bar's and the chip's labels stand just below the strip, in the gap.
+            int s = 4 * index(outlines, EditOutlines.Surface.STATUS);
+            assertTrue(out[s + 1] >= status.bottom);
+            assertTrue(out[4 * index(outlines, EditOutlines.Surface.WALLPAPER) + 1] >= status.bottom);
+        }
+        // The Dock's still rides its top edge: nothing else is there.
+        float[] out = place(outlines, NONE, 0, W, H, 1f);
+        assertEquals(1782f - PILL_H / 2f, out[4 * index(outlines, EditOutlines.Surface.BAR) + 1], 0.001f);
+    }
+
+    @Test
+    public void aStatusBarAtTheBottomTakesItsLabelAboveIt() {
+        EditOutlines.Box status = new EditOutlines.Box(0, 1660, W, 1770);
+        List<EditOutlines.Outline> outlines = pongHome(status, new EditOutlines.Box(0, 1782, W, 2165), null, W, H);
+        float[] out = place(outlines, NONE, 0, W, H, 1f);
+        assertClear(outlines, out, NONE, 0, W, H);
+        int s = 4 * index(outlines, EditOutlines.Surface.STATUS);
+        assertFalse(Float.isNaN(out[s]));
+        assertTrue(out[s + 3] <= status.top);
+    }
+
+    @Test
+    public void withTheKeyboardUpNoLabelCoversTheDockOrTheKeys() {
+        EditOutlines.Box bar = new EditOutlines.Box(0, 1150, W, 1450);
+        EditOutlines.Box keyboard = new EditOutlines.Box(0, 1450, W, 2300);
+        for (EditOutlines.Box status : new EditOutlines.Box[] {null, new EditOutlines.Box(0, 150, W, 260)}) {
+            List<EditOutlines.Outline> outlines = pongHome(status, bar, keyboard, W, H);
+            float[] out = place(outlines, NONE, 0, W, H, 1f);
+            assertClear(outlines, out, NONE, 0, W, H);
+        }
+    }
+
+    @Test
+    public void aFloatingDocksCardIsClearedTheSameWay() {
+        // Floating: a card inset from the screen's sides and bottom.
+        EditOutlines.Box bar = new EditOutlines.Box(32, 1900, W - 32, 2240);
+        List<EditOutlines.Outline> outlines = pongHome(new EditOutlines.Box(0, 150, W, 260), bar, null, W, H);
+        float[] out = place(outlines, NONE, 0, W, H, 1f);
+        assertClear(outlines, out, NONE, 0, W, H);
+        assertFalse(Float.isNaN(out[4 * index(outlines, EditOutlines.Surface.BAR)]));
+    }
+
+    @Test
+    public void inLandscapeWithARailTheLabelsKeepClear() {
+        float w = 2412f;
+        float h = 1080f;
+        EditOutlines.Box rail = new EditOutlines.Box(w - 200, 0, w, h);
+        EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, w, h),
+            new EditOutlines.Box(0, INSET, w - 200, h), Collections.emptyList(), rail, 20f * D, null, 0f,
+            new EditOutlines.Box(0, 150, w - 200, 260), 12f * D, false, D);
+        List<EditOutlines.Outline> outlines = EditOutlines.of(scene, STATUS_LABELS, null);
+        for (float scale : new float[] {1f, 2f}) {
+            float[] out = place(outlines, NONE, 0, w, h, scale);
+            assertClear(outlines, out, NONE, 0, w, h);
+            assertFalse(Float.isNaN(out[4 * index(outlines, EditOutlines.Surface.WALLPAPER)]));
+        }
+    }
+
+    @Test
+    public void theChipStepsLeftOfAWidgetAndIsLeftOutWhereNoSpotIsFree() {
+        List<EditOutlines.Outline> outlines = pongHome(null, new EditOutlines.Box(0, 1782, W, 2165), null, W, H);
+        float[] widget = {700f, 100f, W, 600f};
+        float[] out = place(outlines, widget, 1, W, H, 1f);
+        assertClear(outlines, out, widget, 1, W, H);
+        int chip = 4 * index(outlines, EditOutlines.Surface.WALLPAPER);
+        assertEquals(700f - 6f * D, out[chip + 2], 0.001f);
+        // A wall of widgets: the chip has nowhere free and is not drawn (the bottom bar names it).
+        float[] wall = {0f, 0f, W, H};
+        out = place(outlines, wall, 1, W, H, 1f);
+        assertTrue(Float.isNaN(out[chip]));
+        assertClear(outlines, out, wall, 1, W, H);
+    }
+
+    @Test
+    public void windowsSideBySideNeverWearLabelsOverEachOther() {
+        EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, W, H), null,
+            Arrays.asList(new EditOutlines.Window(new EditOutlines.Box(0, 300, 540, 1700), 14f, "fish"),
+                new EditOutlines.Window(new EditOutlines.Box(540, 300, W, 1000), 14f, "vim"),
+                new EditOutlines.Window(new EditOutlines.Box(540, 1000, W, 1700), 14f, "htop")),
+            new EditOutlines.Box(0, 1782, W, 2165), 20f * D, null, 0f, new EditOutlines.Box(0, 150, W, 260),
+            12f * D, false, D);
+        List<EditOutlines.Outline> outlines = EditOutlines.of(scene, STATUS_LABELS, null);
+        float[] out = place(outlines, NONE, 0, W, H, 1f);
+        assertClear(outlines, out, NONE, 0, W, H);
+    }
+
+    // ------------------------------------------------------------------ nested outlines
+
+    @Test
+    public void nestedAndNeighbouringOutlinesKeepTheirGap() {
+        float gap = EditOutlines.NEST_GAP_DP * D;
+        // The Dock's card, an empty row's outline (3dp beyond its row) and the apps row's items.
+        float[] boxes = {
+            -8f, 3f, 1088f, 120f,
+            2f, 121f, 60f, 300f,
+            60f, 121f, 1000f, 300f,
+            1000f, 121f, 1078f, 300f,
+        };
+        EditOutlines.keepApart(boxes, 4, 0f, 0f, 1080f, 380f, gap);
+        for (int i = 0; i < 4; i++) {
+            int at = 4 * i;
+            assertTrue("box " + i + " inside the card by the gap", boxes[at] >= gap - 0.001f
+                && boxes[at + 1] >= gap - 0.001f && boxes[at + 2] <= 1080f - gap + 0.001f
+                && boxes[at + 3] <= 380f - gap + 0.001f);
+            assertTrue("box " + i + " still a shape", boxes[at + 2] - boxes[at] > gap
+                && boxes[at + 3] - boxes[at + 1] > gap);
+        }
+        // The empty row and the row below it read as two outlines, a gap apart.
+        for (int i = 1; i < 4; i++) assertTrue(boxes[4 * i + 1] - boxes[3] >= gap - 0.001f);
+        // Side by side items stand a gap apart.
+        assertTrue(boxes[8] - boxes[6] >= gap - 0.001f);
+        assertTrue(boxes[12] - boxes[10] >= gap - 0.001f);
+    }
+
+    @Test
+    public void outlinesAlreadyApartStayWhereTheyAre() {
+        float[] boxes = {40f, 40f, 400f, 200f, 440f, 40f, 800f, 200f};
+        EditOutlines.keepApart(boxes, 2, 0f, 0f, 1000f, 300f, 16f);
+        assertEquals(40f, boxes[0], 0f);
+        assertEquals(400f, boxes[2], 0f);
+        assertEquals(440f, boxes[4], 0f);
+        assertEquals(200f, boxes[7], 0f);
+    }
 }

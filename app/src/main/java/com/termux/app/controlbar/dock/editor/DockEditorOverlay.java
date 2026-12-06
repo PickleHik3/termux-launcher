@@ -321,7 +321,7 @@ final class DockEditorOverlay extends View {
         for (Row row : geometry.rows) {
             RectF rowRect = rect(row.bounds);
             rowRect.inset(-ring, -ring);
-            mRowRects.add(rowRect);
+            int cellsBefore = mCellRects.size();
             float handleRight = mGestures.rowHandleRight(geometry, row);
             float cx = (geometry.card.left + handleRight) / 2f;
             float w = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
@@ -357,7 +357,12 @@ final class DockEditorOverlay extends View {
                     }
                 }
             }
+            // One outline per target: a row with items is shown by its items' outlines and its
+            // handle; only a row with nothing outlined in it draws its own, so no item's outline
+            // stacks on its row's.
+            if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
         }
+        keepApart(geometry);
         mDots = new float[dots.size()];
         for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
         mPageLine = pageLine;
@@ -381,6 +386,30 @@ final class DockEditorOverlay extends View {
         }
         setContentDescription(pageLine && !mPageText.isEmpty() ? mPageText : null);
         invalidate();
+    }
+
+    /**
+     * The rows' and items' outlines stand {@link com.termux.app.editmode.EditOutlines#NEST_GAP_DP}
+     * inside the Dock's card (where edit mode draws the Dock's own outline) and as far from each
+     * other, so no two dashed lines run side by side as one double line. Once per change.
+     */
+    private void keepApart(@NonNull Geometry geometry) {
+        int rows = mRowRects.size();
+        int count = rows + mCellRects.size();
+        float[] boxes = new float[4 * count];
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            boxes[4 * i] = r.left;
+            boxes[4 * i + 1] = r.top;
+            boxes[4 * i + 2] = r.right;
+            boxes[4 * i + 3] = r.bottom;
+        }
+        com.termux.app.editmode.EditOutlines.keepApart(boxes, count, geometry.card.left, geometry.card.top,
+            geometry.card.right, geometry.card.bottom, com.termux.app.editmode.EditOutlines.NEST_GAP_DP * mDensity);
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            r.set(boxes[4 * i], boxes[4 * i + 1], boxes[4 * i + 2], boxes[4 * i + 3]);
+        }
     }
 
     /** The ring and the bar handles stay inside the Dock's card where the item touches its side. */

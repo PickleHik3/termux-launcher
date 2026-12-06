@@ -40,19 +40,9 @@ final class EditOutlinesView extends View {
     private static final int PILL_ALPHA = 0xB8;
     private static final float PILL_PAD_X_DP = 7f;
     private static final float PILL_PAD_Y_DP = 2f;
-    /** An inside label's place from its outline's top-left; an edge label's from its outline's left. */
-    private static final float INSIDE_LEFT_DP = 8f;
-    private static final float INSIDE_TOP_DP = 5f;
-    /** The air between two labels that would have overlapped, one beside the other. */
-    private static final float LABEL_GAP_DP = 6f;
-    private static final float EDGE_LEFT_DP = 14f;
-    /** The Wallpaper chip: 26dp tall, 30dp from the top and 12dp from the right of the screen. */
+    /** The Wallpaper chip: 26dp tall at least; where the labels stand is EditOutlines.placeLabels'. */
     private static final float CHIP_HEIGHT_DP = 26f;
-    private static final float CHIP_TOP_DP = 30f;
-    private static final float CHIP_RIGHT_DP = 12f;
     private static final float CHIP_PAD_DP = 10f;
-    /** The chip's gap under the system bar. */
-    private static final float CHIP_UNDER_BAR_DP = 6f;
     private static final int CHIP_RIM_ALPHA = 0x33;
 
     private final float mDensity;
@@ -95,6 +85,7 @@ final class EditOutlinesView extends View {
     void setTopInset(int px) {
         if (px == mTopInset) return;
         mTopInset = px;
+        placeLabels();
         invalidate();
     }
 
@@ -116,40 +107,7 @@ final class EditOutlinesView extends View {
             | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
     }
 
-    /** The Wallpaper chip's top: never above its resting place, always {@code gap} below the bar. */
-    static float chipTop(float restingTop, float topInset, float gap) {
-        return Math.max(restingTop, topInset + gap);
-    }
-
-    /**
-     * The Wallpaper chip's left: at its resting place at the right, or, where that would sit on a
-     * widget, to the left of that widget's edge ({@code gap} clear), until nothing is under it.
-     * {@code avoid} holds {left, top, right, bottom} per widget in this view's px. The resting place
-     * when no free spot lies right of {@code minLeft} (the chip then still takes its own taps, see
-     * {@link #hitsChip}). Allocates nothing.
-     */
-    static float chipLeft(float width, float height, float top, float restingRight, float[] avoid,
-                          int count, float gap, float minLeft) {
-        float resting = restingRight - width;
-        float left = resting;
-        for (int moves = 0; moves <= count; moves++) {
-            int hit = -1;
-            for (int i = 0; i < count; i++) {
-                int at = 4 * i;
-                if (left < avoid[at + 2] && avoid[at] < left + width
-                    && top < avoid[at + 3] && avoid[at + 1] < top + height) {
-                    hit = at;
-                    break;
-                }
-            }
-            if (hit < 0) return left;
-            left = avoid[hit] - gap - width;
-            if (left < minLeft) return resting;
-        }
-        return resting;
-    }
-
-    /** The widgets' boxes the chip keeps clear of: {left, top, right, bottom} each, {@code count} of them. */
+    /** The widgets' boxes no label covers: {left, top, right, bottom} each, {@code count} of them. */
     void setAvoid(@NonNull float[] boxes, int count) {
         boolean same = count == mAvoidCount;
         for (int i = 0; same && i < 4 * count; i++) same = boxes[i] == mAvoid[i];
@@ -157,42 +115,93 @@ final class EditOutlinesView extends View {
         if (mAvoid.length < 4 * count) mAvoid = new float[4 * count];
         System.arraycopy(boxes, 0, mAvoid, 0, 4 * count);
         mAvoidCount = count;
+        placeLabels();
         invalidate();
     }
 
     @NonNull private float[] mAvoid = new float[0];
     private int mAvoidCount;
 
-    /** Whether ({@code x}, {@code y}) is on the Wallpaper chip as last drawn. */
+    /** Whether ({@code x}, {@code y}) is on the Wallpaper chip as placed. */
     boolean hitsChip(float x, float y) {
         return !mChip.isEmpty() && mChip.contains(x, y);
     }
 
-    /** Takes {@code outlines}; redraws only when they differ from the ones drawn. */
+    /** Takes {@code outlines}; places and redraws the labels only when they differ from the ones drawn. */
     void setOutlines(@NonNull List<EditOutlines.Outline> outlines) {
         if (same(outlines, mOutlines)) return;
         mOutlines = outlines;
-        // The labels are cut to their outlines here, once per change: onDraw allocates nothing.
+        measureLabels();
+        invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        measureLabels();
+    }
+
+    /** Each outline's label as drawn, cut to its outline ({@link #measureLabels}). */
+    @NonNull private String[] mShown = new String[0];
+    /** Each label's pill {width, height}, from its words and the font scale. */
+    @NonNull private float[] mSizes = new float[0];
+    /** Each label's pill as placed, {left, top, right, bottom} per outline; NaN left for none. */
+    @NonNull private float[] mLabelBoxes = new float[0];
+
+    /**
+     * Cuts each label to its outline and sizes its pill, once per change of the outlines or the
+     * view's size, then places them: onDraw measures and allocates nothing.
+     */
+    private void measureLabels() {
+        List<EditOutlines.Outline> outlines = mOutlines;
         float d = mDensity;
         float scaled = getResources().getDisplayMetrics().scaledDensity;
-        mShown = new String[outlines.size()];
-        mLabelBoxes = new float[4 * outlines.size()];
-        for (int i = 0; i < outlines.size(); i++) {
+        int n = outlines.size();
+        if (mShown.length != n) {
+            mShown = new String[n];
+            mSizes = new float[2 * n];
+            mLabelBoxes = new float[4 * n];
+        }
+        for (int i = 0; i < n; i++) {
             EditOutlines.Outline outline = outlines.get(i);
             boolean chip = outline.labelAt == EditOutlines.LabelAt.CHIP;
             mText.setTextSize((chip ? CHIP_SP : LABEL_SP) * scaled);
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
-            float room = Math.max(0f, outline.box.width() - 2f * INSIDE_LEFT_DP * d - 2f * padX);
-            mShown[i] = ellipsize(outline.label,
-                labelRoom(room, outline.label, getWidth() - 2f * padX));
+            float room = Math.max(0f, outline.box.width() - 2f * EditOutlines.INSIDE_LEFT_DP * d - 2f * padX);
+            String shown = ellipsize(outline.label, labelRoom(room, outline.label, getWidth() - 2f * padX));
+            mShown[i] = shown;
+            if (shown.isEmpty()) {
+                mSizes[2 * i] = 0f;
+                mSizes[2 * i + 1] = 0f;
+                continue;
+            }
+            mText.getFontMetrics(mMetrics);
+            mSizes[2 * i] = mText.measureText(shown) + 2f * padX;
+            mSizes[2 * i + 1] = pillHeight(mMetrics.descent - mMetrics.ascent, chip, d);
         }
-        invalidate();
+        placeLabels();
     }
 
-    /** Each outline's label as drawn, cut to its outline ({@link #setOutlines}). */
-    @NonNull private String[] mShown = new String[0];
-    /** Each label's pill as placed this draw, {left, top, right, bottom} per outline; NaN left for none. */
-    @NonNull private float[] mLabelBoxes = new float[0];
+    /**
+     * A pill's height: the text and its padding, one line at any font scale; the Wallpaper chip is
+     * never shorter than its 26dp.
+     */
+    static float pillHeight(float textHeight, boolean chip, float density) {
+        float fit = textHeight + 2f * PILL_PAD_Y_DP * density;
+        return chip ? Math.max(CHIP_HEIGHT_DP * density, fit) : fit;
+    }
+
+    /** Places the labels ({@link EditOutlines#placeLabels}) and the chip's tap target with them. */
+    private void placeLabels() {
+        mChip.setEmpty();
+        if (mLabelBoxes.length < 4 * mOutlines.size()) return;
+        EditOutlines.placeLabels(mOutlines, mSizes, mAvoid, mAvoidCount, getWidth(), getHeight(),
+            mTopInset, mDensity, mLabelBoxes);
+        for (int i = 0; i < mOutlines.size(); i++) {
+            if (mOutlines.get(i).labelAt != EditOutlines.LabelAt.CHIP || Float.isNaN(mLabelBoxes[4 * i])) continue;
+            mChip.set(mLabelBoxes[4 * i], mLabelBoxes[4 * i + 1], mLabelBoxes[4 * i + 2], mLabelBoxes[4 * i + 3]);
+        }
+    }
 
     private static boolean same(@NonNull List<EditOutlines.Outline> a, @NonNull List<EditOutlines.Outline> b) {
         if (a.size() != b.size()) return false;
@@ -211,9 +220,14 @@ final class EditOutlinesView extends View {
         return mOutlines;
     }
 
+    /** Each label's pill as placed, {left, top, right, bottom} per outline (NaN left: none), for tests. */
+    @NonNull
+    float[] labelBoxes() {
+        return mLabelBoxes;
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        mChip.setEmpty();
         float d = mDensity;
         for (int i = 0; i < mOutlines.size() && i < mShown.length; i++) {
             EditOutlines.Outline outline = mOutlines.get(i);
@@ -228,8 +242,11 @@ final class EditOutlinesView extends View {
             float radius = Math.max(0f, Math.min(outline.radiusPx,
                 Math.min(mScratch.width(), mScratch.height()) / 2f));
             canvas.drawRoundRect(mScratch, radius, radius, mLine);
-            mLabelBoxes[4 * i] = Float.NaN;
-            if (!mShown[i].isEmpty()) drawLabel(canvas, outline, mShown[i], i);
+        }
+        // The pills over every outline, each where placeLabels put it.
+        for (int i = 0; i < mOutlines.size() && i < mShown.length; i++) {
+            if (mShown[i].isEmpty() || Float.isNaN(mLabelBoxes[4 * i])) continue;
+            drawLabel(canvas, mOutlines.get(i), mShown[i], i);
         }
     }
 
@@ -243,105 +260,19 @@ final class EditOutlinesView extends View {
         mText.getFontMetrics(metrics);
         float textHeight = metrics.descent - metrics.ascent;
         float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
-        float height = chip ? CHIP_HEIGHT_DP * d : textHeight + 2f * PILL_PAD_Y_DP * d;
-        float width = mText.measureText(text) + 2f * padX;
-        float left;
-        float top;
-        if (chip) {
-            top = chipTop(CHIP_TOP_DP * d, mTopInset, CHIP_UNDER_BAR_DP * d);
-            left = chipLeft(width, height, top, getWidth() - CHIP_RIGHT_DP * d, mAvoid, mAvoidCount,
-                LABEL_GAP_DP * d, 0f);
-        } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
-            left = labelLeft(outline.box.left + EDGE_LEFT_DP * d, width, getWidth(), LABEL_GAP_DP * d);
-            top = outline.surface == EditOutlines.Surface.STATUS
-                ? statusLabelTop(outline.box.top, outline.box.bottom, height, INSIDE_TOP_DP * d, mTopInset)
-                : outline.box.top - height / 2f;
-        } else {
-            left = outline.box.left + INSIDE_LEFT_DP * d;
-            top = insideLabelTop(outline.box.top, height, INSIDE_TOP_DP * d, mTopInset);
-        }
-        // Two labels never draw over each other: a later one stands beside the earlier on its
-        // line, or is left out when the line has no room for it.
-        float[] boxes = mLabelBoxes;
-        boxes[4 * index] = left;
-        boxes[4 * index + 1] = top;
-        boxes[4 * index + 2] = left + width;
-        boxes[4 * index + 3] = top + height;
-        // The Wallpaper chip keeps its place (it takes a tap); the others keep clear of it.
-        if (!chip && !placeApart(boxes, index, getWidth(), LABEL_GAP_DP * d)) return;
-        left = boxes[4 * index];
-        // Standing beside another label never lifts the Status label back under the top inset.
-        if (outline.surface == EditOutlines.Surface.STATUS && boxes[4 * index + 1] < mTopInset) {
-            boxes[4 * index + 1] = top;
-            boxes[4 * index + 3] = top + height;
-        }
-        top = boxes[4 * index + 1];
-        mScratch.set(left, top, left + width, top + height);
+        int at = 4 * index;
+        mScratch.set(mLabelBoxes[at], mLabelBoxes[at + 1], mLabelBoxes[at + 2], mLabelBoxes[at + 3]);
+        float height = mScratch.height();
         mPill.setColor(chip && outline.lit ? mAccent : withAlpha(mSurface, PILL_ALPHA));
         canvas.drawRoundRect(mScratch, height / 2f, height / 2f, mPill);
         if (chip) {
-            mChip.set(mScratch);
             mLine.setPathEffect(null);
             mLine.setStrokeWidth(d);
             mLine.setColor(withAlpha(mInk, CHIP_RIM_ALPHA));
             canvas.drawRoundRect(mScratch, height / 2f, height / 2f, mLine);
         }
-        canvas.drawText(text, left + padX, top + (height - textHeight) / 2f - metrics.ascent, mText);
-    }
-
-    /**
-     * Places label {@code index} of {@code boxes} ({left, top, right, bottom} per label, a NaN left
-     * for one not drawn) clear of every label before it: where it overlaps one, it moves to stand
-     * {@code gapPx} right of that one, on its line (its top), and is checked again. False, with
-     * its left set to NaN, when it would run past {@code rightPx} (the screen's right edge): it is
-     * left out. Allocates nothing; called from the draw.
-     */
-    static boolean placeApart(@NonNull float[] boxes, int index, float rightPx, float gapPx) {
-        int at = 4 * index;
-        float width = boxes[at + 2] - boxes[at];
-        float height = boxes[at + 3] - boxes[at + 1];
-        // Each move puts it right of a label it overlapped, so it moves right every time: at most
-        // once per earlier label.
-        for (int moves = 0; moves <= index; moves++) {
-            int hit = -1;
-            for (int j = 0; j < index; j++) {
-                int other = 4 * j;
-                if (Float.isNaN(boxes[other])) continue;
-                if (boxes[at] < boxes[other + 2] && boxes[other] < boxes[at + 2]
-                    && boxes[at + 1] < boxes[other + 3] && boxes[other + 1] < boxes[at + 3]) {
-                    hit = other;
-                    break;
-                }
-            }
-            if (hit < 0) return true;
-            boxes[at] = boxes[hit + 2] + gapPx;
-            boxes[at + 1] = boxes[hit + 1];
-            boxes[at + 2] = boxes[at] + width;
-            boxes[at + 3] = boxes[at + 1] + height;
-            if (boxes[at + 2] > rightPx) break;
-        }
-        boxes[at] = Float.NaN;
-        return false;
-    }
-
-    /**
-     * Where a Home or window label stands: above the outline's top edge, so it never covers the
-     * surface's own first row; where that would run under the status bar, riding the edge.
-     */
-    static float insideLabelTop(float boxTop, float height, float gap, float topInset) {
-        float above = boxTop - gap - height;
-        return above >= topInset ? above : boxTop - height / 2f;
-    }
-
-    /**
-     * Where the status bar's label stands: riding the strip's top edge when the label's upper half
-     * fits between {@code topInset} and the edge, else fully inside the strip (never half above it,
-     * under the system bar), {@code gap} below the edge or as low as the strip lets it.
-     */
-    static float statusLabelTop(float boxTop, float boxBottom, float height, float gap, float topInset) {
-        float onEdge = boxTop - height / 2f;
-        if (onEdge >= topInset) return onEdge;
-        return Math.max(boxTop, Math.min(boxTop + gap, boxBottom - height));
+        canvas.drawText(text, mScratch.left + padX,
+            mScratch.top + (height - textHeight) / 2f - metrics.ascent, mText);
     }
 
     /**
@@ -352,12 +283,6 @@ final class EditOutlinesView extends View {
     static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom) {
         if (label.indexOf(' ') >= 0) return outlineRoom;
         return Math.max(outlineRoom, viewRoom > 0f ? viewRoom : Float.MAX_VALUE);
-    }
-
-    /** A label's left, kept inside the view: {@code gap} from the right edge at most, never left of 0. */
-    static float labelLeft(float left, float width, float viewWidth, float gap) {
-        if (viewWidth <= 0f) return left;
-        return Math.max(0f, Math.min(left, viewWidth - gap - width));
     }
 
     @NonNull
