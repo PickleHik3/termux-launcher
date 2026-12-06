@@ -3599,6 +3599,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void endMoveDrag(boolean canceled) {
+        // Back already ended this drag while the finger was down; its lift must not settle twice.
+        if (!WidgetEditPolicy.moveDragLive(edit.dragStartBounds != null)) return;
         if (stack != null && stack.size() > 1) {
             endStackDrop(canceled);
             return;

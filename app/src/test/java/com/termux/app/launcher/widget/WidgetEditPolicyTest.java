@@ -405,4 +405,9 @@ public class WidgetEditPolicyTest {
         assertFalse(icon.valid);
         assertTrue(icon.displaced.isEmpty());
     }
+
+    @Test public void aMoveDragThatBackEndedIsNotEndedAgainByTheRelease() {
+        assertTrue(WidgetEditPolicy.moveDragLive(true));
+        assertFalse(WidgetEditPolicy.moveDragLive(false));
+    }
 }

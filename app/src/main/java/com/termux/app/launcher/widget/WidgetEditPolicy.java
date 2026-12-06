@@ -59,6 +59,14 @@ public final class WidgetEditPolicy {
     private WidgetEditPolicy() {}
 
     /**
+     * Whether a move drag is still under way ({@code started}: its start bounds are held). A drag
+     * Back already ended is not ended again by the finger's later release.
+     */
+    public static boolean moveDragLive(boolean started) {
+        return started;
+    }
+
+    /**
      * Where a dragged widget should land. The nearest same-span position to the finger wins; if
      * it is taken, the widgets sitting there are pushed into the nearest free holes on the same
      * page and reported in {@link Candidate#displaced}. When they cannot all be rehomed the
