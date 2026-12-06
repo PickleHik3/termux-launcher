@@ -6142,8 +6142,11 @@ public final class SuggestionBarView extends GridLayout
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(4), dp(2), dp(4), dp(4));
 
+        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         FolderRenameTitleView title = new FolderRenameTitleView(getContext());
-        title.setTextColor(getLauncherTextColor());
+        // The panel's ink, as Home's folder popup takes it: legible on this glass in every look.
+        title.setTextColor(com.termux.app.launcher.folder.FolderPanelInk.resolve(getContext(),
+            menuTheme, overlayBase));
         title.bind(new FolderRenameModel(TextUtils.isEmpty(folder.title) ? "Folder" : folder.title),
             false);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -6183,7 +6186,6 @@ public final class SuggestionBarView extends GridLayout
         gridParams.gravity = Gravity.CENTER_HORIZONTAL;
         shell.addView(grid, gridParams);
 
-        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         // The shared controller owns this window's lifecycle (grow-from-icon transition, dismissal),
         // so the module builds it detached and only lends its placement policy. On the deck it is
         // as wide as Home's, so the title keeps its line beside the gear.
