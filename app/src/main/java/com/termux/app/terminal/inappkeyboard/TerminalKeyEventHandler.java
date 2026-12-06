@@ -57,6 +57,8 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
     @Override
     public void key_down(KeyValue value, boolean isSwipe) {
+        // A new finger down ends the claim of an Enter that opened a terminal.
+        mEnterClaimed = false;
         // Pointers legitimately delivers null for valueless gestures (e.g. a swipe that
         // resolves to an empty corner); upstream's handler tolerates null the same way.
         if (value == null)
@@ -395,7 +397,16 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             codePoint, modifiers.isCtrl(), modifiers.isAlt());
     }
 
+    /**
+     * Set when an Enter opened a terminal on an empty Workspace, until the next finger goes down:
+     * the keyboard calls key_up for each repeat of a held key and for its release, so every one of
+     * them is spent here and no newline reaches the terminal that just opened.
+     */
+    private boolean mEnterClaimed;
+
     private void dispatchKeyEvent(int keyCode, TerminalModifiers modifiers) {
+        if (keyCode == KeyEvent.KEYCODE_ENTER && mEnterClaimed)
+            return;
         long eventTime = SystemClock.uptimeMillis();
         int metaState = modifiers.toKeyEventMetaState();
         KeyEvent down = new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0,
@@ -408,6 +419,7 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         }
         if (keyCode == KeyEvent.KEYCODE_ENTER && mHostActions.offerEnterToEmptyWorkspace(down)) {
             mHostActions.offerEnterToEmptyWorkspace(up);
+            mEnterClaimed = true;
             return;
         }
         mTerminalSink.dispatchKeyEvent(keyCode, down, up);

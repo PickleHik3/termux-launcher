@@ -12,8 +12,8 @@ public final class EmptyWorkspaceEnter {
 
     public enum Step { PASS, OPEN, SWALLOW }
 
-    /** Whether the press that opened a terminal is still down. */
-    private boolean mTaken;
+    /** The key code of the press that opened a terminal and is still down, else 0. */
+    private int mTaken;
 
     /**
      * @param terl         the Terl desktop is on
@@ -26,8 +26,8 @@ public final class EmptyWorkspaceEnter {
         if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER)
             return Step.PASS;
         if (action == KeyEvent.ACTION_UP || (action == KeyEvent.ACTION_DOWN && repeatCount > 0)) {
-            if (!mTaken) return Step.PASS;
-            if (action == KeyEvent.ACTION_UP) mTaken = false;
+            if (mTaken != keyCode) return Step.PASS;
+            if (action == KeyEvent.ACTION_UP) mTaken = 0;
             return Step.SWALLOW;
         }
         if (action != KeyEvent.ACTION_DOWN) return Step.PASS;
@@ -35,7 +35,7 @@ public final class EmptyWorkspaceEnter {
             | KeyEvent.META_SHIFT_ON;
         if (!terl || !emptyWorkspaceInFront || layerOpen || textFocus
             || (metaState & blocking) != 0) return Step.PASS;
-        mTaken = true;
+        mTaken = keyCode;
         return Step.OPEN;
     }
 }

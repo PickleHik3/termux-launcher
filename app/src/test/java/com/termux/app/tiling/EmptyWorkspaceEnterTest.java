@@ -80,4 +80,16 @@ public class EmptyWorkspaceEnterTest {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, new EmptyWorkspaceEnter().onKey(
             KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, 0, true, true, false, false));
     }
+
+    @Test public void overlappingEnterKeysKeepSeparateOwnership() {
+        EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
+        assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
+        // The numpad Enter did not open the terminal: its repeats and release are not ours.
+        assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_NUMPAD_ENTER, 1, 0,
+            true, false, false, false));
+        assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(KeyEvent.ACTION_UP,
+            KeyEvent.KEYCODE_NUMPAD_ENTER, 0, 0, true, false, false, false));
+        assertEquals(EmptyWorkspaceEnter.Step.SWALLOW, e.onKey(KeyEvent.ACTION_UP,
+            KeyEvent.KEYCODE_ENTER, 0, 0, true, false, false, false));
+    }
 }

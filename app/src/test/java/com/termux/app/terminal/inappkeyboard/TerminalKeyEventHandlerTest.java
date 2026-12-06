@@ -867,6 +867,25 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
+    public void heldEnterOpeningWorkspaceNeverReachesTerminal() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        // A hold repeats key_up, then the release is one more.
+        for (int i = 0; i < 4; i++) {
+            mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+            if (i == 0) mHost.enterOpensTerminal = false;
+        }
+        assertEquals(1, mHost.enterOffers);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertTrue(mTerminal.codePointCalls.isEmpty());
+        // The next finger down gives the key back to the terminal.
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.keyCalls.size());
+    }
+
+    @Test
     public void dispatchKeyValueUnderCtrlGoesToTheInterceptorFirst() {
         List<Boolean> ctrls = new ArrayList<>();
         mHandler.setKeyValueInterceptor((value, ctrl, alt, shift) -> {
@@ -1209,6 +1228,14 @@ public class TerminalKeyEventHandlerTest {
     private static final class FakeHostActions implements HostActions {
 
         private boolean overlayTakes;
+        private boolean enterOpensTerminal;
+        private int enterOffers;
+
+        @Override
+        public boolean offerEnterToEmptyWorkspace(KeyEvent event) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) enterOffers++;
+            return enterOpensTerminal;
+        }
         private final List<Integer> overlayCodePoints = new ArrayList<>();
 
         @Override
