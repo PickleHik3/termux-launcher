@@ -146,6 +146,46 @@ public class StackRendererCrossingPathTest {
             mKeyboard.getTranslationX(), 0f);
     }
 
+    /**
+     * Home to the Assistant with the Terminal's keyboard up and the Assistant's down (pong,
+     * 12-06): the window end is laid out at the Terminal's rest, and it rode the keyboard in over
+     * a slide whose landing never raised it. The arriving page's own rest wins.
+     */
+    @Test public void towardAWindowPageWithItsKeyboardDownNoKeyboardRidesIn() {
+        keyboardUpOnTheTerminal(StackView.KEYBOARD_COLUMN);
+        mRenderer.setWindowEndKeyboard(true, false, false);
+        mRenderer.setEnds(true, false, 0.75f);
+        assertEquals("the keyboard stays down: nothing slides in", 0f,
+            mKeyboard.getTranslationX(), 0f);
+        assertEquals("and nothing holds it up", 0f, mKeyboard.getTranslationY(), 0f);
+        mRenderer.onLanding();
+        assertEquals(StackEnd.PAGE_KEYBOARD_REST, mRenderer.end(false).pageKeyboard);
+        // The next crossing toward the Terminal itself reads the cards again: it rides in.
+        mRenderer.setWindowEndKeyboard(true, false, true);
+        assertEquals(StackEnd.PAGE_KEYBOARD_REST, mRenderer.end(false).pageKeyboard);
+        mRenderer.setEnds(true, false, 0.75f);
+        assertEquals(WIDTH / 4f, mKeyboard.getTranslationX(), 0f);
+    }
+
+    /** The other way: the Assistant was left with its keyboard up, the Terminal with it down. */
+    @Test public void towardAWindowPageWithItsKeyboardUpTheKeyboardRidesInWithIt() {
+        mRenderer.setWindowEndKeyboard(true, false, true);
+        mRenderer.setEnds(true, false, 0.75f);
+        assertEquals("in from the right with the arriving page", WIDTH / 4f,
+            mKeyboard.getTranslationX(), 0f);
+        mRenderer.clearEnds();
+        assertEquals(StackEnd.PAGE_KEYBOARD_REST, mRenderer.end(false).pageKeyboard);
+        assertEquals(0f, mKeyboard.getTranslationX(), 0f);
+    }
+
+    /** A crossing that does not leave Home keeps the window end's cards. */
+    @Test public void aCrossingFromAWindowPageKeepsTheCards() {
+        keyboardUpOnTheTerminal(StackView.KEYBOARD_COLUMN);
+        mFrontHome = false;
+        mRenderer.setWindowEndKeyboard(false, true, false);
+        assertEquals(StackEnd.PAGE_KEYBOARD_REST, mRenderer.end(false).pageKeyboard);
+    }
+
     @Test public void theFloatingKeyboardRidesOnItsHost() {
         keyboardUpOnTheTerminal(StackView.FLOATING_KEYBOARD);
         mRenderer.setEnds(false, true, 0.5f);

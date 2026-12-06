@@ -444,9 +444,26 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         requestApply();
     }
 
+    /**
+     * A crossing from a {@code fromHome} end to a {@code toHome} one reaches a page whose own rest
+     * has its keyboard up or not ({@code arrivingRestKeyboardUp}): the window end, laid out at the
+     * Terminal's rest, carries that page's keyboard where its cards differ
+     * ({@link com.termux.app.place.PlaceKeyboard#windowEndKeyboard}). Set as the crossing reaches
+     * the page; the landing and {@link #clearEnds} put it back to the rest's.
+     */
+    public void setWindowEndKeyboard(boolean fromHome, boolean toHome,
+                                     boolean arrivingRestKeyboardUp) {
+        // The cards' own answer first: an earlier page's keyboard is not this one's.
+        mEndTerminal.pageKeyboard = StackEnd.PAGE_KEYBOARD_REST;
+        mEndTerminal.pageKeyboard = com.termux.app.place.PlaceKeyboard.windowEndKeyboard(
+            fromHome, toHome, mEndTerminal.keyboardUp(), arrivingRestKeyboardUp);
+        requestApply();
+    }
+
     private void restHomePageKeyboards() {
         mEndHome.pageKeyboard = StackEnd.PAGE_KEYBOARD_REST;
         mEndHomeArriving.pageKeyboard = StackEnd.PAGE_KEYBOARD_REST;
+        mEndTerminal.pageKeyboard = StackEnd.PAGE_KEYBOARD_REST;
     }
 
     /** {@code home}'s side's end of the scene; a test fills its card table ({@link StackEnd#setCard}). */
