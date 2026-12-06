@@ -140,4 +140,37 @@ public final class DeckFolderTile extends Drawable {
     public int getOpacity() {
         return PixelFormat.TRANSLUCENT;
     }
+
+    /**
+     * A carry draws its own copy ({@code IconCarry.ownCopy}): it moves the bounds and takes the
+     * callback of what it is handed, so a tile with no state of its own was lent whole and the
+     * deck's slot drew nothing when shown again.
+     */
+    @NonNull
+    @Override
+    public ConstantState getConstantState() {
+        return new TileState(mMinis, mInk);
+    }
+
+    /** Builds a tile of its own from the same previews and ink. */
+    private static final class TileState extends ConstantState {
+        @NonNull private final List<Drawable> mIcons;
+        private final int mInk;
+
+        TileState(@NonNull List<Drawable> icons, int ink) {
+            mIcons = new ArrayList<>(icons);
+            mInk = ink;
+        }
+
+        @NonNull
+        @Override
+        public Drawable newDrawable() {
+            return new DeckFolderTile(mIcons, mInk);
+        }
+
+        @Override
+        public int getChangingConfigurations() {
+            return 0;
+        }
+    }
 }

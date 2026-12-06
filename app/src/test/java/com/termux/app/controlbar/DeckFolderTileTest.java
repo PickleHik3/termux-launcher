@@ -36,4 +36,18 @@ public class DeckFolderTileTest {
         DeckFolderTile.miniBounds(2, 3, 100, out);
         assertEquals(new Rect(33, 53, 67, 87), out);
     }
+
+    @Test
+    public void aCarryGetsATileOfItsOwn() {
+        java.util.List<android.graphics.drawable.Drawable> icons = new java.util.ArrayList<>();
+        icons.add(new android.graphics.drawable.ColorDrawable(0xFF00FF00));
+        icons.add(new android.graphics.drawable.ColorDrawable(0xFF0000FF));
+        DeckFolderTile tile = new DeckFolderTile(icons, 0xFFFFFFFF);
+        tile.setBounds(0, 0, 96, 96);
+        android.graphics.drawable.Drawable copy = tile.getConstantState().newDrawable();
+        org.junit.Assert.assertNotSame(tile, copy);
+        org.junit.Assert.assertTrue(copy instanceof DeckFolderTile);
+        copy.setBounds(500, 500, 540, 540);
+        assertEquals(new Rect(0, 0, 96, 96), tile.getBounds());
+    }
 }
