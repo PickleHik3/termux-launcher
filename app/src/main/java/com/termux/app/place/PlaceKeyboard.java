@@ -99,6 +99,22 @@ public final class PlaceKeyboard {
     }
 
     /**
+     * The keyboard the window end of a crossing from Home carries ({@code StackEnd#pageKeyboard}).
+     * Every window page shares that end, laid out at the Terminal's rest, so a crossing toward
+     * another window page (the Assistant, a display, a Linux window) whose own rest has the keyboard
+     * the other way carries that page's keyboard instead. {@code arrivingRestKeyboardUp} is the
+     * arriving page's rest, the one answer the travel's reveal ends on and the landing applies, so
+     * the keyboard travels in only where the landing raises it. Every other crossing, and an end
+     * whose cards already agree, reads its cards ({@code StackEnd.PAGE_KEYBOARD_REST}).
+     */
+    public static int windowEndKeyboard(boolean fromHome, boolean toHome, boolean cardsKeyboardUp,
+                                        boolean arrivingRestKeyboardUp) {
+        if (!fromHome || toHome || cardsKeyboardUp == arrivingRestKeyboardUp)
+            return StackEnd.PAGE_KEYBOARD_REST;
+        return pageKeyboard(arrivingRestKeyboardUp);
+    }
+
+    /**
      * How many of the grid's rows always on gives the keyboard: as many whole rows as the keyboard
      * covers, from a grid {@code gridHeightPx} tall cut into {@code gridRows} rows. Zero when the
      * grid or the keyboard is not measured yet, or when nothing would be left of the grid.

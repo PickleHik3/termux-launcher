@@ -30668,6 +30668,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void setHomePagesKeyboards(int leaving, int arriving) {
             mStackRenderer.setHomePageKeyboards(leaving, arriving);
         }
+        @Override public void setWindowEndKeyboard(boolean fromHome, boolean toHome,
+                                                   boolean arrivingRestKeyboardUp) {
+            mStackRenderer.setWindowEndKeyboard(fromHome, toHome, arrivingRestKeyboardUp);
+        }
         @Override public void rideHomePagesKeyboard(int leaving, int arriving, float progress,
                                                     int leavesDirection) {
             if (leaving == com.termux.app.place.StackEnd.PAGE_KEYBOARD_REST) {

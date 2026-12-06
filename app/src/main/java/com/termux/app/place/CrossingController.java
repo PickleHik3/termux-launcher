@@ -100,6 +100,13 @@ public final class CrossingController {
         default void setHomePagesKeyboards(int leaving, int arriving) {}
 
         /**
+         * The window end of a crossing from Home carries the arriving page's own keyboard where it
+         * differs from the Terminal's rest ({@code StackRenderer#setWindowEndKeyboard}).
+         */
+        default void setWindowEndKeyboard(boolean fromHome, boolean toHome,
+                                          boolean arrivingRestKeyboardUp) {}
+
+        /**
          * Two Home pages that differ only in their keyboard, which no crossing pairs: the stack's
          * scene reads the pager's travel for them, so the keyboard rides with its page and
          * everything else stays ({@code StackRenderer#setEnds}). {@code progress} 0 is the page
@@ -902,6 +909,9 @@ public final class CrossingController {
                 mHost.pageLookOf(therePage), otherArrangement, otherLayout,
                 stackDressOf(otherDress, therePage, orientation),
                 mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled() && mHost.wantsKeyboardOnEnter(other));
+        // The stack's window end is the Terminal's rest: toward another window page it carries
+        // that page's own keyboard, the one the travel ends on and the landing applies.
+        mHost.setWindowEndKeyboard(herePage.isHome(), otherHome, restKeyboardShown(other));
         // The pages turn across the seam by the page transition; a bar that cannot stand still
         // then fades in place rather than riding a turned page (SeamCrossing.Stage#pagesSlide).
         boolean pagesSlide = mHost.paneWallController() == null
