@@ -1155,6 +1155,15 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         return true;
     }
 
+    /**
+     * The custom action the launcher's own Linux media session takes in place of a plain seek: its
+     * extras carry the media id the seek was validated against and the position, so the session
+     * can drop a seek that a queued track change has overtaken.
+     */
+    public static final String ACTION_SEEK_CHECKED = "com.termux.launcherctl.SEEK_CHECKED";
+    public static final String EXTRA_MEDIA_ID = "media_id";
+    public static final String EXTRA_POSITION_MS = "position_ms";
+
     /** Whether a session in {@code state} takes a seek. */
     private static boolean canSeek(@Nullable PlaybackState state) {
         return state != null && (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0;
@@ -1186,7 +1195,17 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         // Stopped, errored or stateless sessions take no seek, whatever actions they last listed.
         if (!MediaSessionPick.showsRow(stateOf(playback)) || !canSeek(playback)) return false;
         try {
-            controller.getTransportControls().seekTo(positionMs);
+            String validated = metadata == null
+                ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+            if (validated != null && getPackageName().equals(controller.getPackageName())) {
+                // The Linux session: it checks the track again when the seek is delivered.
+                Bundle extras = new Bundle();
+                extras.putString(EXTRA_MEDIA_ID, validated);
+                extras.putLong(EXTRA_POSITION_MS, positionMs);
+                controller.getTransportControls().sendCustomAction(ACTION_SEEK_CHECKED, extras);
+            } else {
+                controller.getTransportControls().seekTo(positionMs);
+            }
         } catch (Throwable throwable) {
             Logger.logWarn(LOG_TAG, "Failed to seek a media session: " + throwable.getMessage());
             return false;
