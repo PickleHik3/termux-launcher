@@ -18488,7 +18488,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                        @Nullable Element bar) {
             if (door.cardFor(null, null) == com.termux.app.surfaces.EditorCard.DOCK)
                 mSurfaceEditor.expandDockBar(bar);
-            openSurfaceEditor(door.route(currentWallPlace(), null));
+            openSurfaceEditor(door.route(editorDoorPlace(), null));
         }
 
         @Nullable @Override public PlaceLayoutStore places() {
@@ -20084,6 +20084,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * shows.
      */
     @NonNull
+    /**
+     * The page a page-led door names its card by: the wall page in front, but Home over the AI
+     * page while Home is shown (it wears Home's look); with Use as Terminal only the AI page
+     * itself ({@link com.termux.app.place.SeamDress#editorLookScreenOf}).
+     */
+    @Nullable
+    private com.termux.app.page.PageKind editorDoorPlace() {
+        com.termux.app.page.PageKind place = currentWallPlace();
+        return place == null ? null : com.termux.app.place.SeamDress.editorLookScreenOf(
+            place, useAs().showsHomePage());
+    }
+
     private com.termux.app.page.PageKind currentWallPlace() {
         return mPaneWallController == null
             ? com.termux.app.page.PageKind.TERMINAL : mPaneWallController.currentPage();
@@ -29287,7 +29299,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * page-led door: the page's own object), and logs the door's line.
      */
     void openSurfaceEditor(@NonNull com.termux.app.surfaces.EditorDoor door) {
-        com.termux.app.surfaces.EditorCard card = door.route(currentWallPlace(), null);
+        com.termux.app.surfaces.EditorCard card = door.route(editorDoorPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
             resumeWallpaper(null);
