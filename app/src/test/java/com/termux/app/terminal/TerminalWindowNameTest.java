@@ -32,6 +32,13 @@ public class TerminalWindowNameTest {
     }
 
     @Test
+    public void aTitleGivenAtOpenKeepsItsFullLength() {
+        String title = "a long window title past fourteen";
+        assertEquals(title, TerminalNamePolicy.normalizeWindowTitle("  " + title + " "));
+        assertNull(TerminalNamePolicy.normalizeWindowTitle("  "));
+    }
+
+    @Test
     public void namedTabKeepsTheProcessGlyphAndShowsTheName() {
         TerminalWindowBar.WindowItem named = TerminalWindowBar.itemForNamed("build", "gradle");
         assertTrue(named.label.endsWith(" build"));

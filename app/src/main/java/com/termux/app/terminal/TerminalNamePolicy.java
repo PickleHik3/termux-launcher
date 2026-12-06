@@ -24,6 +24,8 @@ public final class TerminalNamePolicy {
     public static final int SESSION_MAX_CODE_POINTS = 8;
     public static final int WINDOW_MAX_CODE_POINTS = 14;
     public static final int PANE_MAX_CODE_POINTS = 32;
+    /** A title given when a window opens is kept whole; this only bounds a runaway string. */
+    public static final int WINDOW_TITLE_MAX_CODE_POINTS = 256;
 
     private TerminalNamePolicy() {}
 
@@ -35,6 +37,12 @@ public final class TerminalNamePolicy {
     @Nullable
     public static String normalizeWindow(@Nullable CharSequence value) {
         return normalize(value, WINDOW_MAX_CODE_POINTS);
+    }
+
+    /** A window's title from {@code window.open --title}: trimmed, not cut to the tab-name cap. */
+    @Nullable
+    public static String normalizeWindowTitle(@Nullable CharSequence value) {
+        return normalize(value, WINDOW_TITLE_MAX_CODE_POINTS);
     }
 
     @Nullable
