@@ -121,6 +121,53 @@ final class EditOutlinesView extends View {
         return Math.max(restingTop, topInset + gap);
     }
 
+    /**
+     * The Wallpaper chip's left: at its resting place at the right, or, where that would sit on a
+     * widget, to the left of that widget's edge ({@code gap} clear), until nothing is under it.
+     * {@code avoid} holds {left, top, right, bottom} per widget in this view's px. The resting place
+     * when no free spot lies right of {@code minLeft} (the chip then still takes its own taps, see
+     * {@link #hitsChip}). Allocates nothing.
+     */
+    static float chipLeft(float width, float height, float top, float restingRight, float[] avoid,
+                          int count, float gap, float minLeft) {
+        float resting = restingRight - width;
+        float left = resting;
+        for (int moves = 0; moves <= count; moves++) {
+            int hit = -1;
+            for (int i = 0; i < count; i++) {
+                int at = 4 * i;
+                if (left < avoid[at + 2] && avoid[at] < left + width
+                    && top < avoid[at + 3] && avoid[at + 1] < top + height) {
+                    hit = at;
+                    break;
+                }
+            }
+            if (hit < 0) return left;
+            left = avoid[hit] - gap - width;
+            if (left < minLeft) return resting;
+        }
+        return resting;
+    }
+
+    /** The widgets' boxes the chip keeps clear of: {left, top, right, bottom} each, {@code count} of them. */
+    void setAvoid(@NonNull float[] boxes, int count) {
+        boolean same = count == mAvoidCount;
+        for (int i = 0; same && i < 4 * count; i++) same = boxes[i] == mAvoid[i];
+        if (same) return;
+        if (mAvoid.length < 4 * count) mAvoid = new float[4 * count];
+        System.arraycopy(boxes, 0, mAvoid, 0, 4 * count);
+        mAvoidCount = count;
+        invalidate();
+    }
+
+    @NonNull private float[] mAvoid = new float[0];
+    private int mAvoidCount;
+
+    /** Whether ({@code x}, {@code y}) is on the Wallpaper chip as last drawn. */
+    boolean hitsChip(float x, float y) {
+        return !mChip.isEmpty() && mChip.contains(x, y);
+    }
+
     /** Takes {@code outlines}; redraws only when they differ from the ones drawn. */
     void setOutlines(@NonNull List<EditOutlines.Outline> outlines) {
         if (same(outlines, mOutlines)) return;
@@ -136,7 +183,8 @@ final class EditOutlinesView extends View {
             mText.setTextSize((chip ? CHIP_SP : LABEL_SP) * scaled);
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
             float room = Math.max(0f, outline.box.width() - 2f * INSIDE_LEFT_DP * d - 2f * padX);
-            mShown[i] = ellipsize(outline.label, room);
+            mShown[i] = ellipsize(outline.label,
+                labelRoom(room, outline.label, getWidth() - 2f * padX));
         }
         invalidate();
     }
@@ -200,10 +248,11 @@ final class EditOutlinesView extends View {
         float left;
         float top;
         if (chip) {
-            left = getWidth() - CHIP_RIGHT_DP * d - width;
             top = chipTop(CHIP_TOP_DP * d, mTopInset, CHIP_UNDER_BAR_DP * d);
+            left = chipLeft(width, height, top, getWidth() - CHIP_RIGHT_DP * d, mAvoid, mAvoidCount,
+                LABEL_GAP_DP * d, 0f);
         } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
-            left = outline.box.left + EDGE_LEFT_DP * d;
+            left = labelLeft(outline.box.left + EDGE_LEFT_DP * d, width, getWidth(), LABEL_GAP_DP * d);
             top = outline.surface == EditOutlines.Surface.STATUS
                 ? statusLabelTop(outline.box.top, outline.box.bottom, height, INSIDE_TOP_DP * d, mTopInset)
                 : outline.box.top - height / 2f;
@@ -293,6 +342,22 @@ final class EditOutlinesView extends View {
         float onEdge = boxTop - height / 2f;
         if (onEdge >= topInset) return onEdge;
         return Math.max(boxTop, Math.min(boxTop + gap, boxBottom - height));
+    }
+
+    /**
+     * The room a label has before it is cut: its outline's, or for a one-word tag the whole view's
+     * ({@code viewRoom}, 0 or less while the view is not laid out: no limit), so a word that fits
+     * on screen is never cut ("Do...").
+     */
+    static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom) {
+        if (label.indexOf(' ') >= 0) return outlineRoom;
+        return Math.max(outlineRoom, viewRoom > 0f ? viewRoom : Float.MAX_VALUE);
+    }
+
+    /** A label's left, kept inside the view: {@code gap} from the right edge at most, never left of 0. */
+    static float labelLeft(float left, float width, float viewWidth, float gap) {
+        if (viewWidth <= 0f) return left;
+        return Math.max(0f, Math.min(left, viewWidth - gap - width));
     }
 
     @NonNull
