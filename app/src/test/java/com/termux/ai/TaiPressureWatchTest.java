@@ -270,6 +270,23 @@ public class TaiPressureWatchTest {
             TaiPressureWatch.idleExitDue(empty, 0, NOW - TaiLoadBudget.MOMENTARY_DEADLINE_MS + 1_000L, NOW, true));
     }
 
+    @Test
+    public void aProcessThatOnlyRanTheGpuProbeExitsAfterItsLastUnbindOnTheSameRule() {
+        List<TaiResidency.Entry> empty = Collections.<TaiResidency.Entry>emptyList();
+        // The probe request is work, and its one-off client is gone.
+        assertTrue(TaiPressureWatch.exitsAfterLastUnbind(empty, 0, true, false));
+        assertTrue(TaiPressureWatch.exitsAfterLastUnbind(Collections.singletonList(runtime()), 0, true, false));
+        assertFalse("status only", TaiPressureWatch.exitsAfterLastUnbind(empty, 0, false, false));
+        assertFalse("a client is left to be told", TaiPressureWatch.exitsAfterLastUnbind(empty, 0, true, true));
+        assertFalse("mid-request", TaiPressureWatch.exitsAfterLastUnbind(empty, 1, true, false));
+        assertFalse("a model is resident", TaiPressureWatch.exitsAfterLastUnbind(
+            Arrays.asList(runtime(), chat("e4b", NOW, false)), 0, true, false));
+        // The wait is the deadline an empty registry keeps, counted from the probe.
+        assertEquals(TaiLoadBudget.MOMENTARY_DEADLINE_MS - 5_000L,
+            TaiPressureWatch.idleExitDelayMs(empty, NOW - 5_000L, NOW));
+        assertEquals(0L, TaiPressureWatch.idleExitDelayMs(empty, NOW - 10 * TaiLoadBudget.MOMENTARY_DEADLINE_MS, NOW));
+    }
+
     // --- fixtures ------------------------------------------------------------------------------
 
     private static TaiPressureWatch.Tier tier(long availMem, boolean lowMemory) {

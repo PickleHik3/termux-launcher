@@ -146,8 +146,7 @@ public final class TerlHintCard {
     public static Family familyOf(@NonNull String toolName) {
         switch (toolName) {
             case LauncherToolRegistry.TOOL_WINDOW_NEW: return Family.TERMINAL;
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY:
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT: return Family.NEW_BAY;
+            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY: return Family.NEW_BAY;
             case LauncherToolRegistry.TOOL_WINDOW_CLOSE: return Family.CLOSE;
             case LauncherToolRegistry.TOOL_WINDOW_POP_OUT: return Family.POP_OUT;
             case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:

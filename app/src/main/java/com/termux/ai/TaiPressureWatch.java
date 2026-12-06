@@ -243,6 +243,29 @@ final class TaiPressureWatch {
     }
 
     /**
+     * How long from {@code nowMs} until the process has been idle for {@link #idleExitAfterMs}
+     * counting from {@code idleSinceMs}; {@code 0} when that is already past.
+     */
+    static long idleExitDelayMs(@NonNull List<TaiResidency.Entry> residents, long idleSinceMs, long nowMs) {
+        return Math.max(0L, idleSinceMs + idleExitAfterMs(residents) - nowMs);
+    }
+
+    /**
+     * Whether a process whose last binding is gone should still exit by itself: it did real work (the
+     * start-up GPU probe request counts, it is the only one such a process may ever get), is not
+     * mid-request, holds only the RUNTIME baseline or nothing, and no client was left to be told
+     * ({@code clientKnown} false). A client that is known unbinds on the idle-exit notice instead.
+     */
+    static boolean exitsAfterLastUnbind(@NonNull List<TaiResidency.Entry> residents, int inFlight,
+                                        boolean didWork, boolean clientKnown) {
+        if (clientKnown || inFlight > 0 || !didWork) return false;
+        for (TaiResidency.Entry entry : residents) {
+            if (entry.kind != TaiResidency.Kind.RUNTIME) return false;
+        }
+        return true;
+    }
+
+    /**
      * Whether the process should exit now: no model is resident (only the RUNTIME baseline, or
      * nothing at all), no request is in flight, and {@code idleSinceMs} — the later of the last
      * request that was not a status read and the moment the last model left — is

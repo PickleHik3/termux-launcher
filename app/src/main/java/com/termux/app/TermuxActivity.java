@@ -25025,7 +25025,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // A visit that could not be saved leaves as on every other way out.
                     if (carried != null) {
                         mEditMode.leaveForRebuild();
+                        // The draft of Depth effects parked by the carry is this window's own.
+                        if (mDepthEffects != null) mDepthEffects.keepParkForReopen();
                         mEditMode.reopen(carried);
+                        if (!mEditMode.isOpen()) {
+                            // The rebuild could not open: leave as on every other way out.
+                            if (mEditWallpaper != null) mEditWallpaper.unpark();
+                            if (mDepthEffects != null) mDepthEffects.unpark();
+                            mEditMode.leave();
+                        }
                         return;
                     }
                 }

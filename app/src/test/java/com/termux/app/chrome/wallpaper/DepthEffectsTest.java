@@ -632,6 +632,36 @@ public class DepthEffectsTest {
         assertEquals("a dead visit is not taken back", 0, later.size());
     }
 
+    @Test public void aParkTheSameWindowReopensInPlaceIsTakenBack() throws IOException {
+        openedAndEdited();
+        DepthDraft.Values edited = depth.values();
+        // A theme change or a turn of the phone rebuilds edit mode in this window: park, leave, reopen.
+        depth.park();
+        depth.keepParkForReopen();
+        String saved = journal.save();
+        close(false);
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        wallpaper.attach(rebuilt);
+        depth.attach(rebuilt);
+        drain();
+        assertEquals("the draft stands where it stood", edited, depth.values());
+        assertEquals("every step is the reopened visit's", 2, rebuilt.size());
+    }
+
+    @Test public void aParkTheSameWindowDidNotAskToKeepIsStillLetGo() throws IOException {
+        openedAndEdited();
+        depth.park();
+        close(false);
+
+        EditJournal later = new EditJournal();
+        wallpaper.attach(later);
+        depth.attach(later);
+        drain();
+        assertEquals("a resumed visit is not taken back", 0, later.size());
+    }
+
     @Test public void aParkIsNotTakenWhenThePhotoChangedAfterTheRebuild() throws IOException {
         openedAndEdited();
         depth.park();

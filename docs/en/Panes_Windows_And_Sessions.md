@@ -71,7 +71,7 @@ slides Home back in.
 - `Ctrl+Alt+C` makes a window, `Ctrl+Alt+[` / `Ctrl+Alt+]` or `Ctrl+Alt+Left` / `Ctrl+Alt+Right`
   step through them, `Ctrl+Alt+1` to `9` jump to one, and `Ctrl+Alt+X` closes the current window
   after asking.
-- `Ctrl+Alt+R` renames the window (up to 14 characters). An empty name brings back the automatic
+- `Ctrl+Alt+R` renames the window. An empty name brings back the automatic
   label: the file open in an editor, the running program, or the folder of an idle shell.
 
 A chip also shows what its window is doing: a ring while a program is using the processor, a bell

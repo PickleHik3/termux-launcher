@@ -213,7 +213,6 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WINDOW_MOVE_DOWN, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_TAB, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_NEW_BAY, Band.MULTIPLEX);
-        tools.put(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_SPLIT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT, Band.MULTIPLEX);

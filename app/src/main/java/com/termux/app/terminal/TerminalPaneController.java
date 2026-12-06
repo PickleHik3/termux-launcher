@@ -980,7 +980,7 @@ public class TerminalPaneController {
      */
     public Window newWindow(TerminalSession shell, @Nullable CharSequence name) {
         Window w = newWindow(shell);
-        w.name = TerminalNamePolicy.normalizeWindow(name);
+        w.name = TerminalNamePolicy.normalizeWindowTitle(name);
         return w;
     }
 
@@ -1285,7 +1285,7 @@ public class TerminalPaneController {
         window.root = root;
         window.floating.addAll(floats);
         window.active = panes.get(definition.activePane);
-        window.name = TerminalNamePolicy.normalizeWindow(definition.name);
+        window.name = TerminalNamePolicy.normalizeWindowTitle(definition.name);
         mWindows.add(window);
         return window;
     }
@@ -1332,7 +1332,7 @@ public class TerminalPaneController {
         w.floating.add(leaf);
         setHomePage(w, floatPage);
         w.minimised = saved != null && saved.minimised;
-        w.name = TerminalNamePolicy.normalizeWindow(definition.name);
+        w.name = TerminalNamePolicy.normalizeWindowTitle(definition.name);
         mWindows.add(w);
         mHomeFloats.add(w);
         attachHomeFloatContainer(w);
@@ -1445,7 +1445,7 @@ public class TerminalPaneController {
         // window manually managed rather than wedge reapply on every later split.
         String layout = state.getString(STATE_WINDOW_LAYOUT);
         if (layout != null && isKnownLayout(layout)) window.layoutPolicy = layout;
-        window.name = TerminalNamePolicy.normalizeWindow(state.getString(STATE_WINDOW_NAME));
+        window.name = TerminalNamePolicy.normalizeWindowTitle(state.getString(STATE_WINDOW_NAME));
         window.focusShareH = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_H, 0f));
         window.focusShareV = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_V, 0f));
         mWindows.add(window);

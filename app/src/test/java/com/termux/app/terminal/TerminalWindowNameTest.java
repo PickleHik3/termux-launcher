@@ -19,7 +19,7 @@ public class TerminalWindowNameTest {
     @Test
     public void policyCapsDifferPerTargetAndBlankClears() {
         assertEquals("abcdefgh", TerminalNamePolicy.normalizeSession("abcdefghij"));
-        assertEquals("abcdefghijklmn", TerminalNamePolicy.normalizeWindow("abcdefghijklmnop"));
+        assertEquals("abcdefghijklmnop", TerminalNamePolicy.normalizeWindow("abcdefghijklmnop"));
         assertEquals("build", TerminalNamePolicy.normalizeWindow("  build  "));
         assertNull(TerminalNamePolicy.normalizeWindow("   "));
         assertNull(TerminalNamePolicy.normalizePane(null));
@@ -29,6 +29,21 @@ public class TerminalWindowNameTest {
             TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.SESSION));
         assertEquals(TerminalNamePolicy.PANE_MAX_CODE_POINTS,
             TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.PANE));
+    }
+
+    @Test
+    public void renameWithNoEditKeepsAThirtyCharacterTitle() {
+        String title = "abcdefghijklmnopqrstuvwxyz1234";
+        assertEquals(30, title.length());
+        assertEquals(title, TerminalNamePolicy.normalizeWindow(title));
+        assertTrue(TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.WINDOW) >= 30);
+    }
+
+    @Test
+    public void aTitleGivenAtOpenKeepsItsFullLength() {
+        String title = "a long window title past fourteen";
+        assertEquals(title, TerminalNamePolicy.normalizeWindowTitle("  " + title + " "));
+        assertNull(TerminalNamePolicy.normalizeWindowTitle("  "));
     }
 
     @Test

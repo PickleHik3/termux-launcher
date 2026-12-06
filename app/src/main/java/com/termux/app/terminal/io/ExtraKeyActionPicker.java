@@ -69,6 +69,18 @@ public final class ExtraKeyActionPicker {
     /** A key tile's label shrinks within these bounds (the segmented pills' floor and ceiling). */
     private static final int TILE_AUTOSIZE_MIN_SP = 10;
     private static final int TILE_AUTOSIZE_MAX_SP = 14;
+
+    /**
+     * Lines a key tile's label may take: a label of several words wraps at its spaces onto a
+     * second line; a single word stays on one line and shrinks, so it is never split.
+     */
+    static int tileMaxLines(@Nullable CharSequence label) {
+        if (label == null) return 1;
+        for (int i = 0; i < label.length(); i++) {
+            if (Character.isWhitespace(label.charAt(i)) && i > 0 && i < label.length() - 1) return 2;
+        }
+        return 1;
+    }
     private static final int CELL_HEADER = 0;
     private static final int CELL_TILE = 1;
     private static final int CELL_WIDE = 2;
@@ -524,7 +536,10 @@ public final class ExtraKeyActionPicker {
                 params.setMargins(pad(GAP_DP / 2f), pad(GAP_DP / 2f), pad(GAP_DP / 2f),
                     pad(GAP_DP / 2f));
                 if (type == CELL_TILE) {
-                    // A key name reads whole on one line: it shrinks to fit the cell, never wraps.
+                    // A key name shrinks to fit the cell; several words may take a second line,
+                    // wrapping at spaces only (no hyphens), and a single word never splits.
+                    view.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+                    view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
                     androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                         view, TILE_AUTOSIZE_MIN_SP, TILE_AUTOSIZE_MAX_SP, 1,
                         android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -588,6 +603,10 @@ public final class ExtraKeyActionPicker {
                 && selected.id.equals(cell.choice.id);
             view.setText(cell.summary == null ? NerdFontSpans.span(context, cell.label)
                 : cell.label + "\n" + cell.summary);
+            if (cell.type == CELL_TILE) {
+                int lines = tileMaxLines(cell.label);
+                if (view.getMaxLines() != lines) view.setMaxLines(lines);
+            }
             styleCell(view, cell, isSelected);
         }
 
