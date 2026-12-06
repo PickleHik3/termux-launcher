@@ -817,6 +817,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         pane.setSeam(seam);
     }
     public boolean onBackPressed() {
+        // Back during a carry is a cancelled carry: every carried item goes back to where it came
+        // from (an app out of a folder flies back into it), as a lift that ended in a cancel does.
+        if (!destroyed && edit != null && edit.dragStartBounds != null) {
+            endMoveDrag(true);
+            settleGesture();
+            return true;
+        }
         // Back keeps the edit, like Done; the cross is the only discard.
         if (pane.widgetEditActive()) { commitEditSession(); return true; }
         return pane.onBackPressed();

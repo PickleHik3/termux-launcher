@@ -138,6 +138,44 @@ public class HomeRemoveUndoTest {
         }
     }
 
+    @Test public void backDuringAFolderCarryCancelsItAndTheAppFliesBackIntoTheFolder() {
+        Fixture fixture = new Fixture();
+        LauncherWidgetRepository repository = fixture.repository;
+        int folder = repository.allocateBuiltinId();
+        assertTrue(repository.putRecord(LauncherWidgetRecord.folder(folder, "Pair",
+            java.util.Arrays.asList(new LauncherWidgetRecord.FolderApp(MAIL, "Mail"),
+                new LauncherWidgetRecord.FolderApp(NOTES, "Notes")), cell(3, 3), 2)));
+        fixture.controller.onWidgetRepositoryChanged(
+            LauncherWidgetHostController.AddResult.IGNORED);
+        fixture.layOut();
+        View source = fixture.pane.grid().cellForId(folder);
+        assertNotNull(source);
+        int[] at = new int[2];
+        source.getLocationOnScreen(at);
+        float x = at[0] + source.getWidth() / 2f, y = at[1] + source.getHeight() / 2f;
+        Object carried = ReflectionHelpers.callInstanceMethod(fixture.controller,
+            "carryOutOfFolder",
+            ReflectionHelpers.ClassParameter.from(int.class, folder),
+            ReflectionHelpers.ClassParameter.from(String.class, MAIL.stableId()),
+            ReflectionHelpers.ClassParameter.from(View.class, source),
+            ReflectionHelpers.ClassParameter.from(float.class, x),
+            ReflectionHelpers.ClassParameter.from(float.class, y));
+        assertTrue("the app came out of the folder", (Boolean) carried);
+
+        assertTrue("Back took the carry", fixture.controller.onBackPressed());
+        idle();
+
+        LauncherWidgetRecord back = repository.get(folder);
+        assertNotNull(back);
+        assertTrue("the folder is whole again", back.isFolder());
+        assertEquals(2, back.folderApps().size());
+        for (LauncherWidgetRecord record : repository.records()) {
+            AppRef app = record.appRef();
+            assertFalse("Mail is not left as an icon on Home",
+                app != null && MAIL.packageName.equals(app.packageName));
+        }
+    }
+
     /** The drop that moved it and the folder dissolving are one step: one Undo, one notice. */
     @Test public void anAppCarriedOutOfATwoAppFolderAndDroppedOnACellIsUndoneInOneStep() {
         Fixture fixture = new Fixture();
