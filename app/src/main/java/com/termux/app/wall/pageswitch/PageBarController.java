@@ -2,6 +2,8 @@ package com.termux.app.wall.pageswitch;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.SystemClock;
+import android.view.ViewConfiguration;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -65,6 +67,8 @@ public final class PageBarController implements PageBarView.Entry {
     private final Context mContext;
     @Nullable private final FrameLayout mLayer;
     private final PageBarPopup mPopup = new PageBarPopup();
+    /** Uptime of the key touch that opened the popup, to tell a hold from a tap on the lift. */
+    private long mKeyDownMs;
     private final int[] mLayerAt = new int[2];
     private final Rect mCard = new Rect();
     private final PageBarPopupFrame mFrame = new PageBarPopupFrame();
@@ -214,6 +218,7 @@ public final class PageBarController implements PageBarView.Entry {
         view.redress();
         appear(view, density);
         mPopup.keyDown();
+        mKeyDownMs = SystemClock.uptimeMillis();
         view.feed(MotionEvent.ACTION_DOWN, rawX - mOriginX, rawY - mOriginY);
         return true;
     }
@@ -227,9 +232,17 @@ public final class PageBarController implements PageBarView.Entry {
     public void keyUp(float rawX, float rawY) {
         PageBarView view = mPopupView;
         if (view == null || !mPopup.touching()) return;
-        if (view.isSliding()) {
+        PageBarPopup.Lift lift = PageBarPopup.lift(SystemClock.uptimeMillis() - mKeyDownMs,
+            view.isSliding(), ViewConfiguration.getLongPressTimeout());
+        if (lift == PageBarPopup.Lift.SLIDE) {
             view.feed(MotionEvent.ACTION_UP, rawX - mOriginX, rawY - mOriginY);
             // Whatever the slide ended in, the bar is done.
+            putAway();
+            return;
+        }
+        if (lift == PageBarPopup.Lift.PUT_AWAY) {
+            // A hold is a peek: lifting puts the bar away.
+            view.abandon();
             putAway();
             return;
         }
