@@ -15,6 +15,7 @@
     <string name="tiling_header_float">Float</string>
     <string name="tiling_header_tile">Back to tiles</string>
     <string name="tiling_header_close_tab">Close tab</string>
+    <string name="tiling_header_move">Move</string>
     <string name="tiling_header_rename">Rename</string>
     <string name="tiling_header_controls">Window controls</string>
     <string name="tiling_header_move_left">Move tab left</string>

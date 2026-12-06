@@ -1448,8 +1448,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayout staged = dockLayout(kind);
         DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping);
         // The staged layout is the one the editor edits, status items included, so a drop lands where
-        // the stage shows room. While the Dock does not hold the row, Home's status cells are drawn
-        // reserved rather than live; they keep their places for the row's return.
+        // the stage shows room. While the Dock does not hold the row, Home's status cells keep their
+        // room but draw nothing (the top bar's outline is edit mode's); they keep their places for the row's return.
         mView.setStatusReserved(kind == DockLayoutKind.HOME
             && StatusRow.holder(mStatusPlace) != StatusRow.Bar.DOCK);
         mView.setStaged(true, stageRows(kind));
@@ -2560,7 +2560,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadingCard == null) mReadingCard = new ReadingCardView(mView.getContext(), this::closeReadingCard);
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
-        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind());
+        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind(),
+            com.termux.app.statusbar.TopPaneFeed.getMedia() != null);
         // The dock stands above its reading cell by its padding: the gap is kept from the dock's
         // drawn top, not the cell's.
         android.graphics.Rect anchor = new android.graphics.Rect(cell);

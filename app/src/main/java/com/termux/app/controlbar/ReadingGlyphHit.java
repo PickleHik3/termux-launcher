@@ -65,6 +65,15 @@ public final class ReadingGlyphHit {
         return best;
     }
 
+    /**
+     * What the Calm pill's tail opens: what is playing when the tail shows it ({@code media}), so
+     * the popover opens on the Media tab; else the weather.
+     */
+    @NonNull
+    public static ReadingKind tailKind(boolean media) {
+        return media ? ReadingKind.MEDIA : ReadingKind.WEATHER;
+    }
+
     /** How far {@code x} stands outside the cell from {@code left} to {@code right}; MAX_VALUE for an off one. */
     private static float distance(float x, float left, float right) {
         if (Float.isNaN(left) || Float.isNaN(right)) return Float.MAX_VALUE;

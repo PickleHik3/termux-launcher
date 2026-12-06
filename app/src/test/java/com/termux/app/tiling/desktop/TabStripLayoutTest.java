@@ -60,12 +60,6 @@ public class TabStripLayoutTest {
     }
 
     @Test
-    public void namedTabsStopAtTheWidest() {
-        TabStripLayout.Tabs two = window(900f, 2, 0);
-        assertEquals(220f * D, two.widths[0], EPS);
-    }
-
-    @Test
     public void aTapFindsTheTabUnderItAndNothingBetween() {
         TabStripLayout.Tabs three = window(360f, 3, 0);
         assertEquals(0, TabStripLayout.tabAt(three, 1f, 0f));
@@ -123,5 +117,35 @@ public class TabStripLayoutTest {
         assertTrue(t.lefts[2] + t.widths[2] <= room + 2f * D);
         float roomFits = room(196f);
         assertFalse(TabStripLayout.tabs(roomFits, 3, 0, D, 2f).scrolls);
+    }
+
+    @Test
+    public void aGroupsTabsFillTheirRoomToItsEnd() {
+        // Two tabs in a wide room: no 220dp cap, the last tab's end is the room's end.
+        TabStripLayout.Tabs two = TabStripLayout.tabs(1000f * D, 2, 0, D, 1f);
+        assertEquals(1000f * D, two.lefts[1] + two.widths[1], EPS);
+        TabStripLayout.Tabs narrow = TabStripLayout.tabs(200f * D, 2, 1, D, 1f);
+        assertEquals(200f * D, narrow.lefts[1] + narrow.widths[1], EPS);
+    }
+
+    @Test
+    public void theLastTabKeepsRoomForThePillAtItsTrailingEnd() {
+        float pill = 40f * D;
+        TabStripLayout.Tabs plain = TabStripLayout.tabs(360f * D, 3, 1, D, 1f);
+        TabStripLayout.Tabs withPill = TabStripLayout.tabs(360f * D, 3, 1, D, 1f, pill);
+        assertEquals("still ends at the room's end", 360f * D, withPill.lefts[2] + withPill.widths[2], EPS);
+        float each = (360f * D - pill - 2 * 4f * D) / 3f;
+        assertEquals(each, withPill.widths[0], EPS);
+        assertEquals(each + pill, withPill.widths[2], EPS);
+        assertTrue(withPill.widths[2] > plain.widths[2]);
+        // Even a compact last tab holds an icon beside the pill.
+        TabStripLayout.Tabs compact = TabStripLayout.tabs(100f * D, 3, 0, D, 1f, pill);
+        assertEquals(32f * D + pill, compact.widths[2], EPS);
+    }
+
+    @Test
+    public void aSingleTabIsUnchangedByThePillRoom() {
+        TabStripLayout.Tabs one = TabStripLayout.tabs(300f * D, 1, 0, D, 1f, 40f * D);
+        assertEquals(220f * D, one.widths[0], EPS);
     }
 }

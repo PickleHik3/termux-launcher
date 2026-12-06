@@ -71,11 +71,32 @@ final class TabStripLayout {
      * {@code count} tabs in {@code roomPx}, tab {@code shown} selected. Every tab is named and
      * shares the room equally while each keeps the named width ({@code room >= n·E + (n−1)·G});
      * below that the others shrink to icons and the shown one takes the rest, down to an icon (the
-     * bar scrolls only then). Named widths stop at
-     * {@link #EXPANDED_MAX_DP}.
+     * bar scrolls only then). A lone tab's name stops growing at {@link #EXPANDED_MAX_DP}; a group's
+     * tabs fill their room.
      */
     @NonNull
     static Tabs tabs(float roomPx, int count, int shown, float density, float fontScale) {
+        return tabs(roomPx, count, shown, density, fontScale, 0f);
+    }
+
+    /**
+     * As {@link #tabs(float, int, int, float, float)}, the last tab of a group (more than one tab)
+     * widened by {@code trailingPx}: the window pill sits inside it, at its trailing end. The tabs
+     * of a group fill the room to its end, so the last tab's end is the room's end.
+     */
+    @NonNull
+    static Tabs tabs(float roomPx, int count, int shown, float density, float fontScale, float trailingPx) {
+        int n = Math.max(0, count);
+        float trailing = n > 1 ? Math.max(0f, trailingPx) : 0f;
+        Tabs fit = fit(Math.max(0f, roomPx) - trailing, n, shown, density, fontScale);
+        if (trailing <= 0f || n == 0) return fit;
+        fit.widths[n - 1] += trailing;
+        float content = fit.content + trailing;
+        return new Tabs(fit.lefts, fit.widths, fit.expanded, content, content > roomPx + 0.5f);
+    }
+
+    @NonNull
+    private static Tabs fit(float roomPx, int count, int shown, float density, float fontScale) {
         int n = Math.max(0, count);
         float[] lefts = new float[n];
         float[] widths = new float[n];
@@ -91,7 +112,7 @@ final class TabStripLayout {
             widths[0] = Math.min(room, max);
             expanded[0] = true;
         } else if (room >= n * e + (n - 1) * g) {
-            float each = Math.min((room - (n - 1) * g) / n, max);
+            float each = (room - (n - 1) * g) / n;
             for (int i = 0; i < n; i++) {
                 widths[i] = each;
                 expanded[i] = true;
@@ -101,7 +122,7 @@ final class TabStripLayout {
             // Too narrow for them all: the others keep their icon's width and the shown tab takes
             // what is left, its name shortening down to its own icon. Only when even icons do not
             // fit does the bar scroll.
-            float selected = Math.min(Math.max(room - others, c), max);
+            float selected = Math.max(room - others, c);
             for (int i = 0; i < n; i++) {
                 widths[i] = i == sel ? selected : c;
                 expanded[i] = i == sel;

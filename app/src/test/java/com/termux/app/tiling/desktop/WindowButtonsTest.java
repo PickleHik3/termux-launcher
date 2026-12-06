@@ -1,6 +1,7 @@
 package com.termux.app.tiling.desktop;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -240,5 +241,87 @@ public class WindowButtonsTest {
         buttons.dismiss();
         org.junit.Assert.assertFalse(buttons.isShowing());
         org.junit.Assert.assertFalse(buttons.holdsContent());
+    }
+
+    @org.junit.Test
+    public void moveAndRenameHaveTheirOwnGlyphsAndNames() {
+        org.junit.Assert.assertEquals(com.termux.R.drawable.ic_drag_indicator_24,
+            WindowButtons.glyphOf(TilingTabStrip.Button.MOVE));
+        org.junit.Assert.assertEquals(com.termux.R.drawable.ic_rl_edit,
+            WindowButtons.glyphOf(TilingTabStrip.Button.RENAME));
+        org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_move,
+            WindowButtons.nameOf(TilingTabStrip.Button.MOVE, false));
+        org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_rename,
+            WindowButtons.nameOf(TilingTabStrip.Button.RENAME, false));
+    }
+
+    private static android.view.MotionEvent multi(int action, int index, float[] xs, int[] ids) {
+        android.view.MotionEvent.PointerProperties[] props = new android.view.MotionEvent.PointerProperties[xs.length];
+        android.view.MotionEvent.PointerCoords[] coords = new android.view.MotionEvent.PointerCoords[xs.length];
+        for (int i = 0; i < xs.length; i++) {
+            props[i] = new android.view.MotionEvent.PointerProperties();
+            props[i].id = ids[i];
+            coords[i] = new android.view.MotionEvent.PointerCoords();
+            coords[i].x = xs[i];
+            coords[i].y = 10f;
+        }
+        int act = action | (index << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+        return android.view.MotionEvent.obtain(0L, 0L, act, xs.length, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+    }
+
+    @org.junit.Test
+    public void secondPointerCannotCommitMove() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View owner = new View(activity);
+        WindowButtons buttons = new WindowButtons(owner);
+        java.util.List<Integer> seen = new java.util.ArrayList<>();
+        int[] began = {0};
+        WindowButtons.MoveTouch touch = buttons.new MoveTouch(new WindowButtons.Drag() {
+            @Override public void begin(float rawX, float rawY) { began[0]++; }
+            @Override public void touch(android.view.MotionEvent ev) { seen.add(ev.getActionMasked()); }
+        }, 4);
+        View glyph = new View(activity);
+        int[] one = {0};
+        int[] two = {0, 1};
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_DOWN, 0, new float[] {10f}, one));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_MOVE, 0, new float[] {60f}, one));
+        assertEquals(1, began[0]);
+        // A second finger comes and goes: it neither steers nor lifts the drop.
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_POINTER_DOWN, 1, new float[] {60f, 200f}, two));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_POINTER_UP, 1, new float[] {60f, 200f}, two));
+        assertEquals(java.util.Collections.singletonList(android.view.MotionEvent.ACTION_MOVE), seen);
+        // The first finger leaving while another stays cancels the carry; nothing is dropped.
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_POINTER_DOWN, 1, new float[] {60f, 200f}, two));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_POINTER_UP, 0, new float[] {60f, 200f}, two));
+        assertEquals(android.view.MotionEvent.ACTION_CANCEL, (int) seen.get(seen.size() - 1));
+        assertFalse(seen.contains(android.view.MotionEvent.ACTION_UP));
+        // Whatever the remaining finger does afterwards is ignored.
+        int before = seen.size();
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_MOVE, 0, new float[] {300f}, new int[] {1}));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_UP, 0, new float[] {300f}, new int[] {1}));
+        assertEquals(before, seen.size());
+    }
+
+    // Review 12-06: a popup dismissed mid-drag (Back, a touch outside) sent no UP and left the carry stuck.
+    @Test
+    public void abandoningALiveMoveCancelsItsCarry() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WindowButtons buttons = new WindowButtons(new View(activity));
+        java.util.List<Integer> seen = new java.util.ArrayList<>();
+        WindowButtons.MoveTouch touch = buttons.new MoveTouch(new WindowButtons.Drag() {
+            @Override public void begin(float rawX, float rawY) { }
+            @Override public void touch(android.view.MotionEvent ev) { seen.add(ev.getActionMasked()); }
+        }, 4);
+        View glyph = new View(activity);
+        int[] one = {0};
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_DOWN, 0, new float[] {10f}, one));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_MOVE, 0, new float[] {60f}, one));
+        touch.abandon();
+        assertEquals(android.view.MotionEvent.ACTION_CANCEL, (int) seen.get(seen.size() - 1));
+        // Abandoned once: a later abandon or a stray UP sends nothing more.
+        int before = seen.size();
+        touch.abandon();
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_UP, 0, new float[] {60f}, one));
+        assertEquals(before, seen.size());
     }
 }

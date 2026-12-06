@@ -2528,6 +2528,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         beginCarry(windowId);
     }
 
+    /**
+     * A carry that began on a tab's Move button (a popup window) goes on with that touch: its moves
+     * and lift, given in the popup view's coordinates, are shifted into this view's and handed to the
+     * mode's touch, then shifted back. Nothing when no carry is running.
+     */
+    private void forwardCarryTouch(@NonNull MotionEvent ev) {
+        if (mCarried == NavigationDrop.NO_WINDOW || !mNavigating) return;
+        getLocationOnScreen(mOnScreen);
+        float dx = ev.getRawX() - mOnScreen[0] - ev.getX();
+        float dy = ev.getRawY() - mOnScreen[1] - ev.getY();
+        ev.offsetLocation(dx, dy);
+        try {
+            onNavigationTouch(ev);
+        } finally {
+            ev.offsetLocation(-dx, -dy);
+        }
+    }
+
     @NonNull private final int[] mOnScreen = new int[2];
     /** The carry began on a header's hold: its end takes navigation mode off again. */
     private boolean mCarryFromTab;
@@ -2926,6 +2944,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             @Override
             public void onTabHeld(long windowId, float rawX, float rawY) {
                 carryFromTab(windowId, rawX, rawY, false);
+            }
+
+            @Override
+            public void onCarryTouch(@NonNull MotionEvent ev) {
+                forwardCarryTouch(ev);
             }
 
             @Override

@@ -73,6 +73,22 @@ public final class ControlBarPlacement {
         return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
     }
 
+    /**
+     * Where the marks start in their span from {@code spanFrom}, from cell
+     * {@code marksFirstCell}, after Home's badge, which ends at {@code badgeRightPx} (NaN: none)
+     * and whose span ends at cell {@code badgeEndCell}: one pill gap {@code gapPx} after the badge,
+     * so a badge narrower than its span (the house, its label hidden) leaves no hole before them.
+     * Only when the two spans meet and the badge leaves room to reclaim: anything the layout puts
+     * between them keeps its room, and marks already a gap or less off the badge keep their span.
+     */
+    public static float marksAfterBadgePx(float spanFrom, int marksFirstCell,
+                                          int badgeEndCell, float badgeRightPx, float gapPx) {
+        if (Float.isNaN(badgeRightPx) || badgeEndCell != marksFirstCell || badgeRightPx + gapPx >= spanFrom) {
+            return spanFrom;
+        }
+        return badgeRightPx + gapPx;
+    }
+
     /** The bottom row's height of a two-row bar in {@code place}, in dp. */
     public static float bottomRowDp(@NonNull Place place) {
         return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;

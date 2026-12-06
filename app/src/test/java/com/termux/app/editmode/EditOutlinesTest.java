@@ -88,4 +88,37 @@ public class EditOutlinesTest {
         assertTrue(EditOutlines.of(new EditOutlines.Scene(new EditOutlines.Box(0, 0, 0, 0), null,
             Collections.emptyList(), null, 0f, null, 0f, 1f), LABELS, null).isEmpty());
     }
+
+    private static final EditOutlines.Labels STATUS_LABELS =
+        new EditOutlines.Labels("Wallpaper", "Home", "Dock", "Keyboard", "Status bar");
+
+    private static EditOutlines.Scene withStatus(EditOutlines.Box status, boolean lit) {
+        return new EditOutlines.Scene(SCREEN, new EditOutlines.Box(0, 0, 400, 690),
+            Collections.emptyList(), BAR, 20f, null, 0f, status, 12f, lit, 1f);
+    }
+
+    @Test
+    public void theStatusOutlineStandsOnlyWhileTheStripShows() {
+        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock",
+            surfaces(EditOutlines.of(withStatus(null, false), STATUS_LABELS, null)));
+        List<EditOutlines.Outline> top = EditOutlines.of(
+            withStatus(new EditOutlines.Box(8, 40, 392, 80), false), STATUS_LABELS, null);
+        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock STATUS:Status bar", surfaces(top));
+        EditOutlines.Outline status = top.get(3);
+        assertEquals(new EditOutlines.Box(8, 40, 392, 80), status.box);
+        assertEquals(EditOutlines.LabelAt.ON_EDGE, status.labelAt);
+        assertFalse(status.lit);
+        // An empty box is no outline.
+        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock",
+            surfaces(EditOutlines.of(withStatus(new EditOutlines.Box(8, 40, 8, 80), false), STATUS_LABELS, null)));
+    }
+
+    @Test
+    public void aStatusBarAtTheScreensTopLightsWithItsCard() {
+        List<EditOutlines.Outline> outlines = EditOutlines.of(
+            withStatus(new EditOutlines.Box(8, 0, 392, 40), true), STATUS_LABELS, null);
+        EditOutlines.Outline status = outlines.get(outlines.size() - 1);
+        assertEquals(EditOutlines.Surface.STATUS, status.surface);
+        assertTrue(status.lit);
+    }
 }

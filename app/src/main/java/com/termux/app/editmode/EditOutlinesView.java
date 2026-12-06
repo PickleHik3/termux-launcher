@@ -204,7 +204,9 @@ final class EditOutlinesView extends View {
             top = chipTop(CHIP_TOP_DP * d, mTopInset, CHIP_UNDER_BAR_DP * d);
         } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
             left = outline.box.left + EDGE_LEFT_DP * d;
-            top = outline.box.top - height / 2f;
+            top = outline.surface == EditOutlines.Surface.STATUS
+                ? statusLabelTop(outline.box.top, outline.box.bottom, height, INSIDE_TOP_DP * d, mTopInset)
+                : outline.box.top - height / 2f;
         } else {
             left = outline.box.left + INSIDE_LEFT_DP * d;
             top = insideLabelTop(outline.box.top, height, INSIDE_TOP_DP * d, mTopInset);
@@ -219,6 +221,11 @@ final class EditOutlinesView extends View {
         // The Wallpaper chip keeps its place (it takes a tap); the others keep clear of it.
         if (!chip && !placeApart(boxes, index, getWidth(), LABEL_GAP_DP * d)) return;
         left = boxes[4 * index];
+        // Standing beside another label never lifts the Status label back under the top inset.
+        if (outline.surface == EditOutlines.Surface.STATUS && boxes[4 * index + 1] < mTopInset) {
+            boxes[4 * index + 1] = top;
+            boxes[4 * index + 3] = top + height;
+        }
         top = boxes[4 * index + 1];
         mScratch.set(left, top, left + width, top + height);
         mPill.setColor(chip && outline.lit ? mAccent : withAlpha(mSurface, PILL_ALPHA));
@@ -275,6 +282,17 @@ final class EditOutlinesView extends View {
     static float insideLabelTop(float boxTop, float height, float gap, float topInset) {
         float above = boxTop - gap - height;
         return above >= topInset ? above : boxTop - height / 2f;
+    }
+
+    /**
+     * Where the status bar's label stands: riding the strip's top edge when the label's upper half
+     * fits between {@code topInset} and the edge, else fully inside the strip (never half above it,
+     * under the system bar), {@code gap} below the edge or as low as the strip lets it.
+     */
+    static float statusLabelTop(float boxTop, float boxBottom, float height, float gap, float topInset) {
+        float onEdge = boxTop - height / 2f;
+        if (onEdge >= topInset) return onEdge;
+        return Math.max(boxTop, Math.min(boxTop + gap, boxBottom - height));
     }
 
     @NonNull

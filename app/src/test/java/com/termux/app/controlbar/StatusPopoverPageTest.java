@@ -40,10 +40,32 @@ public class StatusPopoverPageTest {
     }
 
     @Test public void theTappedGlyphsTabOpensElseTheShownReadingsElseTheFirst() {
-        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.BATTERY));
-        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(null, ReadingKind.BATTERY));
-        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA));
-        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.MEDIA));
+        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.BATTERY, false));
+        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(null, ReadingKind.BATTERY, false));
+        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA, false));
+        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.MEDIA, false));
+    }
+
+    @Test public void whatIsPlayingOpensItsOwnTabOnlyWhileItPlays() {
+        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.BATTERY, true));
+        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA, true));
+        assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.BATTERY, false));
+        assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.MEDIA, true));
+    }
+
+    @Test public void theMediaTabStandsLastAndOnlyWhileSomethingPlays() {
+        assertEquals(true, StatusPopoverPage.hasTab(ReadingKind.MEDIA, true));
+        assertEquals(false, StatusPopoverPage.hasTab(ReadingKind.MEDIA, false));
+        for (ReadingKind tab : StatusPopoverPage.TABS) {
+            assertEquals(true, StatusPopoverPage.hasTab(tab, false));
+            assertEquals(false, tab == StatusPopoverPage.MEDIA_TAB);
+        }
+    }
+
+    @Test public void whenPlaybackEndsOnTheMediaTabThePopoverFallsBackToTheFirst() {
+        assertEquals(ReadingKind.CPU, StatusPopoverPage.settledTab(ReadingKind.MEDIA, false));
+        assertEquals(ReadingKind.MEDIA, StatusPopoverPage.settledTab(ReadingKind.MEDIA, true));
+        assertEquals(ReadingKind.WEATHER, StatusPopoverPage.settledTab(ReadingKind.WEATHER, false));
     }
 
     @Test public void theTabsAreTheFourGlyphs() {

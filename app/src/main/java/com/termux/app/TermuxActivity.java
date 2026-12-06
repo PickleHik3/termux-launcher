@@ -835,7 +835,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private static final long STATS_BAR_INTERVAL_MS = 6000L;
     /** Lazy-mode multipliers for the two sampling cadences; the readings are the same, just rarer. */
-    private static final long STATS_LAZY_MULTIPLIER = 3L;
+    private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
     @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
     /** Fork-native sessions list dropped beneath the status-row session chip. */
@@ -38139,6 +38139,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             terlAiPageHost().goToPage();
             return true;
         }
+        @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
         @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
         /** The picked place: it is made ready ahead of the go (live window residency). */
@@ -43080,7 +43081,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveEdit).
+                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
             }
 
             @Override public void release(@NonNull View anchor) {
@@ -43099,10 +43101,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Drawable terlGlass(@NonNull com.termux.app.look.TerlSurface surface, float radiusPx,
                            @NonNull View anchor) {
+        return terlGlass(surface, radiusPx, anchor, false);
+    }
+
+    /** {@link #terlGlass} for {@code edit}: an edit surface wears {@link com.termux.app.look.TerlGlass#resolveEdit}. */
+    @Nullable
+    private Drawable terlGlass(@NonNull com.termux.app.look.TerlSurface surface, float radiusPx,
+                           @NonNull View anchor, boolean edit) {
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
-        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
+        com.termux.app.look.TerlGlass.Worn worn = edit ? com.termux.app.look.TerlGlass.resolveEdit(terlLooks())
+            : com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;
         boolean sheet = surface == com.termux.app.look.TerlSurface.SHEETS;

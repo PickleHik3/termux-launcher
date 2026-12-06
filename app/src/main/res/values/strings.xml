@@ -1278,6 +1278,7 @@
     <string name="control_bar_reading_battery">Battery</string>
     <string name="control_bar_reading_weather">Weather</string>
     <string name="control_bar_reading_media">Media</string>
+    <string name="status_popover_media_position">Position</string>
     <string name="control_bar_reading_charging">Charging</string>
     <string name="control_bar_reading_card">Readings</string>
     <string name="control_bar_top_status">Home pages and status</string>

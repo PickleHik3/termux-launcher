@@ -243,14 +243,15 @@ public class TilingTabStripLookTest {
         Rect first = new Rect();
         strip.tabBounds(0, first);
         touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
-        touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f, y);
-        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f + (i % 2), y);
-        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 350f, y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
         assertTrue("the row scrolled", strip.scrollPx() > 0f);
         strip.tabBounds(13, last);
         assertFalse("the last tab is in view", last.isEmpty());
-        touch(strip, android.view.MotionEvent.ACTION_DOWN, last.exactCenterX(), y);
-        touch(strip, android.view.MotionEvent.ACTION_UP, last.exactCenterX(), y);
+        // The pill sits at the last tab's end: its own part of the tab is the left of it.
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, last.left + 4f, y);
+        touch(strip, android.view.MotionEvent.ACTION_UP, last.left + 4f, y);
         assertEquals(java.util.Collections.singletonList(14L), pressed);
     }
 
@@ -265,28 +266,17 @@ public class TilingTabStripLookTest {
         Rect first = new Rect();
         strip.tabBounds(0, first);
         touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
-        touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f, y);
-        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f + (i % 2), y);
-        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 350f, y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
         assertTrue("the row scrolled", strip.scrollPx() > 0f);
         Rect shown = new Rect();
-
-        // The blank left of the visible tabs is the grip, not a tab scrolled under it.
-        int lead = Integer.MAX_VALUE;
-        int end = 0;
-        for (int i = 0; i < names.length; i++) {
-            strip.tabBounds(i, shown);
-            if (shown.isEmpty()) continue;
-            lead = Math.min(lead, shown.left);
-            end = Math.max(end, shown.right);
-        }
-        assertTrue("a lead-in to hit", lead > 1 && lead < Integer.MAX_VALUE);
-        assertEquals(TabStripLayout.ON_GRIP, strip.partAt(lead - 1f));
+        // The row runs flush from the window's left edge: a tab is there, no lead-in blank.
+        assertEquals(TabStripLayout.ON_TAB, strip.partAt(0.5f));
         strip.tabBounds(13, shown);
-        assertEquals(TabStripLayout.ON_TAB, strip.partAt(shown.exactCenterX()));
-        // Just right of the clip, short of the pill, a tab scrolled out is no more hit than on the left.
-        assertTrue("room between the clip and the pill", end + 1f < strip.pillBox().left);
-        assertEquals(TabStripLayout.ON_GRIP, strip.partAt(end + 1f));
+        assertEquals(TabStripLayout.ON_TAB, strip.partAt(shown.left + 4f));
+        // The pill is inside the last tab, at its end, and is the grip over whatever tab is scrolled under it.
+        assertEquals(TabStripLayout.ON_GRIP, strip.partAt(strip.pillBox().centerX()));
     }
 
     @Test public void floatTitleBarOnlyEnablesSupportedActions() {

@@ -423,6 +423,9 @@ final class TopStatusBarView extends View {
         // Where the items placed so far end: the indicators' pill takes the room they leave in
         // front of its own span, as the one pill had the whole bar less the pages before.
         float used = -1f;
+        // Home's badge as placed: where its pill ends and the cell after its span.
+        float badgeRight = Float.NaN;
+        int badgeEnd = -1;
         for (DockItem item : mItems) {
             if (!item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
             DockGrid.Span span = grid.span(item);
@@ -432,15 +435,21 @@ final class TopStatusBarView extends View {
                         mBadge.set(span.from, top, span.to, top + pillHeight);
                         mPlace.fitBadge(rows);
                         used = Math.max(used, mBadge.right);
+                        if (!mBadge.isEmpty()) {
+                            badgeRight = mBadge.right;
+                            badgeEnd = item.end();
+                        }
                     }
                     break;
                 case MARKS: {
                     int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
-                    mStripLeft = span.from;
+                    // One gap after the badge, however much of its span the house leaves.
+                    mStripLeft = ControlBarPlacement.marksAfterBadgePx(span.from, item.first(),
+                        badgeEnd, badgeRight, dp(TopStatusBar.GAP_DP));
                     mStripRight = span.to;
-                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), span.length());
-                    if (shown > 0) used = Math.max(used, span.from + mStrip.packedLength());
+                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), mStripRight - mStripLeft);
+                    if (shown > 0) used = Math.max(used, mStripLeft + mStrip.packedLength());
                     break;
                 }
                 case READINGS:

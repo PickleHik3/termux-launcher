@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
@@ -45,11 +46,23 @@ final class WindowButtons {
         void onPress(@NonNull TilingTabStrip.Button button);
     }
 
+    /**
+     * A drag that starts on a Move button: it begins once, at the finger's screen position, and
+     * every event of the touch (moves, the lift or cancel) is passed on, for the carry that follows.
+     */
+    interface Drag {
+        void begin(float rawX, float rawY);
+
+        void touch(@NonNull MotionEvent ev);
+    }
+
     /** The grow out of the pill and the shrink back into it, in ms. */
     static final long GROW_MS = 150L;
 
     @NonNull private final View mOwner;
     @Nullable private PopupWindow mPopup;
+    /** The open popup's Move handle, so a dismiss mid-drag can end its carry. */
+    @Nullable private MoveTouch mMove;
     @NonNull private final Runnable mIdle = this::dismissAnimated;
     private final int[] mAt = new int[2];
     private final int[] mBounds = new int[2];
@@ -84,6 +97,12 @@ final class WindowButtons {
      */
     void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
               boolean maximised, @NonNull Press press) {
+        show(box, from, buttons, maximised, press, null);
+    }
+
+    /** As above; a Move button in {@code buttons} carries by {@code drag} (it does nothing when tapped). */
+    void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
+              boolean maximised, @NonNull Press press, @Nullable Drag drag) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -126,10 +145,16 @@ final class WindowButtons {
             glyph.setBackground(com.termux.app.chrome.surface.PhysicalSurfaceViews.rowStateLayer(context,
                 com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
                     com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED)));
-            glyph.setOnClickListener(v -> {
-                dismiss();
-                press.onPress(button);
-            });
+            if (button == TilingTabStrip.Button.MOVE) {
+                MoveTouch move = new MoveTouch(drag, ViewConfiguration.get(context).getScaledTouchSlop());
+                mMove = move;
+                glyph.setOnTouchListener(move);
+            } else {
+                glyph.setOnClickListener(v -> {
+                    dismiss();
+                    press.onPress(button);
+                });
+            }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
             if (i > 0) params.leftMargin = gap;
             row.addView(glyph, params);
@@ -145,6 +170,11 @@ final class WindowButtons {
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
             mOwner.removeCallbacks(mIdle);
+            // A dismiss mid-drag (Back, a touch outside, the strip let go) sends the handle no UP:
+            // the carry it holds is cancelled here, or the desktop stays mid-carry.
+            MoveTouch move = mMove;
+            mMove = null;
+            if (move != null) move.abandon();
             if (mPopup == popup) {
                 // Dismissed from outside (Back, a tap elsewhere): the slab and its row go with it.
                 if (mSlab != null) mSlab.animate().cancel();
@@ -229,6 +259,109 @@ final class WindowButtons {
         row.animate().alpha(1f).setStartDelay(GROW_MS / 2).setDuration(GROW_MS / 2).start();
     }
 
+    /**
+     * A touch on Move: a drag past the slop carries at once; the buttons hide while it does and go at
+     * its end. It follows the pointer that went down alone: another finger neither steers nor lifts
+     * the drop, and the first finger leaving while others stay ends the carry as a cancel (nothing
+     * is dropped).
+     */
+    final class MoveTouch implements View.OnTouchListener {
+        @Nullable private final Drag mDrag;
+        private final int mSlop;
+        private float mDownX;
+        private float mDownY;
+        private int mPointerId = -1;
+        private float mLastRawX;
+        private float mLastRawY;
+        private boolean mDragging;
+
+        MoveTouch(@Nullable Drag drag, int slop) {
+            mDrag = drag;
+            mSlop = slop;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent ev) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                mDownX = ev.getRawX();
+                mDownY = ev.getRawY();
+                mPointerId = ev.getPointerId(0);
+                mDragging = false;
+                v.setPressed(true);
+                return true;
+            }
+            if (mPointerId < 0) return true;
+            if (action == MotionEvent.ACTION_POINTER_DOWN) return true;
+            if (action == MotionEvent.ACTION_POINTER_UP) {
+                // Another finger lifting changes nothing; the first one leaving ends the touch as a cancel.
+                if (ev.getPointerId(ev.getActionIndex()) != mPointerId) return true;
+                finish(v, true);
+                return true;
+            }
+            // Only the first finger's events steer: the tracked pointer is pointer 0 while it is down.
+            if (ev.getPointerId(0) != mPointerId) return true;
+            if (mDrag == null) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finish(v, false);
+                return true;
+            }
+            if (!mDragging && action == MotionEvent.ACTION_MOVE) {
+                float dx = ev.getRawX() - mDownX;
+                float dy = ev.getRawY() - mDownY;
+                if (dx * dx + dy * dy <= (float) mSlop * mSlop) return true;
+                mDragging = true;
+                v.setPressed(false);
+                // The idle wait must not take the buttons from under a carry; they hide until it ends.
+                mOwner.removeCallbacks(mIdle);
+                if (mSlab != null) mSlab.setAlpha(0f);
+                mDrag.begin(ev.getRawX(), ev.getRawY());
+            }
+            if (mDragging) {
+                mLastRawX = ev.getRawX();
+                mLastRawY = ev.getRawY();
+                mDrag.touch(ev);
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finish(v, false);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                finish(v, false);
+            }
+            return true;
+        }
+
+        /** The popup went without an UP: a carry in hand is cancelled and the touch forgotten. */
+        void abandon() {
+            if (mPointerId < 0) return;
+            if (mDragging && mDrag != null) {
+                MotionEvent end = MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_CANCEL, mLastRawX, mLastRawY, 0);
+                try {
+                    mDrag.touch(end);
+                } finally {
+                    end.recycle();
+                }
+            }
+            mPointerId = -1;
+            mDragging = false;
+        }
+
+        /** The touch is over: a carry in hand is cancelled when {@code cancel}; the tracked pointer is forgotten. */
+        private void finish(View v, boolean cancel) {
+            v.setPressed(false);
+            if (cancel && mDragging && mDrag != null) {
+                MotionEvent end = MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_CANCEL, mLastRawX, mLastRawY, 0);
+                try {
+                    mDrag.touch(end);
+                } finally {
+                    end.recycle();
+                }
+            }
+            boolean wasDragging = mDragging;
+            mPointerId = -1;
+            mDragging = false;
+            if (wasDragging) dismiss();
+        }
+    }
+
     private void restartIdle() {
         mOwner.removeCallbacks(mIdle);
         mOwner.postDelayed(mIdle, IDLE_MS);
@@ -273,6 +406,8 @@ final class WindowButtons {
             case MAXIMISE: return R.drawable.ic_rl_maximise;
             case FLOAT: return R.drawable.ic_rl_float_window;
             case TILE: return R.drawable.ic_rl_layout;
+            case MOVE: return R.drawable.ic_drag_indicator_24;
+            case RENAME: return R.drawable.ic_rl_edit;
             case CLOSE:
             case CLOSE_TAB:
             default: return R.drawable.ic_rl_close;
@@ -286,6 +421,7 @@ final class WindowButtons {
             case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
             case FLOAT: return R.string.tiling_header_float;
             case TILE: return R.string.tiling_header_tile;
+            case MOVE: return R.string.tiling_header_move;
             case RENAME: return R.string.tiling_header_rename;
             case CLOSE_TAB: return R.string.tiling_header_close_tab;
             case CLOSE:
