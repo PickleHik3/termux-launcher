@@ -1253,6 +1253,21 @@ public final class ChromeInk {
     }
 
     /**
+     * The wallpaper under a Terl window at {@code rootRect} under the dim there, opaque: what the
+     * window's contrast floor is measured on ({@code WindowInkFloor}). Memoised on the rect beside
+     * the widgets' answers, so a window dressed again where it stood samples nothing; a new
+     * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
+     * while nothing can be read there.
+     */
+    @ColorInt
+    public int windowWallpaper(@NonNull Rect rootRect) {
+        readMode();
+        WidgetAnswer answer = widgetSample(rootRect);
+        if (!answer.sampled) return Color.TRANSPARENT;
+        return OnGlass.backdrop(answer.wallpaper, dimUnder(rootRect), Color.TRANSPARENT);
+    }
+
+    /**
      * The wallpaper under {@code rootRect} under the launcher's dim, opaque, read afresh through
      * the one sampler; {@link Color#TRANSPARENT} while nothing can be read there. For text drawn
      * straight on the wallpaper (editor-redesign §8: Home's labels, the page dots, the empty

@@ -75,6 +75,17 @@ public final class WindowLook {
          */
         default int shellGroundColour(int background) { return background; }
 
+        /**
+         * The alpha a shell window's ground wears over {@code frame}: {@code lookAlpha} (the
+         * Windows Opacity's), raised by the contrast floor where the windows are held to pale ink
+         * ({@link WindowInkFloor}). {@code ground} is the ground's colour, {@code foreground} the
+         * palette's ink. Asked when the pane is dressed, never per frame.
+         */
+        default int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
+                                     int foreground) {
+            return lookAlpha;
+        }
+
         boolean rimOn();
 
         /** The rim's colour name ({@code accent} or a named colour). */

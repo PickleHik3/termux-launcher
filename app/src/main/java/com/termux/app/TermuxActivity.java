@@ -41220,8 +41220,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }, () -> runOnUiThread(this::applyWindowLook));
             mWindowLook.setGlass(this::windowGlass);
             mWindowLook.setGroundTint(windowGroundTint());
+            mWindowLook.setInkFloor(this::windowGroundFloor);
         }
         mTilingDesktop.setWindowLook(mWindowLook);
+    }
+
+    @NonNull private final Rect mWindowFloorRect = new Rect();
+    @NonNull private final int[] mWindowFloorOrigin = new int[2];
+    @NonNull private final int[] mWindowFloorRoot = new int[2];
+
+    /**
+     * A shell window's ground alpha under the contrast floor: where Terl holds the windows to pale
+     * ink (the dark theme), at least what its text needs to read on the wallpaper under the window as
+     * laid out ({@link com.termux.app.tiling.desktop.WindowInkFloor}); {@code lookAlpha} otherwise.
+     * The wallpaper is read through the ink engine's per-rect memo; asked when a pane is dressed.
+     */
+    private int windowGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+        if (mChrome == null || lookAlpha >= 255) return lookAlpha;
+        boolean night = (getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (!com.termux.app.terminal.TerminalSurfacePolicy.holdsPaleInk(isTerlDesktopOn(), night))
+            return lookAlpha;
+        // A frame dressed before its first layout is measured on the desktop it will stand in.
+        View measured = frame.getWidth() > 0 && frame.getHeight() > 0 ? frame
+            : mTilingDesktop != null ? mTilingDesktop.view() : null;
+        if (measured == null || measured.getWidth() <= 0 || measured.getHeight() <= 0) return lookAlpha;
+        com.termux.app.chrome.GlassAnchor.layoutRectOnScreen(measured, mWindowFloorRect,
+            mWindowFloorOrigin, mWindowFloorRoot);
+        int backdrop = mChrome.ink().windowWallpaper(mWindowFloorRect);
+        return com.termux.app.tiling.desktop.WindowInkFloor.groundAlpha(true, lookAlpha, backdrop,
+            ground, foreground);
     }
 
     @Nullable private com.termux.app.tiling.desktop.WindowGroundTint mWindowGroundTint;
