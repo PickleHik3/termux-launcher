@@ -250,12 +250,20 @@ final class WindowButtons {
         row.animate().alpha(1f).setStartDelay(GROW_MS / 2).setDuration(GROW_MS / 2).start();
     }
 
-    /** A touch on Move: a drag past the slop carries at once; the buttons hide while it does and go at its end. */
-    private final class MoveTouch implements View.OnTouchListener {
+    /**
+     * A touch on Move: a drag past the slop carries at once; the buttons hide while it does and go at
+     * its end. It follows the pointer that went down alone: another finger neither steers nor lifts
+     * the drop, and the first finger leaving while others stay ends the carry as a cancel (nothing
+     * is dropped).
+     */
+    final class MoveTouch implements View.OnTouchListener {
         @Nullable private final Drag mDrag;
         private final int mSlop;
         private float mDownX;
         private float mDownY;
+        private int mPointerId = -1;
+        private float mLastRawX;
+        private float mLastRawY;
         private boolean mDragging;
 
         MoveTouch(@Nullable Drag drag, int slop) {
@@ -269,11 +277,25 @@ final class WindowButtons {
             if (action == MotionEvent.ACTION_DOWN) {
                 mDownX = ev.getRawX();
                 mDownY = ev.getRawY();
+                mPointerId = ev.getPointerId(0);
                 mDragging = false;
                 v.setPressed(true);
                 return true;
             }
-            if (mDrag == null) return true;
+            if (mPointerId < 0) return true;
+            if (action == MotionEvent.ACTION_POINTER_DOWN) return true;
+            if (action == MotionEvent.ACTION_POINTER_UP) {
+                // Another finger lifting changes nothing; the first one leaving ends the touch as a cancel.
+                if (ev.getPointerId(ev.getActionIndex()) != mPointerId) return true;
+                finish(v, true);
+                return true;
+            }
+            // Only the first finger's events steer: the tracked pointer is pointer 0 while it is down.
+            if (ev.getPointerId(0) != mPointerId) return true;
+            if (mDrag == null) {
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finish(v, false);
+                return true;
+            }
             if (!mDragging && action == MotionEvent.ACTION_MOVE) {
                 float dx = ev.getRawX() - mDownX;
                 float dy = ev.getRawY() - mDownY;
@@ -286,12 +308,32 @@ final class WindowButtons {
                 mDrag.begin(ev.getRawX(), ev.getRawY());
             }
             if (mDragging) {
+                mLastRawX = ev.getRawX();
+                mLastRawY = ev.getRawY();
                 mDrag.touch(ev);
-                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) dismiss();
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finish(v, false);
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                v.setPressed(false);
+                finish(v, false);
             }
             return true;
+        }
+
+        /** The touch is over: a carry in hand is cancelled when {@code cancel}; the tracked pointer is forgotten. */
+        private void finish(View v, boolean cancel) {
+            v.setPressed(false);
+            if (cancel && mDragging && mDrag != null) {
+                MotionEvent end = MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_CANCEL, mLastRawX, mLastRawY, 0);
+                try {
+                    mDrag.touch(end);
+                } finally {
+                    end.recycle();
+                }
+            }
+            boolean wasDragging = mDragging;
+            mPointerId = -1;
+            mDragging = false;
+            if (wasDragging) dismiss();
         }
     }
 

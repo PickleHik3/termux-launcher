@@ -548,9 +548,19 @@ final class TilingTabStrip {
             mTexts[i] = text;
             mTextWidths[i] = text == null ? 0f : mText.measureText(text);
         }
-        mScroll = mScrollToShown ? TabStripLayout.scrollToShow(fit, mShownIndex, mRoom, mScroll)
+        mScroll = mScrollToShown ? scrollFor(fit, mShownIndex, mScroll)
             : TabStripLayout.clampScroll(fit, mRoom, mScroll);
         mScrollToShown = false;
+    }
+
+    /**
+     * The scroll that keeps tab {@code i} whole and tappable: a tab but the last is fitted against the
+     * room short of the pill's reach, which covers the row's right end; the last tab owns that room.
+     */
+    private float scrollFor(@NonNull TabStripLayout.Tabs fit, int i, float scroll) {
+        float room = i == mTabs.size() - 1 ? mRoom : Math.max(0f, Math.min(mRoom, mPillTouch.left - mLead));
+        float s = TabStripLayout.scrollToShow(fit, i, room, scroll);
+        return TabStripLayout.clampScroll(fit, mRoom, s);
     }
 
     /** A sole window's name: its icon and as much of its name as fits before the pill. */
@@ -1133,7 +1143,8 @@ final class TilingTabStrip {
             return;
         }
         float l = Math.max(mLead, mLead + fit.lefts[i] - mScroll);
-        float r = Math.min(mLead + mRoom, mLead + fit.lefts[i] + fit.widths[i] - mScroll);
+        // Never through the pill: its reach is the pill's own, whatever tab is drawn behind it.
+        float r = Math.min(Math.min(mLead + mRoom, mPillTouch.left), mLead + fit.lefts[i] + fit.widths[i] - mScroll);
         if (r <= l) return;
         out.set(Math.round(l), Math.round(mBar.top), Math.round(r), Math.round(mBar.bottom));
     }
@@ -1152,7 +1163,7 @@ final class TilingTabStrip {
         ensureLaidOut();
         TabStripLayout.Tabs fit = mFit;
         if (fit == null || i < 0 || i >= mTabs.size()) return false;
-        float s = TabStripLayout.scrollToShow(fit, i, mRoom, mScroll);
+        float s = scrollFor(fit, i, mScroll);
         if (s == mScroll) return false;
         mScroll = s;
         mHost.invalidate();
