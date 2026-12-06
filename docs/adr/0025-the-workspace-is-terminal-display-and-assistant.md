@@ -75,3 +75,22 @@ Display layout or look apart from the Terminal's loses that difference.
 - `AssistantSeed` and `AssistantLookSeed` are gone; adding the Assistant page seeds nothing.
 
 - 2026-11-16: the window bar's chips now show on the Assistant page (lines 40-41 above no longer hold); a tap on one travels the wall to the window row first, from any place but the row itself.
+
+## Amended 2026-12-06
+
+The developer asked that the AI page feel like one continuous wall with Home: "remove the
+darkened screen for the ai screen and keep the same look as home". Decided in a grill on
+2026-12-06:
+
+- **No wallpaper dim.** The AI (Assistant) page has no wallpaper dim, like Home's pages. The
+  Terminal's Wallpaper dim (ADR 0031 §4) now lies only on the Workspace's windows: terminal
+  windows, Display and Linux pages (`TerminalSurfacePolicy.pageDimPercent`).
+- **The pane is a Home card.** The AI page keeps its one chat pane, dressed exactly as a Home
+  widget card that follows the page (`HomeCardDress`): the Look's glass (Global's values through
+  the Widgets element, turned on and off by "Widgets on glass"), its tint, rim and corners, the
+  widget card's lift and veil over it, and the widget card where a card wears its solid card.
+  The Terminal card's pane Opacity, Blur, Grain and tint no longer reach it.
+
+Its layout, dress (which bars show) and keyboard stay the Workspace's (§1, and ADR 0037 after
+it): only the look and the dim moved. Nothing stored is converted: a Terminal pane value the AI
+page used to wear stays where it is and dresses the terminal windows only.
