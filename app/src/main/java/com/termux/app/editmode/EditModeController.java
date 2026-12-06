@@ -476,6 +476,9 @@ public final class EditModeController {
     @NonNull private final List<Chip> mKeyboardFormChips = new ArrayList<>();
     /** The Keyboard card's rows a form adds: Width and Floating height, Split gap. */
     @Nullable private LinearLayout mKeyboardFloatingRows;
+    /** The Keyboard card's Opacity and Blur: its own, or the Control bar's while Docked. */
+    @Nullable private LinearLayout mKeyboardOwnLookRows;
+    @Nullable private LinearLayout mKeyboardBarLookRows;
     @Nullable private LinearLayout mKeyboardSplitRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     @NonNull private final List<Chip> mTrailChips = new ArrayList<>();
@@ -894,6 +897,8 @@ public final class EditModeController {
         mKeyboardFormChips.clear();
         mKeyboardFloatingRows = null;
         mKeyboardSplitRows = null;
+        mKeyboardOwnLookRows = null;
+        mKeyboardBarLookRows = null;
         mRimChips.clear();
         mTitleBarChips.clear();
         mContrastChips.clear();
@@ -1159,10 +1164,25 @@ public final class EditModeController {
         TextView title = text(context, R.string.edit_mode_card_keyboard, 18,
             com.google.android.material.R.attr.colorOnSurface);
         card.addView(title);
-        mRows.add(addOwnRow(context, card, TerlSurface.KEYBOARD, TerlProperty.OPACITY,
+        // Opacity and Blur: the keyboard's own, or on Docked, where the keyboard wears the
+        // Control bar's look (one sheet), the bar's (KeyboardCardRules.wearsBarLook).
+        LinearLayout ownLook = new LinearLayout(context);
+        ownLook.setOrientation(LinearLayout.VERTICAL);
+        mRows.add(addOwnRow(context, ownLook, TerlSurface.KEYBOARD, TerlProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, card, TerlSurface.KEYBOARD, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, ownLook, TerlSurface.KEYBOARD, TerlProperty.BLUR,
             R.string.edit_mode_blur));
+        card.addView(ownLook);
+        mKeyboardOwnLookRows = ownLook;
+        LinearLayout barLook = new LinearLayout(context);
+        barLook.setOrientation(LinearLayout.VERTICAL);
+        mRows.add(addOwnRow(context, barLook, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
+            R.string.edit_mode_opacity));
+        mRows.add(addOwnRow(context, barLook, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
+            R.string.edit_mode_blur));
+        card.addView(barLook);
+        mKeyboardBarLookRows = barLook;
+        setVisible(barLook, false);
         EditSession.Keyed keyed = windowSettings();
         if (keyed == null) return scroll;
         // Form, then the Size section: what each form adds stands only while that form is worn.
@@ -1328,6 +1348,12 @@ public final class EditModeController {
             showChip(chip.view, worn != null && worn.storageValue().equals(chip.value), accent);
         }
         boolean moved = false;
+        if (mKeyboardOwnLookRows != null && mKeyboardBarLookRows != null) {
+            boolean bar = KeyboardCardRules.wearsBarLook(keyed.get(EditSession.Keyed.DOCK_FORM), worn);
+            moved |= (mKeyboardBarLookRows.getVisibility() == View.VISIBLE) != bar;
+            setVisible(mKeyboardOwnLookRows, !bar);
+            setVisible(mKeyboardBarLookRows, bar);
+        }
         if (mKeyboardFloatingRows != null) {
             boolean shown = KeyboardCardRules.showsFloatingRows(worn);
             moved |= (mKeyboardFloatingRows.getVisibility() == View.VISIBLE) != shown;

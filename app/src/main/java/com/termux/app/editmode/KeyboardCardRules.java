@@ -71,6 +71,18 @@ public final class KeyboardCardRules {
         return form == KeyboardForm.FLOATING;
     }
 
+    /**
+     * Whether the card's Opacity and Blur show and write the Control bar's values: while the Dock's
+     * Form ({@code dockForm}, as {@link EditSession.Keyed#DOCK_FORM} holds it) is Docked and the
+     * keyboard stands in the stack, it wears the bar's look ({@code DockedSheet.keyboardLook}), so
+     * its own values would change nothing. Floating, a floating keyboard or an unknown Form: its own.
+     */
+    public static boolean wearsBarLook(@Nullable Object dockForm, @Nullable KeyboardForm worn) {
+        return com.termux.app.controlbar.DockedSheet.keyboardLook(
+            EditSession.Keyed.DOCK_DOCKED.equals(dockForm), worn == KeyboardForm.FLOATING)
+            == com.termux.app.look.TerlSurface.CONTROL_BAR;
+    }
+
     /** Split gap stands only for the Split form. */
     public static boolean showsSplitGap(@Nullable KeyboardForm form) {
         return form == KeyboardForm.SPLIT;

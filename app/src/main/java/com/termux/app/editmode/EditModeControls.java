@@ -73,6 +73,9 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
             null, R.string.appearance_row_keyboard_split_gap));
         own(list, TerlSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
+        // On Docked the keyboard wears the bar's Opacity and Blur, and its card shows the bar's rows.
+        list.get(list.size() - 2).alsoOn = kb;
+        list.get(list.size() - 1).alsoOn = kb;
         own(list, TerlSurface.WINDOWS, win, R.string.edit_mode_windows_opacity, R.string.edit_mode_windows_blur);
         // Global.
         list.add(new Control(EditSession.Setting.LOOK, global, TerlLookIds.LOOK, R.string.edit_mode_look));

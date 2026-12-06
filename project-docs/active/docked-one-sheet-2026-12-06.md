@@ -25,7 +25,16 @@ Decisions:
    (`CapsuleLook.borderAlpha`, the same role as the Workspaces capsule's hairlines). It follows
    the theme and the scheme chrome; there is no new colour constant. Which seams show comes from
    `DockedSheet.paletteSeam` and `DockedSheet.keyboardSeam`, given the Form, the rail, the
-   keyboard (up, floating) and the palette.
+   keyboard (its reveal, floating) and the palette. The bottom hairline shows while any of the
+   keyboard is under the bar: its reveal, read off the stack translation the fold and the ride
+   read (`DockedSheet.keyboardReveal`), above 0, so it stays through the whole fall. A switch of
+   the keyboard into its floating card or back derives the seams again.
+5. **The Keyboard card on Docked edits the bar's look.** Since the Docked keyboard wears the
+   Control bar's Opacity and Blur, the edit-mode Keyboard card's Opacity and Blur show and write
+   the Control bar's values there (they are one sheet); Floating, and a floating keyboard, keep
+   the Keyboard look's own values (`KeyboardCardRules.wearsBarLook`). No caption: the card swaps
+   which pair of rows it shows. Writes go through the session like every row, so they commit on
+   Done.
 
 ## What the code already does (read from the code, not yet seen on pong)
 
