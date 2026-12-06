@@ -59,6 +59,20 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     @Nullable private PaneSurfaceStyle style;
     /** The Home card look the pane holds a frame of, so it can put it down again. */
     @Nullable private com.termux.app.chrome.LookGlassStyle heldLook;
+    /**
+     * The pane's glass entry, declared through this page as a Home widget card's is through Home
+     * (ADR 0029 §1): with Live blur on the pane draws the picture the service grants. Made on the
+     * first wear; null while the host has no glass service.
+     */
+    @Nullable private com.termux.app.chrome.DeclaredSlabs liveSlabs;
+    /** Whether the pane wears its glass slab now (the Look's glass, not drawn solid). */
+    private boolean slabWorn;
+    /** The Look's blur radius the slab asks its picture at. */
+    private int liveBlurDp;
+    /** Whether the slab holds a glass entry. */
+    private boolean liveAsked;
+    /** The service moved the slab's kind: ask again. */
+    private final Runnable liveRedress = this::syncLiveGlass;
     /** The card's dress, reused by every pass. */
     private final com.termux.app.chrome.WidgetBody.Answer body =
         new com.termux.app.chrome.WidgetBody.Answer();
@@ -154,6 +168,9 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         boolean slab = look != null && com.termux.app.chrome.HomeCardDress.glassWorn(look,
             look.widgetFrameReady(), asks) && PaneGlass.apply(look, this, glass, radiusPx);
         if (!slab) PaneGlass.apply(null, this, glass, radiusPx);
+        slabWorn = slab;
+        if (look != null) liveBlurDp = look.spec().blurDp;
+        syncLiveGlass();
         themePalette = AssistantUi.Palette.read(this);
         // The pane's roles on the page's ink polarity, as a Home widget's card takes them.
         boolean dark = AssistantInk.darkSide(themePalette,
@@ -166,6 +183,33 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         if (!AssistantInk.same(palette, dressed)) {
             palette = dressed;
             controller.applyPalette(palette);
+        }
+    }
+
+    /**
+     * As a Home widget card's slab ({@code BuiltinWidgetView.syncLiveGlass}): while the pane wears
+     * its glass ({@link com.termux.app.launcher.widget.builtin.WidgetLiveGlass#wants}) the slab
+     * holds a glass entry and draws the kind the service grants (Live blur's picture, or the
+     * stored frame); otherwise it gives the entry back and draws the stored frame.
+     */
+    private void syncLiveGlass() {
+        syncLiveGlass(isAttachedToWindow());
+    }
+
+    /** {@code attached} is false from onDetachedFromWindow, where the view still reads attached. */
+    private void syncLiveGlass(boolean attached) {
+        boolean want = attached && glass.getVisibility() == VISIBLE
+            && com.termux.app.launcher.widget.builtin.WidgetLiveGlass.wants(
+                android.os.Build.VERSION.SDK_INT, slabWorn);
+        if (want && liveSlabs == null) liveSlabs = host.glassSlabs();
+        if (want && liveSlabs != null) {
+            liveAsked = true;
+            glass.setLivePicture(liveSlabs.wear("assistant",
+                com.termux.app.glass.GlassEntry.PRIORITY_WIDGET, glass, liveBlurDp, liveRedress));
+        } else if (liveAsked || glass.livePicture() != null) {
+            liveAsked = false;
+            glass.setLivePicture(null);
+            if (liveSlabs != null) liveSlabs.drop(glass);
         }
     }
 
@@ -410,7 +454,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         return handleBack();
     }
 
-    // declareGlass: none yet; the page's pane glass joins the glass service with the pane slabs.
+    /** The pane's slab, while it wears glass ({@link #syncLiveGlass}). */
+    @Override
+    public void declareGlass(@NonNull java.util.List<com.termux.app.glass.GlassEntry> out) {
+        if (liveSlabs != null) liveSlabs.declare(out);
+    }
 
     /** Back closes the Chats list first; false when there is nothing for it to do. */
     public boolean handleBack() {
@@ -444,6 +492,8 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         super.onDetachedFromWindow();
         rim.cancel();
         holdLook(null);
+        // Detached: the slab gives its entry back; the next attach dresses it again.
+        syncLiveGlass(false);
         if (bot != null) bot.setActive(false);
         controller.onHidden();
     }

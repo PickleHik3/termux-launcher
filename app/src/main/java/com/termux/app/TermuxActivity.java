@@ -2078,6 +2078,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
         @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
+        @Override public com.termux.app.chrome.DeclaredSlabs glassSlabs() {
+            return new com.termux.app.chrome.DeclaredSlabs(mGlass, mPages::declareGlass);
+        }
         @Override public void showPhoneKeyboard(@NonNull View view) {
             onSystemImeRequested();
             KeyboardUtils.showSoftKeyboard(TermuxActivity.this, view);
