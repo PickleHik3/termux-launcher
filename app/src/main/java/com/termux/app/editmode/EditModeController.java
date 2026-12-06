@@ -3198,9 +3198,13 @@ public final class EditModeController {
         EditOutlinesView view = mOutlines;
         EditOutlines.Labels labels = mOutlineLabels;
         if (view == null || labels == null || overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return;
+        // The outlines view stands inside the overlay's padding (a side system bar), so everything is
+        // measured from its own origin and size, not the overlay's.
         int[] origin = mOutlineOrigin;
-        overlay.getLocationOnScreen(origin);
-        EditOutlines.Box screen = new EditOutlines.Box(0, 0, overlay.getWidth(), overlay.getHeight());
+        view.getLocationOnScreen(origin);
+        int viewWidth = view.getWidth() > 0 ? view.getWidth() : overlay.getWidth();
+        int viewHeight = view.getHeight() > 0 ? view.getHeight() : overlay.getHeight();
+        EditOutlines.Box screen = new EditOutlines.Box(0, 0, viewWidth, viewHeight);
         List<EditOutlines.Window> windows = mOutlineWindows;
         windows.clear();
         EditOutlines.Box home = null;

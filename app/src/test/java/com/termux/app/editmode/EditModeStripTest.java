@@ -76,6 +76,7 @@ public class EditModeStripTest {
             @Override public void onLeft() { }
             @Nullable @Override public EditSession.Bar bar() { return withBar ? bar : null; }
             @Nullable @Override public View barView() { return barStand; }
+            @Nullable @Override public View statusStrip() { return statusStand; }
             @Override public void liftBar(int px) {
                 lifted = px;
                 if (barStand != null) barStand.setTranslationY(ride - px);
@@ -118,6 +119,8 @@ public class EditModeStripTest {
     private boolean withBar;
     /** The control bar's view, on screen at the layer's bottom when a test puts it there. */
     @Nullable private View barStand;
+    /** The status bar's strip on top, when a test stands one. */
+    @Nullable private View statusStand;
     private int lifted;
     /** The keyboard's ride on the bar, a translation as ControlBar.ride writes it. */
     private float ride;
@@ -548,6 +551,34 @@ public class EditModeStripTest {
         layer.getLocationOnScreen(at);
         return new EditOutlines.Window(new EditOutlines.Box(at[0] + left, at[1] + top, at[0] + right,
             at[1] + bottom), 30f, name);
+    }
+
+    @Test
+    public void statusOutlineAlignsWithLeftSystemBarInset() {
+        withBar = true;
+        statusStand = new View(layer.getContext());
+        layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
+        statusStand.setTranslationX(100);
+        statusStand.setTranslationY(60);
+        idle();
+        controller.open(null);
+        idle();
+        EditOutlinesView view = outlinesView(layer);
+        assertNotNull(view);
+        // A left navigation bar: the overlay pads in by 80 px, its outlines view with it.
+        ((View) view.getParent()).setPadding(80, 0, 0, 0);
+        idle();
+        controller.open(null);
+        idle();
+        view = outlinesView(layer);
+        EditOutlines.Outline status = outline(view, EditOutlines.Surface.STATUS);
+        assertNotNull(status);
+        int[] strip = new int[2];
+        int[] own = new int[2];
+        statusStand.getLocationOnScreen(strip);
+        view.getLocationOnScreen(own);
+        assertEquals(strip[0] - own[0], status.box.left, 0f);
+        assertEquals(strip[1] - own[1], status.box.top, 0f);
     }
 
     @Test
