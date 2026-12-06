@@ -576,8 +576,6 @@ public final class ControlBarView extends View {
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
-    /** The folded windows' tabs in the Workspace's row while the keyboard is up (#487). */
-    @NonNull private final FoldTabDrawer mFoldTabs;
     /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail's float beside it. */
     @NonNull private final FoldTabRowView mFoldRow;
     @Nullable private Runnable mFoldRowListener;
@@ -752,9 +750,7 @@ public final class ControlBarView extends View {
     private static final int TOUCH_RUN_MORE = 8;
     /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
     private static final int TOUCH_WORKSPACE = 9;
-    /** A folded window's tab (#487): a tap swaps its window in. */
-    private static final int TOUCH_FOLD_TAB = 10;
-    /** The Workspace or the window {@link #TOUCH_WORKSPACE} or {@link #TOUCH_FOLD_TAB} went down on. */
+    /** The Workspace {@link #TOUCH_WORKSPACE} went down on. */
     private long mTouchTarget = -1L;
     private int mTouch = TOUCH_NONE;
     private int mTouchIndex = -1;
@@ -807,7 +803,6 @@ public final class ControlBarView extends View {
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
-        mFoldTabs = new FoldTabDrawer(this, mKit, mKindIcons, mTools);
         mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
             @Override public void onTab(long windowId) {
                 if (mEditTap != null) mEditTap.run();
@@ -3130,7 +3125,6 @@ public final class ControlBarView extends View {
         mWorkspaceLeft.setEmpty();
         mWorkspaceRight.setEmpty();
         mCapsule.clear();
-        mFoldTabs.clear();
         mPipFirst = 0;
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
@@ -3344,9 +3338,8 @@ public final class ControlBarView extends View {
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         mReadingDrawer.setCornerPx(pill);
-        // The Workspaces capsule and the folded tabs stand in the top corner, like the badge.
+        // The Workspaces capsule stands in the top corner, like the badge.
         changed |= mCapsule.followCorner(topCornerPx(), density);
-        changed |= mFoldTabs.followCorner(topCornerPx(), density);
         if (mDeckShown) {
             float was = mDeck.radiusPx;
             followDeckCorner();
@@ -3361,12 +3354,6 @@ public final class ControlBarView extends View {
     /** The Workspaces capsule's and its plate's corners, px (tests). */
     float[] capsuleCornersPx() {
         return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
-    }
-
-    /** The folded tabs' corner and the first tab's height, px (tests). */
-    float[] foldTabCornerPx() {
-        return new float[] {mFoldTabs.cornerPx(),
-            mFoldTabs.cells.isEmpty() ? 0f : mFoldTabs.cells.get(0).height()};
     }
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
@@ -4202,15 +4189,7 @@ public final class ControlBarView extends View {
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
                 boolean topRow = topRowLive();
-                if (topRow && (mTouchTarget = mFoldTabs.windowAt(x, y)) >= 0L) {
-                    mTouch = TOUCH_FOLD_TAB;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && mFoldTabs.moreAt(x, y)) {
-                    // The "+n" of folded tabs that did not fit: a tap is the badge's, the Switcher.
-                    mTouch = TOUCH_BADGE;
-                    mDownOnBadge = true;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && mStrip.count() > 0 && inStripBand(x, y)
+                if (topRow && mStrip.count() > 0 && inStripBand(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
@@ -4470,9 +4449,6 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_WORKSPACE && mTouchTarget >= 0L) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onWorkspace((int) mTouchTarget);
-                } else if (touch == TOUCH_FOLD_TAB && mTouchTarget >= 0L) {
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onFoldTab(mTouchTarget);
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     if (mSearchShown) mListener.onSearchResult(mPinnedFirst + index);
@@ -4642,7 +4618,7 @@ public final class ControlBarView extends View {
             return;
         }
         if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW
-            || mTouch == TOUCH_WORKSPACE || mTouch == TOUCH_FOLD_TAB) {
+            || mTouch == TOUCH_WORKSPACE) {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onBarHeld();
@@ -5585,10 +5561,6 @@ public final class ControlBarView extends View {
     static final int WORKSPACE_BASE = 7000;
     /** The capsule's "..." cell for Workspaces that did not fit: the Switcher's tap. */
     static final int WORKSPACES_MORE_NODE = 6001;
-    /** The folded tabs' "+n" cell for windows that did not fit: the Switcher's tap. */
-    static final int FOLD_MORE_NODE = 6002;
-    /** A folded window's tab (#487), from this id on. */
-    static final int FOLD_TAB_BASE = 8000;
     /** How many ids each of those bases spans. */
     static final int NODE_SPAN = 1000;
     /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
@@ -5651,10 +5623,6 @@ public final class ControlBarView extends View {
     int virtualViewAt(float x, float y) {
         boolean topRow = topRowLive();
         if (topRow) {
-            for (int i = 0; i < mFoldTabs.cells.size(); i++) {
-                if (mFoldTabs.cells.get(i).contains(x, y)) return FOLD_TAB_BASE + i;
-            }
-            if (mFoldTabs.moreAt(x, y)) return FOLD_MORE_NODE;
             if (mCapsule.ellipsisAt(x, y)) return WORKSPACES_MORE_NODE;
             for (int i = 0; i < mCapsule.cells.size(); i++) {
                 if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
@@ -5785,14 +5753,6 @@ public final class ControlBarView extends View {
             return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
                 R.plurals.control_bar_workspaces_hidden, mCapsule.hiddenNumbers, mCapsule.hiddenNumbers);
         }
-        if (id == FOLD_MORE_NODE) {
-            return mFoldTabs.hidden <= 0 ? null : context.getResources().getQuantityString(
-                R.plurals.control_bar_tabs_hidden, mFoldTabs.hidden, mFoldTabs.hidden);
-        }
-        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
-            int index = id - FOLD_TAB_BASE;
-            return index < mFoldTabs.cells.size() ? mFoldTabs.spoken(context, index) : null;
-        }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             if (index >= mCapsule.cells.size()) return null;
@@ -5840,7 +5800,7 @@ public final class ControlBarView extends View {
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
     boolean clickVirtualView(int id) {
-        boolean opensList = id == BADGE_NODE || id == WORKSPACES_MORE_NODE || id == FOLD_MORE_NODE;
+        boolean opensList = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
         if (labelOf(id) == null || (opensList && !mListEnabled) || id == DECK_NODE) return false;
         // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
         if (mEditTap != null) {
@@ -5848,12 +5808,8 @@ public final class ControlBarView extends View {
             return true;
         }
         // The Workspace chip's tap: the Workspace list, up for a choice.
-        if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE || id == FOLD_MORE_NODE) {
+        if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE) {
             mListener.onListHeldOpen();
-            return true;
-        }
-        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
-            mListener.onFoldTab(mFoldTabs.tab(id - FOLD_TAB_BASE).windowId);
             return true;
         }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
@@ -5882,11 +5838,6 @@ public final class ControlBarView extends View {
         }
         if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
         if (id == WORKSPACES_MORE_NODE) return mCapsule.hiddenNumbers > 0 ? mCapsule.ellipsis : null;
-        if (id == FOLD_MORE_NODE) return mFoldTabs.hidden > 0 ? mFoldTabs.more : null;
-        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
-            int index = id - FOLD_TAB_BASE;
-            return index < mFoldTabs.cells.size() ? mFoldTabs.cells.get(index) : null;
-        }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
@@ -5994,10 +5945,8 @@ public final class ControlBarView extends View {
             // Home's top row folded away over the keyboard has no nodes.
             boolean topRow = topRowLive();
             if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
-            if (topRow) for (int i = 0; i < mFoldTabs.cells.size(); i++) ids.add(FOLD_TAB_BASE + i);
             if (topRow) for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
             if (topRow && mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
-            if (topRow && mFoldTabs.hidden > 0) ids.add(FOLD_MORE_NODE);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
             for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
