@@ -252,9 +252,19 @@ final class MediaBridge {
         return session;
     }
 
+    /**
+     * A track's id for Android readers: the player and its MPRIS track id, so two tracks (or two
+     * players) that show the same title, artist and length still differ.
+     */
+    @NonNull
+    static String mediaId(@NonNull PlayerState shown) {
+        return shown.name + "#" + (shown.trackId != null ? shown.trackId : "");
+    }
+
     @NonNull
     private MediaMetadata metadata(@NonNull PlayerState shown) {
         MediaMetadata.Builder builder = new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, mediaId(shown))
             .putString(MediaMetadata.METADATA_KEY_TITLE,
                 shown.title != null ? shown.title : shown.shortName());
         if (shown.artist != null) builder.putString(MediaMetadata.METADATA_KEY_ARTIST, shown.artist);

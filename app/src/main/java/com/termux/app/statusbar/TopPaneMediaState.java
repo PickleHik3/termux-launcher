@@ -29,6 +29,10 @@ public final class TopPaneMediaState {
     @NonNull public final String mediaId;
     /** Whether the session takes a seek ({@code ACTION_SEEK_TO}); without it the position is shown only. */
     public final boolean canSeek;
+    /** How fast playback advances now (the reported speed; 0 while paused or buffering). */
+    public final float speed;
+    /** Whether {@link #positionMs} is a real report; false when the session says the position is unknown. */
+    public final boolean positionKnown;
 
     public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
                              @Nullable String artist, @Nullable String appLabel,
@@ -50,6 +54,18 @@ public final class TopPaneMediaState {
                              @Nullable Bitmap art, long positionMs, long durationMs,
                              boolean playing, long positionUpdatedAtElapsedMs, int sessionKey,
                              @Nullable String mediaId, boolean canSeek) {
+        this(packageName, title, artist, appLabel, art, positionMs, durationMs, playing,
+            positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek, playing ? 1f : 0f, true);
+    }
+
+    public TopPaneMediaState(@NonNull String packageName, @Nullable String title,
+                             @Nullable String artist, @Nullable String appLabel,
+                             @Nullable Bitmap art, long positionMs, long durationMs,
+                             boolean playing, long positionUpdatedAtElapsedMs, int sessionKey,
+                             @Nullable String mediaId, boolean canSeek, float speed,
+                             boolean positionKnown) {
+        this.speed = Math.max(0f, speed);
+        this.positionKnown = positionKnown;
         this.sessionKey = sessionKey;
         this.mediaId = mediaId == null ? "" : mediaId;
         this.canSeek = canSeek;
@@ -88,7 +104,30 @@ public final class TopPaneMediaState {
     @NonNull
     public TopPaneMediaState withPlaying(boolean nowPlaying) {
         return new TopPaneMediaState(packageName, title, artist, appLabel, art, positionMs,
-            durationMs, nowPlaying, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek);
+            durationMs, nowPlaying, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek,
+            nowPlaying ? (speed > 0f ? speed : 1f) : 0f, positionKnown);
+    }
+
+    /** The same state without the artwork, for a reader that must not keep the bitmap alive. */
+    @NonNull
+    public TopPaneMediaState withoutArt() {
+        if (art == null) return this;
+        return new TopPaneMediaState(packageName, title, artist, appLabel, null, positionMs,
+            durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek, speed,
+            positionKnown);
+    }
+
+    /**
+     * Whether a session now showing {@code title}, {@code artist}, {@code durationMs} and
+     * {@code mediaId} (read just before a seek is sent) is still the track {@code expected} was
+     * drawn for. A stale request must send nothing.
+     */
+    public static boolean stillOn(@Nullable TopPaneMediaState expected, @NonNull String packageName,
+                                  int sessionKey, @Nullable String title, @Nullable String artist,
+                                  long durationMs, @Nullable String mediaId) {
+        if (expected == null) return false;
+        return expected.sameTrackAs(new TopPaneMediaState(packageName, title, artist, null, null, 0L,
+            durationMs, false, 0L, sessionKey, mediaId, false));
     }
 
     /**
@@ -119,6 +158,8 @@ public final class TopPaneMediaState {
             && art == that.art
             && sessionKey == that.sessionKey
             && canSeek == that.canSeek
+            && speed == that.speed
+            && positionKnown == that.positionKnown
             && mediaId.equals(that.mediaId)
             && Objects.equals(packageName, that.packageName)
             && title.equals(that.title)
@@ -129,6 +170,7 @@ public final class TopPaneMediaState {
     @Override
     public int hashCode() {
         return Objects.hash(packageName, title, artist, appLabel, System.identityHashCode(art),
-            positionMs, durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek);
+            positionMs, durationMs, playing, positionUpdatedAtElapsedMs, sessionKey, mediaId, canSeek,
+            speed, positionKnown);
     }
 }

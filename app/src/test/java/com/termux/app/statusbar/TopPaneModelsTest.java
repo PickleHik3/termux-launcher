@@ -100,4 +100,22 @@ public class TopPaneModelsTest {
         // No line (a compact face): the slot's centre, as before.
         assertEquals(26, TopPaneSlotBudget.anchoredTop(96, 44, -1f, 1f));
     }
+
+    @Test
+    public void seekRejectsTrackChangedBeforeCallback() {
+        TopPaneMediaState drawn = new TopPaneMediaState("com.music", "A", "Band", "Music", null, 0L, 100_000L,
+            true, 0L, 7, "id-a", true);
+        // The same session and track still current: the seek is sent.
+        assertTrue(TopPaneMediaState.stillOn(drawn, "com.music", 7, "A", "Band", 100_000L, "id-a"));
+        // The track changed, the session changed, or the player changed: nothing is sent.
+        assertFalse(TopPaneMediaState.stillOn(drawn, "com.music", 7, "B", "Band", 100_000L, "id-b"));
+        assertFalse(TopPaneMediaState.stillOn(drawn, "com.music", 8, "A", "Band", 100_000L, "id-a"));
+        assertFalse(TopPaneMediaState.stillOn(drawn, "com.other", 7, "A", "Band", 100_000L, "id-a"));
+        assertFalse(TopPaneMediaState.stillOn(null, "com.music", 7, "A", "Band", 100_000L, "id-a"));
+        // Without ids it falls back to the text and the length.
+        TopPaneMediaState plain = new TopPaneMediaState("com.music", "A", "Band", "Music", null, 0L, 100_000L,
+            true, 0L, 7, null, true);
+        assertTrue(TopPaneMediaState.stillOn(plain, "com.music", 7, "A", "Band", 100_000L, null));
+        assertFalse(TopPaneMediaState.stillOn(plain, "com.music", 7, "A", "Band", 99_000L, null));
+    }
 }

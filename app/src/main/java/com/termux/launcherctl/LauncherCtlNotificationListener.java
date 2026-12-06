@@ -1118,7 +1118,9 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
             state == null ? 0L : state.getPosition(), duration,
             MediaSessionPick.playsOn(value),
             state == null ? 0L : state.getLastPositionUpdateTime(),
-            token == null ? 0 : token.hashCode(), mediaId, canSeek(state)));
+            token == null ? 0 : token.hashCode(), mediaId, canSeek(state),
+            value == PlaybackState.STATE_PLAYING && state != null ? state.getPlaybackSpeed() : 0f,
+            state != null && state.getPosition() != PlaybackState.PLAYBACK_POSITION_UNKNOWN));
     }
 
     @Nullable
@@ -1158,9 +1160,26 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
     }
 
     @Override
-    public boolean seekTo(long positionMs) {
+    public boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
         MediaController controller = mTopPaneController;
         if (controller == null) return false;
+        // The request was drawn for one session and track: read what the session holds now, and
+        // send nothing if it has moved on since.
+        MediaMetadata metadata;
+        MediaSession.Token token;
+        try {
+            metadata = controller.getMetadata();
+            token = controller.getSessionToken();
+        } catch (Throwable throwable) {
+            return false;
+        }
+        if (!TopPaneMediaState.stillOn(on, controller.getPackageName(), token == null ? 0 : token.hashCode(),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_TITLE),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST),
+            metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
+            metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))) {
+            return false;
+        }
         // A session that does not take a seek is not sent one, and the bar is told nothing moved.
         if (!canSeek(readPlaybackState(controller))) return false;
         try {

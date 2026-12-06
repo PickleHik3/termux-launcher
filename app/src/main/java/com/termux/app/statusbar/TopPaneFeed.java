@@ -31,8 +31,11 @@ public final class TopPaneFeed {
 
         boolean skipNext();
 
-        /** Moves what is playing to {@code positionMs}; false when nothing can be moved. */
-        default boolean seekTo(long positionMs) {
+        /**
+         * Moves what is playing to {@code positionMs}, but only if it is still the session and track
+         * {@code on} (what the request was drawn for); false when nothing was sent.
+         */
+        default boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
             return false;
         }
 
@@ -140,9 +143,9 @@ public final class TopPaneFeed {
         return current != null && current.skipNext();
     }
 
-    public static boolean seekTo(long positionMs) {
+    public static boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
         Controls current = controls;
-        return current != null && current.seekTo(Math.max(0L, positionMs));
+        return current != null && current.seekTo(on, Math.max(0L, positionMs));
     }
 
     public static boolean dismissPinned(@NonNull String key, boolean clear) {
