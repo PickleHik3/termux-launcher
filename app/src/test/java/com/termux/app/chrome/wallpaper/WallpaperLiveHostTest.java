@@ -701,11 +701,13 @@ public class WallpaperLiveHostTest {
         ((android.widget.HorizontalScrollView) list.rowScroll()).scrollTo(150, 0);
         int x = list.rowScrollX();
         assertTrue("the row is wider than the page and scrolled", x > 0);
-        int position = first.gridScrollY();
+        int posY = first.gridScrollY();
+        int posX = first.gridScrollX();
+        assertEquals(x, posX);
         first.release();
 
         WallpaperLiveHost second = open(true);
-        second.restoreSide(true, position);
+        second.restoreSide(true, posX, posY);
         ShaderListPage again = second.list();
         layOutAt(again.root());
         again.showForTest(names, WallpaperMotion.photo());

@@ -79,12 +79,11 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/shader_list_back_to_photo"
             style="@style/Widget.Material3.Button.TextButton"
-            android:layout_marginTop="8dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:minHeight="48dp"
+            android:minHeight="40dp"
             android:text="@string/live_back_to_photo"
             android:visibility="gone" />
     </LinearLayout>

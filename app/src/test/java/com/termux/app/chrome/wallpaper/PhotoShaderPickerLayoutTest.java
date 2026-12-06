@@ -125,6 +125,68 @@ public class PhotoShaderPickerLayoutTest {
         }
     }
 
+    private static final java.util.List<String> MANY = java.util.Arrays.asList(
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
+
+    @Test
+    public void overflowingRtlRowOpensOnFirstSavedShader() {
+        ShaderListPage page = shaderPage();
+        page.root().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        layOutPage(page.root(), 360, 228);
+        page.showForTest(MANY, com.termux.app.chrome.scene.WallpaperMotion.photo());
+        layOutPage(page.root(), 360, 228);
+        View row = (View) page.tile(0).getParent();
+        View scroll = page.rowScroll();
+        assertTrue("the row overflows", row.getWidth() > scroll.getWidth());
+        View first = page.tile(0);
+        int visibleRight = first.getRight() - scroll.getScrollX();
+        assertEquals("the first shader sits on the right edge", scroll.getWidth(), visibleRight);
+        assertEquals("a leading offset of zero", 0, page.scrollX());
+    }
+
+    @Test
+    public void shaderRowFitsWithBackToPhotoVisible() {
+        int[][] phones = {{360, 780}, {411, 919}};
+        for (int[] phone : phones) {
+            for (float scale : new float[] {1f, 1.3f}) {
+                RuntimeEnvironment.setFontScale(scale);
+                ShaderListPage page = shaderPage();
+                layOutPage(page.root(), phone[0], 228);
+                page.showForTest(java.util.Arrays.asList("Waves", "Rain"),
+                    com.termux.app.chrome.scene.WallpaperMotion.shader("Waves"));
+                layOutPage(page.root(), phone[0], 228);
+                assertEquals(View.VISIBLE, page.backToPhotoButton().getVisibility());
+                String what = phone[0] + "dp, font " + scale;
+                assertTrue(what + ": content " + page.scrollContent().getMeasuredHeight() + " page "
+                        + page.root().getHeight(),
+                    page.scrollContent().getMeasuredHeight() <= page.root().getHeight());
+                assertTrue(what + ": Back to photo ends inside the page",
+                    page.scrollContent().getTop() + page.backToPhotoButton().getBottom() <= page.root().getHeight());
+                assertTrue(what + ": a thumbnail still shows", page.tile(0).getWidth() > 0);
+            }
+        }
+    }
+
+    @Test
+    public void shaderPencilKeepsItsTouchTarget() {
+        for (float scale : new float[] {1f, 1.3f}) {
+            RuntimeEnvironment.setFontScale(scale);
+            ShaderListPage page = shaderPage();
+            layOutPage(page.root(), 360, 228);
+            page.showForTest(java.util.Arrays.asList("Waves", "Rain"),
+                com.termux.app.chrome.scene.WallpaperMotion.photo());
+            layOutPage(page.root(), 360, 228);
+            View pencil = page.tile(0).findViewById(R.id.live_scene_edit);
+            View frame = page.tile(0).findViewById(R.id.live_scene_frame);
+            int target = Math.round(48 * mDensity);
+            assertEquals("the pencil is 48dp tall", target, pencil.getHeight());
+            assertEquals("and 48dp wide or the thumbnail's width", Math.min(target, frame.getWidth()),
+                pencil.getWidth());
+            View art = ((android.view.ViewGroup) pencil).getChildAt(0);
+            assertEquals("its artwork keeps its own 28dp", Math.round(28 * mDensity), art.getLayoutParams().width);
+        }
+    }
+
     @Test
     public void firstShaderTileStartsOnTheLeadingEdge() {
         for (int dir : new int[] {View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
