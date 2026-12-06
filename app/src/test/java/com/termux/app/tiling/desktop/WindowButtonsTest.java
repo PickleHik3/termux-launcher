@@ -301,4 +301,27 @@ public class WindowButtonsTest {
         touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_UP, 0, new float[] {300f}, new int[] {1}));
         assertEquals(before, seen.size());
     }
+
+    // Review 12-06: a popup dismissed mid-drag (Back, a touch outside) sent no UP and left the carry stuck.
+    @Test
+    public void abandoningALiveMoveCancelsItsCarry() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WindowButtons buttons = new WindowButtons(new View(activity));
+        java.util.List<Integer> seen = new java.util.ArrayList<>();
+        WindowButtons.MoveTouch touch = buttons.new MoveTouch(new WindowButtons.Drag() {
+            @Override public void begin(float rawX, float rawY) { }
+            @Override public void touch(android.view.MotionEvent ev) { seen.add(ev.getActionMasked()); }
+        }, 4);
+        View glyph = new View(activity);
+        int[] one = {0};
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_DOWN, 0, new float[] {10f}, one));
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_MOVE, 0, new float[] {60f}, one));
+        touch.abandon();
+        assertEquals(android.view.MotionEvent.ACTION_CANCEL, (int) seen.get(seen.size() - 1));
+        // Abandoned once: a later abandon or a stray UP sends nothing more.
+        int before = seen.size();
+        touch.abandon();
+        touch.onTouch(glyph, multi(android.view.MotionEvent.ACTION_UP, 0, new float[] {60f}, one));
+        assertEquals(before, seen.size());
+    }
 }

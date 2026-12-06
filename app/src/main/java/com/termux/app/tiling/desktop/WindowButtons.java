@@ -61,6 +61,8 @@ final class WindowButtons {
 
     @NonNull private final View mOwner;
     @Nullable private PopupWindow mPopup;
+    /** The open popup's Move handle, so a dismiss mid-drag can end its carry. */
+    @Nullable private MoveTouch mMove;
     @NonNull private final Runnable mIdle = this::dismissAnimated;
     private final int[] mAt = new int[2];
     private final int[] mBounds = new int[2];
@@ -144,7 +146,9 @@ final class WindowButtons {
                 com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
                     com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED)));
             if (button == TilingTabStrip.Button.MOVE) {
-                glyph.setOnTouchListener(new MoveTouch(drag, ViewConfiguration.get(context).getScaledTouchSlop()));
+                MoveTouch move = new MoveTouch(drag, ViewConfiguration.get(context).getScaledTouchSlop());
+                mMove = move;
+                glyph.setOnTouchListener(move);
             } else {
                 glyph.setOnClickListener(v -> {
                     dismiss();
@@ -166,6 +170,11 @@ final class WindowButtons {
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
             mOwner.removeCallbacks(mIdle);
+            // A dismiss mid-drag (Back, a touch outside, the strip let go) sends the handle no UP:
+            // the carry it holds is cancelled here, or the desktop stays mid-carry.
+            MoveTouch move = mMove;
+            mMove = null;
+            if (move != null) move.abandon();
             if (mPopup == popup) {
                 // Dismissed from outside (Back, a tap elsewhere): the slab and its row go with it.
                 if (mSlab != null) mSlab.animate().cancel();
@@ -316,6 +325,22 @@ final class WindowButtons {
                 finish(v, false);
             }
             return true;
+        }
+
+        /** The popup went without an UP: a carry in hand is cancelled and the touch forgotten. */
+        void abandon() {
+            if (mPointerId < 0) return;
+            if (mDragging && mDrag != null) {
+                MotionEvent end = MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_CANCEL, mLastRawX, mLastRawY, 0);
+                try {
+                    mDrag.touch(end);
+                } finally {
+                    end.recycle();
+                }
+            }
+            mPointerId = -1;
+            mDragging = false;
         }
 
         /** The touch is over: a carry in hand is cancelled when {@code cancel}; the tracked pointer is forgotten. */
