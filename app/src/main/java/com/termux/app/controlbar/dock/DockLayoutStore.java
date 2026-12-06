@@ -156,6 +156,7 @@ public final class DockLayoutStore {
         boolean marked = lines.remove(FORMAT_KEY) != null;
         mLines = lines;
         mCurrent = DockLayoutDefaults.shipped(true, false, false);
+        mSwitches = switchesNow();
         rebuild();
         if (!marked && !lines.isEmpty()) migrate();
         try {
@@ -342,8 +343,39 @@ public final class DockLayoutStore {
      */
     public synchronized void refresh() {
         DockLayouts before = mCurrent;
+        followSwitches();
         rebuild();
         if (!before.equals(mCurrent)) notifyListeners();
+    }
+
+    /** The Drawer item and A-Z edge switches as last seen; null when the source cannot tell. */
+    @Nullable private DockSwitchPolicy.Switches mSwitches;
+
+    @Nullable
+    private DockSwitchPolicy.Switches switchesNow() {
+        try {
+            return mShipped.switches();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * A flipped Drawer item or A-Z edge switch reaches a Home layout the user stored too: the
+     * layout gains or loses the item ({@link DockSwitchPolicy}). Unstored layouts derive from the
+     * switches on their own.
+     */
+    private void followSwitches() {
+        DockSwitchPolicy.Switches now = switchesNow();
+        DockSwitchPolicy.Switches was = mSwitches;
+        mSwitches = now;
+        if (now == null || was == null || now.equals(was) || !isStored(DockLayoutKind.HOME)) return;
+        rebuild();
+        DockLayout home = mCurrent.of(DockLayoutKind.HOME);
+        DockLayout next = DockSwitchPolicy.apply(home, was, now);
+        if (next.equals(home)) return;
+        String refused = store(mCurrent.with(DockLayoutKind.HOME, next));
+        if (refused != null) warn("a switch change could not reach the stored Home: " + refused);
     }
 
     public void addListener(@NonNull Listener listener) {
