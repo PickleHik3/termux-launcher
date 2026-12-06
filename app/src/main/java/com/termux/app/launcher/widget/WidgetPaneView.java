@@ -312,6 +312,8 @@ public final class WidgetPaneView extends FrameLayout
     private float lastTapX, lastTapY;
     /** The press now down is the second of a double tap, fired on its lift. */
     private boolean secondTap;
+    /** A press on a widget began while an icon was carried in: its lift is claimed, no tap. */
+    private boolean widgetTapGuard;
     /** Two fingers set off on the free area, watched for a vertical swipe; then claimed. */
     private boolean twoFingerTracking;
     private boolean twoFingerDragging;
@@ -1226,6 +1228,9 @@ public final class WidgetPaneView extends FrameLayout
                 verticalCandidate = onFreeSpace
                     || (pressedCell != null && !ownsVerticalSwipe(pressedCell, event));
                 freePress = onFreeSpace;
+                // An icon carried in from the dock or the drawer: a tap on a widget is not the
+                // widget's. The lift is claimed below, so the widget hears a cancel, not a tap.
+                widgetTapGuard = pressedCell != null && IconCarry.inProgress();
                 twoFingerTracking = false;
                 twoFingerDragging = false;
                 pinchTracking = false;
@@ -1361,6 +1366,14 @@ public final class WidgetPaneView extends FrameLayout
                 }
                 break;
             case MotionEvent.ACTION_UP:
+                if (widgetTapGuard) {
+                    widgetTapGuard = false;
+                    freePress = false;
+                    secondTap = false;
+                    pagingTracking = false;
+                    verticalCandidate = false;
+                    return true;
+                }
                 noteTapLift(event);
                 pagingTracking = false;
                 verticalCandidate = false;
@@ -1368,6 +1381,7 @@ public final class WidgetPaneView extends FrameLayout
                 pinchTracking = false;
                 break;
             case MotionEvent.ACTION_CANCEL:
+                widgetTapGuard = false;
                 pagingTracking = false;
                 verticalCandidate = false;
                 twoFingerTracking = false;

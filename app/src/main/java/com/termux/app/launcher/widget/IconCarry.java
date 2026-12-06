@@ -69,6 +69,17 @@ public final class IconCarry {
         boolean reducedMotion();
     }
 
+    private static final com.termux.app.launcher.items.carry.CarryLedger LEDGER =
+        new com.termux.app.launcher.items.carry.CarryLedger();
+
+    /** Whether an icon is carried out of the dock or the drawer now; Home's taps wait for it. */
+    public static boolean inProgress() {
+        return LEDGER.active(android.os.SystemClock.uptimeMillis());
+    }
+
+    /** This carry has been counted in {@link #LEDGER}. */
+    private boolean counted;
+
     @NonNull private final View anchor;
     @NonNull private final LiftDropPolicy.Item item;
     @NonNull private final HomeAppDrop drop;
@@ -117,6 +128,8 @@ public final class IconCarry {
             layout = null;
             return false;
         }
+        LEDGER.begin(android.os.SystemClock.uptimeMillis());
+        counted = true;
         move(rawX, rawY);
         return true;
     }
@@ -241,6 +254,10 @@ public final class IconCarry {
     private void finished() {
         if (overSaid) return;
         overSaid = true;
+        if (counted) {
+            counted = false;
+            LEDGER.end();
+        }
         host.onEnded();
     }
 
