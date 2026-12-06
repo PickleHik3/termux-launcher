@@ -85,6 +85,19 @@ public final class ControlBarLayout {
      */
     public interface Stack {
         /**
+         * Whether the Dock card's Form is Docked: the bar, the palette and the keyboard in the
+         * stack are one sheet ({@link DockedSheet}).
+         */
+        default boolean docked() {
+            return false;
+        }
+
+        /** Whether the launcher's keyboard stands in its own floating card, out of the stack. */
+        default boolean keyboardFloating() {
+            return false;
+        }
+
+        /**
          * How far the stack's laid-out top stands above the top of what it draws
          * ({@link ControlBarPlacement#emptyTopPx}): room the stack keeps for rows it does not show
          * (v1's lanes and cards, which stand down under the bar). The bar stands on what is drawn,
@@ -236,6 +249,7 @@ public final class ControlBarLayout {
         addRoomAnchor();
         syncRoomAnchor(mBar.form());
         mBar.setFlush(!mBar.form().isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        syncSheet(mBar.form());
         syncWorkspaces(mBar.form());
         return params;
     }
@@ -471,6 +485,49 @@ public final class ControlBarLayout {
         syncWorkspaces(mBar.form());
     }
 
+    /**
+     * The keyboard moved into its floating card or back into the stack: the sheet's seams are
+     * derived again once (the keyboard stays up, so nothing else re-reads them). Draw state only.
+     */
+    public void syncSheet() {
+        syncSheet(mBar.form());
+    }
+
+    /**
+     * Docked's one sheet (DockedSheet): whether the bar is part of it, and whether the keyboard in
+     * the stack can stand under it. Read here, on a layout pass or a switch of the keyboard's place;
+     * each ridden frame only compares the keyboard's reveal ({@link #rideSheet}).
+     */
+    private void syncSheet(@NonNull ControlBarForm form) {
+        Stack stack = mLauncher.stack();
+        mSheetDocked = stack.docked();
+        mSheetRail = form.isRail();
+        mSheetKeyboardFloating = stack.keyboardFloating();
+        mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+    }
+
+    /**
+     * The ridden frame's keyboard reveal ({@code translationPx}, the same translation the fold reads):
+     * the bar's bottom hairline shows while any of the keyboard is under it. The bar redraws only
+     * when the answer flips ({@link ControlBarView#setSheet}); no layout.
+     */
+    private void rideSheet(float translationPx) {
+        mSheetReveal = DockedSheet.keyboardReveal(mLauncher.launcherKeyboardShown(),
+            mLauncher.keyboardDownLaidOutPx(), heldKeysPx(), translationPx);
+        mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+    }
+
+    private boolean sheetKeyboardSeam() {
+        return DockedSheet.keyboardSeam(mSheetDocked, mSheetRail, mSheetKeyboardFloating,
+            mSheetReveal);
+    }
+
+    /** The sheet's inputs as {@link #syncSheet} last read them, and the last ridden reveal. */
+    private boolean mSheetDocked;
+    private boolean mSheetRail;
+    private boolean mSheetKeyboardFloating;
+    private float mSheetReveal;
+
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
         mSyncPosted = false;
@@ -486,6 +543,7 @@ public final class ControlBarLayout {
         syncRoomAnchor(form);
         syncFoldRowAnchor();
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        syncSheet(form);
         syncWorkspaces(form);
         syncHandle();
         syncKeyboardPeek();
@@ -524,6 +582,7 @@ public final class ControlBarLayout {
             mBar.ride(0f);
             // Nothing to ride: the fold stands at the keyboard's rest.
             mBar.fold(foldAt(restTranslationPx()));
+            rideSheet(restTranslationPx());
             ridePeek(translationPx);
             return;
         }
@@ -554,6 +613,7 @@ public final class ControlBarLayout {
         ridePeek(translationPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
+        rideSheet(drawn);
         int top = drawnTopAbovePx();
         // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
         int outlineTop = Math.round(drawnOutlineTopAbovePx());

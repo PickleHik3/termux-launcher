@@ -1,0 +1,79 @@
+package com.termux.app.controlbar;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.chrome.ChromeEdgeRule;
+import com.termux.app.look.TerlSurface;
+
+/**
+ * Docked's one sheet (project-docs/active/docked-one-sheet-2026-12-06.md), pure: with the Docked
+ * Form the palette, the bar and the in-app keyboard read as one sheet of glass, with a hairline
+ * between the parts and only the topmost part's top edge rounded and rimmed. Floating, a rail and
+ * a floating keyboard keep their own cards: none of this applies to them.
+ */
+public final class DockedSheet {
+
+    private DockedSheet() {}
+
+    /**
+     * Whether Docked's one sheet is worn at all: the Terl desktop on and the Dock's Form Docked.
+     * With Terl off the bar and the keyboard draw as before (no hairlines, the keyboard's rim).
+     */
+    public static boolean on(boolean terl, boolean dockedForm) {
+        return terl && dockedForm;
+    }
+
+    /** Whether the bar is part of the sheet: Docked and in a row (a rail stands on a side). */
+    public static boolean barJoins(boolean docked, boolean rail) {
+        return docked && !rail;
+    }
+
+    /** Whether a hairline runs where the palette in the bar's glass meets the bar's row. */
+    public static boolean paletteSeam(boolean docked, boolean rail, boolean paletteOpen) {
+        return barJoins(docked, rail) && paletteOpen;
+    }
+
+    /**
+     * Whether a hairline runs along the bar's bottom, where the launcher's keyboard stands under
+     * it: while any of that keyboard is drawn under the bar in the stack ({@code keyboardReveal}
+     * above 0, the reveal {@link ControlBarFold#fraction} reads off the stack's translation for the
+     * fold and the ride), through a show and through a fall alike. Never a floating keyboard,
+     * never the phone's.
+     */
+    public static boolean keyboardSeam(boolean docked, boolean rail, boolean keyboardFloating,
+                                       float keyboardReveal) {
+        return barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating) && keyboardReveal > 0f;
+    }
+
+    /**
+     * The launcher keyboard's reveal on a frame the stack is drawn {@code stackTranslationPx} down,
+     * 0 (none of it drawn) to 1: the fold's own number ({@link ControlBarFold#fraction}) without the
+     * other typing that folds the bar with no keyboard under it.
+     */
+    public static float keyboardReveal(boolean launcherUp, int downLaidOutPx, int keysPx,
+                                       float stackTranslationPx) {
+        return ControlBarFold.fraction(launcherUp, false, downLaidOutPx, keysPx, stackTranslationPx);
+    }
+
+    /** Whether the launcher's keyboard is part of the sheet: Docked and in the stack. */
+    public static boolean keyboardJoins(boolean docked, boolean keyboardFloating) {
+        return docked && !keyboardFloating;
+    }
+
+    /**
+     * Whose Opacity and Blur the keyboard wears: the control bar's while it is part of the sheet,
+     * so both halves are one material; its own Keyboard look otherwise.
+     */
+    @NonNull
+    public static TerlSurface keyboardLook(boolean docked, boolean keyboardFloating) {
+        return keyboardJoins(docked, keyboardFloating) ? TerlSurface.CONTROL_BAR : TerlSurface.KEYBOARD;
+    }
+
+    /**
+     * The edges of the keyboard's glass that draw rim light ({@link ChromeEdgeRule} bits), from
+     * the shape model's {@code modelRim}: in the sheet its top meets the bar, so it is plain there.
+     */
+    public static int keyboardRimEdges(boolean joins, int modelRim) {
+        return joins ? modelRim & ~ChromeEdgeRule.TOP : modelRim;
+    }
+}

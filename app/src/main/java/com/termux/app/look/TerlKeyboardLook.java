@@ -17,12 +17,32 @@ public final class TerlKeyboardLook {
         boolean isOn();
     }
 
+    /**
+     * Whose Opacity and Blur the keyboard wears: its own Keyboard look, or the control bar's while
+     * it is part of Docked's one sheet ({@code DockedSheet#keyboardLook}). Read each time.
+     */
+    public interface Wears {
+        @NonNull TerlSurface surface();
+    }
+
     @NonNull private final Switch mSwitch;
+    @NonNull private final Wears mWears;
     @NonNull private final TerlLookStore mStore;
 
     public TerlKeyboardLook(@NonNull Switch terl, @NonNull TerlLookStore store) {
+        this(terl, () -> TerlSurface.KEYBOARD, store);
+    }
+
+    public TerlKeyboardLook(@NonNull Switch terl, @NonNull Wears wears, @NonNull TerlLookStore store) {
         mSwitch = terl;
+        mWears = wears;
         mStore = store;
+    }
+
+    /** The surface whose Opacity and Blur the keyboard reads now. */
+    @NonNull
+    public TerlSurface surface() {
+        return mWears.surface();
     }
 
     /** Whether the keyboard wears Terl's look now. */
@@ -32,19 +52,19 @@ public final class TerlKeyboardLook {
 
     /** The keyboard's blur radius in dp. */
     public int blurDp(int v1) {
-        return worn() ? mStore.value(TerlSurface.KEYBOARD, TerlProperty.BLUR) : v1;
+        return worn() ? mStore.value(surface(), TerlProperty.BLUR) : v1;
     }
 
     /** The keyboard's grain in percent: under Terl its Blur stop's, which it moves with. */
     public int grainPercent(int v1) {
-        return worn() ? TerlBlurStops.grainPercent(mStore.value(TerlSurface.KEYBOARD, TerlProperty.BLUR))
+        return worn() ? TerlBlurStops.grainPercent(mStore.value(surface(), TerlProperty.BLUR))
             : v1;
     }
 
     /** The keyboard's tint opacity in percent, never under the readable floor under Terl. */
     public int opacityPercent(int v1) {
-        return worn() ? TerlGlass.readableOpacityPercent(TerlSurface.KEYBOARD,
-            mStore.value(TerlSurface.KEYBOARD, TerlProperty.OPACITY)) : v1;
+        return worn() ? TerlGlass.readableOpacityPercent(surface(),
+            mStore.value(surface(), TerlProperty.OPACITY)) : v1;
     }
 
     /**

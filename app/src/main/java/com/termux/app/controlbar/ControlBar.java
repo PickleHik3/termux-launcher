@@ -1577,6 +1577,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         onFrontChanged();
     }
 
+    /**
+     * Docked's one sheet ({@link DockedSheet}): {@code joins} while the bar is part of it (a hairline
+     * where the palette meets its row), {@code keyboardSeam} while the launcher's keyboard stands
+     * under it (a hairline along its bottom).
+     */
+    public void setSheet(boolean joins, boolean keyboardSeam) {
+        mView.setSheet(joins, keyboardSeam);
+    }
+
     /** The bar's bottom corners are square while it stands flush with the screen's bottom (margin 0). */
     public void setFlush(boolean flush) {
         if (mFlush == flush) return;

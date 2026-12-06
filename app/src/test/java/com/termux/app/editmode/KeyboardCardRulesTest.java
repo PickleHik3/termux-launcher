@@ -3,6 +3,7 @@ package com.termux.app.editmode;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.ChromePolicy;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
@@ -87,5 +88,16 @@ public class KeyboardCardRulesTest {
         assertEquals(160, KeyboardCardRules.floatingHeightPercent(900));
         assertEquals(0, KeyboardCardRules.splitGapPercent(-1));
         assertEquals(45, KeyboardCardRules.splitGapPercent(99));
+    }
+
+    /** Docked's one sheet: the card offers the values the keyboard wears, never dead controls. */
+    @Test
+    public void dockedKeyboardCardShowsTheBarsLook_floatingKeepsItsOwn() {
+        assertTrue(KeyboardCardRules.wearsBarLook(EditSession.Keyed.DOCK_DOCKED, KeyboardForm.DOCKED));
+        assertFalse("a floating keyboard is a card of its own",
+            KeyboardCardRules.wearsBarLook(EditSession.Keyed.DOCK_DOCKED, KeyboardForm.FLOATING));
+        assertFalse(KeyboardCardRules.wearsBarLook(EditSession.Keyed.DOCK_FLOATING, KeyboardForm.DOCKED));
+        assertFalse("an unknown Form keeps the keyboard's own",
+            KeyboardCardRules.wearsBarLook(null, KeyboardForm.DOCKED));
     }
 }

@@ -81,7 +81,7 @@ public class EditModeControlsTest {
             EditModeControls.Control control = EditModeControls.of(EditSession.Setting.own(
                 TerlSurface.valueOf(own.group(1)), TerlProperty.valueOf(own.group(2))));
             assertNotNull(own.group(), control);
-            assertEquals(own.group(), card, control.card);
+            assertTrue(own.group(), control.card == card || control.alsoOn == card);
         }
         Matcher keyed = Pattern.compile("Keyed\\.([A-Z_]+)\\b").matcher(body);
         while (keyed.find()) {

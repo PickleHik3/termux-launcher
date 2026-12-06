@@ -8824,8 +8824,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Docked, the keyboard is a slice of the frame: only the edge the model says faces the
         // opening wears a rim, and the rest (its joins, the screen's edges and the strip under
         // the pill it continues into) are seams. A card keeps its rim all round.
+        // Under Terl's Docked sheet the bar stands on its top edge: plain there, the bar's glass
+        // carries the sheet's rim and its hairline marks the seam (DockedSheet).
         int modelRim = capsule ? com.termux.app.chrome.ChromeEdgeRule.ALL
-            : chromeRimEdges(KEYBOARD_PIECES);
+            : com.termux.app.controlbar.DockedSheet.keyboardRimEdges(
+                com.termux.app.controlbar.DockedSheet.keyboardJoins(isDockedSheet(),
+                    isKeyboardFloating()), chromeRimEdges(KEYBOARD_PIECES));
         return com.termux.app.chrome.GlassStack.keyboard(
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
             .withBlur(blurRadiusDp)
@@ -8976,6 +8980,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.place.ChromeShape.Card card = piece == null ? null : shape.cardOf(piece);
         if (card == null) return arrangement().floating() || isKeyboardFloating();
         return !card.docked();
+    }
+
+    /** Whether the Dock card's Form is Docked (the stored Style is not Floating). */
+    private boolean isDockedForm() {
+        return mPreferences != null && mPreferences.getLayoutStyle()
+            != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING;
+    }
+
+    /** Whether Docked's one sheet is worn: Terl on and the Form Docked (DockedSheet.on). */
+    private boolean isDockedSheet() {
+        return com.termux.app.controlbar.DockedSheet.on(isTerlDesktopOn(), isDockedForm());
     }
 
     /** True while the keyboard is hosted in its floating frame rather than in the dock. */
@@ -19097,7 +19112,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.look.TerlKeyboardLook terlKeyboardLook() {
         if (mTerlKeyboardLook == null) {
+            // Docked's one sheet: the keyboard in the stack wears the bar's Opacity and Blur.
             mTerlKeyboardLook = new com.termux.app.look.TerlKeyboardLook(this::isTerlDesktopOn,
+                () -> com.termux.app.controlbar.DockedSheet.keyboardLook(isDockedForm(),
+                    isKeyboardFloating()),
                 terlLooks());
         }
         return mTerlKeyboardLook;
@@ -19350,6 +19368,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The handle moved from the keyboard's glass to the card's top (or back).
             syncKeyboardGrip();
             syncKeyboardHandleApplies();
+            // Docked's sheet: the bar's bottom hairline comes or goes with the keyboard's place.
+            if (mControlBarLayout != null) mControlBarLayout.syncSheet();
         }
 
         @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
@@ -42404,6 +42424,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return isInAppKeyboardShown();
         }
 
+        @Override public boolean docked() {
+            return isDockedSheet();
+        }
+
+        @Override public boolean keyboardFloating() {
+            return isKeyboardFloating();
+        }
+
         @Override public boolean phoneKeyboardShown() {
             return isImeVisible();
         }
@@ -43542,7 +43570,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? com.termux.app.controlbar.KeyboardHandle.peekTopRadiusPx(
                     mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight(), band)
                 : 0f;
-            return terlGlass(com.termux.app.look.TerlSurface.KEYBOARD, radius, anchor);
+            return terlGlass(terlKeyboardLook().surface(), radius, anchor);
         }
 
         @Override public void letGlassGo(@NonNull View anchor) {
