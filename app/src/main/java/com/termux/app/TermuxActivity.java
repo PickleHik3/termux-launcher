@@ -43307,7 +43307,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
                 @Nullable @Override public Object frameNow() {
-                    return terlGlassFrame(blurDp, opacityPercent);
+                    Bitmap frame = terlGlassFrame(blurDp, opacityPercent);
+                    if (frame == null && floored && sceneFrameStands(blurDp, opacityPercent)) {
+                        return SCENE_FRAME_STANDS;
+                    }
+                    return frame;
                 }
 
                 // A wallpaper change's new frame is being blurred: the glass keeps the old one.
@@ -43329,9 +43333,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the Terl Tint read now (Auto mixes none).
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         Bitmap frame = live != null ? null : terlGlassFrame(blurDp, opacityPercent);
-        // A floored sheet with no frame to stand on covers with its fill alone (coverOpacityPercent).
+        // A floored sheet with no still to stand on draws the scene's published frame while one is
+        // out; with neither it covers with its fill alone (coverOpacityPercent).
+        boolean sceneOnly = floored && live == null && frame == null
+            && sceneFrameStands(blurDp, opacityPercent);
         int fillPercent = floored && live == null
-            ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent, frame != null)
+            ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent,
+                frame != null || sceneOnly)
             : opacityPercent;
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TerlGlassSpecs.surface(
             global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
@@ -43344,11 +43352,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // their plain picture under the material's rim, as v1's panels.
             return com.termux.app.chrome.TerlGlassWear.overLive(glass, spec, density, live, bar);
         }
-        com.termux.app.chrome.SharedFrameDrawable backdrop = frame == null ? null
-            : new com.termux.app.chrome.SharedFrameDrawable(frame,
+        com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null
+            ? new com.termux.app.chrome.SharedFrameDrawable(frame,
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
-                com.termux.app.chrome.GlassAnchor.screen(anchor));
-        return com.termux.app.chrome.GlassStack.build(glass, spec, density, backdrop);
+                com.termux.app.chrome.GlassAnchor.screen(anchor))
+            : sceneOnly ? new com.termux.app.chrome.SharedFrameDrawable(mWallpaperParallax,
+                com.termux.app.chrome.GlassAnchor.screen(anchor))
+            : null;
+        Drawable stack = com.termux.app.chrome.GlassStack.build(glass, spec, density, backdrop);
+        // A floored sheet's interior never depends on what lies beneath: a solid of the theme's
+        // surface under the frame, which a transparent wallpaper picture or no frame leaves bare.
+        return floored ? com.termux.app.chrome.OpaqueBacking.under(
+            resolveMaterialDarkBackgroundColor(), stack) : stack;
+    }
+
+    /** Held by a floored glass in place of a stored frame while the scene's published frame stands. */
+    private static final Object SCENE_FRAME_STANDS = new Object();
+
+    /** Whether the wallpaper scene has a published frame a sampling glass can draw now. */
+    private boolean sceneFrameStands(int blurDp, int opacityPercent) {
+        if (mChrome == null || !com.termux.app.chrome.SheetGlass.samplesBackdrop(blurDp, opacityPercent)) {
+            return false;
+        }
+        com.termux.app.chrome.scene.LiveSceneFrame.Frame scene =
+            com.termux.app.chrome.scene.LiveSceneFrame.current();
+        return scene != null && !scene.bitmap.isRecycled();
     }
 
     /** The chrome's glass in Terl's Tint colour {@code tint}: as it is for Auto. */

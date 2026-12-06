@@ -521,6 +521,56 @@ public class TerlGlassWearTest {
         assertEquals("dressed again with the frame that landed", before + 1, builder.builds);
     }
 
+    /** A floored sheet asks no Live, never records, and redresses in place as its frame lands. */
+    @Test
+    public void wallpaperOnlySheetNeverAttachesLiveAndRefreshesWhenFrameLands() {
+        glass.setLiveOn(true);
+        frames.flush("test");
+        View sheet = attached();
+        Counting builder = new Counting();
+        builder.frame = null;
+        Drawable worn = wear.wear(sheet, "terl-sheets-9", WindowLayer.SHEETS, GlassEntry.PRIORITY_DOCK,
+            24f, true, false, builder);
+        final int[] redraws = {0};
+        worn.setCallback(new Drawable.Callback() {
+            @Override public void invalidateDrawable(Drawable who) { redraws[0]++; }
+            @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { }
+            @Override public void unscheduleDrawable(Drawable who, Runnable what) { }
+        });
+        assertFalse("no recorder is attached before the frame", log.contains("attach"));
+        assertEquals(GlassKind.WALLPAPER, glass.granted("terl-sheets-9"));
+        int before = builder.builds;
+        builder.frame = new Object();
+        wear.refreshStored();
+        assertEquals("dressed again when the frame lands", before + 1, builder.builds);
+        assertTrue("and redrawn in place", redraws[0] > 0);
+        assertFalse("no recorder is attached after it either", log.contains("attach"));
+        assertEquals(0, builder.liveBuilds);
+    }
+
+    /**
+     * The scene's published frame stands in for a still (the activity hands a marker as the frame
+     * while one is out): a sheet with no still is dressed to draw it, and again when it goes.
+     */
+    @Test
+    public void wallpaperOnlySheetDrawsSceneWithoutStill() {
+        glass.setLiveOn(true);
+        frames.flush("test");
+        View sheet = attached();
+        Counting builder = new Counting();
+        builder.frame = null;
+        wear.wear(sheet, "terl-sheets-8", WindowLayer.SHEETS, GlassEntry.PRIORITY_DOCK, 24f, true,
+            false, builder);
+        int before = builder.builds;
+        builder.frame = new Object();
+        wear.refreshStored();
+        assertEquals("dressed to draw the scene's frame", before + 1, builder.builds);
+        builder.frame = null;
+        wear.refreshStored();
+        assertEquals("and dressed bare again when it retires", before + 2, builder.builds);
+        assertFalse(log.contains("attach"));
+    }
+
     /** Review P3-2: the bar's and a sheet's glass count their effect layer in the Live area budget. */
     @Test
     public void theBarCountsItsEffectAreaAndLetsItGoWithItsEntry() {
