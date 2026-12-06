@@ -228,32 +228,29 @@ public class ControlBarPlacementTest {
     // pong 12-06: Home's house badge took a third of its span and the marks stood 28dp off it.
     @Test
     public void marksStartOneGapAfterABadgeNarrowerThanItsSpan() {
-        assertEquals(42f, ControlBarPlacement.marksAfterBadgePx(80f, 200f, 2, 2, 34f, 8f), 0f);
+        assertEquals(42f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 34f, 8f), 0f);
     }
 
     @Test
-    public void marksTouchingTheBadgeKeepTheGap() {
-        assertEquals(88f, ControlBarPlacement.marksAfterBadgePx(80f, 200f, 2, 2, 80f, 8f), 0f);
+    // Review 12-06: pushing marks off a badge that fills its span took their cells' room.
+    public void marksWithNoRoomToReclaimKeepTheirSpan() {
+        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 80f, 8f), 0f);
+        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 75f, 8f), 0f);
     }
 
     @Test
     public void withNoBadgeTheSpanIsKept() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 200f, 2, -1, Float.NaN, 8f), 0f);
+        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, -1, Float.NaN, 8f), 0f);
     }
 
     // Review 12-06: PLACE | Search | MARKS: the marks never cross into Search's cell.
     @Test
     public void somethingBetweenTheBadgeAndTheMarksKeepsItsRoom() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 200f, 3, 2, 34f, 8f), 0f);
+        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 3, 2, 34f, 8f), 0f);
     }
 
     @Test
     public void aBadgeEndingPastTheSpanIsNotBeforeIt() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 200f, 2, 2, 120f, 8f), 0f);
-    }
-
-    @Test
-    public void theStartNeverPassesTheSpansEnd() {
-        assertEquals(84f, ControlBarPlacement.marksAfterBadgePx(80f, 84f, 2, 2, 80f, 8f), 0f);
+        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 120f, 8f), 0f);
     }
 }

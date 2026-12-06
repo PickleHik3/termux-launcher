@@ -1622,7 +1622,7 @@ public final class ControlBarView extends View {
                     continue;
                 }
                 float from = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS && !staged
-                    ? ControlBarPlacement.marksAfterBadgePx(span.from, span.to, item.first(), badgeEnd,
+                    ? ControlBarPlacement.marksAfterBadgePx(span.from, item.first(), badgeEnd,
                         badgeRight, dp(TopStatusBar.GAP_DP))
                     : span.from;
                 placeBlock(rows, item.block(), from, span.to, y, bottom, cardPad, tool, capsule);

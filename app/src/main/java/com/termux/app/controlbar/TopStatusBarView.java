@@ -445,7 +445,7 @@ final class TopStatusBarView extends View {
                     int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
                     // One gap after the badge, however much of its span the house leaves.
-                    mStripLeft = ControlBarPlacement.marksAfterBadgePx(span.from, span.to, item.first(),
+                    mStripLeft = ControlBarPlacement.marksAfterBadgePx(span.from, item.first(),
                         badgeEnd, badgeRight, dp(TopStatusBar.GAP_DP));
                     mStripRight = span.to;
                     mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), mStripRight - mStripLeft);
