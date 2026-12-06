@@ -125,6 +125,31 @@ public class StatusMediaPanelTest {
     }
 
     @Test
+    public void hiddenMediaDoesNotRetainArt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        Bitmap art = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        TopPaneFeed.setListenerConnected(true);
+        // A failed open: bound, never attached.
+        ReadingCardView unopened = new ReadingCardView(activity, () -> { });
+        TopPaneFeed.setMedia(new TopPaneMediaState("com.music", "Title", "Artist", "Music", art, 0L, 60_000L,
+            true, 0L, 1, "a", true));
+        unopened.bind(new ReadingDetails(), false);
+        assertFalse(unopened.mediaPanelHoldsPlayback());
+
+        // A hidden tab: another page chosen while media plays.
+        ReadingCardView card = card(activity, 1f);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        lay((View) card.getParent());
+        assertFalse(card.mediaPanelHoldsPlayback());
+        card.tabAt(4).performClick();
+        assertTrue(card.mediaPanelHoldsPlayback());
+        card.tabAt(0).performClick();
+        assertFalse(card.mediaPanelHoldsPlayback());
+        TopPaneFeed.setMedia(null);
+        TopPaneFeed.setListenerConnected(false);
+    }
+
+    @Test
     public void stoppingPlaybackClearsMediaPanel() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ReadingCardView card = card(activity, 1f);
@@ -133,6 +158,7 @@ public class StatusMediaPanelTest {
             true, 0L, 1, "a", true));
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         lay((View) card.getParent());
+        card.tabAt(4).performClick();
         assertTrue(card.mediaPanelHoldsPlayback());
 
         // Playback stops: the tab goes, and neither the panel nor its seek bar keeps the track or its art.
