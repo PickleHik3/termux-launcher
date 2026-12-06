@@ -241,4 +241,16 @@ public class WindowButtonsTest {
         org.junit.Assert.assertFalse(buttons.isShowing());
         org.junit.Assert.assertFalse(buttons.holdsContent());
     }
+
+    @org.junit.Test
+    public void moveAndRenameHaveTheirOwnGlyphsAndNames() {
+        org.junit.Assert.assertEquals(com.termux.R.drawable.ic_drag_indicator_24,
+            WindowButtons.glyphOf(TilingTabStrip.Button.MOVE));
+        org.junit.Assert.assertEquals(com.termux.R.drawable.ic_rl_edit,
+            WindowButtons.glyphOf(TilingTabStrip.Button.RENAME));
+        org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_move,
+            WindowButtons.nameOf(TilingTabStrip.Button.MOVE, false));
+        org.junit.Assert.assertEquals(com.termux.R.string.tiling_header_rename,
+            WindowButtons.nameOf(TilingTabStrip.Button.RENAME, false));
+    }
 }

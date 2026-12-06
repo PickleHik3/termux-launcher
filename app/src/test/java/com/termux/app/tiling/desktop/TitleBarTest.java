@@ -178,4 +178,31 @@ public class TitleBarTest {
         assertEquals(pill.top, slab.top + g[3], 0.001f);
         assertEquals(pill.right, slab.left + g[2] + slab.width() * g[0], 0.001f);
     }
+
+    @Test
+    public void theLitTabTakesTheWindowsCornerCappedByHalfItsHeight() {
+        assertEquals(10f, TitleBar.litRadiusPx(10f, 36f), 0.001f);
+        assertEquals("a corner past half the height is a capsule", 18f, TitleBar.litRadiusPx(52f, 36f), 0.001f);
+        assertEquals("a square window gives a square tab", 0f, TitleBar.litRadiusPx(0f, 36f), 0.001f);
+    }
+
+    @Test
+    public void thePillReserveRunsFromItsReachToTheFramesEnd() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
+        TitleBar.Box pill = TitleBar.pill(400f, bar, 20f, D);
+        TitleBar.Box touch = TitleBar.pillTouch(400f, bar, pill, D);
+        float reserve = TitleBar.pillReservePx(400f, touch, D);
+        assertEquals(400f - touch.left + TitleBar.ROOM_GAP_DP * D, reserve, 0.001f);
+        assertTrue("the pill is inside the reserved end", 400f - reserve <= pill.left);
+    }
+
+    @Test
+    public void aTabsControlsAreOneRowCentredUnderItAndKeptInsideTheFrame() {
+        TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
+        TitleBar.Box row = TitleBar.tabControls(100f, 200f, 400f, bar, D, false, 3);
+        assertEquals(TitleBar.buttonsWidthPx(D, 3), row.width(), 0.001f);
+        assertEquals(150f, row.centerX(), 0.001f);
+        TitleBar.Box edge = TitleBar.tabControls(0f, 10f, 400f, bar, D, false, 3);
+        assertEquals(0f, edge.left, 0.001f);
+    }
 }

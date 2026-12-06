@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
@@ -43,6 +44,16 @@ final class WindowButtons {
     /** What a button press asks for. */
     interface Press {
         void onPress(@NonNull TilingTabStrip.Button button);
+    }
+
+    /**
+     * A drag that starts on a Move button: it begins once, at the finger's screen position, and
+     * every event of the touch (moves, the lift or cancel) is passed on, for the carry that follows.
+     */
+    interface Drag {
+        void begin(float rawX, float rawY);
+
+        void touch(@NonNull MotionEvent ev);
     }
 
     /** The grow out of the pill and the shrink back into it, in ms. */
@@ -84,6 +95,12 @@ final class WindowButtons {
      */
     void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
               boolean maximised, @NonNull Press press) {
+        show(box, from, buttons, maximised, press, null);
+    }
+
+    /** As above; a Move button in {@code buttons} carries by {@code drag} (it does nothing when tapped). */
+    void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
+              boolean maximised, @NonNull Press press, @Nullable Drag drag) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -126,10 +143,14 @@ final class WindowButtons {
             glyph.setBackground(com.termux.app.chrome.surface.PhysicalSurfaceViews.rowStateLayer(context,
                 com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
                     com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED)));
-            glyph.setOnClickListener(v -> {
-                dismiss();
-                press.onPress(button);
-            });
+            if (button == TilingTabStrip.Button.MOVE) {
+                glyph.setOnTouchListener(new MoveTouch(drag, ViewConfiguration.get(context).getScaledTouchSlop()));
+            } else {
+                glyph.setOnClickListener(v -> {
+                    dismiss();
+                    press.onPress(button);
+                });
+            }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
             if (i > 0) params.leftMargin = gap;
             row.addView(glyph, params);
@@ -229,6 +250,51 @@ final class WindowButtons {
         row.animate().alpha(1f).setStartDelay(GROW_MS / 2).setDuration(GROW_MS / 2).start();
     }
 
+    /** A touch on Move: a drag past the slop carries at once; the buttons hide while it does and go at its end. */
+    private final class MoveTouch implements View.OnTouchListener {
+        @Nullable private final Drag mDrag;
+        private final int mSlop;
+        private float mDownX;
+        private float mDownY;
+        private boolean mDragging;
+
+        MoveTouch(@Nullable Drag drag, int slop) {
+            mDrag = drag;
+            mSlop = slop;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent ev) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                mDownX = ev.getRawX();
+                mDownY = ev.getRawY();
+                mDragging = false;
+                v.setPressed(true);
+                return true;
+            }
+            if (mDrag == null) return true;
+            if (!mDragging && action == MotionEvent.ACTION_MOVE) {
+                float dx = ev.getRawX() - mDownX;
+                float dy = ev.getRawY() - mDownY;
+                if (dx * dx + dy * dy <= (float) mSlop * mSlop) return true;
+                mDragging = true;
+                v.setPressed(false);
+                // The idle wait must not take the buttons from under a carry; they hide until it ends.
+                mOwner.removeCallbacks(mIdle);
+                if (mSlab != null) mSlab.setAlpha(0f);
+                mDrag.begin(ev.getRawX(), ev.getRawY());
+            }
+            if (mDragging) {
+                mDrag.touch(ev);
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) dismiss();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.setPressed(false);
+            }
+            return true;
+        }
+    }
+
     private void restartIdle() {
         mOwner.removeCallbacks(mIdle);
         mOwner.postDelayed(mIdle, IDLE_MS);
@@ -273,6 +339,8 @@ final class WindowButtons {
             case MAXIMISE: return R.drawable.ic_rl_maximise;
             case FLOAT: return R.drawable.ic_rl_float_window;
             case TILE: return R.drawable.ic_rl_layout;
+            case MOVE: return R.drawable.ic_drag_indicator_24;
+            case RENAME: return R.drawable.ic_rl_edit;
             case CLOSE:
             case CLOSE_TAB:
             default: return R.drawable.ic_rl_close;
@@ -286,6 +354,7 @@ final class WindowButtons {
             case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
             case FLOAT: return R.string.tiling_header_float;
             case TILE: return R.string.tiling_header_tile;
+            case MOVE: return R.string.tiling_header_move;
             case RENAME: return R.string.tiling_header_rename;
             case CLOSE_TAB: return R.string.tiling_header_close_tab;
             case CLOSE:

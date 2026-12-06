@@ -46,7 +46,7 @@ import java.util.Objects;
 final class TilingTabStrip {
 
     /** What the bar asks of its window: the pill's buttons, a tab's Close, and Rename. */
-    enum Button { MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME }
+    enum Button { MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
 
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
@@ -55,6 +55,12 @@ final class TilingTabStrip {
 
         /** A tab pulled off its row: that window alone is carried, the finger at ({@code rawX}, {@code rawY}) on screen. */
         void onTabHeld(long windowId, float rawX, float rawY);
+
+        /**
+         * The finger of a carry that began from the shown tab's Move button, which lives in a popup
+         * window: its moves, lift or cancel, for the desktop to carry on with ({@link #onTabHeld}).
+         */
+        default void onCarryTouch(@NonNull MotionEvent ev) {}
 
         /** A drag on the pill or the bar: the whole window ({@code shownId}'s group, every tab) is carried. */
         void onGripHeld(long shownId, float rawX, float rawY);
@@ -129,8 +135,8 @@ final class TilingTabStrip {
         if (!floating) return PILL_BUTTONS;
         return home ? HOME_FLOAT_BUTTONS : FLOAT_BUTTONS;
     }
-    /** A tab's Close pill. */
-    private static final Button[] TAB_BUTTONS = {Button.CLOSE_TAB};
+    /** The shown tab's controls, left to right: Move (drag it out of the group), Rename and Close. */
+    private static final Button[] TAB_BUTTONS = {Button.MOVE, Button.RENAME, Button.CLOSE_TAB};
 
     /** The pin mark after a pinned Float's name, in dp. */
     static final float PIN_DP = 10f;
@@ -453,6 +459,8 @@ final class TilingTabStrip {
     }
 
     private int mLayoutCount;
+    /** The room the last tab of a group keeps for the pill, px (0 for a sole window). */
+    private float mReserve;
 
     /**
      * The tint's ease into the body: a gradient over {@link TitleBar#seamFade} from the bar's colour
@@ -503,16 +511,22 @@ final class TilingTabStrip {
         layOutSeam();
         mPill = TitleBar.pill(width, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(width, mBar, mPill, mDensity);
-        mLead = TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
-        mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
         int n = mTabs.size();
         if (n <= 1) {
+            mLead = TitleBar.leadPx(mBar.height(), mCornerPx, ICON_DP * mDensity, mDensity);
+            mRoom = TitleBar.roomPx(mLead, mPillTouch, mDensity);
+            mReserve = 0f;
             mFit = null;
             layOutName();
             return;
         }
         mName = null;
-        TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale);
+        // A group's tabs run the bar's whole width, flush with the window's sides; the pill sits
+        // inside the last tab, which keeps its room.
+        mLead = 0f;
+        mRoom = width;
+        mReserve = TitleBar.pillReservePx(width, mPillTouch, mDensity);
+        TabStripLayout.Tabs fit = TabStripLayout.tabs(mRoom, n, mShownIndex, mDensity, mFontScale, mReserve);
         mFit = fit;
         if (mTexts.length != n) {
             mTexts = new String[n];
@@ -526,7 +540,8 @@ final class TilingTabStrip {
         for (int i = 0; i < n; i++) {
             String text = null;
             if (fit.expanded[i]) {
-                float labelRoom = fit.widths[i] - 2f * LABEL_PAD_DP * mDensity - icon - gap;
+                float labelRoom = fit.widths[i] - (i == n - 1 ? mReserve : 0f) - 2f * LABEL_PAD_DP * mDensity
+                    - icon - gap;
                 text = labelRoom <= 0f ? null : TabLabels.fit(mTabs.get(i).name, keeps[i], labelRoom, mMeasure);
                 if (text != null && text.isEmpty()) text = null;
             }
@@ -633,10 +648,11 @@ final class TilingTabStrip {
     private void drawTabs(@NonNull Canvas canvas) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
-        float inset = LIT_INSET_DP * mDensity;
-        float top = mBar.top + inset;
-        float bottom = mBar.bottom - inset;
-        float radius = HeaderCapsule.radiusPx(mCornerPx, inset, bottom - top, mDensity);
+        // The lit tab fills the bar's band and takes the window's own corner, so at the row's ends
+        // its corners are the frame's.
+        float top = mBar.top;
+        float bottom = mBar.bottom;
+        float radius = TitleBar.litRadiusPx(mCornerPx, bottom - top);
         float left = mLead;
         float from = mScroll;
         canvas.save();
@@ -694,7 +710,8 @@ final class TilingTabStrip {
         float gap = LABEL_GAP_DP * mDensity;
         float content = (icon == null ? 0f : size)
             + (text == null ? 0f : mTextWidths[i] + (icon == null ? 0f : gap));
-        float x = (l + r) / 2f - content / 2f;
+        // The last tab's content is centred before the pill's room.
+        float x = (l + r - (i == mTabs.size() - 1 ? mReserve : 0f)) / 2f - content / 2f;
         float cy = (top + bottom) / 2f + dy;
         if (icon != null) {
             int s = Math.round(size);
@@ -919,7 +936,7 @@ final class TilingTabStrip {
                 if (on == ON_PILL) {
                     showButtons();
                 } else if (on == ON_TAB && index >= 0 && index < mTabs.size()) {
-                    if (index == mShownIndex) showTabClose(index);
+                    if (index == mShownIndex) showTabControls(index);
                     else mListener.onTabPressed(mTabs.get(index).windowId);
                 }
                 return true;
@@ -974,15 +991,28 @@ final class TilingTabStrip {
         mHost.invalidate();
     }
 
-    /** A tap on the shown tab: its Close pill floats under it. */
-    private void showTabClose(int index) {
+    /** A tap on the shown tab: Move, Rename and Close float under it. */
+    private void showTabControls(int index) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
         final long window = mTabs.get(index).windowId;
         float l = mLead + fit.lefts[index] - mScroll;
-        TitleBar.Box box = TitleBar.closePill(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom);
+        TitleBar.Box box = TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom,
+            TAB_BUTTONS.length);
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
-        buttons().show(box, anchor, TAB_BUTTONS, mMaximised, button -> press(window, Button.CLOSE, anchor));
+        buttons().show(box, anchor, TAB_BUTTONS, mMaximised,
+            button -> press(window, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),
+            new WindowButtons.Drag() {
+                @Override
+                public void begin(float rawX, float rawY) {
+                    mListener.onTabHeld(window, rawX, rawY);
+                }
+
+                @Override
+                public void touch(@NonNull MotionEvent ev) {
+                    mListener.onCarryTouch(ev);
+                }
+            });
     }
 
     /** A Float's press on its bar at frame x was a tap: the pill shows its buttons. True when it was the pill's. */
