@@ -22,6 +22,22 @@ public class EditOutlinesViewTest {
     }
 
     @Test
+    public void statusLabelClearsTopInsetAtLargeFontScale() {
+        // Label 30px tall, strip top 100 under a 60px inset: upper half (15px) fits, rides the edge.
+        assertEquals(85f, EditOutlinesView.statusLabelTop(100f, 160f, 30f, 10f, 60f), 0f);
+        // Large font: 60px tall label, inset 90 leaves 10px above the strip: fully inside, never above.
+        float top = EditOutlinesView.statusLabelTop(100f, 190f, 60f, 10f, 90f);
+        assertTrue(top >= 100f);
+        assertTrue(top + 60f <= 190f);
+        // A strip shorter than the label still never starts the label above it.
+        assertEquals(100f, EditOutlinesView.statusLabelTop(100f, 120f, 60f, 10f, 90f), 0f);
+        for (int h = 10; h < 120; h += 5) {
+            float t = EditOutlinesView.statusLabelTop(100f, 160f, h, 10f, 90f);
+            assertTrue(t >= 90f && (t == 100f - h / 2f || t >= 100f));
+        }
+    }
+
+    @Test
     public void chipStandsBelowTheBarAndCutoutByItsGap() {
         // 24dp-ish bar plus a cutout: 130 px of room leaves the chip at 130 + gap or lower.
         assertEquals(130f + 15f, EditOutlinesView.chipTop(60f, 130f, 15f), 0f);

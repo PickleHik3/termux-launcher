@@ -74,6 +74,7 @@ final class DockEditorOverlay extends View {
     @NonNull private Selection mSelection = Selection.NONE;
     private final List<RectF> mRowRects = new ArrayList<>();
     private final List<RectF> mCellRects = new ArrayList<>();
+    private boolean mReservedSeen;
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
     private int mSelectedRowHandle = -1;
@@ -299,11 +300,13 @@ final class DockEditorOverlay extends View {
         boolean pageLine = !geometry.isEmpty();
         int pages = mController.pageCount();
         int page = mController.page();
+        boolean reserved = mController.statusReserved();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageCount && page == mPageInFront) {
+            && pages == mPageCount && page == mPageInFront && reserved == mReservedSeen) {
             return;
         }
         mGeometry = geometry;
+        mReservedSeen = reserved;
         mSelection = selection;
         mPageInFront = page;
         mPageCount = pages;
@@ -336,9 +339,13 @@ final class DockEditorOverlay extends View {
                 dots.add(cell.centerY());
             }
             for (Item item : row.items) {
-                RectF cell = rect(item.bounds);
-                cell.inset(mDensity, mDensity);
-                mCellRects.add(cell);
+                // A status block the Dock does not hold keeps its cells but draws nothing here: the
+                // top bar's outline is edit mode's (the controller reads the row's place).
+                if (!mController.isReserved(item.spot)) {
+                    RectF cell = rect(item.bounds);
+                    cell.inset(mDensity, mDensity);
+                    mCellRects.add(cell);
+                }
                 if (selection.contains(item.spot)) {
                     RectF selected = rect(item.bounds);
                     selected.inset(-ring, -ring);
@@ -382,6 +389,14 @@ final class DockEditorOverlay extends View {
         ring.left = Math.max(ring.left, geometry.card.left + room);
         ring.right = Math.min(ring.right, geometry.card.right - room);
     }
+
+    /** The free-cell dots as drawn. */
+    @androidx.annotation.VisibleForTesting
+    int dotCount() { return mDots.length / 2; }
+
+    /** The item outlines as drawn (one per item that is not a reserved status block). */
+    @androidx.annotation.VisibleForTesting
+    @NonNull List<RectF> cellRects() { return mCellRects; }
 
     /** The selection's rings as drawn (one per selected item, or the row's). */
     @androidx.annotation.VisibleForTesting

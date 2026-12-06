@@ -91,7 +91,7 @@ public final class EditOutlines {
     }
 
     /** Which surface an outline marks. */
-    public enum Surface { WALLPAPER, HOME, WINDOW, BAR, KEYBOARD }
+    public enum Surface { WALLPAPER, HOME, WINDOW, BAR, STATUS, KEYBOARD }
 
     /** Where an outline's label stands. */
     public enum LabelAt {
@@ -131,13 +131,20 @@ public final class EditOutlines {
         @NonNull final String home;
         @NonNull final String bar;
         @NonNull final String keyboard;
+        @NonNull final String status;
 
         public Labels(@NonNull String wallpaper, @NonNull String home, @NonNull String bar,
                       @NonNull String keyboard) {
+            this(wallpaper, home, bar, keyboard, "");
+        }
+
+        public Labels(@NonNull String wallpaper, @NonNull String home, @NonNull String bar,
+                      @NonNull String keyboard, @NonNull String status) {
             this.wallpaper = wallpaper;
             this.home = home;
             this.bar = bar;
             this.keyboard = keyboard;
+            this.status = status;
         }
     }
 
@@ -150,11 +157,26 @@ public final class EditOutlines {
         final float barRadiusPx;
         @Nullable final Box keyboard;
         final float keyboardRadiusPx;
+        /** The status bar on top while it shows, else null (in the Dock, or hidden: no outline). */
+        @Nullable final Box status;
+        final float statusRadiusPx;
+        /** The Status bar card is open: its outline is solid in the accent. */
+        final boolean statusLit;
         final float density;
 
         public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
                      @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
                      float keyboardRadiusPx, float density) {
+            this(screen, home, windows, bar, barRadiusPx, keyboard, keyboardRadiusPx, null, 0f, false, density);
+        }
+
+        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
+                     @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
+                     float keyboardRadiusPx, @Nullable Box status, float statusRadiusPx, boolean statusLit,
+                     float density) {
+            this.statusLit = statusLit;
+            this.status = status;
+            this.statusRadiusPx = statusRadiusPx;
             this.screen = screen;
             this.home = home;
             this.windows = windows;
@@ -177,7 +199,7 @@ public final class EditOutlines {
 
     /**
      * The outlines for {@code scene} with {@code open} the card open (null at rest), bottom to top:
-     * the screen's frame, Home or the windows, the bar, the keyboard. A surface that is not in
+     * the screen's frame, Home or the windows, the bar, the status bar on top, the keyboard. A surface that is not in
      * sight (no Home in front, no bar, the keyboard down) has none; a window is clipped to the
      * screen and left out when nothing of it shows. The Workspace card lights every window.
      */
@@ -207,6 +229,12 @@ public final class EditOutlines {
         if (scene.bar != null && !scene.bar.isEmpty()) {
             out.add(new Outline(Surface.BAR, scene.bar, scene.barRadiusPx, labels.bar, LabelAt.ON_EDGE,
                 open == EditModeController.Card.BAR));
+        }
+        if (scene.status != null && !scene.status.isEmpty()) {
+            // Riding the edge is the ask; the view drops it inside the strip where the real top inset
+            // leaves the label no room above (EditOutlinesView.statusLabelTop).
+            out.add(new Outline(Surface.STATUS, scene.status, scene.statusRadiusPx, labels.status,
+                LabelAt.ON_EDGE, scene.statusLit));
         }
         if (scene.keyboard != null && !scene.keyboard.isEmpty()) {
             out.add(new Outline(Surface.KEYBOARD, scene.keyboard, scene.keyboardRadiusPx, labels.keyboard,
