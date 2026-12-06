@@ -2,6 +2,8 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.chrome.LazyCadence;
+
 /**
  * The Media tab's bars, pure: an FFT capture of the output mix ({@code Visualizer}) bucketed into
  * {@link #COUNT} bars on a log scale, each a level from 0 (resting) to 1, and how a shown bar eases
@@ -21,7 +23,26 @@ public final class MediaBars {
     /** How much of the way back down a falling bar goes per capture. */
     static final float FALL = 0.35f;
 
+    /** The most captures a second the bars take, in the Visualizer's millihertz. */
+    static final int RATE_MILLIHZ = 20_000;
+    /** The fewest the bars still move on: one a second. */
+    static final int MIN_RATE_MILLIHZ = 1_000;
+
     private MediaBars() {}
+
+    /**
+     * The capture rate to ask for: {@link #RATE_MILLIHZ}, cut by the lazy-mode stretch, never above
+     * what the device offers ({@code deviceMax}) or below {@link #MIN_RATE_MILLIHZ}.
+     */
+    public static int captureRateMilliHz(boolean lazy, int deviceMax) {
+        int wanted = lazy ? (int) (RATE_MILLIHZ / LazyCadence.MULTIPLIER) : RATE_MILLIHZ;
+        return Math.max(MIN_RATE_MILLIHZ, Math.min(wanted, deviceMax));
+    }
+
+    /** Whether the capture should run: live, attached, in a visible window, and the bars shown. */
+    public static boolean captures(boolean live, boolean attached, boolean windowVisible, boolean shown) {
+        return live && attached && windowVisible && shown;
+    }
 
     /**
      * Fills {@code out} with one level per bar from {@code fft}, a capture of {@code length} bytes in

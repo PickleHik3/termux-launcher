@@ -835,7 +835,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private static final long STATS_BAR_INTERVAL_MS = 6000L;
     /** Lazy-mode multipliers for the two sampling cadences; the readings are the same, just rarer. */
-    private static final long STATS_LAZY_MULTIPLIER = 3L;
+    private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
     @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
     /** Fork-native sessions list dropped beneath the status-row session chip. */

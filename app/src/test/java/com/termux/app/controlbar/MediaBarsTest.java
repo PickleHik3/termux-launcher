@@ -86,4 +86,20 @@ public class MediaBarsTest {
         assertTrue(fallen < 0.9f && fallen > 0f);
         assertEquals(0.9f * (1f - MediaBars.FALL), fallen, 1e-6f);
     }
+
+    @Test public void captureCadenceFollowsLazyModeAndVisibility() {
+        assertEquals(20_000, MediaBars.captureRateMilliHz(false, 50_000));
+        // Lazy mode asks a third of the rate, by the same stretch the stats sampler uses.
+        assertEquals(20_000 / com.termux.app.chrome.LazyCadence.MULTIPLIER,
+            MediaBars.captureRateMilliHz(true, 50_000));
+        // Never above what the device offers, never below one a second.
+        assertEquals(8_000, MediaBars.captureRateMilliHz(false, 8_000));
+        assertEquals(MediaBars.MIN_RATE_MILLIHZ, MediaBars.captureRateMilliHz(true, 500));
+        // Captures only while live, attached, in a visible window and shown.
+        org.junit.Assert.assertTrue(MediaBars.captures(true, true, true, true));
+        org.junit.Assert.assertFalse(MediaBars.captures(false, true, true, true));
+        org.junit.Assert.assertFalse(MediaBars.captures(true, false, true, true));
+        org.junit.Assert.assertFalse(MediaBars.captures(true, true, false, true));
+        org.junit.Assert.assertFalse(MediaBars.captures(true, true, true, false));
+    }
 }

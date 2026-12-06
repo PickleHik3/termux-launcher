@@ -18,15 +18,13 @@ import com.termux.shared.logger.Logger;
  * The Media tab's live bars: {@link MediaBars#COUNT} rounded bars across the tab following the
  * output mix (a {@link Visualizer} on session 0, which hears Android players and the Linux sound
  * server's output alike). The capture runs only while {@link #setLive live} and on screen, at most
- * {@link #RATE_MILLIHZ} mHz; only this view repaints per capture. Without the microphone grant, on a
+ * {@link MediaBars#RATE_MILLIHZ} mHz (a third of that in lazy mode); only this view repaints per capture. Without the microphone grant, on a
  * device that refuses the capture, or while paused, the bars rest flat at a low line and nothing
  * repaints.
  */
 final class MediaBarsView extends View {
 
     private static final String LOG_TAG = "MediaBarsView";
-    /** The most captures a second the bars take, in the Visualizer's millihertz. */
-    static final int RATE_MILLIHZ = 20_000;
     /** The capture size asked for; clamped into what the device offers. */
     private static final int CAPTURE_SIZE = 1024;
     /** The air between bars and the resting line's height, dp. */
@@ -42,6 +40,7 @@ final class MediaBarsView extends View {
     private final float mDensity;
     @Nullable private Visualizer mVisualizer;
     private boolean mLive;
+    private boolean mLazy;
 
     private final Visualizer.OnDataCaptureListener mCapture = new Visualizer.OnDataCaptureListener() {
         @Override public void onWaveFormDataCapture(Visualizer visualizer, byte[] waveform, int samplingRate) {}
@@ -63,6 +62,14 @@ final class MediaBarsView extends View {
     void setLive(boolean live) {
         if (mLive == live) return;
         mLive = live;
+        sync();
+    }
+
+    /** Whether lazy mode cuts the capture rate; a running capture is restarted at the new rate. */
+    void setLazy(boolean lazy) {
+        if (mLazy == lazy) return;
+        mLazy = lazy;
+        stop();
         sync();
     }
 
@@ -92,7 +99,8 @@ final class MediaBarsView extends View {
 
     /** Captures exactly while live, attached and shown in a visible window. */
     private void sync() {
-        boolean want = mLive && isAttachedToWindow() && getWindowVisibility() == VISIBLE && isShown();
+        boolean want = MediaBars.captures(mLive, isAttachedToWindow(), getWindowVisibility() == VISIBLE,
+            isShown());
         if (want) start();
         else stop();
     }
@@ -110,7 +118,7 @@ final class MediaBarsView extends View {
             int[] range = Visualizer.getCaptureSizeRange();
             int size = Math.max(range[0], Math.min(range[1], CAPTURE_SIZE));
             visualizer.setCaptureSize(size);
-            int rate = Math.min(RATE_MILLIHZ, Visualizer.getMaxCaptureRate());
+            int rate = MediaBars.captureRateMilliHz(mLazy, Visualizer.getMaxCaptureRate());
             if (visualizer.setDataCaptureListener(mCapture, rate, false, true) != Visualizer.SUCCESS
                 || visualizer.setEnabled(true) != Visualizer.SUCCESS) {
                 visualizer.release();
