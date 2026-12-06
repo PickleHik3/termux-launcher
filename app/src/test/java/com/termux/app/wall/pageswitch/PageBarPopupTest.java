@@ -69,4 +69,13 @@ public class PageBarPopupTest {
         p.keyDown();
         assertTrue(p.touching());
     }
+
+    @org.junit.Test
+    public void liftTellsHoldFromTapFromSlide() {
+        org.junit.Assert.assertEquals(PageBarPopup.Lift.KEEP, PageBarPopup.lift(120, false, 400));
+        org.junit.Assert.assertEquals(PageBarPopup.Lift.PUT_AWAY, PageBarPopup.lift(400, false, 400));
+        org.junit.Assert.assertEquals(PageBarPopup.Lift.PUT_AWAY, PageBarPopup.lift(900, false, 400));
+        org.junit.Assert.assertEquals(PageBarPopup.Lift.SLIDE, PageBarPopup.lift(900, true, 400));
+        org.junit.Assert.assertEquals(PageBarPopup.Lift.SLIDE, PageBarPopup.lift(50, true, 400));
+    }
 }

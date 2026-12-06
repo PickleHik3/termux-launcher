@@ -19,6 +19,26 @@ final class PageBarPopup {
         OPEN
     }
 
+    /** What a lift on the key does to the bar. */
+    enum Lift {
+        /** A quick tap: the bar stays open for one use. */
+        KEEP,
+        /** A hold that chose nothing: the bar was a peek, put it away. */
+        PUT_AWAY,
+        /** The finger slid: the slide's own path ends it. */
+        SLIDE
+    }
+
+    /**
+     * Tell a hold from a tap by how long the press lasted; {@code longPressMs} is the extra keys'
+     * hold time ({@code ViewConfiguration.getLongPressTimeout()}), so both agree.
+     */
+    @NonNull
+    static Lift lift(long pressMs, boolean slid, long longPressMs) {
+        if (slid) return Lift.SLIDE;
+        return pressMs >= longPressMs ? Lift.PUT_AWAY : Lift.KEEP;
+    }
+
     @NonNull private State mState = State.AWAY;
 
     @NonNull State state() {
