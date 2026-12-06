@@ -204,7 +204,9 @@ final class EditOutlinesView extends View {
             top = chipTop(CHIP_TOP_DP * d, mTopInset, CHIP_UNDER_BAR_DP * d);
         } else if (outline.labelAt == EditOutlines.LabelAt.ON_EDGE) {
             left = outline.box.left + EDGE_LEFT_DP * d;
-            top = outline.box.top - height / 2f;
+            top = outline.surface == EditOutlines.Surface.STATUS
+                ? statusLabelTop(outline.box.top, outline.box.bottom, height, INSIDE_TOP_DP * d, mTopInset)
+                : outline.box.top - height / 2f;
         } else {
             left = outline.box.left + INSIDE_LEFT_DP * d;
             top = insideLabelTop(outline.box.top, height, INSIDE_TOP_DP * d, mTopInset);
@@ -275,6 +277,17 @@ final class EditOutlinesView extends View {
     static float insideLabelTop(float boxTop, float height, float gap, float topInset) {
         float above = boxTop - gap - height;
         return above >= topInset ? above : boxTop - height / 2f;
+    }
+
+    /**
+     * Where the status bar's label stands: riding the strip's top edge when the label's upper half
+     * fits between {@code topInset} and the edge, else fully inside the strip (never half above it,
+     * under the system bar), {@code gap} below the edge or as low as the strip lets it.
+     */
+    static float statusLabelTop(float boxTop, float boxBottom, float height, float gap, float topInset) {
+        float onEdge = boxTop - height / 2f;
+        if (onEdge >= topInset) return onEdge;
+        return Math.max(boxTop, Math.min(boxTop + gap, boxBottom - height));
     }
 
     @NonNull

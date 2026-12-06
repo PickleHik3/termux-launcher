@@ -114,12 +114,11 @@ public class EditOutlinesTest {
     }
 
     @Test
-    public void aStatusBarAtTheScreensTopKeepsItsLabelInsideAndLightsWithItsCard() {
+    public void aStatusBarAtTheScreensTopLightsWithItsCard() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(
             withStatus(new EditOutlines.Box(8, 0, 392, 40), true), STATUS_LABELS, null);
         EditOutlines.Outline status = outlines.get(outlines.size() - 1);
         assertEquals(EditOutlines.Surface.STATUS, status.surface);
-        assertEquals(EditOutlines.LabelAt.INSIDE, status.labelAt);
         assertTrue(status.lit);
     }
 }

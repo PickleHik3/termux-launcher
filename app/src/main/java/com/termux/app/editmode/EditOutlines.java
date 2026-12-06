@@ -196,8 +196,6 @@ public final class EditOutlines {
     static final float HOME_INSET_TOP_DP = 12f;
     static final float HOME_INSET_BOTTOM_DP = 18f;
     static final float HOME_RADIUS_DP = 20f;
-    /** A status outline whose top is nearer the screen's than this keeps its label inside, dp. */
-    static final float STATUS_EDGE_ROOM_DP = 22f;
 
     /**
      * The outlines for {@code scene} with {@code open} the card open (null at rest), bottom to top:
@@ -233,10 +231,10 @@ public final class EditOutlines {
                 open == EditModeController.Card.BAR));
         }
         if (scene.status != null && !scene.status.isEmpty()) {
-            LabelAt at = scene.status.top - scene.screen.top < STATUS_EDGE_ROOM_DP * d
-                ? LabelAt.INSIDE : LabelAt.ON_EDGE;
-            out.add(new Outline(Surface.STATUS, scene.status, scene.statusRadiusPx, labels.status, at,
-                scene.statusLit));
+            // Riding the edge is the ask; the view drops it inside the strip where the real top inset
+            // leaves the label no room above (EditOutlinesView.statusLabelTop).
+            out.add(new Outline(Surface.STATUS, scene.status, scene.statusRadiusPx, labels.status,
+                LabelAt.ON_EDGE, scene.statusLit));
         }
         if (scene.keyboard != null && !scene.keyboard.isEmpty()) {
             out.add(new Outline(Surface.KEYBOARD, scene.keyboard, scene.keyboardRadiusPx, labels.keyboard,
