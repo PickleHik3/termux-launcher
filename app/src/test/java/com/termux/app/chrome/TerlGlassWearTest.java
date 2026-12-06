@@ -571,6 +571,39 @@ public class TerlGlassWearTest {
         assertFalse(log.contains("attach"));
     }
 
+    /** Real publish and retire events dress an open sheet again, through the chrome alone. */
+    @Test
+    public void openSheetFollowsScenePublicationAndRetirement() {
+        glass.setLiveOn(true);
+        frames.flush("test");
+        View sheet = attached();
+        final int[] builds = {0};
+        TerlGlassWear.Builder builder = new TerlGlassWear.Builder() {
+            @Nullable @Override public Drawable build(@Nullable LivePicture live) {
+                builds[0]++;
+                return new ColorDrawable(0x80000000);
+            }
+
+            @Nullable @Override public Object frameNow() {
+                return com.termux.app.chrome.scene.LiveSceneFrame.current() == null ? null : "scene";
+            }
+        };
+        wear.wear(sheet, "terl-sheets-7", WindowLayer.SHEETS, GlassEntry.PRIORITY_DOCK, 24f, true,
+            false, builder);
+        int before = builds[0];
+        android.graphics.Bitmap bitmap =
+            android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888);
+        com.termux.app.chrome.scene.LiveSceneFrame.publish(bitmap,
+            new android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP,
+                android.graphics.Shader.TileMode.CLAMP));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("dressed when the first frame is published", before + 1, builds[0]);
+        com.termux.app.chrome.scene.LiveSceneFrame.retire();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("and again when it retires", before + 2, builds[0]);
+        wear.letGo(sheet);
+    }
+
     /** Review P3-2: the bar's and a sheet's glass count their effect layer in the Live area budget. */
     @Test
     public void theBarCountsItsEffectAreaAndLetsItGoWithItsEntry() {

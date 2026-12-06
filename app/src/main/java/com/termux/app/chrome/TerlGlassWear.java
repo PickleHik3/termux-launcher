@@ -97,6 +97,8 @@ public final class TerlGlassWear {
     @NonNull private final HashMap<String, com.termux.app.glass.GlassRegistry.Routing> mChromeRoutes =
         new HashMap<>();
 
+    @NonNull private final Runnable mScenePresence = this::refreshStored;
+
     public TerlGlassWear(@NonNull Service service) {
         mService = service;
     }
@@ -190,6 +192,8 @@ public final class TerlGlassWear {
     public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,
                          int priority, float blurRadiusPx, boolean samples, boolean liveAllowed,
                          @NonNull Builder builder) {
+        // A glass standing on the scene's frame is dressed again as the scene comes and goes.
+        com.termux.app.chrome.scene.LiveSceneFrame.setPresenceListener(mScenePresence);
         Worn worn = mWorn.get(anchor);
         if (worn != null && !worn.element.equals(element)) {
             release(anchor);
@@ -420,6 +424,9 @@ public final class TerlGlassWear {
     private void release(@NonNull View anchor) {
         Worn worn = mWorn.remove(anchor);
         if (worn == null) return;
+        if (mWorn.isEmpty()) {
+            com.termux.app.chrome.scene.LiveSceneFrame.clearPresenceListener(mScenePresence);
+        }
         anchor.removeOnAttachStateChangeListener(worn);
         anchor.removeOnLayoutChangeListener(worn);
         GlassService glass = mService.glass();
