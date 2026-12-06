@@ -1667,7 +1667,7 @@ public final class EditModeController {
     /** A card that scrolls past a share of the screen, or past the room above the keyboard. */
     @NonNull
     private ScrollView scrollPanel(@NonNull Context context) {
-        return scrollPanel(context, false);
+        return scrollPanel(context, () -> false);
     }
 
     /**
@@ -1677,6 +1677,12 @@ public final class EditModeController {
      */
     @NonNull
     private ScrollView scrollPanel(@NonNull Context context, boolean tall) {
+        return scrollPanel(context, () -> tall);
+    }
+
+    /** As above; {@code tall} is asked at each measure (the Wallpaper card steps down while framing). */
+    @NonNull
+    private ScrollView scrollPanel(@NonNull Context context, @NonNull java.util.function.BooleanSupplier tall) {
         int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels
             * GLOBAL_CARD_MAX_SHARE);
         ScrollView scroll = new ScrollView(context) {
@@ -1686,7 +1692,7 @@ public final class EditModeController {
                 boolean unbounded = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED;
                 int size = MeasureSpec.getSize(heightMeasureSpec);
                 int room = unbounded ? maxHeight : size - dp(GAP_DP);
-                int most = tall && !unbounded && mTallCardTopPx != Integer.MAX_VALUE
+                int most = tall.getAsBoolean() && !unbounded && mTallCardTopPx != Integer.MAX_VALUE
                     ? EditModePlacement.tallCardMaxHeightPx(size, mTallCardTopPx, dp(GAP_DP))
                     : Math.min(maxHeight, room);
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
@@ -2778,7 +2784,8 @@ public final class EditModeController {
             }
             // The registered Wallpaper card stands for the built-in one: it reaches as far up.
             boolean tall = ThingIds.WALLPAPER.equals(key);
-            ScrollView panel = scrollPanel(mHost.context(), tall);
+            // Not while the card frames the photo: the preview must stay in reach of the finger.
+            ScrollView panel = scrollPanel(mHost.context(), () -> tall && card.tallRoom());
             if (tall) mTallThingCard = panel;
             panel.addView(card.build(mHost.context(), thing));
             overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());

@@ -329,7 +329,9 @@ public final class EditOutlines {
                         false, false, obstacles, owners, count, gap)
                         // A rail running top to bottom has no room above or below: its inner side.
                         || fit(out, i, box.left - gap - w, Math.max(topInset, box.top) + gap, w, h, 0f,
-                        topInset, box.left, viewHeight, false, true, obstacles, owners, count, gap);
+                        topInset, box.left, viewHeight, false, true, obstacles, owners, count, gap)
+                        || fit(out, i, box.right + gap, Math.max(topInset, box.top) + gap, w, h, box.right,
+                        topInset, viewWidth, viewHeight, false, true, obstacles, owners, count, gap);
                     break;
                 }
                 case STATUS: {
@@ -437,6 +439,16 @@ public final class EditOutlines {
      */
     public static void keepApart(@NonNull float[] boxes, int count, float outerLeft, float outerTop,
                                  float outerRight, float outerBottom, float gap) {
+        keepApart(boxes, count, 0, outerLeft, outerTop, outerRight, outerBottom, gap);
+    }
+
+    /**
+     * As above, the first {@code rows} boxes being empty rows: a row gives way to every item it
+     * faces at once, one edge from the nearest item's edge, so the items' own edges stay where
+     * they are and line up. Two items, or two rows, split the difference.
+     */
+    public static void keepApart(@NonNull float[] boxes, int count, int rows, float outerLeft,
+                                 float outerTop, float outerRight, float outerBottom, float gap) {
         for (int i = 0; i < count; i++) {
             int at = 4 * i;
             boxes[at] = Math.max(boxes[at], outerLeft + gap);
@@ -446,9 +458,31 @@ public final class EditOutlines {
         }
         for (int i = 0; i < count; i++) {
             for (int j = i + 1; j < count; j++) {
+                if (i < rows != j < rows) continue;
                 apart(boxes, 4 * i, 4 * j, 0, gap);
                 apart(boxes, 4 * i, 4 * j, 1, gap);
             }
+        }
+        for (int r = 0; r < rows && r < count; r++) {
+            for (int j = rows; j < count; j++) {
+                giveWay(boxes, 4 * r, 4 * j, 0, gap);
+                giveWay(boxes, 4 * r, 4 * j, 1, gap);
+            }
+        }
+    }
+
+    /** Along {@code axis}, the row at {@code r} backs off the item at {@code j} it faces, to {@code gap} from it. */
+    private static void giveWay(@NonNull float[] boxes, int r, int j, int axis, float gap) {
+        int other = 1 - axis;
+        float shared = Math.min(boxes[r + other + 2], boxes[j + other + 2])
+            - Math.max(boxes[r + other], boxes[j + other]);
+        if (shared <= 0f) return;
+        float start = boxes[r + axis];
+        float end = boxes[r + axis + 2];
+        if (boxes[j + axis] > start && boxes[j + axis] < end + gap && boxes[j + axis + 2] > end) {
+            boxes[r + axis + 2] = Math.min(end, boxes[j + axis] - gap);
+        } else if (boxes[j + axis + 2] < end && boxes[j + axis + 2] > start - gap && boxes[j + axis] < start) {
+            boxes[r + axis] = Math.max(start, boxes[j + axis + 2] + gap);
         }
     }
 

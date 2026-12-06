@@ -344,10 +344,17 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         }
     }
 
+    @Override
+    public boolean tallRoom() {
+        return !mFramer.isOn();
+    }
+
     /** The crop glyph's look carries its state: an accent disc while framing is on. */
     private void showCropOn(boolean on) {
         ImageView crop = mCrop;
         if (crop == null) return;
+        // The card's cap changes with the framing: measure it again, only when the state did.
+        if (crop.isSelected() != on) crop.requestLayout();
         Context context = crop.getContext();
         int ink = EditSurfaceLook.ink(context);
         int accent = EditSurfaceLook.accent(context);

@@ -404,7 +404,7 @@ final class DockEditorOverlay extends View {
             boxes[4 * i + 2] = r.right;
             boxes[4 * i + 3] = r.bottom;
         }
-        com.termux.app.editmode.EditOutlines.keepApart(boxes, count, geometry.card.left, geometry.card.top,
+        com.termux.app.editmode.EditOutlines.keepApart(boxes, count, rows, geometry.card.left, geometry.card.top,
             geometry.card.right, geometry.card.bottom, com.termux.app.editmode.EditOutlines.NEST_GAP_DP * mDensity);
         for (int i = 0; i < count; i++) {
             RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);

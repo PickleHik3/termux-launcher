@@ -177,7 +177,7 @@ public class EditOutlinesTest {
                     float half = (out[at + 3] - out[at + 1]) / 2f;
                     if (rides) assertTrue(name + " covers at most its own top edge",
                         out[at + 3] <= box.top + half + 0.001f || out[at + 1] >= box.bottom
-                            || out[at + 2] <= box.left);
+                            || out[at + 2] <= box.left || out[at] >= box.right);
                     else if (other.surface == EditOutlines.Surface.STATUS)
                         assertFalse(name + " on its own chips", overlaps(out, at, box.left, box.top, box.right, box.bottom));
                     continue;
@@ -269,20 +269,50 @@ public class EditOutlinesTest {
     public void inLandscapeWithARailTheLabelsKeepClear() {
         float w = 2412f;
         float h = 1080f;
-        EditOutlines.Box rail = new EditOutlines.Box(w - 200, 0, w, h);
-        EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, w, h),
-            new EditOutlines.Box(0, INSET, w - 200, h), Collections.emptyList(), rail, 20f * D, null, 0f,
-            new EditOutlines.Box(0, 150, w - 200, 260), 12f * D, false, D);
-        List<EditOutlines.Outline> outlines = EditOutlines.of(scene, STATUS_LABELS, null);
-        for (float scale : new float[] {1f, 2f}) {
-            float[] out = place(outlines, NONE, 0, w, h, scale);
-            assertClear(outlines, out, NONE, 0, w, h);
-            assertFalse(Float.isNaN(out[4 * index(outlines, EditOutlines.Surface.WALLPAPER)]));
-            // The rail runs top to bottom: the Dock's pill stands on its inner side, off the rail.
-            int dock = 4 * index(outlines, EditOutlines.Surface.BAR);
-            assertFalse("the Dock pill is drawn", Float.isNaN(out[dock]));
-            assertTrue("the Dock pill is off the rail", out[dock + 2] <= rail.left);
+        // The rail on the right, then on the left.
+        for (boolean right : new boolean[] {true, false}) {
+            EditOutlines.Box rail = right ? new EditOutlines.Box(w - 200, 0, w, h) : new EditOutlines.Box(0, 0, 200, h);
+            EditOutlines.Box area = right ? new EditOutlines.Box(0, INSET, w - 200, h)
+                : new EditOutlines.Box(200, INSET, w, h);
+            EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, w, h),
+                area, Collections.emptyList(), rail, 20f * D, null, 0f,
+                new EditOutlines.Box(area.left, 150, area.right, 260), 12f * D, false, D);
+            List<EditOutlines.Outline> outlines = EditOutlines.of(scene, STATUS_LABELS, null);
+            for (float scale : new float[] {1f, 2f}) {
+                float[] out = place(outlines, NONE, 0, w, h, scale);
+                assertClear(outlines, out, NONE, 0, w, h);
+                assertFalse(Float.isNaN(out[4 * index(outlines, EditOutlines.Surface.WALLPAPER)]));
+                // The rail runs top to bottom: the Dock's pill stands on its inner side, off the rail.
+                int dock = 4 * index(outlines, EditOutlines.Surface.BAR);
+                assertFalse("the Dock pill is drawn", Float.isNaN(out[dock]));
+                assertTrue("the Dock pill is off the rail",
+                    right ? out[dock + 2] <= rail.left : out[dock] >= rail.right);
+            }
         }
+    }
+
+    @Test
+    public void emptyRowKeepsAdjacentItemOutlinesAligned() {
+        float gap = 6f;
+        // Row 0 (empty) over two items whose tops differ from the row's bottom by different amounts.
+        float[] boxes = {
+            0f, 0f, 1000f, 100f,
+            10f, 100f, 400f, 200f,
+            400f, 104f, 990f, 200f,
+        };
+        EditOutlines.keepApart(boxes, 3, 1, 0f, 0f, 1000f, 300f, gap);
+        assertEquals("item tops stay as they were", 100f, boxes[5], 0.001f);
+        assertEquals(104f, boxes[9], 0.001f);
+        // The row's one bottom edge stands a gap above the nearest item edge.
+        assertEquals(100f - gap, boxes[3], 0.001f);
+        // Either order of the items gives the same row.
+        float[] swapped = {
+            0f, 0f, 1000f, 100f,
+            400f, 104f, 990f, 200f,
+            10f, 100f, 400f, 200f,
+        };
+        EditOutlines.keepApart(swapped, 3, 1, 0f, 0f, 1000f, 300f, gap);
+        assertEquals(boxes[3], swapped[3], 0.001f);
     }
 
     @Test

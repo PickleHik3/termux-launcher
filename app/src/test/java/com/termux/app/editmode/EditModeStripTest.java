@@ -588,11 +588,16 @@ public class EditModeStripTest {
         layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
         idle();
         View[] built = new View[1];
+        boolean[] framing = {false};
         controller.registerCard(com.termux.app.things.ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
             @NonNull @Override public View build(@NonNull Context context, @NonNull com.termux.app.things.Thing thing) {
                 built[0] = new View(context);
                 built[0].setMinimumHeight(6000);
                 return built[0];
+            }
+
+            @Override public boolean tallRoom() {
+                return !framing[0];
             }
         });
         controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
@@ -602,6 +607,15 @@ public class EditModeStripTest {
         int gap = Math.round(12 * density);
         assertTrue("reaches the gap under the status bar", panel.getTop() <= 90 + gap + 1);
         assertTrue("not into the status bar", panel.getTop() >= 90 + gap - 1);
+        // While the card frames the photo it keeps the ordinary cap, so the preview stays in reach.
+        framing[0] = true;
+        panel.requestLayout();
+        idle();
+        assertTrue("framing: the ordinary cap", panel.getHeight() <= Math.round(0.55f * 2340) + 1);
+        framing[0] = false;
+        panel.requestLayout();
+        idle();
+        assertTrue("back to the tall limit", panel.getTop() <= 90 + gap + 1);
         // With the keyboard up the card stays above it.
         keys = new View(layer.getContext());
         layer.addView(keys, new FrameLayout.LayoutParams(1080, 700, android.view.Gravity.BOTTOM));
