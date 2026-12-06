@@ -604,6 +604,8 @@ public final class ControlBarView extends View {
 
     // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
     @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    /** The status row's items laid by content in the grid, as the top bar lays them. */
+    @NonNull private final StatusRun mStatusRun = new StatusRun();
     /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
     private boolean mDeckOpenCell;
     /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
@@ -1611,6 +1613,7 @@ public final class ControlBarView extends View {
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
             com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
+            mStatusRun.reset();
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
                     || item.lineEnd() > row.lines()) {
@@ -1623,17 +1626,45 @@ public final class ControlBarView extends View {
                 if (staged && mStatusReserved && item.block().isStatus()) {
                     // Held for the status row while another bar draws it: the cells keep their room
                     // (the stage's rows and drops follow the layout), nothing is drawn in them.
+                    mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
                     continue;
                 }
                 float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
-                placeBlock(rows, item.block(), span.from, span.to, blockTop, blockBottom, cardPad, tool,
+                // The status row's items stand by their content, one gap apart, as the top bar
+                // lays them (StatusRun): the marks and the readings start after what came before.
+                // The badge and the chip stand from their span's start, as in the top bar.
+                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS
+                    || item.block() == com.termux.app.controlbar.dock.DockBlock.READINGS;
+                float from = packs
+                    ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
+                    : span.from;
+                placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                     capsule, scale);
+                if (item.block().isStatus()) {
+                    mStatusRun.drew(item.line(), item.first(), item.end(),
+                        statusDrawnEnd(item.block(), capsule));
+                }
             }
             y = bottom;
         }
         if (!grid.isEmpty()) mButtonsAbove.set(left, cardPad, right, y);
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+    }
+
+    /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
+    private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
+        switch (block) {
+            case PLACE:
+                return mBadge.isEmpty() ? Float.NaN : mBadge.right;
+            case MARKS:
+                // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
+                return capsule || mStrip.count() <= 0 ? Float.NaN : mStripStart + mStrip.packedLength();
+            case READINGS:
+                return mReading.isEmpty() ? Float.NaN : mReading.right;
+            default:
+                return Float.NaN;
+        }
     }
 
     /**

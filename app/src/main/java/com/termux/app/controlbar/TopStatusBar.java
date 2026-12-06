@@ -22,9 +22,6 @@ public final class TopStatusBar {
         return ControlBarPlacement.edgeGapPx(0f, barHeightPx, PageSegments.heightPx(barHeightPx, density));
     }
 
-    /** The air between the items of the row, dp: the indicators keep it from the pill before them. */
-    public static final float GAP_DP = 8f;
-
     /** Whether the bar stands: status on top, Home in front, and the dock itself shown. */
     public static boolean shown(@Nullable String place, boolean home, boolean dockShown) {
         return StatusPlacement.TOP.equals(StatusPlacement.of(place)) && home && dockShown;
