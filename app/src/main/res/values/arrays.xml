@@ -448,6 +448,7 @@
         <item>CRT (amber)</item>
         <item>CRT (Material colours)</item>
         <item>TFT grid</item>
+        <item>Starfield</item>
     </string-array>
     <string-array name="settings_idle_tear_rate_entries">
         <item>Rare (every 2–5 minutes)</item>
@@ -466,6 +467,7 @@
         <item>crt_amber</item>
         <item>crt_material</item>
         <item>tft</item>
+        <item>starfield</item>
     </string-array>
     <string-array name="settings_x11_app_graphics_entries">
         <item>@string/settings_x11_app_follow</item>

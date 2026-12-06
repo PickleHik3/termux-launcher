@@ -3205,6 +3205,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onStart();
         com.termux.app.terminal.TouchDownHint.attach(this);
         if (mScene != null) mScene.attach();
+        if (mScene != null && mPreferences != null) {
+            if (mStarSkyWatch == null)
+                mStarSkyWatch = new com.termux.app.terminal.StarSkyFeed.Watch(this);
+            mStarSkyWatch.attach(mPreferences.getSharedPreferences(),
+                findViewById(R.id.activity_termux_root_view));
+        }
         Logger.logDebug(LOG_TAG, "onStart");
     
         if (mIsInvalidState) return;
@@ -5884,7 +5890,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         placeLayeredPhoto(offsetPx);
-        if (mScene != null) mScene.setWallPanPx(offsetPx);
+        if (mScene != null) setScenePanPx(offsetPx);
         redrawWallpaperReaders(pagesReaimed);
     }
 
@@ -5935,8 +5941,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
         // video has no still to read it from.
         if (mScene != null) {
-            mScene.setStackDrift(mTilingDesktop != null && driftsDown && sceneDriftAllowed(),
-                mStackPosition, mStackFirstLevel, mStackLastLevel);
+            boolean sceneDrifts = mTilingDesktop != null && driftsDown && sceneDriftAllowed();
+            mScene.setStackDrift(sceneDrifts, mStackPosition, mStackFirstLevel, mStackLastLevel);
+            com.termux.app.terminal.StarSkyFeed.setStackDrift(sceneDrifts, mStackPosition,
+                mStackFirstLevel, mStackLastLevel, getResources().getDisplayMetrics().heightPixels);
         }
         if (!mWallpaperParallax.setOffsetYPx(panPx)) return;
         redrawWallpaperReaders(false);
@@ -5997,6 +6005,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             screen.widthPixels, screen.heightPixels, mWallCanvasExtents);
     }
 
+    /** Tells the Starfield pane look whether the wallpaper is the bundled Starfield; from onStart. */
+    @Nullable private com.termux.app.terminal.StarSkyFeed.Watch mStarSkyWatch;
+
     /** The scene pan last given, to write it only when it moves. */
     private float mSceneBesidePanPx = Float.NaN;
 
@@ -6009,7 +6020,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || !mStackAxis.sideways() || sparePx > 0 || mWallpaperPanLeftPx > 0
             || !sceneDriftAllowed()) {
             // Leaving it: the scene's own pan goes back to nothing (a still's pan writes its own).
-            if (!Float.isNaN(mSceneBesidePanPx) && mScene != null) mScene.setWallPanPx(0f);
+            if (!Float.isNaN(mSceneBesidePanPx) && mScene != null) setScenePanPx(0f);
             mSceneBesidePanPx = Float.NaN;
             return;
         }
@@ -6019,7 +6030,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackFirstLevel, mStackLastLevel);
         if (panPx == mSceneBesidePanPx) return;
         mSceneBesidePanPx = panPx;
+        setScenePanPx(panPx);
+    }
+
+    /**
+     * The scene's sideways pan, and the same {@code tlViewOffset.x} for the Starfield pane look,
+     * whose far and mid stars sit where the wallpaper draws them.
+     */
+    private void setScenePanPx(float panPx) {
         mScene.setWallPanPx(panPx);
+        com.termux.app.terminal.StarSkyFeed.setWallPanPx(panPx,
+            getResources().getDisplayMetrics().widthPixels);
     }
 
     /** The offset the wall's live position asks for; 0 while nothing pans. */
@@ -12838,6 +12859,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSurfaceLongPress.dismiss();
         com.termux.app.terminal.TouchDownHint.detach(this);
         if (mScene != null) mScene.detach();
+        if (mStarSkyWatch != null) mStarSkyWatch.detach();
         mHomePress.onStop();
         if (mWidgetPaneController != null) {
             com.termux.app.launcher.pin.HomePinHandoff.detach(mWidgetPaneController.pinTarget());

@@ -71,6 +71,11 @@ public final class RetroEffectBinder {
     final float mAberrFlat;
     final float mRecess;
     @NonNull private final PaneRetroEffect mEffect = new PaneRetroEffect();
+    /** The Starfield's program, built the first time this view is drawn through it. */
+    @Nullable private StarfieldEffect mStars;
+    /** Where the Starfield's sky stands for this view: on screen, and read for this frame. */
+    @NonNull private final StarfieldSky.Place mSkyOnScreen = new StarfieldSky.Place();
+    @NonNull private final StarfieldSky.Place mSkyScratch = new StarfieldSky.Place();
     @NonNull private final PreDrawHook mHook;
 
     @NonNull private PaneRetroStyle mStyle = PaneRetroStyle.NONE;
@@ -154,6 +159,16 @@ public final class RetroEffectBinder {
         if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random())) return false;
         mView.postInvalidateOnAnimation();
         return true;
+    }
+
+    /**
+     * A pane's glass ({@link PaneGlassBackdropView}), for the looks drawn on it rather than
+     * through the card ({@link PaneRetroStyle#STARFIELD}): under the terminal's text, which is
+     * drawn above the glass. No events, no ambient loop.
+     */
+    @NonNull
+    public static RetroEffectBinder glass(@NonNull View view) {
+        return new RetroEffectBinder(view, BOUNDS, 0f, 0f, 0f, 0f, 0f);
     }
 
     /** A flat card cut to the view's bounds: what every chrome surface is drawn through. */
@@ -355,12 +370,29 @@ public final class RetroEffectBinder {
             mScratch.screen(mScreen[0], mScreen[1], mScreen[2], mScreen[3], screenRadius,
                 mScreen[4]);
         }
-        if (mApplied && mOnScreenStyle == mStyle && mOnScreen.equals(mScratch)) return;
+        boolean stars = mStyle == PaneRetroStyle.STARFIELD;
+        if (stars) {
+            // The window's size, the wallpaper's pan and which sky: read every frame, so a page
+            // slide or a stack move wraps one new effect per frame and nothing at rest.
+            View root = mView.getRootView();
+            mSkyScratch.set(mLocation[0], mLocation[1], scaleX, scaleY, root.getWidth(),
+                root.getHeight(), StarSkyFeed.panX(), StarSkyFeed.panY(), StarSkyFeed.oneSky());
+        }
+        if (mApplied && mOnScreenStyle == mStyle && mOnScreen.equals(mScratch)
+            && (!stars || mSkyOnScreen.equals(mSkyScratch)))
+            return;
         mOnScreen.copyFrom(mScratch);
+        if (stars) mSkyOnScreen.copyFrom(mSkyScratch);
         mOnScreenStyle = mStyle;
         mApplied = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            Api33.apply(mView, mEffect, mStyle, mOnScreen);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (stars) {
+                if (mStars == null) mStars = new StarfieldEffect();
+                Api33.applyStars(mView, mStars, mSkyOnScreen);
+            } else {
+                Api33.apply(mView, mEffect, mStyle, mOnScreen);
+            }
+        }
     }
 
     private void clear() {
@@ -378,6 +410,11 @@ public final class RetroEffectBinder {
             // Null when the shader failed to compile: the view goes back to plain, and stays so
             // without retrying every frame, since the uniforms are recorded as on screen.
             view.setRenderEffect(effect.effectFor(style, uniforms));
+        }
+
+        static void applyStars(@NonNull View view, @NonNull StarfieldEffect effect,
+                               @NonNull StarfieldSky.Place place) {
+            view.setRenderEffect(effect.effectFor(place));
         }
     }
 }

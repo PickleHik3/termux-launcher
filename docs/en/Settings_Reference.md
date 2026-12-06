@@ -58,7 +58,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Live windows | `motion.live_windows` | false, true | true | Keeps windows updating while you swipe between them. |
 | Reduce idle activity | `battery.reduce_idle` | false, true | false | Lets the launcher do less in the background while you are not using it. |
 | Glass refraction | `glass.refraction` | false, true | true | Makes glass surfaces bend and shine the way real glass does. |
-| Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft | none | Gives the terminal an old monitor look, or none. |
+| Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, or none. |
 | Screen events | `terminal.screen_events` | false, true | true | Lets the terminal's bell and other events flicker the screen effect. |
 | Effect blending | `terminal.effect_composite` | false, true | false | Blends the retro effect into the terminal's colours. |
 | Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and lightens the look so the launcher runs on less. |

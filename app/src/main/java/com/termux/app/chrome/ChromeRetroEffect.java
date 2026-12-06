@@ -82,11 +82,11 @@ public final class ChromeRetroEffect {
 
     /**
      * The look the chrome is drawn through: the user's terminal effect on the Terminal, none on
-     * Home.
+     * Home, and none for a pane look (Starfield) anywhere.
      */
     @NonNull
     public static PaneRetroStyle chromeStyle(@Nullable PaneRetroStyle style, boolean onHome) {
-        return style == null || onHome ? PaneRetroStyle.NONE : style;
+        return style == null || onHome || !style.drawsOnCard() ? PaneRetroStyle.NONE : style;
     }
 
     /** @param root the activity's root view, which holds every id in {@link #ROOT_IDS} */
