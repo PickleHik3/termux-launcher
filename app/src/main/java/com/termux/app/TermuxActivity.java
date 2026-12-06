@@ -42139,7 +42139,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new com.termux.app.tips.TipCardView.Style() {
                                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                                     // A hint stands over windows as a sheet does: the sheets' glass (round 4).
-                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
+                                    return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
                                 }
                                 @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
                                 @Override public int ink() { return style.ink(); }
@@ -43053,7 +43053,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveEdit).
+                return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
             }
 
             @Override public void release(@NonNull View anchor) {
