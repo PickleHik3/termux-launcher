@@ -51,8 +51,9 @@ final class CardExpectations {
         global.put("Text size > All settings", NONE);
 
         Map<String, String[]> keyboard = card("Keyboard");
-        keyboard.put("Opacity", new String[] {"look.own.KEYBOARD.OPACITY"});
-        keyboard.put("Blur", new String[] {"look.own.KEYBOARD.BLUR"});
+        // The rig's Dock is Docked: there the card's Opacity and Blur are the Control bar's (one sheet).
+        keyboard.put("Opacity", new String[] {"look.own.CONTROL_BAR.OPACITY"});
+        keyboard.put("Blur", new String[] {"look.own.CONTROL_BAR.BLUR"});
         keyboard.put("Form", keyed("keyboard_form"));
         keyboard.put("Height", keyed("keyboard_height"));
         keyboard.put("Key spacing", keyed("key_spacing"));
