@@ -253,6 +253,21 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void removingARowOffersTheSameUndoAsRemovingItems() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.addRow();
+        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
+        assertTrue(rows >= 2);
+        controller.select(Selection.row(0));
+        controller.removeSelected();
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals("the removal is offered", 1, screen.removals.size());
+        screen.undos.get(0).run();
+        assertEquals(rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
+    }
+
+    @Test
     public void anUndoOfferGoesStaleOnceAnotherStepFollowed() {
         controller.open();
         controller.picked(entry("key:tab"));

@@ -743,8 +743,14 @@ public final class DockEditorController {
     public void removeSelected() {
         if (mSelection.row >= 0) {
             int row = mSelection.row;
+            // The row's items are read before it goes: the notice names them and Undo puts them back.
+            List<DockItem> gone = new ArrayList<>();
+            DockLayouts before = layouts();
+            for (int page = 0; page < Math.max(1, layout().pageCount()); page++) {
+                gone.addAll(layout().itemsOf(row, page));
+            }
             closeCardQuietly();
-            step(DockEdit.removeRow(layouts(), mKind, row), null, removedRow(row));
+            if (step(DockEdit.removeRow(before, mKind, row), null, removedRow(row))) offerUndo(gone, before);
             return;
         }
         if (mSelection.items.isEmpty()) return;
