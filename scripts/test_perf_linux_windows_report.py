@@ -296,6 +296,24 @@ class PowerTest(unittest.TestCase):
         self.assertEqual(report.metric_cell([rounds[0][1]["desktop-a"]], "power_above_idle", 0), "charging")
         self.assertEqual(report.metric_cell([rounds[0][1]["window-a"]], "power_above_idle", 0), "800")
 
+    def test_contaminated_idle_is_not_a_baseline(self):
+        clean = {"power_mw": 1000.0}
+        dirty = {"power_mw": 1500.0, "x11_flags": ["a Single screen X server was already running"]}
+        rounds = [("1", {"idle-none": clean, "window-a": {"power_mw": 1800.0}}),
+                  ("2", {"idle-none": dirty, "window-a": {"power_mw": 1800.0}})]
+        report.annotate_power_above_idle(rounds)
+        self.assertAlmostEqual(rounds[0][1]["window-a"]["power_above_idle"], 800.0)  # floor 1000, not 1250
+        self.assertEqual(len(report.clean_base_rounds(rounds)), 1)
+        allbad = [("1", {"idle-none": dirty, "window-a": {"power_mw": 1800.0}})]
+        report.annotate_power_above_idle(allbad)
+        self.assertIsNone(allbad[0][1]["window-a"]["power_above_idle"])
+        self.assertEqual(report.clean_base_rounds(allbad), [])
+        # the CPU/PSS deltas use the same floor: no clean round -> n/a
+        allbad[0][1]["window-a"]["cpu_total_cores"] = 1.0
+        allbad[0][1]["idle-none"]["cpu_total_cores"] = 0.5
+        text = "\n".join(report.build_comparisons(allbad))
+        self.assertIn("every delta reads n/a", text)
+
     def test_no_idle_baseline_is_none(self):
         rounds = [("1", {"window-a": {"power_mw": 1800.0}})]
         report.annotate_power_above_idle(rounds)
@@ -365,11 +383,12 @@ class DesktopCpuTest(unittest.TestCase):
         # compositor 100+50, Xwayland 30, desktop 200, clients 400, launcher 300, surfaceflinger 20
         self.assertAlmostEqual(report.total_cores([100.0, 50.0, 30.0, 200.0, 400.0, 300.0, 20.0]), 1.1)
 
-    def test_top_desktop_by_median_over_rounds(self):
-        rounds = [("1", {"p": {"desktop_top": [("xfwm4", 30.0), ("panel", 10.0)]}}),
-                  ("2", {"p": {"desktop_top": [("xfwm4", 50.0), ("xfdesktop", 20.0)]}}),
+    def test_top_desktop_by_mean_over_rounds(self):
+        rounds = [("1", {"p": {"desktop_top": [("xfwm4", 30.0), ("panel", 10.0)], "cpu_desktop": 50.0}}),
+                  ("2", {"p": {"desktop_top": [("xfwm4", 50.0), ("xfdesktop", 20.0)], "cpu_desktop": 80.0}}),
                   ("3", {"q": {}})]
-        self.assertEqual(report.top_desktop(rounds, "p", 2), [("xfwm4", 40.0), ("xfdesktop", 20.0)])
+        # a process a round does not list counts 0 there (it is inside that round's "all others")
+        self.assertEqual(report.top_desktop(rounds, "p", 2), [("xfwm4", 40.0), ("xfdesktop", 10.0)])
         self.assertEqual(report.top_desktop(rounds, "q"), [])
 
     def test_presented_frames_per_second(self):
@@ -393,6 +412,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(report.column_of("desktop", "window"), "desktop in a window")
         self.assertEqual(report.column_of("desktop", "screen"), "desktop on Single screen")
         self.assertEqual(report.column_of("desktop", None), report.UNKNOWN_COLUMN)
+        self.assertEqual(report.column_of("desktop", "unknown"), report.UNKNOWN_COLUMN)  # in neither desktop column
 
     def test_desktop_column_follows_the_detected_backend_not_the_folder(self):
         # one folder holds a desktop phase on each backend
@@ -492,6 +512,21 @@ class FixUpDesktopTest(unittest.TestCase):
     def test_xserver_by_command_line_when_the_name_was_not_set(self):
         self.assertTrue(report.is_xserver("app_process", "app_process / com.termux.x11.CmdEntryPoint :0"))
         self.assertFalse(report.is_xserver("com.termux", ""))
+        # the bundled launcher's unnamed server (X11CliInstaller): app_process ... com.termux.x11.Loader
+        loader = "app_process -Xnoimage-dex2oat / com.termux.x11.Loader :1 -xstartup x"
+        self.assertTrue(report.is_xserver("app_process", loader))
+        rows = report.parse_pss_all("700\t1\t900\t" + loader + "\n")
+        self.assertEqual(report.pss_split(rows, [], [])["xserver"], 900)
+
+    def test_top_five_reconciles_when_leaders_change(self):
+        rounds = [("1", {"p": {"desktop_top": [("a", 80.0)], "cpu_desktop": 100.0}}),
+                  ("2", {"p": {"desktop_top": [("b", 80.0)], "cpu_desktop": 100.0}})]
+        top = report.top_desktop(rounds, "p")
+        total, rest = report.desktop_total_and_rest(rounds, "p", top)
+        self.assertEqual(total, 100.0)
+        self.assertAlmostEqual(sum(ms for _, ms in top) + rest, total)
+        self.assertEqual(dict(top), {"a": 40.0, "b": 40.0})
+        self.assertAlmostEqual(rest, 20.0)
         self.assertFalse(report.is_xserver(None, None))
 
     def test_reparented_session_service_counts_as_desktop(self):

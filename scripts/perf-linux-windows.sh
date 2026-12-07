@@ -441,8 +441,16 @@ COMP_ORIG="" COMP_EFFECTIVE="" COMP_CHANGED=0
 # record time, which run now: pre-existing or one that appeared during the run (run-started).
 X11_PRE_PIDS=" " X11_AT_START=""
 SESSION_ENVF="\$TMPDIR/$RUN_DIR_NAME/session.env"
+# The device run folder is this run's only after the lock in it was taken (see take_run_lock); the
+# marker file in it says a compositing restore is owed, which keeps a later run from taking it over.
+RUN_OWNED=0
+RESTORE_OWED_F="\$TMPDIR/$RUN_DIR_NAME/restore-owed"
 
-pid_alive() { [ -n "$(runas "[ -d /proc/$1 ] && echo y")" ]; }
+# Alive means a process whose state is not Z (a zombie: exited, not reaped, /proc entry still there)
+# or X (dead).
+pid_alive() {
+  [ -n "$(runas "s=\"\$(sed -n 's/^State:[[:space:]]*\\(.\\).*/\\1/p' /proc/$1/status 2>/dev/null)\"; case \"\$s\" in '' | Z | X) ;; *) echo y ;; esac")" ]
+}
 
 close_windows() {
   local id
@@ -490,21 +498,24 @@ restore_compositing() {
   for _ in 1 2 3; do
     if [ "$COMP_ORIG" = unset ]; then
       now="$(xfwm_get "" reset 2>/dev/null || true)"
-      if [ "$now" = UNSET ]; then COMP_CHANGED=0; return 0; fi
+      if [ "$now" = UNSET ]; then COMP_CHANGED=0; runas "rm -f \"$RESTORE_OWED_F\"" >/dev/null 2>&1 || true; return 0; fi
     else
       now="$(xfwm_get "$COMP_ORIG" 2>/dev/null || true)"
-      if [ "$now" = "$COMP_ORIG" ]; then COMP_CHANGED=0; return 0; fi
+      if [ "$now" = "$COMP_ORIG" ]; then COMP_CHANGED=0; runas "rm -f \"$RESTORE_OWED_F\"" >/dev/null 2>&1 || true; return 0; fi
     fi
     sleep 1
   done
   echo "perf-linux-windows: WARNING: could not put xfwm4's compositing back to '$COMP_ORIG' (read back '$now'); the run stops. Restore it by hand in the desktop session: $(comp_manual_cmd "$COMP_ORIG")" >&2
-  echo "compositing_not_restored: original $COMP_ORIG; by hand: $(comp_manual_cmd "$COMP_ORIG")" >>"$OUT/run.txt"
+  echo "compositing_not_restored: original $COMP_ORIG; by hand: $(comp_manual_cmd "$COMP_ORIG"); desktop session left open" >>"$OUT/run.txt"
   return 1
 }
 
 close_sessions() {
   local p n
   restore_compositing || true # still owed when it fails: close_phase stops the run on it
+  # The session's bus is what the retry and the by-hand command need: while the restore is owed the
+  # session stays open (its pids stay listed, so the cleanup tries again).
+  [ "$COMP_CHANGED" != 1 ] || return 0
   for p in "${SESSION_PIDS[@]:-}"; do
     [ -n "$p" ] || continue
     runas "kill -TERM $p 2>/dev/null; true" >/dev/null 2>&1 || true
@@ -558,7 +569,14 @@ cleanup() {
   close_windows
   close_sessions
   close_clients
-  runas "rm -rf \"\$TMPDIR/$RUN_DIR_NAME\"" >/dev/null 2>&1 || true
+  if [ "$COMP_CHANGED" = 1 ]; then
+    # Keep the folder (it holds the lock and the restore-owed marker) and the session; fail the run.
+    echo "perf-linux-windows: the desktop session was LEFT OPEN because xfwm4's compositing is still not back at '$COMP_ORIG'. Restore it by hand in that session: $(comp_manual_cmd "$COMP_ORIG")" >&2
+    echo "perf-linux-windows: the device folder \$TMPDIR/$RUN_DIR_NAME (this run's lock) is kept; remove it by hand once the setting is back" >&2
+    [ "$rc" -ne 0 ] || rc=1
+  elif [ "$RUN_OWNED" = 1 ]; then
+    runas "rm -rf \"\$TMPDIR/$RUN_DIR_NAME\"" >/dev/null 2>&1 || true
+  fi
   adb_ shell "rm -f $DEVICE_TMP/linux-windows-*.pftrace" >/dev/null 2>&1 || true
   if [ -n "$MANUAL_LEFT" ]; then echo "perf-linux-windows: left open on purpose (--manual-close):$MANUAL_LEFT" >&2; fi
   report_x11_left
@@ -603,7 +621,34 @@ play() {
 # --- preflight --------------------------------------------------------------------------------
 [ -f "$PBTXT" ] || die "missing $PBTXT"
 adb_ get-state >/dev/null 2>&1 || die "no device with serial '$DEVICE'"
+
+# One run per device: the device run folder holds the run's restore state, so it is taken with an
+# atomic mkdir (no -p) and a lock file in it, "<tag> <host> <host pid>". A folder that exists is
+# refused, unless its lock is stale: same host, that host pid gone, no process of that tag left, and
+# no compositing restore owed. Nothing deletes a folder this run does not own (RUN_OWNED).
+take_run_lock() {
+  local dirq="\$TMPDIR/$RUN_DIR_NAME" held otag="" ohost="" opid="" left owed
+  if [ "$(runas "mkdir \"$dirq\" 2>/dev/null && echo y" || true)" != y ]; then
+    held="$(runas "cat \"$dirq/lock\" 2>/dev/null" | head -1 || true)"
+    read -r otag ohost opid <<<"$held"
+    if [ -z "$otag" ] || [ "$ohost" != "$(hostname)" ] || kill -0 "$opid" 2>/dev/null; then
+      die "another run holds the device folder $RUN_DIR_NAME (lock: '${held:-none}'; this run is $TAG, pid $$): not starting. If no run is going, remove the folder on the device by hand."
+    fi
+    left="$(runas "TAG=$otag; $DEV_TAGGED" | head -1 || true)"
+    owed="$(runas "[ -e \"$RESTORE_OWED_F\" ] && cat \"$RESTORE_OWED_F\"" || true)"
+    if [ -n "$left" ] || [ -n "$owed" ]; then
+      [ -z "$owed" ] || echo "perf-linux-windows: the earlier run owes xfwm4 a compositing restore to '$owed': put it back by hand in the desktop session" >&2
+      die "an earlier run ($otag, host pid $opid, gone) left processes running or a compositing restore owed: not taking over its folder; deal with that, then remove the folder on the device by hand."
+    fi
+    echo "perf-linux-windows: NOTE: taking over the device folder of a stale run ($otag, host pid $opid gone, no tagged process, no restore owed)" >&2
+    runas "rm -rf \"$dirq\"; mkdir \"$dirq\"" >/dev/null 2>&1 || true
+  fi
+  runas "printf '%s %s %s\\n' '$TAG' '$(hostname)' '$$' > \"$dirq/lock\"" >/dev/null
+  [ "$(runas "cut -d' ' -f1 \"$dirq/lock\"" | head -1)" = "$TAG" ] || die "could not take the lock in the device folder"
+  RUN_OWNED=1
+}
 trap cleanup EXIT
+take_run_lock
 sh_ "$GATE && echo ok" | grep -q ok || die "the launcher is not in front: the developer may be using the phone; not starting"
 
 # Commands the selected phases use (found by name in their commands), plus the runner's own.
@@ -883,10 +928,21 @@ session_prepare() { # round phase-index strict|lenient
     return 0
   fi
   SESSION_DISPLAY="$disp"
-  SESSION_BACKEND=screen
+  # Positive evidence only: window = an Xwayland serves that DISPLAY, screen = a "termux-x11 <package>"
+  # server does; no match, or both, = unknown.
+  local is_win=0 is_scr=0
   while read -r pid d; do
-    if [ "$d" = "$disp" ]; then SESSION_BACKEND=window; fi
+    if [ "$d" = "$disp" ]; then is_win=1; fi
   done <<<"$(dev_xwayland_all)"
+  while read -r pid d; do
+    if [ "$d" = "$disp" ]; then is_scr=1; fi
+  done <<<"$(dev_x11servers 2>/dev/null || true)"
+  SESSION_BACKEND=unknown
+  if [ "$is_win" = 1 ] && [ "$is_scr" = 0 ]; then SESSION_BACKEND=window; fi
+  if [ "$is_scr" = 1 ] && [ "$is_win" = 0 ]; then SESSION_BACKEND=screen; fi
+  if [ "$SESSION_BACKEND" = unknown ]; then
+    echo "perf-linux-windows: WARNING: phase $name: no Xwayland or termux-x11 server matches the session's DISPLAY $disp; its backend is recorded as unknown" >&2
+  fi
   # xfwm4's compositing key: read always, changed only by the phase's xfwm-compositing line.
   v="$(xfwm_get 2>/dev/null || true)"
   # A key that was never set is Xfce's default (compositing on); it is put back by a reset.
@@ -907,6 +963,7 @@ session_prepare() { # round phase-index strict|lenient
     esac
     if [ "$t" != "$v" ]; then
       COMP_ORIG="$orig" COMP_CHANGED=1 # owed from here on: cleanup puts it back
+      runas "printf '%s\\n' '$orig' > \"$RESTORE_OWED_F\"" >/dev/null 2>&1 || true
       got="$(xfwm_get "$t" 2>/dev/null || true)"
       [ "$got" = "$t" ] || die "phase $name: could not set xfwm4's compositing to $t (got '$got'); it will be put back to $orig"
       COMP_EFFECTIVE="$t"
@@ -1105,7 +1162,7 @@ run_phase() { # round phase-index
   record_phase "$1" "$idx"
 }
 
-runas "rm -rf \"\$TMPDIR/$RUN_DIR_NAME\"; mkdir -p \"\$TMPDIR/$RUN_DIR_NAME/files\"" >/dev/null
+runas "mkdir -p \"\$TMPDIR/$RUN_DIR_NAME/files\"" >/dev/null
 # The shipped workload files (@FILES@ in a scenario), written through run-as, never pushed into app data.
 if [ -d "$FILES_DIR" ]; then
   for f in "$FILES_DIR"/*; do

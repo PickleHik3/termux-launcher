@@ -29,7 +29,10 @@
 # The Single screen pass starts the app's own X server (termux-x11), and this runner cannot stop it
 # (the app has no stop route a shell can reach, and a process is never killed by name). It stays up
 # after the pass: the runner records which servers ran at each phase's start, and the report flags every
-# phase that ran beside one (run idle-none first, and restart the display from the app between passes).
+# phase that ran beside one. Restart the display from the app before pass 2: its round 1 idle-none is then
+# the only clean floor of that pass (the report leaves out every idle-none that ran beside a server,
+# so round 2's is not used; with no clean idle-none the "above idle" columns read n/a). For more clean
+# floors in pass 2, run it as ROUNDS=1 several times into separate folders, restarting the display each time.
 #
 # Phases are ordered workload by workload (window then desktop) so drift over a long run spreads
 # evenly over the setups. The grammar is in linux-windows.txt's header.

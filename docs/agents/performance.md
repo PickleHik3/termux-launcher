@@ -170,7 +170,9 @@ client or session was dead, or whose glmark2 never printed a renderer, is `inval
 it so and keeps it out of every median and comparison. The Single screen X server (`termux-x11`) is
 counted with Xwayland under "X servers". The run cannot stop it (no route a shell can reach), so a
 server that survives a Single screen phase pollutes the phases after it; every phase that started
-beside one is flagged in the summary, and `idle-none` is best run before any Single screen phase.
+beside one is flagged in the summary. Restart the display before pass 2: its round 1 `idle-none` is
+then the only clean floor, and an `idle-none` that ran beside a server is left out of the "above idle"
+floor (no clean one: those columns read n/a).
 
 ## Done
 

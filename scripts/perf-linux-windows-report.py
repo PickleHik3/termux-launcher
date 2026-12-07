@@ -331,7 +331,9 @@ def is_xserver(name, cmdline=""):
         word = first_word(text)
         if "Xwayland" in word or word == "termux-x11":
             return True
-    return "com.termux.x11.CmdEntryPoint" in (cmdline or "")
+    # The bundled launcher's server before app_process renames itself: `app_process ... com.termux.x11.Loader`
+    # (X11CliInstaller), or the CmdEntryPoint class of the upstream build.
+    return any(c in (cmdline or "") for c in ("com.termux.x11.CmdEntryPoint", "com.termux.x11.Loader"))
 
 
 def xserver_upids(named_rows):
@@ -555,7 +557,7 @@ def pss_split(rows, client_pids, session_pids, marked_pids=()):
             key = "compositor"
         elif first == APP or first.startswith(APP + ":"):
             key = "launcher"
-        elif is_xserver(cmd):
+        elif is_xserver(first, cmd):
             key = "xserver"
         elif pid in clients:
             key = "clients"
@@ -588,25 +590,40 @@ def winsize_text(sizes):
                      for n, s in sizes.items() for w, h in [s or (0, 0)])
 
 
-def top_desktop(rounds, phase, limit=5):
-    """The busiest desktop processes of a phase: [(name, median ms/s over the rounds that have it)],
-    highest first. Each round carries st['desktop_top'] = [(name, ms/s)]."""
-    seen = {}
+def desktop_rounds(rounds, phase):
+    """The stats of the rounds that have both a desktop top list and a desktop total for the phase:
+    the one set the top-five table is computed over, so its rows add up."""
+    out = []
     for _, phases in rounds:
-        for name, ms in (phases.get(phase, {}).get("desktop_top") or []):
-            seen.setdefault(name, []).append(ms)
-    ranked = sorted(((name, median(v)) for name, v in seen.items()), key=lambda x: -x[1])
+        st = phases.get(phase, {})
+        if st.get("desktop_top") and st.get("cpu_desktop") is not None:
+            out.append(st)
+    return out
+
+
+def top_desktop(rounds, phase, limit=5):
+    """The busiest desktop processes of a phase: [(name, mean ms/s over the rounds of desktop_rounds)],
+    highest first; a round that does not list a process counts it as 0 (it was under that round's
+    top rows, inside 'all others'). A mean, not a median, because only means add up: the listed rows
+    and the rest then equal the mean desktop total of the same rounds."""
+    used = desktop_rounds(rounds, phase)
+    totals = {}
+    for st in used:
+        for name, ms in st["desktop_top"]:
+            totals[name] = totals.get(name, 0.0) + ms
+    ranked = sorted(((name, t / len(used)) for name, t in totals.items()), key=lambda x: -x[1])
     return ranked[:limit]
 
 
 def desktop_total_and_rest(rounds, phase, top):
-    """(desktop total ms/s, everything outside the listed top rows) for a phase: the total is the
-    median over the rounds, the rest is the total minus what the top rows add up to, so a row of the
-    table always sums to its total. (None, None) when the phase has no desktop CPU."""
-    total = median([st.get("cpu_desktop") for _, phases in rounds
-                    for st in [phases.get(phase, {})] if st.get("cpu_desktop") is not None])
-    if total is None:
+    """(desktop total ms/s, everything outside the listed top rows) for a phase: the total is the mean
+    over the rounds of desktop_rounds (the ones top was computed over), the rest is the total minus
+    what the top rows add up to, so a row of the table always sums to its total. (None, None) when
+    the phase has no desktop CPU."""
+    used = desktop_rounds(rounds, phase)
+    if not used:
         return None, None
+    total = mean([st["cpu_desktop"] for st in used])
     return total, max(0.0, total - sum(ms for _, ms in top))
 
 
@@ -622,11 +639,18 @@ def rank_processes(rows, seconds, limit=5):
     return ranked[:limit], sum(by_name.values())
 
 
+def clean_base_rounds(rounds, base="idle-none"):
+    """The rounds whose base phase can be a floor: it ran, is valid and did not run beside a Single
+    screen X server (a surviving server adds CPU, memory and power to it)."""
+    return [(r, phases) for r, phases in rounds
+            if base in phases and not phases[base].get("invalid") and not phases[base].get("x11_flags")]
+
+
 def annotate_power_above_idle(rounds, base="idle-none"):
     """Sets st['power_above_idle'] (mW) on every phase of every round: its power minus the median
     power of the base phase, None when either is missing or the phone was charging."""
-    base_values = [phases[base].get("power_mw") for _, phases in rounds
-                   if base in phases and not phases[base].get("charging") and not phases[base].get("invalid")]
+    base_values = [phases[base].get("power_mw") for _, phases in clean_base_rounds(rounds, base)
+                   if not phases[base].get("charging")]
     base_mw = median(base_values)
     for _, phases in rounds:
         for st in phases.values():
@@ -1184,8 +1208,8 @@ def build_tables(all_rounds):
                         + [num(rest), num(total)])
     if rows:
         L.extend(["### Desktop: the five busiest processes (ms per second of trace; the desktop is the "
-                  "session's processes by parentage and by its marker, so the row adds up to its "
-                  "total)", ""] +
+                  "session's processes by parentage and by its marker; the mean over the rounds that "
+                  "have them, so the row adds up to its total)", ""] +
                  table(["phase", "1", "2", "3", "4", "5", "all others", "desktop total"], rows) + [""])
     return L
 
@@ -1207,19 +1231,26 @@ def build_comparisons(all_rounds):
     L += [f"### Each phase against {base} (phase minus {base})", ""]
     if base not in order:
         return L + [f"{base} did not run."]
+    # The floor is the base phase's clean rounds only: a base that ran beside a Single screen X server
+    # is not an idle baseline, and with no clean round every delta reads n/a.
+    floor = clean_base_rounds(rounds, base)
+    note = []
+    if len(floor) < len([1 for _, p in rounds if base in p]):
+        note = [f"{base} rounds that ran beside a Single screen X server (or were invalid) are not used "
+                f"as the floor: {len(floor)} clean round(s) left" + (" (every delta reads n/a)." if not floor else "."), ""]
     rows = []
     for ph in order:
         if ph == base:
             continue
         rows.append([ph,
-                     signed(delta(med(rounds, base, "cpu_total_cores"), med(rounds, ph, "cpu_total_cores")), 2),
-                     signed(delta(med(rounds, base, "cpu_main"), med(rounds, ph, "cpu_main"))),
-                     signed(mb(delta(med(rounds, base, "pss_launcher"), med(rounds, ph, "pss_launcher")))),
-                     signed(mb(delta(med(rounds, base, "pss_compositor"), med(rounds, ph, "pss_compositor")))),
-                     signed(delta(med(rounds, base, "jank_any"), med(rounds, ph, "jank_any")), 2),
+                     signed(delta(med(floor, base, "cpu_total_cores"), med(rounds, ph, "cpu_total_cores")), 2),
+                     signed(delta(med(floor, base, "cpu_main"), med(rounds, ph, "cpu_main"))),
+                     signed(mb(delta(med(floor, base, "pss_launcher"), med(rounds, ph, "pss_launcher")))),
+                     signed(mb(delta(med(floor, base, "pss_compositor"), med(rounds, ph, "pss_compositor")))),
+                     signed(delta(med(floor, base, "jank_any"), med(rounds, ph, "jank_any")), 2),
                      signed(med(rounds, ph, "power_above_idle"), 0),
-                     signed(mb(delta(med(rounds, base, "pss_total_kb"), med(rounds, ph, "pss_total_kb"))))])
-    return L + table(["phase", "total CPU cores", "launcher main ms/s", "PSS launcher MB",
+                     signed(mb(delta(med(floor, base, "pss_total_kb"), med(rounds, ph, "pss_total_kb"))))])
+    return L + note + table(["phase", "total CPU cores", "launcher main ms/s", "PSS launcher MB",
                       "PSS compositor MB", "janky share (any)", "power mW", "PSS total MB"], rows)
 
 
