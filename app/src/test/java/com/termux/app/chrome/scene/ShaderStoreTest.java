@@ -415,4 +415,12 @@ public class ShaderStoreTest {
         for (ShaderStore.Entry e : entries) if (e.id.equals(id)) n++;
         return n;
     }
+
+    @Test
+    public void aShaderRateKeepsStillAndTheThreeFrameRates() {
+        for (int hz : new int[] {0, 15, 30, 60}) {
+            assertEquals(hz, new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, hz, null, null).rateHz);
+        }
+        assertEquals(30, new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, 45, null, null).rateHz);
+    }
 }

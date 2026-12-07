@@ -1,4 +1,4 @@
-// Uses iTime, iResolution.
+// Uses iTime, iResolution, tlViewOffset.
 // Water: caustic ripples and slow waves bending a drifting picture (the built-in mesh gradient).
 // Adapted from Paper Design shaders (Apache-2.0) through the AGSL port in AndroidPoet/mirage
 // at 9da9b00f678d57ce9989838ac513ffa88a11b038 (Apache-2.0, Copyright 2026 Ranbir Singh).
@@ -72,6 +72,8 @@ float causticNoise(vec2 uv, float t, float scale) {
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 imageUV = vec2(fragCoord.x / iResolution.x, 1.0 - fragCoord.y / iResolution.y);
+    // The pan in screens (the picture's y runs down, like the stack): the sheet moves 0.30 per page.
+    imageUV += tlViewOffset * 0.30;
     float t = iTime * 0.5;
     vec2 patternUV = (imageUV - 0.5) * vec2(iResolution.x / iResolution.y, 1.0) / 0.1;
 

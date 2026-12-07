@@ -49,4 +49,20 @@ public class SceneFramePolicyTest {
         assertTrue(SceneFramePolicy.holdAtStill(false, 4));    // critical
         assertTrue(SceneFramePolicy.holdAtStill(false, 6));    // shutdown
     }
+
+    @Test
+    public void atStillAnEventFrameAlsoRedrawsTheGlass() {
+        long still = SceneFramePolicy.ambientPeriodNs(SceneFramePolicy.defaultGlassRate(0));
+        assertEquals(Long.MAX_VALUE, still);
+        assertTrue(SceneFramePolicy.glassDue(true, true, still, 0L, 1_000_000_000L));
+        assertFalse(SceneFramePolicy.glassDue(true, false, still, 0L, 1_000_000_000L));
+    }
+
+    @Test
+    public void whileAnimatedTheGlassKeepsItsOwnPeriodEvenOnAnEventFrame() {
+        long period = SceneFramePolicy.ambientPeriodNs(15);
+        assertFalse(SceneFramePolicy.glassDue(false, true, period, 1_000_000_000L, 1_010_000_000L));
+        assertTrue(SceneFramePolicy.glassDue(false, false, period, 0L, 1_000_000_000L));
+        assertFalse(SceneFramePolicy.glassDue(false, true, Long.MAX_VALUE, 0L, 1_000_000_000L));
+    }
 }

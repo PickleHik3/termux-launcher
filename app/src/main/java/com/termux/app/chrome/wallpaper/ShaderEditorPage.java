@@ -242,13 +242,22 @@ public final class ShaderEditorPage {
         MaterialButton b15 = rateRow.findViewById(R.id.segmented_pill_default);
         MaterialButton b30 = rateRow.findViewById(R.id.segmented_pill_capsule);
         MaterialButton b60 = rateRow.findViewById(R.id.segmented_pill_third);
-        b15.setText(R.string.live_rate_15);
-        b30.setText(R.string.live_rate_30);
-        b60.setText(R.string.live_rate_60);
+        MaterialButton bStill = rateRow.findViewById(R.id.segmented_pill_fourth);
+        b15.setText(R.string.live_rate_still);
+        b30.setText(R.string.live_rate_15);
+        b60.setText(R.string.live_rate_30);
+        bStill.setText(R.string.live_rate_60);
         b60.setVisibility(View.VISIBLE);
-        b15.setTag(15);
-        b30.setTag(30);
-        b60.setTag(60);
+        bStill.setVisibility(View.VISIBLE);
+        for (MaterialButton rb : new MaterialButton[] {b15, b30, b60, bStill}) {
+            rb.setMinWidth(0);
+            rb.setSingleLine(true);
+            rb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
+        b15.setTag(0);
+        b30.setTag(15);
+        b60.setTag(30);
+        bStill.setTag(60);
         mRate.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (mBinding || !isChecked) return;
             View b = group.findViewById(checkedId);
