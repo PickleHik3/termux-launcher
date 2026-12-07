@@ -1214,6 +1214,14 @@ public final class TilingStack {
         if (next != null) focusIn(workspace, next);
     }
 
+    /** Told of each window that joins another's group, for the desktop's log (diag: auto-tabbing). */
+    public interface JoinLog {
+        void joined(long id, long targetId, @NonNull String mode);
+    }
+
+    /** The desktop's {@link JoinLog}; null on copies (a landing preview never logs). */
+    @Nullable public JoinLog joinLog;
+
     private boolean join(long id, long targetId, @NonNull TileGroup.Mode mode, boolean before) {
         if (id == targetId) return false;
         TilingWindow window = window(id);
@@ -1240,6 +1248,7 @@ public final class TilingStack {
             || (mode == TileGroup.Mode.TABS && groupHadFocus)) focusIn(workspace, window);
         else if (mode == TileGroup.Mode.TABS) group.active = group.windows.indexOf(window);
         normalize();
+        if (joinLog != null) joinLog.joined(id, targetId, mode.key);
         return true;
     }
 

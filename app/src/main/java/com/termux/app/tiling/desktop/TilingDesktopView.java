@@ -4365,9 +4365,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (changed) haloMoved();
         }
 
+        /**
+         * Also squares a pane's corners on the titlebar's edge: the frame's outline rounds the
+         * window, and the bar is the padding on its side.
+         */
         @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
             if (changed) haloMoved();
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child instanceof com.termux.app.terminal.PaneContentFrame) {
+                    ((com.termux.app.terminal.PaneContentFrame) child)
+                        .setSquareEdges(getPaddingTop() > 0, getPaddingBottom() > 0);
+                }
+            }
         }
 
         /**

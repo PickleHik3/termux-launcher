@@ -87,4 +87,16 @@ public class PaneContentFramePaddingTest {
         assertEquals(vertical, terminal.getTop() + Math.min(headroom, vertical));
         assertTrue("the top margin never exceeds the bottom's", terminal.getTop() <= vertical);
     }
+    @Test
+    public void aSquaredEdgeDropsItsCornersFromTheBand() {
+        PaneContentFrame frame = new PaneContentFrame(RuntimeEnvironment.getApplication());
+        org.junit.Assert.assertArrayEquals(new float[] {9f, 9f, 9f, 9f, 9f, 9f, 9f, 9f},
+            frame.bandRadii(9f), 0f);
+        frame.setSquareEdges(true, false);
+        org.junit.Assert.assertArrayEquals("a bar on top: the top corners are the window's",
+            new float[] {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f}, frame.bandRadii(9f), 0f);
+        frame.setSquareEdges(false, true);
+        org.junit.Assert.assertArrayEquals("a bar at the bottom: the bottom corners are",
+            new float[] {9f, 9f, 9f, 9f, 0f, 0f, 0f, 0f}, frame.bandRadii(9f), 0f);
+    }
 }
