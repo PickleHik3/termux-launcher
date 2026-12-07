@@ -36,6 +36,7 @@ public final class DockItem {
         mHeight = height;
     }
 
+    /** A new button, one line tall on its row's first line; {@link #withButton} changes a placed one. */
     @NonNull
     public static DockItem button(@NonNull DockButton button, int first, int width, int pill) {
         return new DockItem(button, null, first, width, pill, 0, 1);
@@ -118,6 +119,12 @@ public final class DockItem {
     /** Whether the item and {@code other} share a cell on some line. */
     public boolean overlaps(@NonNull DockItem other) {
         return mFirst < other.end() && other.mFirst < end() && mLine < other.lineEnd() && other.mLine < lineEnd();
+    }
+
+    /** This button doing what {@code button} does, in the same cells, lines and pill. */
+    @NonNull
+    public DockItem withButton(@NonNull DockButton button) {
+        return new DockItem(button, null, mFirst, mWidth, mPill, mLine, mHeight);
     }
 
     @NonNull

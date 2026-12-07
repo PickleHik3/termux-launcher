@@ -136,4 +136,28 @@ public class DockSwitchPolicyTest {
             }
         }
     }
+
+    @Test
+    public void drawerOffKeepsABandWithTallPinnedApps() {
+        DockLayout home = DockLayoutDefaults.home(false, true, false);
+        List<DockRow> rows = new ArrayList<>(home.rows());
+        int apps = -1;
+        for (int r = 0; r < rows.size(); r++) if (rows.get(r).holds(DockBlock.PINNED_APPS)) apps = r;
+        List<DockItem> items = new ArrayList<>();
+        for (DockItem item : rows.get(apps).pages().get(0)) {
+            items.add(item.block() == DockBlock.PINNED_APPS ? item.withHeight(2) : item);
+        }
+        rows.set(apps, rows.get(apps).withPage(0, items).withLines(2));
+        DockLayout tall = home.withRows(rows);
+        assertFalse(DockLimits.check(tall).toString(), DockLimits.check(tall).isProblem());
+        DockLayout out = DockSwitchPolicy.apply(tall, DRAWER, OFF);
+        assertFalse(DockLimits.check(out).toString(), DockLimits.check(out).isProblem());
+        DockRow band = out.rows().get(apps);
+        assertEquals(2, band.lines());
+        assertEquals(items.size() - 1, band.itemsOf(0).size());
+        for (DockItem item : band.itemsOf(0)) {
+            assertTrue(items.contains(item));
+            if (item.block() == DockBlock.PINNED_APPS) assertEquals(2, item.height());
+        }
+    }
 }

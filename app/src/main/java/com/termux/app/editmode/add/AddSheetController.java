@@ -228,6 +228,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
     /** The sheet has closed, however: nothing is loading and the Look is no longer followed. */
     private void released() {
         endCarry();
+        // A close that a reopen overtook (open() closes the old sheet first) lets go of nothing.
+        if (mView == null || !mView.isOpen()) {
+            for (AddTarget target : orderedTargets()) target.sheetClosed();
+        }
         WidgetAddSource widgets = mHost.widgets();
         if (widgets != null) widgets.cancelCatalog();
         mHost.listenLook(null);

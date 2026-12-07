@@ -80,7 +80,7 @@ public final class DockSwitchPolicy {
                 pages.add(kept);
             }
             if (rowChanged) {
-                rows.set(r, new DockRow(pages, row.show(), row.everyPage()));
+                rows.set(r, row.withPages(pages));
                 changed = true;
             }
         }

@@ -905,6 +905,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return block != null && spot.page == 0 && old.width() >= block.minCells();
     }
 
+    @Override
+    public void sheetClosed() {
+        DockEditorController controller = mController;
+        if (controller != null) controller.endAdd();
+    }
+
     @Nullable
     @Override
     public String place(@NonNull AddItem item, @Nullable String replacing) {

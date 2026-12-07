@@ -219,4 +219,46 @@ public class DockSpansTest {
         assertEquals(0, kept.line());
         assertEquals(2, kept.height());
     }
+
+    /** Terminal: a band of three lines, a tall button from line 2 down beside a button above it. */
+    private static DockLayouts tallFromLineTwo() {
+        DockItem tall = DockItem.button(DockButton.of(DockAct.key("tab")), 3, 2, DockItem.NO_PILL).withLine(1).withHeight(2);
+        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(key("esc", 3), tall)),
+            DockRow.Show.ALWAYS, false).withLines(3);
+        return DockLayouts.linked(DockLayoutDefaults.home(false, false, false),
+            DockLayout.of(Collections.singletonList(band)));
+    }
+
+    @Test
+    public void changingWhatATallLowerButtonDoesKeepsItsCellsAndLines() {
+        DockLayouts layouts = tallFromLineTwo();
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        com.termux.app.controlbar.dock.edit.DockEdit.Result result = com.termux.app.controlbar.dock.edit.DockEdit.setButton(
+            layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 3, 1),
+            DockButton.of(DockAct.key("enter")));
+        assertTrue(result.message(), result.isOk());
+        DockItem changed = null;
+        for (DockItem item : result.layouts().of(DockLayoutKind.TERMINAL).itemsOf(0, 0)) {
+            if (item.button().tap().equals(DockAct.key("enter"))) changed = item;
+        }
+        assertEquals(3, changed.first());
+        assertEquals(2, changed.width());
+        assertEquals(1, changed.line());
+        assertEquals(2, changed.height());
+    }
+
+    @Test
+    public void addingAndRemovingAnUnrelatedPageKeepsATwoLineBand() {
+        DockLayouts layouts = tall();
+        com.termux.app.controlbar.dock.edit.DockEdit.Result added = com.termux.app.controlbar.dock.edit.DockEdit.addPage(
+            layouts, DockLayoutKind.HOME, 0);
+        assertTrue(added.message(), added.isOk());
+        DockRow grown = added.layouts().of(DockLayoutKind.HOME).rows().get(0);
+        assertEquals(2, grown.lines());
+        assertEquals(3, grown.pages().size());
+        com.termux.app.controlbar.dock.edit.DockEdit.Result removed = com.termux.app.controlbar.dock.edit.DockEdit.removePage(
+            added.layouts(), DockLayoutKind.HOME, 0, 2);
+        assertTrue(removed.message(), removed.isOk());
+        assertEquals(layouts.of(DockLayoutKind.HOME), removed.layouts().of(DockLayoutKind.HOME));
+    }
 }

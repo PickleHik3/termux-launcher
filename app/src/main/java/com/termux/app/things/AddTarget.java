@@ -48,6 +48,10 @@ public interface AddTarget {
     default void carryLeft(@NonNull AddItem item) {
     }
 
+    /** The Add sheet closed without opening again: what this target aimed the sheet at is let go. */
+    default void sheetClosed() {
+    }
+
     /** Whether this target fills the page behind the others (Home): asked last for a carry. */
     default boolean behind() {
         return false;

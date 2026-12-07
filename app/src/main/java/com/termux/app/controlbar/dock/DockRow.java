@@ -48,7 +48,10 @@ public final class DockRow {
     private final boolean mEveryPage;
     private final int mLines;
 
-    /** A row one line tall. */
+    /**
+     * A new row one line tall. An existing row is rebuilt through its {@code with...} methods
+     * ({@link #withPages}, {@link #withPage}), which keep its height in lines.
+     */
     public DockRow(@NonNull List<List<DockItem>> pages, @NonNull Show show, boolean everyPage) {
         this(pages, show, everyPage, 1);
     }
@@ -250,6 +253,12 @@ public final class DockRow {
         List<List<DockItem>> pages = new ArrayList<>(mPages);
         while (pages.size() <= page) pages.add(Collections.<DockItem>emptyList());
         pages.set(page, items);
+        return new DockRow(pages, mShow, mEveryPage, mLines);
+    }
+
+    /** This row with {@code pages} as its pages, keeping its marks and its height in lines. */
+    @NonNull
+    public DockRow withPages(@NonNull List<List<DockItem>> pages) {
         return new DockRow(pages, mShow, mEveryPage, mLines);
     }
 

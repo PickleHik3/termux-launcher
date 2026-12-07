@@ -101,6 +101,18 @@ public final class DockEdit {
             return new Spot(row, page, first, line);
         }
 
+        /** Where {@code item} stands on {@code page} of {@code row}: its first cell and its first line. */
+        @NonNull
+        public static Spot at(int row, int page, @NonNull DockItem item) {
+            return new Spot(row, page, item.first(), item.line());
+        }
+
+        /** This spot in row {@code row}, on the same page, cell and line. */
+        @NonNull
+        public Spot withRow(int row) {
+            return new Spot(row, page, first, line);
+        }
+
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Spot)) return false;
@@ -278,6 +290,43 @@ public final class DockEdit {
     }
 
     /**
+     * Removes every item at {@code spots} as one change: each is found in the layout as it stands
+     * before any goes, so a band that splits once they are gone never moves one still to come.
+     * Refused, removing nothing, when a spot names no item.
+     */
+    @NonNull
+    public static Result removeAll(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                   @Nullable List<Spot> spots) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        if (spots == null || spots.isEmpty()) return Result.refused(NO_ITEM);
+        DockLayout layout = layouts.of(kind);
+        // Row -> page -> the items that go, all resolved against the layout before the change.
+        java.util.TreeMap<Integer, java.util.Map<Integer, Set<DockItem>>> going = new java.util.TreeMap<>();
+        for (Spot spot : spots) {
+            int at = indexOf(layout, spot);
+            if (at < 0) return Result.refused(NO_ITEM);
+            DockItem item = pageOf(layout, spot.row, spot.page).get(at);
+            java.util.Map<Integer, Set<DockItem>> pages = going.get(spot.row);
+            if (pages == null) going.put(spot.row, pages = new java.util.HashMap<>());
+            Set<DockItem> items = pages.get(spot.page);
+            if (items == null) pages.put(spot.page, items = new HashSet<>());
+            items.add(item);
+        }
+        DockLayout next = layout;
+        for (java.util.Map.Entry<Integer, java.util.Map<Integer, Set<DockItem>>> row : going.entrySet()) {
+            for (java.util.Map.Entry<Integer, Set<DockItem>> page : row.getValue().entrySet()) {
+                List<DockItem> kept = new ArrayList<>(pageOf(next, row.getKey(), page.getKey()));
+                kept.removeAll(page.getValue());
+                next = setPage(next, row.getKey(), page.getKey(), kept);
+            }
+        }
+        // Split the bands bottom up, so the rows above keep their indexes while a lower one splits.
+        for (int row : going.descendingKeySet()) next = splitBand(next, row);
+        return finish(layouts, kind, next, null);
+    }
+
+    /**
      * Makes the item at {@code spot} {@code height} lines tall (spec "Rows × columns and tall
      * items"). Reaching past its row's last line joins the rows under it into one band, only rows
      * that show and turn as its own; shrinking splits the band wherever no item crosses any more.
@@ -301,7 +350,11 @@ public final class DockEdit {
         while (band.lines() < item.line() + height) {
             int below = spot.row + 1;
             if (below >= rows.size() || rows.get(below).isAzStrip()) return Result.refused(NO_ROW_UNDER);
-            if (!band.joinsWith(rows.get(below))) return Result.refused(ROWS_SHOW_APART);
+            // An empty row turns nothing, so only its Show must match; it takes the band's marks.
+            DockRow under = rows.get(below);
+            if (!band.joinsWith(under) && !(under.isEmpty() && under.show() == band.show())) {
+                return Result.refused(ROWS_SHOW_APART);
+            }
             band = band.joinedWith(rows.remove(below));
         }
         List<DockItem> items = new ArrayList<>(band.pages().get(spot.page));
@@ -486,12 +539,13 @@ public final class DockEdit {
         }
         for (int m = 1; m < members.size(); m++) {
             DockItem before = next.get(members.get(m - 1));
-            if (members.get(m) != members.get(m - 1) + 1 || next.get(members.get(m)).first() != before.end()) {
+            DockItem after = next.get(members.get(m));
+            if (members.get(m) != members.get(m - 1) + 1 || after.first() != before.end() || after.line() != before.line()) {
                 return Result.refused(together);
             }
         }
         for (int i : members) next.set(i, next.get(i).withPill(newest + 1));
-        return finish(layouts, kind, setPage(layout, head.row, head.page, next), Spot.of(head.row, head.page, items.get(members.get(0)).first()));
+        return finish(layouts, kind, setPage(layout, head.row, head.page, next), Spot.at(head.row, head.page, items.get(members.get(0))));
     }
 
     /** Takes the item's whole pill apart. */
@@ -529,7 +583,7 @@ public final class DockEdit {
         DockItem old = items.get(at);
         if (old.isBlock()) return Result.refused("A block has no tap to change.");
         DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
-        items.set(at, DockItem.button(named.button, old.first(), old.width(), old.pill()));
+        items.set(at, old.withButton(named.button));
         DockLayout next = setPage(named.layouts.of(kind), spot.row, spot.page, items);
         return finish(named.layouts, kind, next, spot);
     }
@@ -611,7 +665,7 @@ public final class DockEdit {
         if (found == null) return Result.refused(NO_ROW);
         List<List<DockItem>> pages = new ArrayList<>(found.pages());
         pages.add(Collections.<DockItem>emptyList());
-        return finish(layouts, kind, setRow(layout, row, new DockRow(pages, found.show(), found.everyPage())),
+        return finish(layouts, kind, setRow(layout, row, found.withPages(pages)),
             Spot.of(row, pages.size() - 1, 0));
     }
 
@@ -627,7 +681,7 @@ public final class DockEdit {
         if (found.pages().size() < 2) return Result.refused("A row keeps at least one page.");
         List<List<DockItem>> pages = new ArrayList<>(found.pages());
         pages.remove(page);
-        return finish(layouts, kind, setRow(layout, row, new DockRow(pages, found.show(), found.everyPage())), null);
+        return finish(layouts, kind, setRow(layout, row, found.withPages(pages)), null);
     }
 
     // ----------------------------------------------------------------------------------------
