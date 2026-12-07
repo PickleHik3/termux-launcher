@@ -117,12 +117,25 @@ public final class DockRow {
         return true;
     }
 
-    /** Whether an item on any page covers both line {@code line - 1} and line {@code line}. */
+    /** Whether an item on any page covers both line {@code line - 1} and line {@code line} ({@link DockCells#crosses}). */
     public boolean crosses(int line) {
-        for (List<DockItem> page : mPages) {
-            for (DockItem item : page) if (item.line() < line && item.lineEnd() > line) return true;
-        }
+        for (List<DockItem> page : mPages) if (DockCells.crosses(page, line)) return true;
         return false;
+    }
+
+    /**
+     * The item on the row's own {@code page} (0-based) covering {@code cell} on {@code line}, or
+     * null when that cell is free or the page is not there ({@link DockCells}).
+     */
+    @androidx.annotation.Nullable
+    public DockItem itemAt(int page, int line, int cell) {
+        if (page < 0 || page >= mPages.size()) return null;
+        return DockCells.at(mPages.get(page), line, cell);
+    }
+
+    /** Whether {@code cell} on {@code line} of the row's own {@code page} is a cell of the row that nothing covers. */
+    public boolean isFree(int page, int line, int cell) {
+        return line >= 0 && line < mLines && itemAt(page, line, cell) == null;
     }
 
     /**
@@ -165,10 +178,20 @@ public final class DockRow {
      */
     @NonNull
     public List<DockRow> splitAtOpenLines() {
+        return splitAt(line -> !crosses(line));
+    }
+
+    /**
+     * This band cut between line {@code line - 1} and line {@code line} for every {@code line}
+     * (1 to {@link #lines()} - 1) {@code cut} answers true for, top to bottom; the row itself when it
+     * answers none. Every part keeps the band's marks and its page count.
+     */
+    @NonNull
+    public List<DockRow> splitAt(@NonNull java.util.function.IntPredicate cut) {
         List<DockRow> parts = new ArrayList<>();
         int top = 0;
         for (int line = 1; line <= mLines; line++) {
-            if (line < mLines && crosses(line)) continue;
+            if (line < mLines && !cut.test(line)) continue;
             parts.add(slice(top, line));
             top = line;
         }

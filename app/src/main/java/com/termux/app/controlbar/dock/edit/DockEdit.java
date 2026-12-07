@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButtonNaming;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockCells;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -29,8 +30,15 @@ import java.util.Set;
  * nothing here throws for bad input or touches the store.
  *
  * <p>An item is addressed by a {@link Spot}: its row, its page (both 0-based) and a cell it
- * covers (normally its first). A pill whose items stop touching after a change is dissolved
- * rather than refused, so a move never fails for the pill's sake.
+ * covers (normally its first). A pill whose items stop touching, or stop being one height, after a
+ * change is dissolved rather than refused, so a move never fails for the pill's sake.
+ *
+ * <p>Every change ends in one step ({@link #settledParts}): a band is cut between two of its lines
+ * where the change took the last item crossing them, however it went (removed, moved out, shrunk,
+ * its page removed, replaced), and the spot the change answers is the same place in the settled
+ * rows. Lines nothing crossed before the change (a band read back as stored) are left as they are,
+ * so a change that takes no crossing away moves no row, and steps built from several changes keep
+ * their places.
  */
 public final class DockEdit {
 
@@ -222,7 +230,7 @@ public final class DockEdit {
         // The first line of the band with room, top to bottom.
         int lines = layout.rows().get(row).lines();
         for (int line = 0; line < Math.max(1, lines); line++) {
-            int first = firstFreeRun(items, layout.cells(), width, -1, line);
+            int first = DockCells.firstFreeRun(items, layout.cells(), width, line, null);
             if (first < 0) continue;
             List<DockItem> next = new ArrayList<>(items);
             next.add(template.withFirst(first).withWidth(width).withLine(line));
@@ -267,7 +275,7 @@ public final class DockEdit {
         int first = Math.max(0, Math.min(at.first, layout.cells() - width));
         DockItem placed = template.withFirst(first).withWidth(width).withLine(at.line);
         if (placed.end() > layout.cells() || !placed.covers(at.line, at.first)) return Result.refused(NO_ROOM_THERE);
-        for (DockItem other : items) if (other.overlaps(placed)) return Result.refused(NO_ROOM_THERE);
+        if (!DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
         List<DockItem> next = new ArrayList<>(items);
         next.add(placed);
         return finish(layouts, kind, setPage(layout, at.row, at.page, next), Spot.of(at.row, at.page, first, at.line));
@@ -286,13 +294,13 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> next = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         next.remove(at);
-        return finish(layouts, kind, splitBand(setPage(layout, spot.row, spot.page, next), spot.row), null);
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, next), null);
     }
 
     /**
      * Removes every item at {@code spots} as one change: each is found in the layout as it stands
-     * before any goes, so a band that splits once they are gone never moves one still to come.
-     * Refused, removing nothing, when a spot names no item.
+     * before any goes, and the bands settle once all are gone, so a split never moves one still to
+     * come. Refused, removing nothing, when a spot names no item.
      */
     @NonNull
     public static Result removeAll(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
@@ -321,8 +329,6 @@ public final class DockEdit {
                 next = setPage(next, row.getKey(), page.getKey(), kept);
             }
         }
-        // Split the bands bottom up, so the rows above keep their indexes while a lower one splits.
-        for (int row : going.descendingKeySet()) next = splitBand(next, row);
         return finish(layouts, kind, next, null);
     }
 
@@ -365,32 +371,45 @@ public final class DockEdit {
         }
         items.set(index, taller);
         rows.set(spot.row, band.withPage(spot.page, healPills(items)));
-        DockLayout next = splitBand(layout.withRows(rows), spot.row);
-        return finish(layouts, kind, next, spotAfterSplit(next, spot, item));
+        return finish(layouts, kind, layout.withRows(rows), Spot.at(spot.row, spot.page, item));
     }
 
-    /** Row {@code row} of {@code layout} cut where no item crosses between two of its lines ({@link DockRow#splitAtOpenLines}). */
-    @NonNull
-    private static DockLayout splitBand(@NonNull DockLayout layout, int row) {
-        if (row < 0 || row >= layout.rows().size()) return layout;
-        List<DockRow> parts = layout.rows().get(row).splitAtOpenLines();
-        if (parts.size() == 1) return layout;
-        List<DockRow> rows = new ArrayList<>(layout.rows());
-        rows.remove(row);
-        rows.addAll(row, parts);
-        return layout.withRows(rows);
+    /**
+     * {@code next}, the layout a change made of {@code before}, with each band cut between two lines
+     * an item crossed in {@code before} and none crosses now: the step every change ends with, so a
+     * band holds together only while something spans it. Bands are matched by index, which a change
+     * of items keeps; a change of rows (added, removed, joined by a growing item) takes no crossing
+     * away and settles nothing. Null when nothing splits.
+     */
+    @Nullable
+    static List<List<DockRow>> settledParts(@NonNull DockLayout before, @NonNull DockLayout next) {
+        if (before.rows().size() != next.rows().size()) return null;
+        List<List<DockRow>> parts = new ArrayList<>(next.rows().size());
+        boolean split = false;
+        for (int r = 0; r < next.rows().size(); r++) {
+            DockRow was = before.rows().get(r);
+            DockRow now = next.rows().get(r);
+            List<DockRow> cut = was.lines() != now.lines() ? Collections.singletonList(now)
+                : now.splitAt(line -> was.crosses(line) && !now.crosses(line));
+            split |= cut.size() > 1;
+            parts.add(cut);
+        }
+        return split ? parts : null;
     }
 
-    /** Where {@code item}, at {@code spot} before a split of its row, stands after it. */
+    /** Where {@code spot}, a place in the unsettled rows, stands among {@code parts}: the same cell of the grid. */
     @NonNull
-    private static Spot spotAfterSplit(@NonNull DockLayout layout, @NonNull Spot spot, @NonNull DockItem item) {
-        int line = item.line();
-        int row = spot.row;
-        while (row < layout.rows().size() && line >= layout.rows().get(row).lines()) {
-            line -= layout.rows().get(row).lines();
+    private static Spot settledSpot(@NonNull List<List<DockRow>> parts, @NonNull Spot spot) {
+        if (spot.row < 0 || spot.row >= parts.size()) return spot;
+        int row = 0;
+        for (int r = 0; r < spot.row; r++) row += parts.get(r).size();
+        int line = spot.line;
+        List<DockRow> cut = parts.get(spot.row);
+        for (int p = 0; p < cut.size() - 1 && line >= cut.get(p).lines(); p++) {
+            line -= cut.get(p).lines();
             row++;
         }
-        return Spot.of(row, spot.page, item.first(), line);
+        return Spot.of(row, spot.page, spot.first, line);
     }
 
     /**
@@ -433,8 +452,8 @@ public final class DockEdit {
         int width = item.width();
         if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(NO_ROOM_THERE);
         // It keeps its height and lands on the line asked for, all its lines inside the row.
-        if (toLine < 0) toLine = spot.row == toRow ? item.line() : 0;
-        DockItem landed = item.withFirst(toFirst).withLine(toLine);
+        DockItem landed = landing(item, spot, toRow, toFirst, toLine);
+        toLine = landed.line();
         if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(TOO_TALL_THERE);
         int hit = -1;
         int hits = 0;
@@ -470,6 +489,26 @@ public final class DockEdit {
             return Result.refused(NO_ROOM_THERE);
         }
         return finish(layouts, kind, next, Spot.of(toRow, toPage, toFirst, toLine));
+    }
+
+    /**
+     * The item at {@code spot} as {@link #move} would land it at {@code toFirst} on line
+     * {@code toLine} of row {@code toRow} ({@link #KEEP_LINE} resolved): the cells and lines it
+     * would take there, for a caller weighing the drop first. Null when nothing is at {@code spot}.
+     */
+    @Nullable
+    public static DockItem landing(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                                   int toRow, int toFirst, int toLine) {
+        if (layouts == null || kind == null) return null;
+        int at = indexOf(layouts.of(kind), spot);
+        if (at < 0) return null;
+        return landing(pageOf(layouts.of(kind), spot.row, spot.page).get(at), spot, toRow, toFirst, toLine);
+    }
+
+    @NonNull
+    private static DockItem landing(@NonNull DockItem item, @NonNull Spot spot, int toRow, int toFirst, int toLine) {
+        int line = toLine >= 0 ? toLine : spot.row == toRow ? item.line() : 0;
+        return item.withFirst(toFirst).withLine(line);
     }
 
     /** Gives the item the cells {@code first} to {@code first + width - 1}: free cells inside the grid. */
@@ -588,6 +627,46 @@ public final class DockEdit {
         return finish(named.layouts, kind, next, spot);
     }
 
+    /**
+     * Puts {@code button} or {@code block} (exactly one) in the place of the item at {@code spot}
+     * (the Add sheet's replace): a button over a button changes only what it does
+     * ({@link #setButton}); anything else goes out and the new one stands at its first cell and line,
+     * one line tall, as wide as the old one (a block at least its least width), as one change. The
+     * bands settle after, so the new item keeps its place on the grid even when the old one was its
+     * band's last crossing.
+     */
+    @NonNull
+    public static Result replace(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                                 @Nullable DockButton button, @Nullable DockBlock block) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        if ((button == null) == (block == null)) return Result.refused(NO_LAYOUT);
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(NO_ITEM);
+        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        DockItem old = items.get(at);
+        if (button != null && !old.isBlock()) return setButton(layouts, kind, Spot.at(spot.row, spot.page, old), button);
+        if (block != null && spot.page > 0) return Result.refused(BLOCK_FIRST_PAGE);
+        DockLayouts base = layouts;
+        DockItem template;
+        if (button != null) {
+            DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
+            base = named.layouts;
+            template = DockItem.button(named.button, 0, old.width(), DockItem.NO_PILL);
+        } else {
+            int width = Math.max(block.minCells(), old.width());
+            template = DockItem.block(block, 0, width);
+        }
+        int first = Math.max(0, Math.min(old.first(), layout.cells() - template.width()));
+        DockItem placed = template.withFirst(first).withLine(old.line());
+        items.remove(at);
+        if (placed.end() > layout.cells() || !DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
+        items.add(placed);
+        return finish(base, kind, setPage(base.of(kind), spot.row, spot.page, items),
+            Spot.of(spot.row, spot.page, first, old.line()));
+    }
+
     // ----------------------------------------------------------------------------------------
     // Rows and pages
     // ----------------------------------------------------------------------------------------
@@ -628,7 +707,9 @@ public final class DockEdit {
         if (row(layout, from) == null || row(layout, to) == null) return Result.refused(NO_ROW);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.add(to, rows.remove(from));
-        return finish(layouts, kind, layout.withRows(rows), null);
+        // Rows change places whole: no item leaves a line, and the bands' indexes no longer match
+        // the layout before, so nothing settles (finish would read another row's crossings).
+        return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
     /** When the row shows. */
@@ -782,7 +863,11 @@ public final class DockEdit {
         // page, so no block may sit on a page after the first. Checked on the layout the edit would produce,
         // and only when it is the edit that breaks it, so a Dock already carrying one can still be mended.
         if (blocksAfterFirstPage(next) > blocksAfterFirstPage(base.of(kind))) return Result.refused(BLOCK_FIRST_PAGE);
-        return check(base.with(kind, next), spot);
+        List<List<DockRow>> parts = settledParts(base.of(kind), next);
+        if (parts == null) return check(base.with(kind, next), spot);
+        List<DockRow> rows = new ArrayList<>();
+        for (List<DockRow> part : parts) rows.addAll(part);
+        return check(base.with(kind, next.withRows(rows)), spot == null ? null : settledSpot(parts, spot));
     }
 
     /**
@@ -824,36 +909,7 @@ public final class DockEdit {
     private static int indexOf(@NonNull DockLayout layout, @Nullable Spot spot) {
         if (spot == null) return -1;
         List<DockItem> items = pageOf(layout, spot.row, spot.page);
-        if (items == null) return -1;
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).covers(spot.line, spot.first)) return i;
-        }
-        return -1;
-    }
-
-    /** {@link #firstFreeRun(List, int, int, int, int)} on the first line. */
-    private static int firstFreeRun(@NonNull List<DockItem> items, int cells, int width, int skip) {
-        return firstFreeRun(items, cells, width, skip, 0);
-    }
-
-    /**
-     * The first cell of the first run of {@code width} free cells on {@code line}, or -1; {@code skip}
-     * is an index counted as free. A tall item from a line above takes its cells on this one.
-     */
-    private static int firstFreeRun(@NonNull List<DockItem> items, int cells, int width, int skip, int line) {
-        boolean[] used = new boolean[Math.max(0, cells)];
-        for (int i = 0; i < items.size(); i++) {
-            if (i == skip) continue;
-            DockItem item = items.get(i);
-            if (line < item.line() || line >= item.lineEnd()) continue;
-            for (int c = Math.max(0, item.first()); c < Math.min(cells, item.end()); c++) used[c] = true;
-        }
-        int run = 0;
-        for (int c = 0; c < cells; c++) {
-            run = used[c] ? 0 : run + 1;
-            if (run == width) return c - width + 1;
-        }
-        return -1;
+        return items == null ? -1 : DockCells.indexAt(items, spot.line, spot.first);
     }
 
     @NonNull
@@ -868,7 +924,10 @@ public final class DockEdit {
         return setRow(layout, row, layout.rows().get(row).withPage(page, healPills(items)));
     }
 
-    /** {@code items} with every pill whose items no longer touch one after another taken apart. */
+    /**
+     * {@code items} with every pill whose items no longer touch one after another on one line, or no
+     * longer share one height, taken apart: growing one member of a pill ungroups it.
+     */
     @NonNull
     private static List<DockItem> healPills(@NonNull List<DockItem> items) {
         List<DockItem> sorted = new ArrayList<>(items);
@@ -878,6 +937,7 @@ public final class DockEdit {
         int open = DockItem.NO_PILL;
         int previousEnd = Integer.MIN_VALUE;
         int line = Integer.MIN_VALUE;
+        int height = 0;
         for (DockItem item : sorted) {
             int pill = item.pill();
             if (item.line() != line) {
@@ -890,8 +950,9 @@ public final class DockEdit {
             if (pill != open) {
                 if (open != DockItem.NO_PILL) closed.add(open);
                 open = pill;
+                height = item.height();
                 if (pill != DockItem.NO_PILL && closed.contains(pill)) broken.add(pill);
-            } else if (pill != DockItem.NO_PILL && item.first() != previousEnd) {
+            } else if (pill != DockItem.NO_PILL && (item.first() != previousEnd || item.height() != height)) {
                 broken.add(pill);
             }
             previousEnd = item.end();

@@ -1,6 +1,8 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.RectF;
 
@@ -31,6 +33,42 @@ public class DockEditorOverlayTest {
         RectF ghost = DockEditorOverlay.span(band(), 3, 1, 1, 1);
         assertEquals(new RectF(140, 140, 180, 180), ghost);
         assertEquals(1, band().lineAt(ghost.centerY()));
+    }
+
+    @Test
+    public void emptyMarkersFollowEachLine() {
+        // The band with an item on the lower line of cell 1 only, one on the upper line of cell 3
+        // only, and one covering both lines of cell 5.
+        List<Box> cells = band().cells;
+        List<DockEditorStage.Item> items = new ArrayList<>();
+        items.add(new DockEditorStage.Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 1, 1),
+            new Box(60, 140, 100, 180), 1, 1));
+        items.add(new DockEditorStage.Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 3, 0),
+            new Box(140, 100, 180, 140), 1, 1));
+        items.add(new DockEditorStage.Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 5, 0),
+            new Box(220, 100, 260, 180), 1, 2));
+        Row row = new Row(0, new Box(20, 100, 420, 180), 0, 1, cells, items, 2);
+        List<Float> dots = new ArrayList<>();
+        DockEditorOverlay.addEmptyMarks(row, dots);
+        assertEquals("every free cell of both lines, none under an item", 2 * (20 - 4), dots.size());
+        java.util.Set<String> marked = new java.util.HashSet<>();
+        for (int i = 0; i < dots.size(); i += 2) {
+            float x = dots.get(i);
+            float y = dots.get(i + 1);
+            int cell = (int) ((x - 20) / 40);
+            int line = row.lineAt(y);
+            // A tap where the mark stands opens Add on that very empty cell.
+            assertEquals(null, row.itemAt(line, cell));
+            assertEquals(cells.get(cell).centerX(), x, 1e-3f);
+            marked.add(line + ":" + cell);
+        }
+        assertTrue("the free upper cell over a lower-line item is marked", marked.contains("0:1"));
+        assertTrue("the free lower cell under an upper-line item is marked", marked.contains("1:3"));
+        assertFalse(marked.contains("1:1"));
+        assertFalse(marked.contains("0:3"));
+        assertFalse("a tall item covers both lines", marked.contains("0:5") || marked.contains("1:5"));
+        assertEquals(120f, row.lineCenterY(0), 1e-3f);
+        assertEquals(160f, row.lineCenterY(1), 1e-3f);
     }
 
     @Test

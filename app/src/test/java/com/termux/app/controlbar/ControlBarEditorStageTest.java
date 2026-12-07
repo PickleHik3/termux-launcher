@@ -262,7 +262,7 @@ public class ControlBarEditorStageTest {
             assertNotNull(item.block().name(), shown);
             assertEquals(item.width(), shown.width);
             // Every cell it covers is taken, not room.
-            for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(c));
+            for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(item.line(), c));
         }
         // The model the drop goes through holds them too: nothing lands in that row.
         DockEdit.Result added = DockEdit.add(shipped, DockLayoutKind.HOME, 0, 0, DockButton.of(DockAct.key("esc")));
@@ -469,9 +469,9 @@ public class ControlBarEditorStageTest {
         assertNotNull(row);
         assertEquals(1, row.page);
         assertEquals(2, row.pageCount);
-        assertNull(row.itemAt(0));
-        assertNotNull(row.itemAt(3));
-        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(3).spot);
+        assertNull(row.itemAt(0, 0));
+        assertNotNull(row.itemAt(0, 3));
+        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(0, 3).spot);
         // The kind's own kept page is untouched by the editor's.
         assertEquals(0, bar.dockPage(DockLayoutKind.TERMINAL));
     }

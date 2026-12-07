@@ -207,17 +207,20 @@ public interface DockEditorStage {
             this.items = Collections.unmodifiableList(new ArrayList<>(items));
         }
 
-        /** The item covering {@code cell} on the first line, or null for an empty cell. */
-        @Nullable
-        public Item itemAt(int cell) {
-            return itemAt(0, cell);
-        }
-
-        /** The item covering {@code cell} on {@code line}, or null for an empty cell. */
+        /**
+         * The item covering {@code cell} on {@code line}, or null for an empty cell: a cell is a
+         * column on a line, so a tall item covers the cells under it and a one-line item none of
+         * the line above or below it.
+         */
         @Nullable
         public Item itemAt(int line, int cell) {
             for (Item item : items) if (item.covers(line, cell)) return item;
             return null;
+        }
+
+        /** The middle of {@code line}: the row's height shared evenly among its lines, as {@link #lineAt} reads them. */
+        public float lineCenterY(int line) {
+            return bounds.top + (line + 0.5f) * (bounds.bottom - bounds.top) / lines;
         }
 
         /** The line under {@code y}: the row's height shared evenly among its lines, held inside it. */

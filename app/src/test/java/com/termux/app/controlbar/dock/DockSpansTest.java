@@ -189,7 +189,9 @@ public class DockSpansTest {
         com.termux.app.controlbar.dock.edit.DockEdit.Result moved =
             com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 1, 0, 3, 0);
         assertTrue(moved.message(), moved.isOk());
-        DockItem landed = moved.layouts().of(DockLayoutKind.HOME).rows().get(1).pages().get(0).get(1);
+        // The upper band lost its only crossing and split into two empty rows: the drop's row is the third now.
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(2, 0, 3, 0), moved.spot());
+        DockItem landed = moved.layouts().of(DockLayoutKind.HOME).rows().get(2).pages().get(0).get(1);
         assertEquals(3, landed.first());
         assertEquals(0, landed.line());
         assertEquals(2, landed.height());
@@ -260,5 +262,109 @@ public class DockSpansTest {
             added.layouts(), DockLayoutKind.HOME, 0, 2);
         assertTrue(removed.message(), removed.isOk());
         assertEquals(layouts.of(DockLayoutKind.HOME), removed.layouts().of(DockLayoutKind.HOME));
+    }
+
+    /** Terminal: {@code rows} as its layout; Home as shipped. */
+    private static DockLayouts terminal(DockRow... rows) {
+        return DockLayouts.linked(DockLayoutDefaults.home(false, false, false), DockLayout.of(Arrays.asList(rows)));
+    }
+
+    @Test
+    public void growingOnePillMemberUngroupsIt() {
+        DockLayouts layouts = terminal(
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1))),
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList()));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result grown = com.termux.app.controlbar.dock.edit.DockEdit.setHeight(
+            layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), 2);
+        assertTrue(grown.message(), grown.isOk());
+        assertFalse(DockLimits.check(grown.layouts()).isProblem());
+        DockRow band = grown.layouts().of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(2, band.lines());
+        DockItem esc = band.itemAt(0, 0, 0);
+        DockItem tab = band.itemAt(0, 0, 1);
+        assertEquals(2, esc.height());
+        assertEquals("its neighbour stays one line tall", 1, tab.height());
+        assertEquals(DockItem.NO_PILL, esc.pill());
+        assertEquals(DockItem.NO_PILL, tab.pill());
+    }
+
+    /** Terminal, keyboard down: a two-line band, tab on line 1 beside a tall esc; then a one-line row. */
+    private static DockLayouts crossedOnce() {
+        DockRow band = new DockRow(Arrays.asList(
+            Arrays.asList(key("tab", 0), key("esc", 1).withHeight(2)),
+            Collections.singletonList(key("f1", 0))), DockRow.Show.KEYBOARD_DOWN, false, 2);
+        DockRow below = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.singletonList(key("up", 0)));
+        return terminal(band, below);
+    }
+
+    @Test
+    public void moveLastCrossingSplitsSourceAndRemapsDestination() {
+        DockLayouts layouts = crossedOnce();
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        // Shrinking the only crossing splits the band where it stood.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result shorter = com.termux.app.controlbar.dock.edit.DockEdit.setHeight(
+            layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 1), 1);
+        assertTrue(shorter.message(), shorter.isOk());
+        List<DockRow> split = shorter.layouts().of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(3, split.size());
+        // Moving a tall item out: the source band splits, the destination is remapped.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result moved = com.termux.app.controlbar.dock.edit.DockEdit.move(
+            terminal(crossedOnce().of(DockLayoutKind.TERMINAL).rows().get(0),
+                new DockRow(Collections.singletonList(Collections.singletonList(key("up", 0))),
+                    DockRow.Show.KEYBOARD_DOWN, false, 2)),
+            DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 1), 1, 0, 4, 0);
+        assertTrue(moved.message(), moved.isOk());
+        List<DockRow> rows = moved.layouts().of(DockLayoutKind.TERMINAL).rows();
+        assertEquals("the source band split at its line nothing crosses any more", 3, rows.size());
+        assertEquals(1, rows.get(0).lines());
+        assertEquals(1, rows.get(1).lines());
+        assertEquals(key("tab", 0), rows.get(0).itemAt(0, 0, 0));
+        assertTrue("the emptied lower line can be taken away", rows.get(1).pages().get(0).isEmpty());
+        assertEquals("its second page keeps f1", key("f1", 0), rows.get(0).itemAt(1, 0, 0));
+        // The destination kept its two lines (the esc crosses them) and the spot names the moved esc.
+        assertEquals(2, rows.get(2).lines());
+        com.termux.app.controlbar.dock.edit.DockEdit.Spot spot = moved.spot();
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(2, 0, 4, 0), spot);
+        DockItem esc = rows.get(spot.row).itemAt(spot.page, spot.line, spot.first);
+        assertEquals(DockButton.of(DockAct.key("esc")), esc.button());
+        assertEquals(2, esc.height());
+        assertFalse(DockLimits.check(moved.layouts()).isProblem());
+    }
+
+    @Test
+    public void movingARowSplitsNoBand() {
+        // A crossed band over a stored band nothing crosses: swapped whole, each keeps its lines.
+        DockRow crossed = new DockRow(Collections.singletonList(Collections.singletonList(key("esc", 0).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, false, 2);
+        DockRow open = new DockRow(Collections.singletonList(Collections.singletonList(key("tab", 0))),
+            DockRow.Show.KEYBOARD_DOWN, false, 2);
+        com.termux.app.controlbar.dock.edit.DockEdit.Result moved = com.termux.app.controlbar.dock.edit.DockEdit.moveRow(
+            terminal(crossed, open), DockLayoutKind.TERMINAL, 0, 1);
+        assertTrue(moved.message(), moved.isOk());
+        assertEquals(Arrays.asList(open, crossed), moved.layouts().of(DockLayoutKind.TERMINAL).rows());
+    }
+
+    @Test
+    public void removePageWithLastCrossingSplitsBand() {
+        // The band's only crossing is a tall f1 on its second page.
+        DockRow band = new DockRow(Arrays.asList(
+            Arrays.asList(key("tab", 0), key("esc", 1).withLine(1)),
+            Collections.singletonList(key("f1", 0).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+        DockLayouts layouts = terminal(band);
+        assertTrue(band.crosses(1));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result removed = com.termux.app.controlbar.dock.edit.DockEdit.removePage(
+            layouts, DockLayoutKind.TERMINAL, 0, 1);
+        assertTrue(removed.message(), removed.isOk());
+        List<DockRow> rows = removed.layouts().of(DockLayoutKind.TERMINAL).rows();
+        assertEquals(2, rows.size());
+        assertEquals(key("tab", 0), rows.get(0).itemAt(0, 0, 0));
+        assertEquals(key("esc", 1), rows.get(1).itemAt(0, 0, 1));
+        // Only an uncrossed line splits: removing an unrelated page keeps a crossed band whole.
+        DockRow crossed = band.withPage(0, Arrays.asList(key("tab", 0).withHeight(2), key("esc", 1).withLine(1)));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result kept = com.termux.app.controlbar.dock.edit.DockEdit.removePage(
+            terminal(crossed), DockLayoutKind.TERMINAL, 0, 1);
+        assertTrue(kept.message(), kept.isOk());
+        assertEquals(1, kept.layouts().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, kept.layouts().of(DockLayoutKind.TERMINAL).rows().get(0).lines());
     }
 }

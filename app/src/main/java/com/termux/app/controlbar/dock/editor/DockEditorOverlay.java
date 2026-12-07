@@ -332,12 +332,7 @@ final class DockEditorOverlay extends View {
                 mRings.add(new RectF(rowRect));
             }
             mRowHandles.add(handle);
-            for (int c = 0; c < row.cells.size(); c++) {
-                if (row.itemAt(c) != null) continue;
-                Box cell = row.cells.get(c);
-                dots.add(cell.centerX());
-                dots.add(cell.centerY());
-            }
+            addEmptyMarks(row, dots);
             for (Item item : row.items) {
                 // A status block the Dock does not hold keeps its cells but draws nothing here: the
                 // top bar's outline is edit mode's (the controller reads the row's place).
@@ -417,6 +412,21 @@ final class DockEditorOverlay extends View {
         float room = Math.max(mRingPaint.getStrokeWidth(), WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity) / 2f;
         ring.left = Math.max(ring.left, geometry.card.left + room);
         ring.right = Math.min(ring.right, geometry.card.right - room);
+    }
+
+    /**
+     * A dot's centre (x, then y) for every empty cell of {@code row}, line by line: each in the
+     * middle of its column on its own line, the cell a tap there aims the Add sheet at.
+     */
+    static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
+        for (int line = 0; line < row.lines; line++) {
+            float y = row.lineCenterY(line);
+            for (int c = 0; c < row.cells.size(); c++) {
+                if (row.itemAt(line, c) != null) continue;
+                dots.add(row.cells.get(c).centerX());
+                dots.add(y);
+            }
+        }
     }
 
     /** The free-cell dots as drawn. */
