@@ -31,6 +31,13 @@ public interface DockBoard {
         default void onGhost(@Nullable RectF screen, @NonNull String label, boolean refused) {
         }
 
+        /**
+         * The carried item's own picture (the Dock's drawing of it), shown as the ghost; null once
+         * the carry ends, when the host lets go of it before it is recycled.
+         */
+        default void onGhostPicture(@Nullable android.graphics.Bitmap picture) {
+        }
+
         /** Why the carried item's drop is refused, said beside the ghost above the stage; null when nothing is. */
         default void onWords(@Nullable String words) {
         }

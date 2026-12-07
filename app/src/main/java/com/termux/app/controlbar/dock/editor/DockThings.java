@@ -1049,6 +1049,38 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             @Override public void onWords(@Nullable String words) {
                 bin.onWords(words);
             }
+
+            /** The carried item's picture: drawn once from the Dock at pick-up, recycled when let go. */
+            @Nullable private android.graphics.Bitmap mPicture;
+
+            @Override public void onCarried(@Nullable DockEditorStage.Item item) {
+                android.graphics.Bitmap was = mPicture;
+                mPicture = null;
+                if (was != null) {
+                    bin.onGhostPicture(null);
+                    was.recycle();
+                }
+                LauncherDockEditorHost host = mHost;
+                if (item == null || host == null) return;
+                int w = item.drawn.width();
+                int h = item.drawn.height();
+                if (w <= 0 || h <= 0) return;
+                android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(w, h,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+                boolean drawn;
+                try {
+                    drawn = host.stage().drawPart(item.drawn, new android.graphics.Canvas(picture));
+                } catch (RuntimeException e) {
+                    // A software canvas refuses a hardware bitmap (an app's icon): the ghost keeps its name.
+                    drawn = false;
+                }
+                if (!drawn) {
+                    picture.recycle();
+                    return;
+                }
+                mPicture = picture;
+                bin.onGhostPicture(picture);
+            }
         };
         DockEditorOverlay overlay = mOverlay;
         if (overlay != null) {

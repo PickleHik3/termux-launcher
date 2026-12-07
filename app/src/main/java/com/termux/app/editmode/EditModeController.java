@@ -3232,6 +3232,11 @@ public final class EditModeController {
         @Override public void onCarry(boolean carrying) {
             showBin(carrying && mArranging);
         }
+        @Override public void onGhostPicture(@Nullable android.graphics.Bitmap picture) {
+            mGhostPicture = picture;
+            TextView ghost = mGhostView;
+            if (ghost != null) dressGhost(ghost);
+        }
 
         @Nullable @Override public android.graphics.RectF binRect() {
             View bar = mStrip;
@@ -3289,6 +3294,7 @@ public final class EditModeController {
             mGhostView = ghost;
         }
         TextView ghost = mGhostView;
+        dressGhost(ghost);
         int width = Math.max(1, Math.round(screen.width()));
         int height = Math.max(1, Math.round(screen.height()));
         ViewGroup.LayoutParams params = ghost.getLayoutParams();
@@ -3297,13 +3303,34 @@ public final class EditModeController {
             params.height = height;
             ghost.setLayoutParams(params);
         }
-        if (!label.contentEquals(ghost.getText())) ghost.setText(label);
+        // The item's own picture where the Dock gave one; its name on a pill only where it did not.
+        String shown = mGhostPicture != null ? "" : label;
+        if (!shown.contentEquals(ghost.getText())) ghost.setText(shown);
         overlay.getLocationOnScreen(mGhostAt);
         ghost.setTranslationX(screen.left - mGhostAt[0] - ghost.getLeft());
         ghost.setTranslationY(screen.top - mGhostAt[1] - ghost.getTop());
         ghost.setAlpha(refused ? 0.6f : 1f);
         setVisible(ghost, true);
         placeWords();
+    }
+
+    /** The carried item's picture from the Dock (its owner recycles it after letting go here), or null. */
+    @Nullable private android.graphics.Bitmap mGhostPicture;
+    @Nullable private android.graphics.Bitmap mGhostDressed;
+
+    /** The ghost wears the item's picture, lifted, or the raised pill when there is none. */
+    private void dressGhost(@NonNull TextView ghost) {
+        if (mGhostDressed == mGhostPicture && ghost.getBackground() != null) return;
+        mGhostDressed = mGhostPicture;
+        Context context = mHost.context();
+        if (mGhostPicture != null) {
+            ghost.setBackground(new android.graphics.drawable.BitmapDrawable(context.getResources(), mGhostPicture));
+            ghost.setText("");
+            ghost.setElevation(dp(6));
+        } else {
+            ghost.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
+            ghost.setElevation(0f);
+        }
     }
 
     /** The refusal said above the stage while carrying, and the words it holds. */

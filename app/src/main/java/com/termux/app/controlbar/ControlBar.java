@@ -1524,6 +1524,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         @Override
+        public boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
+            return mView.drawStagedPart(box.left, box.top, canvas);
+        }
+
+        @Override
         public void setListener(@Nullable Listener listener) {
             mView.setStageListener(listener);
         }

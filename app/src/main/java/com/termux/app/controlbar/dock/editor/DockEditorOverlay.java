@@ -79,6 +79,13 @@ final class DockEditorOverlay extends View {
         /** An item (or selection) is picked up ({@code carrying}) or let go. */
         void onCarry(boolean carrying);
 
+        /**
+         * The carried item ({@code item}, null once let go): the host draws its own picture at the
+         * ghost's place, at the size of the shape the Dock draws for it.
+         */
+        default void onCarried(@Nullable DockEditorStage.Item item) {
+        }
+
         /** The bin's rectangle in this view's coordinates, or null for the overlay's own pill. */
         @Nullable RectF binRect();
 
@@ -515,7 +522,10 @@ final class DockEditorOverlay extends View {
                 mBinGlyph.setTint(mInk);
             }
         }
-        if (mCarryHost != null) mCarryHost.onCarry(true);
+        if (mCarryHost != null) {
+            mCarryHost.onCarried(item);
+            mCarryHost.onCarry(true);
+        }
     }
 
     /** The refusal's words for the cells the carry is over now, when it would be refused. */
@@ -531,11 +541,19 @@ final class DockEditorOverlay extends View {
             host.onGhost(null, "", false);
             return;
         }
+        // The item's own shape rides, where its cells ride: the drawn shape's offset in its cells kept.
+        Item carried = mCarryItem;
         float[] c = mGhostCorners;
         c[0] = mCarryRect.left;
         c[1] = mCarryRect.top;
         c[2] = mCarryRect.right;
         c[3] = mCarryRect.bottom;
+        if (carried != null) {
+            c[0] += carried.drawn.left - carried.bounds.left;
+            c[1] += carried.drawn.top - carried.bounds.top;
+            c[2] = c[0] + carried.drawn.width();
+            c[3] = c[1] + carried.drawn.height();
+        }
         mBoardMatrix.mapPoints(c);
         mGhostDrawn.set(c[0], c[1], c[2], c[3]);
         host.onGhost(mGhostDrawn, mCarryLabel, mCarryRefused || (mDrop != null && !mGhostValid));
@@ -549,7 +567,10 @@ final class DockEditorOverlay extends View {
         mCarryItem = null;
         mOverBin = false;
         mBin = null;
-        if (mCarryHost != null) mCarryHost.onCarry(false);
+        if (mCarryHost != null) {
+            mCarryHost.onCarried(null);
+            mCarryHost.onCarry(false);
+        }
     }
 
     void dragDriven(float x, float y) {

@@ -1551,6 +1551,8 @@ public final class ControlBarView extends View {
         }
         float dx = mStageAt[0];
         float dy = mStageAt[1] + contentTopPx();
+        mStageViewX = mStageAt[0];
+        mStageViewY = mStageAt[1];
         int cells = mButtonRows.cells();
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
@@ -1600,6 +1602,22 @@ public final class ControlBarView extends View {
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
     private final RectF mStageShape = new RectF();
+    /** Where this view stood in the editor's coordinates when its geometry was last built. */
+    private int mStageViewX;
+    private int mStageViewY;
+
+    /**
+     * Draws this Dock as it stands now into {@code canvas} with the editor's point ({@code left},
+     * {@code top}) at the canvas's origin: the carried item's picture, drawn once per carry.
+     */
+    boolean drawStagedPart(int left, int top, @NonNull android.graphics.Canvas canvas) {
+        if (!mStaged || getWidth() <= 0) return false;
+        int saved = canvas.save();
+        canvas.translate(mStageViewX - left, mStageViewY - top);
+        draw(canvas);
+        canvas.restoreToCount(saved);
+        return true;
+    }
 
     @NonNull
     private static com.termux.app.controlbar.dock.editor.DockEditorStage.Box stageBox(float left, float top,

@@ -64,6 +64,15 @@ public interface DockEditorStage {
     @NonNull
     Geometry geometry();
 
+    /**
+     * Draws the part of the Dock inside {@code box} (the geometry's coordinates) into {@code canvas},
+     * the box's corner at the canvas's origin, as the Dock draws it now: an item's own picture for the
+     * carried ghost. False where the Dock cannot.
+     */
+    default boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
+        return false;
+    }
+
     /** The one listener, or null to stop listening. */
     void setListener(@Nullable Listener listener);
 

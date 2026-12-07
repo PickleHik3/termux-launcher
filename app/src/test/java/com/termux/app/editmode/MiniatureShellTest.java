@@ -707,6 +707,25 @@ public class MiniatureShellTest {
         assertTrue(bin.getVisibility() != View.VISIBLE);
     }
 
+    /** The ghost is the carried item's own picture from the Dock, not its name; it lets go of it at the end. */
+    @Test public void aCarriedGhostIsTheItemsOwnPicture() {
+        arrange();
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888);
+        controller.bin().onCarry(true);
+        controller.bin().onGhostPicture(picture);
+        controller.bin().onGhost(new RectF(100f, 80f, 220f, 140f), "Drawer", false);
+        android.widget.TextView ghost = (android.widget.TextView) controller.ghostView();
+        assertNotNull(ghost);
+        assertEquals("no name over the picture", "", ghost.getText().toString());
+        assertTrue(ghost.getBackground() instanceof android.graphics.drawable.BitmapDrawable);
+        assertTrue("the item's own picture", ((android.graphics.drawable.BitmapDrawable) ghost.getBackground()).getBitmap() == picture);
+        assertEquals("at the item's size", 120, ghost.getLayoutParams().width);
+        controller.bin().onGhostPicture(null);
+        assertTrue("let go before its owner recycles it",
+            !(ghost.getBackground() instanceof android.graphics.drawable.BitmapDrawable));
+        controller.bin().onCarry(false);
+    }
+
     @Test public void aCarriedGhostIsDrawnAboveTheStageUpToTheBin() {
         arrange();
         org.junit.Assert.assertNull("no ghost before a carry", controller.ghostView());
