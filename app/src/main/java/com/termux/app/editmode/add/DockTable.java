@@ -116,6 +116,16 @@ public final class DockTable {
         return Math.max(1, (int) (widthDp / MIN_CAP_DP));
     }
 
+    /** A cap's narrowest width in pixels, rounded once: the card's width and the columns both start here. */
+    public static int capPx(float density) {
+        return Math.max(1, Math.round(MIN_CAP_DP * density));
+    }
+
+    /** How many caps of {@code capPx} fit across {@code widthPx}: at least one. */
+    public static int columnsPx(int widthPx, int capPx) {
+        return Math.max(1, widthPx / Math.max(1, capPx));
+    }
+
     /** Whether {@code item} survives {@code query}: every word is in its name or in what it sends. */
     static boolean matches(@NonNull AddItem item, @Nullable String query) {
         int colon = item.key.lastIndexOf(':');

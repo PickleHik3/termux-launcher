@@ -56,6 +56,8 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
 
     /** The caps' ink; 0 wears the edit sheet's own. */
     private final int inkOverride;
+    /** Whether a hold on a cap carries its entry out; a table that cannot carry does not offer the hold. */
+    private final boolean carries;
 
     DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons) {
         this(listener, icons, 0);
@@ -64,9 +66,16 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
     /** A table whose caps wear {@code ink} (Quick add's card, on its own surface); 0 wears the sheet's. */
     public DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons,
                             int ink) {
+        this(listener, icons, ink, true);
+    }
+
+    /** As above; {@code carries} false leaves a cap with a tap only (no long-click, for touch or TalkBack). */
+    public DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons,
+                            int ink, boolean carries) {
         this.listener = listener;
         this.icons = icons;
         this.inkOverride = ink;
+        this.carries = carries;
     }
 
     /**
@@ -212,10 +221,16 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
             }
             return false;
         });
-        cap.itemView.setOnLongClickListener(view -> {
-            listener.onHold(item, downRawX, downRawY);
-            return true;
-        });
+        if (carries) {
+            cap.itemView.setOnLongClickListener(view -> {
+                listener.onHold(item, downRawX, downRawY);
+                return true;
+            });
+        } else {
+            // Setting a listener, even null, makes the view long-clickable: clear that after.
+            cap.itemView.setOnLongClickListener(null);
+            cap.itemView.setLongClickable(false);
+        }
     }
 
     @Override
@@ -268,7 +283,7 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
             int width = getWidth() - getPaddingLeft() - getPaddingRight();
             if (width > 0) {
-                int columns = DockTable.columns(width / density);
+                int columns = DockTable.columnsPx(width, DockTable.capPx(density));
                 if (columns != getSpanCount()) setSpanCount(columns);
             }
             super.onLayoutChildren(recycler, state);
