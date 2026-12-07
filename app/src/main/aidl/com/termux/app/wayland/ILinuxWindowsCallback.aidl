@@ -103,6 +103,12 @@ oneway interface ILinuxWindowsCallback {
      * a change, and replayed with the window once it is known.
      */
     void onWindowOpaque(long id, boolean opaque);
+    /**
+     * The first and the last row of what the window shows are each one solid opaque colour
+     * (0xFFRRGGBB), or not (0), as last told (since VERSION 16): a titlebar facing the row wears
+     * it. Told on a change, and replayed with the window once it is known.
+     */
+    void onWindowEdgeRows(long id, int top, int bottom);
     /** ILinuxWindows.stopIfIdle left the host running: a window is open or opening (since VERSION 15). */
     void onIdleStopRefused();
 }

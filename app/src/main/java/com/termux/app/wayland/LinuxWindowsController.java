@@ -92,6 +92,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         /** A Linux window started or stopped asking for the user: panes of a split re-dress their rims. */
         default void attentionChanged() {}
         /**
+         * Window {@code id}'s first and last row are each one solid opaque colour ({@code 0xFFRRGGBB})
+         * or not (0), as the host last read them: a titlebar facing the row wears it.
+         */
+        default void edgeRowsChanged(long id, int top, int bottom) {}
+        /**
          * Window {@code appName}'s app did not close when asked: offers Force close, which runs
          * {@code forceClose} when the user takes it.
          */
@@ -573,6 +578,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 if (w == null || w.opaque == opaque) return;
                 w.opaque = opaque;
                 layer.recheck();
+            });
+        }
+
+        @Override
+        public void onWindowEdgeRows(long id, int top, int bottom) {
+            main.post(() -> {
+                if (windows.get(id) != null) host.edgeRowsChanged(id, top, bottom);
             });
         }
 

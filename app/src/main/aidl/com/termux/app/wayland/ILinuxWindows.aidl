@@ -30,9 +30,10 @@ oneway interface ILinuxWindows {
     /**
      * Raised with every change to this interface or its callback. 11: onAttention. 12:
      * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
-     * onSurfacePresented and onWindowOpaque.
+     * onSurfacePresented and onWindowOpaque. 15: stopIfIdle and onIdleStopRefused. 16:
+     * onWindowEdgeRows.
      */
-    const int VERSION = 15;
+    const int VERSION = 16;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */

@@ -33,6 +33,7 @@ struct Methods {
     layer: JStaticMethodID,
     presented: JStaticMethodID,
     opaque: JStaticMethodID,
+    edge_rows: JStaticMethodID,
 }
 
 pub struct JavaCallbacks {
@@ -78,6 +79,9 @@ pub trait HostEvents {
     fn surface_presented(&mut self, id: i64, token: i32);
     /// The window's posted pixels became all opaque (`opaque`) or not; told on a change only.
     fn window_opaque(&mut self, id: i64, opaque: bool);
+    /// The first and the last row of what the window shows are each one solid opaque colour
+    /// (`0xFFRRGGBB`) or not (0); told on a change only.
+    fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32);
 }
 
 impl JavaCallbacks {
@@ -102,6 +106,7 @@ impl JavaCallbacks {
             layer: env.get_static_method_id(&local, "onWindowLayer", "(JIIIIIIII)V")?,
             presented: env.get_static_method_id(&local, "onSurfacePresented", "(JI)V")?,
             opaque: env.get_static_method_id(&local, "onWindowOpaque", "(JZ)V")?,
+            edge_rows: env.get_static_method_id(&local, "onWindowEdgeRows", "(JII)V")?,
         };
         let class = env.new_global_ref(&local)?;
         Ok(JavaCallbacks { vm: env.get_java_vm()?, class, methods })
@@ -267,6 +272,12 @@ impl HostEvents for AttachedCallbacks {
         let m = self.methods.opaque;
         let flag = if opaque { JNI_TRUE } else { JNI_FALSE };
         call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { z: flag }]));
+    }
+
+    fn window_edge_rows(&mut self, id: i64, top: u32, bottom: u32) {
+        let m = self.methods.edge_rows;
+        // The colours are 0xFFRRGGBB: Java's int, reinterpreted.
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: top as i32 }, jvalue { i: bottom as i32 }]));
     }
 }
 
