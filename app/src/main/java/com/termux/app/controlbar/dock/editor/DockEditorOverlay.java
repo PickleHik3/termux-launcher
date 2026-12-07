@@ -108,6 +108,9 @@ final class DockEditorOverlay extends View {
     private Drag mDrag = Drag.NONE;
     private boolean mDragging;
     private float mDownX;
+    /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
+    private float mDownRawX;
+    private float mDownRawY;
     private float mDownY;
     @Nullable private RectF mGhost;
     private boolean mGhostValid = true;
@@ -147,7 +150,8 @@ final class DockEditorOverlay extends View {
         mLongPressTarget = null;
         if (target == null || mDragging) return;
         mLongPressed = true;
-        mController.longPress(target);
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) mController.holdEmpty(target, mDownRawX, mDownRawY);
+        else mController.longPress(target);
     }
 
 
@@ -542,8 +546,22 @@ final class DockEditorOverlay extends View {
                         return true;
                     }
                 }
-                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen.
-                if (mOwnedElsewhere) return false;
+                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
+                // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
+                if (mOwnedElsewhere) {
+                    Target empty = mGestures.hit(mGeometry, Selection.NONE, x, y);
+                    if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
+                    mDown = empty;
+                    mDrag = Drag.NONE;
+                    mDownX = x;
+                    mDownY = y;
+                    mDownRawX = event.getRawX();
+                    mDownRawY = event.getRawY();
+                    mLongPressTarget = empty;
+                    postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
@@ -566,7 +584,15 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
-                if (mOwnedElsewhere) return true;
+                if (mOwnedElsewhere) {
+                    // A press on an empty cell that travels is neither a tap nor a hold: it does nothing.
+                    if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                        removeCallbacks(mLongPress);
+                        mLongPressTarget = null;
+                        mDragging = true;
+                    }
+                    return true;
+                }
                 if (mDown == null) return true;
                 if (mLongPressTarget != null && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
                     removeCallbacks(mLongPress);

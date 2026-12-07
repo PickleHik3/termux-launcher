@@ -586,6 +586,10 @@ public final class DockEditorCards {
     /** The sheet's name for an entry. */
     @NonNull
     public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        if (entry.group == DockPickerCatalogue.Group.QUICK || entry.page() == DockPickerCatalogue.Page.CUSTOM) {
+            String quick = quickName(context, entry);
+            if (quick != null) return quick;
+        }
         if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) return context.getString(R.string.dock_editor_new_text);
         if (DockPickerCatalogue.FORM_APP.equals(entry.id)) return context.getString(R.string.dock_editor_app);
         if (entry.block != null) return blockName(context, entry.block);
@@ -602,6 +606,28 @@ public final class DockEditorCards {
         return entry.id;
     }
 
+    /** Quick add's words for an entry of its short list or of its Custom page; null for any other. */
+    @Nullable
+    static String quickName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        switch (entry.id) {
+            case DockPickerCatalogue.PAGE_KEYS: return context.getString(R.string.dock_quick_extra_keys);
+            case DockPickerCatalogue.PAGE_CUSTOM: return context.getString(R.string.dock_quick_custom);
+            case DockPickerCatalogue.FORM_MACRO: return context.getString(R.string.dock_quick_macro);
+            case DockPickerCatalogue.FORM_TEXT: return context.getString(R.string.dock_quick_text);
+            case DockPickerCatalogue.FORM_APP: return context.getString(R.string.dock_quick_app);
+            default: break;
+        }
+        if (entry.block == DockBlock.PINNED_APPS) return context.getString(R.string.dock_quick_apps_row);
+        if (entry.block == DockBlock.STATUS || entry.block == DockBlock.PLACE) {
+            return context.getString(R.string.dock_quick_status);
+        }
+        if (entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION) {
+            if ("drawer".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_drawer);
+            if ("search".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_search);
+        }
+        return null;
+    }
+
     @NonNull
     static String blockName(@NonNull Context context, @NonNull DockBlock block) {
         switch (block) {
@@ -610,6 +636,7 @@ public final class DockEditorCards {
             case PLACE: return context.getString(R.string.dock_editor_block_place);
             case MARKS: return context.getString(R.string.dock_editor_block_marks);
             case READINGS: return context.getString(R.string.dock_editor_block_readings);
+            case STATUS: return context.getString(R.string.dock_quick_status);
             default: return context.getString(R.string.dock_editor_block_search);
         }
     }

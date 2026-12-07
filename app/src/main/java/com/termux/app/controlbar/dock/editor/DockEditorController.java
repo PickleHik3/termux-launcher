@@ -344,6 +344,41 @@ public final class DockEditorController {
         mAddOpener = opener;
     }
 
+    /** Opens quick add's menu at a point on the screen; set by the Dock's things in edit mode. */
+    public interface MenuOpener {
+        /** Shows the menu anchored at ({@code rawX}, {@code rawY}), screen pixels. */
+        void open(float rawX, float rawY);
+    }
+
+    @Nullable private MenuOpener mMenuOpener;
+
+    public void setMenuOpener(@Nullable MenuOpener opener) {
+        mMenuOpener = opener;
+    }
+
+    /**
+     * Opens quick add's menu at ({@code rawX}, {@code rawY}), aimed at {@code at} (a hold on an
+     * empty cell), or at the first free cell for null (the Dock card's Add). The menu shares the
+     * Add's one owner, {@link AddVisit}: what it places lands where the sheet's pick would.
+     */
+    public void openMenuAt(@Nullable DockEdit.Spot at, float rawX, float rawY) {
+        if (!isOpen() || railed() || mMenuOpener == null) return;
+        mAdd = new AddVisit(at);
+        mMenuOpener.open(rawX, rawY);
+    }
+
+    /** A hold on the Dock at {@code target}: on an empty cell, quick add's menu opens there. */
+    public void holdEmpty(@NonNull DockEditorGestures.Target target, float rawX, float rawY) {
+        if (target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0 || railed()) return;
+        openMenuAt(DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line), rawX, rawY);
+    }
+
+    /** Quick add's entries, every page, for the layout being arranged ({@link DockPickerCatalogue#quick}). */
+    @NonNull
+    public List<DockPickerCatalogue.Entry> quickEntries() {
+        return DockPickerCatalogue.quick(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
+    }
+
     /**
      * Opens the Add sheet aimed at {@code at} (a tap on an empty cell), or at the first free cell
      * for null (the Dock card's Add).
@@ -984,9 +1019,12 @@ public final class DockEditorController {
 
     /** An entry of the sheet was tapped. */
     public void picked(@NonNull DockPickerCatalogue.Entry entry) {
+        // A door to another page of quick add's list places nothing; the list turns.
+        if (entry.opens() != null) return;
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else if (DockPickerCatalogue.FORM_APP.equals(entry.id)) openCard(Card.APP);
+            else if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
             if (mAdd != null && mPick == null && isForm(mCard)) mAdd.inForm = true;
             return;
@@ -1144,6 +1182,24 @@ public final class DockEditorController {
             last = result;
         }
         return step(last, null);
+    }
+
+    /** Shows {@code pieces} on the Status item at {@code spot}, as one step (its card's piece switches). */
+    public boolean setStatusPieces(@NonNull DockEdit.Spot spot, int pieces) {
+        DockItem item = itemAt(spot);
+        if (item == null || item.pieces() == com.termux.app.controlbar.dock.StatusPieces.valid(pieces)) return false;
+        return step(DockEdit.setStatusPieces(layouts(), mKind, spot, pieces), spot);
+    }
+
+    /** Whether the Apps row at {@code row} has the A-Z strip right under it (its card's A–Z option). */
+    public boolean hasAzStrip(int row) {
+        return DockEdit.hasAzStrip(layout(), row);
+    }
+
+    /** Turns the Apps row's A–Z option at {@code row} on or off, as one step; the Apps row stays selected. */
+    public boolean setAzStrip(int row, boolean on) {
+        if (hasAzStrip(row) == on) return false;
+        return step(DockEdit.setAzStrip(layouts(), mKind, row, on), mSelection.single());
     }
 
     /** The page {@code row} shows while the page in front is shown: the bar's policy (a row that stays shows its first). */

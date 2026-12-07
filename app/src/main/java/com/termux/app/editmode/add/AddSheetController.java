@@ -107,6 +107,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
     @Nullable private String mReplacing;
     @Nullable private String mContextThing;
     @NonNull private AddSheetPolicy.Section mSection = AddSheetPolicy.Section.WIDGETS;
+    /** The page of quick add the Dock part shows: null for the short list, else Extra keys or Custom. */
+    @Nullable private String mDockPage;
     @NonNull private String mQuery = "";
     @NonNull private List<AddSheetPolicy.Section> mSections = Collections.emptyList();
     private final List<MaterialButton> mChips = new ArrayList<>();
@@ -144,6 +146,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mReplacing = replacing;
         mContextThing = replacing != null ? replacing : selected == null ? null : selected.id;
         mQuery = "";
+        mDockPage = null;
         if (view.isOpen()) view.close();
         mSections = AddSheetPolicy.sections(replacing);
         mSection = replacing != null ? mSections.get(0)
@@ -287,6 +290,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         WidgetPickerSheetView view = mView;
         if (view == null) return;
         mSection = section;
+        mDockPage = null;
         view.setSearchHint(view.getContext().getString(AddSheetPolicy.searchHint(section)));
         view.setSearchShown(AddSheetPolicy.searchable(section));
         for (MaterialButton chip : mChips) {
@@ -388,7 +392,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
         List<AddItem> placeable = new ArrayList<>(items.size());
         for (AddItem item : items) if (targetFor(item) != null) placeable.add(item);
         // The Dock's table keeps what the search matches, by name or by what the cap sends.
-        List<DockTable.Cell> cells = caps ? DockTable.cells(placeable, query) : null;
+        List<DockTable.Cell> cells = caps ? DockTable.quickCells(placeable, query, mDockPage,
+            context.getString(R.string.dock_quick_back)) : null;
         if (cells != null) table.submit(cells);
         else entries.submit(placeable);
         if (mSection == AddSheetPolicy.Section.WIDGETS) {
@@ -455,6 +460,15 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     private void pick(@NonNull AddItem item) {
+        // Quick add's doors and Back turn the Dock part's list; they place nothing.
+        if (AddItem.KIND_DOCK.equals(item.kind)) {
+            String page = DockTable.pageOpenedBy(item.key);
+            if (page != null || DockTable.BACK_KEY.equals(item.key)) {
+                mDockPage = page;
+                showEntries();
+                return;
+            }
+        }
         AddTarget target = targetFor(item);
         if (target == null) {
             Context context = mHost.context();
