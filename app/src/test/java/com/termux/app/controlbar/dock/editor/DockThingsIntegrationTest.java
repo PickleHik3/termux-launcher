@@ -1006,24 +1006,65 @@ public class DockThingsIntegrationTest {
         assertTrue(labelled(view, docked).isSelected());
     }
 
+    /** The Status card's Position is where status stands: the Dock card has no Status row, and no keyboard glyph. */
     @Test
-    public void statusRowOnTheDockCardMovesStatusOut() {
+    public void theDockCardHasNoStatusRowAndNoKeyboardGlyph() {
         open();
         ThingCard section = things.dockSection();
         Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
         View view = section.build(activity, dock);
         section.shown(dock);
-        assertNotNull(labelled(view, activity.getString(R.string.edit_mode_status)));
-        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_dock)).isSelected());
-        labelled(view, activity.getString(R.string.edit_mode_status_top)).performClick();
-        assertEquals("top", editMode.bar.place);
-        section.refresh();
-        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_top)).isSelected());
-        assertNull("the Dock's blocks carry style and readings", labelled(view,
-            activity.getString(R.string.edit_mode_status_style)));
-        editMode.session.undo();
-        section.refresh();
-        assertTrue(labelled(view, activity.getString(R.string.edit_mode_status_dock)).isSelected());
+        assertNull(labelled(view, activity.getString(R.string.edit_mode_status)));
+        assertNull(labelled(view, activity.getString(R.string.edit_mode_status_top)));
+        assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_typing)));
+        assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_down)));
+        assertNotNull("the Add glyph stays", describedBy(view, activity.getString(R.string.dock_things_add)));
+    }
+
+    /** Appearance (Opacity and Blur, Form, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
+    @Test
+    public void theDockCardHasAppearanceAndLayoutTabs() {
+        open();
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        TextView appearance = labelled(view, activity.getString(R.string.edit_mode_tab_appearance));
+        TextView layout = labelled(view, activity.getString(R.string.edit_mode_tab_layout));
+        assertNotNull(appearance);
+        assertNotNull(layout);
+        assertTrue("Appearance stands first", appearance.isSelected());
+        assertTrue("Form is on Appearance", shownUnder(labelled(view, activity.getString(R.string.dock_things_form))));
+        assertFalse("the grid is on the Layout tab", shownUnder(labelled(view,
+            activity.getString(R.string.dock_editor_cells_across))));
+        layout.performClick();
+        assertTrue(layout.isSelected());
+        assertEquals("the tab is edit mode's, kept for a rebuild", 1, editMode.tab);
+        assertTrue("Cells across shows on Layout", shownUnder(labelled(view,
+            activity.getString(R.string.dock_editor_cells_across))));
+        assertFalse("Form leaves with Appearance", shownUnder(labelled(view,
+            activity.getString(R.string.dock_things_form))));
+    }
+
+    private static boolean shownUnder(@Nullable View view) {
+        if (view == null) return false;
+        for (View at = view; at != null; ) {
+            if (at.getVisibility() != View.VISIBLE) return false;
+            at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        }
+        return true;
+    }
+
+    @Nullable
+    private static View describedBy(View view, String description) {
+        if (description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View found = describedBy(group.getChildAt(i), description);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------------------ the overlay and the sheet
@@ -1268,6 +1309,9 @@ public class DockThingsIntegrationTest {
         @Override public void setStatusPlace(@NonNull String place) { session.setBarStatusPlace(place); }
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
         @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
+        int tab;
+        @Override public int dockTab() { return tab; }
+        @Override public void setDockTab(int to) { tab = to; }
 
         void select(@NonNull String id) {
             assertNotNull(id, things.find(id));

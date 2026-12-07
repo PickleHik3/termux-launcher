@@ -16,7 +16,6 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.ReadingKind;
-import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockItem;
@@ -26,6 +25,7 @@ import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.editmode.EditCardTabs;
 import com.termux.app.editmode.EditSession;
 
 /**
@@ -172,8 +172,10 @@ final class DockThingCards {
 
     /**
      * The Dock card's section, one card with one title line: the Dock, the layout in front (small and
-     * muted), the keyboard and link glyphs; then the look rows edit mode keeps (Opacity, Blur), Cells
-     * across and Row height as sliders, the Form segments, and Reset and Copy as quiet words.
+     * muted), the link and Add glyphs; then the tab row. Appearance: the look rows edit mode keeps
+     * (Opacity, Blur), the Form segments, then Reflection. Layout: Cells across, Rows and Row height,
+     * then the rows edit mode keeps (Apps per page, Frequent apps, Rail side, the Tools), and Reset
+     * and Copy as quiet words. The tab stands in edit mode, so a rebuild keeps it.
      */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
                      @NonNull DockThings.EditMode editMode) {
@@ -183,11 +185,7 @@ final class DockThingCards {
         holder.addView(stack, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         DockLayoutKind kind = controller.kind();
-        // The keyboard glyph previews the rows that show while typing; the link glyph is Terminal's
-        // and Linux apps' (Home has nothing to follow).
-        boolean typing = controller.typing();
-        View keyboard = glyph(context, typing ? R.drawable.ic_rl_keyboard : R.drawable.ic_rl_keyboard_hide,
-            typing ? R.string.dock_editor_show_down : R.string.dock_editor_show_typing, controller::toggleTyping);
+        // The link glyph is Terminal's and Linux apps' (Home has nothing to follow).
         View[] glyphs;
         // Add opens the one Add sheet; what is picked lands in the first free cell.
         View add = DockEditorLook.glyphButton(context, R.drawable.ic_rl_add, context.getString(R.string.dock_things_add),
@@ -199,42 +197,68 @@ final class DockThingCards {
             controller.openMenuAt(null, at[0] + v.getWidth() / 2f, at[1] + v.getHeight() / 2f);
         });
         if (kind == DockLayoutKind.HOME) {
-            glyphs = new View[] {add, keyboard};
+            glyphs = new View[] {add};
         } else {
             boolean linked = controller.linked();
             glyphs = new View[] {glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
                 linked ? R.string.dock_editor_linked_label : R.string.dock_editor_unlinked_label,
-                controller::tapLink), add, keyboard};
+                controller::tapLink), add};
         }
         titleLine(context, stack, context.getString(R.string.edit_mode_card_control_bar),
             DockThings.layoutWords(context, kind), glyphs);
-        View look = editMode.lookRows();
-        if (look != null) {
-            if (look.getParent() instanceof ViewGroup) ((ViewGroup) look.getParent()).removeView(look);
-            stack.addView(look, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
+        // Appearance: Opacity and Blur, Form, then Reflection.
+        LinearLayout appearance = group(context);
+        moveInto(appearance, editMode.lookRows());
+        form(context, appearance, editMode);
+        moveInto(appearance, editMode.appearanceRows());
+        // Layout: the grid, then the rows edit mode keeps, then Reset and Copy.
+        LinearLayout layoutTab = group(context);
         DockLayout layout = controller.layout();
-        DockEditorCards.slider(context, stack, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
+        DockEditorCards.slider(context, layoutTab, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
             DockLayout.MAX_CELLS, 1, layout.cells(), String::valueOf, controller::setCells,
             () -> controller.layout().cells());
         // Rows × columns: the rows of the grid (lines), a row added at the bottom, the empty bottom one taken.
-        DockEditorCards.stepper(context, stack, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
+        DockEditorCards.stepper(context, layoutTab, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
             controller.canStepRows(-1), controller.canStepRows(1), true, true,
             () -> controller.stepRows(-1), () -> controller.stepRows(1));
-        DockEditorCards.slider(context, stack, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
+        DockEditorCards.slider(context, layoutTab, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
             DockLayout.MAX_ROW_HEIGHT_DP, DockEditorController.ROW_HEIGHT_STEP_DP, layout.rowHeightDp(),
             dp -> context.getString(R.string.dock_editor_dp, dp), controller::setRowHeight,
             () -> controller.layout().rowHeightDp());
-        form(context, stack, editMode);
-        status(context, stack, editMode);
+        moveInto(layoutTab, editMode.layoutRows());
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        stack.addView(actions);
+        layoutTab.addView(actions);
         quiet(context, actions, R.string.dock_editor_reset, controller::askReset);
         quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf);
-        if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(stack, controller);
+        if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(layoutTab, controller);
+        // The tab row under the title line, then the two groups: a tap switches them in place.
+        EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
+            context.getString(R.string.edit_mode_tab_appearance), context.getString(R.string.edit_mode_tab_layout)},
+            new View[] {appearance, layoutTab}, editMode.dockTab(), editMode::setDockTab);
+        EditCardTabs.addTo(stack, stack.getChildCount(), tabs,
+            DockEditorLook.dp(context, TAB_GAP_DP));
+        stack.addView(appearance);
+        stack.addView(layoutTab);
+    }
+
+    /** The gap under the title line before the tab row, as under every card's title. */
+    private static final int TAB_GAP_DP = 12;
+
+    @NonNull
+    private static LinearLayout group(@NonNull Context context) {
+        LinearLayout group = new LinearLayout(context);
+        group.setOrientation(LinearLayout.VERTICAL);
+        return group;
+    }
+
+    /** Moves {@code view} (kept by edit mode between rebuilds) into {@code group}; none is fine. */
+    private static void moveInto(@NonNull LinearLayout group, @Nullable View view) {
+        if (view == null) return;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        group.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** A title line: the title, a small muted word after it, and {@code glyphs} at the end. */
@@ -289,31 +313,6 @@ final class DockThingCards {
             v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));
         DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_floating), floating,
             v -> editMode.setForm(EditSession.Keyed.DOCK_FLOATING));
-    }
-
-    /**
-     * The Status row: where status stands, In the Dock, Top or Hidden. In the Dock its blocks carry
-     * the rest; moving it out hands it to the Status bar card.
-     */
-    private static void status(@NonNull Context context, @NonNull LinearLayout column,
-                               @NonNull DockThings.EditMode editMode) {
-        String place = editMode.statusPlace();
-        if (place == null) return;
-        TextView name = DockEditorLook.text(context, context.getString(R.string.edit_mode_status), 15);
-        name.setPadding(0, DockEditorLook.dp(context, 8), 0, DockEditorLook.dp(context, 4));
-        column.addView(name);
-        LinearLayout controls = new LinearLayout(context);
-        controls.setOrientation(LinearLayout.HORIZONTAL);
-        controls.setTag(Boolean.TRUE);
-        column.addView(controls);
-        String[] places = {StatusPlacement.DOCK, StatusPlacement.TOP, StatusPlacement.HIDDEN};
-        int[] names = {R.string.edit_mode_status_dock, R.string.edit_mode_status_top,
-            R.string.edit_mode_status_hidden};
-        for (int i = 0; i < places.length; i++) {
-            String value = places[i];
-            DockEditorLook.chip(context, controls, context.getString(names[i]), value.equals(place),
-                v -> editMode.setStatusPlace(value));
-        }
     }
 
     @NonNull

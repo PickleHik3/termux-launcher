@@ -31,7 +31,7 @@ public final class EditModeControls {
         @Nullable public final String id;
         /** The title a search hit shows. */
         public final int titleRes;
-        /** A second card that places the same row (Text size: Global and the Workspace card's Text tab). */
+        /** A second card that places the same row (the keyboard's Opacity and Blur on Docked wear the Dock's). */
         @Nullable public EditModeController.Card alsoOn;
 
         Control(@NonNull EditSession.Setting setting, @NonNull EditModeController.Card card,
@@ -95,15 +95,18 @@ public final class EditModeControls {
         // Reading (#500): Contrast, the one reading control for every surface.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
             "terminal.contrast", R.string.edit_mode_contrast));
-        list.add(new Control(EditSession.Setting.ICON_PACK, global, null, R.string.edit_mode_icon_pack));
-        Control textSize = new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size);
-        textSize.alsoOn = win;
-        list.add(textSize);
-        // Wallpaper & colours.
+        // Reading: Adaptive legibility and Display scaling (the one text size, Terl's own), after Contrast.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.ADAPTIVE_LEGIBILITY), global,
+            "terminal.adaptive_legibility", R.string.edit_mode_adaptive_legibility));
+        list.add(new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size));
+        // Colour: Theme, Colours from wallpaper and the terminals' colour scheme.
+        list.add(new Control(EditSession.Setting.THEME, global, null, R.string.edit_mode_theme));
+        list.add(new Control(EditSession.Setting.COLOURS, global, null, R.string.edit_mode_colours_from_wallpaper));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.SCHEME), global,
+            com.termux.app.settings.TerminalColoursAdapter.ID, R.string.edit_mode_colour_scheme));
+        // Wallpaper.
         list.add(new Control(EditSession.Setting.DIM, wall, null, R.string.edit_mode_dim));
         list.add(new Control(EditSession.Setting.DRIFT, wall, null, R.string.edit_mode_drift));
-        list.add(new Control(EditSession.Setting.THEME, wall, null, R.string.edit_mode_theme));
-        list.add(new Control(EditSession.Setting.COLOURS, wall, null, R.string.edit_mode_colours_from_wallpaper));
         // Home.
         list.add(new Control(EditSession.Setting.COLUMNS, home, null, R.string.edit_mode_columns));
         list.add(new Control(EditSession.Setting.ROWS, home, null, R.string.edit_mode_rows));
@@ -113,8 +116,7 @@ public final class EditModeControls {
             null, R.string.edit_mode_icon_size));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MONOCHROME), home,
             null, R.string.edit_mode_monochrome));
-        list.add(new Control(EditSession.Setting.NUMERALS, home, "home.numerals",
-            R.string.edit_mode_numerals));
+        list.add(new Control(EditSession.Setting.ICON_PACK, home, null, R.string.edit_mode_icon_pack));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
         // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_STATUS, bar, "bar.status_place", R.string.edit_mode_status));
@@ -128,9 +130,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
             "dock.style", R.string.dock_things_form));
-        // Workspace: the Window tab, then the Text tab.
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM), win,
-            "windows.rim", R.string.edit_mode_rim));
+        // Workspace: the Window tab, then the Terminal tab. The rim is always drawn: Rim colour has
+        // no switch (its alpha is the opacity).
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
@@ -149,15 +150,13 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FONT_SIZE), win,
             com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE,
             R.string.edit_mode_font_size));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.SCHEME), win,
-            com.termux.app.settings.TerminalColoursAdapter.ID, R.string.edit_mode_colour_scheme));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_STYLE), win,
             "terminal.cursor_style", R.string.edit_mode_cursor));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_BLINK), win,
             "terminal.cursor_blink", R.string.edit_mode_cursor_blink));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.EFFECT), win,
             "terminal.effect", R.string.edit_mode_effect));
-        // The Text tab's Effects, folded away until asked for.
+        // The Terminal tab's Effects, folded away until asked for.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.SCREEN_EVENTS), win,
             "terminal.screen_events", R.string.edit_mode_screen_events));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.COMPOSITE), win,
@@ -166,8 +165,6 @@ public final class EditModeControls {
             "motion.idle_animations", R.string.edit_mode_idle_animations));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.IDLE_TEAR_RATE), win,
             "motion.idle_tear_rate", R.string.edit_mode_glitch_rate));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.ADAPTIVE_LEGIBILITY), win,
-            "terminal.adaptive_legibility", R.string.edit_mode_adaptive_legibility));
         return Collections.unmodifiableList(list);
     }
 

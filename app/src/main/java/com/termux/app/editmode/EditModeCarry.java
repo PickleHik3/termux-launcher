@@ -36,34 +36,35 @@ public final class EditModeCarry {
     }
 
     /**
-     * The first line of a carry: the open card, the Workspace card's tab, the places edit mode came
+     * The first line of a carry: the open card, its tab (0 the first), the places edit mode came
      * from and went to, and whether the sheet stood raised.
      */
     public static final class Header {
         @NonNull public final String card;
-        public final boolean textTab;
+        /** The tab standing on the open card, 0 for the first (every card with tabs). */
+        public final int tab;
         public final int startPlace;
         public final int movedTo;
         public final boolean raised;
 
-        public Header(@NonNull String card, boolean textTab, int startPlace, int movedTo) {
-            this(card, textTab, startPlace, movedTo, false);
+        public Header(@NonNull String card, int tab, int startPlace, int movedTo) {
+            this(card, tab, startPlace, movedTo, false);
         }
 
-        public Header(@NonNull String card, boolean textTab, int startPlace, int movedTo, boolean raised) {
+        public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised) {
             this.card = card;
-            this.textTab = textTab;
+            this.tab = Math.max(0, tab);
             this.startPlace = startPlace;
             this.movedTo = movedTo;
             this.raised = raised;
         }
     }
 
-    /** {@code CARD;text=1;start=N;moved=N;raised=1}; the tab, places and height are left out at their defaults. */
+    /** {@code CARD;tab=N;start=N;moved=N;raised=1}; the tab, places and height are left out at their defaults. */
     @NonNull
     public static String encode(@NonNull Header header) {
         StringBuilder out = new StringBuilder(header.card);
-        if (header.textTab) out.append(";text=1");
+        if (header.tab > 0) out.append(";tab=").append(header.tab);
         if (header.startPlace != EditPlaces.STAY) out.append(";start=").append(header.startPlace);
         if (header.movedTo != EditPlaces.STAY) out.append(";moved=").append(header.movedTo);
         if (header.raised) out.append(";raised=1");
@@ -74,7 +75,7 @@ public final class EditModeCarry {
     @NonNull
     public static Header decode(@NonNull String line) {
         String[] parts = line.split(";");
-        boolean text = false;
+        int tab = 0;
         boolean raised = false;
         int start = EditPlaces.STAY;
         int moved = EditPlaces.STAY;
@@ -84,7 +85,8 @@ public final class EditModeCarry {
             String key = parts[i].substring(0, eq);
             String value = parts[i].substring(eq + 1);
             try {
-                if (key.equals("text")) text = value.equals("1");
+                if (key.equals("tab")) tab = Math.max(0, Integer.parseInt(value));
+                else if (key.equals("text")) tab = value.equals("1") ? 1 : 0;
                 else if (key.equals("raised")) raised = value.equals("1");
                 else if (key.equals("start")) start = Integer.parseInt(value);
                 else if (key.equals("moved")) moved = Integer.parseInt(value);
@@ -92,6 +94,6 @@ public final class EditModeCarry {
                 // keeps the default
             }
         }
-        return new Header(parts.length == 0 ? "" : parts[0], text, start, moved, raised);
+        return new Header(parts.length == 0 ? "" : parts[0], tab, start, moved, raised);
     }
 }

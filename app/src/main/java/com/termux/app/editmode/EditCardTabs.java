@@ -1,0 +1,151 @@
+package com.termux.app.editmode;
+
+import android.content.Context;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.color.MaterialColors;
+import com.termux.R;
+import com.termux.app.surfaces.EditSurfaceLook;
+
+/**
+ * The one tab row of edit mode's cards: a segmented row directly under a card's title, one chip
+ * per tab, each tab a group of rows already built into the card. A tap shows that group and hides
+ * the others, keeps the card's scroll at the top, and tells the owner which tab stands, so the
+ * card is never rebuilt for a tab and the chosen tab can be carried over a rebuild
+ * ({@link EditModeCarry}). The chosen chip is ringed like every chip; it also says "selected" aloud.
+ */
+public final class EditCardTabs {
+
+    /** Told which tab stands after a tap, once the groups have switched. */
+    public interface Listener {
+        void tabChosen(int index);
+    }
+
+    private static final int TOUCH_DP = EditModeController.TOUCH_DP;
+
+    @NonNull private final LinearLayout mRow;
+    @NonNull private final TextView[] mChips;
+    @NonNull private final View[] mGroups;
+    @Nullable private final Listener mListener;
+    private int mSelected;
+
+    private EditCardTabs(@NonNull LinearLayout row, @NonNull TextView[] chips, @NonNull View[] groups,
+                         @Nullable Listener listener) {
+        mRow = row;
+        mChips = chips;
+        mGroups = groups;
+        mListener = listener;
+    }
+
+    /**
+     * Builds the row for {@code labels}, one group each in {@code groups}, with {@code selected}
+     * standing; the row is not added to any parent ({@link #row()}).
+     */
+    @NonNull
+    public static EditCardTabs build(@NonNull Context context, @NonNull CharSequence[] labels,
+                                     @NonNull View[] groups, int selected, @Nullable Listener listener) {
+        if (labels.length != groups.length) throw new IllegalArgumentException("one group per tab");
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        TextView[] chips = new TextView[labels.length];
+        EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener);
+        float density = context.getResources().getDisplayMetrics().density;
+        for (int i = 0; i < labels.length; i++) {
+            final int index = i;
+            TextView chip = new TextView(context);
+            chip.setText(labels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            chip.setTextColor(MaterialColors.getColor(context,
+                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(Math.round(TOUCH_DP * density));
+            chip.setMinWidth(0);
+            chip.setPadding(Math.round(4 * density), 0, Math.round(4 * density), 0);
+            chip.setContentDescription(labels[i]);
+            chip.setOnClickListener(view -> tabs.choose(index, true));
+            ChipFit.apply(chip, 9, 14);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                Math.round(TOUCH_DP * density), 1f);
+            params.rightMargin = Math.round(4 * density);
+            row.addView(chip, params);
+            chips[i] = chip;
+        }
+        tabs.show(Math.max(0, Math.min(selected, labels.length - 1)));
+        return tabs;
+    }
+
+    /** The segmented row, to put under the card's title. */
+    @NonNull
+    public View row() {
+        return mRow;
+    }
+
+    /** The tab standing now. */
+    public int selected() {
+        return mSelected;
+    }
+
+    /** How many tabs the row has. */
+    public int count() {
+        return mChips.length;
+    }
+
+    /** Shows tab {@code index} without telling the listener (a restore). */
+    public void select(int index) {
+        show(Math.max(0, Math.min(index, mChips.length - 1)));
+    }
+
+    /** A tap on tab {@code index}: switches, scrolls the card to its top, tells the listener. */
+    void choose(int index, boolean tapped) {
+        if (index == mSelected) return;
+        show(index);
+        if (tapped) scrollToTop();
+        if (mListener != null) mListener.tabChosen(index);
+    }
+
+    private void show(int index) {
+        mSelected = index;
+        Context context = mRow.getContext();
+        String selectedWord = context.getString(R.string.edit_mode_tab_selected);
+        float radius = TOUCH_DP * context.getResources().getDisplayMetrics().density / 2f;
+        for (int i = 0; i < mChips.length; i++) {
+            boolean chosen = i == index;
+            TextView chip = mChips[i];
+            if (chip.getBackground() == null || chip.isSelected() != chosen) {
+                chip.setSelected(chosen);
+                chip.setBackground(EditSurfaceLook.ring(context, chosen, radius));
+            }
+            ViewCompat.setStateDescription(chip, chosen ? selectedWord : null);
+            int wanted = chosen ? View.VISIBLE : View.GONE;
+            if (mGroups[i].getVisibility() != wanted) mGroups[i].setVisibility(wanted);
+        }
+    }
+
+    private void scrollToTop() {
+        for (android.view.ViewParent parent = mRow.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof ScrollView) {
+                ((ScrollView) parent).scrollTo(0, 0);
+                return;
+            }
+        }
+    }
+
+    /** Adds {@code tabs} to {@code card} at {@code index} with the gap every first control has under a title. */
+    public static void addTo(@NonNull LinearLayout card, int index, @NonNull EditCardTabs tabs, int gapPx) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = gapPx;
+        card.addView(tabs.row(), index, params);
+    }
+}

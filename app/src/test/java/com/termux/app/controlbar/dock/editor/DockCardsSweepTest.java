@@ -423,7 +423,7 @@ public class DockCardsSweepTest extends SweepBase {
     /** The card's Label field, or null when no card holds one. */
     @Nullable
     private static android.widget.EditText labelField(@NonNull android.view.View view) {
-        if (view instanceof android.widget.EditText && view.isAttachedToWindow()) return (android.widget.EditText) view;
+        if (view instanceof android.widget.EditText && view.isAttachedToWindow() && view.isShown()) return (android.widget.EditText) view;
         if (!(view instanceof android.view.ViewGroup)) return null;
         android.view.ViewGroup group = (android.view.ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -637,10 +637,10 @@ public class DockCardsSweepTest extends SweepBase {
         }
     }
 
-    /** The Wallpaper card's Theme chip named {@code label}, as the card shows it. */
+    /** The Theme chip named {@code label}, on the Global card's Colour tab (built with the card, its tab hidden). */
     @NonNull
     private static android.view.View themeChip(@NonNull DockRig rig, @NonNull String label) {
-        android.view.View chip = withText(rig.controller.wallpaperTheme(rig.activity), label);
+        android.view.View chip = withText(rig.layer, label);
         if (chip == null) throw new AssertionError("no Theme chip " + label);
         return chip;
     }
