@@ -560,6 +560,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || gestures == null || !controller.isOpen()) return null;
         mPressAt = android.os.SystemClock.uptimeMillis();
         origin();
+        DockEditorOverlay overlay = mOverlay;
+        if (mArranging && overlay != null) {
+            // The board: a row's number in its gutter left of the cells; cell 0 is all the item's.
+            int number = overlay.rowNumberAt(x - mAt[0], y - mAt[1]);
+            if (number >= 0) return rowThing(number);
+            gestures = gestures.withoutRowGrips();
+        }
         Target target = gestures.hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.ROW_HANDLE) return rowThing(target.row);
         if (target.kind != Kind.ITEM || target.item == null) return null;

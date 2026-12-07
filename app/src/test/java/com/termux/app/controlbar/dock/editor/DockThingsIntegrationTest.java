@@ -1834,6 +1834,28 @@ public class DockThingsIntegrationTest {
         assertEquals("one row more", rows + 1, controller().layout().rows().size());
     }
 
+    /** Arrange: a row's number stands left of cell 0 and a press on it is the row, not the item. */
+    @Test
+    public void aRowNumberOnTheBoardIsTheRowAndCellZeroIsTheItems() {
+        open();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        overlay.update();
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        float[] box = overlay.numberBoxForTest(0);
+        float cell0 = cellX(0) - CELL / 2f - at[0];
+        assertTrue("the number's box ends where cell 0 begins", box[2] <= cell0);
+        Thing row = things.hitTest((box[0] + box[2]) / 2f + at[0], (box[1] + box[3]) / 2f + at[1]);
+        assertNotNull("a press on the number", row);
+        assertEquals(DockThings.rowId(0), row.id);
+        Thing item = things.hitTest(cellX(0) - CELL / 2f + 2f, rowY());
+        assertNotNull("the left edge of cell 0", item);
+        assertEquals(id(0, 0, 0), item.id);
+    }
+
     /** The same on the shipped Terminal layout, as a fresh install has it. */
     @Test
     public void addRowOnTheShippedBoardAddsARow() {

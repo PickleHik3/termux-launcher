@@ -262,6 +262,24 @@ final class DockEditorOverlay extends View {
 
     /** Whether this draws Arrange's board: no dashed rows or cells, row numbers for the grips. */
     private boolean mBoard;
+    /** The board's policy: no row grip inside the card, the numbers have their own gutter. */
+    @NonNull private DockEditorGestures mBoardGestures;
+    /** Where the row numbers' boxes may start (the window's left) and their width, undrawn px. */
+    private float mNumberLeft;
+    private float mNumberTarget;
+    private final float[] mNumberBox = new float[4];
+    private float mBoardScale = 1f;
+    private float mBoardDx;
+
+    /**
+     * The numbers' gutter starts where the board shows (the shell's hole, else the window's left),
+     * undrawn px, and a box is a target wide on screen: worked out when the transform or the hole moves.
+     */
+    private void placeNumbers() {
+        float shownLeft = mHasVisible ? Math.max(0f, mVisible.left) : 0f;
+        mNumberLeft = (shownLeft - mBoardDx) / mBoardScale;
+        mNumberTarget = com.termux.app.editmode.MiniatureGeometry.MIN_TARGET_DP * mDensity / mBoardScale;
+    }
     /** The free cell a board tap aimed the shelf at, and its mark (the drop target's outline). */
     @Nullable private DockEdit.Spot mAim;
     private final RectF mAimRect = new RectF();
@@ -293,6 +311,10 @@ final class DockEditorOverlay extends View {
         mBoardMatrix.setScale(scale, scale);
         mBoardMatrix.postTranslate(dx, dy);
         if (!mBoardMatrix.invert(mBoardInverse)) mBoardInverse.reset();
+        // The row numbers' gutter in this view's undrawn px: a target wide on screen, from the window's left.
+        mBoardScale = scale > 0f ? scale : 1f;
+        mBoardDx = dx;
+        placeNumbers();
         invalidate();
     }
 
@@ -307,6 +329,8 @@ final class DockEditorOverlay extends View {
             && mVisible.bottom == bottom) return;
         mVisible.set(left, top, right, bottom);
         mHasVisible = true;
+        placeNumbers();
+        invalidate();
         if (mTagLabel != null) {
             placeTag();
             invalidate();
@@ -345,6 +369,8 @@ final class DockEditorOverlay extends View {
         mDensity = context.getResources().getDisplayMetrics().density;
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mGestures = gesturesFor(context);
+        mBoardGestures = mGestures.withoutRowGrips();
+        mNumberTarget = com.termux.app.editmode.MiniatureGeometry.MIN_TARGET_DP * mDensity;
         int primary = M3.primary(context);
         int onSurface = dockInk;
         mInk = onSurface;
@@ -892,6 +918,23 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> rings() { return mRings; }
 
+    /**
+     * The row whose number on the board stands at ({@code x}, {@code y}), this view's undrawn px
+     * (as the Dock's things read a press); -1 off the board or off every number.
+     */
+    int rowNumberAt(float x, float y) {
+        if (!mBoard) return -1;
+        return DockBoardMeter.numberAt(mGeometry, mNumberLeft, mNumberTarget, x, y, mNumberBox);
+    }
+
+    /** The row number's box of row {@code i} on the board, for a test. */
+    @VisibleForTesting
+    @NonNull float[] numberBoxForTest(int i) {
+        float[] out = new float[4];
+        DockBoardMeter.numberBox(mGeometry.rows.get(i), mNumberLeft, mNumberTarget, out);
+        return out;
+    }
+
     /** The mark on the free cell the shelf aims at, or null with none (a test). */
     @androidx.annotation.VisibleForTesting
     @Nullable RectF aimMark() { return mBoard && mHasAim ? mAimRect : null; }
@@ -926,10 +969,12 @@ final class DockEditorOverlay extends View {
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);
             if (mBoard) {
-                // Row numbers stand where the grips stood: a tap there selects the row.
+                // Row numbers stand in their own gutter left of the cells: a tap there selects the row.
+                if (i >= mGeometry.rows.size()) continue;
+                DockBoardMeter.numberBox(mGeometry.rows.get(i), mNumberLeft, mNumberTarget, mNumberBox);
                 Paint paint = i == mSelectedRowHandle ? mNumberLit : mNumberPaint;
                 String number = i < ROW_NUMBERS.length ? ROW_NUMBERS[i] : String.valueOf(i + 1);
-                canvas.drawText(number, handle.centerX(),
+                canvas.drawText(number, (mNumberBox[0] + mNumberBox[2]) / 2f,
                     handle.centerY() - (paint.descent() + paint.ascent()) / 2f, paint);
                 continue;
             }
@@ -1065,7 +1110,7 @@ final class DockEditorOverlay extends View {
                 // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
                 // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
                 if (mOwnedElsewhere) {
-                    Target empty = mGestures.hit(mGeometry, Selection.NONE, x, y);
+                    Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
                     if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
                     mDown = empty;
                     mDrag = Drag.NONE;

@@ -232,6 +232,15 @@ public final class DockEditorGestures {
         mRtl = rtl;
     }
 
+    /**
+     * The same policy with no row grip inside the card: Arrange's board, whose row numbers stand in
+     * their own gutter left of the cells ({@link DockBoardMeter#numberBox}), so cell 0 is all the item's.
+     */
+    @NonNull
+    public DockEditorGestures withoutRowGrips() {
+        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl);
+    }
+
     /** Whether the corner handle stands at the bottom-left. */
     public boolean rtl() {
         return mRtl;
