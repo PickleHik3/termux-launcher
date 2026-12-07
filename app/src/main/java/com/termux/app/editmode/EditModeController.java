@@ -3536,6 +3536,9 @@ public final class EditModeController {
         @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) {
             hit.provider.move(mapper().toDesktopX(x), mapper().toDesktopY(y));
         }
+        @Override public void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.releasedAt(mapper().toDesktopX(x), mapper().toDesktopY(y));
+        }
         @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) {
             hit.provider.endMove(canceled);
             refresh();

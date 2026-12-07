@@ -107,6 +107,35 @@ public class TouchDispatchTest {
         assertEquals("[beginMove widget:1, move 80,50, releasedAt 120,60, endMove false]", widgets.calls.toString());
     }
 
+    @Test public void releaseUsesBoardTransform() {
+        // A target that maps screen to desktop (a shifted board) maps the lift as it maps a move.
+        TouchDispatch shifted = new TouchDispatch(new TouchDispatch.Target() {
+            @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
+                return registry.hitTest(x - 100f, y, selection);
+            }
+            @Override public boolean isSelected(@NonNull String id) { return false; }
+            @Override public boolean hasSelection() { return false; }
+            @Override public void select(@NonNull ThingRegistry.Hit hit) { }
+            @Override public void add(@NonNull ThingRegistry.Hit hit) { }
+            @Override public boolean beginMove(@NonNull ThingRegistry.Hit hit, float x, float y) {
+                return hit.provider.beginMove(hit.thing, x - 100f, y);
+            }
+            @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) { hit.provider.move(x - 100f, y); }
+            @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endMove(canceled); }
+            @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) { return false; }
+            @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) { }
+            @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { }
+            @Override public void pinchIn() { }
+            @Override public void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
+                hit.provider.releasedAt(x - 100f, y);
+            }
+        }, 10f);
+        shifted.down(150, 50);
+        shifted.move(180, 50);
+        shifted.up(220, 60);
+        assertEquals("[beginMove widget:1, move 80,50, releasedAt 120,60, endMove false]", widgets.calls.toString());
+    }
+
     @Test public void sidewaysTravelAProviderSwipesSelectsAndMovesNothing() {
         widgets.swipesSideways = true;
         touch.down(50, 50);

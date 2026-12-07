@@ -76,6 +76,11 @@ public final class TouchDispatch {
             hit.provider.held(hit.thing);
         }
 
+        /** The finger lifted at ({@code x}, {@code y}) on screen mid-move: the target maps it as it maps a move. */
+        default void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.releasedAt(x, y);
+        }
+
         default void swipe(@NonNull ThingRegistry.Hit hit, float x, float y) {
             hit.provider.swipe(x, y);
         }
@@ -202,7 +207,7 @@ public final class TouchDispatch {
     public void up(float x, float y) {
         ThingRegistry.Hit hit = mHit;
         if (mState == State.SWIPING && hit != null) mTarget.swipe(hit, x, y);
-        if (mState == State.MOVING && hit != null) hit.provider.releasedAt(x, y);
+        if (mState == State.MOVING && hit != null) mTarget.releasedAt(hit, x, y);
         // A handle settles at the size under the finger as it lifts, not the last move's.
         if (mState == State.SIZING && hit != null) mTarget.size(hit, x, y);
         finish(false);
