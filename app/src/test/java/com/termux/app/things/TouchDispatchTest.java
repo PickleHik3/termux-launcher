@@ -100,6 +100,13 @@ public class TouchDispatchTest {
         assertEquals("[beginMove widget:1, move 80,50, move 90,60, endMove false]", widgets.calls.toString());
     }
 
+    @Test public void aMoveLetGoTellsTheProviderWhereTheFingerLifted() {
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.up(120, 60);
+        assertEquals("[beginMove widget:1, move 80,50, releasedAt 120,60, endMove false]", widgets.calls.toString());
+    }
+
     @Test public void sidewaysTravelAProviderSwipesSelectsAndMovesNothing() {
         widgets.swipesSideways = true;
         touch.down(50, 50);
@@ -131,6 +138,85 @@ public class TouchDispatchTest {
         touch.move(52, 20);
         touch.cancel();
         assertEquals("[beginMove widget:1, move 52,20, endMove true]", widgets.calls.toString());
+    }
+
+    @Test public void aThingCarriedOnHoldDoesNotMoveFromAPressOnASelectedOne() {
+        widgets.carriesOnHold = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        assertEquals(TouchDispatch.State.PRESSED, touch.state());
+        touch.move(80, 50);
+        touch.move(90, 60);
+        touch.up();
+        assertEquals(TouchDispatch.State.IDLE, touch.state());
+        assertTrue("a slip moves and selects nothing", widgets.calls.isEmpty() && said.isEmpty());
+    }
+
+    @Test public void aThingCarriedOnHoldDoesNotSelectOrMoveWhenTravelBeatsTheHold() {
+        widgets.carriesOnHold = true;
+        touch.down(50, 50);
+        touch.move(80, 50);
+        assertEquals(TouchDispatch.State.SPENT, touch.state());
+        // Even once the timer fires afterwards, the touch stays spent.
+        touch.hold();
+        touch.move(120, 50);
+        touch.up();
+        assertTrue(widgets.calls.isEmpty() && said.isEmpty() && widgets.holds.isEmpty());
+    }
+
+    @Test public void aThingCarriedOnHoldStillLetsTheProviderSwipe() {
+        widgets.carriesOnHold = true;
+        widgets.swipesSideways = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.move(80, 52);
+        touch.up();
+        assertEquals("[beginSwipe widget:1, endSwipe false]", widgets.calls.toString());
+    }
+
+    @Test public void holdThenTravelCarriesAThingCarriedOnHoldAndTicksOnce() {
+        widgets.carriesOnHold = true;
+        touch.down(50, 50);
+        touch.hold();
+        assertEquals("[widget:1]", widgets.holds.toString());
+        touch.hold();
+        assertEquals("the tick is once", 1, widgets.holds.size());
+        touch.move(80, 50);
+        touch.move(90, 60);
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
+        assertEquals("[beginMove widget:1, move 80,50, move 90,60, endMove false]", widgets.calls.toString());
+    }
+
+    @Test public void aHeldThingAlreadySelectedKeepsTheSelectionItIsPartOf() {
+        widgets.carriesOnHold = true;
+        selection.select("widget:1");
+        selection.add("widget:2");
+        touch.down(50, 50);
+        touch.hold();
+        touch.move(80, 50);
+        touch.up();
+        assertTrue("no reselection", said.isEmpty());
+        assertEquals("[widget:1, widget:2]", selection.ids().toString());
+        assertEquals("[beginMove widget:1, move 80,50, endMove false]", widgets.calls.toString());
+    }
+
+    @Test public void aHoldReleasedWithNoTravelStillAddsAThingCarriedOnHold() {
+        widgets.carriesOnHold = true;
+        selection.select("widget:2");
+        touch.down(50, 50);
+        touch.hold();
+        touch.up();
+        assertEquals("[add widget:1]", said.toString());
+        assertTrue(widgets.calls.isEmpty());
+    }
+
+    @Test public void aTapStillSelectsAThingCarriedOnHold() {
+        widgets.carriesOnHold = true;
+        selection.select("widget:1");
+        touch.down(50, 50);
+        touch.up();
+        assertEquals("[select widget:1]", said.toString());
     }
 
     @Test public void aSelectedThingMovesFromThePress() {

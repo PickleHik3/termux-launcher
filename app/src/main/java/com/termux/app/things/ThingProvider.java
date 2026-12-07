@@ -74,6 +74,14 @@ public interface ThingProvider {
     default void move(float x, float y) {
     }
 
+    /**
+     * The finger lifted at ({@code x}, {@code y}) while a move was under way: called just before
+     * {@link #endMove}, so a drop that depends on where the finger is (a bin) is decided where it
+     * was let go, not where the last move left it.
+     */
+    default void releasedAt(float x, float y) {
+    }
+
     /** The move ended: dropped where it stands, or put back when {@code canceled}. */
     default void endMove(boolean canceled) {
     }
@@ -92,6 +100,19 @@ public interface ThingProvider {
 
     /** The swipe ended: the finger let go, or the gesture was taken away ({@code canceled}). */
     default void endSwipe(boolean canceled) {
+    }
+
+    /**
+     * Whether {@code thing} is carried only after a hold: a press on it that travels first moves
+     * nothing (a swipe or a slip), and only hold then travel carries it, selected or not. False (the
+     * default): a selected thing moves at once and travel on another selects and moves it.
+     */
+    default boolean carriesOnHold(@NonNull Thing thing) {
+        return false;
+    }
+
+    /** The hold fired on {@code thing} with the finger still down: tick it. */
+    default void held(@NonNull Thing thing) {
     }
 
     /** A drag of {@code handle} begins; false refuses it. */

@@ -749,6 +749,143 @@ public class DockThingsIntegrationTest {
         event.recycle();
     }
 
+    // ------------------------------------------------------------------------------ the board's gestures
+
+    @Test
+    public void theDocksKeysAreCarriedOnHoldAndRowsAreNot() {
+        open();
+        assertTrue(things.carriesOnHold(thing(id(0, 0, 1))));
+        assertFalse(things.carriesOnHold(thing(DockThings.rowId(0))));
+    }
+
+    @Test
+    public void aCarriedKeyDroppedOnTheBinIsRemovedAsOneStep() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        int steps = journal.size();
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        assertTrue(things.overlay().carrying());
+        DockEditorStage.Box bin = things.overlay().binBox();
+        assertNotNull("a bin appears while carrying", bin);
+        things.move(bin.centerX(), bin.centerY());
+        assertTrue(things.overlay().overBin());
+        things.endMove(false);
+        assertNull(at(DockLayoutKind.TERMINAL, 1));
+        assertNotNull(at(DockLayoutKind.TERMINAL, 0));
+        assertEquals("one step", steps + 1, journal.size());
+        assertFalse(things.overlay().carrying());
+        assertTrue(journal.undo());
+        assertNotNull(at(DockLayoutKind.TERMINAL, 1));
+    }
+
+    @Test
+    public void theBinIsDecidedWhereTheFingerLiftedNotWhereItLastMoved() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        DockEditorStage.Box bin = things.overlay().binBox();
+        assertNotNull(bin);
+        things.move(bin.centerX(), bin.centerY());
+        assertTrue(things.overlay().overBin());
+        // Lifted just outside the bin, with no move in between: nothing is removed.
+        things.releasedAt(bin.centerX(), bin.top - 3f);
+        things.endMove(false);
+        assertNotNull(at(DockLayoutKind.TERMINAL, 1));
+
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.move(cellX(1), 20f);
+        assertFalse(things.overlay().overBin());
+        // Lifted just inside the bin after a move that was elsewhere: removed.
+        things.releasedAt(bin.centerX(), bin.centerY());
+        things.endMove(false);
+        assertNull(at(DockLayoutKind.TERMINAL, 1));
+    }
+
+    @Test
+    public void aPressAndReleaseInTheCornerBoxChangesNothingAndAddsNoStep() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        Thing.Box key = thing(b).onScreen();
+        ThingProvider.Handle corner = things.handleAt(key.right - 2f, key.bottom - 2f, editMode.selection);
+        assertNotNull(corner);
+        int steps = journal.size();
+        assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
+        things.endSize(false);
+        assertEquals("no step", steps, journal.size());
+        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
+    }
+
+    @Test
+    public void theSizeTagReturnsToTheSavedSizeWhenAResizeIsCanceledOrRefused() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        Thing.Box key = thing(b).onScreen();
+        ThingProvider.Handle corner = things.handleAt(key.right - 2f, key.bottom - 2f, editMode.selection);
+        assertNotNull(corner);
+        assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
+        things.size(key.left + 2 * CELL + 1f, key.bottom - 2f);
+        assertEquals("2 × 1", things.overlay().sizeTag());
+        things.endSize(true);
+        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
+        assertEquals("1 × 1", things.overlay().sizeTag());
+        // Over the key in the cell beyond the empty one: refused.
+        assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
+        things.size(key.left + 3 * CELL + 1f, key.bottom - 2f);
+        assertEquals("3 × 1", things.overlay().sizeTag());
+        things.endSize(false);
+        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
+        assertEquals("1 × 1", things.overlay().sizeTag());
+    }
+
+    @Test
+    public void aCarriedKeyLetGoOffTheDockGoesBackAndIsNotRemoved() {
+        open();
+        DockLayouts before = DockLayoutStore.shared(activity).current();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.move(cellX(1), 20f);
+        assertFalse(things.overlay().overBin());
+        things.endMove(false);
+        assertEquals(before, DockLayoutStore.shared(activity).current());
+        assertNotNull(at(DockLayoutKind.TERMINAL, 1));
+    }
+
+    @Test
+    public void theCornerHandleOfTheSelectedKeyWidensItAsOneStep() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        Thing.Box key = thing(b).onScreen();
+        ThingProvider.Handle corner = things.handleAt(key.right - 2f, key.bottom - 2f, editMode.selection);
+        assertNotNull(corner);
+        assertEquals(b, corner.thingId);
+        assertEquals("corner", corner.handle);
+        int steps = journal.size();
+        assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
+        // To the boundary after cell 2: cells 1 and 2.
+        things.size(key.left + 2 * CELL + 1f, key.bottom - 2f);
+        things.endSize(false);
+        DockItem widened = at(DockLayoutKind.TERMINAL, 1);
+        assertNotNull(widened);
+        assertEquals(2, widened.width());
+        assertEquals(1, widened.height());
+        assertEquals("one step", steps + 1, journal.size());
+    }
+
+    @Test
+    public void theSizeTagReadsColumnsThenRows() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertEquals("1 × 1", things.overlay().sizeTag());
+    }
+
     // ------------------------------------------------------------------------------ selection after a step
 
     @Test
