@@ -25,9 +25,9 @@ vec3 layer(vec2 q, float cells, float density, float size, float bright, float g
     float s = (core + halo) * bright * (0.55 + 0.45 * hash21(cell + 1.3));
     if (glint > 0.0 && h > 1.0 - density * 0.12) {
         vec2 a = abs(f - off);
-        float cross = (exp(-a.x * 120.0) * exp(-a.y * 16.0) + exp(-a.y * 120.0) * exp(-a.x * 16.0))
+        float spikes = (exp(-a.x * 120.0) * exp(-a.y * 16.0) + exp(-a.y * 120.0) * exp(-a.x * 16.0))
             * smoothstep(0.3, 0.1, r);
-        s += cross * glint;
+        s += spikes * glint;
     }
     vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.85, 0.65), step(0.7, hash21(cell + 9.4)));
     return tint * s;
