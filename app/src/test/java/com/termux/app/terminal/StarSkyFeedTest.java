@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.os.Looper;
 
+import com.termux.app.chrome.scene.SceneController;
+
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -57,26 +59,36 @@ public class StarSkyFeedTest {
         StarSkyFeed.Watch watch = watch(reads);
         settle(reads);
         assertFalse("nothing runs yet", StarSkyFeed.oneSky());
+        // The scene's side, as SceneController drives it, telling the watch.
+        SceneController.Running scene = new SceneController.Running();
+        scene.setListener(watch);
 
-        watch.onRunning(STARFIELD);   // the Starfield layer built
+        Object layer = new Object();
+        scene.installing("starfield");
+        scene.built(layer, layer, STARFIELD, "starfield");   // the Starfield layer built
         settle(reads);
         assertTrue(StarSkyFeed.oneSky());
 
-        // An edit saved and rejected: the scene keeps the running program and tells no one.
+        // An edit saved and rejected: the layer stays, and a re-check of what runs (a return to
+        // Home) still finds the Starfield.
+        watch.onRunning(scene.source());
         settle(reads);
         assertTrue("a rejected edit keeps the running sky", StarSkyFeed.oneSky());
 
-        // An edit that passes: the old layer goes without clearing the running source, and
-        // nothing changes until the replacement is built.
+        // An edit that passes: the old layer goes without clearing the running source, the
+        // replacement goes up, and nothing changes until it is built.
+        scene.installing("starfield");
+        Object replacement = new Object();
+        settle(reads);
         assertTrue("the panes wait for the replacement", StarSkyFeed.oneSky());
-        watch.onRunning(EDITED);      // the replacement built
+        scene.built(replacement, replacement, EDITED, "starfield");   // the replacement built
         settle(reads);
         assertFalse("the replacement is not the Starfield", StarSkyFeed.oneSky());
 
-        watch.onRunning(STARFIELD);
+        scene.built(replacement, replacement, STARFIELD, "starfield");
         settle(reads);
         assertTrue(StarSkyFeed.oneSky());
-        watch.onRunning(null);        // the layer went: a photo or a video now
+        scene.publish(null, null);    // the layer went: a photo or a video now
         assertFalse("no program, no one sky", StarSkyFeed.oneSky());
     }
 
