@@ -3709,13 +3709,7 @@ public final class EditModeController {
             // press falls to the Dock (spec "Touch on the miniature").
             if (hit != null && hit.handle != null) return hit;
             // Arrange's board: the Dock's rows and items are the targets, at full size.
-            if (mArranging) {
-                ThingRegistry.Hit took = hit != null && ThingIds.DOCK.equals(hit.thing.parentId) ? hit : null;
-                android.util.Log.i("ArrangeAddRow", android.os.SystemClock.uptimeMillis() + " touchOwner hit screen=" + x + "," + y
-                    + " desktop=" + desktopX + "," + desktopY + " hit=" + (hit == null ? null : hit.thing.id) + " took=" + (took != null)
-                    + " stageInHole=" + (mStage == null ? "-" : String.valueOf(mStage.inHole(x - mOverlayAt[0], y - mOverlayAt[1]))));
-                return took;
-            }
+            if (mArranging) return hit != null && ThingIds.DOCK.equals(hit.thing.parentId) ? hit : null;
             Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;

@@ -531,17 +531,11 @@ public final class DockEditorController {
      * it. The Dock's row limits refuse it in the model's words, as every step does.
      */
     public void addRow() {
-        android.util.Log.i("ArrangeAddRow", android.os.SystemClock.uptimeMillis() + " addRow open=" + isOpen() + " railed=" + railed()
-            + " rows=" + (isOpen() ? layout().rows().size() : -1) + " selRow=" + mSelection.row + " typing=" + mTyping + diagFrames());
         if (!isOpen() || railed()) return;
         List<DockRow> rows = layout().rows();
         int after = mSelection.row >= 0 && mSelection.row < rows.size() ? mSelection.row : lastShowingRow();
         DockRow.Show show = mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
-        DockEdit.Result diag = DockEdit.addRow(layouts(), mKind, after, show);
-        boolean stepped = step(diag, null, row -> row > after ? row + 1 : row);
-        android.util.Log.i("ArrangeAddRow", android.os.SystemClock.uptimeMillis() + " addRow after=" + after + " show=" + show
-            + " ok=" + diag.isOk() + " message=" + diag.message() + " stepped=" + stepped + " rowsNow=" + layout().rows().size());
-        if (stepped) {
+        if (step(DockEdit.addRow(layouts(), mKind, after, show), null, row -> row > after ? row + 1 : row)) {
             select(Selection.row(after + 1));
         }
     }
@@ -1718,15 +1712,6 @@ public final class DockEditorController {
     private void refresh() {
         if (mScreen != null) mScreen.refresh();
     }
-
-    /** DIAG ArrangeAddRow: six caller frames, temporary. */
-    static String diagFrames() {
-        StackTraceElement[] t = new Throwable().getStackTrace();
-        StringBuilder b = new StringBuilder();
-        for (int i = 2; i < Math.min(t.length, 8); i++) b.append(" <").append(t[i].getClassName().replaceAll(".*\\.", "")).append('.').append(t[i].getMethodName()).append(':').append(t[i].getLineNumber());
-        return b.toString();
-    }
-
 
     private void notice(@NonNull String message) {
         if (mScreen != null) mScreen.notice(message);
