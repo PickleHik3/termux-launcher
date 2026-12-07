@@ -3693,6 +3693,14 @@ public final class EditModeController {
         return mListShown ? mListRows : null;
     }
 
+    /** What a press on the board selects: a Dock row or item; never the Dock itself, whose press is the board's own. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    static ThingRegistry.Hit arrangeHit(@Nullable ThingRegistry.Hit hit) {
+        if (hit == null || !ThingIds.DOCK.equals(hit.thing.parentId)) return null;
+        return ThingIds.DOCK.equals(hit.thing.id) ? null : hit;
+    }
+
     /** The touch owner's target: the registry's hit test, the selection, and each provider's gesture. */
     private final TouchDispatch.Target mTouchTarget = new TouchDispatch.Target() {
         @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
@@ -3709,7 +3717,9 @@ public final class EditModeController {
             // press falls to the Dock (spec "Touch on the miniature").
             if (hit != null && hit.handle != null) return hit;
             // Arrange's board: the Dock's rows and items are the targets, at full size.
-            if (mArranging) return hit != null && ThingIds.DOCK.equals(hit.thing.parentId) ? hit : null;
+            // The Dock's own thing stands under the whole board, and in Arrange its parent reads as
+            // the Dock too: a press on it is the board's (a free cell, a page dot, Add row).
+            if (mArranging) return arrangeHit(hit);
             Thing own = mMiniature != null && mMiniature.shown() ? mBuiltIn.hitTest(desktopX, desktopY) : null;
             if (own != null) return new ThingRegistry.Hit(mBuiltIn, own, null);
             if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;
