@@ -8,6 +8,8 @@ import android.os.Build;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import androidx.annotation.NonNull;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -50,5 +52,39 @@ public class RetroEffectBinderTest {
         assertEquals("at the place it has now", at[0], binder.mSkyOnScreen.windowX, 0f);
         binder.refresh();
         assertEquals("at rest: nothing more", 2, binder.mWraps);
+    }
+
+    /**
+     * A card's binder keeps its effect on while hidden: a CRT pane set while hidden wraps then,
+     * and showing it wraps nothing more, so the first frame it draws already has its effect.
+     */
+    @Test
+    public void hiddenCardBinderWrapsOnFirstVisiblePreDraw() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        activity.setContentView(root);
+        View card = new View(activity);
+        root.addView(card, new FrameLayout.LayoutParams(200, 300));
+        card.layout(0, 0, 200, 300);
+        RetroEffectBinder binder = RetroEffectBinder.pane(card, new RetroEffectBinder.ScreenShape() {
+            @Override public float card(@NonNull View view, @NonNull float[] rect) {
+                return RetroEffectBinder.BOUNDS.card(view, rect);
+            }
+
+            @Override public float screen(@NonNull View view, @NonNull float[] rect) {
+                rect[0] = 0f;
+                rect[1] = 0f;
+                rect[2] = view.getWidth();
+                rect[3] = view.getHeight();
+                rect[4] = view.getHeight();
+                return 0f;
+            }
+        });
+        card.setVisibility(View.INVISIBLE);
+        binder.setStyle(PaneRetroStyle.CRT);
+        assertEquals("wrapped while hidden", 1, binder.mWraps);
+        card.setVisibility(View.VISIBLE);
+        card.getViewTreeObserver().dispatchOnPreDraw();
+        assertEquals("one effect, wrapped before it is shown", 1, binder.mWraps);
     }
 }

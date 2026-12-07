@@ -92,6 +92,12 @@ public final class RetroEffectBinder {
     @NonNull private final float[] mScreen = new float[5];
     /** Whether this surface plays screen events: a pane does, the chrome never. */
     private boolean mScreenEvents;
+    /**
+     * Whether nothing is wrapped while the view is hidden: a pane's glass only, which terminal
+     * glass hides for long stretches. A card or the chrome keeps its effect on while hidden, so a
+     * view shown from a later pre-draw listener never draws one frame without it.
+     */
+    private boolean mWaitsWhileHidden;
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
     /** 0..1: how far the picture is dimmed ({@link #setDim}); a pane out of focus is 1. */
     private float mDim;
@@ -170,7 +176,9 @@ public final class RetroEffectBinder {
      */
     @NonNull
     public static RetroEffectBinder glass(@NonNull View view) {
-        return new RetroEffectBinder(view, BOUNDS, 0f, 0f, 0f, 0f, 0f);
+        RetroEffectBinder binder = new RetroEffectBinder(view, BOUNDS, 0f, 0f, 0f, 0f, 0f);
+        binder.mWaitsWhileHidden = true;
+        return binder;
     }
 
     /** A flat card cut to the view's bounds: what every chrome surface is drawn through. */
@@ -342,9 +350,9 @@ public final class RetroEffectBinder {
         }
         // Where the view is, is only known in a window; the first frame after attaching asks again.
         if (!mView.isAttachedToWindow()) return;
-        // A hidden view (a pane's glass with terminal glass off) shows none of it: nothing is
-        // read or wrapped until it is shown, when the first frame wraps the place it has then.
-        if (mView.getVisibility() != View.VISIBLE) return;
+        // A hidden pane glass (terminal glass off) shows none of it: nothing is read or wrapped
+        // until it is shown, when the first frame wraps the place it has then.
+        if (mWaitsWhileHidden && mView.getVisibility() != View.VISIBLE) return;
         mView.getLocationInWindow(mLocation);
         float scaleX = 1f;
         float scaleY = 1f;
