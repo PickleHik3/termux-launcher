@@ -5,10 +5,161 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.launcher.icon.AppDeckArt;
+import com.termux.app.launcher.icon.AppDeckBead;
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.LauncherAppEntry;
+
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /** The deck's art feed holds no more rendered pixels than the art cache's budget (AGENTS.md, memory discipline). */
+@RunWith(RobolectricTestRunner.class)
 public class DeckArtFeedTest {
+
+    /** The art cache as the feed sees it: renders counted by density, held art kept per entry and density. */
+    private static final class FakeRenders implements DeckArtFeed.Renders {
+        final Map<String, AppDeckArt> held = new HashMap<>();
+        final List<Float> artAt = new ArrayList<>();
+        final List<Float> shadowAt = new ArrayList<>();
+        final List<Float> beadAt = new ArrayList<>();
+        final Map<Float, Bitmap> shadows = new HashMap<>();
+        final int budget;
+        final int perApp;
+
+        FakeRenders(int budget, int perApp) {
+            this.budget = budget;
+            this.perApp = perApp;
+        }
+
+        private static String key(LauncherAppEntry entry, float density) {
+            return entry.appRef.packageName + "@" + density;
+        }
+
+        @Nullable @Override public AppDeckArt peek(@NonNull LauncherAppEntry entry, float density) {
+            return held.get(key(entry, density));
+        }
+
+        @Nullable @Override public AppDeckArt art(@NonNull LauncherAppEntry entry, float density) {
+            artAt.add(density);
+            AppDeckArt art = newArt();
+            held.put(key(entry, density), art);
+            return art;
+        }
+
+        @Nullable @Override public Bitmap shadow(float density) {
+            shadowAt.add(density);
+            Bitmap shadow = Bitmap.createBitmap(2, 2, Bitmap.Config.ALPHA_8);
+            shadows.put(density, shadow);
+            return shadow;
+        }
+
+        @Nullable @Override public AppDeckBead bead(int accent, float density) {
+            beadAt.add(density);
+            return AppDeckBead.render(accent, density);
+        }
+
+        @Override public int budgetBytes() { return budget; }
+        @Override public int bytesPerApp(float density) { return perApp; }
+        @Override public void invalidateAll() { held.clear(); }
+        @Override public boolean iconPackChanged() { return false; }
+    }
+
+    /** One app's art: two 10x10 bitmaps, 800 bytes. */
+    private static AppDeckArt newArt() {
+        try {
+            java.lang.reflect.Constructor<AppDeckArt> make =
+                AppDeckArt.class.getDeclaredConstructor(Bitmap.class, Bitmap.class);
+            make.setAccessible(true);
+            return make.newInstance(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888),
+                Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static List<ControlBarView.PinnedApp> apps(int count) {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            LauncherAppEntry entry = new LauncherAppEntry(new AppRef("com.example.app" + i, "Main"), "App " + i, null);
+            apps.add(new ControlBarView.PinnedApp(null, "App " + i, entry.appRef.packageName, entry));
+        }
+        return apps;
+    }
+
+    private static void runAll(List<Runnable> queue) {
+        while (!queue.isEmpty()) queue.remove(0).run();
+    }
+
+    @Test
+    public void fullWarmFeedDoesNotRenderOverflow() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(3 * perApp, perApp);
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
+        List<ControlBarView.PinnedApp> pins = apps(6);
+        feed.setApps(pins);
+        runAll(work);
+        runAll(main);
+        assertEquals("only what the budget holds is rendered", 3, renders.artAt.size());
+        // A second bind: the cache holds the first three, which fill the feed, so nothing renders.
+        feed.setApps(pins);
+        assertTrue("a warm full feed schedules nothing", work.isEmpty());
+        assertEquals(3, renders.artAt.size());
+        for (int i = 0; i < 3; i++) assertTrue("pin " + i + " keeps its art", feed.art(i) != null);
+        for (int i = 3; i < 6; i++) assertNull("pin " + i + " draws its plain icon", feed.art(i));
+    }
+
+    @Test
+    public void resizeRejectsOldJobsAndCallbacks() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(10 * perApp, perApp);
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        int[] arrived = new int[1];
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> arrived[0]++, renders, work::add, main::add);
+        feed.setApps(apps(3));
+        feed.askBead(0xFF00FF00);
+        // Queued at size 1: the shadow, the art, the bead. The shadow renders and waits to publish.
+        assertEquals(3, work.size());
+        work.remove(0).run();
+        assertEquals(1, main.size());
+        List<Runnable> oldWork = new ArrayList<>(work);
+        List<Runnable> oldMain = new ArrayList<>(main);
+        work.clear();
+        main.clear();
+        feed.setDensity(2f);
+        // What was asked at the old size neither renders nor publishes.
+        runAll(oldWork);
+        runAll(oldMain);
+        assertEquals("no art rendered at the old size", 0, renders.artAt.size());
+        assertEquals("no bead rendered at the old size", 0, renders.beadAt.size());
+        assertNull("the old shadow is not published", feed.shadow());
+        assertNull(feed.bead());
+        assertNull(feed.art(0));
+        assertEquals(0, arrived[0]);
+        // What was asked at the new size renders and publishes at that size only.
+        runAll(work);
+        runAll(main);
+        for (float density : renders.artAt) assertEquals(2f, density, 0f);
+        assertEquals(3, renders.artAt.size());
+        assertEquals(java.util.Collections.singletonList(2f), renders.beadAt);
+        assertTrue(feed.shadow() == renders.shadows.get(2f));
+        assertTrue(feed.bead() != null);
+        for (int i = 0; i < 3; i++) assertTrue(feed.art(i) != null);
+    }
 
     /** Art stand-ins charged by their length, as the feed charges art by its bitmaps' bytes. */
     private static DeckArtFeed.Held<String> held() {
