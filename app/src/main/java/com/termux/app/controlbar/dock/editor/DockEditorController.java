@@ -323,9 +323,9 @@ public final class DockEditorController {
     /** Opens the one Add sheet on the Dock (edit mode's); set by the edit mode that hosts the editor. */
     @Nullable private Runnable mAddOpener;
     /**
-     * The Add under way, from the Add sheet opening on the Dock until something is placed, the
-     * sheet closes with nothing taking it on, or the form it handed on to is put away; null when
-     * none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
+     * The Add under way, from the Add sheet opening on the Dock (or a form picked from edit mode's
+     * own Add, aimed at the first free cell) until something is placed, the sheet closes with
+     * nothing taking it on, or the form it handed on to is put away; null when none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
      * read it here.
      */
     @Nullable private AddVisit mAdd;
