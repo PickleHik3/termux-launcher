@@ -3398,6 +3398,128 @@ public class TilingDesktopTest {
         ev.recycle();
     }
 
+    /**
+     * Windows 1 and 2 one tab group (window {@code shownFirst ? 1 : 2} shown), window 3 beside it,
+     * motion on; tab {@code carried} torn out of the row: the carry runs, the finger at {@code out}.
+     */
+    private TilingDesktop tearTab(long carried, boolean shownFirst, float[] out) {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        desktop.stack().focusWindow(shownFirst ? 1 : 2);
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, shownFirst ? 1 : 2);
+        int index = -1;
+        for (int i = 0; i < top.mTabBar.tabCount(); i++) if (top.mTabBar.tab(i).windowId == carried) index = i;
+        assertTrue(index >= 0);
+        android.graphics.Rect tab = new android.graphics.Rect();
+        top.mTabBar.tabBounds(index, tab);
+        int[] at = inRoot(top);
+        float x = at[0] + tab.exactCenterX();
+        float y = at[1] + tab.exactCenterY();
+        float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x + 40f, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x + 40f, y + tear + 40f);
+        assertTrue("the tear began a carry", desktop.isNavigating());
+        out[0] = x;
+        out[1] = y;
+        out[2] = t0;
+        return desktop;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<LandingSlide> slides(TilingDesktop desktop) {
+        return (List<LandingSlide>) fieldOf(view(desktop), "mSlides");
+    }
+
+    private static LandingOverlay landing(TilingDesktop desktop) {
+        return (LandingOverlay) fieldOf(view(desktop), "mLanding");
+    }
+
+    @Test public void headerAndTrackpadDropsSlideAfterLeavingNavigation() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        long t0 = (long) at[2];
+        // Let go low on window 3: a side of it, a landing place.
+        TilingDesktopView.WindowFrame target = frame(desktop, 3);
+        int[] in = inRoot(target);
+        float tx = in[0] + target.getWidth() / 2f;
+        float ty = in[1] + target.getHeight() * 0.92f;
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 48, tx, ty);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 64, tx, ty);
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 80, tx, ty);
+
+        // Right after the release, before a frame: the mode is off and the slide runs.
+        assertFalse("the release ended the mode", desktop.isNavigating());
+        assertEquals("it left its group for a place beside window 3", 3, desktop.stack().workspace(1).groups().size());
+        List<LandingSlide> running = slides(desktop);
+        assertFalse("the slide outlived the mode's exit", running.isEmpty());
+        LandingSlide slide = running.get(0);
+        assertFalse(slide.recording());
+        assertFalse(slide.ended());
+        float[] box = new float[4];
+        assertTrue("the carried window slides", slide.carriedBox(box, 0f));
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals("it opens out of the pill", TitleBar.PILL_WIDTH_DP * density, box[2] - box[0], 1f);
+        assertNotNull("the terminals wait for the slide's end", fieldOf(view(desktop), "mAfterSlides"));
+        idle();
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the slide ended", slides(desktop).isEmpty());
+        assertNull("the terminals sized once, after it", fieldOf(view(desktop), "mAfterSlides"));
+    }
+
+    @Test public void cancelledHeaderCarryFliesHomeAfterModeExit() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        long t0 = (long) at[2];
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 48, at[0] + 40f, at[1] + 200f);
+        // Right after the cancel, before a frame: the mode is off, the flight and the fade run.
+        assertFalse(desktop.isNavigating());
+        assertTrue("the pill still flies home after the mode's exit", landing(desktop).drawing());
+        assertTrue("the source still un-fades", frame(desktop, 2).getAlpha() < 1f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(StackMotion.MOVE_MS * 2));
+        assertEquals(1f, frame(desktop, 2).getAlpha(), 0.01f);
+    }
+
+    @Test public void noOpTabReleaseFliesHome() {
+        float[] at = new float[3];
+        TilingDesktop desktop = tearTab(2, false, at);
+        long t0 = (long) at[2];
+        List<Long> order = new ArrayList<>();
+        for (TilingWindow w : desktop.stack().workspace(1).groups().get(0).windows()) order.add(w.id());
+        // Back onto its own place in its row: nothing changes.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 48, at[0], at[1]);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 64, at[0], at[1]);
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 80, at[0], at[1]);
+        assertTrue("the pill flies home", landing(desktop).drawing());
+        assertTrue("nothing slides", slides(desktop).isEmpty());
+        idle();
+        List<Long> after = new ArrayList<>();
+        for (TilingWindow w : desktop.stack().workspace(1).groups().get(0).windows()) after.add(w.id());
+        assertEquals(order, after);
+        assertEquals(2L, desktop.stack().workspace(1).groups().get(0).active().id());
+    }
+
+    @Test public void inactiveTabPickupAndCancelUseGroupSlot() {
+        float[] at = new float[3];
+        // Window 1 shown; window 2's tab, not shown, is picked up.
+        TilingDesktop desktop = tearTab(2, true, at);
+        assertNull("the inactive tab has no frame of its own", frameOrNull(desktop, 2));
+        assertTrue("the landing frame shows on the group's slot", landing(desktop).drawing());
+        long t0 = (long) at[2];
+        touch(android.view.MotionEvent.ACTION_CANCEL, t0, t0 + 48, at[0] + 40f, at[1] + 200f);
+        assertTrue("it flies home to the group's slot", landing(desktop).drawing());
+        idle();
+        assertEquals("the selection is kept", 1L, desktop.stack().workspace(1).groups().get(0).active().id());
+    }
+
     @Test public void tabTearHandsOffThroughDrop() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

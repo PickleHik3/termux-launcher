@@ -15,16 +15,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried window let go on a landing place (spec landing-frame "Letting go"): its frame opens
- * out of the pill at the finger into the landing frame and the other windows slide to their new
- * frames. Each frame keeps its laid-out bounds for the slide and is shown moved and cut (or grown)
- * by its drag box ({@link TilingDesktopView.WindowFrame#setDragBox}), so no content is laid out or
- * scaled and a growing window shows its own ground; the new layout is applied once, at the end,
- * and what waits on the layout (the terminals' sizes) runs after it.
+ * A carried window let go on a landing place (spec landing-frame "Letting go"): on the page it
+ * lands on, its frame opens out of the pill at the finger into the landing frame and the other
+ * windows slide to their new frames; on the page it left, the windows that close its old slot
+ * slide there. Each frame keeps its laid-out bounds for the slide and is shown moved and cut (or
+ * grown) by its drag box ({@link TilingDesktopView.WindowFrame#setDragBox}), so no content is laid
+ * out or scaled and a growing window shows its own ground; the new layout is applied once, at the
+ * end, and what waits on the layout (the terminals' sizes) runs after every slide has ended.
  *
- * <p>Armed before the drop renders ({@link #take} records each frame the render places on the
- * page) and {@link #start}ed after it. It always ends through {@link #finish}: at the slide's end,
- * on a cancel, on a new pick-up or another render of the page, or at the backstop.
+ * <p>Armed before the drop renders ({@link #take} records each frame the renders place on the
+ * page, the drop's and the mode's exit alike) and {@link #start}ed after them. It always ends
+ * through {@link #finish}: at the slide's end, on a cancel, on a new pick-up or another render of
+ * the page, or at the backstop.
  */
 final class LandingSlide {
 
@@ -33,15 +35,13 @@ final class LandingSlide {
 
     /** What the slide needs of the view. */
     interface Host {
-        /** The slide ended: the bays it held back go on and {@code after}, if any, runs. */
-        void slideEnded(@NonNull LandingSlide slide, @Nullable Runnable after);
+        /** The slide ended: the bays it held back are on. */
+        void slideEnded(@NonNull LandingSlide slide);
     }
 
     /** The page whose frames slide. */
     @NonNull final TilingDesktopView.Page page;
     private final long mCarried;
-    /** The carried window's start: the pill at the finger, strip coordinates (left, top, right, bottom). */
-    @NonNull private final float[] mPill;
     @NonNull private final Host mHost;
 
     @NonNull private final List<TilingDesktopView.WindowFrame> mFrames = new ArrayList<>();
@@ -54,15 +54,15 @@ final class LandingSlide {
     @Nullable private List<Bays.Box> mBoxes;
     @Nullable private Map<Long, Integer> mBayOf;
     @Nullable private List<Bays.Edge> mEdges;
-    @Nullable private Runnable mAfter;
     @Nullable private ValueAnimator mAnimator;
+    /** The carried window's frame among {@link #mFrames}, once a render placed it. */
+    @Nullable private TilingDesktopView.WindowFrame mCarriedFrame;
     private boolean mStarted;
     private boolean mEnded;
 
-    LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull float[] pill, @NonNull Host host) {
+    LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host) {
         this.page = page;
         mCarried = carried;
-        mPill = pill.clone();
         mHost = host;
     }
 
@@ -89,7 +89,7 @@ final class LandingSlide {
               boolean created) {
         int at = mFrames.indexOf(frame);
         if (at >= 0) {
-            // Placed again by a second render before the start: the newest target is the end.
+            // Placed again by a later render before the start (the mode's exit): the newest target is the end.
             float[] r = mRects.get(at);
             r[4] = target.left;
             r[5] = target.top;
@@ -108,17 +108,11 @@ final class LandingSlide {
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
         float[] r = new float[10];
-        if (carried) {
-            r[0] = mPill[0];
-            r[1] = mPill[1];
-            r[2] = mPill[2] - mPill[0];
-            r[3] = mPill[3] - mPill[1];
-        } else {
-            r[0] = params.leftMargin;
-            r[1] = params.topMargin;
-            r[2] = params.width;
-            r[3] = params.height;
-        }
+        // The carried window starts where it is laid out until start() gives it the pill.
+        r[0] = params.leftMargin;
+        r[1] = params.topMargin;
+        r[2] = params.width;
+        r[3] = params.height;
         r[4] = target.left;
         r[5] = target.top;
         r[6] = target.right - target.left;
@@ -131,13 +125,32 @@ final class LandingSlide {
             return;
         }
         mFrames.add(frame);
+        if (carried) mCarriedFrame = frame;
         mTargets.add(created ? null : target);
         mRects.add(r);
-        // The most the box grows past the laid-out bounds: how far its glass records.
-        float reach = Math.max(Math.max(r[2], r[6]) - params.width, Math.max(r[3], r[7]) - params.height);
-        frame.prepareDragBox(Math.round(Math.max(0f, reach)));
+        prepare(frame, r);
         frame.setBayBox(null);
         step(frame, r, 0f);
+    }
+
+    /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
+    private static void prepare(@NonNull TilingDesktopView.WindowFrame frame, @NonNull float[] r) {
+        ViewGroup.LayoutParams lp = frame.getLayoutParams();
+        float reach = Math.max(Math.max(r[2], r[6]) - lp.width, Math.max(r[3], r[7]) - lp.height);
+        frame.prepareDragBox(Math.round(Math.max(0f, reach)));
+    }
+
+    /** {@code frame} is taken over by something that moves it itself (a keyboard cover): it stands at its end at once. */
+    void release(@NonNull TilingDesktopView.WindowFrame frame) {
+        int at = mFrames.indexOf(frame);
+        if (at < 0) return;
+        ScrollingLayoutPolicy.Placement target = mTargets.get(at);
+        mFrames.remove(at);
+        mTargets.remove(at);
+        mRects.remove(at);
+        if (frame == mCarriedFrame) mCarriedFrame = null;
+        if (target != null) frame.place(target);
+        else frame.clearDragBox();
     }
 
     /** The page's bays as the render set them; held back so a frame on its way is not cut by its new bay. */
@@ -147,18 +160,28 @@ final class LandingSlide {
         mEdges = edges;
     }
 
-    /** Runs {@code after} when the slide has ended and the new layout is applied; the last one given wins. */
-    void runAfter(@NonNull Runnable after) {
-        mAfter = after;
-    }
-
-    /** The render is done: the frames slide, and the layout is applied at the end. */
-    void start() {
+    /**
+     * The renders are done: the frames slide, the carried window's from {@code pill} (strip
+     * coordinates, left, top, right, bottom; null keeps where it was laid out), and the layout is
+     * applied at the end.
+     */
+    void start(@Nullable float[] pill) {
         if (mEnded) return;
         mStarted = true;
         if (mFrames.isEmpty()) {
             finish();
             return;
+        }
+        TilingDesktopView.WindowFrame carried = mCarriedFrame;
+        int at = carried == null ? -1 : mFrames.indexOf(carried);
+        if (pill != null && at >= 0) {
+            float[] r = mRects.get(at);
+            r[0] = pill[0];
+            r[1] = pill[1];
+            r[2] = pill[2] - pill[0];
+            r[3] = pill[3] - pill[1];
+            prepare(carried, r);
+            step(carried, r, 0f);
         }
         page.setHandlesShown(false);
         ValueAnimator slide = ValueAnimator.ofFloat(0f, 1f);
@@ -202,7 +225,26 @@ final class LandingSlide {
         Map<Long, Integer> bayOf = mBayOf;
         List<Bays.Edge> edges = mEdges;
         if (boxes != null && bayOf != null && edges != null) page.setBays(boxes, bayOf, edges);
-        mHost.slideEnded(this, mAfter);
+        mHost.slideEnded(this);
+    }
+
+    /** The carried window's frame on its way, strip coordinates (left, top, right, bottom), into {@code out}; for tests. */
+    boolean carriedBox(@NonNull float[] out, float t) {
+        for (int i = 0; i < mFrames.size(); i++) {
+            if (mFrames.get(i) != mCarriedFrame) continue;
+            float[] r = mRects.get(i);
+            out[0] = r[0] + (r[4] - r[0]) * t;
+            out[1] = r[1] + (r[5] - r[1]) * t;
+            out[2] = out[0] + r[2] + (r[6] - r[2]) * t;
+            out[3] = out[1] + r[3] + (r[7] - r[3]) * t;
+            return true;
+        }
+        return false;
+    }
+
+    /** How many frames slide; for tests. */
+    int sliding() {
+        return mFrames.size();
     }
 
     private static void step(@NonNull TilingDesktopView.WindowFrame frame, @NonNull float[] r, float t) {
