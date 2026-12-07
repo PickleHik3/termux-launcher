@@ -1654,4 +1654,32 @@ public class DockThingsIntegrationTest {
         assertFalse(things.overlay().board());
         assertEquals(0f, things.overlay().getAlpha(), 0f);
     }
+
+    @Test
+    public void translatedBoardControlsRespondAtDrawnPositions() {
+        open();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        // The shell stands the board 300 px lower than the overlay's own place.
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        float x = cellX(2) - at[0];
+        float y = rowY() - at[1];
+        // Cell 2 is free: where it is drawn, the overlay takes the press; where it was, nothing is there.
+        assertTrue("a press on the free cell as drawn", dispatch(overlay, x, y + 300f));
+        assertFalse("not where it stood before the transform", dispatch(overlay, x, y));
+    }
+
+    private static boolean dispatch(@NonNull View view, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        boolean took = view.dispatchTouchEvent(down);
+        down.recycle();
+        android.view.MotionEvent cancel = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_CANCEL, x, y, 0);
+        view.dispatchTouchEvent(cancel);
+        cancel.recycle();
+        return took;
+    }
 }

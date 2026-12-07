@@ -277,10 +277,13 @@ final class DockEditorOverlay extends View {
             && now[android.graphics.Matrix.MTRANS_Y] == dy) return;
         mBoardMatrix.setScale(scale, scale);
         mBoardMatrix.postTranslate(dx, dy);
+        if (!mBoardMatrix.invert(mBoardInverse)) mBoardInverse.reset();
         invalidate();
     }
 
     private final float[] mMatrixValues = new float[9];
+    private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
+    private final float[] mTouchPoint = new float[2];
 
     /** The board's drawing transform, for a test. */
     @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
@@ -900,6 +903,14 @@ final class DockEditorOverlay extends View {
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         float x = event.getX();
         float y = event.getY();
+        if (mBoard) {
+            // The board is drawn through mBoardMatrix, so a touch is read where it would stand undrawn.
+            mTouchPoint[0] = x;
+            mTouchPoint[1] = y;
+            mBoardInverse.mapPoints(mTouchPoint);
+            x = mTouchPoint[0];
+            y = mTouchPoint[1];
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 endRowSwipe(true);
