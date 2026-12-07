@@ -1024,4 +1024,18 @@ public class GlassRefractionTest {
         assertTrue(agsl.contains("if (uStarRing > 0.0) starK = starlight(fg, g.rgb,"));
         assertTrue(agsl.contains("if (uStarRing > 0.0) starK = starlight(f, col.rgb,"));
     }
+
+    /**
+     * Under the one sky the sharp picture is not mixed in (Clear's face, the sharp lens edge):
+     * its stars are not starless, so the share is zeroed after Clear's face sets it and before
+     * any sharp sample is read.
+     */
+    @Test
+    public void oneSkyMixesNoSharpPicture() {
+        String agsl = GlassRefraction.AGSL;
+        int zeroed = agsl.indexOf("if (uStarRing > 0.0) clarityK = 0.0;");
+        assertTrue(zeroed > 0);
+        assertTrue("after Clear's face", zeroed > agsl.indexOf("clarityK = mix(clarityK, 1.0, faceMix);"));
+        assertTrue("before any sharp sample", zeroed < agsl.indexOf("sharp.eval("));
+    }
 }

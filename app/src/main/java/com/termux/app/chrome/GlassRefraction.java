@@ -1051,6 +1051,10 @@ public final class GlassRefraction {
         "    if (faceMix > 0.0) {\n" +
         "        clarityK = mix(clarityK, 1.0, faceMix);\n" +
         "    }\n" +
+        // The Starfield's one sky: the sharp picture is not mixed in, as its stars would show
+        // through the face and the lens band. Over the Starfield it holds only a smooth night
+        // and those stars, so the starless frost reads as it would; Clear's tone still applies.
+        "    if (uStarRing > 0.0) clarityK = 0.0;\n" +
         // Where red and blue read from, against green's sample: their own refraction. Three taps
         // only where a channel parts by more than half a px; every face pixel takes one.
         "    float2 oR = nb * (shiftG - shiftR);\n" +
