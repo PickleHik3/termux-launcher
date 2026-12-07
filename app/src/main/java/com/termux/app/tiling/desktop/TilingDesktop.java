@@ -27,6 +27,7 @@ import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
+import com.termux.app.tiling.ShownLayout;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.Place;
@@ -43,6 +44,8 @@ import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.WindowKind;
 import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.WindowDrop;
+import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.tiling.navigation.NavigationSettle;
 import com.termux.app.wall.BorderDrag;
@@ -1108,10 +1111,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
 
     private static int groupIndexOf(@NonNull TilingWorkspace workspace, long windowId) {
-        List<TileGroup> groups = workspace.groups();
-        for (int i = 0; i < groups.size(); i++)
-            for (TilingWindow window : groups.get(i).windows()) if (window.id() == windowId) return i;
-        return -1;
+        return WindowDrop.groupIndexOf(workspace, windowId);
     }
 
     /** Goes to {@code place}, landing on the window it last had focused; false when it is not there. */
@@ -1210,9 +1210,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     @NonNull
     private Bays.State baysOf(@NonNull TilingWorkspace workspace, @NonNull Bays.Metrics metrics) {
-        Bays.State before = mBays.get(workspace);
-        if (before == null) before = Bays.decode(workspace.layoutState());
-        return Bays.sync(Bays.tilesOf(workspace), before, focusedTileOf(workspace), metrics, workspace.autoTile());
+        return WindowDrop.baysOf(workspace, mBays, metrics);
     }
 
     /** {@code id}'s place in {@code state} laid out in {@code metrics}; null when it has none. */
@@ -1222,12 +1220,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return null;
     }
 
-
-    /** The focused tiled window of {@code workspace}, or {@link Bays#NONE}. */
-    private static long focusedTileOf(@NonNull TilingWorkspace workspace) {
-        TilingWindow focused = workspace.focusedWindow();
-        return focused != null && !focused.isFloat() && !focused.isMinimised() ? focused.id() : Bays.NONE;
-    }
 
     /** The bays' room now: the viewport as laid out with the keyboard down, and the least pane. */
     @NonNull
@@ -2408,60 +2400,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
-        TilingWindow window = mStack.window(windowId);
-        if (window == null || level < 1) return false;
-        // A Float carried by its pill keeps being a Float: it only changes Workspace.
-        if (window.isFloat()) return drop.type != NavigationDrop.Type.NONE && mStack.moveWindow(windowId, Place.workspace(level));
-        switch (drop.type) {
-            case TAB:
-                return mStack.joinTab(windowId, drop.targetId);
-            case COLUMN:
-                if (drop.targetId == NavigationDrop.NO_WINDOW) return mStack.moveWindow(windowId, Place.workspace(level));
-                return placeDropped(windowId, drop.targetId, drop.side, true);
-            case SIDE:
-                return placeDropped(windowId, drop.targetId, drop.side, false);
-            default:
-                return false;
-        }
+        return WindowDrop.dropWindow(mStack, mBays, metrics(), windowId, level, drop);
     }
 
-    /**
-     * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
-     * {@code targetId}'s pane splits with it on that side ({@link Bays#placeBeside}); or, dropped in
-     * the gap between bays ({@code newBay}), it becomes a bay of its own beside {@code targetId}'s.
-     */
-    private boolean placeDropped(long windowId, long targetId, @NonNull NavigationDrop.Side side, boolean newBay) {
-        Place place = mStack.placeOf(targetId);
-        if (place == null || place.isHome()) return false;
-        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
-        if (workspace == null) return false;
-        if (!place.equals(mStack.placeOf(windowId)) && !mStack.moveWindow(windowId, place)) return false;
-        // A window that shared a tile leaves it first: it lands as a window of its own.
-        int group = groupIndexOf(workspace, windowId);
-        boolean shared = group >= 0 && workspace.groups().get(group).windows().size() > 1;
-        if (windowId == targetId && !shared) return false;
-        if (shared) {
-            mStack.moveWithin(windowId, group + 1);
-            // Dropped past its own tile: the tabs that stayed behind are the target now.
-            if (windowId == targetId) targetId = workspace.groups().get(group).active().id();
-        }
-        Bays.Metrics metrics = metrics();
-        Bays.State bays = baysOf(workspace, metrics);
-        Bays.State placed;
-        if (newBay) {
-            placed = Bays.newBayBeside(bays, targetId, windowId, side == NavigationDrop.Side.LEFT, metrics);
-        } else {
-            int to;
-            switch (side) {
-                case LEFT: to = Bays.SIDE_LEFT; break;
-                case TOP: to = Bays.SIDE_TOP; break;
-                case RIGHT: to = Bays.SIDE_RIGHT; break;
-                default: to = Bays.SIDE_BOTTOM; break;
-            }
-            placed = Bays.placeBeside(bays, targetId, windowId, to, metrics);
-        }
-        mBays.put(workspace, placed);
-        return true;
+    @NonNull
+    @Override
+    public LandingPlan.Landing landingOf(long windowId, boolean fromHeader, boolean wholeGroup, int level,
+                                         @NonNull NavigationDrop.Drop drop, int slot) {
+        if (mDestroyed) return LandingPlan.Landing.HOME;
+        // The drop's own code on a copy: the frame shown is the one the drop gives.
+        return LandingPlan.plan(mStack, mBays, metrics(), shownRoom(viewport()), windowId, fromHeader, wholeGroup,
+            level, drop, slot);
     }
 
     // ---- the view's listener ---------------------------------------------------------------------
@@ -2825,20 +2774,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The tab shown in {@code windowId}'s tile group; NO_WINDOW for a Float or a window on Home. */
     private long shownTabOf(long windowId) {
-        Place place = mStack.placeOf(windowId);
-        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        int index = workspace == null ? -1 : groupIndexOf(workspace, windowId);
-        return index < 0 ? TilingStack.NO_WINDOW : workspace.groups().get(index).active().id();
+        return WindowDrop.shownTabOf(mStack, windowId);
     }
 
     /** The windows of {@code windowId}'s tile group, in order; empty for a Float or a window on Home. */
     @NonNull
     private List<TilingWindow> groupOf(long windowId) {
-        Place place = mStack.placeOf(windowId);
-        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        int index = workspace == null ? -1 : groupIndexOf(workspace, windowId);
-        return index < 0 ? Collections.<TilingWindow>emptyList()
-            : new ArrayList<>(workspace.groups().get(index).windows());
+        return WindowDrop.groupOf(mStack, windowId);
     }
 
     @Override
@@ -2862,45 +2804,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @VisibleForTesting
     boolean dropFromHeader(long windowId, boolean wholeGroup, int level, @NonNull NavigationDrop.Drop drop,
                            int slot) {
-        List<TilingWindow> carried = wholeGroup ? groupOf(windowId) : Collections.<TilingWindow>emptyList();
-        if (carried.isEmpty()) {
-            TilingWindow window = mStack.window(windowId);
-            if (window == null) return false;
-            carried = Collections.singletonList(window);
-        }
-        long first = carried.get(0).id();
-        boolean changed;
-        long keep = TilingStack.NO_WINDOW;
-        if (drop.type == NavigationDrop.Type.TAB && !carried.get(0).isFloat()) {
-            if (level < 1) return false;
-            List<TilingWindow> target = groupOf(drop.targetId);
-            if (target.isEmpty()) return false;
-            // A tab moved within its own group: a reorder, which keeps the selection and focus.
-            if (!wholeGroup && target.contains(carried.get(0))) keep = shownTabOf(first);
-            int at = slot < 0 ? target.size() : Math.min(slot, target.size());
-            // Before the tab at the slot, else after the last; a slot on the carried tab itself is no move.
-            long anchor = at < target.size() ? target.get(at).id() : target.get(target.size() - 1).id();
-            boolean before = at < target.size();
-            if (anchor == first) return false;
-            changed = mStack.joinTab(first, anchor, before);
-        } else {
-            changed = dropWindow(first, level, drop);
-            // One tab dragged out of its group and let go on empty space is a window of its own there
-            // (a whole window keeps where it was).
-            if (!changed && !wholeGroup && drop.type == NavigationDrop.Type.COLUMN
-                && drop.targetId == NavigationDrop.NO_WINDOW) {
-                changed = mStack.moveWithin(first, Integer.MAX_VALUE);
-            }
-        }
-        if (!changed) return false;
-        long previous = first;
-        for (int i = 1; i < carried.size(); i++) {
-            long id = carried.get(i).id();
-            if (mStack.joinTab(id, previous, false)) previous = id;
-        }
-        long focus = keep != TilingStack.NO_WINDOW ? keep : windowId;
-        if (mStack.window(focus) != null) mStack.focusWindow(focus);
-        return true;
+        return WindowDrop.dropFromHeader(mStack, mBays, metrics(), windowId, wholeGroup, level, drop, slot);
     }
 
     @Override
@@ -3453,6 +3357,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Map<Integer, Set<Long>> liveOn = new HashMap<>();
         Map<TilingWorkspace, Bays.State> states = new IdentityHashMap<>();
         Bays.Metrics metrics = metrics();
+        ShownLayout.Room room = shownRoom(viewport);
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
@@ -3471,13 +3376,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 ? mView.panScroll(number) : Float.NaN;
             Bays.Arranged arranged = Bays.arrange(state, metrics);
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
-            ScrollingLayoutPolicy.Layout layout = fullScreen != null
-                ? ScrollingLayoutPolicy.single(fullScreen.id(), mView.fullRoomWidth(), mView.fullRoomHeight())
-                : arranged.layout();
-            // Maximised (#425): the focused window alone over the room, the bar still shown.
-            long maximised = fullScreen != null ? TilingStack.NO_WINDOW : maximisedOf(workspace);
-            ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
-                : MaximisedLayout.over(layout, maximised, scroll, viewport.width, viewport.height);
+            // Full screen, maximised (#425: the focused window alone over the room, the bar still
+            // shown) and the keyboard's fold, as the landing frame's plan reads them too.
+            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused, maximisedOf(workspace),
+                fullScreen != null ? fullScreen.id() : TilingStack.NO_WINDOW, room);
+            ScrollingLayoutPolicy.Layout layout = shownNow.row;
+            ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
             ScrollingColumns.Tabbed tabbed = fullScreen != null
@@ -3489,10 +3393,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             // shows in its row; with the switch off every window shortens to end above the keyboard
             // (real resizes, nothing covered). Worked out per render and never stored, so keyboard
             // down gives back the layout as laid out.
-            KeyboardFold.Arranged covered = fullScreen != null ? null
-                : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
-                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity,
-                    mLook.titleBarAtBottom());
+            KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -3589,8 +3490,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private void sizeShownTerminalsSoon(@NonNull Set<Long> live) {
         mLiveWindows.clear();
         mLiveWindows.addAll(live);
-        mView.removeCallbacks(mSizeShownTerminals);
-        mView.post(mSizeShownTerminals);
+        // A drop's slide keeps the old sizes until it ends (spec landing-frame): the terminals size once, after it.
+        mView.postWhenSettled(mSizeShownTerminals);
     }
 
     @NonNull private final Runnable mSizeShownTerminals = this::sizeShownTerminals;
@@ -3609,9 +3510,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * {@link TilingStack#NO_WINDOW} otherwise; a maximised window not in focus stands in its tile.
      */
     private static long maximisedOf(@NonNull TilingWorkspace workspace) {
-        TilingWindow focused = workspace.focusedWindow();
-        return focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()
-            ? focused.id() : TilingStack.NO_WINDOW;
+        return ShownLayout.maximisedOf(workspace);
+    }
+
+    /** The room the pages show their windows in now, as {@link ShownLayout} reads it (render and landing plan alike). */
+    @NonNull
+    private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
+        return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
+            mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity, mLook.titleBarAtBottom(),
+            mView.fullRoomWidth(), mView.fullRoomHeight());
     }
 
     /**

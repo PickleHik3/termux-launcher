@@ -41,6 +41,8 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.LandingPlan;
+import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.PushPreview;
@@ -236,6 +238,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Navigation mode: carried window {@code windowId} was let go on the place at {@code level} as {@code drop} says. */
         void onNavigationDrop(long windowId, int level, @NonNull NavigationDrop.Drop drop);
+
+        /**
+         * Where carried window {@code windowId} lands if let go now as {@code drop} on the place at
+         * {@code level} (spec landing-frame): the frame the drop will give it. {@code fromHeader},
+         * {@code wholeGroup} and {@code slot} as {@link #onHeaderDrop} takes them. Asked once per
+         * change of landing place.
+         */
+        @NonNull
+        default LandingPlan.Landing landingOf(long windowId, boolean fromHeader, boolean wholeGroup, int level,
+                                              @NonNull NavigationDrop.Drop drop, int slot) {
+            return LandingPlan.Landing.HOME;
+        }
     }
 
     /** One Float as the controller shows it. */
@@ -295,12 +309,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final long NAVIGATION_EDGE_TICK_MS = 16L;
     /** How long a carried window dwells at an edge, filling its glow, before the view moves one place. */
     static final long NAVIGATION_EDGE_DWELL_MS = 600L;
-    /** The tab glyph in a centre drop's zone, in dp wide. */
-    static final float TAB_GLYPH_DP = 28f;
     /** The carried window's own frame, faded where it stood. */
     static final float CARRIED_ALPHA = 0.35f;
-    /** The carried window's picture under the finger, against its frame's size. */
-    static final float CARRIED_SCALE = 0.5f;
 
     @NonNull private final Listener mListener;
     @NonNull private final Map<Integer, Page> mPages = new HashMap<>();
@@ -402,15 +412,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private long mCarried = NavigationDrop.NO_WINDOW;
     private float mCarryX;
     private float mCarryY;
-    private float mCarriedWidth;
-    private float mCarriedHeight;
     /** Where the carried window would land now and on which place's page; null for nowhere. */
     @Nullable private NavigationDrop.Drop mDropAt;
     private int mDropLevel;
     @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mNavRect = new RectF();
-    @NonNull private final RectF mZoneRect = new RectF();
-    @NonNull private final RectF mGlyphRect = new RectF();
+    /** The landing frame (spec landing-frame): drawn while a window is carried, and the pill flying home. */
+    @NonNull private final LandingOverlay mLanding = new LandingOverlay(new LandingOverlay.Host() {
+        @Override public boolean stripOrigin(int level, @NonNull float[] out) {
+            return TilingDesktopView.this.stripOrigin(level, out);
+        }
+
+        @Override public boolean laidFrame(int level, long id, @NonNull float[] out) {
+            return TilingDesktopView.this.laidFrame(level, id, out);
+        }
+
+        @Override public void invalidate() {
+            TilingDesktopView.this.invalidate();
+        }
+    });
+    /** The landing place the frame shows: the drop, its page and its tab slot; null before the first of a carry. */
+    @Nullable private NavigationDrop.Drop mLandingDrop;
+    private int mLandingLevel;
+    private int mLandingSlot;
+    /** What the plan answered for it: where the window lands, or home. */
+    @NonNull private LandingPlan.Landing mLandingPlan = LandingPlan.Landing.HOME;
+    /** The slide of a drop let go on a landing place, while it runs; see {@link LandingSlide}. */
+    @NonNull private final List<LandingSlide> mSlides = new ArrayList<>();
+    /** The level of the page the carried window slides onto, after the drop. */
+    private int mSlidePage;
+    /** What waits on the slides' layout (the terminals' sizes); runs when the last one ends. */
+    @Nullable private Runnable mAfterSlides;
+    @NonNull private final float[] mLandingRect = new float[4];
+    @NonNull private final float[] mLandingOrigin = new float[2];
+    @NonNull private final RectF mTabShape = new RectF();
 
     public TilingDesktopView(@NonNull Context context, @NonNull Listener listener, boolean hasHome) {
         super(context);
@@ -2016,6 +2051,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     @Override
     protected void onDetachedFromWindow() {
+        finishSlides();
         mGlassAim.detach();
         mHandler.removeCallbacks(mHoldElapsed);
         mHandler.removeCallbacks(mRepeatSink);
@@ -2035,6 +2071,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         if (mNavigating) drawNavigation(canvas);
+        else if (mLanding.drawing()) drawLanding(canvas);
         if (mGapResizing) drawGapHandle(canvas);
         if (mGlowFlash || (mHold.isFilling() && TilingInput.isOuterEdge(mZone))) {
             drawEdgeHold(canvas);
@@ -2327,22 +2364,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 boolean fromTab = mCarryFromTab;
                 boolean whole = mCarryWhole;
                 int slot = mDropSlot;
+                LandingPlan.Landing landing = mLandingPlan;
+                boolean lands = drop != null && drop.type != NavigationDrop.Type.NONE;
+                // Where the plan says nothing changes (its own slot, its own tab's place), the pill flies home;
+                // a drop the plan cannot show still runs, and lands at once.
+                boolean goesHome = !lands || landing.isNoChange();
+                float[] pill = pillRect();
+                float[] home = goesHome ? homeRect(carried) : null;
+                if (!goesHome && !landing.home) armSlides(landing, carried, levelHolding(carried));
                 endCarry();
-                if (drop != null && drop.type != NavigationDrop.Type.NONE) {
+                if (lands) {
                     mPanScroll.clear();
                     if (fromTab) mListener.onHeaderDrop(carried, whole, level, drop, slot);
                     else mListener.onNavigationDrop(carried, level, drop);
                 } else {
                     settle();
                 }
+                // A header's or the trackpad's carry ends the mode, which renders again: the slides
+                // were armed through it and start after it, and the flight home outlives it.
                 if (fromTab) mListener.onTabCarryEnded();
+                startSlides(pill);
+                if (goesHome) flyHome(carried, pill, home);
                 break;
             }
             case CANCEL: {
                 boolean fromTab = mCarryFromTab;
+                long carried = mCarried;
+                float[] pill = pillRect();
+                float[] home = homeRect(carried);
                 endCarry();
                 settle();
                 if (fromTab) mListener.onTabCarryEnded();
+                flyHome(carried, pill, home);
                 break;
             }
             default:
@@ -2562,11 +2615,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarried = windowId;
         mCarryX = mNavDownX;
         mCarryY = mNavDownY;
+        // A new pick-up ends a running slide at once, and a window still un-fading is its own again.
+        mUnfading = NavigationDrop.NO_WINDOW;
+        finishSlides();
         WindowFrame frame = frameOf(mCarried);
-        float min = 64f * mDensity;
-        mCarriedWidth = Math.max(min, (frame == null ? getWidth() : frame.getWidth()) * CARRIED_SCALE);
-        mCarriedHeight = Math.max(min, (frame == null ? getHeight() : frame.getHeight()) * CARRIED_SCALE);
-        if (frame != null) frame.setAlpha(CARRIED_ALPHA);
+        if (frame != null) {
+            frame.animate().cancel();
+            frame.setAlpha(CARRIED_ALPHA);
+        }
+        mLandingDrop = null;
+        mLandingShown = false;
+        mHeldSpot = null;
         mEdgePan.reset();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
@@ -2577,7 +2636,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The carried window goes back to looking as it did; nothing is carried. */
     private void endCarry() {
-        if (mCarried != NavigationDrop.NO_WINDOW) {
+        mUnfading = NavigationDrop.NO_WINDOW;
+        boolean carrying = mCarried != NavigationDrop.NO_WINDOW;
+        if (carrying) {
             WindowFrame frame = frameOf(mCarried);
             if (frame != null) frame.setAlpha(1f);
         }
@@ -2587,6 +2648,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarryWhole = false;
         mEndBay = false;
         mDropSlot = -1;
+        mLandingDrop = null;
+        mLandingShown = false;
+        mHeldSpot = null;
+        mLandingPlan = LandingPlan.Landing.HOME;
+        mDropIndex = null;
+        mDropIndexLayout = null;
+        // The end of a carry clears its frame; a later call (the mode's exit) leaves a flight home on.
+        if (carrying) mLanding.clear();
+        showLandingRow(null, LandingPlan.Landing.HOME);
         showDropHint(null, -1, null);
         mEdgePan.reset();
         mHandler.removeCallbacks(mEdgeFrame);
@@ -2607,16 +2677,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Rect room = roomOf(page);
             float scroll = scrollOf(level, page);
             ScrollingLayoutPolicy.Layout layout = layoutOf(page);
-            List<NavigationDrop.Tile> tiles = new ArrayList<>();
-            if (layout != null) {
-                for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                    tiles.add(new NavigationDrop.Tile(p.windowId, p.column, p.left, p.top, p.right, p.bottom));
-                }
-            }
-            float[] span = {scroll, 0f, scroll + room.width(), room.height()};
             float sx = px - room.left + scroll;
             float sy = py - room.top;
-            mDropAt = NavigationDrop.at(tiles, mCarried, sx, sy, NAVIGATION_GAP_CATCH_DP * mDensity, span);
+            NavigationDrop.Index index = dropIndex(level, layout, scroll, room);
+            // Sticky borders: the place shown (a side, a gap, a centre or a tab row's slot) holds
+            // until the finger is clearly inside the next.
+            // A page laid out anew leaves the held spot's header and drop geometry stale: probe from scratch.
+            if (mHeldGeneration != mLayoutGeneration) mHeldSpot = null;
+            mHeldGeneration = mLayoutGeneration;
+            DropSpot held = level == mDropLevel ? mHeldSpot : null;
+            DropSpot spot = StickyDrop.hold(held, (x, y) -> spotAt(page, layout, index, x, y), sx, sy,
+                StickyDrop.MARGIN_DP * mDensity, DROP_SPOT_SAME);
+            mHeldSpot = spot;
+            mDropAt = spot.drop;
             mDropLevel = level;
             // The arming was at the edge: a finger moved or lifted inside since makes no bay.
             if (mEndBay && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
@@ -2625,28 +2698,89 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             if (mEndBay) {
                 // Held at the row's end: the drop is the new bay past it, lit as a gap's band is.
-                mDropAt = NavigationDrop.pastEnd(tiles, mCarried, carriedLeavesNothing(),
-                    NAVIGATION_GAP_CATCH_DP * mDensity, span);
+                mDropAt = NavigationDrop.pastEnd(mDropTiles, mCarried, carriedLeavesNothing(),
+                    NAVIGATION_GAP_CATCH_DP * mDensity, mDropSpan);
                 mDropSlot = -1;
                 showDropHint(null, -1, null);
+                updateLanding();
                 return;
             }
-            headerDrop(page, layout, sx, sy);
+            applySpot(spot);
+            updateLanding();
             return;
         }
+        mHeldSpot = null;
         showDropHint(null, -1, null);
+        updateLanding();
+    }
+
+    /** A landing place under a point: the drop, the tab slot it goes in at (-1 for none), and the header showing it. */
+    private static final class DropSpot {
+        @NonNull final NavigationDrop.Drop drop;
+        final int slot;
+        @Nullable final WindowFrame header;
+
+        DropSpot(@NonNull NavigationDrop.Drop drop, int slot, @Nullable WindowFrame header) {
+            this.drop = drop;
+            this.slot = slot;
+            this.header = header;
+        }
+    }
+
+    private static final StickyDrop.Same<DropSpot> DROP_SPOT_SAME =
+        (a, b) -> a.slot == b.slot && StickyDrop.same(a.drop, b.drop);
+
+    /** The place shown last, header and slot included: what the sticky borders hold. */
+    @Nullable private DropSpot mHeldSpot;
+    /** The {@link #mLayoutGeneration} the held spot was probed at. */
+    private int mHeldGeneration;
+
+    /** The hit-test index of the page under the carry, kept while its layout, scroll and room stay. */
+    @Nullable private NavigationDrop.Index mDropIndex;
+    @Nullable private ScrollingLayoutPolicy.Layout mDropIndexLayout;
+    private int mDropIndexLevel = -1;
+    @NonNull private final List<NavigationDrop.Tile> mDropTiles = new ArrayList<>();
+    @NonNull private final float[] mDropSpan = new float[4];
+
+    /**
+     * The hit-test index for page {@code level} laid out as {@code layout}: made again only when the
+     * page, its layout, its scroll or its room changed, so a move and its border probes share it.
+     */
+    @NonNull
+    private NavigationDrop.Index dropIndex(int level, @Nullable ScrollingLayoutPolicy.Layout layout, float scroll,
+                                           @NonNull Rect room) {
+        float catchPx = NAVIGATION_GAP_CATCH_DP * mDensity;
+        mDropSpan[0] = scroll;
+        mDropSpan[1] = 0f;
+        mDropSpan[2] = scroll + room.width();
+        mDropSpan[3] = room.height();
+        NavigationDrop.Index index = mDropIndex;
+        if (index != null && level == mDropIndexLevel && layout == mDropIndexLayout
+            && index.isFor(mCarried, catchPx, mDropSpan)) {
+            return index;
+        }
+        mDropTiles.clear();
+        if (layout != null) {
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                mDropTiles.add(new NavigationDrop.Tile(p.windowId, p.column, p.left, p.top, p.right, p.bottom));
+            }
+        }
+        index = NavigationDrop.index(mDropTiles, mCarried, catchPx, mDropSpan);
+        mDropIndex = index;
+        mDropIndexLayout = layout;
+        mDropIndexLevel = level;
+        return index;
     }
 
     /**
-     * A carried tab over a window's header (strip coordinates {@code sx}, {@code sy}) goes in
-     * among its tabs at the insertion marker (spec section 05: a header outranks the body); over a
-     * window's centre it is appended, the marker after the last tab. Either way the target's header
-     * says what letting go does. A whole window carried by its grip joins as tabs the same way.
+     * The landing place at strip point ({@code sx}, {@code sy}) of {@code page}: over a window's
+     * header a carried tab goes in among its tabs at the slot there (spec section 05: a header
+     * outranks the body); over a window's centre it is appended after the last tab; else the body's
+     * drop. A whole window carried by its grip joins as tabs the same way, but not its own group.
      */
-    private void headerDrop(@NonNull Page page, @Nullable ScrollingLayoutPolicy.Layout layout, float sx, float sy) {
-        mDropSlot = -1;
-        WindowFrame target = null;
-        int slot = -1;
+    @NonNull
+    private DropSpot spotAt(@NonNull Page page, @Nullable ScrollingLayoutPolicy.Layout layout,
+                            @NonNull NavigationDrop.Index index, float sx, float sy) {
         if (layout != null) {
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 WindowFrame frame = page.mFrames.get(p.windowId);
@@ -2656,30 +2790,97 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (sy < barTop || sy >= barTop + barH) continue;
                 // The carried tab's own group: a reorder, unless the whole group is carried.
                 if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
-                slot = frame.mTabBar.insertionAt(sx - p.left);
+                int slot = frame.mTabBar.insertionAt(sx - p.left);
                 if (slot < 0) break;
-                target = frame;
-                mDropAt = NavigationDrop.tabOn(p.windowId, p.left, p.top, p.right, p.bottom);
-                break;
+                return new DropSpot(NavigationDrop.tabOn(p.windowId, p.left, p.top, p.right, p.bottom), slot, frame);
             }
         }
-        NavigationDrop.Drop drop = mDropAt;
-        if (target == null && drop != null && drop.type == NavigationDrop.Type.TAB) {
-            WindowFrame frame = page.mFrames.get(drop.targetId);
-            if (frame != null && frame.hasTabBar()) {
-                target = frame;
-                slot = frame.mTabBar.tabCount();
-            }
+        NavigationDrop.Drop body = index.at(sx, sy);
+        if (body.type == NavigationDrop.Type.TAB) {
+            WindowFrame frame = page.mFrames.get(body.targetId);
+            if (frame != null && frame.hasTabBar()) return new DropSpot(body, frame.mTabBar.tabCount(), frame);
         }
-        if (target == null) {
+        return new DropSpot(body, -1, null);
+    }
+
+    /** The spot shown: its slot, and its header says what letting go does (the landing frame's tab shape shows where). */
+    private void applySpot(@NonNull DropSpot spot) {
+        WindowFrame target = spot.header;
+        mDropSlot = target == null ? -1 : spot.slot;
+        if (target == null || target.mTabBar == null) {
             showDropHint(null, -1, null);
             return;
         }
-        mDropSlot = slot;
         boolean reorder = !mCarryWhole && target.mTabBar.holds(mCarried);
-        showDropHint(target, slot, getResources().getString(reorder
+        showDropHint(target, -1, getResources().getString(reorder
             ? R.string.tiling_header_release_reorder : R.string.tiling_header_release_group));
     }
+
+    /**
+     * The landing place may have changed: when it did, the plan says where the window lands and
+     * the frame glides there. Asks nothing while the place stays the same.
+     */
+    private void updateLanding() {
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        NavigationDrop.Drop drop = mDropAt;
+        if (drop != null && drop.type == NavigationDrop.Type.NONE) drop = null;
+        NavigationDrop.Drop shown = mLandingDrop;
+        // The same place over the same layouts: nothing to plan again.
+        if (mLandingShown && mLandingGeneration == mLayoutGeneration && (drop == null ? shown == null
+            : shown != null && mLandingLevel == mDropLevel && mLandingSlot == mDropSlot
+            && StickyDrop.same(shown, drop))) {
+            return;
+        }
+        mLandingShown = true;
+        mLandingGeneration = mLayoutGeneration;
+        mLandingDrop = drop;
+        mLandingLevel = mDropLevel;
+        mLandingSlot = mDropSlot;
+        LandingPlan.Landing landing = drop == null ? LandingPlan.Landing.HOME
+            : mListener.landingOf(mCarried, mCarryFromTab, mCarryWhole, mDropLevel, drop, mDropSlot);
+        mLandingPlan = landing;
+        showLanding(landing);
+    }
+
+    /** Whether the frame shows a landing place of this carry yet ({@link #mLandingDrop} null is home). */
+    private boolean mLandingShown;
+
+    /** Counts the page layouts that moved a window; the landing plan was made at {@link #mLandingGeneration}. */
+    private int mLayoutGeneration;
+    private int mLandingGeneration;
+
+    /**
+     * A page laid its windows out somewhere new (the room changed, a window came or went): a carry
+     * plans its landing again once the render is done, even with the finger at rest.
+     */
+    private void layoutsChanged() {
+        mLayoutGeneration++;
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        removeCallbacks(mReplan);
+        post(mReplan);
+    }
+
+    @NonNull private final Runnable mReplan = () -> {
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        updateDrop();
+        invalidate();
+    };
+
+    /** Whether two layouts place the same windows at the same frames. */
+    static boolean sameFrames(@Nullable ScrollingLayoutPolicy.Layout a, @NonNull ScrollingLayoutPolicy.Layout b) {
+        if (a == b) return true;
+        if (a == null || a.placements.size() != b.placements.size()) return false;
+        for (int i = 0; i < b.placements.size(); i++) {
+            ScrollingLayoutPolicy.Placement p = a.placements.get(i);
+            ScrollingLayoutPolicy.Placement q = b.placements.get(i);
+            if (p.windowId != q.windowId || p.left != q.left || p.top != q.top || p.right != q.right
+                || p.bottom != q.bottom) {
+                return false;
+            }
+        }
+        return true;
+    }
+
 
     /** Shows the insertion marker before {@code slot} and {@code text} in {@code frame}'s header alone; null clears it. */
     private void showDropHint(@Nullable WindowFrame frame, int slot, @Nullable String text) {
@@ -2857,69 +3058,280 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mGlyph.drawRow(canvas, side, at, centre, finger < centre, fill, mDensity, accent);
     }
 
-    /** The mode's scrim and outline; where a carried window would land, and its picture under the finger. */
+    /** The mode's look while a window is carried: the edge dwell, the landing frame, and the window's pill at the finger. */
     private void drawNavigation(@NonNull Canvas canvas) {
-        int accent = BorderGrabber.accent(getContext());
-        float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight());
         // The mode shows on the windows themselves (dimmed, a white rim each: WindowFrame), over
         // the wallpaper, as the prototype has it; no scrim over the screen and no frame round it.
-        float stroke = RIM_DP * mDensity;
-        mNavPaint.setStrokeWidth(stroke);
-        if (mCarried == NavigationDrop.NO_WINDOW) return;
-        drawEdgeDwell(canvas, accent);
-        NavigationDrop.Drop drop = mDropAt;
-        Page dropPage = drop == null ? null : mPages.get(mDropLevel);
-        if (drop != null && dropPage != null && drop.type != NavigationDrop.Type.NONE) {
-            Rect room = roomOf(dropPage);
-            float dx = dropPage.getTranslationX() + room.left - scrollOf(mDropLevel, dropPage);
-            float dy = dropPage.getTranslationY() + room.top;
-            mNavRect.set(drop.left + dx, drop.top + dy, drop.right + dx, drop.bottom + dy);
-            // A centre drop lights the whole target window, inset by its rim (ADR 0045).
-            if (drop.type == NavigationDrop.Type.TAB) mNavRect.inset(stroke, stroke);
-            mNavPaint.setStyle(Paint.Style.FILL);
-            mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x40));
-            canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
-            mNavPaint.setStyle(Paint.Style.STROKE);
-            mNavPaint.setColor(accent);
-            canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
-            if (drop.type == NavigationDrop.Type.TAB) drawTabZone(canvas, accent, radius, stroke);
+        if (mCarried == NavigationDrop.NO_WINDOW) {
+            if (mLanding.drawing()) drawLanding(canvas);
+            return;
         }
-        mNavRect.set(mCarryX - mCarriedWidth / 2f, mCarryY - mCarriedHeight / 2f, mCarryX + mCarriedWidth / 2f,
-            mCarryY + mCarriedHeight / 2f);
+        int accent = BorderGrabber.accent(getContext());
+        drawEdgeDwell(canvas, accent);
+        drawLanding(canvas);
+        // The window's pill rides the finger.
+        pillRect(mNavRect);
+        float round = mNavRect.height() / 2f;
         mNavPaint.setStyle(Paint.Style.FILL);
-        mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mGroundColor, 0xCC));
-        canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
-        mNavPaint.setStyle(Paint.Style.STROKE);
         mNavPaint.setColor(accent);
-        canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+        canvas.drawRoundRect(mNavRect, round, round, mNavPaint);
+    }
+
+    /** The landing frame, in the accent the windows' rims use, corners from the windows' look. */
+    private void drawLanding(@NonNull Canvas canvas) {
+        mLanding.draw(canvas, BorderGrabber.accent(getContext()), mLook.cornerDp(), mDensity, RIM_DP * mDensity);
+    }
+
+    /** The carried window's pill at the finger, in this view, into {@code out}: the titlebar's pill. */
+    private void pillRect(@NonNull RectF out) {
+        float w = TitleBar.PILL_WIDTH_DP * mDensity;
+        float h = TitleBar.PILL_HEIGHT_DP * mDensity;
+        out.set(mCarryX - w / 2f, mCarryY - h / 2f, mCarryX + w / 2f, mCarryY + h / 2f);
+    }
+
+    /** {@link #pillRect(RectF)} as {left, top, right, bottom}, kept past the carry's end for the release. */
+    @NonNull
+    private float[] pillRect() {
+        pillRect(mNavRect);
+        return new float[] {mNavRect.left, mNavRect.top, mNavRect.right, mNavRect.bottom};
+    }
+
+    /** Where page {@code level}'s strip origin stands in this view, into {@code out}; false when the page is not shown. */
+    private boolean stripOrigin(int level, @NonNull float[] out) {
+        Page page = mPages.get(level);
+        if (page == null || page.getVisibility() != VISIBLE) return false;
+        Rect room = roomOf(page);
+        out[0] = page.getTranslationX() + room.left - scrollOf(level, page);
+        out[1] = page.getTranslationY() + room.top;
+        return true;
     }
 
     /**
-     * A centre drop's zone, inside the lit window ({@link #mNavRect}): the middle of it, outlined
-     * and tinted stronger, with a small tab glyph. Draws from numbers it keeps; allocates nothing.
+     * The frame on page {@code level} that shows window {@code id}: its own, or for a tab not shown
+     * its group's (picked up without being selected, it has no frame of its own); null for none.
      */
-    private void drawTabZone(@NonNull Canvas canvas, int accent, float radius, float stroke) {
-        float cx = mNavRect.centerX();
-        float cy = mNavRect.centerY();
-        float hw = mNavRect.width() / 2f * NavigationDrop.CENTRE;
-        float hh = mNavRect.height() / 2f * NavigationDrop.CENTRE;
-        mZoneRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
-        mNavPaint.setStyle(Paint.Style.FILL);
-        mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x50));
-        canvas.drawRoundRect(mZoneRect, radius, radius, mNavPaint);
-        mNavPaint.setStyle(Paint.Style.STROKE);
-        mNavPaint.setStrokeWidth(stroke * 1.5f);
-        mNavPaint.setColor(accent);
-        canvas.drawRoundRect(mZoneRect, radius, radius, mNavPaint);
-        mNavPaint.setStrokeWidth(stroke);
-        // The tab glyph: a card with a tab on its top left corner.
-        float u = TAB_GLYPH_DP * mDensity / 2f;
-        mNavPaint.setStrokeWidth(stroke * 1.25f);
-        mGlyphRect.set(cx - u, cy - u * 0.6f, cx + u, cy + u * 0.8f);
-        canvas.drawRoundRect(mGlyphRect, u * 0.2f, u * 0.2f, mNavPaint);
-        mGlyphRect.set(cx - u, cy - u * 0.6f - u * 0.4f, cx - u * 0.1f, cy - u * 0.6f);
-        canvas.drawRoundRect(mGlyphRect, u * 0.2f, u * 0.2f, mNavPaint);
-        mNavPaint.setStrokeWidth(stroke);
+    @Nullable
+    private WindowFrame slotFrame(int level, long id) {
+        Page page = mPages.get(level);
+        if (page == null) return null;
+        WindowFrame own = page.mFrames.get(id);
+        if (own != null) return own;
+        for (WindowFrame frame : page.mFrames.values()) {
+            if (frame.mTabBar != null && frame.mTabBar.holds(id)) return frame;
+        }
+        return null;
+    }
+
+    /**
+     * Window {@code id}'s slot as page {@code level} lays it out, strip coordinates, into
+     * {@code out}: its own frame, or a tab's group's; false for none.
+     */
+    private boolean laidFrame(int level, long id, @NonNull float[] out) {
+        Page page = mPages.get(level);
+        ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+        if (layout == null) return false;
+        long shown = id;
+        if (!page.mFrames.containsKey(id)) {
+            WindowFrame group = slotFrame(level, id);
+            if (group != null) shown = group.mWindowId;
+        }
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.windowId != shown) continue;
+            out[0] = p.left;
+            out[1] = p.top;
+            out[2] = p.right;
+            out[3] = p.bottom;
+            return true;
+        }
+        return false;
+    }
+
+    /** The level of the page that shows window {@code id} (its frame, or its group's), or -1. */
+    private int levelHolding(long id) {
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
+            if (slotFrame(entry.getKey(), id) != null) return entry.getKey();
+        }
+        return -1;
+    }
+
+    /** The carried window's own slot in this view, {left, top, right, bottom}; null when no page shows it. */
+    @Nullable
+    private float[] homeRect(long id) {
+        int level = levelHolding(id);
+        if (level < 0 || !laidFrame(level, id, mLandingRect) || !stripOrigin(level, mLandingOrigin)) return null;
+        return new float[] {mLandingRect[0] + mLandingOrigin[0], mLandingRect[1] + mLandingOrigin[1],
+            mLandingRect[2] + mLandingOrigin[0], mLandingRect[3] + mLandingOrigin[1]};
+    }
+
+    /**
+     * The frame goes to {@code landing}: the window's frame there and the new frames of the windows
+     * that give way; a tab join shows the tab's shape in the target's tab row, which parts for it,
+     * and an outline round the target. Home, the window's own slot. Drawn on the landing
+     * Workspace's page as it stands before the drop ({@link LandingPlan.Landing#page}).
+     */
+    private void showLanding(@NonNull LandingPlan.Landing landing) {
+        boolean reduced = mMotionKind == StackMotion.Kind.FADE;
+        LandingPlan.Frame frame = landing.frame;
+        if (landing.home || frame == null) {
+            showLandingRow(null, landing);
+            int level = levelHolding(mCarried);
+            if (level < 0 || !laidFrame(level, mCarried, mLandingRect)) {
+                mLanding.clear();
+                return;
+            }
+            mLanding.show(level, mLandingRect, null, new long[0], new float[0], reduced);
+            return;
+        }
+        mLandingRect[0] = frame.left;
+        mLandingRect[1] = frame.top;
+        mLandingRect[2] = frame.right;
+        mLandingRect[3] = frame.bottom;
+        float[] outline = null;
+        WindowFrame row = null;
+        if (landing.isTab()) {
+            outline = mLandingRect.clone();
+            row = tabTarget(landing.page);
+            if (row != null && row.mTabBar != null && showLandingRow(row, landing)
+                && row.mTabBar.tabShape(mTabShape)) {
+                // The tab row is the target's, standing where the group's tile is after the drop.
+                mLandingRect[0] = frame.left + mTabShape.left;
+                mLandingRect[1] = frame.top + mTabShape.top;
+                mLandingRect[2] = frame.left + mTabShape.right;
+                mLandingRect[3] = frame.top + mTabShape.bottom;
+            }
+        }
+        if (!landing.isTab() || row == null) showLandingRow(null, landing);
+        int n = landing.giving.size();
+        long[] ids = new long[n];
+        float[] rects = new float[n * 4];
+        for (int i = 0; i < n; i++) {
+            LandingPlan.Frame g = landing.giving.get(i);
+            ids[i] = g.id;
+            rects[i * 4] = g.left;
+            rects[i * 4 + 1] = g.top;
+            rects[i * 4 + 2] = g.right;
+            rects[i * 4 + 3] = g.bottom;
+        }
+        mLanding.show(landing.page, mLandingRect, outline, ids, rects, reduced);
+    }
+
+    /** The tab row parted for the landing tab ({@link TilingTabStrip#setLanding}), if any. */
+    @Nullable private WindowFrame mLandingRow;
+
+    /**
+     * Parts {@code row}'s tabs for {@code landing}'s tab, putting back any other row that parted
+     * before; null puts every row back. True when {@code row} makes room.
+     */
+    private boolean showLandingRow(@Nullable WindowFrame row, @NonNull LandingPlan.Landing landing) {
+        WindowFrame before = mLandingRow;
+        if (before != null && before != row && before.mTabBar != null && before.mTabBar.clearLanding()) {
+            before.invalidate();
+        }
+        mLandingRow = row;
+        if (row == null || row.mTabBar == null) return false;
+        if (row.mTabBar.setLanding(landing.tabIndex, landing.tabSpan, landing.tabCount, landing.tabSelected,
+            mCarryWhole ? NavigationDrop.NO_WINDOW : mCarried)) {
+            row.invalidate();
+        }
+        return true;
+    }
+
+    /** The frame on page {@code level} wearing the tab row a tab join goes into: the drop's target's. */
+    @Nullable
+    private WindowFrame tabTarget(int level) {
+        NavigationDrop.Drop drop = mLandingDrop;
+        return drop == null ? null : slotFrame(level, drop.targetId);
+    }
+
+    /**
+     * A drop let go on {@code landing}: the page it lands on is armed to slide its frames there
+     * from where they stand, the carried window's from the pill at the finger, and the page it left
+     * ({@code source}, -1 for none) to slide the windows that close its slot. Nothing slides with
+     * reduced motion, or on a page showing a full-screen window (it stands alone over the row).
+     */
+    private void armSlides(@NonNull LandingPlan.Landing landing, long carried, int source) {
+        finishSlides();
+        if (landing.home || mMotionKind == StackMotion.Kind.FADE) return;
+        mSlidePage = landing.level;
+        armSlide(landing.level, carried);
+        if (source >= 0 && source != landing.page && source != landing.level) armSlide(source, carried);
+    }
+
+    private void armSlide(int level, long carried) {
+        Page page = mPages.get(level);
+        if (page == null || page.mFullScreen) return;
+        mSlides.add(new LandingSlide(page, carried, mSlideHost));
+    }
+
+    /**
+     * The drop and the mode's exit have rendered: the armed slides run, the carried window's from
+     * {@code pill} (view coordinates), put on its page's strip as it stands now.
+     */
+    private void startSlides(@NonNull float[] pill) {
+        if (mSlides.isEmpty()) return;
+        float[] strip = null;
+        if (stripOrigin(mSlidePage, mLandingOrigin)) {
+            strip = new float[] {pill[0] - mLandingOrigin[0], pill[1] - mLandingOrigin[1],
+                pill[2] - mLandingOrigin[0], pill[3] - mLandingOrigin[1]};
+        }
+        for (LandingSlide slide : new ArrayList<>(mSlides)) {
+            if (slide.recording()) slide.start(slide.page == mPages.get(mSlidePage) ? strip : null);
+        }
+    }
+
+    /** Ends every running slide at once, its frames laid out where they were going. */
+    private void finishSlides() {
+        for (LandingSlide slide : new ArrayList<>(mSlides)) slide.finish();
+        mSlides.clear();
+    }
+
+    /** The slide on {@code page} that has not ended, or null. */
+    @Nullable
+    private LandingSlide slideOn(@NonNull Page page) {
+        for (int i = 0; i < mSlides.size(); i++) {
+            LandingSlide slide = mSlides.get(i);
+            if (slide.page == page && !slide.ended()) return slide;
+        }
+        return null;
+    }
+
+    @NonNull private final LandingSlide.Host mSlideHost = slide -> {
+        mSlides.remove(slide);
+        // The terminals size once, after the last slide has laid its frames out.
+        Runnable after = mAfterSlides;
+        if (mSlides.isEmpty() && after != null) {
+            mAfterSlides = null;
+            removeCallbacks(after);
+            post(after);
+        }
+    };
+
+    /**
+     * Posts {@code r}, which reads the windows' laid-out sizes: after the running drop slides have
+     * laid them out, else on the next message. A repeat replaces the one waiting.
+     */
+    void postWhenSettled(@NonNull Runnable r) {
+        removeCallbacks(r);
+        if (!mSlides.isEmpty()) mAfterSlides = r;
+        else post(r);
+    }
+
+    /** The window un-fading where it stood after a carry let go with nowhere to land, or none. */
+    private long mUnfading = NavigationDrop.NO_WINDOW;
+
+    /** Nothing landed: the pill flies from the finger ({@code pill}) to the window's own slot ({@code home}) and the window un-fades. */
+    private void flyHome(long carried, @NonNull float[] pill, @Nullable float[] home) {
+        WindowFrame frame = frameOf(carried);
+        long duration = StackMotion.durationMs(mMotionKind);
+        if (frame != null) {
+            // A render while it un-fades (the mode's exit) leaves the fade running.
+            mUnfading = carried;
+            frame.setAlpha(CARRIED_ALPHA);
+            frame.animate().alpha(1f).setDuration(duration).withEndAction(() -> {
+                if (mUnfading == carried) mUnfading = NavigationDrop.NO_WINDOW;
+            }).start();
+        }
+        if (home != null) mLanding.flyHome(pill, home, mMotionKind == StackMotion.Kind.FADE);
     }
 
     // ---- a Workspace's page ----------------------------------------------------------------------
@@ -3130,9 +3542,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * {@link #setWindows}.
          */
         void setBays(@NonNull List<Bays.Box> boxes, @NonNull Map<Long, Integer> bayOf, @NonNull List<Bays.Edge> edges) {
+            LandingSlide slide = slideOn(this);
+            if (slide != null) slide.holdBays(boxes, bayOf, edges);
             for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) {
                 Integer bay = bayOf.get(e.getKey());
-                e.getValue().setBayBox(bay == null || bay >= boxes.size() ? null : boxes.get(bay));
+                // A frame on its way to a new place is not cut by its new bay until it is there.
+                boolean sliding = slide != null && slide.holds(e.getValue());
+                e.getValue().setBayBox(sliding || bay == null || bay >= boxes.size() ? null : boxes.get(bay));
             }
             if (mBayLefts.length != boxes.size()) mBayLefts = new float[boxes.size()];
             for (int i = 0; i < mBayLefts.length; i++) mBayLefts[i] = boxes.get(i).left;
@@ -3214,7 +3630,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         void setCovers(@NonNull Map<Long, com.termux.app.tiling.KeyboardRoom.Shown> covers) {
             if (covers.isEmpty() && !mHasCovers) return;
-            for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) e.getValue().setCover(covers.get(e.getKey()));
+            // A cover moves its frame itself: a frame the drop slides stands at its end first, the others slide on.
+            LandingSlide slide = slideOn(this);
+            for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) {
+                com.termux.app.tiling.KeyboardRoom.Shown cover = covers.get(e.getKey());
+                if (slide != null && cover != null) slide.release(e.getValue());
+                e.getValue().setCover(cover);
+            }
             mHasCovers = !covers.isEmpty();
         }
 
@@ -3246,22 +3668,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull
         private List<WindowFrame> placeWindows(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll,
                                                long focusedId, @NonNull Set<Long> live, boolean animate) {
+            // A carry over a page whose windows moved (the room changed) plans its landing again.
+            boolean moved = !sameFrames(mLayout, layout);
             mLayout = layout;
             mPlaced++;
             mStripRest = -scroll;
+            if (moved) layoutsChanged();
+            // Another layout of this page while its drop slides ends the slide where it was going.
+            LandingSlide slide = slideOn(this);
+            if (slide != null && !slide.recording()) {
+                slide.finish();
+                slide = null;
+            }
             Map<Long, WindowFrame> keep = new HashMap<>();
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (!live.contains(placement.windowId)) continue;
                 WindowFrame frame = mFrames.remove(placement.windowId);
+                boolean created = frame == null;
                 if (frame == null) {
                     frame = new WindowFrame(getContext(), placement.windowId, false);
                     frame.setNavigationLook(mNavigating);
                     mStrip.addView(frame, new LayoutParams(0, 0));
                 }
-                frame.place(placement);
+                if (slide != null) slide.take(frame, placement.windowId, placement, created);
+                else frame.place(placement);
                 frame.setFocusedRim(placement.windowId == focusedId);
-                // A frame made again while its window is carried (#433) stays faded where it stood.
-                frame.setAlpha(placement.windowId == mCarried ? CARRIED_ALPHA : 1f);
+                // A frame made again while its window is carried (#433) stays faded where it stood;
+                // one un-fading after a carry let go keeps its fade.
+                if (placement.windowId != mUnfading) frame.setAlpha(placement.windowId == mCarried ? CARRIED_ALPHA : 1f);
                 keep.put(placement.windowId, frame);
             }
             List<WindowFrame> dropped = new ArrayList<>(mFrames.values());
@@ -3961,6 +4395,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
+            // A carry's landing was cleared from this row: plan it again so the parted row comes back.
+            if (mTabBar.takeLandingCleared() && mCarried != NavigationDrop.NO_WINDOW) layoutsChanged();
             changed |= mTabBar.setFocused(mFocused);
             changed |= mTabBar.setCardOpen(shown == mCardWindow);
             mTabBar.prepare();
