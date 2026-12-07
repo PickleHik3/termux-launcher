@@ -784,6 +784,20 @@ final class TilingTabStrip {
         return TabStripLayout.insertionAt(fit, frameX - mLead + mScroll);
     }
 
+    /**
+     * The tab shape of the landing frame (spec landing-frame): where tab {@code index} of
+     * {@code count} stands in this bar once laid out for that many, the row unscrolled, into
+     * {@code out} in frame coordinates. False before the bar's first layout. Asked once per change
+     * of landing place.
+     */
+    boolean tabShape(int index, int count, @NonNull android.graphics.RectF out) {
+        if (mLaidWidth < 0 || count < 1 || index < 0 || index >= count) return false;
+        float reserve = TitleBar.pillReservePx(mLaidWidth, mPillTouch, mDensity);
+        TabStripLayout.Tabs fit = TabStripLayout.tabs(mLaidWidth, count, index, mDensity, mFontScale, reserve);
+        out.set(fit.lefts[index], mBar.top, fit.lefts[index] + fit.widths[index], mBar.bottom);
+        return true;
+    }
+
     /** Shows the insertion marker before {@code slot} and {@code text} (-1 and null clear them); true when it changed. */
     boolean setDropHint(int slot, @Nullable String text) {
         if (slot == mDropSlot && Objects.equals(text, mDropText)) return false;
