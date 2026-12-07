@@ -395,8 +395,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (entry.opensForm() && controller.addInForm()) return;
         controller.endAdd();
         DockEdit.Spot placed = controller.selection().single();
+        // Told to edit mode only once the Dock has laid the item out: an id it does not know yet would
+        // clear the selection instead (a row selected before), and the next refresh pushes it then.
         if (placed != null && controller.changes() != before) {
-            mEditMode.selectThings(Collections.singletonList(itemId(placed)));
+            List<String> ids = Collections.singletonList(itemId(placed));
+            if (landed(ids, geometry())) {
+                mPushed = ids;
+                mEditMode.selectThings(ids);
+            }
         }
     }
 
@@ -408,6 +414,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     private int mMenuOpens;
+    private int mNotices;
+
+    /** How many notices the editor said, for a test (a refusal a tap meets is a notice, not a change). */
+    @VisibleForTesting
+    int noticesSaid() {
+        return mNotices;
+    }
 
     /** How many times quick add's menu was asked for, for a test (a window-less rig cannot show it). */
     @VisibleForTesting
@@ -739,6 +752,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         Context context = context();
         if (context == null) return;
         String words = DockRefusals.say(context, message);
+        mNotices++;
         if (mDropping && mOverlay != null) mOverlay.sayAtDrop(words);
         else com.termux.app.notice.AppNotice.show(context, words);
     }

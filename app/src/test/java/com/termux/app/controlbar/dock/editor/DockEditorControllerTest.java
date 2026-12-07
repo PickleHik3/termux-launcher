@@ -1273,6 +1273,29 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void pinnedAppsTallerSaysWhyWhenTheRowUnderShowsDifferently() {
+        front = DockLayoutKind.HOME;
+        controller.open();
+        DockLayout home = controller.layout();
+        int rows = home.rows().size();
+        DockEdit.Spot apps = null;
+        for (int r = 0; r < rows; r++) {
+            for (DockItem item : home.itemsOf(r, 0)) {
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
+            }
+        }
+        assertNotNull(apps);
+        controller.stepRows(1);
+        controller.select(Selection.row(rows));
+        controller.setShow(DockRow.Show.KEYBOARD_DOWN);
+        assertFalse(controller.canSetHeight(apps, 2));
+        int said = screen.notices.size();
+        assertFalse(controller.setHeight(apps, 2));
+        assertEquals(DockEdit.ROWS_SHOW_APART, screen.notices.get(said));
+        assertEquals(1, controller.itemAt(apps).height());
+    }
+
+    @Test
     public void aRefusedAimedPickKeepsTheAimForTheNextPick() {
         storeTerminalBand(key("esc", 0), key("tab", 3));
         controller.setAddOpener(() -> { });

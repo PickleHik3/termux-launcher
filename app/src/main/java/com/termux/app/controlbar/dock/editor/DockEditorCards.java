@@ -362,11 +362,21 @@ public final class DockEditorCards {
     /** A stepper whose "−" and "+" are dimmed and do nothing when they cannot step ({@code canLess}, {@code canMore}). */
     static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label, @NonNull String value,
                         boolean canLess, boolean canMore, @NonNull Runnable less, @NonNull Runnable more) {
+        stepper(context, column, label, value, canLess, canMore, false, false, less, more);
+    }
+
+    /**
+     * As above, but a dimmed side whose refusal has words ({@code lessSays}, {@code moreSays}) still
+     * answers a tap: the step refuses and says why in the editor's notice, so the user learns the reason.
+     */
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label, @NonNull String value,
+                        boolean canLess, boolean canMore, boolean lessSays, boolean moreSays,
+                        @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
         minus.setContentDescription(context.getString(R.string.dock_editor_less));
         if (!canLess) {
-            minus.setEnabled(false);
+            minus.setEnabled(lessSays);
             minus.setAlpha(DISABLED_ALPHA);
         }
         TextView shown = DockEditorLook.text(context, value, 15);
@@ -376,7 +386,7 @@ public final class DockEditorCards {
         TextView plus = DockEditorLook.chip(context, controls, "+", false, v -> more.run());
         plus.setContentDescription(context.getString(R.string.dock_editor_more));
         if (!canMore) {
-            plus.setEnabled(false);
+            plus.setEnabled(moreSays);
             plus.setAlpha(DISABLED_ALPHA);
         }
     }

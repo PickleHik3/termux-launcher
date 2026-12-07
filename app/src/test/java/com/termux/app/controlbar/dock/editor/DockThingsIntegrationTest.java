@@ -435,6 +435,48 @@ public class DockThingsIntegrationTest {
         assertTrue("the form's button landed", landed);
     }
 
+    /** The row of quick add's menu that reads {@code words}. */
+    @NonNull
+    private android.widget.TextView menuRow(@NonNull String words) {
+        DockQuickMenuView menu = things.menu();
+        assertNotNull(menu);
+        android.widget.TextView[] found = new android.widget.TextView[1];
+        collectRow(menu, words, found);
+        assertNotNull("no menu row reads " + words, found[0]);
+        return found[0];
+    }
+
+    private static void collectRow(@NonNull View view, @NonNull String words, @NonNull android.widget.TextView[] found) {
+        if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) {
+            found[0] = (android.widget.TextView) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) collectRow(group.getChildAt(i), words, found);
+        }
+    }
+
+    @Test
+    public void quickMenuPickFromExtraKeysIsSelected() {
+        open();
+        layout();
+        editMode.select(DockThings.rowId(0));
+        layout();
+        // The hold on the empty cell 2 of row 0 opens the menu; Esc is behind Extra keys.
+        controller().openMenuAt(DockEdit.Spot.of(0, 0, 2, 0), 300f, 300f);
+        assertNotNull(things.menu());
+        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
+        layout();
+        menuRow("Esc").performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        DockItem placed = at(DockLayoutKind.TERMINAL, 2);
+        assertNotNull("Esc landed in the held cell", placed);
+        assertEquals(DockButton.of(DockAct.key("esc")), placed.button());
+        stage.land();
+        assertEquals("what landed is selected", Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
+        assertEquals(DockEdit.Spot.of(0, 0, 2), controller().selection().single());
+    }
+
     @Test
     public void quickMenuStandsInFrontOfTheEditorsOverlayAndCards() {
         open();
