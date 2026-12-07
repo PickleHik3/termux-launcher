@@ -399,6 +399,31 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void formClosedQuietlyEndsItsAdd() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("a")), 0),
+            DockItem.button(DockButton.of(DockAct.key("b")), 1))), DockRow.Show.ALWAYS, false, 1);
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(band))));
+        openAsStored();
+        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
+        AddItem text = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_TEXT);
+        assertNotNull(text);
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), id -> { }, offered);
+        controller().setAddOpener(() -> sheet.open(thing(DockThings.rowId(0)), null));
+
+        controller().openAddAt(DockEdit.Spot.of(0, 0, 4, 0));
+        tapTarget(text.label).performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(controller().addInForm());
+        // The sheet opens over the form: the form is put away quietly, and its Add ends with it.
+        controller().openSheet();
+        assertFalse(controller().addInForm());
+        assertNull("no old cell is left to reuse", controller().addAim());
+    }
+
+    @Test
     public void addCatalogueFollowsStagedLayout() {
         // Terminal in front, Terminal edited: no Home status entries.
         open();

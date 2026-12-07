@@ -1174,8 +1174,7 @@ public final class DockEditorController {
         if (mCard == null) return;
         Card was = mCard;
         mCard = null;
-        // A form put away without placing ends the Add it carried.
-        if (isForm(was) && addInForm()) mAdd = null;
+        endAddOfForm(was);
         if (mScreen != null) mScreen.closeCard();
         // A form opened from a picking sheet goes back to the sheet's card when the sheet is gone.
         if ((was == Card.TEXT || was == Card.COMBINATION || was == Card.APP) && mPick != null && !mSheet) {
@@ -1213,10 +1212,17 @@ public final class DockEditorController {
         mLabelResult = null;
     }
 
+    /** A form put away, whichever way, without placing ends the Add it carried. */
+    private void endAddOfForm(@Nullable Card was) {
+        if (isForm(was) && addInForm()) mAdd = null;
+    }
+
     private void closeCardQuietly() {
         endLabelSession();
         if (mCard == null) return;
+        Card was = mCard;
         mCard = null;
+        endAddOfForm(was);
         if (mScreen != null) mScreen.closeCard();
     }
 
