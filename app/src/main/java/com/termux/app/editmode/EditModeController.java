@@ -978,6 +978,7 @@ public final class EditModeController {
         mThingStrip = null;
         mBoardMeter = null;
         mBinView = null;
+        mGhostView = null;
         mBinGlyph = null;
         mShelfCard = null;
         mPreviewColumn = null;
@@ -3215,6 +3216,7 @@ public final class EditModeController {
     /** The bar's controls give way to the bin while carrying ({@code shown}), and come back. */
     private void showBin(boolean shown) {
         if (mBinView != null) setVisible(mBinView, shown);
+        if (!shown && mGhostView != null) setVisible(mGhostView, false);
         if (mStrip != null) mStrip.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
         if (!shown && mBinGlyph != null) mBinGlyph.dim(true);
     }
@@ -3236,6 +3238,10 @@ public final class EditModeController {
             return new android.graphics.RectF(mBinRect);
         }
 
+        @Override public void onGhost(@Nullable android.graphics.RectF screen, @NonNull String label, boolean refused) {
+            placeGhost(screen, label, refused);
+        }
+
         @Override public void onBinHover(boolean over) {
             EditGlyphButton glyph = mBinGlyph;
             if (glyph == null) return;
@@ -3244,6 +3250,60 @@ public final class EditModeController {
         }
     };
     private final int[] mBinAt = new int[2];
+
+    /** The carried item's pill, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
+    @Nullable private TextView mGhostView;
+    private final int[] mGhostAt = new int[2];
+
+    /** Stands the carried item's pill at {@code screen} (screen px), or takes it away for null. */
+    private void placeGhost(@Nullable android.graphics.RectF screen, @NonNull String label, boolean refused) {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null) return;
+        if (screen == null || !mArranging) {
+            if (mGhostView != null) setVisible(mGhostView, false);
+            return;
+        }
+        if (mGhostView == null) {
+            Context context = mHost.context();
+            TextView ghost = new TextView(context);
+            ghost.setSingleLine(true);
+            ghost.setGravity(Gravity.CENTER);
+            ghost.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+            ghost.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
+            ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            overlay.addView(ghost, new FrameLayout.LayoutParams(1, 1));
+            mGhostView = ghost;
+        }
+        TextView ghost = mGhostView;
+        int width = Math.max(1, Math.round(screen.width()));
+        int height = Math.max(1, Math.round(screen.height()));
+        ViewGroup.LayoutParams params = ghost.getLayoutParams();
+        if (params.width != width || params.height != height) {
+            params.width = width;
+            params.height = height;
+            ghost.setLayoutParams(params);
+        }
+        if (!label.contentEquals(ghost.getText())) ghost.setText(label);
+        overlay.getLocationOnScreen(mGhostAt);
+        ghost.setTranslationX(screen.left - mGhostAt[0] - ghost.getLeft());
+        ghost.setTranslationY(screen.top - mGhostAt[1] - ghost.getTop());
+        ghost.setAlpha(refused ? 0.6f : 1f);
+        setVisible(ghost, true);
+    }
+
+    /** The carried item's pill, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View ghostView() {
+        return mGhostView;
+    }
+
+    /** The ground round the miniature, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View stageView() {
+        return mStage;
+    }
 
     /** The bin as it stands, for a test. */
     @androidx.annotation.VisibleForTesting

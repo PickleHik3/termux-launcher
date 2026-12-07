@@ -22,6 +22,14 @@ public interface DockBoard {
 
         /** The finger came over the bin or left it. */
         void onBinHover(boolean over);
+
+        /**
+         * The carried item stands at {@code screen} (screen px; null: none) with {@code label}, drawn
+         * by the host above its own ground, which would hide it outside the board; {@code refused}
+         * says the drop would be refused.
+         */
+        default void onGhost(@Nullable RectF screen, @NonNull String label, boolean refused) {
+        }
     }
 
     /** What the Dock card's Arrange items row runs; null takes it away. */

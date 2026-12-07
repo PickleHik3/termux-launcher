@@ -640,6 +640,20 @@ public class MiniatureShellTest {
         assertTrue(bin.getVisibility() != View.VISIBLE);
     }
 
+    @Test public void aCarriedGhostIsDrawnAboveTheStageUpToTheBin() {
+        arrange();
+        org.junit.Assert.assertNull("no ghost before a carry", controller.ghostView());
+        controller.bin().onCarry(true);
+        controller.bin().onGhost(new RectF(100f, 80f, 220f, 140f), "Esc", false);
+        View ghost = controller.ghostView();
+        assertNotNull(ghost);
+        assertEquals(View.VISIBLE, ghost.getVisibility());
+        android.view.ViewGroup ground = (android.view.ViewGroup) controller.stageView().getParent();
+        assertTrue("above the stage in Z", ground.indexOfChild(ghost) > ground.indexOfChild(controller.stageView()));
+        controller.bin().onCarry(false);
+        assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
+    }
+
     @Test public void theKeyboardPreviewShowsTheTypingRowsOnTheBoard() {
         FakeBoard board = arrange();
         View keyboardButton = controller.previewKeyboardButton();

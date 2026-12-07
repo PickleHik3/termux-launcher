@@ -1656,6 +1656,28 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void aCarriedKeyIsHandedToTheHostWhileItIsCarried() {
+        open();
+        List<android.graphics.RectF> ghosts = new ArrayList<>();
+        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
+            @Override public void onCarry(boolean carrying) { }
+            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(0f, 0f, 1000f, 120f); }
+            @Override public void onBinHover(boolean over) { }
+            @Override public void onGhost(@Nullable android.graphics.RectF screen, @NonNull String label, boolean refused) {
+                ghosts.add(screen == null ? null : new android.graphics.RectF(screen));
+            }
+        });
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.move(cellX(2), rowY());
+        assertFalse(ghosts.isEmpty());
+        assertNotNull("the ghost is told to the host while carrying", ghosts.get(ghosts.size() - 1));
+        things.endMove(true);
+        assertNull("let go: none", ghosts.get(ghosts.size() - 1));
+    }
+
+    @Test
     public void translatedBoardControlsRespondAtDrawnPositions() {
         open();
         things.arrange(true, null);

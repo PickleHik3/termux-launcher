@@ -1011,6 +1011,15 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             @Override public void onBinHover(boolean over) {
                 bin.onBinHover(over);
             }
+
+            @Override public void onGhost(@Nullable android.graphics.RectF rect, @NonNull String label, boolean refused) {
+                if (rect != null) {
+                    // The overlay's px to the desktop's screen px, as the bin's rectangle goes the other way.
+                    origin();
+                    rect.offset(mAt[0], mAt[1]);
+                }
+                bin.onGhost(rect, label, refused);
+            }
         };
         DockEditorOverlay overlay = mOverlay;
         if (overlay != null) {

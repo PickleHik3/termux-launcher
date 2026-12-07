@@ -84,6 +84,10 @@ final class DockEditorOverlay extends View {
 
         /** The finger came over the bin or left it. */
         void onBinHover(boolean over);
+
+        /** The carried item stands at {@code rect} (this view's drawn px; null: none), its drop refused or not. */
+        default void onGhost(@Nullable RectF rect, @NonNull String label, boolean refused) {
+        }
     }
 
     @NonNull private final DockEditorController mController;
@@ -454,8 +458,30 @@ final class DockEditorOverlay extends View {
         if (mCarryHost != null) mCarryHost.onCarry(true);
     }
 
+    private final RectF mGhostDrawn = new RectF();
+    private final float[] mGhostCorners = new float[4];
+
+    /** Hands the host the carried item where it is drawn (the board's transform applied), or none. */
+    private void hostGhost(boolean none) {
+        CarryHost host = mCarryHost;
+        if (host == null) return;
+        if (none) {
+            host.onGhost(null, "", false);
+            return;
+        }
+        float[] c = mGhostCorners;
+        c[0] = mCarryRect.left;
+        c[1] = mCarryRect.top;
+        c[2] = mCarryRect.right;
+        c[3] = mCarryRect.bottom;
+        mBoardMatrix.mapPoints(c);
+        mGhostDrawn.set(c[0], c[1], c[2], c[3]);
+        host.onGhost(mGhostDrawn, mCarryLabel, mCarryRefused || (mDrop != null && !mGhostValid));
+    }
+
     private void endCarry() {
         if (!mCarrying) return;
+        hostGhost(true);
         mCarrying = false;
         mCarryItem = null;
         mOverBin = false;
@@ -850,6 +876,8 @@ final class DockEditorOverlay extends View {
     /** The carried item above the finger, and the bin (this view's own pill unless the host shows it). */
     private void drawCarried(@NonNull Canvas canvas, float radius) {
         boolean refused = mCarryRefused || (mDrop != null && !mGhostValid);
+        // A host draws the carried item itself, above its own ground.
+        if (mCarryHost != null) return;
         canvas.drawRoundRect(mCarryRect, radius, radius, refused ? mRefusedFill : mGhostFill);
         canvas.drawRoundRect(mCarryRect, radius, radius, refused ? mRefusedStroke : mGhostStroke);
         if (!mCarryLabel.isEmpty()) {
@@ -1107,6 +1135,7 @@ final class DockEditorOverlay extends View {
                     mDrop = null;
                     mGhost = null;
                     mGhostValid = true;
+                    hostGhost(false);
                     break;
                 }
                 if (!drop.equals(mDrop)) {
@@ -1116,6 +1145,7 @@ final class DockEditorOverlay extends View {
                         drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
                     mGhostValid = mController.trialMove(item.spot, drop).isOk();
                 }
+                hostGhost(false);
                 break;
             }
             case RESIZE_CORNER: {
