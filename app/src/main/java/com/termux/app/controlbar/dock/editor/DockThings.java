@@ -357,7 +357,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                     if (now != null) now.endAdd();
                 }
             });
-        if (!menu.show(host.activity().getWindow().getDecorView(), rawX, rawY)) {
+        // The overlay sits in the editor layer: its root view finds the sheets layer, no decor needed.
+        DockEditorOverlay anchor = mOverlay;
+        if (anchor == null || !menu.show(anchor, rawX, rawY)) {
             controller.endAdd();
             return;
         }
