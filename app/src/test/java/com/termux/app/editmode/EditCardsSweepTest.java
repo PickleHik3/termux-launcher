@@ -225,4 +225,16 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals("the card goes back down with the keyboard", restMargin,
             ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin);
     }
+
+    /** The registered Wallpaper card (the real one) brings Home forward from a Workspace, as the built-in one does. */
+    @Test public void theRegisteredWallpaperCardBringsHomeForward() {
+        Rig rig = newRig(1);
+        rig.controller.registerCard(ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @Override public View build(android.content.Context context, com.termux.app.things.Thing thing) {
+                return new View(context);
+            }
+        });
+        rig.open(ThingIds.WALLPAPER);
+        org.junit.Assert.assertEquals("Home is in front", 0, rig.front);
+    }
 }

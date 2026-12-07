@@ -5451,6 +5451,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             pane.widgetEditOverlay().setAlsoSelected(others);
         }
 
+        /** A widget is carried only after a hold: a swipe or a slip across it moves nothing. */
+        @Override public boolean carriesOnHold(@NonNull com.termux.app.things.Thing thing) {
+            return thingWidgetId(thing.id) != NO_THING_WIDGET;
+        }
+
         @Override public boolean beginMove(@NonNull com.termux.app.things.Thing thing, float x, float y) {
             int id = thingWidgetId(thing.id);
             if (id == NO_THING_WIDGET || thingEditRefused() || !selectForThing(id) || edit == null) return false;
