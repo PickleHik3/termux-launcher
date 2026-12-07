@@ -281,7 +281,9 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
-        if (block == DockBlock.STATUS) return StatusPieces.token(item.pieces());
+        if (block == DockBlock.STATUS) {
+            return item.hasPieceCells() ? StatusPieces.widthsToken(item) : StatusPieces.token(item.pieces());
+        }
         if (block != null) return block.id();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
@@ -670,7 +672,9 @@ public final class DockLayoutText {
                     problem(key, "\"" + name + "\": status: is followed by its pieces, like status:chip+readings.");
                     return null;
                 }
-                return DockItem.block(DockBlock.STATUS, cell, width, pill).withHeight(height).withPieces(pieces);
+                DockItem status = DockItem.block(DockBlock.STATUS, cell, width, pill).withHeight(height).withPieces(pieces);
+                int[] cells = StatusPieces.parseCells(lower.substring(StatusPieces.TOKEN_PREFIX.length()));
+                return cells == null ? status : status.withPieceCells(cells[0], cells[1], cells[2]);
             }
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);

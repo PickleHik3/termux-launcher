@@ -846,87 +846,34 @@ public class DockThingsIntegrationTest {
         assertTrue(rings.get(0).left >= card.left);
     }
 
-    /** Beneath-view probe: its events as "action@x,y" in its own coordinates. */
-    private final java.util.List<String> beneathSeen = new java.util.ArrayList<>();
-    private android.widget.FrameLayout beneathRoot;
-    private DockEditorBox emptyCell;
-
-    private static final class DockEditorBox {
-        float x;
-        float y;
-    }
-
-    private static final int BENEATH_LEFT = 30;
-    private static final int BENEATH_TOP = 20;
-
-    /** The overlay over a view that records what it is given, with the finger on an empty cell. */
-    private DockEditorOverlay overlayOverRecorder() {
-        open();
+    /** The overlay with the editor open on {@code layout}; the centre of the first free cell of row 0. */
+    private float[] overlayWithFreeCell(@NonNull DockLayout layout) {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        openAsStored();
         layout();
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        overlay.update();
+        assertNotNull(things.overlay());
+        things.overlay().update();
         DockEditorStage.Row row = controller().geometry().rows.get(0);
-        DockEditorStage.Box cell = null;
-        for (int c = 0; c < row.cells.size() && cell == null; c++) {
-            if (row.itemAt(0, c) != null) continue;
-            cell = row.cells.get(c);
+        for (int c = 0; c < row.cells.size(); c++) {
+            if (row.itemAt(controller().page(), c) != null) continue;
+            return new float[] {row.cells.get(c).centerX(), row.cells.get(c).centerY()};
         }
-        assertNotNull("the test row has a free cell", cell);
-        emptyCell = new DockEditorBox();
-        emptyCell.x = cell.centerX();
-        emptyCell.y = cell.centerY();
-        beneathSeen.clear();
-        beneathRoot = new android.widget.FrameLayout(activity);
-        android.view.View beneath = new android.view.View(activity) {
-            @Override public boolean onTouchEvent(android.view.MotionEvent event) {
-                beneathSeen.add(event.getActionMasked() + "@" + (int) event.getX() + "," + (int) event.getY());
-                return true;
-            }
-        };
-        if (overlay.getParent() instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) overlay.getParent()).removeView(overlay);
-        }
-        android.widget.FrameLayout.LayoutParams at = new android.widget.FrameLayout.LayoutParams(900, 900);
-        at.leftMargin = BENEATH_LEFT;
-        at.topMargin = BENEATH_TOP;
-        beneathRoot.addView(beneath, at);
-        beneathRoot.addView(overlay, new android.widget.FrameLayout.LayoutParams(1000, 1000));
-        activity.addContentView(beneathRoot, new android.widget.FrameLayout.LayoutParams(1000, 1000));
-        beneathRoot.measure(android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
-        beneathRoot.layout(0, 0, 1000, 1000);
-        return overlay;
+        throw new AssertionError("the test row has a free cell");
     }
 
-    private String seen(int action, float x, float y) {
-        return action + "@" + (int) (x - BENEATH_LEFT) + "," + (int) (y - BENEATH_TOP);
-    }
-
-    @Test
-    public void aSwipeThatStartsOnAnEmptyCellIsHandedOnToTheViewBeneathInItsOwnCoordinates() {
-        overlayOverRecorder();
-        float x = emptyCell.x;
-        float y = emptyCell.y;
+    /** A press at ({@code x}, {@code y}) on the overlay, a move {@code dx} to the side, and the finger up. */
+    private void swipeOverlay(float x, float y, float dx) {
+        DockEditorOverlay overlay = things.overlay();
         long t = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
-        beneathRoot.dispatchTouchEvent(down);
-        assertTrue("a press on an empty cell is the overlay's, until it moves", beneathSeen.isEmpty());
-        float far = x + 3 * android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, far, y, 0);
-        beneathRoot.dispatchTouchEvent(move);
-        assertEquals("its press at the original point, then the move that crossed slop",
-            java.util.Arrays.asList(seen(android.view.MotionEvent.ACTION_DOWN, x, y),
-                seen(android.view.MotionEvent.ACTION_MOVE, far, y)), beneathSeen);
-        android.view.MotionEvent more = android.view.MotionEvent.obtain(t, t + 30, android.view.MotionEvent.ACTION_MOVE, far + 5, y, 0);
-        beneathRoot.dispatchTouchEvent(more);
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, far + 5, y, 0);
-        beneathRoot.dispatchTouchEvent(up);
-        assertEquals(java.util.Arrays.asList(seen(android.view.MotionEvent.ACTION_DOWN, x, y),
-                seen(android.view.MotionEvent.ACTION_MOVE, far, y),
-                seen(android.view.MotionEvent.ACTION_MOVE, far + 5, y),
-                seen(android.view.MotionEvent.ACTION_UP, far + 5, y)), beneathSeen);
-        assertEquals("the caller's events come back untouched", far + 5, up.getX(), 0f);
+        overlay.dispatchTouchEvent(down);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, x + dx / 2, y, 0);
+        overlay.dispatchTouchEvent(move);
+        android.view.MotionEvent more = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_MOVE, x + dx, y, 0);
+        overlay.dispatchTouchEvent(more);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, x + dx, y, 0);
+        overlay.dispatchTouchEvent(up);
         down.recycle();
         move.recycle();
         more.recycle();
@@ -934,23 +881,39 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void aSwipeHandedOnIsCancelledForTheViewBeneathWhenTheOverlayGoes() {
-        DockEditorOverlay overlay = overlayOverRecorder();
-        float x = emptyCell.x;
-        float y = emptyCell.y;
-        long t = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
-        beneathRoot.dispatchTouchEvent(down);
-        float far = x + 3 * android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
-        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, far, y, 0);
-        beneathRoot.dispatchTouchEvent(move);
-        assertEquals(2, beneathSeen.size());
-        beneathRoot.removeView(overlay);
-        assertEquals("the view beneath is told the gesture is over",
-            android.view.MotionEvent.ACTION_CANCEL, Integer.parseInt(beneathSeen.get(2).split("@")[0]));
-        assertEquals(3, beneathSeen.size());
-        down.recycle();
-        move.recycle();
+    public void aSwipeThatStartsOnAnEmptyCellTurnsThePagesOfItsRow() {
+        List<List<DockItem>> pages = Arrays.asList(
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
+        float[] at = overlayWithFreeCell(turning);
+        assertEquals(2, controller().pageCount());
+        assertEquals(0, controller().page());
+        swipeOverlay(at[0], at[1], -300);
+        assertEquals("the finger going left brings the next page", 1, controller().page());
+        assertTrue("nothing selected", controller().selection().isEmpty());
+        assertEquals("nothing moved", turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aSwipeFromAnEmptyCellOnARowWithOnePageDoesNothing() {
+        float[] at = overlayWithFreeCell(keys("a", "b"));
+        DockLayout before = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL);
+        swipeOverlay(at[0], at[1], -300);
+        assertEquals(0, controller().page());
+        assertTrue(controller().selection().isEmpty());
+        assertEquals(before, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aPressOnAnEmptyCellThatDoesNotTravelTurnsNoPage() {
+        List<List<DockItem>> pages = Arrays.asList(
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        float[] at = overlayWithFreeCell(DockLayout.of(Collections.singletonList(
+            new DockRow(pages, DockRow.Show.ALWAYS, false))));
+        swipeOverlay(at[0], at[1], 1);
+        assertEquals(0, controller().page());
     }
 
     @Test

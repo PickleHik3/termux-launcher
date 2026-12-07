@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockButtonNaming;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockCells;
@@ -526,7 +527,7 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = items.get(at);
-        int least = item.isBlock() ? item.block().minCells() : DEFAULT_BUTTON_WIDTH;
+        int least = item.isBlock() ? StatusPieces.minCells(item) : DEFAULT_BUTTON_WIDTH;
         if (width < least) {
             return Result.refused(item.isBlock()
                 ? "The " + blockName(item.block()) + " must be at least " + least + " cells wide."
@@ -764,7 +765,16 @@ public final class DockEdit {
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem old = items.get(at);
         if (old.block() != DockBlock.STATUS) return Result.refused(NO_ITEM);
-        items.set(at, old.withPieces(pieces));
+        DockItem shown = old.withPieces(pieces);
+        int least = StatusPieces.minCells(shown);
+        if (shown.width() < least) {
+            // A piece turned on needs its room: the Status grows to the right when the cells are free.
+            shown = shown.withWidth(least);
+            boolean room = shown.end() <= layout.cells();
+            for (int i = 0; room && i < items.size(); i++) if (i != at && items.get(i).overlaps(shown)) room = false;
+            if (!room) return Result.refused("The Status needs " + least + " cells for those pieces, and there is no room beside it.");
+        }
+        items.set(at, shown);
         return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
     }
 
@@ -913,6 +923,7 @@ public final class DockEdit {
             case PLACE: return "place chip";
             case MARKS: return "marks";
             case READINGS: return "readings";
+            case STATUS: return "Status";
             default: return "block";
         }
     }

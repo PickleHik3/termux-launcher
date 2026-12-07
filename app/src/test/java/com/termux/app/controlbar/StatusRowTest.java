@@ -119,8 +119,8 @@ public class StatusRowTest {
             DockItem.block(DockBlock.READINGS, 0, 3), DockItem.block(DockBlock.PLACE, 4, 2)));
         DockLayout home = DockLayout.of(Collections.singletonList(row));
         assertEquals(Arrays.asList(DockBlock.READINGS, DockBlock.PLACE), blocks(StatusRow.topItems(home)));
-        // Status is one item: a row holding any of it offers nothing more.
-        assertEquals(Collections.<DockBlock>emptyList(), StatusRow.topAddable(home));
+        // Loose pieces with no Status: the missing piece is offered on its own.
+        assertEquals(Collections.singletonList(DockBlock.MARKS), StatusRow.topAddable(home));
     }
 
     @Test

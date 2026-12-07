@@ -51,6 +51,9 @@ final class DockQuickMenuView extends FrameLayout {
     /** The tallest the card grows before its rows scroll (Extra keys is long), dp. */
     private static final float MAX_HEIGHT_DP = 420f;
     private static final float HEADER_SP = 12f;
+    /** A group header's room above it (the menu's own padding) and below it. */
+    private static final float HEADER_TOP_DP = PhysicalSurface.Menu.PAD_DP;
+    private static final float HEADER_BOTTOM_DP = 4f;
 
     /** What the card tells its owner. */
     interface Listener {
@@ -143,7 +146,7 @@ final class DockQuickMenuView extends FrameLayout {
         header.setTextColor(mSpec.ink);
         header.setAlpha(0.7f);
         header.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADER_SP);
-        header.setPaddingRelative(px(PhysicalSurface.Menu.ROW_START_DP), px(8), 0, px(4));
+        header.setPaddingRelative(px(PhysicalSurface.Menu.ROW_START_DP), px(HEADER_TOP_DP), 0, px(HEADER_BOTTOM_DP));
         header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         return header;
     }

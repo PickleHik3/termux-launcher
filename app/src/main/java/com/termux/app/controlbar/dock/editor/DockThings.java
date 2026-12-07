@@ -296,6 +296,21 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             DockEditorOverlay.ROW_HANDLE_DP * density);
         DockEditorOverlay overlay = new DockEditorOverlay(context, controller, host.dockInk());
         overlay.setTouchOwnedElsewhere(true);
+        overlay.setRowSwipe(new DockEditorOverlay.RowSwipe() {
+            @Override public boolean begin(int row, float downX, float downY, float x, float y, long downTime) {
+                if (Math.abs(x - downX) <= Math.abs(y - downY) || !beginRowSwipe(row, downX, x)) return false;
+                mPressAt = downTime;
+                return true;
+            }
+
+            @Override public void move(float x, float y) {
+                swipe(x, y);
+            }
+
+            @Override public void end(boolean canceled) {
+                endSwipe(canceled);
+            }
+        });
         mOverlay = overlay;
         mSheet = new DockEditorSheet(context, controller, host, overlay, host.sheetGlass());
         // Under edit mode's own views: its touch owner answers first, its cards and bar stay on top.
@@ -338,7 +353,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mMenuOpens++;
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
-        if (controller == null || host == null) return;
+        if (controller == null) return;
+        if (host == null) {
+            controller.endAdd();
+            return;
+        }
         closeMenu();
         Context context = host.activity();
         float corner = (com.termux.app.chrome.surface.PhysicalSurface.Menu.ROW_CORNER_DP
@@ -596,9 +615,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || !controller.isOpen() || controller.pageCount() < 2) return false;
         if (Math.abs(x - downX) <= Math.abs(y - downY)) return false;
         DockEdit.Spot spot = spotOf(thing.id);
-        DockEditorStage.Row row = spot == null ? null : geometry().row(spot.row);
+        return spot != null && beginRowSwipe(spot.row, downX, x);
+    }
+
+    /** Begins turning the pages by a swipe on row {@code rowIndex} (a key's, or an empty cell's); false when it does not turn. */
+    private boolean beginRowSwipe(int rowIndex, float downX, float x) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.pageCount() < 2) return false;
+        DockEditorStage.Row row = geometry().row(rowIndex);
         // Every turning row turns with the others, a shorter one too (empty on the pages it lacks).
-        if (row == null || !turns(controller, spot.row)) return false;
+        if (row == null || !turns(controller, rowIndex)) return false;
         mSwiping = true;
         mSwipeDownX = downX;
         mSwipeX = x;

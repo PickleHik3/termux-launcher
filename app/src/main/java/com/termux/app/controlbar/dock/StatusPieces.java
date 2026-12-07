@@ -35,9 +35,11 @@ public final class StatusPieces {
     /** The line form of a Status that shows some of its pieces: this, then the pieces joined by {@code +}. */
     public static final String TOKEN_PREFIX = "status:";
     private static final String JOIN = "+";
+    /** Between a piece's name and its width in cells in a Status token: {@code chip.2}. */
+    private static final String WIDTH_SEP = ".";
 
-    /** The cells the chip takes. */
-    static final int CHIP_CELLS = 2;
+    /** The cells the chip takes: the Workspace chip's width on any row ({@link DockLayoutDefaults#CHIP_CELLS}). */
+    static final int CHIP_CELLS = DockLayoutDefaults.CHIP_CELLS;
     /** The cells the readings take at most beside the marks. */
     static final int READINGS_CELLS = 3;
 
@@ -98,11 +100,37 @@ public final class StatusPieces {
         if (names == null || names.isEmpty()) return 0;
         int pieces = 0;
         for (String name : names.split("\\+", -1)) {
-            int piece = pieceOf(DockBlock.ofId(name.trim().toLowerCase(Locale.ROOT)));
+            int dot = name.indexOf(WIDTH_SEP);
+            int piece = pieceOf(DockBlock.ofId((dot < 0 ? name : name.substring(0, dot)).trim().toLowerCase(Locale.ROOT)));
             if (piece == 0) return 0;
             pieces |= piece;
         }
         return pieces;
+    }
+
+    /**
+     * The piece widths {@code names} carries ({@code chip.2+marks.2+readings.5}) as chip, marks,
+     * readings; null unless every piece named has a whole width of at least 1 (an older line names
+     * the pieces alone).
+     */
+    @Nullable
+    public static int[] parseCells(@Nullable String names) {
+        if (names == null || names.isEmpty() || parse(names) == 0) return null;
+        int[] cells = new int[ORDER.length];
+        for (String name : names.split("\\+", -1)) {
+            int dot = name.indexOf(WIDTH_SEP);
+            if (dot < 0) return null;
+            int piece = pieceOf(DockBlock.ofId(name.substring(0, dot).trim().toLowerCase(Locale.ROOT)));
+            int width;
+            try {
+                width = Integer.parseInt(name.substring(dot + 1).trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+            if (width < 1) return null;
+            cells[Integer.numberOfTrailingZeros(piece)] = width;
+        }
+        return cells;
     }
 
     /**
@@ -146,6 +174,48 @@ public final class StatusPieces {
     }
 
     /**
+     * The cells {@code item} (a Status) gives each piece, written into {@code out} as chip, marks,
+     * readings: the widths it carries when it has them (a merged older row keeps its own), else the
+     * default rule of {@link #split(int, int, int[])}. Allocates nothing.
+     */
+    public static void split(@NonNull DockItem item, @NonNull int[] out) {
+        if (item.hasPieceCells()) {
+            for (int i = 0; i < ORDER.length; i++) out[i] = item.pieceCells(i);
+        } else {
+            split(item.pieces(), item.width(), out);
+        }
+    }
+
+    /** The fewest cells a Status showing {@code pieces} is wide: each shown piece's own least, so none drops out. */
+    public static int minCells(int pieces) {
+        int least = 0;
+        int shown = valid(pieces);
+        for (int piece : ORDER) if (has(shown, piece)) least += blockOf(piece).minCells();
+        return least;
+    }
+
+    /** The fewest cells {@code item} (a block) is drawn in; a Status depends on the pieces it shows. */
+    public static int minCells(@NonNull DockItem item) {
+        DockBlock block = item.block();
+        if (block == null) return 1;
+        return block == DockBlock.STATUS ? minCells(item.pieces()) : block.minCells();
+    }
+
+    /** The piece widths of a Status as they are written after its token: {@code chip.2+marks.2}. */
+    @NonNull
+    static String widthsToken(@NonNull DockItem item) {
+        StringBuilder sb = new StringBuilder(TOKEN_PREFIX);
+        boolean first = true;
+        for (int i = 0; i < ORDER.length; i++) {
+            if (item.pieceCells(i) <= 0) continue;
+            if (!first) sb.append(JOIN);
+            sb.append(blockOf(ORDER[i]).id()).append(WIDTH_SEP).append(item.pieceCells(i));
+            first = false;
+        }
+        return sb.toString();
+    }
+
+    /**
      * {@code item} as the bars draw it: a Status item becomes its pieces as separate blocks in its
      * cells, line, height and pill; any other item comes back alone.
      */
@@ -153,7 +223,7 @@ public final class StatusPieces {
     public static List<DockItem> expand(@NonNull DockItem item) {
         if (item.block() != DockBlock.STATUS) return Collections.singletonList(item);
         int[] cells = new int[3];
-        split(item.pieces(), item.width(), cells);
+        split(item, cells);
         List<DockItem> out = new ArrayList<>(3);
         int first = item.first();
         for (int i = 0; i < ORDER.length; i++) {
@@ -193,7 +263,7 @@ public final class StatusPieces {
      * Home's layout with its separate status pieces merged into one Status item: on the first page
      * of a row, a run of separate chip, marks and readings standing cell after cell on one line, one
      * line tall, each at most once, becomes one Status item over their combined cells showing those
-     * pieces (under the first piece's pill when they shared one, else none). Merged only when the
+     * pieces, each keeping the width it had (the bar looks as it did) (under the first piece's pill when they shared one, else none). Merged only when the
      * layout holds no Status item yet, and only the first such run: pieces apart from each other, or
      * a second run, stay as they are (the bars still draw them). The same instance when nothing merges.
      */
@@ -208,6 +278,8 @@ public final class StatusPieces {
                 DockItem start = page.get(i);
                 if (!isLoosePiece(start)) continue;
                 int pieces = pieceOf(start.block());
+                int[] cells = new int[ORDER.length];
+                cells[Integer.numberOfTrailingZeros(pieces)] = start.width();
                 boolean samePill = true;
                 int end = start.end();
                 int last = i;
@@ -218,6 +290,7 @@ public final class StatusPieces {
                         break;
                     }
                     pieces |= pieceOf(next.block());
+                    cells[Integer.numberOfTrailingZeros(pieceOf(next.block()))] = next.width();
                     samePill &= next.pill() == start.pill();
                     end = next.end();
                     last = k;
@@ -225,7 +298,8 @@ public final class StatusPieces {
                 List<DockItem> kept = new ArrayList<>(page.size());
                 for (int k = 0; k < page.size(); k++) if (k < i || k > last) kept.add(page.get(k));
                 kept.add(DockItem.block(DockBlock.STATUS, start.first(), end - start.first(),
-                    samePill ? start.pill() : DockItem.NO_PILL).withLine(start.line()).withPieces(pieces));
+                    samePill ? start.pill() : DockItem.NO_PILL).withLine(start.line()).withPieces(pieces)
+                    .withPieceCells(cells[0], cells[1], cells[2]));
                 List<DockRow> next = new ArrayList<>(rows);
                 next.set(r, row.withPage(0, kept));
                 return home.withRows(next);

@@ -303,6 +303,9 @@ entries, in thumb reach.
   menu's physical-surface card); what is picked lands in the held cell. The Dock card's Add glyph
   opens the same menu, placing in the first free cell as before. A hold on an item keeps its
   meaning (with a selection, the item joins it).
+  A press on an empty cell that travels sideways past touch slop is the editor's own row swipe: it
+  turns that row's pages as a swipe that starts on an item does, and does nothing on a row with one
+  page.
 - **Tap on an empty cell** still opens the one Add sheet aimed at the cell; the sheet's Dock part
   shows the same short list, not the Keys / Modifiers / Actions / Blocks / Custom wall. Its search
   still finds every entry on every page.
@@ -324,10 +327,14 @@ entries, in thumb reach.
   - **Older layouts** keep reading: `chip`, `marks` and `readings` stay valid tokens. When Home's
     layout is read, the first run of separate pieces standing cell after cell on one line (one
     line tall, each at most once) becomes one Status over their combined cells, showing those
-    pieces, under their pill when they shared one (`StatusPieces.merged`). The lines are not
+    pieces, under their pill when they shared one each keeping the width it had
+    (`StatusPieces.merged`; the item carries its pieces' widths, written `status:chip.2+marks.2+readings.5*9`). The lines are not
     rewritten until the next save. Pieces apart from each other, a second run, or a layout that
-    already holds a Status stay as they are and are still drawn. A custom split between the
-    pieces is not kept: the merged Status splits by the rule above.
+    already holds a Status stay as they are and are still drawn. Loose pieces with no Status
+    are offered one by one to add; Status is offered only when none is placed. A Status is never
+    narrower than the pieces it shows (two cells each): turning a piece on grows it to the right
+    when the cells are free, else the switch is refused. Resizing a Status drops the carried widths
+    and the rule above applies.
   - A Workspace's own chip is not status and stays `chip`; its Dock offers it as Status.
 - **Apps row** works the same way: its card has an A–Z strip switch (on puts the strip row right
   under the Apps row's row, off takes it away) beside its Width and Height. The A–Z strip is no

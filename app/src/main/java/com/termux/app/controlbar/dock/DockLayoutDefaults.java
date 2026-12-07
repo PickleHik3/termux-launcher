@@ -17,9 +17,8 @@ import java.util.List;
  */
 public final class DockLayoutDefaults {
 
-    /** The place chip's width in cells. */
-    private static final int CHIP_CELLS = 2;
-    /** The readings' width in cells on Home's status row; the marks take what is left. */
+    /** The place chip's width in cells; the Status item's chip takes the same ({@link StatusPieces}). */
+    static final int CHIP_CELLS = 2;
     /** Navigation and Search: one pill of two buttons at the end of a row. */
     private static final int TRAILING_CELLS = 2;
     private static final int FIRST_PILL = 1;

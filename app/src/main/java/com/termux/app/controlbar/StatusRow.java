@@ -12,6 +12,7 @@ import com.termux.app.controlbar.dock.DockRow;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -167,8 +168,16 @@ public final class StatusRow {
     public static List<DockBlock> topAddable(@Nullable DockLayout home) {
         // Every status block the row holds counts, a lower-line one the bar leaves out included.
         // Status is one item: offered while the row holds no status of its own (old separate pieces count).
-        return rowItems(home).isEmpty() ? Collections.singletonList(DockBlock.STATUS)
-            : Collections.<DockBlock>emptyList();
+        List<DockItem> held = rowItems(home);
+        if (held.isEmpty()) return Collections.singletonList(DockBlock.STATUS);
+        // Loose pieces an older row could not merge into a Status: the missing ones are offered one by
+        // one; beside a Status nothing is.
+        EnumSet<DockBlock> missing = EnumSet.of(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS);
+        for (DockItem item : held) {
+            if (item.block() == DockBlock.STATUS) return Collections.emptyList();
+            missing.remove(item.block());
+        }
+        return new ArrayList<>(missing);
     }
 
     /** Whether the top bar stands: it holds the row, Home is in front and the Dock itself is shown. */

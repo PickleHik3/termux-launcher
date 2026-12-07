@@ -186,12 +186,22 @@ public final class DockPickerCatalogue {
     private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block, @Nullable String statusPlace) {
         if (block == DockBlock.AZ) return false;
-        if (kind == DockLayoutKind.HOME ? block.isStatusPiece() : block == DockBlock.STATUS) return false;
+        if (kind != DockLayoutKind.HOME && block == DockBlock.STATUS) return false;
+        // On Home a loose piece is offered only while the layout holds pieces but no Status (older rows
+        // that would not merge), so each can be put back; never beside a Status.
+        if (kind == DockLayoutKind.HOME && block.isStatusPiece() && !looseOnly(editing)) return false;
         if (editing != null && placed(editing, block)) return false;
         if (block == DockBlock.STATUS && editing != null) {
             for (DockBlock piece : DockBlock.values()) if (piece.isStatusPiece() && placed(editing, piece)) return false;
         }
         return StatusRow.offered(kind, block, statusPlace);
+    }
+
+    /** Whether {@code editing} holds separate status pieces and no Status item. */
+    private static boolean looseOnly(@Nullable DockLayout editing) {
+        if (editing == null || placed(editing, DockBlock.STATUS)) return false;
+        for (DockBlock piece : DockBlock.values()) if (piece.isStatusPiece() && placed(editing, piece)) return true;
+        return false;
     }
 
     /**
@@ -213,6 +223,14 @@ public final class DockPickerCatalogue {
         DockBlock status = kind == DockLayoutKind.HOME ? DockBlock.STATUS : DockBlock.PLACE;
         if (addable(editing, kind, status, statusPlace)) {
             out.add(new Entry(Group.QUICK, "block:" + status.id(), null, status));
+        }
+        if (kind == DockLayoutKind.HOME) {
+            // Loose pieces an older row could not merge are put back one by one.
+            for (DockBlock piece : DockBlock.values()) {
+                if (piece.isStatusPiece() && addable(editing, kind, piece, statusPlace)) {
+                    out.add(new Entry(Group.QUICK, "block:" + piece.id(), null, piece));
+                }
+            }
         }
         out.add(new Entry(Group.QUICK, PAGE_KEYS, null, null));
         out.add(new Entry(Group.QUICK, FORM_MACRO, null, null));

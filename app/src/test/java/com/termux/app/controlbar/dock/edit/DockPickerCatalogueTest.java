@@ -236,8 +236,9 @@ public class DockPickerCatalogueTest {
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
                 java.util.Collections.singletonList(
                     com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
-        // Status is one item: a row holding any of it offers nothing more; one holding none, Status.
-        assertEquals(java.util.Collections.<String>emptyList(), blockIds(DockPickerCatalogue.statusBarEntries(partial)));
+        // Loose pieces with no Status offer the missing pieces; a row holding none offers Status.
+        assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
+            blockIds(DockPickerCatalogue.statusBarEntries(partial)));
         assertEquals(java.util.Collections.singletonList("block:status"),
             blockIds(DockPickerCatalogue.statusBarEntries(DockLayout.empty())));
     }

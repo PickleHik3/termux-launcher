@@ -459,6 +459,12 @@ public final class AddSheetController implements EditModeController.AddSheet {
         return out;
     }
 
+    /** Whether {@code item} is a quick add door or Back: it turns the list and carries nothing. */
+    private static boolean isDoor(@NonNull AddItem item) {
+        return AddItem.KIND_DOCK.equals(item.kind)
+            && (DockTable.pageOpenedBy(item.key) != null || DockTable.BACK_KEY.equals(item.key));
+    }
+
     private void pick(@NonNull AddItem item) {
         // Quick add's doors and Back turn the Dock part's list; they place nothing.
         if (AddItem.KIND_DOCK.equals(item.kind)) {
@@ -506,7 +512,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
      */
     private void hold(@NonNull AddItem item, float rawX, float rawY) {
         WidgetPickerSheetView view = mView;
-        if (view == null || mReplacing != null || AddItem.KIND_PAGE.equals(item.kind)
+        if (view == null || mReplacing != null || AddItem.KIND_PAGE.equals(item.kind) || isDoor(item)
             || targetFor(item) == null) {
             pick(item);
             return;
