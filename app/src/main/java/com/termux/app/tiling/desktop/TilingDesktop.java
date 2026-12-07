@@ -4013,8 +4013,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // Every window's visible bottom, strips and slivers included, ends on the keyboard's top,
         // on every page, sliding or not: the pages' floor (SlideFloor), a clip in the view's
         // coordinates, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
-        mView.setKeyboardMoveTop(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
-            mKeyboardMoveTravelPx, riseLeftPx));
+        // With no keyboard-down room for this width (started with the keyboard up, a width change
+        // while typing) the keyboard's top is not known: the floor stays at the view's bottom,
+        // which never cuts a window.
+        mView.setKeyboardMoveTop(mKeyboardDownRoomWidth != mRoom.width() ? Float.NaN
+            : com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
+                mKeyboardMoveTravelPx, riseLeftPx));
     }
 
     /** The keyboard's move landed: the room the windows read is the room the view has again. */
