@@ -2,6 +2,7 @@ package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -1869,6 +1870,24 @@ public class DockThingsIntegrationTest {
         assertNotNull(overlay.aimMark());
         editMode.select(id(0, 0, 0));
         assertNull("a selection drops the mark", overlay.aimMark());
+    }
+
+    /**
+     * The landing outline is green where the item fits and red where it does not (the design's
+     * words): the fits role of the edit surfaces and the theme's error, not the accent.
+     */
+    @Test
+    public void theLandingOutlineIsTheFitsColourWhereItFitsAndErrorWhereNot() {
+        open();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        int fits = com.termux.app.surfaces.EditSurfaceLook.fits(activity);
+        int error = com.google.android.material.color.MaterialColors.getColor(activity,
+            androidx.appcompat.R.attr.colorError, 0xFFB3261E);
+        assertNotEquals("fits is not the accent", com.termux.app.material.M3.primary(activity), fits);
+        assertEquals("where it fits", fits, overlay.landingColor(true));
+        assertEquals("where it does not", error, overlay.landingColor(false));
     }
 
     /** Arrange: "+ Add row" on the board, tapped where it is drawn, adds one row. */

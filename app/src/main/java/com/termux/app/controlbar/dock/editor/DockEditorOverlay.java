@@ -114,6 +114,9 @@ final class DockEditorOverlay extends View {
     private final Paint mRowHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mGhostFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mGhostStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The landing outline where the item fits (a drop's cells, a tapped free cell): the fits role. */
+    private final Paint mFitsFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mFitsStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mAccentText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mPageDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -429,6 +432,10 @@ final class DockEditorOverlay extends View {
         mGhostStroke.setStrokeWidth(1.5f * mDensity);
         mGhostStroke.setColor(primary);
         mGhostFill.setColor(M3.stateLayer(primary, M3.STATE_DRAGGED));
+        int fits = EditSurfaceLook.fits(context);
+        mFitsStroke.set(mGhostStroke);
+        mFitsStroke.setColor(fits);
+        mFitsFill.setColor(M3.stateLayer(fits, M3.STATE_DRAGGED));
         float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
         mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTextPaint.setTextSize(textSize);
@@ -960,6 +967,11 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @Nullable RectF aimMark() { return mBoard && mHasAim ? mAimRect : null; }
 
+    /** The colour the landing outline (a drop's cells, a tapped free cell) is drawn in, where it fits or not. */
+    @VisibleForTesting int landingColor(boolean fits) {
+        return fits ? mFitsStroke.getColor() : mRefusedStroke.getColor();
+    }
+
     /** The ring's corner radius, for a test. */
     @androidx.annotation.VisibleForTesting
     float ringRadius(int i) { return mRingRadii.get(i); }
@@ -1003,12 +1015,12 @@ final class DockEditorOverlay extends View {
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
         }
         if (mBoard && mHasAim && mGhost == null) {
-            canvas.drawRoundRect(mAimRect, radius, radius, mGhostFill);
-            canvas.drawRoundRect(mAimRect, radius, radius, mGhostStroke);
+            canvas.drawRoundRect(mAimRect, radius, radius, mFitsFill);
+            canvas.drawRoundRect(mAimRect, radius, radius, mFitsStroke);
         }
         if (mGhost != null) {
-            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mGhostFill : mRefusedFill);
-            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mGhostStroke : mRefusedStroke);
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsFill : mRefusedFill);
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsStroke : mRefusedStroke);
         }
         if (mCarrying) drawCarried(canvas, radius);
         if (!mDragging) {

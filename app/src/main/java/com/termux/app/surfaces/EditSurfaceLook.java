@@ -415,6 +415,17 @@ public final class EditSurfaceLook {
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
+    /**
+     * Where something carried fits: the landing outline on the Dock's board ("green where it fits,
+     * red where it does not"; red is the theme's error). Material has no success role, so this is
+     * the project's one done colour, {@code termux_chip_done}: a dark green on light, a light green
+     * in values-night.
+     */
+    @ColorInt
+    public static int fits(@NonNull Context context) {
+        return androidx.core.content.ContextCompat.getColor(context, com.termux.R.color.termux_chip_done);
+    }
+
     /** The dimming behind a modal sheet. */
     @ColorInt
     public static int scrim(@NonNull Context context) {
