@@ -145,7 +145,8 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
             Reason reason = PerformanceRowPolicy.terminalEffect(facts);
             effect.setEnabled(reason.enabled());
             offerEffects(effect, PaneRetroEffect.starfieldOffered(Build.VERSION.SDK_INT,
-                PaneRetroEffect.terminalGlassOn(prefs.getTerminalGlassBlurRadius(),
+                PaneRetroEffect.terminalGlassOn(prefs.isUseSystemWallpaperEnabled(),
+                    prefs.getTerminalGlassBlurRadius(),
                     prefs.getTerminalGlassGrain(), prefs.isTerminalBorderEnabled())));
             String stored = prefs.getTerminalRetroEffect();
             if (stored != null && !stored.equals(effect.getValue())) effect.setValue(stored);

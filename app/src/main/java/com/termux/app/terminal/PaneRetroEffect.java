@@ -412,11 +412,13 @@ public final class PaneRetroEffect {
     }
 
     /**
-     * Whether the terminal's glass is on, from its stored settings: a blur or grain amount behind
-     * an enabled border (what shows the pane's glass slab).
+     * Whether the terminal's glass is on, from its stored settings: wallpaper mode (the system
+     * wallpaper in use) with a blur or grain amount behind an enabled border, which is what shows
+     * the pane's glass slab. The activity's {@code isTerminalPaneGlassActive} reads this too.
      */
-    public static boolean terminalGlassOn(int blurRadius, int grain, boolean borderEnabled) {
-        return borderEnabled && (blurRadius > 0 || grain > 0);
+    public static boolean terminalGlassOn(boolean useSystemWallpaper, int blurRadius, int grain,
+                                          boolean borderEnabled) {
+        return useSystemWallpaper && (blurRadius > 0 || grain > 0) && borderEnabled;
     }
 
     /**

@@ -187,9 +187,10 @@ public class PaneRetroEffectTest {
     }
 
     @Test public void terminalGlassIsOnWithBorderAndBlurOrGrain() {
-        assertTrue(PaneRetroEffect.terminalGlassOn(8, 0, true));
-        assertTrue(PaneRetroEffect.terminalGlassOn(0, 3, true));
-        assertFalse(PaneRetroEffect.terminalGlassOn(0, 0, true));
-        assertFalse(PaneRetroEffect.terminalGlassOn(8, 3, false));
+        assertTrue(PaneRetroEffect.terminalGlassOn(true, 8, 0, true));
+        assertTrue(PaneRetroEffect.terminalGlassOn(true, 0, 3, true));
+        assertFalse(PaneRetroEffect.terminalGlassOn(true, 0, 0, true));
+        assertFalse(PaneRetroEffect.terminalGlassOn(true, 8, 3, false));
+        assertFalse("system wallpaper off", PaneRetroEffect.terminalGlassOn(false, 8, 3, true));
     }
 }

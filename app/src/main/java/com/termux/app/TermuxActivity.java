@@ -5041,18 +5041,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the terminal's glass pane is configured on: border enabled with a blur radius or a
-     * grain amount behind it, in wallpaper mode. The pane-count gate lives with the border's own
-     * ({@code applyTerminalBorderAppearance} folds both in), since glass and border share a frame.
-     */
-    private boolean isTerminalGlassConfigured() {
-        return mPreferences != null
-            && shouldUseWallpaperPassthroughMode()
-            && (mPreferences.getTerminalGlassBlurRadius() > 0
-                || mPreferences.getTerminalGlassGrain() > 0);
-    }
-
-    /**
      * Whether every terminal pane is currently a glass slab of its own.
      *
      * <p>Gated on the border switch because the border is conceptually the pane's edge: with glass
@@ -5063,7 +5051,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean isTerminalPaneGlassActive() {
         // Under both Styles: a Floating card's slab, or the Docked insert's, which keeps its
         // frost, tint, grain and Legibility veil.
-        return isTerminalGlassConfigured() && mPreferences.isTerminalBorderEnabled();
+        return mPreferences != null && com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
+            mPreferences.isUseSystemWallpaperEnabled(), mPreferences.getTerminalGlassBlurRadius(),
+            mPreferences.getTerminalGlassGrain(), mPreferences.isTerminalBorderEnabled());
     }
 
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle mHomeFloatStyle;

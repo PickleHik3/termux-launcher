@@ -6393,7 +6393,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 return prefs != null && com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
                     android.os.Build.VERSION.SDK_INT,
                     com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
-                        prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
+                        prefs.isUseSystemWallpaperEnabled(), prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
                         prefs.isTerminalBorderEnabled()));
             }
 
