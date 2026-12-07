@@ -396,6 +396,7 @@ public final class RetroEffectBinder {
             return;
         mOnScreen.copyFrom(mScratch);
         if (stars) mSkyOnScreen.copyFrom(mSkyScratch);
+        tellStarless(stars && mSkyOnScreen.oneSky > 0.5f);
         mOnScreenStyle = mStyle;
         mApplied = true;
         mWraps++;
@@ -409,8 +410,15 @@ public final class RetroEffectBinder {
         }
     }
 
+    /** Tells a glass that samples the wallpaper whether to take its stars off ({@link StarfieldEffect.StarlessGlass}). */
+    private void tellStarless(boolean on) {
+        if (mView instanceof StarfieldEffect.StarlessGlass)
+            ((StarfieldEffect.StarlessGlass) mView).setStarlessSky(on);
+    }
+
     private void clear() {
         mEvent.clear();
+        tellStarless(false);
         if (!mApplied) return;
         mApplied = false;
         mOnScreenStyle = PaneRetroStyle.NONE;

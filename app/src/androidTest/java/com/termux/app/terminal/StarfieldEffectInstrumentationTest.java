@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Matrix;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.HardwareRenderer;
@@ -27,8 +29,9 @@ import org.junit.runner.RunWith;
 
 /**
  * The Starfield pane look drawn by the device: over the Starfield wallpaper the wallpaper's own
- * near star, blurred into the glass, does not show inside the pane, while the pane's near glint
- * rides with the pane (spec decision 8).
+ * near star, blurred into the frame the slab samples, does not show inside the pane once the slab
+ * draws that frame through {@link StarlessFrame}, while the pane's near glint rides with the pane
+ * (spec decision 8).
  */
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 33)
@@ -65,7 +68,16 @@ public class StarfieldEffectInstrumentationTest {
         RenderNode node = new RenderNode("glass");
         node.setPosition(0, 0, W, H);
         RecordingCanvas canvas = node.beginRecording();
-        canvas.drawBitmap(glass, 0f, 0f, null);
+        if (oneSky) {
+            // As the slab draws its frame plain under the one sky: through the starless program.
+            Paint starless = new StarlessFrame().paint(
+                new BitmapShader(glass, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP), new Matrix(),
+                StarfieldSky.ringInFrame(H, H, H), StarfieldSky.smoothInFrame(H, H), new Paint());
+            assertNotNull("the starless program builds", starless);
+            canvas.drawRect(0f, 0f, W, H, starless);
+        } else {
+            canvas.drawBitmap(glass, 0f, 0f, null);
+        }
         node.endRecording();
         node.setRenderEffect(effect);
         HardwareRenderer renderer = new HardwareRenderer();

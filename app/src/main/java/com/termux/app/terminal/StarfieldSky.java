@@ -77,16 +77,18 @@ public final class StarfieldSky {
     /**
      * Over the Starfield the glass samples the wallpaper blurred, its stars with it: soft blobs
      * of all three layers, the near ones where the wallpaper draws them. The pane takes that
-     * light off before it draws its own sky: per pixel, the glass's local mean (the pixel and
-     * four neighbours {@link #GLASS_SMOOTH_PX} away) less the darkest of {@link #GLASS_RING_TAPS}
-     * samples on a ring {@link #GLASS_RING} screen heights out, which reaches past a blurred
-     * near star with its glint. A smooth sky, the tint, the veil and the grain's texture stay.
+     * light off the wallpaper frame it samples, before anything of the slab's own goes over it
+     * (refraction's rim, tint, veil, grain), so only the wallpaper's starlight goes: per frame
+     * pixel, its local mean (the pixel and four neighbours a smoothing step away) less the
+     * darkest of {@link #GLASS_RING_TAPS} samples on a ring {@link #GLASS_RING} screen heights
+     * out, which reaches past a blurred near star with its glint. A smooth sky stays.
      */
     public static final float GLASS_RING = 0.035f;
+    /** The smoothing step, in screen px; converted to the frame's px as the ring is. */
     public static final float GLASS_SMOOTH_PX = 1.5f;
     public static final int GLASS_RING_TAPS = 8;
 
-    /** One channel of the glass a pane samples, at view px ({@code x}, {@code y}). */
+    /** One channel of the wallpaper frame a pane samples, at frame px ({@code x}, {@code y}). */
     public interface Glass {
         float at(float x, float y);
     }
@@ -94,21 +96,70 @@ public final class StarfieldSky {
     private StarfieldSky() {}
 
     /**
-     * The glass at view px ({@code x}, {@code y}) with the wallpaper's starlight taken off, for a
-     * ring {@code ringPx} view px out: what {@link StarfieldEffect} draws its one sky over.
+     * The wallpaper's starlight at frame px ({@code x}, {@code y}), whose own sample is
+     * {@code center}, for a ring {@code ringPx} and a smoothing step {@code smoothPx} in the
+     * frame's px: what the slab's program subtracts from the frame ({@link #starlightAgsl}).
      */
-    public static float starlessGlass(@NonNull Glass glass, float x, float y, float ringPx) {
-        float g = glass.at(x, y);
-        float d = GLASS_SMOOTH_PX;
-        float mean = (g + glass.at(x + d, y) + glass.at(x - d, y) + glass.at(x, y + d)
-            + glass.at(x, y - d)) * 0.2f;
+    public static float starlight(@NonNull Glass frame, float x, float y, float center,
+                                  float ringPx, float smoothPx) {
+        float d = smoothPx;
+        float mean = (center + frame.at(x + d, y) + frame.at(x - d, y) + frame.at(x, y + d)
+            + frame.at(x, y - d)) * 0.2f;
         float low = mean;
         for (int i = 0; i < GLASS_RING_TAPS; i++) {
             double t = i * (2.0 * Math.PI / GLASS_RING_TAPS);
-            low = Math.min(low, glass.at(x + ringPx * (float) Math.cos(t),
+            low = Math.min(low, frame.at(x + ringPx * (float) Math.cos(t),
                 y + ringPx * (float) Math.sin(t)));
         }
-        return g - Math.max(mean - low, 0f);
+        return Math.max(mean - low, 0f);
+    }
+
+    /** The frame at ({@code x}, {@code y}) with the wallpaper's starlight taken off. */
+    public static float starlessFrame(@NonNull Glass frame, float x, float y, float ringPx,
+                                      float smoothPx) {
+        float g = frame.at(x, y);
+        return Math.max(g - starlight(frame, x, y, g, ringPx, smoothPx), 0f);
+    }
+
+    /**
+     * The ring in a frame's px: {@link #GLASS_RING} of a window {@code rootHeightPx} tall, for a
+     * frame {@code frameHeightPx} tall covering {@code rectHeightPx} of the screen.
+     */
+    public static float ringInFrame(float rootHeightPx, float frameHeightPx, float rectHeightPx) {
+        return GLASS_RING * rootHeightPx * frameScale(frameHeightPx, rectHeightPx);
+    }
+
+    /** {@link #GLASS_SMOOTH_PX} in a frame's px, as {@link #ringInFrame}. */
+    public static float smoothInFrame(float frameHeightPx, float rectHeightPx) {
+        return GLASS_SMOOTH_PX * frameScale(frameHeightPx, rectHeightPx);
+    }
+
+    private static float frameScale(float frameHeightPx, float rectHeightPx) {
+        return rectHeightPx > 0f && frameHeightPx > 0f ? frameHeightPx / rectHeightPx : 1f;
+    }
+
+    /**
+     * {@link #starlight} in AGSL, sampling the child shader {@code child} in its own px: a
+     * {@code half3 starlight(float2 f, half3 center, float ring, float d)} function for a program
+     * that already holds the pixel's own sample, so the rule costs it twelve more samples.
+     */
+    @NonNull
+    public static String starlightAgsl(@NonNull String child) {
+        StringBuilder out = new StringBuilder()
+            .append("half3 starlight(float2 f, half3 center, float ring, float d) {\n")
+            .append("    half3 mean = (center + ").append(child).append(".eval(f + float2(d, 0.0)).rgb + ")
+            .append(child).append(".eval(f - float2(d, 0.0)).rgb\n")
+            .append("        + ").append(child).append(".eval(f + float2(0.0, d)).rgb + ")
+            .append(child).append(".eval(f - float2(0.0, d)).rgb) * 0.2;\n")
+            .append("    half3 low = mean;\n");
+        // The ring's taps written out, no loop: the glass program holds none.
+        for (int i = 0; i < GLASS_RING_TAPS; i++) {
+            double t = i * (2.0 * Math.PI / GLASS_RING_TAPS);
+            out.append("    low = min(low, ").append(child).append(".eval(f + ring * float2(")
+                .append(String.format(java.util.Locale.ROOT, "%.6f, %.6f", Math.cos(t), Math.sin(t)))
+                .append(")).rgb);\n");
+        }
+        return out.append("    return max(mean - low, half3(0.0));\n").append("}\n").toString();
     }
 
     /** The sky point of window px ({@code x}, {@code y}) in a window {@code rootHeight} px tall. */

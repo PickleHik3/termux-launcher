@@ -64,7 +64,16 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * veil, the grain and the rim are drawn over the node, on the slab's own canvas, as on the stored
  * frame.</p>
  */
-public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface {
+public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
+    StarfieldEffect.StarlessGlass {
+
+    /**
+     * Whether the Starfield's one sky is drawn over this slab ({@link #setStarlessSky}): the
+     * wallpaper's own starlight is then taken off the frame where it is sampled, under the rim.
+     */
+    private boolean mStarless;
+    /** The plain draw's starless frame, built on first use; see {@link StarlessFrame}. */
+    @Nullable private StarlessFrame mStarlessFrame;
 
     /**
      * What this draw reads ({@link GlassSource}): the live picture, the scene's live frame or the
@@ -413,6 +422,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             return drawLiveTiles((android.graphics.RecordingCanvas) canvas, width, height, margin,
                 look, density);
         }
+        // The live picture is in this slab's px, which are the screen's.
+        builder.setStarless(mStarless ? StarfieldSky.GLASS_RING * getRootView().getHeight() : 0f,
+            mStarless ? StarfieldSky.GLASS_SMOOTH_PX : 0f);
         android.graphics.RenderEffect effect = builder.effect(width, height, margin, mRadiusPx,
             look, mPose);
         if (effect == null) return false;
@@ -1103,6 +1115,32 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
+     * The Starfield's one sky over this slab: on, the wallpaper's blurred stars are taken off the
+     * frame this slab samples ({@link StarfieldSky#starlight}), in the refraction program, the
+     * plain draw or the live effect alike, before the rim, tint, veil and grain go over it.
+     */
+    @Override
+    public void setStarlessSky(boolean on) {
+        if (mStarless == on) return;
+        mStarless = on;
+        mAimStale = true;
+        invalidate();
+    }
+
+    /** The starlight ring in {@code frame}'s px, which covers {@code rect} of the screen; 0 when off. */
+    private float starRingIn(@NonNull Bitmap frame, @Nullable Rect rect) {
+        if (!mStarless) return 0f;
+        return StarfieldSky.ringInFrame(getRootView().getHeight(), frame.getHeight(),
+            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
+    }
+
+    /** {@link StarfieldSky#GLASS_SMOOTH_PX} in {@code frame}'s px, as {@link #starRingIn}. */
+    private static float starSmoothIn(@NonNull Bitmap frame, @Nullable Rect rect) {
+        return StarfieldSky.smoothInFrame(frame.getHeight(),
+            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
+    }
+
+    /**
      * Re-aim on the next draw; call after this slab has moved in a way its own frame cannot see
      * (a float dragged by its container's params, a FLIP move). A page's slide, sink or tilt and the
      * wallpaper's pan need no call: the glass service sees them on every drawn frame ({@link SlabAim}).
@@ -1436,7 +1474,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
                     program.setLocal(mAim.local);
                     program.setRect(0f, 0f, width, height, mRadiusPx);
+                    float starRing = starRingIn(aimFrame, aimRect);
+                    float starSmooth = starSmoothIn(aimFrame, aimRect);
+                    program.setStarless(starRing, starSmooth);
                     if (mPreviousProgram != null) {
+                        mPreviousProgram.setStarless(starRing, starSmooth);
                         mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
                         mPreviousProgram.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
                         mPreviousProgram.setLocal(mAim.local);
@@ -1477,7 +1519,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
                 mPreviousProgram = null;
                 mFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
+                Paint framePaint = mFramePaint;
+                if (program == null && mStarless) {
+                    // Drawn plain: the frame goes through the starless program, aimed as it is.
+                    StarlessFrame starless = mStarlessFrame;
+                    if (starless == null) mStarlessFrame = starless = new StarlessFrame();
+                    Paint starlessPaint = starless.paint(aimShader, mFrameMatrix,
+                        starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect), mFramePaint);
+                    if (starlessPaint != null) framePaint = starlessPaint;
+                }
+                canvas.drawRect(0f, 0f, width, height, framePaint);
             }
         }
         drawDressing(canvas, width, height, live);

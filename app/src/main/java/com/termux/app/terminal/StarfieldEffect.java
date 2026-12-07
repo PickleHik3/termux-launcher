@@ -18,8 +18,10 @@ import com.termux.shared.logger.Logger;
  * {@link StarfieldSky#layerPoint}.
  *
  * <p>Over the Starfield wallpaper the glass it is drawn on already holds the wallpaper's stars,
- * blurred; that light is taken off first ({@link StarfieldSky#starlessGlass}), so the far and mid
- * layers are drawn once, sharp, and the wallpaper's near layer not at all (spec decision 8).
+ * blurred; the glass takes that light off the wallpaper frame it samples
+ * ({@link StarfieldSky#starlight}, told through {@link StarlessGlass}), before its own rim, tint,
+ * veil and grain go over it, so the far and mid layers are drawn once, sharp, the wallpaper's
+ * near layer not at all (spec decision 8), and the slab keeps its rim.
  *
  * <p>Nothing here moves on its own: {@link RetroEffectBinder} wraps a new effect only when the
  * pane's place, the window's size or the wallpaper's pan moved, so a pane at rest draws nothing.
@@ -84,23 +86,6 @@ public final class StarfieldEffect {
         + "float2 at(float2 q, float2 anchor, float2 view, float pan, float ride, float wall) {\n"
         + "    return mix(q - anchor * ride, q + view * pan, wall);\n"
         + "}\n"
-        // A sample of the glass, or keep where it falls off the glass (a cut corner, outside).
-        + "float3 glassAt(float2 p, float a, float3 keep) {\n"
-        + "    half4 t = content.eval(p);\n"
-        + "    return float(t.a) >= a * 0.98 ? float3(t.rgb) : keep;\n"
-        + "}\n"
-        // StarfieldSky#starlessGlass: the wallpaper's blurred starlight off the glass.
-        + "float3 starless(float2 p, float3 g, float a, float ring) {\n"
-        + "    float d = " + f(StarfieldSky.GLASS_SMOOTH_PX) + ";\n"
-        + "    float3 mean = (g + glassAt(p + float2(d, 0.0), a, g) + glassAt(p - float2(d, 0.0), a, g)\n"
-        + "        + glassAt(p + float2(0.0, d), a, g) + glassAt(p - float2(0.0, d), a, g)) * 0.2;\n"
-        + "    float3 low = mean;\n"
-        + "    for (int i = 0; i < " + StarfieldSky.GLASS_RING_TAPS + "; i++) {\n"
-        + "        float t = float(i) * " + f((float) (2.0 * Math.PI / StarfieldSky.GLASS_RING_TAPS)) + ";\n"
-        + "        low = min(low, glassAt(p + ring * float2(cos(t), sin(t)), a, mean));\n"
-        + "    }\n"
-        + "    return g - max(mean - low, 0.0);\n"
-        + "}\n"
         + "half4 main(float2 p) {\n"
         + "    half4 c = content.eval(p);\n"
         + "    float a = float(c.a);\n"
@@ -112,11 +97,9 @@ public final class StarfieldEffect {
         + "    float2 view = uPan * float2(uRoot.x / hgt, -1.0);\n"
         + "    float3 sky = mix(" + rgb(StarfieldSky.SKY_BOTTOM) + ", " + rgb(StarfieldSky.SKY_TOP)
         + ", q.y);\n"
-        // Over the Starfield the glass is that sky with the wallpaper's own stars taken off; in
-        // the pane's own sky a faint night goes over it.
+        // Over the Starfield the glass is that sky, its own stars already taken off the frame it
+        // sampled (StarlessGlass); in the pane's own sky a faint night goes over it.
         + "    float3 g = float3(c.rgb);\n"
-        + "    if (uOneSky > 0.5 && a > 0.0) g = starless(p, g, a, " + f(StarfieldSky.GLASS_RING)
-        + " * hgt / max(uScale.y, 0.0001));\n"
         + "    float3 col = mix(g, sky * a, " + f(StarfieldSky.NIGHT_TINT) + " * (1.0 - uOneSky));\n"
         + "    float3 s = float3(0.0);\n"
         + layerLine(StarfieldSky.FAR, StarfieldSky.FAR.inWallpaperSky ? "uOneSky" : "0.0")
@@ -126,6 +109,15 @@ public final class StarfieldEffect {
         + "    col = clamp(col + s * a, 0.0, a);\n"
         + "    return half4(half3(col), c.a);\n"
         + "}\n";
+
+    /**
+     * A glass the Starfield is drawn over that samples the wallpaper itself: told whether the
+     * one sky is on, so it takes the wallpaper's starlight off what it samples, under its own
+     * rim and dressing ({@link StarfieldSky#starlight}).
+     */
+    public interface StarlessGlass {
+        void setStarlessSky(boolean on);
+    }
 
     /** The compiled program (a {@code RuntimeShader}), kept as Object off API 33. */
     @Nullable private Object mShader;
