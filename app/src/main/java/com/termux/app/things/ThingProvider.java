@@ -94,6 +94,19 @@ public interface ThingProvider {
     default void endSwipe(boolean canceled) {
     }
 
+    /**
+     * Whether {@code thing} is carried only after a hold: a press on it that travels first moves
+     * nothing (a swipe or a slip), and only hold then travel carries it, selected or not. False (the
+     * default): a selected thing moves at once and travel on another selects and moves it.
+     */
+    default boolean carriesOnHold(@NonNull Thing thing) {
+        return false;
+    }
+
+    /** The hold fired on {@code thing} with the finger still down: tick it. */
+    default void held(@NonNull Thing thing) {
+    }
+
     /** A drag of {@code handle} begins; false refuses it. */
     default boolean beginSize(@NonNull Handle handle, float x, float y) {
         return false;
