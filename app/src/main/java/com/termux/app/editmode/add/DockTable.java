@@ -10,14 +10,15 @@ import java.util.List;
 
 /**
  * The Add sheet's Dock buttons as a table of key caps under small headers, one per catalogue group.
- * Pure: which cells a search leaves, and how many caps fit across.
+ * Pure: which cells a search leaves, and how many caps fit across. Quick add's card on the Dock editor
+ * shows its Extra keys page through the same cells and caps ({@link DockTableAdapter}).
  */
-final class DockTable {
+public final class DockTable {
 
     private DockTable() { }
 
     /** The narrowest a cap is drawn, dp: the columns are as many as fit. */
-    static final int MIN_CAP_DP = 80;
+    public static final int MIN_CAP_DP = 80;
 
     /** The catalogue group whose caps carry their name under the glyph (actions' glyphs repeat). */
     static final String NAMED_GROUP = "ACTIONS";
@@ -32,7 +33,7 @@ final class DockTable {
     /** The doors on the short list and the pages they open. */
     static final String DOOR_KEYS = "page:keys";
     static final String DOOR_CUSTOM = "page:custom";
-    static final String PAGE_KEYS = "keys";
+    public static final String PAGE_KEYS = "keys";
     static final String PAGE_CUSTOM = "custom";
 
     /** The page a door's key opens, or null when {@code key} is not a door. */
@@ -71,38 +72,58 @@ final class DockTable {
     static List<Cell> quickCells(@NonNull List<AddItem> items, @Nullable String query, @Nullable String page,
                                  @NonNull String back) {
         boolean searching = query != null && !query.trim().isEmpty();
+        List<Cell> out = new ArrayList<>();
+        if (!searching && page != null) {
+            out.add(new Cell(BACK_GROUP, new AddItem(AddItem.KIND_DOCK, BACK_KEY, back, null, BACK_GROUP)));
+        }
+        out.addAll(pageCells(items, query, page));
+        return out;
+    }
+
+    /**
+     * {@link #quickCells} without the Back cap: the caps {@code page} shows, or a search's matches
+     * from every page (doors left out). A host with its own Back row shows these.
+     */
+    @NonNull
+    public static List<Cell> pageCells(@NonNull List<AddItem> items, @Nullable String query, @Nullable String page) {
+        boolean searching = query != null && !query.trim().isEmpty();
         List<AddItem> shown = new ArrayList<>(items.size());
         for (AddItem item : items) {
             if (searching ? pageOpenedBy(item.key) == null : java.util.Objects.equals(pageOf(item.group), page)) {
                 shown.add(item);
             }
         }
-        List<Cell> out = new ArrayList<>(shown.size() + 4);
-        if (!searching && page != null) {
-            out.add(new Cell(BACK_GROUP, new AddItem(AddItem.KIND_DOCK, BACK_KEY, back, null, BACK_GROUP)));
-        }
-        out.addAll(cells(shown, searching ? query : null));
-        return out;
+        return cells(shown, searching ? query : null);
     }
 
     /** One cell: a group's header ({@link #item} null) or a cap. */
-    static final class Cell {
-        @Nullable final String group;
-        @Nullable final AddItem item;
+    public static final class Cell {
+        @Nullable public final String group;
+        @Nullable public final AddItem item;
 
         private Cell(@Nullable String group, @Nullable AddItem item) {
             this.group = group;
             this.item = item;
         }
 
-        boolean isHeader() {
+        public boolean isHeader() {
             return item == null;
         }
     }
 
     /** How many caps fit across {@code widthDp}: at least one. */
-    static int columns(float widthDp) {
+    public static int columns(float widthDp) {
         return Math.max(1, (int) (widthDp / MIN_CAP_DP));
+    }
+
+    /** A cap's narrowest width in pixels, rounded once: the card's width and the columns both start here. */
+    public static int capPx(float density) {
+        return Math.max(1, Math.round(MIN_CAP_DP * density));
+    }
+
+    /** How many caps of {@code capPx} fit across {@code widthPx}: at least one. */
+    public static int columnsPx(int widthPx, int capPx) {
+        return Math.max(1, widthPx / Math.max(1, capPx));
     }
 
     /** Whether {@code item} survives {@code query}: every word is in its name or in what it sends. */
@@ -116,7 +137,7 @@ final class DockTable {
      * group changes, then its caps; a group with no cap left has no header.
      */
     @NonNull
-    static List<Cell> cells(@NonNull List<AddItem> items, @Nullable String query) {
+    public static List<Cell> cells(@NonNull List<AddItem> items, @Nullable String query) {
         List<Cell> out = new ArrayList<>(items.size() + 6);
         String shown = null;
         for (AddItem item : items) {

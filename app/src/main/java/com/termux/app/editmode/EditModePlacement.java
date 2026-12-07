@@ -27,6 +27,11 @@ public final class EditModePlacement {
         return clear + gapPx;
     }
 
+    /** The keyboard reach a card places from: only a keyboard the launcher owns counts, an inherited one is 0. */
+    public static int ownedImeBottomPx(boolean owned, int imeBottomPx) {
+        return owned ? Math.max(0, imeBottomPx) : 0;
+    }
+
     /**
      * How much of the overlay's foot the system keyboard covers: its reach up from the window's
      * bottom less the band of the window below the overlay's own bottom. 0 while it is not up, or

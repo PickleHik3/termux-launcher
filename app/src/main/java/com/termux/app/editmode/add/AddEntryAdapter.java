@@ -25,16 +25,16 @@ import java.util.List;
  * source has one. A tap picks; a hold carries the entry out of the sheet to the place under the
  * finger (the Dock, Home), where the listener lets it.
  */
-final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder> {
+public final class AddEntryAdapter extends RecyclerView.Adapter<AddEntryAdapter.Holder> {
 
-    interface Listener {
+    public interface Listener {
         void onPick(@NonNull AddItem item);
 
         /** A hold on the row, the finger at ({@code rawX}, {@code rawY}) on screen. */
         void onHold(@NonNull AddItem item, float rawX, float rawY);
     }
 
-    interface Icons {
+    public interface Icons {
         @Nullable Drawable iconOf(@NonNull AddItem item);
     }
 

@@ -29,7 +29,7 @@ import java.util.List;
  * small header per group. A tap picks; a hold carries the entry out, as the list's rows do. An
  * action's cap shows its glyph over its name (actions' glyphs repeat); a key shows its face.
  */
-final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     private static final int TYPE_HEADER = 0;
     private static final int TYPE_CAP = 1;
@@ -54,9 +54,28 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private final List<DockTable.Cell> cells = new ArrayList<>();
     private float downRawX, downRawY;
 
+    /** The caps' ink; 0 wears the edit sheet's own. */
+    private final int inkOverride;
+    /** Whether a hold on a cap carries its entry out; a table that cannot carry does not offer the hold. */
+    private final boolean carries;
+
     DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons) {
+        this(listener, icons, 0);
+    }
+
+    /** A table whose caps wear {@code ink} (Quick add's card, on its own surface); 0 wears the sheet's. */
+    public DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons,
+                            int ink) {
+        this(listener, icons, ink, true);
+    }
+
+    /** As above; {@code carries} false leaves a cap with a tap only (no long-click, for touch or TalkBack). */
+    public DockTableAdapter(@NonNull AddEntryAdapter.Listener listener, @NonNull AddEntryAdapter.Icons icons,
+                            int ink, boolean carries) {
         this.listener = listener;
         this.icons = icons;
+        this.inkOverride = ink;
+        this.carries = carries;
     }
 
     /**
@@ -68,7 +87,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         return Math.max(NAMED_CAP_HEIGHT_DP, GLYPH_DP + GLYPH_GAP_DP + lines + 2 * NAMED_VERTICAL_PAD_DP);
     }
 
-    void submit(@NonNull List<DockTable.Cell> next) {
+    public void submit(@NonNull List<DockTable.Cell> next) {
         cells.clear();
         cells.addAll(next);
         notifyDataSetChanged();
@@ -92,7 +111,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     /** Headers run the full width, caps take one column. */
     @NonNull
-    GridLayoutManager.SpanSizeLookup spans(@NonNull GridLayoutManager manager) {
+    public GridLayoutManager.SpanSizeLookup spans(@NonNull GridLayoutManager manager) {
         return new GridLayoutManager.SpanSizeLookup() {
             @Override public int getSpanSize(int position) {
                 DockTable.Cell cell = cells.get(position);
@@ -130,7 +149,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         cap.setFocusable(true);
         cap.setFocusableInTouchMode(false);
         int gap = Math.round(CAP_GAP_DP * density);
-        int ink = EditSurfaceLook.ink(context);
+        int ink = inkOverride != 0 ? inkOverride : EditSurfaceLook.ink(context);
         cap.setBackground(EditSurfaceLook.chipBackground(
             EditSurfaceLook.raisedPill(context, false, CAP_RADIUS_DP * density),
             (ink & 0x00FFFFFF) | (0x33 << 24), gap, 0));
@@ -202,10 +221,16 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
             return false;
         });
-        cap.itemView.setOnLongClickListener(view -> {
-            listener.onHold(item, downRawX, downRawY);
-            return true;
-        });
+        if (carries) {
+            cap.itemView.setOnLongClickListener(view -> {
+                listener.onHold(item, downRawX, downRawY);
+                return true;
+            });
+        } else {
+            // Setting a listener, even null, makes the view long-clickable: clear that after.
+            cap.itemView.setOnLongClickListener(null);
+            cap.itemView.setLongClickable(false);
+        }
     }
 
     @Override
@@ -246,10 +271,10 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
      * The table's grid: its columns are as many caps as fit the width, set where the width is
      * known (as it lays out), only when that changes.
      */
-    static final class Grid extends GridLayoutManager {
+    public static final class Grid extends GridLayoutManager {
         private final float density;
 
-        Grid(@NonNull Context context) {
+        public Grid(@NonNull Context context) {
             super(context, 4);
             density = Math.max(0.1f, context.getResources().getDisplayMetrics().density);
         }
@@ -258,7 +283,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         public void onLayoutChildren(RecyclerView.Recycler recycler, RecyclerView.State state) {
             int width = getWidth() - getPaddingLeft() - getPaddingRight();
             if (width > 0) {
-                int columns = DockTable.columns(width / density);
+                int columns = DockTable.columnsPx(width, DockTable.capPx(density));
                 if (columns != getSpanCount()) setSpanCount(columns);
             }
             super.onLayoutChildren(recycler, state);

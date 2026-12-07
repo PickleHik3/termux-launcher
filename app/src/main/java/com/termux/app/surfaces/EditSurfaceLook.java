@@ -296,6 +296,17 @@ public final class EditSurfaceLook {
             new android.graphics.drawable.InsetDrawable(face, gapPx, verticalPx, gapPx, verticalPx), null);
     }
 
+    private static final int SEARCH_FIELD_ALPHA = 0x1F;
+
+    /** A search field's fill on a raised surface: a faint wash of {@code ink} at {@code radiusPx}. */
+    @NonNull
+    public static Drawable searchField(@ColorInt int ink, float radiusPx) {
+        GradientDrawable field = new GradientDrawable();
+        field.setColor(withAlpha(ink, SEARCH_FIELD_ALPHA));
+        field.setCornerRadius(radiusPx);
+        return field;
+    }
+
     // ---- STROKE ----
 
     @ColorInt

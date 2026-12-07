@@ -241,6 +241,21 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
         return new App(entry);
     }
 
+    @NonNull private java.util.function.Consumer<android.view.View> mSearchFocus = editor -> { };
+
+    /**
+     * Who hands the system keyboard to a search field of the editor's cards and lets it go (null):
+     * the activity's one owner, the Add sheet's own. Nothing until told.
+     */
+    public void setSearchFocus(@NonNull java.util.function.Consumer<android.view.View> owner) {
+        mSearchFocus = owner;
+    }
+
+    /** A search field asks for the system keyboard (the field), or gives it back (null). */
+    public void searchFocus(@Nullable android.view.View editor) {
+        mSearchFocus.accept(editor);
+    }
+
     @Override
     public void onSystemImeRequested() {
         mSystemIme.run();

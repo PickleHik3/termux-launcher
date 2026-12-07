@@ -2887,6 +2887,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             int imeBottomPx = insetsCompat.isVisible(Type.ime())
                 ? insetsCompat.getInsets(Type.ime()).bottom : 0;
+            // Quick add stands above a keyboard the launcher asked for only; an inherited one never
+            // moves it. Told every dispatch: ownership can begin with no change of height.
+            mDockThings.onImeMoved(com.termux.app.editmode.EditModePlacement.ownedImeBottomPx(
+                mImeRide.owns(), imeBottomPx));
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
                 // The popups in the layer stand above the keyboard; placed after this dispatch.
@@ -12692,6 +12696,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mImeRide.owns();
     }
 
+    /** The search field that holds the system keyboard now; null once given up. */
+    @Nullable private View mSearchImeEditor;
+
+    /**
+     * The one handoff of the system keyboard to a search field of the editor layer (the Add sheet's,
+     * quick add's): the embedded keyboard yields while it is up, the Hold is taken, and the keyboard
+     * shows; null gives the embedded keyboard back.
+     */
+    private void handSystemImeToSearch(@Nullable View editor) {
+        mSearchImeEditor = editor;
+        if (editor == null) {
+            if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+            return;
+        }
+        if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
+        onSystemImeRequested();
+        editor.post(() -> {
+            // Given up before this ran (Back, a pick, a dismiss): no refocus and no show.
+            if (mSearchImeEditor != editor) return;
+            if (!editor.hasFocus()) editor.requestFocus();
+            KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
+        });
+    }
+
     /** Marks subsequent IME insets as activity-owned rather than inherited from the previous app. */
     public void onSystemImeRequested() {
         mImeRestoreUntilMs = 0L;
@@ -17129,6 +17157,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> new ControlBarHost().ink(),
                 editSheetGlass());
         host.setStatusPlaceSource(this::barStatusPlace);
+        host.setSearchFocus(this::handSystemImeToSearch);
         return host;
     }
 
@@ -39291,16 +39320,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void searchFocus(@Nullable View editor) {
-            if (editor == null) {
-                if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
-                return;
-            }
-            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
-            onSystemImeRequested();
-            editor.post(() -> {
-                if (!editor.hasFocus()) editor.requestFocus();
-                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
-            });
+            handSystemImeToSearch(editor);
         }
 
         @Override public void listenLook(@Nullable Runnable changed) {
