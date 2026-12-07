@@ -44,6 +44,8 @@ public final class DockEdit {
 
     /** A button's width when it is added: one cell until the user stretches it. */
     public static final int DEFAULT_BUTTON_WIDTH = 1;
+    /** The widest a button replacing a block comes out: a block's least width is two or three cells, never a stretched button. */
+    static final int REPLACING_BUTTON_MAX_WIDTH = 2;
 
     static final String LINKED = "Linux apps follows Terminal. Unlink it first to change it on its own.";
     private static final String NO_LAYOUT = "There is nothing to change.";
@@ -379,7 +381,9 @@ public final class DockEdit {
      * an item crossed in {@code before} and none crosses now: the step every change ends with, so a
      * band holds together only while something spans it. Bands are matched by index, which a change
      * of items keeps; a change of rows (added, removed, joined by a growing item) takes no crossing
-     * away and settles nothing. Null when nothing splits.
+     * away and settles nothing: no path both removes a crossing and changes the row count (the
+     * row-count paths, addRow, removeRow and a join by growing, leave every other band's items alone).
+     * Null when nothing splits.
      */
     @Nullable
     static List<List<DockRow>> settledParts(@NonNull DockLayout before, @NonNull DockLayout next) {
@@ -631,7 +635,7 @@ public final class DockEdit {
      * Puts {@code button} or {@code block} (exactly one) in the place of the item at {@code spot}
      * (the Add sheet's replace): a button over a button changes only what it does
      * ({@link #setButton}); anything else goes out and the new one stands at its first cell and line,
-     * one line tall, as wide as the old one (a block at least its least width), as one change. The
+     * one line tall, as wide as the old one (a block at least its least width; a button at most {@link #REPLACING_BUTTON_MAX_WIDTH}), as one change. The
      * bands settle after, so the new item keeps its place on the grid even when the old one was its
      * band's last crossing.
      */
@@ -653,7 +657,9 @@ public final class DockEdit {
         if (button != null) {
             DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
             base = named.layouts;
-            template = DockItem.button(named.button, 0, old.width(), DockItem.NO_PILL);
+            // Only a block gets here: its width carries over, up to what a button takes in a block's place.
+            template = DockItem.button(named.button, 0, Math.min(old.width(), REPLACING_BUTTON_MAX_WIDTH),
+                DockItem.NO_PILL);
         } else {
             int width = Math.max(block.minCells(), old.width());
             template = DockItem.block(block, 0, width);
@@ -663,6 +669,16 @@ public final class DockEdit {
         items.remove(at);
         if (placed.end() > layout.cells() || !DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
         items.add(placed);
+        // The new item is under no pill; a pill the old one was in that is left with one member is dissolved.
+        if (old.pill() != DockItem.NO_PILL) {
+            int members = 0;
+            for (DockItem each : items) if (each.pill() == old.pill()) members++;
+            if (members < 2) {
+                for (int i = 0; i < items.size(); i++) {
+                    if (items.get(i).pill() == old.pill()) items.set(i, items.get(i).withPill(DockItem.NO_PILL));
+                }
+            }
+        }
         return finish(base, kind, setPage(base.of(kind), spot.row, spot.page, items),
             Spot.of(spot.row, spot.page, first, old.line()));
     }

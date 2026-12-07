@@ -367,4 +367,41 @@ public class DockSpansTest {
         assertEquals(1, kept.layouts().of(DockLayoutKind.TERMINAL).rows().size());
         assertEquals(2, kept.layouts().of(DockLayoutKind.TERMINAL).rows().get(0).lines());
     }
+
+    @Test
+    public void replacingABlockWithAButtonIsCappedInWidth() {
+        DockLayouts layouts = tall();
+        com.termux.app.controlbar.dock.edit.DockEdit.Result result = com.termux.app.controlbar.dock.edit.DockEdit.replace(layouts, DockLayoutKind.HOME,
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), DockButton.of(DockAct.key("x")), null);
+        assertTrue(result.message(), result.isOk());
+        DockItem put = result.layouts().of(DockLayoutKind.HOME).rows().get(0).itemAt(0, 0, 0);
+        assertEquals("a six-cell block gives a two-cell button, not a stretched one", 2, put.width());
+        assertFalse(put.isBlock());
+    }
+
+    @Test
+    public void replacingAPillMemberLeavesNoLonePill() {
+        DockLayouts layouts = terminal(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(key("esc", 0, 2, 1), key("tab", 2, 1, 1), key("up", 3))));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result result = com.termux.app.controlbar.dock.edit.DockEdit.replace(layouts, DockLayoutKind.TERMINAL,
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), null, DockBlock.PLACE);
+        assertTrue(result.message(), result.isOk());
+        DockRow row = result.layouts().of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(DockItem.NO_PILL, row.itemAt(0, 0, 2).pill());
+    }
+
+    @Test
+    public void noChangeBothRemovesACrossingAndChangesTheRowCount() {
+        // The paths that change the row count (add, remove, join by growing) take no crossing of
+        // another band away, so settledParts matching bands by index loses nothing.
+        DockLayouts layouts = crossedOnce();
+        com.termux.app.controlbar.dock.edit.DockEdit.Result removed = com.termux.app.controlbar.dock.edit.DockEdit.removeRow(layouts, DockLayoutKind.TERMINAL, 1);
+        assertTrue(removed.message(), removed.isOk());
+        DockRow band = removed.layouts().of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals("the crossing band stays joined", 2, band.lines());
+        assertTrue(band.crosses(1));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result added = com.termux.app.controlbar.dock.edit.DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0, DockRow.Show.ALWAYS);
+        assertTrue(added.message(), added.isOk());
+        assertEquals(2, added.layouts().of(DockLayoutKind.TERMINAL).rows().get(0).lines());
+    }
 }

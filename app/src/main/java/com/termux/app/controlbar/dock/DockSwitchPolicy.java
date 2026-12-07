@@ -110,7 +110,7 @@ public final class DockSwitchPolicy {
         int cells = home.cells();
         DockItem apps = null;
         for (DockItem item : page) if (item.isBlock() && item.block() == DockBlock.PINNED_APPS) apps = item;
-        int appsLine = apps == null ? 0 : apps.line();
+        int appsLine = apps == null ? 0 : Math.max(0, Math.min(apps.line(), row.lines() - 1));
         DockItem drawer = null;
         for (int i = -1; i < row.lines() && drawer == null; i++) {
             // The apps' own line first, then every line of the band top to bottom.
@@ -122,7 +122,7 @@ public final class DockSwitchPolicy {
         if (drawer == null) {
             if (apps == null || apps.width() <= DockBlock.PINNED_APPS.minCells()) return home;
             page.set(page.indexOf(apps), apps.withFirst(apps.first() + 1).withWidth(apps.width() - 1));
-            drawer = drawerAt(apps.first()).withLine(apps.line());
+            drawer = drawerAt(apps.first()).withLine(appsLine);
         }
         page.add(drawer);
         List<DockRow> rows = new ArrayList<>(home.rows());

@@ -184,4 +184,23 @@ public class DockSwitchPolicyTest {
         assertTrue("the apps keep their cells", band.itemsOf(0).contains(apps));
         for (int c = 0; c < cells; c++) assertEquals(DockTestKit.key("k" + c, c), band.itemAt(0, 0, c));
     }
+
+    @Test
+    public void drawerOnWithAppsStoredBelowTheBandStaysInTheBand() {
+        DockLayout base = DockLayoutDefaults.home(false, false, false);
+        int cells = base.cells();
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockTestKit.key("k0", 0));
+        items.add(DockTestKit.key("k1", 1));
+        items.add(DockItem.block(DockBlock.PINNED_APPS, 2, cells - 2).withLine(3));
+        DockLayout home = DockLayout.of(Collections.singletonList(
+            new DockRow(Collections.singletonList(items), DockRow.Show.ALWAYS, true, 1))).withCells(cells);
+        DockLayout out = DockSwitchPolicy.apply(home, OFF, DRAWER);
+        DockRow band = out.rows().get(0);
+        for (DockItem item : band.itemsOf(0)) {
+            if (!item.isBlock() && item.button().tap().value().equals("drawer")) {
+                assertTrue("the drawer is on a line of the band", item.line() < band.lines());
+            }
+        }
+    }
 }
