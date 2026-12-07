@@ -216,14 +216,11 @@ public final class EditOutlines {
                     open == EditModeController.Card.HOME));
             }
         }
-        // The Workspace card edits the windows' own rim (colour, width, corners): an outline drawn
-        // on that edge would hide the very thing being changed, so the windows stand bare then.
-        boolean rimsShow = open == EditModeController.Card.WINDOWS;
         for (Window window : scene.windows) {
-            if (rimsShow) break;
             Box box = window.box.clippedTo(scene.screen);
             if (box.isEmpty()) continue;
-            out.add(new Outline(Surface.WINDOW, box, window.radiusPx, window.name, LabelAt.INSIDE, false));
+            out.add(new Outline(Surface.WINDOW, box, window.radiusPx, window.name, LabelAt.INSIDE,
+                open == EditModeController.Card.WINDOWS));
         }
         if (scene.bar != null && !scene.bar.isEmpty()) {
             out.add(new Outline(Surface.BAR, scene.bar, scene.barRadiusPx, labels.bar, LabelAt.ON_EDGE,
