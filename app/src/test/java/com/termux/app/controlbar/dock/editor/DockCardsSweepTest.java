@@ -205,6 +205,7 @@ public class DockCardsSweepTest extends SweepBase {
             m.put("ui.clipboard", clip == null || clip.getItemCount() == 0 ? "-" : String.valueOf(clip.getItemAt(0).getText()));
             m.put("ui.dock.card", editor == null ? "-" : String.valueOf(editor.card()));
             m.put("ui.dock.menu", String.valueOf(things.menuOpens()));
+            m.put("ui.dock.notices", String.valueOf(things.noticesSaid()));
             m.put("ui.dock.sheet", editor == null ? "-" : String.valueOf(editor.sheetOpen()));
             m.put("ui.dock.picking", editor == null ? "-" : String.valueOf(editor.picking()));
             m.put("ui.dock.typing", editor == null ? "-" : String.valueOf(editor.typing()));

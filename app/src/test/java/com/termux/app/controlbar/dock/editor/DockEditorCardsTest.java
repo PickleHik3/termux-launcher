@@ -24,6 +24,55 @@ public class DockEditorCardsTest {
     private final Context mContext = ApplicationProvider.getApplicationContext();
 
     @Test
+    public void aStepperThatCannotStepIsDimmedButStillAnswersATap() {
+        Context context = new android.view.ContextThemeWrapper(mContext,
+            com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+        int[] taps = {0, 0};
+        DockEditorCards.stepper(context, column, R.string.dock_editor_rows, "2", false, false, true, true,
+            () -> taps[0]++, () -> taps[1]++);
+        android.view.View minus = describing(column, context.getString(R.string.dock_editor_less));
+        android.view.View plus = describing(column, context.getString(R.string.dock_editor_more));
+        assertEquals(DockEditorCards.DISABLED_ALPHA, minus.getAlpha(), 0f);
+        assertEquals(DockEditorCards.DISABLED_ALPHA, plus.getAlpha(), 0f);
+        org.junit.Assert.assertTrue(minus.isEnabled());
+        org.junit.Assert.assertTrue(plus.isEnabled());
+        minus.performClick();
+        plus.performClick();
+        assertEquals("the refusal is the step's to say", 1, taps[0]);
+        assertEquals(1, taps[1]);
+        assertEquals(context.getString(R.string.dock_editor_step_unavailable),
+            String.valueOf(androidx.core.view.ViewCompat.getStateDescription(plus)));
+    }
+
+    @Test
+    public void aStepperWithNothingToSayStaysDisabled() {
+        Context context = new android.view.ContextThemeWrapper(mContext,
+            com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+        int[] taps = {0, 0};
+        DockEditorCards.stepper(context, column, R.string.dock_editor_rows, "2", false, false,
+            () -> taps[0]++, () -> taps[1]++);
+        android.view.View minus = describing(column, context.getString(R.string.dock_editor_less));
+        android.view.View plus = describing(column, context.getString(R.string.dock_editor_more));
+        org.junit.Assert.assertFalse(minus.isEnabled());
+        org.junit.Assert.assertFalse(plus.isEnabled());
+        org.junit.Assert.assertNull(androidx.core.view.ViewCompat.getStateDescription(plus));
+    }
+
+    private static android.view.View describing(android.view.View root, CharSequence words) {
+        if (words.equals(root.getContentDescription())) return root;
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                android.view.View found = describing(group.getChildAt(i), words);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    @Test
     public void aRegisteredActionUsesItsTitleOnTheChipAndInTheSummary() {
         String title = ControlBar.actionName(mContext, "window.new");
         DockButton button = DockButton.of(DockAct.action("window.new"));

@@ -136,7 +136,7 @@ final class DockThingCards {
         int height = item.height();
         DockEditorCards.stepper(context, column, R.string.dock_things_height,
             context.getResources().getQuantityString(R.plurals.dock_editor_rows_tall, height, height),
-            height > 1, controller.canSetHeight(spot, height + 1),
+            height > 1, controller.canSetHeight(spot, height + 1), false, true,
             () -> controller.setHeight(spot, Math.max(1, height - 1)),
             () -> controller.setHeight(spot, height + 1));
     }
@@ -220,7 +220,7 @@ final class DockThingCards {
             () -> controller.layout().cells());
         // Rows × columns: the rows of the grid (lines), a row added at the bottom, the empty bottom one taken.
         DockEditorCards.stepper(context, stack, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
-            controller.canStepRows(-1), controller.canStepRows(1),
+            controller.canStepRows(-1), controller.canStepRows(1), true, true,
             () -> controller.stepRows(-1), () -> controller.stepRows(1));
         DockEditorCards.slider(context, stack, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
             DockLayout.MAX_ROW_HEIGHT_DP, DockEditorController.ROW_HEIGHT_STEP_DP, layout.rowHeightDp(),

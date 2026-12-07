@@ -66,6 +66,27 @@ public class DockRefusalsTest {
     }
 
     @Test
+    public void growingIntoARowThatShowsApartIsTranslated() {
+        assertEquals(R.string.dock_refusal_rows_show_apart, DockRefusals.of(DockEdit.ROWS_SHOW_APART).res);
+    }
+
+    @Test
+    public void everyRefusalOfATallerHeightIsTranslated() {
+        assertEquals(R.string.dock_refusal_no_row_under, DockRefusals.of(DockEdit.NO_ROW_UNDER).res);
+        assertEquals(R.string.dock_refusal_no_room_height,
+            DockRefusals.of("There is no room to make it that tall.").res);
+        assertEquals(R.string.dock_refusal_one_row_least, DockRefusals.of("It must be at least one row tall.").res);
+        assertEquals(R.string.dock_refusal_one_row_tall, DockRefusals.of("The Status is one row tall.").res);
+    }
+
+    @Test
+    public void aBottomRowButtonTallerSaysThereIsNoRowUnder() {
+        DockEdit.Result result = DockEdit.setHeight(fullSecondPage(), T, DockEdit.Spot.of(0, 0, 0), 2);
+        assertEquals(DockEdit.NO_ROW_UNDER, result.message());
+        assertNotNull(DockRefusals.of(result.message()));
+    }
+
+    @Test
     public void anUnknownSentenceIsLeftAsItIs() {
         assertNull(DockRefusals.of("Something else entirely."));
         assertNull(DockRefusals.of(null));

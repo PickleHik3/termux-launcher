@@ -59,6 +59,10 @@ public final class DockRefusals {
         {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
         {STATUS_CELL, R.string.dock_refusal_status_cell},
         {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
+        {DockEdit.ROWS_SHOW_APART, R.string.dock_refusal_rows_show_apart},
+        {DockEdit.NO_ROW_UNDER, R.string.dock_refusal_no_row_under},
+        {"There is no room to make it that tall.", R.string.dock_refusal_no_room_height},
+        {"It must be at least one row tall.", R.string.dock_refusal_one_row_least},
     };
 
     private static final Pattern BLOCK_WIDTH = Pattern.compile("^The .+ must be at least (\\d+) cells wide\\.$");
@@ -90,6 +94,7 @@ public final class DockRefusals {
         if ((m = ROWS_TYPING.matcher(message)).matches()) return new Words(R.string.dock_refusal_rows_typing, num(m, 1));
         if (message.startsWith("What it does cannot be stored")) return new Words(R.string.dock_refusal_bad_act);
         if (message.startsWith("The A-Z strip needs")) return new Words(R.string.dock_refusal_az_needs_apps);
+        if (message.startsWith("The ") && message.endsWith(" is one row tall.")) return new Words(R.string.dock_refusal_one_row_tall);
         if (message.contains(" would show ") && message.contains("the Dock has one")) {
             return new Words(R.string.dock_refusal_block_twice);
         }
