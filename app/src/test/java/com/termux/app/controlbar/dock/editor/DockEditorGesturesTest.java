@@ -74,6 +74,16 @@ public class DockEditorGesturesTest {
     }
 
     @Test
+    public void aSmallSelectedItemsBodyWinsTheCentreOverTheCornerBox() {
+        DockEditorGestures full = new DockEditorGestures(48f, 16f, 44f, false);
+        Geometry g = geometry();
+        Selection esc = Selection.item(DockEdit.Spot.of(0, 0, 0));
+        assertEquals("a press on the body low in the item carries", Kind.ITEM, full.hit(g, esc, 40, 150).kind);
+        assertEquals("the corner itself resizes", Kind.HANDLE_CORNER, full.hit(g, esc, 58, 158).kind);
+        assertEquals("out past the corner still does", Kind.HANDLE_CORNER, full.hit(g, esc, 75, 175).kind);
+    }
+
+    @Test
     public void theSelectedItemsHandlesComeFirst() {
         Geometry g = geometry();
         Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));

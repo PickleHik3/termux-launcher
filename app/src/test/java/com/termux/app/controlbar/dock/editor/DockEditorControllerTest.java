@@ -268,6 +268,23 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void removingAnEmptyRowOffersUndo() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.addRow();
+        DockLayouts before = stored;
+        int rows = before.of(DockLayoutKind.TERMINAL).rows().size();
+        assertTrue(rows >= 2);
+        // The row the addRow made is empty.
+        controller.select(Selection.row(rows - 1));
+        controller.removeSelected();
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals("an empty row's removal is offered too", 1, screen.removals.size());
+        screen.undos.get(0).run();
+        assertEquals("Undo restores the exact layout", before, stored);
+    }
+
+    @Test
     public void anUndoOfferGoesStaleOnceAnotherStepFollowed() {
         controller.open();
         controller.picked(entry("key:tab"));

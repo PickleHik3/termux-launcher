@@ -252,7 +252,12 @@ public final class DockEditorGestures {
             if (mCornerHitPx > 0f) {
                 float corner = mCornerHitPx / 2f;
                 float cx = mRtl ? b.left : b.right;
-                if (Math.abs(x - cx) <= corner && Math.abs(y - b.bottom) <= corner) {
+                // Out from the corner the box is full size; in over the item it reaches a third of the
+                // item's own size, so a small item keeps its body.
+                float outX = mRtl ? cx - x : x - cx;
+                float outY = y - b.bottom;
+                if (outX <= corner && outX >= -Math.min(corner, b.width() / 3f)
+                    && outY <= corner && outY >= -Math.min(corner, b.height() / 3f)) {
                     return new Target(Kind.HANDLE_CORNER, single.row, single.first, selected);
                 }
             }

@@ -750,7 +750,7 @@ public final class DockEditorController {
                 gone.addAll(layout().itemsOf(row, page));
             }
             closeCardQuietly();
-            if (step(DockEdit.removeRow(before, mKind, row), null, removedRow(row))) offerUndo(gone, before);
+            if (step(DockEdit.removeRow(before, mKind, row), null, removedRow(row))) offerUndo(gone, before, true);
             return;
         }
         if (mSelection.items.isEmpty()) return;
@@ -783,7 +783,12 @@ public final class DockEditorController {
 
     /** Says what was removed and offers to take that step back while it is still the last one. */
     private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before) {
-        if (mScreen == null || mSession == null || gone.isEmpty()) return;
+        offerUndo(gone, before, false);
+    }
+
+    /** {@code even}: offered with nothing in it too (a removed empty row is a change as well). */
+    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before, boolean even) {
+        if (mScreen == null || mSession == null || (gone.isEmpty() && !even)) return;
         // Bound to the step itself: after an Undo and another edit the depth repeats, the token does not.
         DockEditSession session = mSession;
         long step = session.lastStepToken();
