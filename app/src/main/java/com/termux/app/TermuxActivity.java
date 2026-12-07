@@ -17546,7 +17546,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.class,
                     R.string.keyboard_theme_title));
             } catch (RuntimeException e) {
-                // No Settings to open (a stripped build): the card stays as it is.
+                // No Settings to open (a stripped build): the card stays as it is, and no trip is out.
+                mEditSettingsTrip = false;
             }
         }
 
@@ -17572,8 +17573,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openSettings() {
-            mEditSettingsTrip = true;
-            openSettingsHome();
+            // A trip is out only when Settings really opened: a failed launch brings no start to clear it.
+            mEditSettingsTrip = ActivityUtils.startActivity(TermuxActivity.this,
+                com.termux.app.activities.SettingsDoor.plain(TermuxActivity.this)) == null;
         }
 
         // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
@@ -17643,7 +17645,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment.class,
                     R.string.appearance_row_font));
             } catch (RuntimeException e) {
-                // No Settings to open (a stripped build): the card stays as it is.
+                // No Settings to open (a stripped build): the card stays as it is, and no trip is out.
+                mEditSettingsTrip = false;
             }
         }
 

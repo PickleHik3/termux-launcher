@@ -76,8 +76,9 @@ public class EditOutlinesTest {
         List<EditOutlines.Outline> windows = EditOutlines.of(workspace(
             new EditOutlines.Window(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish")), LABELS,
             EditModeController.Card.WINDOWS);
-        assertTrue(windows.get(1).lit);
-        assertFalse(windows.get(0).lit);
+        // The Workspace card changes the windows' own rim: no outline covers it.
+        for (EditOutlines.Outline outline : windows)
+            assertFalse("no window outline over the rim being edited", outline.surface == EditOutlines.Surface.WINDOW);
         // Global's card is every surface's look: no one outline is lit.
         for (EditOutlines.Outline outline : EditOutlines.of(home(null), LABELS, EditModeController.Card.GLOBAL))
             assertFalse(outline.lit);
