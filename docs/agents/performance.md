@@ -164,7 +164,13 @@ The runner detects which X server each session landed on. Every phase also recor
 client's window size. `comparison.md` holds a row per workload and a column per setup (the desktop
 column from the detected backend) for total CPU cores, power above `idle-none`, total PSS, frames on
 screen per second and client FPS. The two `-flip` phases change xfwm4's compositing key in the
-developer's own session and put it back.
+developer's own session and put it back (a key that was never set goes back by a reset; if the
+restore cannot be verified the run stops and prints the command to run by hand). A phase whose
+client or session was dead, or whose glmark2 never printed a renderer, is `invalid`: the report shows
+it so and keeps it out of every median and comparison. The Single screen X server (`termux-x11`) is
+counted with Xwayland under "X servers". The run cannot stop it (no route a shell can reach), so a
+server that survives a Single screen phase pollutes the phases after it; every phase that started
+beside one is flagged in the summary, and `idle-none` is best run before any Single screen phase.
 
 ## Done
 

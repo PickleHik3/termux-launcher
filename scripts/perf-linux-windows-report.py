@@ -165,10 +165,13 @@ def descendants(proc_rows, root_pids):
 def parse_clients(text):
     """clients.txt: 'client<TAB>name<TAB>pid<TAB>route<TAB>profile', 'session<TAB>id<TAB>pid',
     'xwayland<TAB>pid<TAB>display', 'host<TAB>pid', 'session_backend<TAB>window|screen',
-    'compositing<TAB>true|false|unknown'. Returns the runner-tagged client pids and the session pids
+    'compositing<TAB>true|false|unknown', 'x11server_at_start|x11server<TAB>pid<TAB>display<TAB>
+    pre-existing|run-started' (the Single screen X servers running at the phase's start and at record
+    time). Returns the runner-tagged client pids and the session pids
     (kept apart: a desktop is not a client), the X servers, the backend and the labels."""
     out = {"client_pids": [], "session_pids": [], "xwayland_pids": [], "host_pids": [], "labels": [],
-           "renderers": [], "software_fallback": [], "backend": None, "compositing": None}
+           "renderers": [], "software_fallback": [], "backend": None, "compositing": None,
+           "dead_clients": [], "x11_at_start": [], "x11_now": []}
     for line in text.splitlines():
         f = line.split("\t")
         try:
@@ -180,6 +183,8 @@ def parse_clients(text):
                 out["client_pids"].append(int(f[2]))
                 state = f[5] if len(f) > 5 else ""
                 renderer = f[6].strip() if len(f) > 6 else ""
+                if state == "dead":
+                    out["dead_clients"].append(f[1])
                 extra = (", DEAD" if state == "dead" else "") + (f", {renderer}" if renderer else "")
                 out["labels"].append(f"{f[1]} ({f[3]}, {f[4]}{extra})")
                 if renderer:
@@ -193,8 +198,42 @@ def parse_clients(text):
                 out["xwayland_pids"].append(int(f[1]))
             elif f[0] == "host" and len(f) >= 2:
                 out["host_pids"].append(int(f[1]))
+            elif f[0] in ("x11server_at_start", "x11server") and len(f) >= 4:
+                out["x11_at_start" if f[0] == "x11server_at_start" else "x11_now"].append(
+                    (int(f[1]), f[2], f[3].strip()))
         except ValueError:
             continue
+    return out
+
+
+def parse_validity(text):
+    """validity.txt: 'invalid<TAB>reason' per line; the reasons (empty = the runner found nothing)."""
+    return [f[1].strip() for f in (l.split("\t", 1) for l in (text or "").splitlines())
+            if len(f) == 2 and f[0] == "invalid" and f[1].strip()]
+
+
+def invalid_reasons(clients, validity_text):
+    """Why a phase's numbers cannot be compared, [] when nothing is wrong: a client dead when the
+    phase's recording started or at its end, a client that never produced the renderer line it was
+    expected to, a dead desktop session (the runner's validity.txt names the end-of-phase ones)."""
+    reasons = [f"client {n} was not running when the phase started" for n in clients["dead_clients"]]
+    for r in parse_validity(validity_text):
+        if r not in reasons:
+            reasons.append(r)
+    return reasons
+
+
+def x11_flags(clients):
+    """Notes on a Single screen X server beside the phase: ['already running when the phase
+    started (pre-existing|started by this run)', 'running without the phase being a Single screen
+    desktop']; [] when none."""
+    out = []
+    for pid, _, origin in clients["x11_at_start"]:
+        out.append(f"a Single screen X server (pid {pid}, {origin}) was already running when the "
+                   "phase started")
+    if clients["x11_now"] and not clients["x11_at_start"] and clients["backend"] != "screen":
+        out.append("a Single screen X server was running during the phase, which is not a Single "
+                   "screen desktop phase")
     return out
 
 
@@ -278,22 +317,80 @@ COLUMNS = ("windows", "desktop in a window", "desktop on Single screen")
 UNKNOWN_COLUMN = "desktop (backend not detected)"
 
 
-def split_trees(proc_rows, client_pids, session_pids, excluded_upids):
+def first_word(text):
+    """The program a command line or process name starts with: its first word, without the folder."""
+    word = (text or "").strip().split(" ", 1)[0]
+    return word.rsplit("/", 1)[-1]
+
+
+def is_xserver(name, cmdline=""):
+    """Whether a process is an X server of the run: Xwayland (a desktop in a window, the shared one
+    the windows use) or the Single screen display's `termux-x11 <package> ...` server, which is a
+    separate process outside the session's tree. Not termux-x11-im, its input-method helper."""
+    for text in (name, cmdline):
+        word = first_word(text)
+        if "Xwayland" in word or word == "termux-x11":
+            return True
+    return "com.termux.x11.CmdEntryPoint" in (cmdline or "")
+
+
+def xserver_upids(named_rows):
+    """named_rows: [(upid, pid, parent_upid, name, cmdline)] -> the upids of every X server."""
+    return {u for u, _, _, name, cmd in named_rows if is_xserver(name, cmd)}
+
+
+def split_trees(proc_rows, client_pids, session_pids, excluded_upids, marked_pids=()):
     """proc_rows: [(upid, pid, parent_upid)]. (desktop, clients) as sets of upids: the clients are the
-    runner-tagged trees, the desktop is the session's tree without them, and neither holds an
-    excluded process (an X server or the launcher's own, which have their own rows)."""
+    runner-tagged trees, the desktop is the session's tree plus every process the runner found by the
+    session marker (Xfce's bus and services reparent to init, so parentage misses them), without the
+    clients, and neither holds an excluded process (an X server or the launcher's own, which have their
+    own rows)."""
     excluded = set(excluded_upids)
+    marked = set(marked_pids)
     clients = descendants(proc_rows, set(client_pids)) - excluded
-    desktop = descendants(proc_rows, set(session_pids)) - clients - excluded
+    desktop = descendants(proc_rows, set(session_pids))
+    desktop |= {u for u, pid, _ in proc_rows if pid in marked}
+    desktop = desktop - clients - excluded
     return desktop, clients
 
 
-def presented_per_s(present_types, seconds):
-    """Frames that reached the screen per second from the frame timeline's present types; None when
-    the timeline has no frame at all."""
-    if not present_types or not seconds or seconds <= 0:
+def parse_desktop_group(text):
+    """desktop-group.txt: 'pid<TAB>ppid<TAB>pss kB<TAB>comm<TAB>command line' per process that carried
+    the session's marker at the phase's end. None when there is no such file (an old run: the report
+    falls back to parentage), else [(pid, ppid, pss kB, comm, command line)]."""
+    if text is None:
         return None
-    return sum(1 for t in present_types if t in SHOWN_PRESENT) / seconds
+    rows = []
+    for line in text.splitlines():
+        f = line.split("\t", 4)
+        if len(f) < 3:
+            continue
+        try:
+            rows.append((int(f[0]), int(f[1]) if f[1].strip() else 0, int(f[2] or 0),
+                         f[3].strip() if len(f) > 3 else "", f[4].strip() if len(f) > 4 else ""))
+        except ValueError:
+            continue
+    return rows
+
+
+def presented_per_s(rows, seconds):
+    """Display frames that reached the screen per second. rows: (display_frame_token, present_type)
+    per layer row of the frame timeline; two layers (a SurfaceView and the launcher's chrome) updated
+    in the same display frame share a token and are one present, so tokens are counted once. A bare
+    present type string counts as its own row. None when the timeline has no row at all."""
+    if not rows or not seconds or seconds <= 0:
+        return None
+    tokens = set()
+    n_bare = 0
+    for row in rows:
+        token, ptype = row if isinstance(row, tuple) else (None, row)
+        if ptype not in SHOWN_PRESENT:
+            continue
+        if token is None:
+            n_bare += 1
+        else:
+            tokens.add(token)
+    return (len(tokens) + n_bare) / seconds
 
 
 def mean(values):
@@ -321,17 +418,23 @@ def batt_means(series):
 
 
 def parse_sysfs_power(text):
-    """power-sysfs.txt: '<epoch> <current_now uA> <voltage_now uV>' per second, or a line starting
-    'unreadable'. {'current_ua', 'voltage_uv'} means; None when nothing numeric is in it."""
+    """power-sysfs.txt: '<epoch> <current_now uA> <voltage_now uV>' per second, each field NA when it
+    could not be read, or a line starting 'unreadable'. {'current_ua', 'voltage_uv'} means, each over
+    the samples that have that field (None when it has none, so a voltage alone can complete a trace's
+    current); None when nothing numeric is in it. A line without exactly three fields is skipped: a
+    missing field never moves its neighbour over."""
     cur, volt = [], []
     for line in (text or "").splitlines():
         parts = line.split()
-        if len(parts) < 2 or not all(re.fullmatch(r"-?\d+", p) for p in parts):
+        if len(parts) != 3 or not re.fullmatch(r"\d+", parts[0]):
             continue
-        cur.append(float(parts[1]))
-        if len(parts) > 2:
+        if not all(re.fullmatch(r"-?\d+|NA", p) for p in parts[1:]):
+            continue
+        if parts[1] != "NA":
+            cur.append(float(parts[1]))
+        if parts[2] != "NA":
             volt.append(float(parts[2]))
-    if not cur:
+    if not cur and not volt:
         return None
     return {"current_ua": mean(cur), "voltage_uv": mean(volt)}
 
@@ -364,22 +467,41 @@ def power_figures(trace_current_ua, trace_voltage_uv, charging, sysfs):
     return out
 
 
+def _same_brightness(a, b):
+    """Two brightness readings as the same level (within 1 % of the larger, or 0.002 for the 0..1
+    scale)."""
+    return abs(a - b) <= max(0.002, 0.01 * max(abs(a), abs(b)))
+
+
 def parse_state(text):
     """state.txt: 'battery AC|USB|Wireless powered: true' lines mean the phone was powered at that
-    moment; 'brightness <value> mode <mode>' once at the start and once at the end.
-    {'charging', 'brightness_changed' (None when not both known)}."""
+    moment; 'brightness <setting> mode <mode> [actual <value> <source>|unknown]' once at the start and
+    once at the end. {'charging', 'brightness_changed': True/False, or None when it cannot be told,
+    'brightness_basis': 'actual', 'setting' or None}. The display's actual brightness decides when
+    both readings have it; the setting is only trusted when brightness is manual (mode 0): with
+    adaptive brightness the panel moves while the setting stays put."""
     charging = False
     bright = []
     for line in (text or "").splitlines():
         if re.match(r"\s*battery (AC|USB|Wireless) powered: true", line):
             charging = True
-        m = re.match(r"\s*brightness (\S+) mode (\S+)", line)
+        m = re.match(r"\s*brightness (\S+) mode (\S+)(?: actual (\S+))?", line)
         if m:
-            bright.append((m.group(1), m.group(2)))
-    changed = None
-    if len(bright) >= 2 and all(v not in ("null", "") for pair in (bright[0], bright[-1]) for v in pair):
-        changed = bright[0] != bright[-1]
-    return {"charging": charging, "brightness_changed": changed}
+            actual = None
+            try:
+                actual = float(m.group(3)) if m.group(3) else None
+            except ValueError:
+                pass
+            bright.append((m.group(1), m.group(2), actual))
+    changed, basis = None, None
+    if len(bright) >= 2:
+        first, last = bright[0], bright[-1]
+        if first[2] is not None and last[2] is not None:
+            changed, basis = not _same_brightness(first[2], last[2]), "actual"
+        elif (all(v not in ("null", "") for v in first[:2] + last[:2])
+              and first[1] == "0" and last[1] == "0"):
+            changed, basis = first[0] != last[0], "setting"
+    return {"charging": charging, "brightness_changed": changed, "brightness_basis": basis}
 
 
 def parse_pss_all(text):
@@ -415,15 +537,16 @@ def pid_descendants(pairs, roots):
     return found
 
 
-def pss_split(rows, client_pids, session_pids):
+def pss_split(rows, client_pids, session_pids, marked_pids=()):
     """KB by owner over every process of the app's user: launcher (the app's processes other than the
-    compositor), compositor, X servers (Xwayland), clients (runner-tagged trees), desktop (the
-    session's tree without the clients), other (the run's own shell and tools). None for no rows."""
+    compositor), compositor, X servers (Xwayland and the Single screen termux-x11 server), clients
+    (runner-tagged trees), desktop (the session's tree and the processes carrying its marker, without
+    the clients), other (the run's own shell and tools). None for no rows."""
     if not rows:
         return None
     pairs = [(pid, ppid) for pid, ppid, _, _ in rows]
     clients = pid_descendants(pairs, set(client_pids))
-    desktop = pid_descendants(pairs, set(session_pids)) - clients
+    desktop = (pid_descendants(pairs, set(session_pids)) | set(marked_pids)) - clients
     out = {"total": 0, "launcher": 0, "compositor": 0, "xserver": 0, "desktop": 0, "clients": 0,
            "other": 0}
     for pid, _, kb, cmd in rows:
@@ -432,7 +555,7 @@ def pss_split(rows, client_pids, session_pids):
             key = "compositor"
         elif first == APP or first.startswith(APP + ":"):
             key = "launcher"
-        elif os.path.basename(first) == "Xwayland":
+        elif is_xserver(cmd):
             key = "xserver"
         elif pid in clients:
             key = "clients"
@@ -476,11 +599,34 @@ def top_desktop(rounds, phase, limit=5):
     return ranked[:limit]
 
 
+def desktop_total_and_rest(rounds, phase, top):
+    """(desktop total ms/s, everything outside the listed top rows) for a phase: the total is the
+    median over the rounds, the rest is the total minus what the top rows add up to, so a row of the
+    table always sums to its total. (None, None) when the phase has no desktop CPU."""
+    total = median([st.get("cpu_desktop") for _, phases in rounds
+                    for st in [phases.get(phase, {})] if st.get("cpu_desktop") is not None])
+    if total is None:
+        return None, None
+    return total, max(0.0, total - sum(ms for _, ms in top))
+
+
+def rank_processes(rows, seconds, limit=5):
+    """rows: [(process name or None, main thread name or None, pid, sched ns)] of the desktop's
+    processes -> ([(display name, ms per second)] busiest first, limited), and the total ms/s over
+    every row. A process with no name shows its main thread's name, else its pid; same names add up."""
+    by_name = {}
+    for name, thread, pid, ns in rows:
+        shown = first_word(name) or first_word(thread) or f"pid {pid}"
+        by_name[shown] = by_name.get(shown, 0.0) + per_second(ns, seconds)
+    ranked = sorted(by_name.items(), key=lambda x: -x[1])
+    return ranked[:limit], sum(by_name.values())
+
+
 def annotate_power_above_idle(rounds, base="idle-none"):
     """Sets st['power_above_idle'] (mW) on every phase of every round: its power minus the median
     power of the base phase, None when either is missing or the phone was charging."""
     base_values = [phases[base].get("power_mw") for _, phases in rounds
-                   if base in phases and not phases[base].get("charging")]
+                   if base in phases and not phases[base].get("charging") and not phases[base].get("invalid")]
     base_mw = median(base_values)
     for _, phases in rounds:
         for st in phases.values():
@@ -502,6 +648,18 @@ def column_of(setup, backend):
     if setup == "windows":
         return COLUMNS[0]
     return {"window": COLUMNS[1], "screen": COLUMNS[2]}.get(backend, UNKNOWN_COLUMN)
+
+
+def invalid_cells(runs):
+    """{(workload, column)} where a phase ran and was invalid in some round."""
+    out = set()
+    for rounds in runs:
+        for _, phases in rounds:
+            for phase, st in phases.items():
+                w = workload_of(phase)
+                if w and st.get("invalid"):
+                    out.add((w[0], column_of(w[1], st.get("backend"))))
+    return out
 
 
 def comparison_groups(runs):
@@ -540,13 +698,18 @@ COMPARE_METRICS = (
 def comparison_tables(runs):
     """Markdown lines: one table per metric, a row per workload, a column per setup. Extra columns
     appear only when a phase landed on a backend the runner could not detect."""
+    bad = invalid_cells(runs)
+    runs = [valid_rounds(rounds) for rounds in runs]
     groups = comparison_groups(runs)
+    for w, _ in bad:
+        groups.setdefault(w, {})
     cols = list(COLUMNS)
     if any(UNKNOWN_COLUMN in g for g in groups.values()):
         cols.append(UNKNOWN_COLUMN)
     out = []
     for title, key, digits, scale in COMPARE_METRICS:
-        rows = [[w] + [metric_cell(g.get(c, []), key, digits, scale) if g.get(c) else "n/a" for c in cols]
+        rows = [[w] + [metric_cell(g.get(c, []), key, digits, scale) if g.get(c)
+                       else ("invalid" if (w, c) in bad else "n/a") for c in cols]
                 for w, g in groups.items()]
         if key == "client_fps" and all(c == "n/a" for r in rows for c in r[1:]):
             continue
@@ -665,19 +828,26 @@ def analyse_trace(path, clients, period_ms):
         st["cpu_comp_thread"] = comp_thread
         st["cpu_comp_rest"] = (None if comp_total is None else
                                comp_total - (comp_thread or 0.0))
-        st["cpu_xwayland"] = sched_ms_per_s(tp, "p.name like '%Xwayland%'", seconds)
-        procs = [(r.upid, r.pid, r.parent_upid) for r in
-                 tp.query("select upid, pid, parent_upid from process")]
-        xw_upids = [r.upid for r in tp.query("select upid from process where name like '%Xwayland%'")]
+        named = [(r.upid, r.pid, r.parent_upid, r.name, r.cmdline) for r in
+                 tp.query("select upid, pid, parent_upid, name, cmdline from process")]
+        procs = [(u, pid, parent) for u, pid, parent, _, _ in named]
+        # Every X server once: Xwayland, and the Single screen termux-x11 server (a separate process
+        # that is not under the session). They are excluded from the desktop and the clients below.
+        xw_upids = sorted(xserver_upids(named))
+        st["cpu_xserver"] = (sched_ms_per_s(tp, "t.upid in (%s)" % ",".join(map(str, xw_upids)), seconds)
+                             if xw_upids else None)
         # The groups are disjoint: the desktop is the session's tree without the runner's clients, and
         # neither holds an X server or the launcher's own processes, which have their own rows.
         desktop, mine = split_trees(procs, clients["client_pids"], clients["session_pids"],
-                                    xw_upids + comp + app)
+                                    xw_upids + comp + app, clients.get("marked_pids", ()))
         st["cpu_clients"] = (sched_ms_per_s(tp, "t.upid in (%s)" % ",".join(map(str, mine)), seconds)
                              if mine else None)
         st["cpu_desktop"] = (sched_ms_per_s(tp, "t.upid in (%s)" % ",".join(map(str, desktop)), seconds)
                              if desktop else None)
-        st["desktop_top"] = desktop_top(tp, desktop, seconds) if desktop else None
+        st["desktop_top"], st["desktop_rest"] = None, None
+        if desktop:
+            st["desktop_top"], total_ms = desktop_top(tp, desktop, seconds)
+            st["desktop_rest"] = max(0.0, total_ms - sum(ms for _, ms in st["desktop_top"]))
         st["cpu_launcher"] = sched_ms_per_s(tp, in_app, seconds) if app else None
         st["cpu_main"] = (sched_ms_per_s(tp, f"{in_app} and t.tid = p.pid", seconds)
                           if app else None)
@@ -687,7 +857,7 @@ def analyse_trace(path, clients, period_ms):
                                       "or p.name = 'surfaceflinger'", seconds)
         # Every group, once: launcher main and RenderThread are inside the whole launcher.
         st["cpu_total_cores"] = total_cores([st[k] for k in (
-            "cpu_comp_thread", "cpu_comp_rest", "cpu_xwayland", "cpu_desktop", "cpu_clients",
+            "cpu_comp_thread", "cpu_comp_rest", "cpu_xserver", "cpu_desktop", "cpu_clients",
             "cpu_launcher", "cpu_sf")])
 
         # Frames of the launcher.
@@ -704,10 +874,10 @@ def analyse_trace(path, clients, period_ms):
         try:
             ups = app + comp
             if ups:
-                types = [r.present_type for r in tp.query(
-                    "select present_type from actual_frame_timeline_slice where upid in (%s)"
-                    % ",".join(map(str, ups)))]
-                st["shown_fps"] = presented_per_s(types, seconds)
+                rows = [(r.display_frame_token, r.present_type) for r in tp.query(
+                    "select display_frame_token, present_type from actual_frame_timeline_slice "
+                    "where upid in (%s)" % ",".join(map(str, ups)))]
+                st["shown_fps"] = presented_per_s(rows, seconds)
         except Exception:  # a trace without the column: n/a, not an error
             pass
         # Battery counters (the android.power source), when the trace has them.
@@ -727,13 +897,13 @@ def analyse_trace(path, clients, period_ms):
 
 
 def desktop_top(tp, upids, seconds, limit=5):
-    """[(process name, ms of CPU per second)] of the busiest desktop processes of one trace."""
+    """([(process name, ms of CPU per second)] of the busiest desktop processes, the desktop's total
+    ms/s) of one trace. Processes with no name show their main thread's name (or their pid)."""
     rows = tp.query(
-        "select p.name n, p.pid pid, sum(s.dur) d from sched s join thread t using(utid) "
-        "join process p using(upid) where t.upid in (%s) group by p.upid order by d desc limit %d"
-        % (",".join(map(str, upids)), limit))
-    return [((r.n or f"pid {r.pid}").split(" ")[0].rsplit("/", 1)[-1], per_second(r.d, seconds))
-            for r in rows]
+        "select p.name n, (select t2.name from thread t2 where t2.upid = p.upid and t2.tid = p.pid "
+        "limit 1) tn, p.pid pid, sum(s.dur) d from sched s join thread t using(utid) "
+        "join process p using(upid) where t.upid in (%s) group by p.upid" % ",".join(map(str, upids)))
+    return rank_processes([(r.n, r.tn, r.pid, r.d) for r in rows], seconds, limit)
 
 
 def sum_rates(series_by_id, seconds):
@@ -815,7 +985,12 @@ def collect(outdir, hz):
             if not os.path.isfile(trace):
                 continue
             clients = parse_clients(read(os.path.join(pdir, "clients.txt")))
+            group_path = os.path.join(pdir, "desktop-group.txt")
+            group = parse_desktop_group(read(group_path) if os.path.isfile(group_path) else None)
+            clients["marked_pids"] = [r[0] for r in group] if group else []
             st = analyse_trace(trace, clients, period_ms)
+            st["invalid"] = invalid_reasons(clients, read(os.path.join(pdir, "validity.txt")))
+            st["x11_flags"] = x11_flags(clients)
             st["labels"] = clients["labels"] + (
                 [f"desktop on {clients['backend']}"] if clients["backend"] else [])
             st["renderer"] = ", ".join(sorted(set(clients["renderers"]))) or None
@@ -829,13 +1004,14 @@ def collect(outdir, hz):
             state = parse_state(read(os.path.join(pdir, "state.txt")))
             st["charging"] = state["charging"]
             st["brightness_changed"] = state["brightness_changed"]
+            st["brightness_basis"] = state["brightness_basis"]
             sysfs_text = read(os.path.join(pdir, "power-sysfs.txt"))
             fig = power_figures(st.get("batt_current_ua"), st.get("batt_voltage_uv"),
                                 state["charging"], parse_sysfs_power(sysfs_text))
             st["cur_ma"], st["volt_v"], st["power_mw"] = fig["cur_ma"], fig["volt_v"], fig["power_mw"]
             st["power_source"], st["sign_inverted"] = fig["source"], fig["sign_inverted"]
             split = pss_split(parse_pss_all(read(os.path.join(pdir, "pss-all.txt"))),
-                              clients["client_pids"], clients["session_pids"])
+                              clients["client_pids"], clients["session_pids"], clients["marked_pids"])
             for k in ("total", "launcher", "compositor", "xserver", "desktop", "clients", "other"):
                 st["pss_" + k + "_kb"] = split[k] if split else None
             st["winsize"] = parse_winsize(read(os.path.join(pdir, "winsize.txt")))
@@ -847,6 +1023,28 @@ def collect(outdir, hz):
             phases[phase] = st
         result.append((rnd, phases))
     return result
+
+
+def valid_rounds(rounds):
+    """The rounds with every invalid phase taken out: what the medians and the comparison use."""
+    return [(r, {ph: st for ph, st in phases.items() if not st.get("invalid")}) for r, phases in rounds]
+
+
+def invalid_lines(rounds):
+    """['phase (round N): reason'] for every invalid phase of every round."""
+    return [f"{ph} (round {r}): {reason}" for r, phases in rounds for ph, st in phases.items()
+            for reason in st.get("invalid") or []]
+
+
+def flagged_x11(rounds):
+    """{phase: [notes]} for the phases that ran beside a Single screen X server they did not start."""
+    out = {}
+    for _, phases in rounds:
+        for ph, st in phases.items():
+            for note in st.get("x11_flags") or []:
+                if note not in out.setdefault(ph, []):
+                    out[ph].append(note)
+    return out
 
 
 def renderer_cell(rounds, phase):
@@ -898,13 +1096,18 @@ def input_values(rounds, phase, pct):
     return out
 
 
-def build_tables(rounds):
-    order = phase_order(rounds)
+def build_tables(all_rounds):
+    order = phase_order(all_rounds)
+    rounds = valid_rounds(all_rounds)
     L = []
 
     def block(title, header, getters):
         rows = []
         for ph in order:
+            if not any(ph in phases for _, phases in rounds):
+                # every round of it was invalid (or it never ran): no figure, not a made-up one
+                rows.append([ph] + ["invalid"] * len(getters))
+                continue
             rows.append([ph] + [g(ph) for g in getters])
         L.extend([f"### {title}", ""] + table(["phase"] + header, rows) + [""])
 
@@ -927,9 +1130,9 @@ def build_tables(rounds):
            for k in ("lock", "copy", "post", "tick")])
     block("CPU (ms per second of trace; total in cores, the sum of every group but launcher main "
           "and RenderThread, which are inside the launcher)",
-          ["compositor thread", "rest of compositor", "Xwayland", "desktop", "clients",
+          ["compositor thread", "rest of compositor", "X servers", "desktop", "clients",
            "launcher (all threads)", "launcher main", "RenderThread", "surfaceflinger", "total cores"],
-          [c("cpu_comp_thread"), c("cpu_comp_rest"), c("cpu_xwayland"), c("cpu_desktop"),
+          [c("cpu_comp_thread"), c("cpu_comp_rest"), c("cpu_xserver"), c("cpu_desktop"),
            c("cpu_clients"), c("cpu_launcher"), c("cpu_main"), c("cpu_render"), c("cpu_sf"),
            c("cpu_total_cores", 2)])
     block("Launcher frames and memory",
@@ -960,7 +1163,10 @@ def build_tables(rounds):
     def bright(ph):
         flags = [s.get("brightness_changed") for s in stats(ph)]
         known = [f for f in flags if f is not None]
-        return "n/a" if not known else ("CHANGED" if any(known) else "same")
+        if not known:
+            return "unknown"
+        basis = {s.get("brightness_basis") for s in stats(ph) if s.get("brightness_changed") is not None}
+        return ("CHANGED" if any(known) else "same") + (" (setting only)" if basis == {"setting"} else "")
 
     def sizes(ph):
         last = next((s.get("winsize") for s in reversed(stats(ph)) if s.get("winsize")), None)
@@ -973,15 +1179,20 @@ def build_tables(rounds):
     for ph in order:
         top = top_desktop(rounds, ph)
         if top:
-            rows.append([ph] + [f"{n} {num(ms)}" for n, ms in top] + ["" for _ in range(5 - len(top))])
+            total, rest = desktop_total_and_rest(rounds, ph, top)
+            rows.append([ph] + [f"{n} {num(ms)}" for n, ms in top] + ["" for _ in range(5 - len(top))]
+                        + [num(rest), num(total)])
     if rows:
-        L.extend(["### Desktop: the five busiest processes (ms per second of trace)", ""] +
-                 table(["phase", "1", "2", "3", "4", "5"], rows) + [""])
+        L.extend(["### Desktop: the five busiest processes (ms per second of trace; the desktop is the "
+                  "session's processes by parentage and by its marker, so the row adds up to its "
+                  "total)", ""] +
+                 table(["phase", "1", "2", "3", "4", "5", "all others", "desktop total"], rows) + [""])
     return L
 
 
-def build_comparisons(rounds):
-    order = phase_order(rounds)
+def build_comparisons(all_rounds):
+    order = phase_order(all_rounds)
+    rounds = valid_rounds(all_rounds)
     L = ["### x11 against its wl twin (wl minus x11)", ""]
     pairs = pair_phases(order)
     rows = []
@@ -1021,7 +1232,16 @@ def build_summary(outdir, rounds, hz, hz_source):
     if fb or "renderer_warning:" in run:
         L += ["> **WARNING: software fallback: these gpu-profile clients rendered on llvmpipe, so their "
               "rows measure the CPU renderer, not the GPU: " + (", ".join(fb) or "see run.txt") + "**", ""]
-    flat = [(ph, st) for _, phases in rounds for ph, st in phases.items()]
+    bad = invalid_lines(rounds)
+    if bad:
+        L += ["> **INVALID phases, shown as 'invalid' and kept out of every median and comparison: "
+              + "; ".join(bad) + "**", ""]
+    x11 = flagged_x11(rounds)
+    if x11:
+        L += ["> **A Single screen X server (the app's `termux-x11`) ran beside these phases, so their "
+              "CPU, memory and power include it or its restarted window manager; the run cannot stop "
+              "it: " + "; ".join(f"{ph} ({', '.join(notes)})" for ph, notes in x11.items()) + "**", ""]
+    flat = [(ph, st) for _, phases in valid_rounds(rounds) for ph, st in phases.items()]
     changed = sorted({ph for ph, st in flat if st.get("brightness_changed")})
     if changed:
         L += ["> **WARNING: the screen brightness changed during these phases, so their power is not "
@@ -1047,7 +1267,8 @@ def build_summary(outdir, rounds, hz, hz_source):
         for ph, st in phases.items():
             if ph not in seen:
                 seen.add(ph)
-                L.append(f"- {ph}: {', '.join(st.get('labels') or []) or 'none'}")
+                L.append(f"- {ph}: {', '.join(st.get('labels') or []) or 'none'}"
+                         + (" [INVALID]" if st.get("invalid") else ""))
     return "\n".join(L) + "\n"
 
 

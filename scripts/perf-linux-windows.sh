@@ -306,14 +306,20 @@ tr '\0' '\n' < "/proc/$ENVPID/environ" 2>/dev/null |
   grep '^export ' | grep -v '^export _=' > "$OUTF"
 wc -l < "$OUTF"
 EOF
-# xfwm4's compositing key in the session's environment ($ENVF): the value, NO_XFCONF or READ_FAILED.
-# With $SETV (true or false) it sets the key first.
+# xfwm4's compositing key in the session's environment ($ENVF): the value, UNSET (the key was never
+# set: Xfce's default, compositing on), NO_XFCONF, SET_FAILED, RESET_FAILED or READ_FAILED. With $SETV
+# (true or false) it sets the key first (--create: a key that was never set has to be made); with
+# $RESETV=1 it resets the key to its default first (what puts back a key that was never set).
 read -r -d '' DEV_XFWM <<'EOF' || true
 . "$ENVF"
 T=""; command -v timeout >/dev/null 2>&1 && T="timeout 15"
 command -v xfconf-query >/dev/null 2>&1 || { echo NO_XFCONF; exit 0; }
-if [ -n "$SETV" ]; then $T xfconf-query -c xfwm4 -p /general/use_compositing -s "$SETV" >/dev/null 2>&1 || { echo SET_FAILED; exit 0; }; fi
-$T xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null || echo READ_FAILED
+if [ -n "$SETV" ]; then $T xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s "$SETV" >/dev/null 2>&1 || { echo SET_FAILED; exit 0; }; fi
+if [ "$RESETV" = 1 ]; then $T xfconf-query -c xfwm4 -p /general/use_compositing -r >/dev/null 2>&1 || { echo RESET_FAILED; exit 0; }; fi
+out="$($T xfconf-query -c xfwm4 -p /general/use_compositing 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ]; then echo "$out"; else
+  case "$out" in *"does not exist"* | *"not exist"*) echo UNSET ;; *) echo READ_FAILED ;; esac
+fi
 EOF
 # Every process of the app's user: pid, parent pid, PSS in kB (smaps_rollup), command line.
 read -r -d '' DEV_PSS <<'EOF' || true
@@ -339,14 +345,60 @@ for w in $(DISPLAY="$DISP" xdotool search --onlyvisible --pid "$PID" 2>/dev/null
 done
 echo "${best:-unknown}"
 EOF
-# A 1 Hz sample of the battery's own counters for $N seconds: "<epoch> <current_now uA> <voltage_now uV>".
+# A 1 Hz sample of the battery's own counters for $N seconds: "<epoch> <current_now uA> <voltage_now uV>",
+# each field read on its own and NA when that one could not be read (never an empty field, which a
+# split on blanks would close up).
 read -r -d '' DEV_POWER <<'EOF' || true
 f=/sys/class/power_supply/battery
-cat "$f/current_now" >/dev/null 2>&1 || { echo "unreadable: $f/current_now"; exit 0; }
+c="$(cat "$f/current_now" 2>/dev/null)"; v="$(cat "$f/voltage_now" 2>/dev/null)"
+[ -n "$c$v" ] || { echo "unreadable: $f/current_now and $f/voltage_now"; exit 0; }
 i=0
 while [ "$i" -lt "$N" ]; do
-  echo "$(date +%s) $(cat $f/current_now 2>/dev/null) $(cat $f/voltage_now 2>/dev/null)"
+  c="$(cat "$f/current_now" 2>/dev/null)"; v="$(cat "$f/voltage_now" 2>/dev/null)"
+  echo "$(date +%s) ${c:-NA} ${v:-NA}"
   i=$((i + 1)); sleep 1
+done
+EOF
+# The display panel's brightness as the backlight node reports it (adaptive brightness moves it while
+# the setting stays put): "<value> backlight", else "unknown". Runs through adb shell, not run-as.
+read -r -d '' DEV_BACKLIGHT <<'EOF' || true
+for f in /sys/class/backlight/*/brightness; do
+  [ -f "$f" ] || continue
+  v="$(cat "$f" 2>/dev/null)"
+  case "$v" in '' | *[!0-9]*) continue ;; esac
+  echo "$v backlight"; exit 0
+done
+echo unknown
+EOF
+# Every X server of this app's user: "<pid> <display>", the server being the process that names itself
+# "termux-x11 <package> ..." ($PKGNAME): the Single screen display's server.
+read -r -d '' DEV_X11SERVERS <<'EOF' || true
+for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
+  a="$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" || continue
+  case "$a" in
+    "termux-x11 $PKGNAME" | "termux-x11 $PKGNAME "*)
+      disp=""
+      for w in $a; do case "$w" in :[0-9]*) disp="$w"; break ;; esac; done
+      echo "${d#/proc/} ${disp:-unknown}" ;;
+  esac
+done
+EOF
+# The desktop group by marker, not parentage: every process of the user whose environment carries
+# TERMUX_X11_SESSION_PID=$SESS and not the run's tag (Xfce's bus and services reparent to init, so the
+# tree misses them): "pid<TAB>ppid<TAB>pss kB<TAB>comm<TAB>command line".
+read -r -d '' DEV_GROUP <<'EOF' || true
+for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
+  e="$(tr '\0' '\n' < "$d/environ" 2>/dev/null)" || continue
+  printf '%s\n' "$e" | grep -qx "TERMUX_X11_SESSION_PID=$SESS" || continue
+  printf '%s\n' "$e" | grep -qx "TL_PERF_LW=$TAG" && continue
+  p="${d#/proc/}"
+  pss="$(sed -n 's/^Pss:[[:space:]]*\([0-9]*\) kB.*/\1/p' "$d/smaps_rollup" 2>/dev/null | head -1)"
+  pp="$(sed -n 's/^PPid:[[:space:]]*//p' "$d/status" 2>/dev/null | head -1)"
+  m="$(tr -d '\n' < "$d/comm" 2>/dev/null)"
+  c="$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$p" "$pp" "${pss:-0}" "$m" "$c"
 done
 EOF
 # Connects to the compositor's socket (which starts it) and holds the connection a few seconds.
@@ -370,11 +422,12 @@ dev_host_pid() { runas "HOSTPROC='$HOST_PROC'; $DEV_HOST"; }
 dev_xwayland() { runas "SKIPDISP='$SESSION_DISPLAY'; $DEV_XWAYLAND" | sed -n 1p; }
 dev_xwayland_all() { runas "SKIPDISP=''; $DEV_XWAYLAND"; }
 dev_sessions() { runas "$DEV_SESSIONS" | sort -n; }
+dev_x11servers() { runas "PKGNAME='$PKG'; $DEV_X11SERVERS" | sort -n; }
 
 # What the run has open, for closing it.
 declare -a OPENED=()        # launcher terminal window ids
 declare -a SESSION_PIDS=()  # desktop session shells this run started
-declare -a CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=()
+declare -a CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=() CLIENT_CMDS=()
 CLIENT_N=0
 MANUAL_LEFT=""
 # The phase's desktop session: its DISPLAY (":N"), the backend it landed on (window: a rootful
@@ -382,6 +435,11 @@ MANUAL_LEFT=""
 # compositing key (the one in force, and whether the run changed it and owes a restore).
 SESSION_DISPLAY="" SESSION_BACKEND="" SESSION_READY=0
 COMP_ORIG="" COMP_EFFECTIVE="" COMP_CHANGED=0
+# The Single screen X server ("termux-x11 <package>") is not the run's to stop: the app has no route
+# to stop it that a shell can reach, and a pid is never killed by name alone. The run records the
+# servers that ran when it started (X11_PRE_PIDS: never the run's) and, at each phase start and
+# record time, which run now: pre-existing or one that appeared during the run (run-started).
+X11_PRE_PIDS=" " X11_AT_START=""
 SESSION_ENVF="\$TMPDIR/$RUN_DIR_NAME/session.env"
 
 pid_alive() { [ -n "$(runas "[ -d /proc/$1 ] && echo y")" ]; }
@@ -396,40 +454,57 @@ close_windows() {
 
 close_clients() {
   local n
-  [ -n "$(dev_tagged 2>/dev/null || true)" ] || { CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=(); return 0; }
+  [ -n "$(dev_tagged 2>/dev/null || true)" ] || { CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=() CLIENT_CMDS=(); return 0; }
   runas "TAG=$TAG; for p in \$($DEV_TAGGED); do kill -TERM \$p 2>/dev/null; done; true" >/dev/null 2>&1 || true
   for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
     [ -n "$(dev_tagged 2>/dev/null || true)" ] || break
     sleep 0.5
   done
   runas "TAG=$TAG; for p in \$($DEV_TAGGED); do kill -KILL \$p 2>/dev/null; done; true" >/dev/null 2>&1 || true
-  CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=()
+  CLIENT_NAMES=() CLIENT_PIDS=() CLIENT_ROUTES=() CLIENT_PROFILES=() CLIENT_DIRS=() CLIENT_DISPLAYS=() CLIENT_CMDS=()
 }
 
-# xfwm4's compositing key as the session sees it ("true", "false", NO_XFCONF, READ_FAILED, SET_FAILED);
-# $1 sets it first.
+# xfwm4's compositing key as the session sees it ("true", "false", UNSET, NO_XFCONF, READ_FAILED,
+# SET_FAILED, RESET_FAILED); $1 sets it first, $2 = reset resets it to Xfce's default first.
 xfwm_get() {
-  runas "ENVF=\"$SESSION_ENVF\"; SETV='${1:-}'; $DEV_XFWM" | tail -1
+  local reset=0
+  [ "${2:-}" = reset ] && reset=1
+  runas "ENVF=\"$SESSION_ENVF\"; SETV='${1:-}'; RESETV=$reset; $DEV_XFWM" | tail -1
 }
 
-# Puts back the compositing value this run read, if the run changed it. Called before a session is
-# closed and from cleanup; it says loudly what to do by hand when it cannot.
+# The line that puts xfwm4's compositing back by hand, for the original $1 ("unset" = reset).
+comp_manual_cmd() {
+  if [ "$1" = unset ]; then
+    echo "xfconf-query -c xfwm4 -p /general/use_compositing -r"
+  else
+    echo "xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s $1"
+  fi
+}
+
+# Puts back the compositing value this run read, if the run changed it (a key that was never set goes
+# back by a reset). Returns 1 and KEEPS the obligation when the restore cannot be verified (the bus
+# is gone, the session is dead): the caller stops the run and the line to run by hand is printed.
 restore_compositing() {
   [ "$COMP_CHANGED" = 1 ] || return 0
   local now
-  now="$(xfwm_get "$COMP_ORIG" 2>/dev/null || true)"
-  if [ "$now" = "$COMP_ORIG" ]; then
-    COMP_CHANGED=0
-  else
-    echo "perf-linux-windows: WARNING: could not put xfwm4's compositing back to '$COMP_ORIG' (read back '$now'). Set it by hand: xfconf-query -c xfwm4 -p /general/use_compositing -s $COMP_ORIG" >&2
-    echo "compositing_not_restored: original $COMP_ORIG" >>"$OUT/run.txt"
-    COMP_CHANGED=0
-  fi
+  for _ in 1 2 3; do
+    if [ "$COMP_ORIG" = unset ]; then
+      now="$(xfwm_get "" reset 2>/dev/null || true)"
+      if [ "$now" = UNSET ]; then COMP_CHANGED=0; return 0; fi
+    else
+      now="$(xfwm_get "$COMP_ORIG" 2>/dev/null || true)"
+      if [ "$now" = "$COMP_ORIG" ]; then COMP_CHANGED=0; return 0; fi
+    fi
+    sleep 1
+  done
+  echo "perf-linux-windows: WARNING: could not put xfwm4's compositing back to '$COMP_ORIG' (read back '$now'); the run stops. Restore it by hand in the desktop session: $(comp_manual_cmd "$COMP_ORIG")" >&2
+  echo "compositing_not_restored: original $COMP_ORIG; by hand: $(comp_manual_cmd "$COMP_ORIG")" >>"$OUT/run.txt"
+  return 1
 }
 
 close_sessions() {
   local p n
-  restore_compositing
+  restore_compositing || true # still owed when it fails: close_phase stops the run on it
   for p in "${SESSION_PIDS[@]:-}"; do
     [ -n "$p" ] || continue
     runas "kill -TERM $p 2>/dev/null; true" >/dev/null 2>&1 || true
@@ -451,6 +526,9 @@ close_phase() {
   close_windows
   close_sessions
   close_clients
+  if [ "$COMP_CHANGED" = 1 ]; then
+    die "xfwm4's compositing is not back at '$COMP_ORIG' and cannot be verified: no further phase runs. Restore it by hand: $(comp_manual_cmd "$COMP_ORIG")"
+  fi
   [ "$HOST_STOP_WAIT" -gt 0 ] || return 0
   for ((n = 0; n < HOST_STOP_WAIT; n++)); do
     host="$(dev_host_pid || true)"
@@ -458,6 +536,20 @@ close_phase() {
     sleep 1
   done
   echo "perf-linux-windows: WARNING: the compositor (pid $host) still runs ${HOST_STOP_WAIT} s after the last window closed: other Linux windows may be open; this phase did not start cold" >&2
+}
+
+# Says which Single screen X servers the run saw start and leaves running (never stopped by the run),
+# in run.txt and on stderr, with how to stop one by hand.
+report_x11_left() {
+  local l pid disp
+  [ -n "${OUT:-}" ] && [ -d "$OUT" ] || return 0
+  while IFS= read -r l; do
+    [ -n "$l" ] || continue
+    pid="${l%% *}" disp="${l#* }"
+    [[ "$X11_PRE_PIDS" == *" $pid "* ]] && continue
+    echo "x11_server_left_running: pid $pid display $disp (started during this run)" >>"$OUT/run.txt"
+    echo "perf-linux-windows: NOTE: the Single screen X server (pid $pid, $disp) that appeared during this run is still running; the run does not stop it. Stop it from the Display window's Stop, or kill $pid after checking its command line starts with 'termux-x11 $PKG'." >&2
+  done <<<"$(dev_x11servers 2>/dev/null || true)"
 }
 
 cleanup() {
@@ -469,6 +561,7 @@ cleanup() {
   runas "rm -rf \"\$TMPDIR/$RUN_DIR_NAME\"" >/dev/null 2>&1 || true
   adb_ shell "rm -f $DEVICE_TMP/linux-windows-*.pftrace" >/dev/null 2>&1 || true
   if [ -n "$MANUAL_LEFT" ]; then echo "perf-linux-windows: left open on purpose (--manual-close):$MANUAL_LEFT" >&2; fi
+  report_x11_left
   exit $rc
 }
 
@@ -599,6 +692,15 @@ fi
   echo "time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 } >"$OUT/run.txt"
 [ -z "$POWER_WARN" ] || echo "$POWER_WARN" >>"$OUT/run.txt"
+# The Single screen X servers that already run are the user's: never the run's to stop, and any phase
+# that runs beside one is flagged by the report.
+while IFS= read -r l; do
+  [ -n "$l" ] && X11_PRE_PIDS+="${l%% *} "
+done <<<"$(dev_x11servers || true)"
+if [ "$X11_PRE_PIDS" != " " ]; then
+  echo "x11_server_at_start:$X11_PRE_PIDS(already running before the run; it stays)" >>"$OUT/run.txt"
+  echo "perf-linux-windows: NOTE: a Single screen X server already runs (pid$X11_PRE_PIDS): every phase runs beside it and is flagged in the report" >&2
+fi
 
 # --- clients ----------------------------------------------------------------------------------
 
@@ -700,7 +802,7 @@ export TL_DIR
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s \"\$TL_DIR/pid\" ] && break; sleep 0.1; done
 cat \"\$TL_DIR/pid\"" | tail -1)"
   [[ "$pid" =~ ^[0-9]+$ ]] || die "client $name did not start"
-  CLIENT_NAMES+=("$name") CLIENT_PIDS+=("$pid") CLIENT_ROUTES+=("$route") CLIENT_PROFILES+=("$profile") CLIENT_DIRS+=("$dir") CLIENT_DISPLAYS+=("$cdisplay")
+  CLIENT_NAMES+=("$name") CLIENT_PIDS+=("$pid") CLIENT_ROUTES+=("$route") CLIENT_PROFILES+=("$profile") CLIENT_DIRS+=("$dir") CLIENT_DISPLAYS+=("$cdisplay") CLIENT_CMDS+=("$cmd")
 }
 
 open_window() { # "title|command"
@@ -759,7 +861,7 @@ client_renderer() { # client dir on the device
 # launcher's in-app X server) and xfwm4's compositing key, which an `xfwm-compositing` line sets.
 # strict: what a session client or a compositing change needs is missing -> abort; lenient: note it.
 session_prepare() { # round phase-index strict|lenient
-  local r="$1" idx="$2" mode="$3" name="${PHASE_NAMES[$2]}" dir sess envpid lines disp pid d want v t got
+  local r="$1" idx="$2" mode="$3" name="${PHASE_NAMES[$2]}" dir sess envpid lines disp pid d want v t got orig
   dir="$OUT/$r/$name"
   mkdir -p "$dir"
   SESSION_READY=1
@@ -787,7 +889,13 @@ session_prepare() { # round phase-index strict|lenient
   done <<<"$(dev_xwayland_all)"
   # xfwm4's compositing key: read always, changed only by the phase's xfwm-compositing line.
   v="$(xfwm_get 2>/dev/null || true)"
-  case "$v" in true | false) ;; *) v=unknown ;; esac
+  # A key that was never set is Xfce's default (compositing on); it is put back by a reset.
+  orig="$v"
+  case "$v" in
+    UNSET) v=true orig=unset ;;
+    true | false) ;;
+    *) v=unknown ;;
+  esac
   COMP_EFFECTIVE="$v"
   want="${PHASE_COMPOSITING[idx]:-keep}"
   if [ "$want" != keep ]; then
@@ -798,9 +906,9 @@ session_prepare() { # round phase-index strict|lenient
       *) if [ "$v" = true ]; then t=false; else t=true; fi ;;
     esac
     if [ "$t" != "$v" ]; then
-      COMP_ORIG="$v" COMP_CHANGED=1 # owed from here on: cleanup puts it back
+      COMP_ORIG="$orig" COMP_CHANGED=1 # owed from here on: cleanup puts it back
       got="$(xfwm_get "$t" 2>/dev/null || true)"
-      [ "$got" = "$t" ] || die "phase $name: could not set xfwm4's compositing to $t (got '$got'); it will be put back to $v"
+      [ "$got" = "$t" ] || die "phase $name: could not set xfwm4's compositing to $t (got '$got'); it will be put back to $orig"
       COMP_EFFECTIVE="$t"
     fi
   fi
@@ -812,13 +920,55 @@ state_snapshot() { # label
   sh_ dumpsys battery | awk '/AC powered|USB powered|Wireless powered|status:|level:|temperature:/ { gsub(/^ +/, ""); print "battery " $0 }'
   echo "thermal $(sh_ dumpsys thermalservice | grep -m1 -i 'thermal status' || echo unknown)"
   echo "power_save $(power_save)"
-  echo "brightness $(sh_ settings get system screen_brightness | head -1) mode $(sh_ settings get system screen_brightness_mode | head -1)"
+  echo "brightness $(sh_ settings get system screen_brightness | head -1) mode $(sh_ settings get system screen_brightness_mode | head -1) actual $(actual_brightness)"
+}
+
+# The display's actual brightness, "<value> <source>" or "unknown": the figure the display power
+# controller reports in dumpsys display (0..1), else the backlight node when readable. The setting
+# above is not it: adaptive brightness moves the panel while the setting stays put.
+actual_brightness() {
+  local d name v
+  d="$(sh_ dumpsys display || true)"
+  for name in mScreenBrightness mSdrScreenBrightness mCurrentScreenBrightness mBrightness; do
+    v="$(printf '%s\n' "$d" | sed -n "s/.*[ {,]$name=\\([0-9][0-9.]*\\).*/\\1/p" | head -1)"
+    if [ -n "$v" ]; then echo "$v dumpsys"; return 0; fi
+  done
+  v="$(adb_ shell "$DEV_BACKLIGHT" 2>/dev/null | tr -d '\r' | tail -1)"
+  echo "${v:-unknown}"
 }
 
 # A 1 Hz sample of the battery's sysfs counters for the phase, the report's fallback when the trace
 # has no battery counters (the file says so when the counters cannot be read).
 power_sysfs() { # phase dir
   adb_ shell "N=$PHASE_SECONDS; $DEV_POWER" | tr -d '\r' >"$1/power-sysfs.txt" 2>&1
+}
+
+# The Single screen X servers that run now, "<pid> <display> <origin>" per line: pre-existing (ran
+# before the run) or run-started (appeared during it).
+x11_server_lines() {
+  local l
+  while IFS= read -r l; do
+    [ -n "$l" ] || continue
+    if [[ "$X11_PRE_PIDS" == *" ${l%% *} "* ]]; then echo "$l pre-existing"; else echo "$l run-started"; fi
+  done <<<"$(dev_x11servers || true)"
+}
+
+# What makes the phase's numbers not comparable, one reason per line in validity.txt (empty = valid):
+# a client or the session dead at the end (it was recorded at the start too), or a glmark2 client that
+# never printed its renderer. The report shows such a phase as invalid and keeps it out of the medians.
+write_validity() { # phase dir
+  local dir="$1" n l
+  : >"$dir/validity.txt"
+  for n in "${!CLIENT_NAMES[@]}"; do
+    pid_alive "${CLIENT_PIDS[n]}" || printf 'invalid\tclient %s was not running at the end of the phase\n' "${CLIENT_NAMES[n]}" >>"$dir/validity.txt"
+    if [[ "${CLIENT_CMDS[n]}" == *glmark2* && -z "$(client_renderer "${CLIENT_DIRS[n]}")" ]]; then
+      printf 'invalid\tclient %s never printed a GL_RENDERER line\n' "${CLIENT_NAMES[n]}" >>"$dir/validity.txt"
+    fi
+  done
+  for l in "${SESSION_IDS[@]:-}"; do
+    [ -n "$l" ] || continue
+    pid_alive "${l#*|}" || printf 'invalid\tdesktop session %s was not running at the end of the phase\n' "${l%|*}" >>"$dir/validity.txt"
+  done
 }
 
 record_phase() { # round phase-index
@@ -853,6 +1003,9 @@ record_phase() { # round phase-index
       printf 'session_display\t%s\n' "${SESSION_DISPLAY:-unknown}"
       printf 'compositing\t%s\n' "${COMP_EFFECTIVE:-unknown}"
     fi
+    # Single screen X servers: at the phase's start (before it opened anything) and now.
+    while IFS= read -r l; do [ -n "$l" ] && printf 'x11server_at_start\t%s\n' "${l// /$'\t'}"; done <<<"$X11_AT_START"
+    while IFS= read -r l; do [ -n "$l" ] && printf 'x11server\t%s\n' "${l// /$'\t'}"; done <<<"$(x11_server_lines)"
     [ -z "$host" ] || printf 'host\t%s\n' "$host"
   } >"$dir/clients.txt"
   # Silent software fallback: a gpu-profile client whose renderer says llvmpipe.
@@ -889,6 +1042,12 @@ record_phase() { # round phase-index
     runas "cat \"${CLIENT_DIRS[n]}/env.txt\"" >"$dir/client-${CLIENT_NAMES[n]}.env" 2>/dev/null || true
   done
   runas "$DEV_PSS" >"$dir/pss-all.txt" 2>/dev/null || true
+  # The desktop group by marker (the tree misses Xfce's services, which reparent to init).
+  : >"$dir/desktop-group.txt"
+  for n in "${SESSION_IDS[@]:-}"; do
+    [ -n "$n" ] && runas "SESS=${n#*|}; TAG=$TAG; $DEV_GROUP" >>"$dir/desktop-group.txt" 2>/dev/null || true
+  done
+  write_validity "$dir"
   for n in "${!CLIENT_NAMES[@]}"; do
     printf '%s\t%s\n' "${CLIENT_NAMES[n]}" \
       "$(runas "DISP='${CLIENT_DISPLAYS[n]:-}'; PID=${CLIENT_PIDS[n]}; $DEV_WINSIZE" 2>/dev/null | tail -1)"
@@ -921,6 +1080,10 @@ run_phase() { # round phase-index
   close_phase
   WINDOW_TITLES=() SESSION_IDS=() SESSION_DISPLAY="" SESSION_BACKEND="" SESSION_READY=0
   COMP_ORIG="" COMP_EFFECTIVE="" COMP_CHANGED=0
+  X11_AT_START="$(x11_server_lines)"
+  if [ -n "$X11_AT_START" ]; then
+    echo "perf-linux-windows: NOTE: phase ${PHASE_NAMES[idx]} starts with a Single screen X server running: $(printf '%s' "$X11_AT_START" | tr '\n' ';'); the report flags the phase" >&2
+  fi
   gated true
   # The compositor starts Xwayland with itself; a client of the x11 or wl route gets DISPLAY like the
   # app's own launches do, so it is up and its display read before the first client starts. A session

@@ -276,7 +276,8 @@ class PowerTest(unittest.TestCase):
     def test_state_charging_and_brightness(self):
         text = ("[start] 10:00:00\nbattery AC powered: false\nbattery USB powered: false\n"
                 "brightness 120 mode 0\n[end] 10:01:00\nbattery USB powered: false\nbrightness 120 mode 0\n")
-        self.assertEqual(report.parse_state(text), {"charging": False, "brightness_changed": False})
+        self.assertEqual(report.parse_state(text), {"charging": False, "brightness_changed": False,
+                                                    "brightness_basis": "setting"})
         plugged = text.replace("USB powered: false\nbrightness 120 mode 0\n[end]",
                                "USB powered: true\nbrightness 90 mode 0\n[end]")
         st = report.parse_state(plugged)
@@ -432,6 +433,159 @@ class ComparisonTest(unittest.TestCase):
     def test_client_fps_table_appears_when_a_client_printed_one(self):
         a = [("1", {"window-gl": {"client_fps": 55.0}})]
         self.assertIn("### Client FPS", "\n".join(report.comparison_tables([a])))
+
+
+
+class FixUpPowerTest(unittest.TestCase):
+    def test_auto_brightness_change_is_detected_with_unchanged_settings(self):
+        text = ("brightness 120 mode 1 actual 0.30 dumpsys\nbrightness 120 mode 1 actual 0.62 dumpsys\n")
+        st = report.parse_state(text)
+        self.assertTrue(st["brightness_changed"])
+        self.assertEqual(st["brightness_basis"], "actual")
+
+    def test_same_actual_brightness_is_same(self):
+        text = "brightness 1 mode 1 actual 0.300 dumpsys\nbrightness 1 mode 1 actual 0.301 dumpsys\n"
+        self.assertFalse(report.parse_state(text)["brightness_changed"])
+
+    def test_auto_mode_without_an_actual_reading_is_unknown_not_same(self):
+        text = "brightness 120 mode 1 actual unknown\nbrightness 120 mode 1 actual unknown\n"
+        st = report.parse_state(text)
+        self.assertIsNone(st["brightness_changed"])
+        self.assertIsNone(report.parse_state("brightness 120 mode 1\nbrightness 120 mode 1\n")["brightness_changed"])
+
+    def test_voltage_only_sample_can_complete_trace_current(self):
+        sysfs = report.parse_sysfs_power("1 NA 4000000\n2 NA 4000000\n")
+        self.assertEqual(sysfs, {"current_ua": None, "voltage_uv": 4_000_000.0})
+        f = report.power_figures(-500_000.0, None, False, sysfs)
+        self.assertAlmostEqual(f["volt_v"], 4.0)
+        self.assertAlmostEqual(f["power_mw"], 2000.0)
+        self.assertEqual(f["source"], "trace + sysfs voltage")
+
+    def test_a_missing_current_never_turns_a_voltage_into_current(self):
+        sysfs = report.parse_sysfs_power("1 NA 4000000\n2 -300000 NA\n3 -500000 NA\n")
+        self.assertAlmostEqual(sysfs["current_ua"], -400_000.0)
+        self.assertAlmostEqual(sysfs["voltage_uv"], 4_000_000.0)
+        # the old two-field shape (a blank closed up) is skipped, not read as a current
+        self.assertIsNone(report.parse_sysfs_power("1 4000000\n"))
+        f = report.power_figures(None, None, False, report.parse_sysfs_power("1 NA 4000000\n"))
+        self.assertIsNone(f["cur_ma"])
+        self.assertIsNone(f["power_mw"])
+
+
+class FixUpDesktopTest(unittest.TestCase):
+    # upid, pid, parent upid, name, cmdline
+    NAMED = [(1, 100, 0, "sh", ""), (2, 101, 1, "xfwm4", ""),
+             (5, 103, 1, "/usr/bin/Xwayland :1", ""),
+             (6, 500, 0, "termux-x11 com.termux :0 -xstartup x", ""),   # outside the session tree
+             (7, 501, 0, "termux-x11-im", ""),
+             (8, 600, 0, "xfconfd", "")]                                 # reparented to init
+
+    def test_single_screen_xserver_is_included_once(self):
+        servers = report.xserver_upids(self.NAMED)
+        self.assertEqual(servers, {5, 6})  # termux-x11-im is a helper, not a server
+        procs = [(u, pid, par) for u, pid, par, _, _ in self.NAMED]
+        desktop, clients = report.split_trees(procs, [], [100], list(servers) + [9])
+        self.assertTrue(servers.isdisjoint(desktop | clients))
+        # each group once: server 80 ms/s (both servers summed in one query), desktop 200
+        self.assertAlmostEqual(report.total_cores([None, None, 80.0, 200.0, None, 300.0, None]), 0.58)
+
+    def test_xserver_by_command_line_when_the_name_was_not_set(self):
+        self.assertTrue(report.is_xserver("app_process", "app_process / com.termux.x11.CmdEntryPoint :0"))
+        self.assertFalse(report.is_xserver("com.termux", ""))
+        self.assertFalse(report.is_xserver(None, None))
+
+    def test_reparented_session_service_counts_as_desktop(self):
+        procs = [(u, pid, par) for u, pid, par, _, _ in self.NAMED]
+        desktop, _ = report.split_trees(procs, [], [100], [5, 6])
+        self.assertNotIn(8, desktop)  # parentage alone misses it
+        desktop, _ = report.split_trees(procs, [], [100], [5, 6], marked_pids=[600])
+        self.assertEqual(desktop, {1, 2, 8})
+
+    def test_marked_client_stays_a_client(self):
+        procs = [(1, 100, 0), (8, 600, 0)]
+        desktop, clients = report.split_trees(procs, [600], [100], [], marked_pids=[600])
+        self.assertEqual(desktop, {1})
+        self.assertEqual(clients, {8})
+
+    def test_desktop_group_file(self):
+        rows = report.parse_desktop_group("600\t1\t900\txfconfd\t/usr/lib/xfconfd\n7\t1\t5\tsleep\t\nbad\n")
+        self.assertEqual(rows[0], (600, 1, 900, "xfconfd", "/usr/lib/xfconfd"))
+        self.assertEqual(rows[1][3:], ("sleep", ""))
+        self.assertIsNone(report.parse_desktop_group(None))
+        self.assertEqual(report.parse_desktop_group(""), [])
+
+    def test_top_five_and_total_agree(self):
+        # one real shape: a hundred short 'sleep' processes, nameless services, a few big ones
+        rows = [("xfwm4", None, 10, 10_000_000_000), (None, "xfce4-panel", 11, 4_000_000_000),
+                (None, None, 12, 2_000_000_000)] + [("sleep", None, 100 + i, 10_000_000) for i in range(10)]
+        top, total = report.rank_processes(rows, 100.0, limit=3)
+        self.assertEqual([n for n, _ in top], ["xfwm4", "xfce4-panel", "pid 12"])
+        self.assertAlmostEqual(total, 161.0, places=6)
+        rounds = [("1", {"p": {"desktop_top": top, "cpu_desktop": total}})]
+        tot, rest = report.desktop_total_and_rest(rounds, "p", report.top_desktop(rounds, "p", 3))
+        self.assertAlmostEqual(sum(ms for _, ms in top) + rest, tot)
+        self.assertAlmostEqual(rest, 1.0)  # the sleeps, summed under one name
+
+    def test_presented_fps_counts_shared_display_token_once(self):
+        rows = [(10, "On-time Present"), (10, "On-time Present"),  # two layers, one display frame
+                (11, "Dropped Frame"), (12, "Late Present"), (None, "Early Present")]
+        self.assertAlmostEqual(report.presented_per_s(rows, 1.0), 3.0)
+        self.assertEqual(report.presented_per_s([(1, "Dropped Frame")], 2.0), 0.0)
+        self.assertIsNone(report.presented_per_s([], 2.0))
+
+    def test_reparented_session_service_pss_counts_as_desktop(self):
+        rows = report.parse_pss_all("20\t1\t50\tsh\n21\t20\t200\txfwm4\n600\t1\t900\t/usr/lib/xfconfd\n"
+                                    "500\t1\t700\ttermux-x11 com.termux :0 -xstartup x\n")
+        split = report.pss_split(rows, [], [20])
+        self.assertEqual(split["desktop"], 250)
+        self.assertEqual(split["xserver"], 700)
+        self.assertEqual(split["other"], 900)
+        split = report.pss_split(rows, [], [20], marked_pids=[600])
+        self.assertEqual(split["desktop"], 1150)
+        self.assertEqual(split["other"], 0)
+        self.assertEqual(split["total"], 50 + 200 + 900 + 700)
+
+
+class FixUpInvalidTest(unittest.TestCase):
+    def phase(self, cores, backend=None, invalid=None):
+        return {"cpu_total_cores": cores, "backend": backend, "invalid": invalid or []}
+
+    def test_dead_client_and_validity_file_make_a_phase_invalid(self):
+        clients = report.parse_clients("client\tgl\t10\tsession\tgpu\tdead\t\n")
+        self.assertEqual(clients["dead_clients"], ["gl"])
+        why = report.invalid_reasons(clients, "invalid\tclient gl never printed a GL_RENDERER line\n")
+        self.assertEqual(len(why), 2)
+        self.assertEqual(report.invalid_reasons(report.parse_clients("client\tgl\t10\tx11\tgpu\talive\t\n"), ""), [])
+
+    def test_dead_gl_client_is_not_aggregated(self):
+        a = [("1", {"desktop-gl": self.phase(0.1, "window", ["client gl was not running"]),
+                    "window-gl": self.phase(1.0)}),
+             ("2", {"desktop-gl": self.phase(1.4, "window"), "window-gl": self.phase(1.2)})]
+        text = "\n".join(report.comparison_tables([a]))
+        self.assertIn("| gl | 1.10 (1-1.20) | 1.40 | n/a |", text)  # round 1's 0.1 is not in the median
+        only_bad = [("1", {"desktop-gl": self.phase(0.1, "window", ["dead"])})]
+        self.assertIn("| gl | n/a | invalid | n/a |", "\n".join(report.comparison_tables([only_bad])))
+
+    def test_invalid_phase_is_shown_as_invalid_and_kept_out_of_the_tables(self):
+        rounds = [("1", {"window-a": {"invalid": ["client a was not running"], "cpu_total_cores": 0.1},
+                         "window-b": {"invalid": [], "cpu_total_cores": 2.0}})]
+        valid = report.valid_rounds(rounds)
+        self.assertEqual(list(valid[0][1]), ["window-b"])
+        self.assertEqual(report.invalid_lines(rounds), ["window-a (round 1): client a was not running"])
+        text = "\n".join(report.build_tables(rounds))
+        self.assertIn("| window-a | invalid |", text)
+
+    def test_single_screen_server_flags(self):
+        c = report.parse_clients("x11server_at_start\t5\t:0\tpre-existing\nx11server\t5\t:0\tpre-existing\n"
+                                 "session_backend\twindow\n")
+        self.assertEqual(c["x11_at_start"], [(5, ":0", "pre-existing")])
+        self.assertEqual(len(report.x11_flags(c)), 1)
+        mid = report.parse_clients("x11server\t5\t:0\trun-started\nsession_backend\twindow\n")
+        self.assertEqual(len(report.x11_flags(mid)), 1)
+        own = report.parse_clients("x11server\t5\t:0\trun-started\nsession_backend\tscreen\n")
+        self.assertEqual(report.x11_flags(own), [])
+        self.assertEqual(report.flagged_x11([("1", {"idle-none": {"x11_flags": ["a", "a"]}})]),
+                         {"idle-none": ["a"]})
 
 
 class ScenarioParserTest(unittest.TestCase):

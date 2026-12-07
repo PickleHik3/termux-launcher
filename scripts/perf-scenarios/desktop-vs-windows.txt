@@ -26,6 +26,11 @@
 # A 20-minute quick pass (four phases, PHASE_SECONDS=60 ROUNDS=2; each phase also waits its settles):
 #   PHASES=idle-none,desktop-idle,window-firefox-scroll,desktop-firefox-scroll
 #
+# The Single screen pass starts the app's own X server (termux-x11), and this runner cannot stop it
+# (the app has no stop route a shell can reach, and a process is never killed by name). It stays up
+# after the pass: the runner records which servers ran at each phase's start, and the report flags every
+# phase that ran beside one (run idle-none first, and restart the display from the app between passes).
+#
 # Phases are ordered workload by workload (window then desktop) so drift over a long run spreads
 # evenly over the setups. The grammar is in linux-windows.txt's header.
 
