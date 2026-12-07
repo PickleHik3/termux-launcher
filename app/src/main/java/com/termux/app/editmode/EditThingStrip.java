@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -97,12 +98,56 @@ final class EditThingStrip extends HorizontalScrollView {
             boolean lit = THINGS[i].equals(thing);
             if (chip.isSelected() == lit && chip.getBackground() != null) continue;
             dress(chip, lit);
-            if (lit) {
-                // Bring a lit chip past the edge into sight.
-                post(() -> requestChildRectangleOnScreen(chip,
-                    new android.graphics.Rect(0, 0, chip.getWidth(), chip.getHeight()), false));
-            }
         }
+        // The lit chip into sight now, or after the layout its new dress asks for.
+        mRevealPending = true;
+        revealLit();
+        removeCallbacks(mReveal);
+        post(mReveal);
+    }
+
+    @NonNull private final Runnable mReveal = this::revealLit;
+    /** A selection changed and its chip was not yet brought into sight (no layout yet). */
+    private boolean mRevealPending;
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // A layout keeps the scroll where it was, except to bring a newly lit chip whole into sight.
+        revealLit();
+    }
+
+    /**
+     * Scrolls the least that shows the lit chip whole; a chip already in sight leaves the strip where
+     * it stands (the user's own scroll is kept).
+     */
+    private void revealLit() {
+        if (!mRevealPending) return;
+        int index = indexOf(mLit);
+        if (index < 0) {
+            mRevealPending = false;
+            return;
+        }
+        if (getChildCount() == 0 || getWidth() <= 0) return;
+        TextView chip = mChips.get(index);
+        if (chip.getWidth() <= 0) return;
+        mRevealPending = false;
+        View row = getChildAt(0);
+        int margin = chip.getLeft() - (index == 0 ? row.getPaddingLeft() : mChips.get(index - 1).getRight());
+        int chipLeft = row.getLeft() + chip.getLeft() - Math.max(0, margin);
+        int chipRight = row.getLeft() + chip.getRight() + Math.max(0, margin);
+        int scroll = getScrollX();
+        int width = getWidth() - getPaddingLeft() - getPaddingRight();
+        int to = scroll;
+        if (chipLeft < scroll) to = chipLeft;
+        else if (chipRight > scroll + width) to = chipRight - width;
+        if (to != scroll) scrollTo(Math.max(0, to), getScrollY());
+    }
+
+    private static int indexOf(@Nullable String thing) {
+        if (thing == null) return -1;
+        for (int i = 0; i < THINGS.length; i++) if (THINGS[i].equals(thing)) return i;
+        return -1;
     }
 
     /** The lit thing, or null. */
