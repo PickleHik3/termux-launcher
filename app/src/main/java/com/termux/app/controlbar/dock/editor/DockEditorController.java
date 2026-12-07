@@ -644,6 +644,16 @@ public final class DockEditorController {
         boolean lines = item.height() != size.height;
         DockLayouts base = layouts();
         DockEdit.Spot at = spot;
+        // The side that shrinks goes first, so the step in between is inside both the old footprint
+        // and the new one: the answer is about the final footprint, not a width on the old height.
+        boolean linesFirst = lines && size.height < item.height();
+        if (linesFirst) {
+            DockEdit.Result result = DockEdit.setHeight(base, mKind, at, size.height);
+            if (!result.isOk() || !cells) return result;
+            base = result.layouts();
+            at = result.spot() != null ? result.spot() : spot;
+            return DockEdit.resize(base, mKind, at, size.first, size.width);
+        }
         if (cells || !lines) {
             DockEdit.Result result = DockEdit.resize(base, mKind, spot, size.first, size.width);
             if (!result.isOk() || !lines) return result;
@@ -767,9 +777,10 @@ public final class DockEditorController {
     /** Says what was removed and offers to take that step back while it is still the last one. */
     private void offerUndo(@NonNull List<DockItem> gone) {
         if (mScreen == null || mSession == null || gone.isEmpty()) return;
-        int position = mSession.position();
+        // Bound to the step itself: after an Undo and another edit the depth repeats, the token does not.
+        long step = mSession.lastStepToken();
         mScreen.removed(gone, () -> {
-            if (mSession != null && mSession.position() == position) undo();
+            if (mSession != null && mSession.isNewestStep(step)) undo();
         });
     }
 

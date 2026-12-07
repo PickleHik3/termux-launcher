@@ -268,6 +268,39 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void anOfferIsBoundToItsStepNotToTheHistoryDepth() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.removeSelected();
+        controller.undo();
+        controller.picked(entry("key:esc"));
+        DockLayouts replaced = stored;
+        screen.undos.get(0).run();
+        assertEquals("the replacement edit stays", replaced, stored);
+    }
+
+    @Test
+    public void aCornerDragToTwoByOneIsJudgedOnItsFinalFootprint() {
+        storeTerminalBand(key("esc", 0).withHeight(2), key("tab", 1).withLine(1));
+        controller.open();
+        DockLayouts before = stored;
+        DockEdit.Spot spot = DockEdit.Spot.at(0, 0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0));
+        DockEditorGestures.Size size = new DockEditorGestures.Size(0, 2, 1);
+        assertTrue("the final footprint is clear", controller.trialSize(spot, size).isOk());
+        int steps = controller.changes();
+        assertTrue(controller.resize(spot, size));
+        assertEquals("one step", steps + 1, controller.changes());
+        DockItem esc = terminalItem(0, 0, "esc");
+        assertEquals(2, esc.width());
+        assertEquals(1, esc.height());
+        // The band split once nothing crossed its second line: the neighbour is intact, a row below.
+        assertNotNull("the neighbour is intact", terminalItem(1, 0, "tab"));
+        controller.undo();
+        assertEquals(before, stored);
+    }
+
+    @Test
     public void aCarriedItemDroppedOnTheBinIsRemovedAsOneStepWithItsOffer() {
         controller.open();
         controller.picked(entry("key:tab"));
