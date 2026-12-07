@@ -1678,6 +1678,22 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void aRefusalIsSaidAtTheFingerWhileCarryingAndGoesWithTheCarry() {
+        open();
+        DockEditorOverlay overlay = things.overlay();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        overlay.sayWhileCarrying("No room here");
+        assertEquals("No room here", overlay.said());
+        overlay.sayWhileCarrying(null);
+        assertNull("a valid drop takes the words away", overlay.said());
+        overlay.sayWhileCarrying("No room here");
+        things.endMove(true);
+        assertNull("the carry's words do not outlive it", overlay.said());
+    }
+
+    @Test
     public void translatedBoardControlsRespondAtDrawnPositions() {
         open();
         things.arrange(true, null);

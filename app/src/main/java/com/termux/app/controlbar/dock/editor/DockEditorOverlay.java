@@ -458,6 +458,8 @@ final class DockEditorOverlay extends View {
         if (mCarryHost != null) mCarryHost.onCarry(true);
     }
 
+    /** The refusal's words for the cells the carry is over now, when it would be refused. */
+    @Nullable private String mCarryWords;
     private final RectF mGhostDrawn = new RectF();
     private final float[] mGhostCorners = new float[4];
 
@@ -481,6 +483,7 @@ final class DockEditorOverlay extends View {
 
     private void endCarry() {
         if (!mCarrying) return;
+        sayWhileCarrying(null);
         hostGhost(true);
         mCarrying = false;
         mCarryItem = null;
@@ -516,11 +519,33 @@ final class DockEditorOverlay extends View {
 
     /** Shows {@code words} where the finger last was (the drop point) for a moment. */
     void sayAtDrop(@NonNull String words) {
+        mSaidLive = false;
         mSaid = words;
         mSaidX = mLastX;
         mSaidY = mLastY;
         removeCallbacks(mUnsay);
         postDelayed(mUnsay, SAID_MS);
+        invalidate();
+    }
+
+    /** Whether the words standing are the carry's: they follow the finger and go when the drop would be taken. */
+    private boolean mSaidLive;
+
+    /** The refusal of the cells the carried item is over ({@code words}), or null for none: said at the finger. */
+    void sayWhileCarrying(@Nullable String words) {
+        if (words == null) {
+            if (mSaidLive) {
+                mSaidLive = false;
+                mSaid = null;
+                invalidate();
+            }
+            return;
+        }
+        mSaidLive = true;
+        removeCallbacks(mUnsay);
+        mSaid = words;
+        mSaidX = mLastX;
+        mSaidY = mLastY;
         invalidate();
     }
 
@@ -1135,6 +1160,7 @@ final class DockEditorOverlay extends View {
                     mDrop = null;
                     mGhost = null;
                     mGhostValid = true;
+                    sayWhileCarrying(null);
                     hostGhost(false);
                     break;
                 }
@@ -1143,8 +1169,11 @@ final class DockEditorOverlay extends View {
                     Row row = mGeometry.row(drop.row);
                     mGhost = row == null ? null : span(row, drop.first, item.width,
                         drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
-                    mGhostValid = mController.trialMove(item.spot, drop).isOk();
+                    com.termux.app.controlbar.dock.edit.DockEdit.Result trial = mController.trialMove(item.spot, drop);
+                    mGhostValid = trial.isOk();
+                    mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), String.valueOf(trial.message()));
                 }
+                sayWhileCarrying(mDrop != null && !mGhostValid ? mCarryWords : null);
                 hostGhost(false);
                 break;
             }
