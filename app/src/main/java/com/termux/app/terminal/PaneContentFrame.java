@@ -73,6 +73,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      *  clipping the band to it costs nothing on the frames it does not. */
     private final Path mBandClipPath = new Path();
     private boolean mBandClipPathDirty = true;
+    /** Whether the top or bottom edge meets a bar of the window's own ({@link #setSquareEdges}). */
+    private boolean mSquareTop;
+    private boolean mSquareBottom;
+    @NonNull private final float[] mBandRadii = new float[8];
 
     /**
      * How far above its laid-out bottom this frame's visible bottom stands, while the wall's
@@ -413,6 +417,31 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     }
 
     /**
+     * Squares the corners on the edge a window's titlebar meets ({@code top} or {@code bottom}):
+     * the window's outline owns its corners there, so a full-screen program's ground filled into
+     * this pane's margin runs straight into the bar instead of rounding under it.
+     */
+    public void setSquareEdges(boolean top, boolean bottom) {
+        if (mSquareTop == top && mSquareBottom == bottom) return;
+        mSquareTop = top;
+        mSquareBottom = bottom;
+        mBandClipPathDirty = true;
+        invalidate();
+    }
+
+    /** The band's corner radii, clockwise from top-left: {@code radius}, 0 on a squared edge. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    float[] bandRadii(float radius) {
+        float top = mSquareTop ? 0f : radius;
+        float bottom = mSquareBottom ? 0f : radius;
+        float[] r = mBandRadii;
+        r[0] = r[1] = r[2] = r[3] = top;
+        r[4] = r[5] = r[6] = r[7] = bottom;
+        return r;
+    }
+
+    /**
      * The width of the border this frame's foreground draws, or 0 while it draws none. The band
      * behind the terminal stops at that border's inner edge, and along a straight edge the text is
      * held this far plus a hair off the frame — a square pane with a rim would otherwise lay its
@@ -723,7 +752,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             float inset = mRimStrokePx;
             float innerRadius = Math.max(0f, radius - inset);
             mBandClipPath.addRoundRect(inset, top + inset, getWidth() - inset, getHeight() - inset,
-                innerRadius, innerRadius, Path.Direction.CW);
+                bandRadii(innerRadius), Path.Direction.CW);
             mBandClipPathDirty = false;
         }
         return mBandClipPath;
