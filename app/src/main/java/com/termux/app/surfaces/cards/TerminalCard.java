@@ -143,18 +143,28 @@ public final class TerminalCard {
         return row == Row.EFFECT ? effects(context, host) : null;
     }
 
+    /**
+     * Every effect's tile is built; Starfield's stands only while it is offered, read again on
+     * every restate, so Frost or the border crossing zero shows or hides it on the open card.
+     */
     @NonNull
     private static CardRowView effects(@NonNull Context context, @NonNull Host host) {
-        int count = tileCount(host.starfieldOffered());
-        List<PreviewTilesRow.Tile> tiles = new ArrayList<>(count);
-        for (int i = 0; i < count; i++)
+        List<PreviewTilesRow.Tile> tiles = new ArrayList<>(EFFECTS.size());
+        for (int i = 0; i < EFFECTS.size(); i++)
             tiles.add(new PreviewTilesRow.Tile(context.getString(EFFECT_NAMES[i]),
                 new EffectPreview(context, PaneRetroStyle.fromId(EFFECTS.get(i)))));
         PreviewTilesRow row = PreviewTilesRow.build(context, tiles, host.effect(),
             host::setEffect);
+        Runnable restate = () -> {
+            View starfield = row.tiles.get(EFFECTS.size() - 1);
+            int shown = host.starfieldOffered() ? View.VISIBLE : View.GONE;
+            if (starfield.getVisibility() != shown) starfield.setVisibility(shown);
+            row.select(host.effect());
+        };
+        restate.run();
         View section = CardRowView.section(context,
             context.getString(R.string.editor_st_section_screen_effect), null, true, row.root);
-        return new CardRowView(section, () -> row.select(host.effect()));
+        return new CardRowView(section, restate);
     }
 
     // ---------------------------------------------------------------------------- previews

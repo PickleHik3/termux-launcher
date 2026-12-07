@@ -461,7 +461,38 @@ public class StatusTerminalCardsTest {
         host.starfield = false;
         CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
         f.layOut(effects.view);
-        assertEquals(6, tiles(effects.view).size());
+        assertEquals(6, shownTiles(effects.view).size());
+    }
+
+    /**
+     * Frost crossing zero on the open card turns the glass off and on: the Starfield tile goes
+     * and comes back in place, and a stored Starfield, read as None meanwhile, is chosen again.
+     */
+    @Test
+    public void frostChangesStarfieldAvailabilityInPlace() {
+        Fixture f = new Fixture(1f);
+        StoredTerminal host = new StoredTerminal();
+        host.stored = "starfield";
+        CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
+        f.layOut(effects.view);
+        View starfield = tiles(effects.view).get(6);
+        assertEquals(7, shownTiles(effects.view).size());
+        assertTrue("a stored Starfield is chosen", starfield.isSelected());
+
+        host.frost = 0;   // glass off
+        effects.restate();
+        f.layOut(effects.view);
+        assertEquals(6, shownTiles(effects.view).size());
+        assertEquals(View.GONE, starfield.getVisibility());
+        assertTrue("None reads chosen", tiles(effects.view).get(0).isSelected());
+        assertEquals("the stored id stays", "starfield", host.stored);
+
+        host.frost = 8;   // glass back
+        effects.restate();
+        f.layOut(effects.view);
+        assertEquals(7, shownTiles(effects.view).size());
+        assertTrue("the stored Starfield is chosen again", starfield.isSelected());
+        assertTrue(!tiles(effects.view).get(0).isSelected());
     }
 
     private static final class FakeTerminal implements TerminalCard.Host {
@@ -471,6 +502,32 @@ public class StatusTerminalCardsTest {
         boolean starfield = true;
         @Override public boolean starfieldOffered() { return starfield; }
         @Override public void setEffect(int index) { effect = index; }
+    }
+
+    /** A host over stored values, as the editor's: glass is on while Frost is above zero. */
+    private static final class StoredTerminal implements TerminalCard.Host {
+        String stored = "none";
+        int frost = 8;
+
+        @Override public boolean starfieldOffered() {
+            return com.termux.app.terminal.PaneRetroEffect.starfieldOffered(33,
+                com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(true, frost, 0, true));
+        }
+        @Override public int effect() {
+            return TerminalCard.effectIndex(stored, starfieldOffered());
+        }
+        @Override public void setEffect(int index) {
+            if (index >= 0 && index < TerminalCard.tileCount(starfieldOffered()))
+                stored = TerminalCard.EFFECTS.get(index);
+        }
+    }
+
+    @NonNull
+    private static List<View> shownTiles(@NonNull View root) {
+        List<View> out = new ArrayList<>();
+        for (View tile : tiles(root))
+            if (tile.getVisibility() == View.VISIBLE) out.add(tile);
+        return out;
     }
 
     // ---------------------------------------------------------------------------- helpers

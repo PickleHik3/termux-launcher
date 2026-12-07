@@ -3235,6 +3235,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public void onValue(@NonNull Row row, int value, boolean dragging) {
             beginDrag(dragging);
             writeRow(row, value, dragging);
+            // Frost, grain or the border may have turned the terminal's glass on or off, which
+            // shows or hides the Starfield tile; a drag's release restates every row.
+            if (!dragging && row != Row.EFFECT && mSheet != null) mSheet.restate(Row.EFFECT);
         }
 
         @Override public void onReleased(@NonNull Row row) {
