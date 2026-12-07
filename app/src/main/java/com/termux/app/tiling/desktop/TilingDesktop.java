@@ -4159,6 +4159,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 hosted = panes.openHostedFloat(shell, hostedId);
             }
             panes.attachHostedFloat(hosted, frame);
+            // The bar was set before this content came: it wears the terminal's row from now on.
+            frame.rejoinTopRow();
             TerminalView rowView = panes.getViewForSession(shellOf(id));
             if (window.isFloat()) withdrawRowActions(rowView);
             else offerRowActions(rowView);

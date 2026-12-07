@@ -2410,6 +2410,43 @@ public class TilingDesktopTest {
         assertFalse("and still straight", frame.mTabBar.fades());
     }
 
+    @Test public void aShellBoundAfterItsBarWasSetIsWatchedForItsRow() {
+        TilingDesktop desktop = start();
+        idle();
+        TilingDesktopView.WindowFrame frame = frame(desktop, 1);
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(1)));
+        assertNotNull(terminal);
+        assertSame("the bar watches the terminal bound after it", terminal, frame.joinedTerminal());
+        assertTrue(terminal.hasEdgeRowListener());
+    }
+
+    @Test public void aDetachedFrameLeavesNoListenerOnItsTerminalAndJoinsAgainOnAttach() {
+        TilingDesktop desktop = start();
+        idle();
+        TilingDesktopView.WindowFrame frame = frame(desktop, 1);
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(1)));
+        assertTrue(terminal.hasEdgeRowListener());
+
+        frame.onDetachedFromWindow();
+        assertFalse("the terminal outlives the frame and keeps no listener for it", terminal.hasEdgeRowListener());
+        assertNull(frame.joinedTerminal());
+
+        frame.onAttachedToWindow();
+        assertTrue("attached again, it joins again", terminal.hasEdgeRowListener());
+        assertSame(terminal, frame.joinedTerminal());
+    }
+
+    @Test public void aLinuxRowToldWhileNoBarWasJoinedIsWornAtOnce() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(73, "firefox", "Firefox", false);
+        idle();
+        TilingDesktopView.WindowFrame frame = frame(desktop, desktop.windowOfLinux(73));
+        frame.onDetachedFromWindow();
+        desktop.linuxEdgeRows(73, 0xFF102030, 0xFF102030);
+        assertEquals("the update joins the bar itself", 0xFF102030, frame.mTabBar.barColour());
+    }
+
     @Test public void aLinuxWindowsRowToldBeforeItsFrameIsWornWhenItAppears() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

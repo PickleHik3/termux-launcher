@@ -38,7 +38,19 @@ final class TitleBarJoin {
 
     /** The bar's colour: the row's as the terminal draws it, else {@code tint}, today's. */
     static int barColour(@NonNull WindowKind kind, int rowColour, int tint) {
-        return wearsRow(kind, rowColour) ? rowColour : tint;
+        return barColour(kind, rowColour, tint, 100);
+    }
+
+    /**
+     * {@link #barColour(WindowKind, int, int)} for a window whose Linux body is drawn at
+     * {@code linuxOpacityPercent}: a worn Linux row takes that alpha, so bar and body match; a
+     * shell's terminal cells are drawn opaque, so its row stays as sampled.
+     */
+    static int barColour(@NonNull WindowKind kind, int rowColour, int tint, int linuxOpacityPercent) {
+        if (!wearsRow(kind, rowColour)) return tint;
+        if (kind != WindowKind.LINUX_APP) return rowColour;
+        int alpha = Math.round((rowColour >>> 24) * WindowLook.linuxAlpha(linuxOpacityPercent));
+        return ColorUtils.setAlphaComponent(rowColour, alpha);
     }
 
     /**

@@ -4102,6 +4102,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mLinuxOpacity == percent && mGround == GROUND_LINUX && mGroundWorn
                 && mGlassAlpha == tintAlpha && mGlassBlur == mLook.glassBlurDp()) return;
             mLinuxOpacity = percent;
+            if (mPendingBar != null && mPendingBar.setLinuxOpacity(percent) && mJoinHost != null) {
+                mPendingBar.prepare();
+                mJoinHost.invalidate();
+            }
             mGround = GROUND_LINUX;
             View content = getChildCount() > 0 ? getChildAt(0) : null;
             if (content != null) content.setAlpha(WindowLook.linuxAlpha(percent));
@@ -4384,11 +4388,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     mTabBar.release();
                     mTabBar.setTopRow(0);
                 }
-                if (mJoinTerminal != null) {
-                    mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
-                    mJoinTerminal = null;
-                }
-                mJoinBar = null;
+                leaveTopRow();
+                mPendingBar = null;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
                 invalidate();
                 return;
@@ -4430,6 +4431,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         protected void onDetachedFromWindow() {
+            leaveTopRow();
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
             mSwipe = SWIPE_IDLE;
@@ -4582,6 +4584,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private int mLinuxBottomRow;
         @Nullable private com.termux.view.TerminalView mJoinTerminal;
         @Nullable private TilingTabStrip mJoinBar;
+        /** The bar last given to {@link #joinTopRow}, kept while detached so an attach joins again. */
+        @Nullable private TilingTabStrip mPendingBar;
         @Nullable private View mJoinHost;
         @NonNull private final com.termux.view.TerminalView.EdgeRowListener mOnEdgeRows = this::onEdgeRows;
 
@@ -4592,16 +4596,53 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * margin fill left as it was; a Linux window's come from the host.
          */
         boolean joinTopRow(@NonNull TilingTabStrip bar, @NonNull View host) {
+            mPendingBar = bar;
+            mJoinHost = host;
             WindowKind kind = bar.shown();
             com.termux.view.TerminalView terminal = kind == WindowKind.SHELL ? terminalIn(this, 0) : null;
             if (terminal != mJoinTerminal) {
                 if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
                 mJoinTerminal = terminal;
-                if (terminal != null) terminal.setEdgeRowListener(mOnEdgeRows);
             }
+            // Again every time: a terminal holds one listener, and another frame may have taken it.
+            if (terminal != null) terminal.setEdgeRowListener(mOnEdgeRows);
             mJoinBar = terminal != null || kind == WindowKind.LINUX_APP ? bar : null;
-            mJoinHost = host;
-            return bar.setTopRow(sampledRow(terminal, bar));
+            boolean drawn = bar.setLinuxOpacity(kind == WindowKind.LINUX_APP && mLinuxOpacity >= 0 ? mLinuxOpacity : 100);
+            return bar.setTopRow(sampledRow(terminal, bar)) | drawn;
+        }
+
+        /**
+         * Joins again with the bar last given to {@link #joinTopRow}, for content that arrived after
+         * it (a shell attached once its bar was set) or a frame that is attached again; draws what
+         * changed. Does nothing before a bar was given.
+         */
+        void rejoinTopRow() {
+            TilingTabStrip bar = mPendingBar;
+            View host = mJoinHost;
+            if (bar == null || host == null) return;
+            if (joinTopRow(bar, host)) {
+                bar.prepare();
+                host.invalidate();
+            }
+        }
+
+        /** The terminal this frame's bar is watching, or null (for tests). */
+        @Nullable
+        com.termux.view.TerminalView joinedTerminal() {
+            return mJoinTerminal;
+        }
+
+        /** Stops watching the terminal and the bar: terminals outlive frames, and must not keep a dead one. */
+        private void leaveTopRow() {
+            if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
+            mJoinTerminal = null;
+            mJoinBar = null;
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            rejoinTopRow();
         }
 
         /**
@@ -4613,7 +4654,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
             mLinuxTopRow = top;
             mLinuxBottomRow = bottom;
-            onEdgeRows();
+            if (mJoinBar == null) rejoinTopRow();
+            else onEdgeRows();
         }
 
         private int sampledRow(@Nullable com.termux.view.TerminalView terminal, @NonNull TilingTabStrip bar) {

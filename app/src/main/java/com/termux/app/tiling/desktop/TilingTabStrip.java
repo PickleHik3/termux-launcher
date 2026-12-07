@@ -215,6 +215,11 @@ final class TilingTabStrip {
     private int mTintColour = mBarColour;
     /** The colour of the content row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
     private int mTopRow;
+    /** The window's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
+    private int mLinuxOpacity = 100;
+    /** The window the row in {@link #mTopRow} was read from, so a row never outlives it. */
+    private long mTopRowWindow = -1;
+    @Nullable private WindowKind mTopRowKind;
     /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
     private boolean mFades = true;
     // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
@@ -348,6 +353,13 @@ final class TilingTabStrip {
         mShown = shown;
         mShownIndex = 0;
         for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == shown) mShownIndex = i;
+        // The row was the previous window's: it is read again for this one, never worn meanwhile.
+        WindowKind kind = shownKind();
+        if (mTopRowKind != kind || mTopRowWindow != shown) {
+            mTopRow = 0;
+            mTopRowKind = kind;
+            mTopRowWindow = shown;
+        }
         rejoin();
         tintIcons();
         mLaidWidth = -1;
@@ -451,11 +463,23 @@ final class TilingTabStrip {
     boolean setLook(float windowCornerPx, int windowsOpacityPercent, int tint) {
         int colour = ColorUtils.setAlphaComponent(tint, barAlpha(windowsOpacityPercent));
         if (mCornerPx == windowCornerPx && mTintColour == colour) return false;
+        boolean cornerChanged = mCornerPx != windowCornerPx;
         mCornerPx = windowCornerPx;
         mTintColour = colour;
-        rejoin();
-        mLaidWidth = -1;
-        return true;
+        boolean drawn = rejoin();
+        // The corner is a layout input; the tint alone changes layout only through the join.
+        if (cornerChanged) mLaidWidth = -1;
+        return drawn || cornerChanged;
+    }
+
+    /**
+     * The Linux Opacity the window body is drawn at, percent; a worn Linux row takes it
+     * ({@link TitleBarJoin#barColour}). True when anything drawn changed.
+     */
+    boolean setLinuxOpacity(int percent) {
+        if (percent == mLinuxOpacity) return false;
+        mLinuxOpacity = percent;
+        return rejoin();
     }
 
     /** The kind of the shown window; a bar with no tabs reads as a shell's. */
@@ -492,7 +516,7 @@ final class TilingTabStrip {
      */
     private boolean rejoin() {
         WindowKind kind = shownKind();
-        int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour);
+        int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour, mLinuxOpacity);
         boolean fades = TitleBarJoin.fades(kind, mTopRow);
         int ink = TitleBarJoin.ink(kind, mTopRow, mDefaultInk);
         if (colour == mBarColour && fades == mFades && ink == mInk) return false;

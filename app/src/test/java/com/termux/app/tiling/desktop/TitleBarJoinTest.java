@@ -71,4 +71,16 @@ public class TitleBarJoinTest {
         assertEquals(TitleBarJoin.INK_ON_DARK, TitleBarJoin.ink(WindowKind.SHELL, 0xFF1E1E2E, INK));
         assertEquals(TitleBarJoin.INK_ON_LIGHT, TitleBarJoin.ink(WindowKind.SHELL, 0xFFEFF1F5, INK));
     }
+
+    @Test public void aWornLinuxRowIsDrawnAtTheBodysOpacity() {
+        assertEquals("whole at 100", ROW, TitleBarJoin.barColour(WindowKind.LINUX_APP, ROW, TINT, 100));
+        int half = TitleBarJoin.barColour(WindowKind.LINUX_APP, ROW, TINT, 50);
+        assertEquals(Math.round(255 * 0.5f), half >>> 24);
+        assertEquals("the colour itself is the row's", ROW & 0xFFFFFF, half & 0xFFFFFF);
+    }
+
+    @Test public void aShellRowStaysOpaqueAtAnyOpacity() {
+        assertEquals(ROW, TitleBarJoin.barColour(WindowKind.SHELL, ROW, TINT, 50));
+        assertEquals("no row: the tint, whatever the opacity", TINT, TitleBarJoin.barColour(WindowKind.LINUX_APP, 0, TINT, 50));
+    }
 }

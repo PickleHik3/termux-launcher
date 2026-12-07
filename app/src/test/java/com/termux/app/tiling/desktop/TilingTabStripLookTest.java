@@ -536,6 +536,41 @@ public class TilingTabStripLookTest {
         assertEquals("and the tint is back", tint, strip.barColour());
     }
 
+    @Test public void aLinuxRowIsWornAtTheLinuxOpacity() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        strip.setTopRow(0xFF112233);
+        assertTrue(strip.setLinuxOpacity(50));
+        assertEquals(Math.round(255 * 0.5f), strip.barColour() >>> 24);
+        assertFalse(strip.setLinuxOpacity(50));
+    }
+
+    @Test public void aTintChangeUnderAWornRowDrawsNothingNew() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.SHELL), 1, false);
+        strip.setTopRow(0xFF112233);
+        assertFalse("the drawn colour is the row's still", strip.setLook(0f, 30, 0xFF203040));
+        assertTrue("a corner is drawn", strip.setLook(8f, 30, 0xFF203040));
+    }
+
+    @Test public void switchingFromAShellToALinuxTabNeverShowsTheShellsRow() {
+        TilingTabStrip strip = laidOut(600);
+        java.util.List<TilingTabStrip.Tab> both = new java.util.ArrayList<>();
+        both.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.WindowKind.SHELL, "sh", null, null));
+        both.add(new TilingTabStrip.Tab(2, com.termux.app.tiling.WindowKind.LINUX_APP, "app", null, null));
+        strip.set(both, 1, false);
+        strip.setTopRow(0xFF112233);
+        assertEquals(0xFF112233, strip.barColour());
+        strip.set(both, 2, false);
+        assertFalse("the shell's row is not the app's", strip.barColour() == 0xFF112233);
+        assertEquals("the app's own row is read afresh", 0xFF445566, wornAfter(strip, 0xFF445566));
+    }
+
+    private static int wornAfter(TilingTabStrip strip, int row) {
+        strip.setTopRow(row);
+        return strip.barColour();
+    }
+
     @Test public void aDisplayEndsTheBarStraightWhateverRowItIsGiven() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);

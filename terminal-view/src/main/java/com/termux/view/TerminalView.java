@@ -4596,7 +4596,15 @@ public final class TerminalView extends View {
         }
     }
 
-    /** Stops {@code listener}'s sampling, unless another reader has taken the slot since. */
+    /** Whether a chrome strip reads the edge rows now (for tests and diagnostics). */
+    public boolean hasEdgeRowListener() {
+        return mEdgeRowListener != null;
+    }
+
+    /**
+     * Stops {@code listener}'s sampling, unless another reader has taken the slot since (the
+     * slot holds one reader: a frame that lost it sets itself again at its next join).
+     */
     public void removeEdgeRowListener(@Nullable EdgeRowListener listener) {
         if (listener != null && mEdgeRowListener == listener) setEdgeRowListener(null);
     }
