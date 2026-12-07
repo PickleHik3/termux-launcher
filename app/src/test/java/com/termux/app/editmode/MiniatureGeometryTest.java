@@ -85,9 +85,10 @@ public class MiniatureGeometryTest {
 
     @Test
     public void shortWindowKeepsControlsReachable() {
-        // Landscape on a phone: at the floor the miniature would leave the card nothing, so it
-        // gives way below the floor and the card keeps its least height in both heights.
-        MiniatureGeometry.Room room = new MiniatureGeometry.Room(2400, 1080, 63, 0, 0, 63, 2400, 1017,
+        // A tall window that is short (a narrow split-screen half): at the floor the miniature
+        // would leave the card nothing, so it gives way below the floor and the card keeps its
+        // least height in both heights.
+        MiniatureGeometry.Room room = new MiniatureGeometry.Room(1080, 1100, 63, 63, 0, 63, 1080, 974,
             dp(56), dp(64), DENSITY);
         int least = dp(MiniatureGeometry.MIN_CARD_DP);
         for (boolean raised : new boolean[] {false, true}) {
@@ -104,7 +105,7 @@ public class MiniatureGeometryTest {
     @Test
     public void aWindowTooShortForTheMiniatureHidesItAndKeepsTheControls() {
         // A split-screen half: no room for a miniature one target tall over the card.
-        MiniatureGeometry.Room room = new MiniatureGeometry.Room(1080, 800, 0, 0, 0, 0, 1080, 800,
+        MiniatureGeometry.Room room = new MiniatureGeometry.Room(700, 800, 0, 0, 0, 0, 700, 800,
             dp(56), dp(64), DENSITY);
         MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, true);
         assertFalse(pose.shown());
@@ -124,5 +125,44 @@ public class MiniatureGeometryTest {
         int tall = 1400;
         assertEquals(dp(MiniatureGeometry.MIN_CARD_DP), pose.cardHeight(room, tall));
         assertEquals(2400 - tall, pose.cardBottom(room, tall));
+    }
+
+    /** The same phone turned: 2400 x 1080, the shell under the status bar. */
+    private static MiniatureGeometry.Room landscape() {
+        return new MiniatureGeometry.Room(2400, 1080, 63, 0, 0, 63, 2400, 1017,
+            dp(56), dp(64), DENSITY);
+    }
+
+    @Test
+    public void aWideWindowLaysTheMiniatureLeftAndTheSheetRightAtOneHeight() {
+        MiniatureGeometry.Room room = landscape();
+        MiniatureGeometry.Pose rest = MiniatureGeometry.pose(room, false);
+        MiniatureGeometry.Pose raised = MiniatureGeometry.pose(room, true);
+        int gap = dp(MiniatureGeometry.GAP_DP);
+        assertTrue("the miniature is drawn", rest.shown());
+        assertTrue("never above the rest scale", rest.scale <= MiniatureGeometry.REST_SCALE);
+        assertEquals("on the left", gap, rest.left);
+        assertEquals("under the bar", rest.barTop + dp(56) + gap, rest.top);
+        assertTrue("fitted to the height under the bar", rest.bottom <= 1080);
+        assertEquals("the column beside it", rest.right + gap, rest.columnLeft);
+        assertEquals("the strip and the sheet right of the column",
+            rest.columnLeft + dp(MiniatureGeometry.COLUMN_DP) + gap, rest.paneLeft);
+        assertEquals("the strip starts level with the miniature", rest.top, rest.stripTop);
+        assertEquals("the sheet takes the height under the strip", rest.stripTop + dp(64) + gap, rest.sheetTop);
+        assertEquals(1080, rest.sheetBottom);
+        assertEquals("no handle", 0, rest.handleHeight);
+        assertTrue("the strip and sheet keep their share of the width",
+            2400 - rest.paneLeft >= Math.round(2400 * MiniatureGeometry.SIDE_SHEET_SHARE) - 1);
+        assertTrue("one height: raising changes nothing", rest.sameAs(raised));
+        assertTrue("a usable card", rest.cardHeight(room, 0) >= dp(MiniatureGeometry.MIN_CARD_DP));
+    }
+
+    @Test
+    public void aTallWindowKeepsItsPortraitNumbersAndAHandle() {
+        MiniatureGeometry.Room room = phone();
+        MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, false);
+        assertEquals(dp(MiniatureGeometry.GAP_DP), pose.paneLeft);
+        assertEquals(dp(MiniatureGeometry.HANDLE_DP), pose.handleHeight);
+        assertEquals(Math.round(2274 * pose.scale), pose.bottom - pose.top);
     }
 }
