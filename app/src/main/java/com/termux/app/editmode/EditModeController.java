@@ -3315,6 +3315,9 @@ public final class EditModeController {
         }
         if (card == null) return;
         hideCards();
+        // A registered card for one of edit mode's own things (the Wallpaper's) brings its place forward too.
+        Card placeOf = move ? EditModeDoor.cardOfThing(thing.id) : null;
+        if (placeOf != null) movePlaceFor(placeOf);
         FrameLayout overlay = mOverlay;
         if (overlay == null) return;
         String key = mThingCards.containsKey(thing.id) ? thing.id
@@ -3500,7 +3503,7 @@ public final class EditModeController {
         @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
             if (!isOpen() || mPaletteCovers) return null;
             // Only presses on the miniature are the desktop's things; the stage takes the rest.
-            if (mMiniature != null && mMiniature.shown() && !inMiniature(x, y)) return null;
+            if (mMiniature != null && mMiniature.shown() && !inMiniature(x, y)) return targetPastTheEdge(x, y);
             MiniatureMapper map = mapper();
             float desktopX = map.toDesktopX(x);
             float desktopY = map.toDesktopY(y);
@@ -3564,6 +3567,26 @@ public final class EditModeController {
             if (mPagesView != null) mPagesView.run();
         }
     };
+
+    /**
+     * A press just outside the miniature: the Status, Keyboard or Dock target that reaches past its
+     * edge (each is at least a target's size), unless the point is on the strip, which keeps its own touches.
+     */
+    @Nullable
+    private ThingRegistry.Hit targetPastTheEdge(float x, float y) {
+        if (mArranging) return null;
+        View strip = mThingStrip;
+        if (strip != null && strip.isShown()) {
+            strip.getLocationOnScreen(mEdgeAt);
+            if (x >= mEdgeAt[0] && x < mEdgeAt[0] + strip.getWidth() && y >= mEdgeAt[1]
+                && y < mEdgeAt[1] + strip.getHeight()) return null;
+        }
+        MiniatureMapper map = mapper();
+        Thing own = mBuiltIn.hitTest(map.toDesktopX(x), map.toDesktopY(y));
+        return own == null ? null : new ThingRegistry.Hit(mBuiltIn, own, null);
+    }
+
+    private final int[] mEdgeAt = new int[2];
 
     /** Whether a screen point stands on the miniature as last placed. */
     private boolean inMiniature(float x, float y) {
@@ -4185,9 +4208,9 @@ public final class EditModeController {
         float shift = lerp(fromTop, toTop, t) - toTop;
         for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard, mList,
             mShelfCard}) {
-            if (card != null) standCard(card, to.paneLeft, frameTop, height, padding, shift + (toTop - frameTop));
+            if (card != null) standCard(card, to.paneLeft, dp(GAP_DP), frameTop, height, padding, shift + (toTop - frameTop));
         }
-        for (View card : mThingCardViews.values()) standCard(card, to.paneLeft, frameTop, height, padding, shift + (toTop - frameTop));
+        for (View card : mThingCardViews.values()) standCard(card, to.paneLeft, dp(GAP_DP), frameTop, height, padding, shift + (toTop - frameTop));
         EditOutlinesView outlines = mOutlines;
         if (outlines != null) {
             float alpha = t < 1f ? 0f : 1f;
@@ -4198,8 +4221,8 @@ public final class EditModeController {
     }
 
     /** A card in the sheet: its frame at rest, its scroll's end above the navigation bar, and the glide's shift. */
-    private static void standCard(@NonNull View card, int gap, int top, int height, int padding, float shift) {
-        setFrame(card, gap, top, gap, height);
+    private static void standCard(@NonNull View card, int left, int right, int top, int height, int padding, float shift) {
+        setFrame(card, left, top, right, height);
         if (card.getPaddingBottom() != padding) {
             card.setPadding(card.getPaddingLeft(), card.getPaddingTop(), card.getPaddingRight(), padding);
         }
@@ -4737,8 +4760,7 @@ public final class EditModeController {
 
     /**
      * The Status bar's card (the status row, in the Dock or on top), in this order: its Position, Status
-     * style, Readings look and the readings it Shows. The Readings block's own card (Dock items) keeps its Shows chips, so the
-     * readings row hides here while status stands in the Dock.
+     * style, Readings look and the readings it Shows (listed wherever status stands, while it shows readings).
      */
     private final class StatusCard implements ThingCard {
         @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
@@ -4891,8 +4913,14 @@ public final class EditModeController {
             showChip(chip.view, com.termux.app.controlbar.BarReadingSwitches.listed(shownReadings,
                 com.termux.app.controlbar.ReadingKind.fromKey(chip.value)), accent);
         }
-        int readingsVisibility = com.termux.app.controlbar.StatusPlacement.DOCK.equals(place)
-            ? View.GONE : View.VISIBLE;
+        // The readings it Shows are listed wherever status stands; only a hidden status, or a Dock
+        // status whose pieces leave the Readings out, has none to choose.
+        DockBoard readingsBoard = board();
+        boolean noReadings = com.termux.app.controlbar.StatusPlacement.HIDDEN.equals(place)
+            || (com.termux.app.controlbar.StatusPlacement.DOCK.equals(place) && readingsBoard != null
+            && readingsBoard.statusPieces() >= 0 && !com.termux.app.controlbar.dock.StatusPieces.has(
+            readingsBoard.statusPieces(), com.termux.app.controlbar.dock.StatusPieces.READINGS));
+        int readingsVisibility = noReadings ? View.GONE : View.VISIBLE;
         if (mReadingsLabel != null && mReadingsLabel.getVisibility() != readingsVisibility) {
             mReadingsLabel.setVisibility(readingsVisibility);
         }
