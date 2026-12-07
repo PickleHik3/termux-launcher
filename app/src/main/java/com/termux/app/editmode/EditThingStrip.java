@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -43,6 +44,11 @@ final class EditThingStrip extends HorizontalScrollView {
     @DrawableRes private static final int[] GLYPHS = {R.drawable.ic_ms_palette, R.drawable.ic_ms_wallpaper,
         R.drawable.ic_ms_home, R.drawable.ic_ms_desktop_windows, R.drawable.ic_ms_dock_to_bottom,
         R.drawable.ic_ms_status_bar_compact, R.drawable.ic_ms_keyboard};
+
+    /** The entries' view ids, in strip order. */
+    @IdRes static final int[] IDS = {R.id.edit_strip_global, R.id.edit_strip_wallpaper,
+        R.id.edit_strip_home, R.id.edit_strip_workspace, R.id.edit_strip_dock, R.id.edit_strip_status,
+        R.id.edit_strip_keyboard};
 
     /** A chip's least width and height, dp. */
     static final int CHIP_WIDTH_DP = 64;
@@ -80,6 +86,7 @@ final class EditThingStrip extends HorizontalScrollView {
             chip.setPadding(gap, gap, gap, gap);
             chip.setCompoundDrawablePadding(Math.round(4 * density));
             chip.setTag(GLYPHS[i]);
+            chip.setId(IDS[i]);
             chip.setOnClickListener(view -> tap.accept(thing));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -102,14 +109,14 @@ final class EditThingStrip extends HorizontalScrollView {
             if (chip.isSelected() == lit && chip.getCompoundDrawables()[1] != null) continue;
             dress(chip, lit);
         }
-        // The lit chip into sight now, or after the layout its new dress asks for.
+        // The lit chip into sight after the layout its new dress asks for (the bold name can widen
+        // it); with no layout due, on the next turn.
         mRevealPending = true;
-        revealLit();
         removeCallbacks(mReveal);
         post(mReveal);
     }
 
-    @NonNull private final Runnable mReveal = this::revealLit;
+    @NonNull private final Runnable mReveal = () -> revealLit(false);
     /** A selection changed and its chip was not yet brought into sight (no layout yet). */
     private boolean mRevealPending;
 
@@ -117,15 +124,17 @@ final class EditThingStrip extends HorizontalScrollView {
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         // A layout keeps the scroll where it was, except to bring a newly lit chip whole into sight.
-        revealLit();
+        revealLit(true);
     }
 
     /**
      * Scrolls the least that shows the lit chip whole; a chip already in sight leaves the strip where
      * it stands (the user's own scroll is kept).
      */
-    private void revealLit() {
+    private void revealLit(boolean laidOut) {
         if (!mRevealPending) return;
+        // A layout still due will move the chip: wait for it (onLayout comes back here).
+        if (!laidOut && isLayoutRequested()) return;
         int index = indexOf(mLit);
         if (index < 0) {
             mRevealPending = false;
