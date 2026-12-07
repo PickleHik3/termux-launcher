@@ -71,6 +71,13 @@ public final class RetroEffectBinder {
     final float mAberrFlat;
     final float mRecess;
     @NonNull private final PaneRetroEffect mEffect = new PaneRetroEffect();
+    /** The Starfield's program, built the first time this view is drawn through it. */
+    @Nullable private StarfieldEffect mStars;
+    /** Where the Starfield's sky stands for this view: on screen, and read for this frame. */
+    @NonNull final StarfieldSky.Place mSkyOnScreen = new StarfieldSky.Place();
+    /** How many effects this binder has wrapped; for tests. */
+    int mWraps;
+    @NonNull private final StarfieldSky.Place mSkyScratch = new StarfieldSky.Place();
     @NonNull private final PreDrawHook mHook;
 
     @NonNull private PaneRetroStyle mStyle = PaneRetroStyle.NONE;
@@ -85,6 +92,12 @@ public final class RetroEffectBinder {
     @NonNull private final float[] mScreen = new float[5];
     /** Whether this surface plays screen events: a pane does, the chrome never. */
     private boolean mScreenEvents;
+    /**
+     * Whether nothing is wrapped while the view is hidden: a pane's glass only, which terminal
+     * glass hides for long stretches. A card or the chrome keeps its effect on while hidden, so a
+     * view shown from a later pre-draw listener never draws one frame without it.
+     */
+    private boolean mWaitsWhileHidden;
     @NonNull private final PaneScreenEvent.Slot mEvent = new PaneScreenEvent.Slot();
     /** 0..1: how far the picture is dimmed ({@link #setDim}); a pane out of focus is 1. */
     private float mDim;
@@ -154,6 +167,18 @@ public final class RetroEffectBinder {
         if (!mEvent.fire(kind, SystemClock.uptimeMillis(), (float) Math.random())) return false;
         mView.postInvalidateOnAnimation();
         return true;
+    }
+
+    /**
+     * A pane's glass ({@link PaneGlassBackdropView}), for the looks drawn on it rather than
+     * through the card ({@link PaneRetroStyle#STARFIELD}): under the terminal's text, which is
+     * drawn above the glass. No events, no ambient loop.
+     */
+    @NonNull
+    public static RetroEffectBinder glass(@NonNull View view) {
+        RetroEffectBinder binder = new RetroEffectBinder(view, BOUNDS, 0f, 0f, 0f, 0f, 0f);
+        binder.mWaitsWhileHidden = true;
+        return binder;
     }
 
     /** A flat card cut to the view's bounds: what every chrome surface is drawn through. */
@@ -325,6 +350,9 @@ public final class RetroEffectBinder {
         }
         // Where the view is, is only known in a window; the first frame after attaching asks again.
         if (!mView.isAttachedToWindow()) return;
+        // A hidden pane glass (terminal glass off) shows none of it: nothing is read or wrapped
+        // until it is shown, when the first frame wraps the place it has then.
+        if (mWaitsWhileHidden && mView.getVisibility() != View.VISIBLE) return;
         mView.getLocationInWindow(mLocation);
         float scaleX = 1f;
         float scaleY = 1f;
@@ -355,16 +383,55 @@ public final class RetroEffectBinder {
             mScratch.screen(mScreen[0], mScreen[1], mScreen[2], mScreen[3], screenRadius,
                 mScreen[4]);
         }
-        if (mApplied && mOnScreenStyle == mStyle && mOnScreen.equals(mScratch)) return;
+        boolean stars = mStyle == PaneRetroStyle.STARFIELD;
+        if (stars) {
+            // The window's size, the wallpaper's pan and which sky: read every frame, so a page
+            // slide or a stack move wraps one new effect per frame and nothing at rest.
+            View root = mView.getRootView();
+            mSkyScratch.set(mLocation[0], mLocation[1], scaleX, scaleY, root.getWidth(),
+                root.getHeight(), StarSkyFeed.panX(), StarSkyFeed.panY(),
+                StarSkyFeed.oneSky() && !glassShowsLive());
+        }
+        if (mApplied && mOnScreenStyle == mStyle && mOnScreen.equals(mScratch)
+            && (!stars || mSkyOnScreen.equals(mSkyScratch)))
+            return;
         mOnScreen.copyFrom(mScratch);
+        if (stars) mSkyOnScreen.copyFrom(mSkyScratch);
         mOnScreenStyle = mStyle;
         mApplied = true;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            Api33.apply(mView, mEffect, mStyle, mOnScreen);
+        mWraps++;
+        // The glass goes starless only once the pane's sky is on it: a Starfield that failed to
+        // build leaves the plain glass, the wallpaper's stars and all.
+        boolean skyDrawn = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (stars) {
+                if (mStars == null) mStars = new StarfieldEffect();
+                skyDrawn = Api33.applyStars(mView, mStars, mSkyOnScreen);
+            } else {
+                Api33.apply(mView, mEffect, mStyle, mOnScreen);
+            }
+        }
+        tellStarless(skyDrawn && mSkyOnScreen.oneSky > 0.5f);
+    }
+
+    /**
+     * Whether the glass shows Live blur's picture instead of the stored wallpaper frame: the one
+     * place a pane's one sky learns it, so the starlight rule only ever runs on the stored frame.
+     */
+    private boolean glassShowsLive() {
+        return mView instanceof StarfieldEffect.StarlessGlass
+            && ((StarfieldEffect.StarlessGlass) mView).showsLivePicture();
+    }
+
+    /** Tells a glass that samples the wallpaper whether to take its stars off ({@link StarfieldEffect.StarlessGlass}). */
+    private void tellStarless(boolean on) {
+        if (mView instanceof StarfieldEffect.StarlessGlass)
+            ((StarfieldEffect.StarlessGlass) mView).setStarlessSky(on);
     }
 
     private void clear() {
         mEvent.clear();
+        tellStarless(false);
         if (!mApplied) return;
         mApplied = false;
         mOnScreenStyle = PaneRetroStyle.NONE;
@@ -378,6 +445,14 @@ public final class RetroEffectBinder {
             // Null when the shader failed to compile: the view goes back to plain, and stays so
             // without retrying every frame, since the uniforms are recorded as on screen.
             view.setRenderEffect(effect.effectFor(style, uniforms));
+        }
+
+        /** True when the pane's sky is on the view; false when the program failed to build. */
+        static boolean applyStars(@NonNull View view, @NonNull StarfieldEffect effect,
+                                  @NonNull StarfieldSky.Place place) {
+            android.graphics.RenderEffect sky = effect.effectFor(place);
+            view.setRenderEffect(sky);
+            return sky != null;
         }
     }
 }

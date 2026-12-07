@@ -3151,7 +3151,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                             prefs.getTerminalCursorTrailStyle()));
                 case EFFECT:
                     return optionLabel(R.array.settings_terminal_retro_effect_entries,
-                        R.array.settings_terminal_retro_effect_values, prefs.getTerminalRetroEffect());
+                        R.array.settings_terminal_retro_effect_values,
+                        com.termux.app.surfaces.cards.TerminalCard.shownEffect(
+                            prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered()));
                 case TINT_HUE:
                     if (mCard != null && cellRow(mCard, row)) {
                         String[] hues = getResources().getStringArray(
@@ -3235,6 +3237,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public void onValue(@NonNull Row row, int value, boolean dragging) {
             beginDrag(dragging);
             writeRow(row, value, dragging);
+            // Frost, grain or the border may have turned the terminal's glass on or off, which
+            // shows or hides the Starfield tile; a drag's release restates every row.
+            if (!dragging && row != Row.EFFECT && mSheet != null) mSheet.restate(Row.EFFECT);
         }
 
         @Override public void onReleased(@NonNull Row row) {
@@ -3264,11 +3269,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 LayoutEditorController layout = mHost.layoutEditor();
                 return layout != null && layout.offers(Element.APPS);
             }
-            // The Screen effect's two switches stand while an effect is on.
+            // The Screen effect's two switches stand while the effect shown plays them.
             if (row == Row.SCREEN_EVENTS || row == Row.COMPOSITE_SIGNAL) {
                 TermuxAppSharedPreferences prefs = prefs();
-                return prefs != null && !com.termux.app.terminal.PaneRetroStyle.NONE.id()
-                    .equals(prefs.getTerminalRetroEffect());
+                return prefs != null && com.termux.app.surfaces.cards.TerminalCard.showsCrtSwitches(
+                    prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered());
             }
             // The keyboard's floating shape stands while it floats, the gap while it is split.
             if (row == Row.KEYBOARD_WIDTH || row == Row.KEYBOARD_FLOAT_HEIGHT
@@ -6385,12 +6390,22 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 TermuxAppSharedPreferences prefs = prefs();
                 return prefs == null ? 0
                     : com.termux.app.surfaces.cards.TerminalCard.effectIndex(
-                        prefs.getTerminalRetroEffect());
+                        prefs.getTerminalRetroEffect(), starfieldOffered());
+            }
+
+            @Override public boolean starfieldOffered() {
+                TermuxAppSharedPreferences prefs = prefs();
+                return prefs != null && com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
+                    android.os.Build.VERSION.SDK_INT,
+                    com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
+                        prefs.isUseSystemWallpaperEnabled(), prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
+                        prefs.isTerminalBorderEnabled()));
             }
 
             @Override public void setEffect(int index) {
                 List<String> effects = com.termux.app.surfaces.cards.TerminalCard.EFFECTS;
-                if (index >= 0 && index < effects.size())
+                if (index >= 0 && index < com.termux.app.surfaces.cards.TerminalCard.tileCount(
+                    starfieldOffered()))
                     writeRetroEffect(effects.get(index));
             }
         };

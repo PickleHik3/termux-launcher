@@ -78,7 +78,7 @@ public final class ShaderStore {
                     @Nullable String texture, @Nullable String depth) {
             this.name = name;
             this.quality = quality;
-            this.rateHz = rateHz == 15 || rateHz == 60 ? rateHz : 30;
+            this.rateHz = shaderRateHz(rateHz);
             this.texture = WallpaperMotion.safeName(texture) ? texture : null;
             this.depth = WallpaperMotion.safeName(depth) ? depth : null;
         }
@@ -443,6 +443,11 @@ public final class ShaderStore {
             return "texture";
         }
         return WallpaperMotion.safeName(n) ? n : "texture";
+    }
+
+    /** A shader's frame rate: 0 (Still), 15, 30 or 60; anything else is 30. */
+    public static int shaderRateHz(int hz) {
+        return hz == 0 || hz == 15 || hz == 60 ? hz : SceneFramePolicy.DEFAULT_RATE_HZ;
     }
 
     public static int readVideoRate(@NonNull SharedPreferences prefs) {

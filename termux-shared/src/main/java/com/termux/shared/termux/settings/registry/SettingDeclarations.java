@@ -169,10 +169,11 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration TERMINAL_EFFECT = SettingDeclaration.choice(
         "terminal.effect", SettingDeclaration.Store.APP_PREFERENCES, "terminal_retro_effect",
-        Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft"),
-        Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft"), "none",
+        Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft", "starfield"),
+        Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft", "starfield"),
+        "none",
         false, SettingRefresh.RESTYLE).described("Terminal effect",
-        "Gives the terminal an old monitor look, or none.")
+        "Gives the terminal an old monitor look, stars in its glass, or none.")
         .saidAs("I don't like the retro screen effect", "the screen looks like an old TV",
             "remove the scanlines", "I want a retro look")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);

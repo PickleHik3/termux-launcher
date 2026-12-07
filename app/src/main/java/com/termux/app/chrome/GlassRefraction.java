@@ -588,6 +588,10 @@ public final class GlassRefraction {
         // where there is none, so the mix below is then the identity.
         "uniform shader sharp;\n" +
         "uniform float2 uFrameScale;\n" +
+        // The Starfield pane look over the Starfield wallpaper (Program#setStarless): the ring and
+        // smoothing step of StarfieldSky#starlight in the frame's px; a ring of 0 takes nothing off.
+        "uniform float uStarRing;\n" +
+        "uniform float uStarSmooth;\n" +
         "uniform float2 uFrameOffset;\n" +
         // The frame's valid box in its own pixels, (minX, minY, maxX, maxY): the frame the sampler
         // can read before it clamps. Wide open (a RenderEffect's content, or no frame size told)
@@ -840,6 +844,7 @@ public final class GlassRefraction {
         "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
         "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
         "}\n" +
+        com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset") +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
         "    float2 b = (uRectMax - uRectMin) * 0.5;\n" +
@@ -1046,11 +1051,18 @@ public final class GlassRefraction {
         "    if (faceMix > 0.0) {\n" +
         "        clarityK = mix(clarityK, 1.0, faceMix);\n" +
         "    }\n" +
+        // The Starfield's one sky: the sharp picture is not mixed in, as its stars would show
+        // through the face and the lens band. Over the Starfield it holds only a smooth night
+        // and those stars, so the starless frost reads as it would; Clear's tone still applies.
+        "    if (uStarRing > 0.0) clarityK = 0.0;\n" +
         // Where red and blue read from, against green's sample: their own refraction. Three taps
         // only where a channel parts by more than half a px; every face pixel takes one.
         "    float2 oR = nb * (shiftG - shiftR);\n" +
         "    float2 oB = nb * (shiftG - shiftB);\n" +
         "    half4 col = half4(0.0);\n" +
+        // The wallpaper's own starlight, read off the frame where the picture is sampled, so the
+        // rim, the light and the slab's dressing drawn after it keep all of theirs.
+        "    half3 starK = half3(0.0);\n" +
         "    if (max(dot(oR, oR), dot(oB, oB)) > 0.25) {\n" +
         "        float2 fr = frameInset(framePx(sampleCoord + oR));\n" +
         "        float2 fgRaw = framePx(sampleCoord);\n" +
@@ -1060,6 +1072,7 @@ public final class GlassRefraction {
         "            clarityK *= frameClarity(fgRaw);\n" +
         "        }\n" +
         "        half4 g = content.eval(fg);\n" +
+        "        if (uStarRing > 0.0) starK = starlight(fg, g.rgb, uStarRing, uStarSmooth);\n" +
         "        col = half4(content.eval(fr).r, g.g, content.eval(fb).b, g.a);\n" +
         "        if (clarityK > 0.0) {\n" +
         "            half4 sg = sharp.eval(fg);\n" +
@@ -1070,6 +1083,7 @@ public final class GlassRefraction {
         "        float2 fRaw = framePx(sampleCoord);\n" +
         "        float2 f = frameInset(fRaw);\n" +
         "        col = content.eval(f);\n" +
+        "        if (uStarRing > 0.0) starK = starlight(f, col.rgb, uStarRing, uStarSmooth);\n" +
         "        if (clarityK > 0.0) {\n" +
         "            clarityK *= frameClarity(fRaw);\n" +
         "        }\n" +
@@ -1077,6 +1091,7 @@ public final class GlassRefraction {
         "            col = mix(col, sharp.eval(f), half(clarityK));\n" +
         "        }\n" +
         "    }\n" +
+        "    col.rgb = max(col.rgb - starK, half3(0.0));\n" +
         // The backdrop's colour, once for the bent and the sharp picture alike (both linear).
         "    col = glassColour(col);\n" +
         // Clear's face tone, before the light so the light is not toned: a bright backdrop is
@@ -1827,6 +1842,8 @@ public final class GlassRefraction {
             mShader.setFloatUniform("uLensFeather", density * LENS_FEATHER_DP);
             mShader.setFloatUniform("uTouchLens", TOUCH_LENS);
             mShader.setFloatUniform("uColourOn", 0f);
+            mShader.setFloatUniform("uStarRing", 0f);
+            mShader.setFloatUniform("uStarSmooth", 0f);
             mShader.setFloatUniform("uUnder", 0f, 0f, 0f, 0f);
             setAim(1f, 1f, 0f, 0f);
             mShader.setFloatUniform("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
@@ -2146,6 +2163,10 @@ public final class GlassRefraction {
             }
         }
 
+        /** {@link #setStarless}'s ring and step as last written. */
+        private float mStarRing;
+        private float mStarSmooth;
+
         /**
          * Where the content's pixel {@code (0, 0)} lands and how big its pixels are, in the
          * coordinates the surface draws in: the {@link SharedFrameDrawable#aim} matrix as four
@@ -2159,6 +2180,22 @@ public final class GlassRefraction {
             mOffsetY = offsetY;
             mShader.setFloatUniform("uFrameScale", Math.max(1e-4f, scaleX), Math.max(1e-4f, scaleY));
             mShader.setFloatUniform("uFrameOffset", offsetX, offsetY);
+        }
+
+        /**
+         * The Starfield pane look over the Starfield wallpaper: the wallpaper's own starlight
+         * ({@link com.termux.app.terminal.StarfieldSky#starlight}) is taken off the frame where it
+         * is sampled, a ring {@code ringPx} and a step {@code smoothPx} out in the frame's own px.
+         * 0 for none, the default. Written only on a change.
+         */
+        public void setStarless(float ringPx, float smoothPx) {
+            float ring = Math.max(0f, ringPx);
+            float smooth = ring > 0f ? Math.max(0f, smoothPx) : 0f;
+            if (mStarRing == ring && mStarSmooth == smooth) return;
+            mStarRing = ring;
+            mStarSmooth = smooth;
+            mShader.setFloatUniform("uStarRing", ring);
+            mShader.setFloatUniform("uStarSmooth", smooth);
         }
 
         /**

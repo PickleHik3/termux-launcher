@@ -67,5 +67,6 @@
     <string name="editor_st_effect_amber">Amber</string>
     <string name="editor_st_effect_material">Material</string>
     <string name="editor_st_effect_tft">TFT</string>
+    <string name="editor_st_effect_starfield">Starfield</string>
     <string name="editor_st_section_more">More</string>
 </resources>

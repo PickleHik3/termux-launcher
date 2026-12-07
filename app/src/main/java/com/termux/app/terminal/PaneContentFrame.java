@@ -120,6 +120,13 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         });
 
     /**
+     * The look drawn on this pane's glass rather than through its card (Starfield): on the glass
+     * backdrop, a sibling under the terminal, so the stars stay behind the text. Null until a
+     * glass look is first chosen; it draws nothing while the glass is hidden (zero size).
+     */
+    @Nullable private RetroEffectBinder mGlassEffect;
+
+    /**
      * What the bezel's band is filled with under the terminal: the theme's panel colour, opaque,
      * over whatever the pane's slab is ({@link #setBezelFill}); 0 until the first dress.
      */
@@ -464,12 +471,18 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     /**
      * The retro monitor look this card is drawn through. NONE, or a phone below API 33, clears the
      * effect. Nothing else sets a render effect on this frame; the terminal's own frost is on the
-     * child, not here.
+     * child, not here. Starfield leaves the card plain and is drawn on the pane's glass instead.
      */
     public void setRetroStyle(@Nullable PaneRetroStyle style) {
         boolean wornBefore = bezelWorn();
         float bendBefore = bezelBend();
-        mRetroEffect.setStyle(style);
+        boolean onGlass = style == PaneRetroStyle.STARFIELD;
+        mRetroEffect.setStyle(onGlass ? PaneRetroStyle.NONE : style);
+        if (onGlass && mGlassEffect == null) {
+            View glass = findViewById(R.id.terminal_pane_glass);
+            if (glass != null) mGlassEffect = RetroEffectBinder.glass(glass);
+        }
+        if (mGlassEffect != null) mGlassEffect.setStyle(onGlass ? style : PaneRetroStyle.NONE);
         refreshAmbient();
         // The bezel comes and goes with the effect: the one relayout is the terminal taking its
         // new margins, and only when the bezel or the bend it clears actually changed.
@@ -481,7 +494,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         }
     }
 
-    /** The look the card is drawn through: NONE wherever no effect can be drawn at all. */
+    /**
+     * The look the card is drawn through: NONE wherever no effect can be drawn at all, and for a
+     * look drawn on the glass (Starfield), which leaves the card as it is.
+     */
     @NonNull
     public PaneRetroStyle retroStyle() {
         return mRetroEffect.style();

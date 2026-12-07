@@ -17,16 +17,24 @@ public class ShaderExamplesTest {
     private static final File DIR = new File("src/main/assets/" + ShaderExamples.DIR);
 
     /** The three adapted from Paper Design: longer, and each carries the licence notice. */
-    private static final List<String> PAPER = java.util.Arrays.asList("mesh-gradient", "water", "fluted-glass");
+    private static final List<String> PAPER = java.util.Arrays.asList("water");
+
+    private static List<String> slugs(List<ShaderExamples.Example> all) {
+        List<String> out = new java.util.ArrayList<>();
+        for (ShaderExamples.Example e : all) out.add(e.slug);
+        return out;
+    }
 
     private static String read(String name) throws Exception {
         return new String(Files.readAllBytes(new File(DIR, name).toPath()), StandardCharsets.UTF_8);
     }
 
     @Test
-    public void theIndexListsEightExamplesAtHalfAndThirty() throws Exception {
+    public void theIndexListsFourExamplesStarfieldFirstAtHalf() throws Exception {
         List<ShaderExamples.Example> all = ShaderExamples.parseIndex(read("index.json"));
-        assertEquals(8, all.size());
+        assertEquals(4, all.size());
+        assertEquals(java.util.Arrays.asList("starfield", "aurora", "caustics", "water"),
+            slugs(all));
         for (String slug : PAPER) {
             boolean listed = false;
             for (ShaderExamples.Example e : all) listed |= e.slug.equals(slug);
@@ -37,7 +45,7 @@ public class ShaderExamplesTest {
         }
         for (ShaderExamples.Example e : all) {
             assertEquals(ShaderSafety.Quality.HALF, e.quality);
-            assertEquals(30, e.rateHz);
+            assertEquals("starfield".equals(e.slug) ? 0 : 30, e.rateHz);
             assertFalse(e.name.isEmpty());
         }
     }

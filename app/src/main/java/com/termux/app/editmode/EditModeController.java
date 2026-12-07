@@ -240,6 +240,14 @@ public final class EditModeController {
         default boolean hasOwnColours() {
             return false;
         }
+
+        /**
+         * Whether the terminal's glass is on ({@code PaneRetroEffect.terminalGlassOn}): the
+         * Starfield effect draws on it, so its chip stands only while it is.
+         */
+        default boolean terminalGlassOn() {
+            return false;
+        }
     }
 
     /**
@@ -4222,12 +4230,34 @@ public final class EditModeController {
         for (Chip chip : mRimChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
-        for (Chip chip : mEffectChips) showKeyedChip(chip, keyed, accent);
+        showEffectChips(keyed, accent);
         for (Chip chip : mFontChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mSchemeChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mCursorChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTearChips) showKeyedChip(chip, keyed, accent);
         refreshKeyedSwitches(keyed);
+    }
+
+    /**
+     * The effect chips: Starfield's stands only where it is offered
+     * ({@link com.termux.app.terminal.PaneRetroEffect#starfieldOffered}); a stored Starfield that
+     * is not offered stays stored and reads as None.
+     */
+    private void showEffectChips(@NonNull EditSession.Keyed keyed, int accent) {
+        boolean offered = com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
+            android.os.Build.VERSION.SDK_INT,
+            mHost instanceof WindowsHost && ((WindowsHost) mHost).terminalGlassOn());
+        String starfield = EditSession.Keyed.EFFECT + "="
+            + com.termux.app.terminal.PaneRetroStyle.STARFIELD.id();
+        String none = EditSession.Keyed.EFFECT + "="
+            + com.termux.app.terminal.PaneRetroStyle.NONE.id();
+        boolean readsNone = !offered && com.termux.app.terminal.PaneRetroStyle.STARFIELD.id()
+            .equals(keyed.get(EditSession.Keyed.EFFECT));
+        for (Chip chip : mEffectChips) {
+            if (chip.value.equals(starfield)) setVisible(chip.view, offered);
+            if (readsNone && chip.value.equals(none)) showChip(chip.view, true, accent);
+            else showKeyedChip(chip, keyed, accent);
+        }
     }
 
     private void showKeyedChip(@NonNull Chip chip, @NonNull EditSession.Keyed keyed, int accent) {

@@ -94,18 +94,44 @@ public final class TerminalCard {
      */
     public static final List<String> EFFECTS = Collections.unmodifiableList(Arrays.asList(
         PaneRetroStyle.NONE.id(), PaneRetroStyle.CRT.id(), PaneRetroStyle.CRT_GREEN.id(),
-        PaneRetroStyle.CRT_AMBER.id(), PaneRetroStyle.CRT_MATERIAL.id(), PaneRetroStyle.TFT.id()));
+        PaneRetroStyle.CRT_AMBER.id(), PaneRetroStyle.CRT_MATERIAL.id(), PaneRetroStyle.TFT.id(),
+        PaneRetroStyle.STARFIELD.id()));
 
     @StringRes
     static final int[] EFFECT_NAMES = {R.string.editor_st_effect_none,
         R.string.editor_st_effect_crt, R.string.editor_st_effect_green,
         R.string.editor_st_effect_amber, R.string.editor_st_effect_material,
-        R.string.editor_st_effect_tft};
+        R.string.editor_st_effect_tft, R.string.editor_st_effect_starfield};
 
     /** The tile of the stored effect; None for an unknown one, as the panes read it. */
     public static int effectIndex(@Nullable String id) {
+        return effectIndex(id, true);
+    }
+
+    /** {@link #effectIndex(String)} where Starfield, when not offered, reads as None. */
+    public static int effectIndex(@Nullable String id, boolean starfieldOffered) {
         int index = id == null ? -1 : EFFECTS.indexOf(id);
+        if (index >= tileCount(starfieldOffered)) return 0;
         return Math.max(0, index);
+    }
+
+    /** The effect the card selects for {@code stored}: None for a Starfield that is not offered. */
+    @NonNull
+    public static String shownEffect(@Nullable String stored, boolean starfieldOffered) {
+        return EFFECTS.get(effectIndex(stored, starfieldOffered));
+    }
+
+    /**
+     * Whether the Screen events and Composite signal rows stand: only under an effect that plays
+     * them, the CRT family ({@link PaneRetroStyle#usesCrt}), as the card shows it.
+     */
+    public static boolean showsCrtSwitches(@Nullable String stored, boolean starfieldOffered) {
+        return PaneRetroStyle.fromId(shownEffect(stored, starfieldOffered)).usesCrt();
+    }
+
+    /** How many tiles show: Starfield, the last, only where it is offered. */
+    public static int tileCount(boolean starfieldOffered) {
+        return starfieldOffered ? EFFECTS.size() : EFFECTS.size() - 1;
     }
 
     // ------------------------------------------------------------------------------- views
@@ -114,6 +140,8 @@ public final class TerminalCard {
     public interface Host {
         /** The Screen effect tile ({@link #effectIndex}). */
         int effect();
+        /** Whether the Starfield tile is offered ({@code PaneRetroEffect.starfieldOffered}). */
+        boolean starfieldOffered();
         void setEffect(int index);
     }
 
@@ -129,6 +157,10 @@ public final class TerminalCard {
         return row == Row.EFFECT ? effects(context, host) : null;
     }
 
+    /**
+     * Every effect's tile is built; Starfield's stands only while it is offered, read again on
+     * every restate, so Frost or the border crossing zero shows or hides it on the open card.
+     */
     @NonNull
     private static CardRowView effects(@NonNull Context context, @NonNull Host host) {
         List<PreviewTilesRow.Tile> tiles = new ArrayList<>(EFFECTS.size());
@@ -137,9 +169,16 @@ public final class TerminalCard {
                 new EffectPreview(context, PaneRetroStyle.fromId(EFFECTS.get(i)))));
         PreviewTilesRow row = PreviewTilesRow.build(context, tiles, host.effect(),
             host::setEffect);
+        Runnable restate = () -> {
+            View starfield = row.tiles.get(EFFECTS.size() - 1);
+            int shown = host.starfieldOffered() ? View.VISIBLE : View.GONE;
+            if (starfield.getVisibility() != shown) starfield.setVisibility(shown);
+            row.select(host.effect());
+        };
+        restate.run();
         View section = CardRowView.section(context,
             context.getString(R.string.editor_st_section_screen_effect), null, true, row.root);
-        return new CardRowView(section, () -> row.select(host.effect()));
+        return new CardRowView(section, restate);
     }
 
     // ---------------------------------------------------------------------------- previews
@@ -160,6 +199,7 @@ public final class TerminalCard {
         @ColorInt static final int SCREEN = 0xFF1B1B21;
         @ColorInt static final int CRT_GLASS = 0xFF9AA3B2;
         @ColorInt static final int TFT_PANEL = 0xFF4A5A95;
+        @ColorInt static final int NIGHT = 0xFF0E1226;
 
         EffectPreview(@NonNull Context context, @NonNull PaneRetroStyle style) {
             super(context);
@@ -201,6 +241,9 @@ public final class TerminalCard {
                 case TFT:
                     mPaint.setColor(TFT_PANEL);
                     break;
+                case STARFIELD:
+                    mPaint.setColor(NIGHT);
+                    break;
                 case NONE:
                 default:
                     mPaint.setColor(SCREEN);
@@ -223,6 +266,13 @@ public final class TerminalCard {
                     canvas.drawRect(x, mRect.top, x + line, mRect.bottom, mPaint);
                 for (float y = mRect.top; y < mRect.bottom; y += step)
                     canvas.drawRect(mRect.left, y, mRect.right, y + line, mPaint);
+            } else if (style == PaneRetroStyle.STARFIELD) {
+                mPaint.setColor(0xFFE8ECFF);
+                float s = Math.max(1f, d);
+                star(canvas, mRect.left + 6f * d, mRect.top + 5f * d, s);
+                star(canvas, mRect.left + 17f * d, mRect.top + 12f * d, 1.5f * s);
+                star(canvas, mRect.left + 28f * d, mRect.top + 6f * d, s);
+                star(canvas, mRect.left + 10f * d, mRect.top + 17f * d, s);
             } else {
                 // The plain terminal: a prompt and its cursor.
                 mPaint.setColor(0xFFC9C9D1);
@@ -232,6 +282,10 @@ public final class TerminalCard {
                     mRect.top + 8f * d, mPaint);
             }
             canvas.restore();
+        }
+
+        private void star(@NonNull Canvas canvas, float x, float y, float size) {
+            canvas.drawRect(x, y, x + size, y + size, mPaint);
         }
 
         @ColorInt

@@ -313,7 +313,12 @@ public class GlassRefractionTest {
         // lens zone adds one tap of the wallpaper outside its outline. Four of each in the text:
         // three on the split path, one plain; the concave lens's one, which reads that sample and
         // returns; and the outside tap.
-        assertEquals(6, count(GlassRefraction.AGSL, "content.eval("));
+        // The Starfield's starlight is read only under its one sky (uStarRing above 0), where it
+        // takes the place of the pane look's own twelve: counted apart.
+        String starlight = com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset");
+        assertEquals(6, count(GlassRefraction.AGSL.replace(starlight, ""), "content.eval("));
+        assertEquals(4 + com.termux.app.terminal.StarfieldSky.GLASS_RING_TAPS,
+            count(starlight, "content.eval("));
         assertEquals(4, count(GlassRefraction.AGSL, "sharp.eval("));
     }
 
@@ -1001,5 +1006,36 @@ public class GlassRefractionTest {
         assertEquals(500f, GlassRefraction.frameInset(500f, 0f, 1000f), 0f);
         assertEquals(GlassRefraction.FRAME_MARGIN_PX, GlassRefraction.frameInset(-30f, 0f, 1000f), 0f);
         assertEquals(1000f - GlassRefraction.FRAME_MARGIN_PX, GlassRefraction.frameInset(1300f, 0f, 1000f), 0f);
+    }
+
+    /**
+     * The Starfield's one sky takes the wallpaper's starlight off the frame where it is sampled,
+     * from the pixel's own sample, before the tone and long before the rim's light is added, so
+     * the slab keeps its rim; off (a ring of 0) the program reads as before.
+     */
+    @Test
+    public void starlightComesOffTheFrameBeforeTheRim() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains(com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset")));
+        int subtract = agsl.indexOf("col.rgb = max(col.rgb - starK, half3(0.0));");
+        assertTrue(subtract > 0);
+        assertTrue("before the tone", subtract < agsl.indexOf("col = glassColour(col);"));
+        assertTrue("before the rim's line", subtract < agsl.indexOf("float lineCore ="));
+        assertTrue(agsl.contains("if (uStarRing > 0.0) starK = starlight(fg, g.rgb,"));
+        assertTrue(agsl.contains("if (uStarRing > 0.0) starK = starlight(f, col.rgb,"));
+    }
+
+    /**
+     * Under the one sky the sharp picture is not mixed in (Clear's face, the sharp lens edge):
+     * its stars are not starless, so the share is zeroed after Clear's face sets it and before
+     * any sharp sample is read.
+     */
+    @Test
+    public void oneSkyMixesNoSharpPicture() {
+        String agsl = GlassRefraction.AGSL;
+        int zeroed = agsl.indexOf("if (uStarRing > 0.0) clarityK = 0.0;");
+        assertTrue(zeroed > 0);
+        assertTrue("after Clear's face", zeroed > agsl.indexOf("clarityK = mix(clarityK, 1.0, faceMix);"));
+        assertTrue("before any sharp sample", zeroed < agsl.indexOf("sharp.eval("));
     }
 }

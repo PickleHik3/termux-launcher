@@ -266,13 +266,18 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (store != null) com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mChoiceListener);
     }
 
-    /** From onStop: the layer goes away with the screen it was drawn on. */
+    /**
+     * From onStop: the layer goes away with the screen it was drawn on. Its program stays the
+     * running one: onStart puts the same layer back, and only a different wallpaper by then
+     * ({@link Running#installing}, or none) clears it, so a return to Home does not flip the panes'
+     * sky while the program builds again.
+     */
     public void detach() {
         mAttached = false;
         LatencyProbe.clearCommitListener(this);
         unlistenForChoice();
         ScenePreview.removeListener(mPreviewListener);
-        removeLayer();
+        removeLayer(false);
     }
 
     /** Every window touch: the pointer for {@code iMouse}; a touch-down also re-reads the properties (at most once a second). */
@@ -394,6 +399,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             installLayer(spec);
             mRunningStamp = spec.debugFile ? null : mStoredStamp;
         }
+        // No layer (a photo now, or no shader support): no program runs, whatever ran before a stop.
+        if (mLayer == null) sRunning.publish(null, null);
         SceneLayerView layer = mLayer;
         if (layer == null || spec == null) return;
         String rateProp = RATE.get(now);
@@ -443,7 +450,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             return;
         }
         Log.i(TAG, "edited shader " + motion + " passed, rebuilding the layer");
-        removeLayer();
+        // The running source stays until the replacement builds (or the layer gives up).
+        removeLayer(false);
         poll();
     }
 
@@ -543,8 +551,19 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
+        SceneLayerView[] built = new SceneLayerView[1];
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
-            reason -> onLayerReverted(spec, reason));
+            new SceneLayerView.Listener() {
+                @Override public void onRevert(@NonNull String reason) {
+                    onLayerReverted(spec, reason);
+                }
+
+                @Override public void onBuilt(@NonNull String source) {
+                    sRunning.built(built[0], mLayer, source, spec.key);
+                }
+            });
+        built[0] = layer;
+        sRunning.installing(spec.key);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, 0);
         // The backdrop's own parent holds the layer, so it sits directly above the backdrop wherever
         // the backdrop lives (the ground layer; the root container before the window layers).
@@ -656,6 +675,11 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void removeLayer() {
+        removeLayer(true);
+    }
+
+    /** {@code cleared}: no program runs after this; false when a rebuilt layer follows at once. */
+    private void removeLayer(boolean cleared) {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
@@ -671,6 +695,72 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.destroy();
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         LiveSceneFrame.clear();
+        if (cleared) sRunning.publish(null, null);
+    }
+
+    /** What reads the running program's source; main thread. */
+    public interface RunningListener {
+        /** {@code source} is the text the scene's program was built from, null with none on screen. */
+        void onRunning(@Nullable String source);
+    }
+
+    @NonNull private static final Running sRunning = new Running();
+
+    /**
+     * The source of the shader the wallpaper draws right now: set when a layer's program builds,
+     * cleared when the layer goes for good. An edit that does not pass, a passed edit until its
+     * replacement builds, and a stop until the next start leave it as it was. Main thread.
+     */
+    @Nullable
+    public static String runningSource() {
+        return sRunning.source();
+    }
+
+    /** The one reader of {@link #runningSource} changes (the Starfield panes), or null. Main thread. */
+    public static void setRunningListener(@Nullable RunningListener listener) {
+        sRunning.setListener(listener);
+    }
+
+    /**
+     * The running program's source and the layer key it was built for, told to its listener on
+     * every change. Pure, so the rules are tested without an activity. Main thread.
+     */
+    public static final class Running {
+        @Nullable String source;
+        @Nullable String key;
+        @Nullable RunningListener listener;
+
+        @Nullable
+        public String source() {
+            return source;
+        }
+
+        public void setListener(@Nullable RunningListener listener) {
+            this.listener = listener;
+        }
+
+        /** A layer's program built: published only while that layer is still the one up. */
+        public void built(@Nullable Object layer, @Nullable Object current, @NonNull String source,
+                   @NonNull String key) {
+            if (layer != null && layer == current) publish(source, key);
+        }
+
+        /**
+         * A layer for {@code key} goes up: a source left from another wallpaper is stale now; one
+         * of the same key (a start after a stop, a passed edit) stays until the new one builds.
+         */
+        public void installing(@NonNull String key) {
+            if (!key.equals(this.key)) publish(null, null);
+        }
+
+        /** {@code source} runs now for {@code key}; null when no program runs. */
+        public void publish(@Nullable String source, @Nullable String key) {
+            this.key = source == null ? null : key;
+            if (source == null ? this.source == null : source.equals(this.source)) return;
+            this.source = source;
+            RunningListener l = listener;
+            if (l != null) l.onRunning(source);
+        }
     }
 
     /**

@@ -130,7 +130,9 @@ public class ChromeRetroEffectTest {
     @Test public void homeChromeIsDrawnPlainAndTheTerminalWearsTheStyle() {
         for (PaneRetroStyle style : PaneRetroStyle.values()) {
             assertEquals(PaneRetroStyle.NONE, ChromeRetroEffect.chromeStyle(style, true));
-            assertEquals(style, ChromeRetroEffect.chromeStyle(style, false));
+            // Starfield is a pane look: the chrome draws nothing for it.
+            assertEquals(style == PaneRetroStyle.STARFIELD ? PaneRetroStyle.NONE : style,
+                ChromeRetroEffect.chromeStyle(style, false));
         }
         assertEquals(PaneRetroStyle.NONE, ChromeRetroEffect.chromeStyle(null, false));
     }

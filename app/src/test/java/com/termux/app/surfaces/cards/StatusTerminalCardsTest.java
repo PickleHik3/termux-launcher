@@ -122,6 +122,23 @@ public class StatusTerminalCardsTest {
         assertFalse(StatusBarCard.cameraGapOn(TERMUX_APP.STATUS_BAR_CUTOUT_OFF));
     }
 
+    /**
+     * The EFFECT row's summary names what the card selects, and the Screen events and Composite
+     * signal rows stand only under an effect that plays them (the CRT family).
+     */
+    @Test
+    public void effectSummaryAndCrtSwitchesFollowTheShownEffect() {
+        assertEquals("starfield", TerminalCard.shownEffect("starfield", true));
+        assertEquals("a hidden Starfield reads None", "none",
+            TerminalCard.shownEffect("starfield", false));
+        assertEquals("none", TerminalCard.shownEffect(null, true));
+        assertTrue(TerminalCard.showsCrtSwitches("crt_amber", false));
+        assertFalse("Starfield plays neither", TerminalCard.showsCrtSwitches("starfield", true));
+        assertFalse(TerminalCard.showsCrtSwitches("starfield", false));
+        assertFalse("TFT plays neither", TerminalCard.showsCrtSwitches("tft", true));
+        assertFalse(TerminalCard.showsCrtSwitches("none", true));
+    }
+
     @Test
     public void theTrailAndEffectTilesFollowTheStoredValues() {
         assertEquals(7, TerminalCard.TRAILS.size());
@@ -130,8 +147,13 @@ public class StatusTerminalCardsTest {
         assertEquals(2, TerminalCard.trailIndex(true, "motion_blur"));
         assertEquals("an unknown style reads Default", 1, TerminalCard.trailIndex(true, "nope"));
         assertEquals("a stored off is never a style", 1, TerminalCard.trailIndex(true, "off"));
-        assertEquals(Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft"),
-            TerminalCard.EFFECTS);
+        assertEquals(Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft",
+            "starfield"), TerminalCard.EFFECTS);
+        assertEquals(6, TerminalCard.effectIndex("starfield"));
+        assertEquals("not offered reads None", 0, TerminalCard.effectIndex("starfield", false));
+        assertEquals(5, TerminalCard.effectIndex("tft", false));
+        assertEquals(6, TerminalCard.tileCount(false));
+        assertEquals(7, TerminalCard.tileCount(true));
         assertEquals(4, TerminalCard.effectIndex("crt_material"));
         assertEquals(0, TerminalCard.effectIndex("nope"));
         assertEquals(0, TerminalCard.effectIndex(null));
@@ -404,7 +426,7 @@ public class StatusTerminalCardsTest {
         CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
         f.layOut(effects.view);
         List<View> effectTiles = tiles(effects.view);
-        assertEquals(6, effectTiles.size());
+        assertEquals(7, effectTiles.size());
         assertEquals("Material", String.valueOf(effectTiles.get(4).getContentDescription()));
         effectTiles.get(4).performClick();
         assertEquals(4, host.effect);
@@ -449,11 +471,80 @@ public class StatusTerminalCardsTest {
         @Override public void openCameraGap() { cameraGapOpened++; }
     }
 
+    @Test
+    public void starfieldTileShowsOnlyWhereOffered() {
+        Fixture f = new Fixture(1f);
+        FakeTerminal host = new FakeTerminal();
+        host.starfield = false;
+        CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
+        f.layOut(effects.view);
+        assertEquals(6, shownTiles(effects.view).size());
+    }
+
+    /**
+     * Frost crossing zero on the open card turns the glass off and on: the Starfield tile goes
+     * and comes back in place, and a stored Starfield, read as None meanwhile, is chosen again.
+     */
+    @Test
+    public void frostChangesStarfieldAvailabilityInPlace() {
+        Fixture f = new Fixture(1f);
+        StoredTerminal host = new StoredTerminal();
+        host.stored = "starfield";
+        CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
+        f.layOut(effects.view);
+        View starfield = tiles(effects.view).get(6);
+        assertEquals(7, shownTiles(effects.view).size());
+        assertTrue("a stored Starfield is chosen", starfield.isSelected());
+
+        host.frost = 0;   // glass off
+        effects.restate();
+        f.layOut(effects.view);
+        assertEquals(6, shownTiles(effects.view).size());
+        assertEquals(View.GONE, starfield.getVisibility());
+        assertTrue("None reads chosen", tiles(effects.view).get(0).isSelected());
+        assertEquals("the stored id stays", "starfield", host.stored);
+
+        host.frost = 8;   // glass back
+        effects.restate();
+        f.layOut(effects.view);
+        assertEquals(7, shownTiles(effects.view).size());
+        assertTrue("the stored Starfield is chosen again", starfield.isSelected());
+        assertTrue(!tiles(effects.view).get(0).isSelected());
+    }
+
     private static final class FakeTerminal implements TerminalCard.Host {
         int effect;
 
         @Override public int effect() { return effect; }
+        boolean starfield = true;
+        @Override public boolean starfieldOffered() { return starfield; }
         @Override public void setEffect(int index) { effect = index; }
+    }
+
+    /** A host over stored values, as the editor's: glass is on while Frost is above zero. */
+    private static final class StoredTerminal implements TerminalCard.Host {
+        String stored = "none";
+        int frost = 8;
+
+        @Override public boolean starfieldOffered() {
+            return com.termux.app.terminal.PaneRetroEffect.starfieldOffered(33,
+                com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(true, frost, 0, true));
+        }
+        @Override public int effect() {
+            return TerminalCard.effectIndex(stored, starfieldOffered());
+        }
+        @Override public void setEffect(int index) {
+            if (index >= 0 && index < TerminalCard.tileCount(starfieldOffered()))
+                stored = TerminalCard.EFFECTS.get(index);
+        }
+    }
+
+    @NonNull
+    private static List<View> shownTiles(@NonNull View root) {
+        List<View> out = new ArrayList<>();
+        for (View tile : tiles(root))
+            if (tile.getVisibility() == View.VISIBLE) out.add(tile);
+        return out;
     }
 
     // ---------------------------------------------------------------------------- helpers

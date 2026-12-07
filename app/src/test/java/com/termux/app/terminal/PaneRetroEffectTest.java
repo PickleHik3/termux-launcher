@@ -177,4 +177,20 @@ public class PaneRetroEffectTest {
         frame.layout(0, 0, 300, 300);
         assertEquals(300, frame.getWidth());
     }
+
+    @Test public void starfieldIsOfferedOnlyWithGlassOnAndShaderApi() {
+        assertTrue(PaneRetroEffect.starfieldOffered(Build.VERSION_CODES.TIRAMISU, true));
+        assertTrue(PaneRetroEffect.starfieldOffered(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, true));
+        assertFalse(PaneRetroEffect.starfieldOffered(Build.VERSION_CODES.TIRAMISU, false));
+        assertFalse(PaneRetroEffect.starfieldOffered(Build.VERSION_CODES.S, true));
+        assertFalse(PaneRetroEffect.starfieldOffered(Build.VERSION_CODES.S, false));
+    }
+
+    @Test public void terminalGlassIsOnWithBorderAndBlurOrGrain() {
+        assertTrue(PaneRetroEffect.terminalGlassOn(true, 8, 0, true));
+        assertTrue(PaneRetroEffect.terminalGlassOn(true, 0, 3, true));
+        assertFalse(PaneRetroEffect.terminalGlassOn(true, 0, 0, true));
+        assertFalse(PaneRetroEffect.terminalGlassOn(true, 8, 3, false));
+        assertFalse("system wallpaper off", PaneRetroEffect.terminalGlassOn(false, 8, 3, true));
+    }
 }

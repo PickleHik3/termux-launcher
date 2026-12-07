@@ -17,10 +17,13 @@ public class PaneBezelTest {
     private static final float H = 2000f;
 
     @Test
-    public void everyEffectWearsTheBezelAndNoneTakesItOff() {
+    public void everyCardEffectWearsTheBezelAndNoneOrStarfieldTakesItOff() {
         assertFalse(PaneBezel.worn(PaneRetroStyle.NONE));
+        // Starfield is drawn on the pane's glass, not through the card: no bezel.
+        assertFalse(PaneBezel.worn(PaneRetroStyle.STARFIELD));
         for (PaneRetroStyle style : PaneRetroStyle.values())
-            if (style != PaneRetroStyle.NONE) assertTrue(style.name(), PaneBezel.worn(style));
+            if (style != PaneRetroStyle.NONE && style != PaneRetroStyle.STARFIELD)
+                assertTrue(style.name(), PaneBezel.worn(style));
         assertEquals(0, PaneBezel.sidePx(false, DENSITY));
         assertEquals(0, PaneBezel.topBottomPx(false, DENSITY));
         assertEquals(22, PaneBezel.sidePx(true, DENSITY));
