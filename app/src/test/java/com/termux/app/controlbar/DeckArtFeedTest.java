@@ -72,8 +72,9 @@ public class DeckArtFeedTest {
 
         @Override public int budgetBytes() { return budget; }
         @Override public int bytesPerApp(float density) { return perApp; }
-        @Override public void invalidateAll() { held.clear(); }
-        @Override public boolean iconPackChanged() { return false; }
+        @Override public void invalidateAll(float density) { held.clear(); }
+        boolean packChanged;
+        @Override public boolean iconPackChanged() { boolean was = packChanged; packChanged = false; return was; }
     }
 
     /** One app's art: two 10x10 bitmaps, 800 bytes. */
@@ -195,5 +196,32 @@ public class DeckArtFeedTest {
         art.reset(2, 10);
         assertEquals(0, art.bytes());
         assertNull(art.get(0));
+    }
+
+    @Test
+    public void newIconPackRejectsOldShadowAndBeadJobs() {
+        int perApp = newArt().bytes();
+        FakeRenders renders = new FakeRenders(10 * perApp, perApp);
+        List<Runnable> work = new ArrayList<>();
+        List<Runnable> main = new ArrayList<>();
+        DeckArtFeed feed = new DeckArtFeed(1f, () -> { }, renders, work::add, main::add);
+        List<ControlBarView.PinnedApp> pins = new ArrayList<>(apps(2));
+        // Entries are needed for apps to count: apps() builds them.
+        feed.setApps(pins);
+        feed.askBead(0xFF00FF00);
+        List<Runnable> oldWork = new ArrayList<>(work);
+        work.clear();
+        renders.packChanged = true;
+        feed.setApps(pins);
+        List<Runnable> newWork = new ArrayList<>(work);
+        work.clear();
+        int shadowsBefore = renders.shadowAt.size();
+        int beadsBefore = renders.beadAt.size();
+        runAll(oldWork);
+        runAll(main);
+        assertEquals("old-pack shadow job did not render", shadowsBefore, renders.shadowAt.size());
+        assertEquals("old-pack bead job did not render", beadsBefore, renders.beadAt.size());
+        assertNull("the old pack's shadow is not published", feed.shadow());
+        assertFalse(newWork.isEmpty());
     }
 }

@@ -62,8 +62,8 @@ final class DeckArtFeed {
         /** What one app's art takes at {@code density}. */
         int bytesPerApp(float density);
 
-        /** Drops everything rendered. */
-        void invalidateAll();
+        /** Drops everything rendered; only art at {@code density} is held from now on. */
+        void invalidateAll(float density);
 
         /** Whether the icon pack changed since last asked: what the old one rendered no longer fits. */
         boolean iconPackChanged();
@@ -142,7 +142,9 @@ final class DeckArtFeed {
         mArt.reset(apps.size(), renders.budgetBytes());
         // A new icon pack keys new renders; what the old one rendered is dropped.
         if (renders.iconPackChanged()) {
-            renders.invalidateAll();
+            renders.invalidateAll(mDensity);
+            // Jobs asked under the old pack stop and drop, as for a new size.
+            mSize++;
             mShadow = null;
             mShadowAsked = false;
             mBead = null;
@@ -196,7 +198,7 @@ final class DeckArtFeed {
         if (!(density > 0f) || density == mDensity) return;
         mDensity = density;
         mSize++;
-        if (mRenders != null) mRenders.invalidateAll();
+        if (mRenders != null) mRenders.invalidateAll(density);
         mShadow = null;
         mShadowAsked = false;
         mBead = null;
@@ -290,8 +292,8 @@ final class DeckArtFeed {
                 return AppDeckArtCache.bytesPerApp(density);
             }
 
-            @Override public void invalidateAll() {
-                cache.invalidateAll();
+            @Override public void invalidateAll(float density) {
+                cache.invalidateAll(density);
             }
 
             @Override public boolean iconPackChanged() {
