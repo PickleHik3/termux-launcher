@@ -73,6 +73,17 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
         /** A line in the sheet's own words (a pick that could not be placed). */
         default void notice(@NonNull String message) { }
+
+        /**
+         * A screen point carried over edit mode's miniature as the desktop's own point, into
+         * {@code out}; false where it is off the picture (a release there places nothing). The
+         * identity where the desktop is drawn at full size.
+         */
+        default boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+            out[0] = rawX;
+            out[1] = rawY;
+            return true;
+        }
     }
 
     private final Host mHost;
@@ -499,9 +510,28 @@ public final class AddSheetController implements EditModeController.AddSheet {
             pick(widgetItem(item));
             return;
         }
-        if (!widgets.beginCarry(item, card, rawX, rawY)) return;
-        view.forwardCarryTo(widgets.carryTarget());
+        float[] point = mPoint;
+        if (!mHost.toDesktop(rawX, rawY, point)) point = new float[] {rawX, rawY};
+        if (!widgets.beginCarry(item, card, point[0], point[1])) return;
+        View pane = widgets.carryTarget();
+        // The pane reads the finger in the desktop's own coordinates: each event is carried
+        // through the miniature, and a release off the picture is a cancel (it places nothing).
+        view.forwardCarryTo(event -> {
+            float[] at = mPoint;
+            boolean in = mHost.toDesktop(event.getRawX(), event.getRawY(), at);
+            int action = event.getActionMasked();
+            if (!in && action == MotionEvent.ACTION_UP) action = MotionEvent.ACTION_CANCEL;
+            MotionEvent mapped = MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action,
+                at[0], at[1], event.getMetaState());
+            pane.getLocationOnScreen(mPaneAt);
+            mapped.offsetLocation(-mPaneAt[0], -mPaneAt[1]);
+            pane.dispatchTouchEvent(mapped);
+            mapped.recycle();
+        });
     }
+
+    @NonNull private final float[] mPoint = new float[2];
+    @NonNull private final int[] mPaneAt = new int[2];
 
     // ---------------------------------------------------------------- carrying an entry
 
@@ -555,10 +585,14 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddItem item = mCarried;
         if (item == null) return;
         AddTarget over = null;
+        // Targets measure the desktop: the finger is carried through edit mode's miniature, and off
+        // the picture no target is under it.
+        float[] at = mPoint;
+        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
         // The order is the hold's; whether each still takes the entry is asked live.
-        for (int i = 0; i < mCarryOrder.size(); i++) {
+        for (int i = 0; onPicture && i < mCarryOrder.size(); i++) {
             AddTarget target = mCarryOrder.get(i);
-            if (target.canPlace(item, null) && target.carryOver(item, rawX, rawY)) {
+            if (target.canPlace(item, null) && target.carryOver(item, at[0], at[1])) {
                 over = target;
                 break;
             }
@@ -581,7 +615,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddItem item = mCarried;
         AddTarget target = mCarryTarget;
         mCarryTarget = null;
-        String placed = item == null || target == null ? null : target.dropAt(item, rawX, rawY);
+        float[] at = mPoint;
+        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
+        String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
         if (placed != null) mHost.select(placed);
     }

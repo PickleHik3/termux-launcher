@@ -198,6 +198,30 @@ public class AddSheetControllerTest {
         assertTrue("dock taps placed nothing", dock.placed.isEmpty());
     }
 
+    @Test public void carriesLandWhereTheyAreReleasedOnTheMiniature() {
+        Fixture f = new Fixture();
+        f.miniature = 0.5f;
+        f.pictureBottom = 800f;
+        FakeTarget home = new FakeTarget(ThingIds.WIDGET_PREFIX, AddItem.KIND_APP);
+        home.behindOthers = true;
+        home.reach = 10_000f;
+        f.providers.add(home);
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(APP, 50f, 60f);
+        assertEquals("the target hears the desktop's point under the picture's", 100f, home.lastX, 0f);
+        f.touch(MotionEvent.ACTION_MOVE, 300f, 400f);
+        assertEquals(600f, home.lastX, 0f);
+        f.touch(MotionEvent.ACTION_UP, 300f, 400f);
+        assertEquals("dropped where it was released on the picture", 1, home.dropped);
+
+        // Released off the picture: nothing is placed.
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(APP, 50f, 60f);
+        f.touch(MotionEvent.ACTION_MOVE, 300f, 900f);
+        f.touch(MotionEvent.ACTION_UP, 300f, 900f);
+        assertEquals("a release off the picture places nothing", 1, home.dropped);
+    }
+
     @Test public void closingDuringCarryCancelsHomeDrag() {
         Fixture f = new Fixture();
         FakeTarget home = new FakeTarget(ThingIds.WIDGET_PREFIX, AddItem.KIND_APP);
@@ -391,6 +415,9 @@ public class AddSheetControllerTest {
         final List<String> selected = new ArrayList<>();
         @Nullable WidgetAddSource widgets;
         final AddSheetController sheet;
+        /** Edit mode's miniature as the host maps it: a scale about the origin, and its bottom on screen. */
+        float miniature = 1f;
+        float pictureBottom = Float.MAX_VALUE;
 
         Fixture() {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
@@ -423,6 +450,11 @@ public class AddSheetControllerTest {
                 @Override public void select(@NonNull String thingId) { selected.add(thingId); }
                 @Override public void searchFocus(@Nullable View editor) { }
                 @Override public void listenLook(@Nullable Runnable changed) { }
+                @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+                    out[0] = rawX / miniature;
+                    out[1] = rawY / miniature;
+                    return rawY < pictureBottom;
+                }
             });
         }
 
