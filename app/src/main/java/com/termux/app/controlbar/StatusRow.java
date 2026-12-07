@@ -121,6 +121,34 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockItem> topItems(@Nullable DockLayout home) {
+        return oneLine(rowItems(home));
+    }
+
+    /**
+     * {@code items} as the top bar's one line holds them: each on line 0 in its own cells, in cell
+     * order. The status row may be a band of lines where two blocks share cells on different lines;
+     * on one line the upper one keeps the cells and the lower one is not drawn on top (it still
+     * stands in the Dock's row).
+     */
+    @NonNull
+    static List<DockItem> oneLine(@NonNull List<DockItem> items) {
+        boolean flat = true;
+        for (DockItem item : items) flat &= item.line() == 0;
+        if (flat) return items;
+        List<DockItem> out = new ArrayList<>(items.size());
+        for (DockItem item : items) {
+            DockItem flatItem = item.withLine(0);
+            boolean taken = false;
+            for (DockItem kept : out) taken |= kept.overlaps(flatItem);
+            if (!taken) out.add(flatItem);
+        }
+        Collections.sort(out, (a, b) -> Integer.compare(a.first(), b.first()));
+        return Collections.unmodifiableList(out);
+    }
+
+    /** The status blocks of Home's status row, on whichever line of it each stands. */
+    @NonNull
+    private static List<DockItem> rowItems(@Nullable DockLayout home) {
         if (home == null) return statusItems(DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS));
         for (DockRow row : home.rows()) {
             List<DockItem> items = statusItems(row);
@@ -136,7 +164,8 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockBlock> topAddable(@Nullable DockLayout home) {
-        List<DockItem> drawn = topItems(home);
+        // Every status block the row holds counts, a lower-line one the bar leaves out included.
+        List<DockItem> drawn = rowItems(home);
         List<DockBlock> out = new ArrayList<>();
         for (DockBlock block : DockBlock.values()) {
             if (!block.isStatus()) continue;

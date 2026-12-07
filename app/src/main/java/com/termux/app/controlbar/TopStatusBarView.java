@@ -170,6 +170,8 @@ final class TopStatusBarView extends View {
      * happens when they are the ones shown.
      */
     void setItems(@NonNull List<DockItem> items, int cells) {
+        // The bar is one line: a tall status row's lower-line blocks never stand over another (StatusRow.oneLine).
+        items = StatusRow.oneLine(items);
         if (cells == mCells && items.equals(mItems)) return;
         mItems = items;
         mCells = cells;
