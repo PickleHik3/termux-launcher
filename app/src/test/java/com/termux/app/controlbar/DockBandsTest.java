@@ -19,6 +19,8 @@ import java.util.List;
 /** The bands' heights: one policy the measure pass, the placing pass and the stage agree on. */
 public class DockBandsTest {
 
+    private static final ControlBarPlacement.Place HOME = ControlBarPlacement.Place.HOME;
+
     private static final float EPS = 1e-4f;
 
     private static DockItem key(String name, int first) {
@@ -32,24 +34,27 @@ public class DockBandsTest {
     @Test
     public void aOneLineRowKeepsTodaysHeight() {
         DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList()).withRowHeightDp(56);
-        assertEquals(56f, DockBands.bandDp(band(1, key("esc", 0)), layout), EPS);
+        assertEquals(56f, DockBands.bandDp(band(1, key("esc", 0)), layout, HOME), EPS);
         // A block row keeps the block's own height, even under a taller line.
         assertEquals(ControlBarPlacement.HOME_BOTTOM_ROW_DP,
-            DockBands.bandDp(band(1, DockItem.block(DockBlock.PINNED_APPS, 0, 6)), layout), EPS);
-        assertEquals(ControlBarPlacement.ROW_DP,
-            DockBands.bandDp(band(1, DockItem.block(DockBlock.PLACE, 0, 2)), layout), EPS);
+            DockBands.bandDp(band(1, DockItem.block(DockBlock.PINNED_APPS, 0, 6)), layout, HOME), EPS);
+        assertEquals(ControlBarPlacement.HOME_TOP_ROW_DP,
+            DockBands.bandDp(band(1, DockItem.block(DockBlock.PLACE, 0, 2)), layout, HOME), EPS);
+        // A Workspace's place row (its Workspaces capsule) keeps a full row.
+        assertEquals(ControlBarPlacement.ROW_DP, DockBands.bandDp(band(1, DockItem.block(DockBlock.PLACE, 0, 2)),
+            layout, ControlBarPlacement.Place.WORKSPACE), EPS);
     }
 
     @Test
     public void aBandOfLinesIsItsLinesAndNeverLessThanItsBlock() {
         DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList()).withRowHeightDp(44);
         float gap = DockButtonRows.ROW_GAP_DP;
-        assertEquals(2 * 44f + gap, DockBands.bandDp(band(2, key("esc", 0)), layout), EPS);
+        assertEquals(2 * 44f + gap, DockBands.bandDp(band(2, key("esc", 0)), layout, HOME), EPS);
         assertEquals(Math.max(2 * 44f + gap, ControlBarPlacement.HOME_BOTTOM_ROW_DP),
-            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), layout), EPS);
+            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), layout, HOME), EPS);
         DockLayout short36 = layout.withRowHeightDp(36);
         assertEquals(Math.max(2 * 36f + gap, ControlBarPlacement.HOME_BOTTOM_ROW_DP),
-            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), short36), EPS);
+            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), short36, HOME), EPS);
     }
 
     @Test
@@ -59,7 +64,7 @@ public class DockBandsTest {
         DockRow buttons = band(1, key("up", 0));
         DockLayout layout = DockLayout.of(Arrays.asList(buttons, apps)).withRowHeightDp(48);
         // Measure: the Dock's thickness.
-        float measured = DockPlacement.gridDp(layout, false);
+        float measured = DockPlacement.gridDp(layout, false, HOME);
         // Place: the rows the staged grid stands, one after another.
         DockButtonRows staged = DockButtonRows.staged(layout, false);
         List<DockRow> grid = staged.gridRows(false);

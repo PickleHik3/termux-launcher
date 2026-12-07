@@ -1317,7 +1317,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The status row stands in one bar only: the Dock draws it while it holds it (StatusRow).
         if (layout != null) layout = StatusRow.forDock(mDockKind, layout, mStatusPlace);
         if (shipped != null) shipped = StatusRow.forDock(mDockKind, shipped, mStatusPlace);
-        DockButtonRows rows = DockButtonRows.of(layout, shipped);
+        DockButtonRows rows = DockButtonRows.of(layout, shipped,
+            ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
         sDockPages[mDockKind.ordinal()] = page;
@@ -1446,7 +1447,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
         DockLayout staged = dockLayout(kind);
-        DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping);
+        DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping,
+            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME));
         // The staged layout is the one the editor edits, status items included, so a drop lands where
         // the stage shows room. While the Dock does not hold the row, Home's status cells keep their
         // room but draw nothing (the top bar's outline is edit mode's); they keep their places for the row's return.

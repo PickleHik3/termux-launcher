@@ -154,7 +154,7 @@ public class ControlBarPlacementTest {
     public void thicknessDependsOnThePlaceOnlyInTwoRows() {
         ControlBarPlacement.Place home = ControlBarPlacement.Place.HOME;
         ControlBarPlacement.Place workspace = ControlBarPlacement.Place.WORKSPACE;
-        assertEquals(120f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
+        assertEquals(112f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
         assertEquals(104f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, workspace), 0f);
         for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
             assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place), 0f);
@@ -167,10 +167,13 @@ public class ControlBarPlacementTest {
     public void theRowsAndPaddingSumToTheTwoRowThickness() {
         for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
             assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place),
-                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()
+                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp(place)
                     + ControlBarPlacement.bottomRowDp(place), 0f);
         }
-        assertEquals(44f, ControlBarPlacement.topRowDp(), 0f);
+        assertEquals(36f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.HOME), 0f);
+        assertEquals(44f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.WORKSPACE), 0f);
+        assertEquals(112f, ControlBarPlacement.HOME_HEIGHT_DP, 0f);
+        assertEquals(104f, ControlBarPlacement.WORKSPACE_HEIGHT_DP, 0f);
     }
 
     @Test

@@ -36,16 +36,18 @@ public final class DockBands {
      * height; a band holding a block takes that block's own height as the fixed rows give it (the
      * app deck the Home app row's, the A–Z strip its letters' row, the place chip, marks and
      * readings the status row's), the tallest when it holds several, and a band of more than one
-     * line never less than its lines.
+     * line never less than its lines. {@code place} is the Dock's: its top row's height is its own
+     * ({@link ControlBarPlacement#topRowDp}).
      */
-    public static float bandDp(@NonNull DockRow row, @NonNull DockLayout layout) {
+    public static float bandDp(@NonNull DockRow row, @NonNull DockLayout layout,
+                               @NonNull ControlBarPlacement.Place place) {
         float blocks = 0f;
         boolean any = false;
         for (List<DockItem> page : row.pages()) {
             for (DockItem item : page) {
                 if (!item.isBlock()) continue;
                 any = true;
-                blocks = Math.max(blocks, blockRowDp(item.block()));
+                blocks = Math.max(blocks, blockRowDp(item.block(), place));
             }
         }
         float lines = linesDp(row.lines(), layout.rowHeightDp(), DockButtonRows.ROW_GAP_DP);
@@ -53,15 +55,15 @@ public final class DockBands {
         return any ? Math.max(blocks, lines) : lines;
     }
 
-    /** The height a one-line row holding {@code block} takes, dp. */
-    public static float blockRowDp(@NonNull DockBlock block) {
+    /** The height a one-line row holding {@code block} takes in {@code place}'s Dock, dp. */
+    public static float blockRowDp(@NonNull DockBlock block, @NonNull ControlBarPlacement.Place place) {
         switch (block) {
             case PINNED_APPS:
                 return ControlBarPlacement.HOME_BOTTOM_ROW_DP;
             case AZ:
                 return ControlBarPlacement.AZ_ROW_DP;
             default:
-                return ControlBarPlacement.ROW_DP;
+                return ControlBarPlacement.topRowDp(place);
         }
     }
 

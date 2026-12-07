@@ -164,7 +164,7 @@ public class ControlBarViewTest {
         assertTrue(view.placeMoving(now));
         org.junit.Assert.assertFalse(view.isLayoutRequested());
         // The rows stand from the outline's top, which starts at Home's.
-        assertEquals(view.getHeight() - 120f, view.contentTopPx(), 1f);
+        assertEquals(view.getHeight() - ControlBarPlacement.HOME_HEIGHT_DP, view.contentTopPx(), 1f);
         org.junit.Assert.assertFalse(view.placeMoving(now + PlaceMorph.HEIGHT_MS));
     }
 

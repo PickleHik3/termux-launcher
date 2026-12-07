@@ -3334,7 +3334,7 @@ public final class ControlBarView extends View {
                             @NonNull ControlBarPlacement.Place place, float sharedPx) {
         if (!tall) return sharedPx;
         return dp(line.contains(ControlBarRows.Zone.TOOLS) ? ControlBarPlacement.bottomRowDp(place)
-            : ControlBarPlacement.topRowDp());
+            : ControlBarPlacement.topRowDp(place));
     }
 
     private static boolean lineHasPills(@NonNull List<ControlBarRows.Zone> line) {
@@ -3978,7 +3978,8 @@ public final class ControlBarView extends View {
             if (alpha < 1f) {
                 float above = mTopRowTopPx;
                 layer = canvas.saveLayerAlpha(0f, above, getWidth(),
-                    above + dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()),
+                    above + dp(ControlBarPlacement.PAD_DP
+                        + ControlBarPlacement.topRowDp(ControlBarPlacement.Place.of(rows.home))),
                     Math.round(alpha * 255f));
             }
             drawTopRow(canvas, rows);

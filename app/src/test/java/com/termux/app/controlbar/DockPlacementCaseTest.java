@@ -89,11 +89,11 @@ public class DockPlacementCaseTest {
         DockLayout home = DockLayoutDefaults.home(true, false, true);
         DockLayout between = with(home, 1, keys(DockRow.Show.ALWAYS, "esc"));
         DockButtonRows rows = DockButtonRows.of(between, home);
-        // Status 44 + keys 44 + apps 68 + A–Z 24, inside 4 dp of padding above and under.
-        float expected = 2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.ROW_DP
+        // Status 36 + keys 44 + apps 68 + A–Z 24, inside 4 dp of padding above and under.
+        float expected = 2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.HOME_TOP_ROW_DP
             + DockLayout.DEFAULT_ROW_HEIGHT_DP + ControlBarPlacement.HOME_BOTTOM_ROW_DP
             + ControlBarPlacement.AZ_ROW_DP;
-        assertEquals(expected, DockPlacement.gridDp(between, false), 0f);
+        assertEquals(expected, DockPlacement.gridDp(between, false, ControlBarPlacement.Place.HOME), 0f);
         assertEquals(expected, rows.layoutDp(false), 0f);
         // Both phases read it: the room and the layout's thickness.
         assertEquals(expected, ControlBarMorph.roomDp(ControlBarMorph.State.HOME, ControlBarPlacement.Place.HOME,

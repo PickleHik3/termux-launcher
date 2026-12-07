@@ -481,7 +481,8 @@ public class ControlBarEditorStageTest {
         front(Place.home(0), homeWithKeys());
         DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
         float rows = 0f;
-        for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home);
+        for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home,
+            ControlBarPlacement.Place.HOME);
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         float density = activity.getResources().getDisplayMetrics().density;

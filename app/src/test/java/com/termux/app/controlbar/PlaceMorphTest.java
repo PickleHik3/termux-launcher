@@ -16,12 +16,12 @@ public class PlaceMorphTest {
 
     @Test
     public void theDockRunsFromHomesTwoRowsToAWorkspacesOneRow() {
-        assertEquals(120f, PlaceMorph.homeDp(false), EPS);
+        assertEquals(112f, PlaceMorph.homeDp(false), EPS);
         assertEquals(52f, PlaceMorph.workspaceDp(), EPS);
-        assertEquals(120f, PlaceMorph.heightDp(0f, false), EPS);
+        assertEquals(112f, PlaceMorph.heightDp(0f, false), EPS);
         assertEquals(52f, PlaceMorph.heightDp(1f, false), EPS);
         // Held inside the move.
-        assertEquals(120f, PlaceMorph.heightDp(-1f, false), EPS);
+        assertEquals(112f, PlaceMorph.heightDp(-1f, false), EPS);
         assertEquals(52f, PlaceMorph.heightDp(2f, false), EPS);
     }
 
@@ -49,12 +49,12 @@ public class PlaceMorphTest {
         for (int i = 0; i <= 30; i++) {
             float p = i / 30f;
             float h = PlaceMorph.heightDp(p, false);
-            assertEquals(120f + (52f - 120f) * CubicCurve.EMPHASIZED.at(p), h, EPS);
+            assertEquals(112f + (52f - 112f) * CubicCurve.EMPHASIZED.at(p), h, EPS);
             assertTrue(h <= last + EPS);
             last = h;
         }
         // Emphasized starts slowly: a tenth of the time covers well under half the way.
-        assertTrue(PlaceMorph.heightDp(0.1f, false) > 86f);
+        assertTrue(PlaceMorph.heightDp(0.1f, false) > 82f);
         assertEquals(300L, PlaceMorph.HEIGHT_MS);
     }
 
@@ -95,7 +95,7 @@ public class PlaceMorphTest {
 
     @Test
     public void theRowsRideTheOutlinesTop() {
-        // Bounds hold Home's 120 dp while the outline closes to 52 from the top.
+        // Bounds hold Home's 112 dp while the outline closes to 52 from the top.
         assertEquals(0f, PlaceMorph.rowTopPx(330f, 330f), EPS);
         assertEquals(330f - 143f, PlaceMorph.rowTopPx(330f, 143f), EPS);
         // At rest the rows stand where the layout puts them: the bounds are the outline.
