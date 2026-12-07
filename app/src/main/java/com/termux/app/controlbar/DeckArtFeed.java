@@ -44,7 +44,8 @@ final class DeckArtFeed {
     @Nullable private DockIconCache mSource;
     @Nullable private AppDeckArtCache mCache;
     @Nullable private ThreadPoolExecutor mExecutor;
-    @NonNull private AppDeckArt[] mArt = new AppDeckArt[0];
+    /** The art held per app, its pixels charged against the art cache's budget. */
+    @NonNull private final Held<AppDeckArt> mArt = new Held<>(AppDeckArt::bytes);
     @Nullable private Bitmap mShadow;
     private boolean mShadowAsked;
     @Nullable private AppDeckBead mBead;
@@ -62,7 +63,7 @@ final class DeckArtFeed {
     /** App {@code index}'s art, or null while it renders (or when it has no entry). */
     @Nullable
     AppDeckArt art(int index) {
-        return index >= 0 && index < mArt.length ? mArt[index] : null;
+        return mArt.get(index);
     }
 
     @Nullable
@@ -80,11 +81,16 @@ final class DeckArtFeed {
     void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
         mApps = apps;
         mGeneration++;
-        mArt = new AppDeckArt[apps.size()];
         boolean any = false;
         for (ControlBarView.PinnedApp app : apps) any |= app.entry != null;
-        if (!any) return;
+        if (!any) {
+            mArt.reset(apps.size(), 0);
+            return;
+        }
         AppDeckArtCache cache = cache();
+        // The feed holds no more pixels than the cache may: past that, the apps draw their plain icons.
+        mArt.reset(apps.size(), cache.budgetBytes());
+        int renders = Math.max(0, cache.budgetBytes() / Math.max(1, AppDeckArtCache.bytesPerApp(mDensity)));
         DockIconCache source = mSource;
         LauncherAppDataProvider provider = LauncherAppDataProvider.peekInstance();
         // A new icon pack keys new renders; what the old one rendered is dropped.
@@ -101,10 +107,12 @@ final class DeckArtFeed {
             LauncherAppEntry entry = apps.get(i).entry;
             if (entry == null) continue;
             AppDeckArt held = cache.peek(entry, mDensity);
-            if (held != null) mArt[i] = held;
-            else {
+            if (held != null) mArt.put(i, held);
+            else if (renders > 0) {
+                // Only what the budget can hold is rendered, so a long list does not churn the cache.
                 missing[i] = entry;
                 render = true;
+                renders--;
             }
         }
         askShadow();
@@ -117,9 +125,8 @@ final class DeckArtFeed {
                 if (art == null) continue;
                 final int index = i;
                 mMain.post(() -> {
-                    if (generation != mGeneration || index >= mArt.length) return;
-                    mArt[index] = art;
-                    mSink.onArtArrived();
+                    if (generation != mGeneration) return;
+                    if (mArt.put(index, art)) mSink.onArtArrived();
                 });
             }
         });
@@ -198,6 +205,53 @@ final class DeckArtFeed {
             source);
         mCache = cache;
         return cache;
+    }
+
+    /**
+     * Things held per app index within a byte budget: each is charged by {@code size} (the pixels
+     * it really holds), and one that would pass the budget is not held. Main thread only.
+     */
+    static final class Held<T> {
+        @NonNull private final java.util.function.ToIntFunction<T> mSize;
+        @NonNull private Object[] mItems = new Object[0];
+        private long mBytes;
+        private long mBudget;
+
+        Held(@NonNull java.util.function.ToIntFunction<T> size) {
+            mSize = size;
+        }
+
+        /** Holds nothing, for {@code count} apps, within {@code budgetBytes}. */
+        void reset(int count, long budgetBytes) {
+            if (mItems.length != count) mItems = new Object[Math.max(0, count)];
+            else java.util.Arrays.fill(mItems, null);
+            mBytes = 0L;
+            mBudget = Math.max(0L, budgetBytes);
+        }
+
+        @Nullable
+        @SuppressWarnings("unchecked")
+        T get(int index) {
+            return index >= 0 && index < mItems.length ? (T) mItems[index] : null;
+        }
+
+        /** Holds {@code item} for {@code index}: false, holding nothing new, when it is out of range or past the budget. */
+        @SuppressWarnings("unchecked")
+        boolean put(int index, @NonNull T item) {
+            if (index < 0 || index >= mItems.length) return false;
+            T old = (T) mItems[index];
+            long freed = old == null ? 0L : mSize.applyAsInt(old);
+            long bytes = mBytes - freed + mSize.applyAsInt(item);
+            if (bytes > mBudget) return false;
+            mItems[index] = item;
+            mBytes = bytes;
+            return true;
+        }
+
+        /** The bytes held now. */
+        long bytes() {
+            return mBytes;
+        }
     }
 
     /** Runs {@code work} on the deck's art thread: other Dock art that must not load on the main thread. */

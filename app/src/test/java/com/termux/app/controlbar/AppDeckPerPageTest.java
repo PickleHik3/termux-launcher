@@ -105,4 +105,36 @@ public class AppDeckPerPageTest {
             density, 0, 3, 0.5f);
         assertTrue(small.samePlace(today));
     }
+
+    /**
+     * A legal narrow block grown three lines tall (three cells of a 12-cell, 360 dp Dock, about
+     * 87 dp): it showed a pin at one line, so it still shows one at a time grown.
+     */
+    @Test
+    public void aNarrowTallBlockStillShowsAPin() {
+        float density = 2.75f;
+        float widthDp = 87f;
+        float rowDp = 44f;
+        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
+        one.place(0f, widthDp * density, 0f, rowDp * density, 44f * density, 8f * density, 0, 0, 5, density,
+            0, 0, 1f);
+        assertTrue(one.perPage >= 1);
+        float scale = DockBands.appsScale(3, 3f * rowDp + 2f * 4f);
+        assertTrue("the band grows the targets", scale > 1f);
+        AppDeckLayout.Geometry grown = new AppDeckLayout.Geometry();
+        grown.place(0f, widthDp * density, 0f, 3f * rowDp * density, 44f * density, 8f * density, 0, 0, 5,
+            density, 0, 0, scale);
+        assertTrue("one pin at a time at least", grown.perPage >= 1);
+        assertTrue(grown.shownOn(0) >= 1);
+        assertTrue("still grown as far as one target allows", grown.scale > 1f);
+    }
+
+    @Test
+    public void theGrownScaleIsOneForAOneLineBlockAndCappedWhereOneTargetFits() {
+        assertEquals(1f, AppDeckLayout.grownScale(1f, 50f, 0), 0f);
+        assertEquals(1f, AppDeckLayout.grownScale(2f, 40f, 0), 0f);
+        float fits = 87f / (AppDeckLayout.COMPACT_TARGET_DP + 2f * AppDeckLayout.PAD_DP);
+        assertEquals(fits, AppDeckLayout.grownScale(3f, 87f, 0), 1e-4f);
+        assertEquals(1.5f, AppDeckLayout.grownScale(1.5f, 400f, 0), 0f);
+    }
 }

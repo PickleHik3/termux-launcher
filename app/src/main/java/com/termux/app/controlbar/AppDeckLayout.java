@@ -97,6 +97,18 @@ public final class AppDeckLayout {
         return countAt(innerDp, TARGET_DP) >= wanted ? TARGET_DP : COMPACT_TARGET_DP;
     }
 
+    /**
+     * The scale a deck {@code widthDp} wide grows its targets by for a band's {@code scale}
+     * ({@link DockBands#appsScale(int, float)}): never below 1, and never past what leaves room for
+     * the {@code leading} cells and one compact target inside the padding, so a block that shows an
+     * app at one line still shows one when it grows.
+     */
+    public static float grownScale(float scale, float widthDp, int leading) {
+        if (!(scale > 1f)) return 1f;
+        float fits = widthDp / ((Math.max(0, leading) + 1) * COMPACT_TARGET_DP + 2f * PAD_DP);
+        return Math.max(1f, Math.min(scale, fits));
+    }
+
     private static int countAt(float innerDp, float targetDp) {
         if (!(innerDp > 0f)) return 0;
         // A hair of slack, so a width that is exactly n targets is not lost to rounding.
@@ -243,13 +255,14 @@ public final class AppDeckLayout {
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int leading, int apps, float density, int wanted,
                           int mostUsed, float scale) {
-            this.scale = scale >= 1f ? scale : 1f;
-            iconDensity = density * this.scale;
             float pillWidth = pillCells > 0 ? pillCells * toolPx + 2f * PILL_PAD_DP * density : 0f;
             pillRight = right;
             pillLeft = right - pillWidth;
             plateLeft = left;
             deckRight = Math.max(left, pillCells > 0 ? pillLeft - gapPx : right);
+            this.leading = Math.max(0, leading);
+            this.scale = grownScale(scale, (deckRight - plateLeft) / density, this.leading);
+            iconDensity = density * this.scale;
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
             float band = RAIL_BAND_DP * density;
@@ -259,7 +272,6 @@ public final class AppDeckLayout {
             innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
             // Counted in scaled dp, so a page holds the targets that fit at the grown size.
             float innerDp = iconDensity > 0f ? innerPx / iconDensity : 0f;
-            this.leading = Math.max(0, leading);
             int most = Math.max(0, perPage(innerDp) - this.leading);
             perPage = wanted <= 0 ? most : Math.min(wanted, most);
             capacity = Math.max(0, capacity(innerDp) - this.leading);
@@ -308,6 +320,20 @@ public final class AppDeckLayout {
         /** Whether app {@code index} is one of the Most-used apps rather than a pin. */
         public boolean isMostUsed(int index) {
             return index >= pinned;
+        }
+
+        /** Whether {@code page} is the Most-used apps page. */
+        public boolean isMostUsedPage(int page) {
+            return trailing > 0 && page == pinnedPages();
+        }
+
+        /**
+         * The page to show once the deck is placed again, {@code page} shown before: the Most-used
+         * page stays the Most-used page when the pins' pages before it grew or shrank
+         * ({@code wasMostUsed}, from {@link #isMostUsedPage} before the place); any other page keeps its number.
+         */
+        public int followPage(int page, boolean wasMostUsed) {
+            return wasMostUsed && trailing > 0 ? pinnedPages() : page;
         }
 
         /**

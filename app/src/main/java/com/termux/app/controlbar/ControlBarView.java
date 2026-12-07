@@ -1734,9 +1734,12 @@ public final class ControlBarView extends View {
             case PINNED_APPS:
                 // The deck fills its span: no leading tools and no tools pill of its own (the
                 // layout's buttons beside it are those).
+                // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
+                boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
                     appsScale);
+                mAppPage = mDeck.followPage(mAppPage, onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
                 settleDeck();
@@ -3427,8 +3430,10 @@ public final class ControlBarView extends View {
         for (ControlBarRows.Zone zone : zones) {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
+        boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
         mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinCount,
             mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
+        mAppPage = mDeck.followPage(mAppPage, onMostUsed);
         followDeckCorner();
         // An app carried in from outside over a short deck opens one more cell to land in.
         if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
