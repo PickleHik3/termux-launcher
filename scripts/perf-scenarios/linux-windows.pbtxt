@@ -58,6 +58,22 @@ data_sources {
   }
 }
 
+# The battery's own counters, once a second: current, charge and voltage. The report reads them as
+# batt.current_ua / batt.charge_uah / batt.voltage_uv. The runner drops the voltage line when the
+# phone's perfetto does not know it (the report then takes the voltage from the sysfs sampler).
+data_sources {
+  config {
+    name: "android.power"
+    target_buffer: 1
+    android_power_config {
+      battery_poll_ms: 1000
+      battery_counters: BATTERY_COUNTER_CURRENT
+      battery_counters: BATTERY_COUNTER_CHARGE
+      battery_counters: BATTERY_COUNTER_VOLTAGE
+    }
+  }
+}
+
 data_sources {
   config {
     name: "linux.sys_stats"

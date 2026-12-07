@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>scroll</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; color: #222; background: #fff; }
+  p { margin: 8px 16px; }
+  .box { margin: 12px 16px; padding: 12px; border: 1px solid #888; background: #e8eef4; }
+</style>
+<div id="doc"></div>
+<script>
+// A long plain-text document that scrolls itself, down and back, forever: the workload for "what
+// does scrolling a page cost" with nothing else moving and no network.
+var html = "";
+for (var i = 0; i < 400; i++) {
+  html += "<p>" + (i + 1) + ". " + "The quick brown fox jumps over the lazy dog. ".repeat(3) + "</p>";
+  if (i % 50 === 0) html += '<div class="box">Section ' + (i / 50 + 1) + "</div>";
+}
+document.getElementById("doc").innerHTML = html;
+var dir = 1, y = 0, last = 0, speed = 240; // pixels per second
+function step(t) {
+  if (!last) last = t;
+  var dt = (t - last) / 1000;
+  last = t;
+  var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  y += dir * speed * dt;
+  if (y >= max) { y = max; dir = -1; }
+  if (y <= 0) { y = 0; dir = 1; }
+  window.scrollTo(0, y);
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+</script>

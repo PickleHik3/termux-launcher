@@ -154,6 +154,18 @@ It drives the phone and needs the developer's yes; input is gated on the launche
 The gesture coordinates of `input-x11` are placeholders to measure from a screenshot first.
 The report needs `pip install perfetto`.
 
+`scripts/perf-scenarios/desktop-vs-windows.txt` asks what the same X11 apps cost as plain Linux
+windows, inside an Xfce session shown as one window, and inside the same session on Single screen.
+Run it twice: pass 1 with Xfce "Opens in" = Windows (all phases), pass 2 with it on Single screen
+(`PHASES=` the desktop phases and `idle-none`; the header lists them), unplugged and above 50 %,
+`PHASE_SECONDS=60 ROUNDS=2`, then `scripts/perf-linux-windows-report.py out-windows out-screen`.
+The runner detects which X server each session landed on. Every phase also records battery counters
+(plus a sysfs sampler), PSS of every process of the app's uid, brightness at its start and end and each
+client's window size. `comparison.md` holds a row per workload and a column per setup (the desktop
+column from the detected backend) for total CPU cores, power above `idle-none`, total PSS, frames on
+screen per second and client FPS. The two `-flip` phases change xfwm4's compositing key in the
+developer's own session and put it back.
+
 ## Done
 
 You are done with a change that touches the rules above when your report covers each of these:

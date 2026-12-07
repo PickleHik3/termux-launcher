@@ -134,7 +134,8 @@ class CpuTest(unittest.TestCase):
         text = ("host\t10\nxwayland\t11\t:0\nclient\tgl\t1234\tx11\tgpu\n"
                 "session\tsession:xfce\t77\nclient\tbad\tx\tx11\tgpu\n")
         c = report.parse_clients(text)
-        self.assertEqual(c["client_pids"], [1234, 77])
+        self.assertEqual(c["client_pids"], [1234])
+        self.assertEqual(c["session_pids"], [77])
         self.assertEqual(c["xwayland_pids"], [11])
         self.assertEqual(c["host_pids"], [10])
         self.assertEqual(c["labels"], ["gl (x11, gpu)", "session:xfce (session)"])
@@ -218,6 +219,221 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(report.signed(None), "n/a")
 
 
+class PowerTest(unittest.TestCase):
+    def test_discharging_uses_the_trace_counters(self):
+        f = report.power_figures(-500_000.0, 4_000_000.0, False, None)
+        self.assertAlmostEqual(f["cur_ma"], -500.0)
+        self.assertAlmostEqual(f["volt_v"], 4.0)
+        self.assertAlmostEqual(f["power_mw"], 2000.0)
+        self.assertEqual(f["source"], "trace")
+        self.assertFalse(f["sign_inverted"])
+
+    def test_positive_current_on_battery_is_flagged_and_uses_the_magnitude(self):
+        f = report.power_figures(500_000.0, 4_000_000.0, False, None)
+        self.assertAlmostEqual(f["power_mw"], 2000.0)
+        self.assertTrue(f["sign_inverted"])
+
+    def test_charging_has_no_power_figure(self):
+        f = report.power_figures(800_000.0, 4_200_000.0, True, None)
+        self.assertIsNone(f["power_mw"])
+        self.assertFalse(f["sign_inverted"])
+        self.assertAlmostEqual(f["cur_ma"], 800.0)
+
+    def test_sysfs_stands_in_when_the_trace_has_no_current(self):
+        sysfs = report.parse_sysfs_power("1 -400000 3900000\n2 -600000 4100000\n")
+        f = report.power_figures(None, None, False, sysfs)
+        self.assertEqual(f["source"], "sysfs")
+        self.assertAlmostEqual(f["cur_ma"], -500.0)
+        self.assertAlmostEqual(f["power_mw"], 500.0 * 4.0)
+
+    def test_sysfs_supplies_a_missing_trace_voltage_only(self):
+        sysfs = {"current_ua": -1.0, "voltage_uv": 4_000_000.0}
+        f = report.power_figures(-250_000.0, None, False, sysfs)
+        self.assertAlmostEqual(f["cur_ma"], -250.0)
+        self.assertEqual(f["source"], "trace + sysfs voltage")
+        self.assertAlmostEqual(f["power_mw"], 1000.0)
+
+    def test_nothing_anywhere_is_none(self):
+        f = report.power_figures(None, None, False, None)
+        self.assertIsNone(f["cur_ma"])
+        self.assertIsNone(f["power_mw"])
+        self.assertIsNone(f["source"])
+
+    def test_unreadable_sysfs_file(self):
+        self.assertIsNone(report.parse_sysfs_power("unreadable: /sys/class/power_supply/battery/current_now\n"))
+        self.assertIsNone(report.parse_sysfs_power(""))
+
+    def test_batt_means_picks_the_instantaneous_current(self):
+        m = report.batt_means({"batt.current_ua": [(1, -100.0), (2, -300.0)],
+                               "batt.current.avg_ua": [(1, 5.0)],
+                               "batt.voltage_uv": [(1, 4_000_000.0)],
+                               "batt.charge_uah": [(1, 100.0), (2, 90.0)]})
+        self.assertAlmostEqual(m["current_ua"], -200.0)
+        self.assertAlmostEqual(m["voltage_uv"], 4_000_000.0)
+        self.assertAlmostEqual(m["charge_uah"], 95.0)
+        self.assertEqual(report.batt_means({}), {"current_ua": None, "voltage_uv": None, "charge_uah": None})
+
+    def test_state_charging_and_brightness(self):
+        text = ("[start] 10:00:00\nbattery AC powered: false\nbattery USB powered: false\n"
+                "brightness 120 mode 0\n[end] 10:01:00\nbattery USB powered: false\nbrightness 120 mode 0\n")
+        self.assertEqual(report.parse_state(text), {"charging": False, "brightness_changed": False})
+        plugged = text.replace("USB powered: false\nbrightness 120 mode 0\n[end]",
+                               "USB powered: true\nbrightness 90 mode 0\n[end]")
+        st = report.parse_state(plugged)
+        self.assertTrue(st["charging"])
+        self.assertTrue(st["brightness_changed"])
+        unknown = report.parse_state("brightness null mode null\nbrightness null mode null\n")
+        self.assertIsNone(unknown["brightness_changed"])
+
+    def test_power_above_idle_and_charging_cells(self):
+        rounds = [("1", {"idle-none": {"power_mw": 1000.0},
+                         "window-a": {"power_mw": 1800.0},
+                         "desktop-a": {"power_mw": None, "charging": True}})]
+        report.annotate_power_above_idle(rounds)
+        self.assertAlmostEqual(rounds[0][1]["window-a"]["power_above_idle"], 800.0)
+        self.assertIsNone(rounds[0][1]["desktop-a"]["power_above_idle"])
+        self.assertEqual(report.metric_cell([rounds[0][1]["desktop-a"]], "power_above_idle", 0), "charging")
+        self.assertEqual(report.metric_cell([rounds[0][1]["window-a"]], "power_above_idle", 0), "800")
+
+    def test_no_idle_baseline_is_none(self):
+        rounds = [("1", {"window-a": {"power_mw": 1800.0}})]
+        report.annotate_power_above_idle(rounds)
+        self.assertIsNone(rounds[0][1]["window-a"]["power_above_idle"])
+
+
+class MemoryTest(unittest.TestCase):
+    ROWS = ("10\t1\t1000\tcom.termux\n"
+            "11\t1\t500\tcom.termux:linuxwindows\n"
+            "12\t11\t300\t/data/data/com.termux/files/usr/bin/Xwayland :0 -rootless\n"
+            "20\t1\t50\tsh\n"
+            "21\t20\t200\txfwm4 --replace\n"
+            "22\t20\t100\txfce4-panel\n"
+            "30\t1\t400\tsh run.sh\n"
+            "31\t30\t600\tfirefox --kiosk\n"
+            "32\t31\t700\tfirefox -contentproc\n"
+            "40\t1\t5\tsh\n")
+
+    def test_parse(self):
+        rows = report.parse_pss_all(self.ROWS + "bad line\n")
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[2], (12, 11, 300, "/data/data/com.termux/files/usr/bin/Xwayland :0 -rootless"))
+
+    def test_split_by_owner(self):
+        split = report.pss_split(report.parse_pss_all(self.ROWS), client_pids=[30], session_pids=[20])
+        self.assertEqual(split["launcher"], 1000)
+        self.assertEqual(split["compositor"], 500)
+        self.assertEqual(split["xserver"], 300)
+        self.assertEqual(split["desktop"], 50 + 200 + 100)
+        self.assertEqual(split["clients"], 400 + 600 + 700)
+        self.assertEqual(split["other"], 5)
+        self.assertEqual(split["total"], 1000 + 500 + 300 + 350 + 1700 + 5)
+
+    def test_client_inside_the_session_tree_is_not_counted_as_desktop(self):
+        rows = report.parse_pss_all("20\t1\t50\tsh\n21\t20\t200\txfwm4\n23\t21\t900\tfirefox\n")
+        split = report.pss_split(rows, client_pids=[23], session_pids=[20])
+        self.assertEqual(split["desktop"], 250)
+        self.assertEqual(split["clients"], 900)
+
+    def test_no_rows_is_none(self):
+        self.assertIsNone(report.pss_split([], [1], [2]))
+
+    def test_winsize(self):
+        sizes = report.parse_winsize("term\t1280x720\ngl\tunknown\n")
+        self.assertEqual(sizes, {"term": (1280, 720), "gl": None})
+        self.assertEqual(report.winsize_text(sizes), "term 1280x720 (921600 px), gl unknown")
+        self.assertEqual(report.winsize_text({}), "n/a")
+
+
+class DesktopCpuTest(unittest.TestCase):
+    # upid, pid, parent upid: 1 session shell -> 2 xfwm4 -> 3 firefox (a client started inside the
+    # session tree, to prove the split), 4 an unrelated client, 5 Xwayland under the session
+    PROCS = [(1, 100, 0), (2, 101, 1), (3, 102, 2), (4, 200, 0), (5, 103, 1)]
+
+    def test_desktop_is_the_session_tree_without_clients_and_x_servers(self):
+        desktop, clients = report.split_trees(self.PROCS, client_pids=[102, 200], session_pids=[100],
+                                              excluded_upids=[5])
+        self.assertEqual(clients, {3, 4})
+        self.assertEqual(desktop, {1, 2})
+
+    def test_no_session_means_no_desktop(self):
+        desktop, clients = report.split_trees(self.PROCS, [200], [], [])
+        self.assertEqual(desktop, set())
+        self.assertEqual(clients, {4})
+
+    def test_total_cores_counts_each_group_once(self):
+        # compositor 100+50, Xwayland 30, desktop 200, clients 400, launcher 300, surfaceflinger 20
+        self.assertAlmostEqual(report.total_cores([100.0, 50.0, 30.0, 200.0, 400.0, 300.0, 20.0]), 1.1)
+
+    def test_top_desktop_by_median_over_rounds(self):
+        rounds = [("1", {"p": {"desktop_top": [("xfwm4", 30.0), ("panel", 10.0)]}}),
+                  ("2", {"p": {"desktop_top": [("xfwm4", 50.0), ("xfdesktop", 20.0)]}}),
+                  ("3", {"q": {}})]
+        self.assertEqual(report.top_desktop(rounds, "p", 2), [("xfwm4", 40.0), ("xfdesktop", 20.0)])
+        self.assertEqual(report.top_desktop(rounds, "q"), [])
+
+    def test_presented_frames_per_second(self):
+        types = ["On-time Present", "Late Present", "Dropped Frame", "Unknown Present", "Early Present"]
+        self.assertAlmostEqual(report.presented_per_s(types, 2.0), 1.5)
+        self.assertIsNone(report.presented_per_s([], 2.0))
+
+
+class ComparisonTest(unittest.TestCase):
+    def phase(self, cores, backend=None, power=None, pss_mb=None, fps=None, charging=False):
+        return {"cpu_total_cores": cores, "backend": backend, "power_above_idle": power,
+                "pss_total_kb": None if pss_mb is None else pss_mb * 1024, "shown_fps": fps,
+                "charging": charging}
+
+    def test_workload_and_column_names(self):
+        self.assertEqual(report.workload_of("window-gtk-static"), ("gtk-static", "windows"))
+        self.assertEqual(report.workload_of("desktop-firefox-scroll-flip"), ("firefox-scroll-flip", "desktop"))
+        self.assertIsNone(report.workload_of("idle-none"))
+        self.assertIsNone(report.workload_of("window-"))
+        self.assertEqual(report.column_of("windows", None), "windows")
+        self.assertEqual(report.column_of("desktop", "window"), "desktop in a window")
+        self.assertEqual(report.column_of("desktop", "screen"), "desktop on Single screen")
+        self.assertEqual(report.column_of("desktop", None), report.UNKNOWN_COLUMN)
+
+    def test_desktop_column_follows_the_detected_backend_not_the_folder(self):
+        # one folder holds a desktop phase on each backend
+        run = [("1", {"desktop-gl": self.phase(1.0, "window")}),
+               ("2", {"desktop-gl": self.phase(2.0, "screen")})]
+        g = report.comparison_groups([run])
+        self.assertEqual(set(g["gl"]), {"desktop in a window", "desktop on Single screen"})
+        self.assertEqual(g["gl"]["desktop on Single screen"][0]["cpu_total_cores"], 2.0)
+
+    def test_two_folders_make_one_table_per_metric(self):
+        a = [("1", {"window-gl": self.phase(1.0, power=100.0, pss_mb=500, fps=60.0),
+                    "desktop-gl": self.phase(1.5, "window", power=300.0, pss_mb=900, fps=58.0)}),
+             ("2", {"window-gl": self.phase(1.2, power=120.0, pss_mb=520, fps=59.0),
+                    "desktop-gl": self.phase(1.7, "window", power=340.0, pss_mb=910, fps=57.0)})]
+        b = [("1", {"desktop-gl": self.phase(1.3, "screen", power=200.0, pss_mb=700, fps=60.0),
+                    "idle-none": self.phase(0.1)})]
+        text = "\n".join(report.comparison_tables([a, b]))
+        self.assertIn("### Total CPU (cores)", text)
+        self.assertIn("| workload | windows | desktop in a window | desktop on Single screen |", text)
+        self.assertIn("| gl | 1.10 (1-1.20) | 1.60 (1.50-1.70) | 1.30 |", text)
+        self.assertIn("### Power above idle-none (mW)", text)
+        self.assertIn("| gl | 110 (100-120) | 320 (300-340) | 200 |", text)
+        self.assertIn("### Total PSS (MB)", text)
+        self.assertIn("| gl | 510 (500-520) | 905 (900-910) | 700 |", text)
+        self.assertIn("### Frames on screen per second", text)
+        self.assertNotIn("Client FPS", text)  # nobody printed one
+
+    def test_missing_setup_and_charging_cells(self):
+        a = [("1", {"window-gl": self.phase(1.0, power=None, charging=True)})]
+        text = "\n".join(report.comparison_tables([a]))
+        self.assertIn("| gl | 1 | n/a | n/a |", text)
+        self.assertIn("| gl | charging | n/a | n/a |", text)
+
+    def test_unknown_backend_gets_its_own_column(self):
+        a = [("1", {"desktop-idle": self.phase(0.5, None)})]
+        self.assertIn(report.UNKNOWN_COLUMN, "\n".join(report.comparison_tables([a])))
+
+    def test_client_fps_table_appears_when_a_client_printed_one(self):
+        a = [("1", {"window-gl": {"client_fps": 55.0}})]
+        self.assertIn("### Client FPS", "\n".join(report.comparison_tables([a])))
+
+
 class ScenarioParserTest(unittest.TestCase):
     """The parser lives in perf-linux-windows.sh; DRY_RUN=1 prints what it understood."""
 
@@ -272,6 +488,53 @@ class ScenarioParserTest(unittest.TestCase):
         r = self.run_dry("phase a\nfrobnicate 1\n")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("unknown line", r.stderr)
+
+    def test_new_scenario_runs_every_phase_in_order(self):
+        path = os.path.join(HERE, "perf-scenarios", "desktop-vs-windows.txt")
+        r = subprocess.run(["bash", os.path.join(HERE, "perf-linux-windows.sh"), "unused-out", path],
+                           env={**os.environ, "DRY_RUN": "1"}, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        phases = [l.split()[1] for l in r.stdout.splitlines() if l.startswith("phase ")]
+        self.assertEqual(phases[:3], ["idle-none", "desktop-idle", "window-gtk-static"])
+        self.assertEqual(phases[-2:], ["desktop-idle-flip", "desktop-firefox-scroll-flip"])
+        self.assertEqual(len(phases), 16)
+        self.assertIn("client firefox|session|gpu|", r.stdout)
+        self.assertIn("xfwm-compositing flip", r.stdout)
+        self.assertIn("session-settle 20", r.stdout)
+        self.assertIn("--kiosk", r.stdout)
+        self.assertIn("/tl-perf-lw/files/scroll.html", r.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(HERE, "perf-scenarios", "linux-windows-files", "scroll.html")))
+
+    def test_session_client_needs_a_session(self):
+        r = self.run_dry("phase a\nclient a session gpu -- ls\n")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("exactly one 'session' line", r.stderr)
+
+    def test_session_client_with_two_sessions_is_an_error(self):
+        r = self.run_dry("phase a\nsession s:one\nsession s:two\nclient a session gpu -- ls\n")
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_session_client_parses_with_its_session_after_it(self):
+        r = self.run_dry("phase a\nclient a session software -- @OZONE@ app\nsession s:one\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("client a|session|software|x11 app", r.stdout)
+
+    def test_compositing_words_and_placement(self):
+        r = self.run_dry("phase a\nsession s:one\nxfwm-compositing sideways\n")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("keep, on, off or flip", r.stderr)
+        r = self.run_dry("phase a\nxfwm-compositing flip\n")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no 'session'", r.stderr)
+        r = self.run_dry("phase a\nsession s:one\nxfwm-compositing on\nsession-settle 5\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("xfwm-compositing on", r.stdout)
+        self.assertIn("session-settle 5", r.stdout)
+
+    def test_session_settle_needs_whole_seconds_and_a_session(self):
+        self.assertNotEqual(self.run_dry("phase a\nsession s:one\nsession-settle soon\n").returncode, 0)
+        self.assertNotEqual(self.run_dry("phase a\nsession-settle 5\n").returncode, 0)
+        self.assertNotEqual(self.run_dry("session-settle 5\n").returncode, 0)
 
     def test_scenario_variables_can_be_overridden_by_the_environment(self):
         r = self.run_dry(GL_SCENE="terrain")
