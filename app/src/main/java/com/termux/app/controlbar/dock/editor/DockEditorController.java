@@ -549,7 +549,7 @@ public final class DockEditorController {
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
         if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
-        if (overlapsReserved(drop.row, drop.page, drop.first, item.width())) {
+        if (overlapsReserved(drop.row, drop.page, DockEdit.landing(layouts(), mKind, spot, drop.row, drop.first, drop.line))) {
             return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
         }
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
@@ -583,12 +583,12 @@ public final class DockEditorController {
         return isReserved(itemAt(spot));
     }
 
-    /** Whether cells {@code first}..{@code first + width} of the row and page cover a reserved item. */
-    private boolean overlapsReserved(int row, int page, int first, int width) {
+    /** Whether {@code landed}, standing on the row and page, would share a cell (a column on a line) with a reserved item. */
+    private boolean overlapsReserved(int row, int page, @Nullable DockItem landed) {
         List<DockRow> rows = layout().rows();
-        if (row < 0 || row >= rows.size()) return false;
+        if (landed == null || row < 0 || row >= rows.size()) return false;
         for (DockItem other : layout().itemsOf(row, page)) {
-            if (isReserved(other) && other.first() < first + width && other.end() > first) return true;
+            if (isReserved(other) && other.overlaps(landed)) return true;
         }
         return false;
     }
@@ -1034,25 +1034,8 @@ public final class DockEditorController {
             say(Say.BUTTON_GONE);
             return false;
         }
-        DockEdit.Spot at = DockEdit.Spot.of(spot.row, spot.page, old.first(), old.line());
-        if (button != null && !old.isBlock()) {
-            return step(DockEdit.setButton(layouts(), mKind, at, button), at);
-        }
-        // The old one goes and the new one comes in at its first cell and line, as wide as it was
-        // (a block at least its least width); one line tall, so a band the old one held may split.
-        DockEdit.Result result = DockEdit.remove(layouts(), mKind, at);
-        int width = block != null ? Math.max(block.minCells(), old.width()) : old.width();
-        if (result.isOk()) {
-            DockLayouts removed = result.layouts();
-            DockEdit.Spot into = DockEdit.Spot.of(at.row, at.page, at.first, Math.min(at.line,
-                removed.of(mKind).rows().get(at.row).lines() - 1));
-            result = block != null
-                ? DockEdit.addItemAt(removed, mKind, into, width, DockItem.block(block, 0, width))
-                : DockEdit.addAt(removed, mKind, into, button);
-            if (result.isOk() && button != null && width > 1 && result.spot() != null) {
-                result = DockEdit.resize(result.layouts(), mKind, result.spot(), result.spot().first, width);
-            }
-        }
+        // One change in the model: the band settles after, so the new item keeps the old one's cell.
+        DockEdit.Result result = DockEdit.replace(layouts(), mKind, spot, button, block);
         return step(result, result.isOk() ? result.spot() : null);
     }
 
@@ -1287,7 +1270,7 @@ public final class DockEditorController {
     public boolean canStepRows(int delta) {
         if (!isOpen()) return false;
         List<DockRow> rows = layout().rows();
-        if (delta > 0) return DockEdit.addRow(layouts(), mKind, rows.size() - 1, newRowShow()).isOk();
+        if (delta > 0) return DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()).isOk();
         for (int i = rows.size() - 1; i >= 0; i--) {
             DockRow row = rows.get(i);
             if (!row.shows(mTyping) || row.isAzStrip()) continue;
@@ -1302,16 +1285,27 @@ public final class DockEditorController {
      */
     @NonNull
     private DockRow.Show newRowShow() {
-        int last = layout().rows().size() - 1;
-        if (DockEdit.addRow(layouts(), mKind, last, DockRow.Show.ALWAYS).isOk()) return DockRow.Show.ALWAYS;
+        if (DockEdit.addRow(layouts(), mKind, gridBottom(), DockRow.Show.ALWAYS).isOk()) return DockRow.Show.ALWAYS;
         return mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
+    }
+
+    /**
+     * The row the Rows stepper's new row goes under: the grid's bottom row, above an A-Z strip
+     * carried at the bottom (the strip is not a row of the grid), so the Pinned apps above can
+     * reach into the new row; -1 puts it at the top.
+     */
+    private int gridBottom() {
+        List<DockRow> rows = layout().rows();
+        int last = rows.size() - 1;
+        while (last >= 0 && rows.get(last).isAzStrip()) last--;
+        return last;
     }
 
     /** The "Rows" stepper: an empty row at the bottom, or the empty bottom row goes (a filled one is refused). */
     public void stepRows(int delta) {
         List<DockRow> rows = layout().rows();
         if (delta > 0) {
-            step(DockEdit.addRow(layouts(), mKind, rows.size() - 1, newRowShow()), null);
+            step(DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()), null);
             return;
         }
         // Only the bottom row goes, and only when it is empty (the A-Z strip is not a row of the grid).

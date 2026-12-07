@@ -1417,6 +1417,77 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void moveBelowReservedStatusIsAllowed() {
+        front = DockLayoutKind.HOME;
+        // The status row as a band of two lines: its blocks on line 1, line 2 free under them.
+        DockRow status = DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS).withLines(2);
+        stored = DockLayouts.linked(DockLayout.of(Arrays.asList(status,
+            row(DockRow.Show.KEYBOARD_DOWN, true, key("esc", 0)))), stored.of(DockLayoutKind.TERMINAL));
+        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.TOP);
+        controller.open();
+        DockEdit.Spot esc = DockEdit.Spot.of(1, 0, 0);
+        // Onto the reserved chip's own cell: refused.
+        DockLayouts before = stored;
+        assertFalse(controller.move(esc, new DockEditorGestures.Drop(0, 0, 0, 0)));
+        assertEquals(before, stored);
+        assertEquals(DockRefusals.STATUS_CELL, screen.notices.get(screen.notices.size() - 1));
+        // The free cell under it shares no cell with it: the drop is saved.
+        assertTrue(controller.move(esc, new DockEditorGestures.Drop(0, 0, 0, 1)));
+        DockLayout home = stored.of(DockLayoutKind.HOME);
+        assertEquals(DockButton.of(DockAct.key("esc")), home.rows().get(0).itemAt(0, 1, 0).button());
+        assertTrue(home.rows().get(0).itemAt(0, 0, 0).isBlock());
+    }
+
+    @Test
+    public void replaceBlockOnSplitLowerLineKeepsItsCell() {
+        // A saved band of two lines nothing crosses: esc on line 1, the Marks under it on line 2.
+        DockItem esc = DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2, DockItem.NO_PILL);
+        DockItem marks = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 2, 2).withLine(1);
+        storeTerminalBand(esc, marks);
+        controller.open();
+        assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 2, 1), DockButton.of(DockAct.key("tab")), null));
+        DockLayout terminal = stored.of(DockLayoutKind.TERMINAL);
+        // The new button stands on the old block's line and cells; the band and esc are as they were.
+        assertEquals(1, terminal.rows().size());
+        assertEquals(2, terminal.rows().get(0).lines());
+        assertEquals(esc, terminal.rows().get(0).itemAt(0, 0, 2));
+        DockItem tab = terminal.rows().get(0).itemAt(0, 1, 2);
+        assertEquals(DockAct.key("tab"), tab.button().tap());
+        assertEquals(2, tab.first());
+        assertEquals(2, tab.width());
+        assertEquals(1, tab.line());
+        assertEquals(DockEdit.Spot.of(0, 0, 2, 1), controller.selection().single());
+    }
+
+    @Test
+    public void rowsPlusMakesRoomForTallAppsWithAz() {
+        front = DockLayoutKind.HOME;
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, true);
+        stored = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), stored.of(DockLayoutKind.TERMINAL));
+        controller.open();
+        DockLayout home = controller.layout();
+        int rows = home.rows().size();
+        assertTrue("the A-Z strip is the bottom row", home.rows().get(rows - 1).isAzStrip());
+        DockEdit.Spot apps = null;
+        for (int r = 0; r < rows; r++) {
+            for (DockItem item : home.itemsOf(r, 0)) {
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) apps = DockEdit.Spot.at(r, 0, item);
+            }
+        }
+        assertNotNull(apps);
+        assertEquals(rows - 2, apps.row);
+        controller.stepRows(1);
+        List<DockRow> after = stored.of(DockLayoutKind.HOME).rows();
+        assertEquals(rows + 1, after.size());
+        assertTrue("the new line goes under the Pinned apps", after.get(apps.row + 1).isEmpty());
+        assertTrue("and above the A-Z strip", after.get(rows).isAzStrip());
+        assertTrue(controller.canSetHeight(apps, 2));
+        assertTrue(controller.setHeight(apps, 2));
+        assertEquals(2, controller.itemAt(apps).height());
+        assertTrue(stored.of(DockLayoutKind.HOME).rows().get(rows - 1).isAzStrip());
+    }
+
+    @Test
     public void thingIdsNameSpotsAndRows() {
         DockEdit.Spot spot = DockEdit.Spot.of(1, 2, 3);
         DockEdit.Spot next = DockEdit.Spot.of(1, 2, 5);
