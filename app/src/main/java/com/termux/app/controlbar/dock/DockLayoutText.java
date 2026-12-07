@@ -26,12 +26,17 @@ import java.util.TreeSet;
  * bar.terminal.row.2      = esc tab ctrl+c . left down up right . enter
  * bar.terminal.row.2.show = keyboard down
  * bar.terminal.row.2.page.2 = f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
+ * bar.home.row.1          = apps*6x2 search
+ * bar.home.row.1.line.2   = . . . . . . menu
  * bar.linux_apps          = follow
  * bar.button.gs           = type "git status" enter, up: type "git stash" enter, label "gs"
  * </pre>
  *
- * <p>In a row line {@code .} is an empty cell, {@code *n} a width in cells, parentheses a pill, and
- * tokens are separated by spaces. A token is resolved in this order: a block name; a name defined by
+ * <p>In a row line {@code .} is an empty cell, {@code *n} a width in cells ({@code *nxh} also a
+ * height of h lines), parentheses a pill, and tokens are separated by spaces. A row is a band of
+ * lines (spec "Rows × columns and tall items"): its line is the first, {@code .line.2} on the
+ * second, and so on for each page; a cell under a taller item from a line above is written
+ * {@code .}. A row with no {@code .line.} lines is one line tall, as every row was before. A token is resolved in this order: a block name; a name defined by
  * {@code bar.button.<name>}; a modifier; an action id ({@code new}, {@code mouse} and {@code menu}
  * stand for {@code new_terminal}, {@code mouse_mode} and {@code window_menu}); {@code app:<package>};
  * {@code field}; else a key or a {@code +} combination. An action beyond the built-in tools is written
@@ -111,6 +116,9 @@ public final class DockLayoutText {
     private static final String ROW = ".row.";
     private static final String SHOW = ".show";
     private static final String PAGE = ".page.";
+    private static final String LINE = ".line.";
+    private static final char HEIGHT_MARK = 'x';
+    private static final int SECOND_LINE_NUMBER = 2;
     private static final String FOLLOW = "follow";
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String EMPTY_CELL = ".";
@@ -198,10 +206,10 @@ public final class DockLayoutText {
             for (int r = 0; r < layout.rows().size(); r++) {
                 DockRow row = layout.rows().get(r);
                 String rowKey = prefix + ROW + (r + FIRST_ROW_NUMBER);
-                out.put(rowKey, formatPage(row.pages().get(0), defined, names));
+                formatLines(out, rowKey, row, row.pages().get(0), defined, names);
                 out.put(rowKey + SHOW, formatShow(row));
                 for (int p = 1; p < row.pages().size(); p++) {
-                    out.put(rowKey + PAGE + (p + FIRST_PAGE_NUMBER), formatPage(row.pages().get(p), defined, names));
+                    formatLines(out, rowKey + PAGE + (p + FIRST_PAGE_NUMBER), row, row.pages().get(p), defined, names);
                 }
             }
         }
@@ -209,6 +217,16 @@ public final class DockLayoutText {
             out.put(BUTTON_PREFIX + entry.getKey(), formatDefinition(entry.getValue()));
         }
         return out;
+    }
+
+    /** A page's lines: its first under {@code key}, each later one under {@code key.line.<n>}. */
+    private static void formatLines(@NonNull Map<String, String> out, @NonNull String key, @NonNull DockRow row,
+                                    @NonNull List<DockItem> items, @NonNull Set<String> defined,
+                                    @Nullable Names names) {
+        out.put(key, formatPage(items, 0, defined, names));
+        for (int line = 1; line < row.lines(); line++) {
+            out.put(key + LINE + (line + 1), formatPage(items, line, defined, names));
+        }
     }
 
     @NonNull
@@ -223,12 +241,13 @@ public final class DockLayoutText {
     }
 
     @NonNull
-    private static String formatPage(@NonNull List<DockItem> items, @NonNull Set<String> defined,
+    private static String formatPage(@NonNull List<DockItem> items, int line, @NonNull Set<String> defined,
                                      @Nullable Names names) {
         StringBuilder sb = new StringBuilder();
         int cursor = 0;
         int open = DockItem.NO_PILL;
         for (DockItem item : items) {
+            if (item.line() != line) continue;
             boolean pillChanges = item.pill() != open;
             if (pillChanges && open != DockItem.NO_PILL) {
                 sb.append(PILL_CLOSE);
@@ -244,7 +263,11 @@ public final class DockLayoutText {
                 open = item.pill();
             }
             sb.append(tokenOf(item, defined, names));
-            if (item.width() > 1) sb.append(WIDTH_MARK).append(item.width());
+            if (item.height() > 1) {
+                sb.append(WIDTH_MARK).append(item.width()).append(HEIGHT_MARK).append(item.height());
+            } else if (item.width() > 1) {
+                sb.append(WIDTH_MARK).append(item.width());
+            }
             cursor = item.end();
         }
         if (open != DockItem.NO_PILL) sb.append(PILL_CLOSE);
@@ -258,6 +281,9 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
+        if (block == DockBlock.STATUS) {
+            return item.hasPieceCells() ? StatusPieces.widthsToken(item) : StatusPieces.token(item.pieces());
+        }
         if (block != null) return block.id();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
@@ -493,11 +519,12 @@ public final class DockLayoutText {
         @Nullable
         private DockRow readRow(@NonNull String key, int cells) {
             List<List<DockItem>> pages = new ArrayList<>();
-            List<DockItem> first = readItems(key, valueOf(key), cells);
+            int[] lines = {1};
+            List<DockItem> first = readPage(key, cells, lines);
             boolean ok = first != null;
             pages.add(ok ? first : Collections.<DockItem>emptyList());
             for (int n = SECOND_PAGE_NUMBER; mLines.containsKey(key + PAGE + n); n++) {
-                List<DockItem> page = readItems(key + PAGE + n, valueOf(key + PAGE + n), cells);
+                List<DockItem> page = readPage(key + PAGE + n, cells, lines);
                 ok &= page != null;
                 pages.add(page != null ? page : Collections.<DockItem>emptyList());
             }
@@ -522,12 +549,37 @@ public final class DockLayoutText {
                     ok = false;
                 }
             }
-            return ok ? new DockRow(pages, show, everyPage) : null;
+            return ok ? new DockRow(pages, show, everyPage, lines[0]) : null;
+        }
+
+        /**
+         * One page's lines: {@code key}, then {@code key.line.2} and on with no gap. Raises
+         * {@code lines[0]} to the page's line count; null with the problems noted.
+         */
+        @Nullable
+        private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines) {
+            List<DockItem> items = readItems(key, valueOf(key), cells, 0);
+            boolean ok = items != null;
+            List<DockItem> page = new ArrayList<>(ok ? items : Collections.<DockItem>emptyList());
+            int line = 1;
+            for (int n = SECOND_LINE_NUMBER; mLines.containsKey(key + LINE + n); n++, line++) {
+                List<DockItem> more = readItems(key + LINE + n, valueOf(key + LINE + n), cells, line);
+                ok &= more != null;
+                if (more == null) continue;
+                // Each line numbers its pills from 1: a later line's follow the earlier lines'.
+                int shift = 0;
+                for (DockItem item : page) shift = Math.max(shift, item.pill());
+                for (DockItem item : more) {
+                    page.add(item.pill() == DockItem.NO_PILL ? item : item.withPill(item.pill() + shift));
+                }
+            }
+            lines[0] = Math.max(lines[0], line);
+            return ok ? page : null;
         }
 
         /** The items of one page line, or null with the problems noted. */
         @Nullable
-        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells) {
+        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells, int line) {
             List<DockItem> items = new ArrayList<>();
             boolean ok = true;
             int cell = 0;
@@ -569,6 +621,7 @@ public final class DockLayoutText {
                     if (item == null) {
                         ok = false;
                     } else {
+                        if (line > 0) item = item.withLine(line);
                         items.add(item);
                         cell = item.end();
                         inPill++;
@@ -585,31 +638,55 @@ public final class DockLayoutText {
         @Nullable
         private DockItem readItem(@NonNull String key, @NonNull String token, int cell, int pill) {
             int width = 1;
+            int height = 1;
             String name = token;
             int star = token.lastIndexOf(WIDTH_MARK);
             if (star >= 0) {
                 String digits = token.substring(star + 1);
+                String tall = null;
+                int by = digits.indexOf(HEIGHT_MARK);
+                if (by >= 0) {
+                    tall = digits.substring(by + 1);
+                    digits = digits.substring(0, by);
+                }
                 name = token.substring(0, star);
-                if (name.isEmpty() || name.indexOf(WIDTH_MARK) >= 0 || !isDigits(digits)) {
-                    problem(key, "\"" + token + "\": write a width as name*number, like chip*2.");
+                if (name.isEmpty() || name.indexOf(WIDTH_MARK) >= 0 || !isDigits(digits)
+                    || (tall != null && !isDigits(tall))) {
+                    problem(key, "\"" + token + "\": write a width as name*number, like chip*2, or a width and"
+                        + " a height in rows as name*numberxnumber, like apps*4x2.");
                     return null;
                 }
-                try {
-                    width = Integer.parseInt(digits);
-                } catch (NumberFormatException e) {
-                    width = 0;
-                }
-                if (width < 1) {
-                    problem(key, "\"" + token + "\": a width is a number of cells, at least 1.");
+                width = parseCount(digits);
+                height = tall == null ? 1 : parseCount(tall);
+                if (width < 1 || height < 1) {
+                    problem(key, "\"" + token + "\": a width is a number of cells and a height a number of rows, at least 1.");
                     return null;
                 }
             }
             String lower = name.toLowerCase(Locale.ROOT);
             DockBlock block = DockBlock.ofId(lower);
-            if (block != null) return DockItem.block(block, cell, width, pill);
+            if (block != null) return DockItem.block(block, cell, width, pill).withHeight(height);
+            if (lower.startsWith(StatusPieces.TOKEN_PREFIX)) {
+                int pieces = StatusPieces.parse(lower.substring(StatusPieces.TOKEN_PREFIX.length()));
+                if (pieces <= 0) {
+                    problem(key, "\"" + name + "\": status: is followed by its pieces, like status:chip+readings.");
+                    return null;
+                }
+                DockItem status = DockItem.block(DockBlock.STATUS, cell, width, pill).withHeight(height).withPieces(pieces);
+                int[] cells = StatusPieces.parseCells(lower.substring(StatusPieces.TOKEN_PREFIX.length()));
+                return cells == null ? status : status.withPieceCells(cells[0], cells[1], cells[2]);
+            }
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);
-            return button == null ? null : DockItem.button(button, cell, width, pill);
+            return button == null ? null : DockItem.button(button, cell, width, pill).withHeight(height);
+        }
+
+        private int parseCount(@NonNull String digits) {
+            try {
+                return Integer.parseInt(digits);
+            } catch (NumberFormatException e) {
+                return 0;
+            }
         }
 
         /** A token that is not a block or a defined name: a modifier, an action, an app, the field or a key. */
@@ -822,7 +899,7 @@ public final class DockLayoutText {
             for (String key : mLines.keySet()) {
                 if (mUsed.contains(key) || !inNamespace(key)) continue;
                 if (key.indexOf(ROW) >= 0) {
-                    problem(key, "Not used: rows are numbered from 1 and pages from 2, with no gap, and each row line comes first.");
+                    problem(key, "Not used: rows are numbered from 1, pages and lines from 2, with no gap, and each row line comes first.");
                 } else {
                     problem(key, "Not a line of the Dock layouts.");
                 }

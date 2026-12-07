@@ -70,3 +70,44 @@ the window card.
 1. Title bar, pill, buttons and tab interactions on every window kind; the look settings (Workspace
    Corners, Title bar side, new defaults).
 2. Carrying to the screen's edges (8).
+
+## 2026-12-07: the bar meets the content
+
+Decision 1 said the edge facing the content is a straight hairline. It was replaced on 2026-12-04 by a
+6 dp fade of the bar's tint into the body (`TitleBar.seamFade`); a hairline and a hard tint edge had drawn
+a dark seam (pong). That lived only in a code comment; this records it. The fade itself looks bad over
+a content whose own top row is solid, so the bar now joins it (`TitleBarJoin`, pure and tested):
+
+- **Shell window, facing row one solid colour** (a full-screen app's bar: tmux, nvim, htop): the bar
+  takes that colour as the terminal draws it (a cell background is opaque whatever Windows Opacity
+  says) and draws no fade. Tab labels, icons, the pin and the pill take light or dark ink by the
+  colour's luminance (`TitleBarJoin.ink`); the focused window's pill keeps its accent.
+- **Shell window otherwise** (a plain prompt, a row of mixed colours, a cell on the default
+  background): unchanged, fade included.
+- **Linux window, facing row one solid colour** (a GTK or Qt app with a plain header): the bar takes
+  that colour exactly as a shell's does (same rule, `TitleBarJoin`; no second copy), no fade, ink by
+  luminance. The Wayland host reads it (below).
+- **Linux window otherwise** (a gradient or rounded client-drawn header, a translucent row, any window
+  with subsurfaces or popups, or a row the host cannot read) and **X11 Display, always** (a single
+  pane): the bar ends in a straight edge, no fade, no hairline; colour unchanged (the window tint). A
+  floated window's backing drops its matching ground fade.
+- **Assistant card:** unchanged.
+- The row that touches the bar is the one sampled: the top visible row with the bar at Top, the
+  bottom one at Bottom. A tab group uses its shown tab.
+- The sampler is the terminal's existing edge-colour pass (`TerminalView.computeEdgeColors`), now
+  also run for a second reader, `EdgeRowListener`, that the window frame sets while its bar is a
+  shell's. It runs with the Wallpaper colors preference off and paints no margin. It adds a pass of
+  rows plus columns cells only when the terminal draws, and tells the bar only when the colours
+  changed.
+- **Reading a Wayland window** (`wayland-host/src/edge_rows.rs`): when the host posts a frame it reads
+  the first and the last row of the part of the buffer the window shows (the window geometry, stride,
+  offset and format honoured; a dmabuf inside its existing sync bracket) and asks if each is one
+  opaque colour: every pixel the same word, XRGB opaque, ARGB at alpha 255. It stops at the first
+  differing pixel and allocates nothing. The answer (`0xFFRRGGBB`, or 0) is told to the launcher only
+  when it changes (`Handover::posted_edges`, like the opacity), through `onWindowEdgeRows` to
+  `TilingDesktop.linuxEdgeRows`, which keeps it by host window id and hands it to the frame showing
+  the window. A composed tree (subsurfaces or popups) answers none: a part may cover the row. The
+  host ignores `wl_surface.set_buffer_transform` and shows the buffer as it is, so the rows read are
+  the rows shown. Both edges are read, so a bar at Bottom wears the bottom row. The bar wears the colour as read, as a shell's does,
+  so a Linux window drawn below 100 percent opacity may show a bar a little more solid than its row.
+- X11 Display is not read: it is one pane and its bar stays straight.

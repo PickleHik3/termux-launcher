@@ -847,6 +847,7 @@ public final class EditModeController {
         mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
+        mTallThingCard = null;
         mThingCardOpen = null;
         mThingCardView = null;
         mList = null;
@@ -1674,16 +1675,36 @@ public final class EditModeController {
     /** A card that scrolls past a share of the screen, or past the room above the keyboard. */
     @NonNull
     private ScrollView scrollPanel(@NonNull Context context) {
+        return scrollPanel(context, () -> false);
+    }
+
+    /**
+     * A card that scrolls past a share of the screen, or, {@code tall} (the Wallpaper card, which
+     * edits what lies behind everything), past the room up to the status bar on top or the system
+     * bar ({@link #mTallCardTopPx}); past the room above the keyboard either way.
+     */
+    @NonNull
+    private ScrollView scrollPanel(@NonNull Context context, boolean tall) {
+        return scrollPanel(context, () -> tall);
+    }
+
+    /** As above; {@code tall} is asked at each measure (the Wallpaper card steps down while framing). */
+    @NonNull
+    private ScrollView scrollPanel(@NonNull Context context, @NonNull java.util.function.BooleanSupplier tall) {
         int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels
             * GLOBAL_CARD_MAX_SHARE);
         ScrollView scroll = new ScrollView(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 // Above the keyboard there may be less room than the share: the room wins.
-                int room = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED
-                    ? maxHeight : MeasureSpec.getSize(heightMeasureSpec) - dp(GAP_DP);
+                boolean unbounded = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED;
+                int size = MeasureSpec.getSize(heightMeasureSpec);
+                int room = unbounded ? maxHeight : size - dp(GAP_DP);
+                int most = tall.getAsBoolean() && !unbounded && mTallCardTopPx != Integer.MAX_VALUE
+                    ? EditModePlacement.tallCardMaxHeightPx(size, mTallCardTopPx, dp(GAP_DP))
+                    : Math.min(maxHeight, room);
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
-                    Math.max(0, Math.min(maxHeight, room)), MeasureSpec.AT_MOST));
+                    Math.max(0, most), MeasureSpec.AT_MOST));
             }
         };
         look().track(scroll, dp(CARD_RADIUS_DP));
@@ -1703,7 +1724,7 @@ public final class EditModeController {
      */
     @NonNull
     private View buildWallpaperCard(@NonNull Context context) {
-        ScrollView scroll = scrollPanel(context);
+        ScrollView scroll = scrollPanel(context, true);
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
@@ -2724,6 +2745,16 @@ public final class EditModeController {
         mAddSheet.open(mThings.find(thingId), thingId);
     }
 
+    /**
+     * Opens the Add sheet on {@code thingId}'s things, adding: the Dock's empty-cell tap and its
+     * card's Add. Does nothing until the one Add sheet registers.
+     */
+    public void openAddFor(@NonNull String thingId) {
+        if (mAddSheet == null) return;
+        Thing found = mThings.find(thingId);
+        mAddSheet.open(found != null ? found : new Thing(thingId, thingId, null, thingId, null), null);
+    }
+
     /** The place in front as a thing: Home or the Workspace. */
     @NonNull
     private String placeThing() {
@@ -2769,7 +2800,11 @@ public final class EditModeController {
                 look().forget(view);
                 overlay.removeView(view);
             }
-            ScrollView panel = scrollPanel(mHost.context());
+            // The registered Wallpaper card stands for the built-in one: it reaches as far up.
+            boolean tall = ThingIds.WALLPAPER.equals(key);
+            // Not while the card frames the photo: the preview must stay in reach of the finger.
+            ScrollView panel = scrollPanel(mHost.context(), () -> tall && card.tallRoom());
+            if (tall) mTallThingCard = panel;
             panel.addView(card.build(mHost.context(), thing));
             overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
             mThingCardViews.put(key, panel);
@@ -3302,6 +3337,21 @@ public final class EditModeController {
             }
         }
         mOutlineThings.clear();
+        // The open card stands over the scene (the Wallpaper card up to the status bar): a label
+        // under it would be hidden, so the labels keep clear of it too.
+        // The edit strip at the bottom likewise.
+        for (View over : new View[] {openCardView(), mStrip}) {
+            if (over == null || over.getVisibility() != View.VISIBLE || over.getHeight() <= 0) continue;
+            EditOutlines.Box box = boxOf(over, origin, mOutlineAt);
+            if (mOutlineAvoid.length < 4 * (count + 1)) {
+                mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
+            }
+            mOutlineAvoid[4 * count] = box.left;
+            mOutlineAvoid[4 * count + 1] = box.top;
+            mOutlineAvoid[4 * count + 2] = box.right;
+            mOutlineAvoid[4 * count + 3] = box.bottom;
+            count++;
+        }
         // A rail along the side (taller than wide) is kept clear of as well: its top icons.
         if (barBox != null && barBox.height() > barBox.width()) {
             if (mOutlineAvoid.length < 4 * (count + 1)) {
@@ -3354,6 +3404,35 @@ public final class EditModeController {
         return MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFFA9C1FF);
     }
 
+    /**
+     * The Wallpaper card's highest top, in the overlay ({@link EditModePlacement#tallCardTopPx}):
+     * under the status bar while it stands on top, else under the system bar; MAX_VALUE until known.
+     */
+    private int mTallCardTopPx = Integer.MAX_VALUE;
+
+    /** The registered Wallpaper card's panel, measured against {@link #mTallCardTopPx} too. */
+    @Nullable private View mTallThingCard;
+
+    /** Reads where the Wallpaper card may reach to; measures it again only when that changed. */
+    private void placeTallCardTop(@NonNull FrameLayout overlay) {
+        View strip = mHost instanceof BarHost ? ((BarHost) mHost).statusStrip() : null;
+        overlay.getLocationOnScreen(mOutlineOrigin);
+        int statusBottom = EditModePlacement.OFF_SCREEN;
+        if (strip != null && strip.isShown() && strip.getHeight() > 0) {
+            strip.getLocationOnScreen(mOutlineAt);
+            statusBottom = mOutlineAt[1] - mOutlineOrigin[1] + strip.getHeight();
+        }
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(overlay);
+        int topInset = insets == null ? 0 : EditOutlinesView.topRoom(insets);
+        int top = EditModePlacement.tallCardTopPx(statusBottom, topInset, dp(GAP_DP));
+        if (top == mTallCardTopPx) return;
+        mTallCardTopPx = top;
+        View card = mWallpaperCard;
+        if (card != null && card.getVisibility() == View.VISIBLE) card.requestLayout();
+        View thingCard = mTallThingCard;
+        if (thingCard != null && thingCard.getVisibility() == View.VISIBLE) thingCard.requestLayout();
+    }
+
     /** Puts the outline on the keyboard and the card above it; moves a view only when it changed. */
     private void place() {
         FrameLayout overlay = mOverlay;
@@ -3382,6 +3461,7 @@ public final class EditModeController {
         // The lift first: the outlines read the bar where it is drawn once lifted (read before,
         // the Dock's tag stood a lift's change away from the bar).
         int barTop = placeBarAboveStrip(overlay);
+        placeTallCardTop(overlay);
         mOutlineKeyboard = keyboard != null && top != EditModePlacement.OFF_SCREEN ? keyboard : null;
         syncOutlines(overlay, mOutlineKeyboard);
         View card = openCardView();
@@ -3632,7 +3712,9 @@ public final class EditModeController {
             card.addView(rowLabel(context, placeNames[i]));
             ToolRow row = new ToolRow(context, toolStyle(), on -> {
                 if (mSession == null) return;
-                mSession.setBarTools(place, on.isEmpty() ? "-" : android.text.TextUtils.join(",", on));
+                EditSession.Bar now = barSettings();
+                // App drawer and Search are not switches (quick add adds them); the stored list keeps them.
+                mSession.setBarTools(place, DockToolSwitches.written(now == null ? null : now.tools(place), on));
                 refresh();
             });
             mToolRows.put(place, row);
@@ -3884,7 +3966,7 @@ public final class EditModeController {
             if (!"-".equals(stored) && !stored.isEmpty()) {
                 for (String tool : stored.split(",")) if (!tool.isEmpty()) on.add(tool);
             }
-            entry.getValue().show(bar.toolOptions(entry.getKey()), on);
+            entry.getValue().show(DockToolSwitches.shown(bar.toolOptions(entry.getKey())), on);
         }
     }
 

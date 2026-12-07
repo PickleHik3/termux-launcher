@@ -33,6 +33,7 @@ public final class AppearanceReturnState {
     private static final String JSON_PICKER_DOOR = "picker_door";
     private static final String JSON_WALLPAPER_SIDE = "wallpaper_side";
     private static final String JSON_WALLPAPER_SCROLL = "wallpaper_scroll_y";
+    private static final String JSON_WALLPAPER_SCROLL_X = "wallpaper_scroll_x";
 
     /** Whether the wallpaper picker stood over the editor (the Wallpaper row's Change). */
     public final boolean wallpaper;
@@ -51,11 +52,13 @@ public final class AppearanceReturnState {
     @Nullable public final String wallpaperSide;
     /** How far that side was scrolled, px. */
     public final int wallpaperScrollY;
+    /** How far that side's row was scrolled sideways, px from its leading edge; 0 for state saved before it existed. */
+    public final int wallpaperScrollX;
 
     private AppearanceReturnState(boolean wallpaper, @Nullable String card,
                                   @Nullable String wallpaperSlot, long leftAtEpochMs,
                                   boolean pickerIsDoor, @Nullable String wallpaperSide,
-                                  int wallpaperScrollY) {
+                                  int wallpaperScrollX, int wallpaperScrollY) {
         this.wallpaper = wallpaper;
         this.card = blankToNull(card);
         this.wallpaperSlot = blankToNull(wallpaperSlot);
@@ -63,6 +66,7 @@ public final class AppearanceReturnState {
         this.pickerIsDoor = pickerIsDoor;
         this.wallpaperSide = blankToNull(wallpaperSide);
         this.wallpaperScrollY = Math.max(0, wallpaperScrollY);
+        this.wallpaperScrollX = Math.max(0, wallpaperScrollX);
     }
 
     /** What the surface and the editor fill in as the person leaves. */
@@ -73,6 +77,7 @@ public final class AppearanceReturnState {
         private boolean mPickerIsDoor;
         @Nullable private String mWallpaperSide;
         private int mWallpaperScrollY;
+        private int mWallpaperScrollX;
 
         /** {@code wallpaper}: the picker stood over the editor. */
         public Builder(boolean wallpaper) {
@@ -103,7 +108,14 @@ public final class AppearanceReturnState {
         /** The side the picker shows and how far it is scrolled. */
         @NonNull
         public Builder wallpaperSide(@Nullable String side, int scrollY) {
+            return wallpaperSide(side, 0, scrollY);
+        }
+
+        /** The side, and how far its row is scrolled sideways (from its leading edge) and down. */
+        @NonNull
+        public Builder wallpaperSide(@Nullable String side, int scrollX, int scrollY) {
             mWallpaperSide = side;
+            mWallpaperScrollX = scrollX;
             mWallpaperScrollY = scrollY;
             return this;
         }
@@ -111,7 +123,7 @@ public final class AppearanceReturnState {
         @NonNull
         public AppearanceReturnState build(long leftAtEpochMs) {
             return new AppearanceReturnState(mWallpaper, mCard, mWallpaperSlot, leftAtEpochMs,
-                mPickerIsDoor, mWallpaperSide, mWallpaperScrollY);
+                mPickerIsDoor, mWallpaperSide, mWallpaperScrollX, mWallpaperScrollY);
         }
     }
 
@@ -144,6 +156,7 @@ public final class AppearanceReturnState {
             if (pickerIsDoor) root.put(JSON_PICKER_DOOR, true);
             if (wallpaperSide != null) root.put(JSON_WALLPAPER_SIDE, wallpaperSide);
             if (wallpaperScrollY > 0) root.put(JSON_WALLPAPER_SCROLL, wallpaperScrollY);
+            if (wallpaperScrollX > 0) root.put(JSON_WALLPAPER_SCROLL_X, wallpaperScrollX);
         } catch (JSONException ignored) {
             // Strings and numbers: JSONObject#put never rejects them.
         }
@@ -169,6 +182,7 @@ public final class AppearanceReturnState {
                 root.optLong(JSON_LEFT_AT, 0L),
                 root.optBoolean(JSON_PICKER_DOOR, false),
                 root.has(JSON_WALLPAPER_SIDE) ? root.optString(JSON_WALLPAPER_SIDE, null) : null,
+                root.optInt(JSON_WALLPAPER_SCROLL_X, 0),
                 root.optInt(JSON_WALLPAPER_SCROLL, 0));
         } catch (JSONException e) {
             return null;

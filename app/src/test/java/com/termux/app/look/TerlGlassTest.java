@@ -173,4 +173,30 @@ public class TerlGlassTest {
         assertEquals(sheet.opacityPercent, edit.opacityPercent);
         assertEquals(sheet.blurDp, edit.blurDp);
     }
+
+    @Test
+    public void aFlooredSheetOverTheWallpaperFrameWearsTheLooksFill() {
+        for (String id : SHIPPED) {
+            store.pick(id, true);
+            int worn = TerlGlass.resolveFloored(store).opacityPercent;
+            assertEquals(id, worn, TerlGlass.coverOpacityPercent(worn, true));
+        }
+    }
+
+    @Test
+    public void aFlooredSheetWithNoFrameCoversWithItsFill() {
+        for (String id : SHIPPED) {
+            store.pick(id, true);
+            int worn = TerlGlass.resolveFloored(store).opacityPercent;
+            int bare = TerlGlass.coverOpacityPercent(worn, false);
+            assertEquals(id, Math.max(TerlGlass.BARE_COVER_OPACITY_PERCENT, worn), bare);
+            assertEquals(id, true, bare >= 90);
+        }
+        assertEquals(100, TerlGlass.coverOpacityPercent(100, false));
+    }
+
+    @Test
+    public void aFlooredSheetNeverWearsLive() {
+        assertEquals(false, TerlGlass.flooredWearsLive());
+    }
 }

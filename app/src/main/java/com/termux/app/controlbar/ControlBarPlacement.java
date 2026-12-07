@@ -19,7 +19,7 @@ import androidx.annotation.Nullable;
  */
 public final class ControlBarPlacement {
 
-    /** One row's height, in dp. */
+    /** One row's height, in dp: a Workspace's top row, the one-row bar's row and the rail's. */
     public static final float ROW_DP = 44f;
     /** The card's padding above the top row and below the bottom one, in dp. */
     public static final float PAD_DP = 4f;
@@ -27,8 +27,15 @@ public final class ControlBarPlacement {
     public static final float HOME_BOTTOM_ROW_DP = 68f;
     /** The bottom row's height on a Workspace, in dp. */
     public static final float WORKSPACE_BOTTOM_ROW_DP = 52f;
-    /** Home's two-row bar: its padding and both rows, in dp (120). */
-    public static final float HOME_HEIGHT_DP = 2 * PAD_DP + ROW_DP + HOME_BOTTOM_ROW_DP;
+    /**
+     * Home's top row, in dp (36): the status pill and, above and under it, the inset the app deck
+     * keeps in the row below, so the pill stands as far from the card's top as the deck from its
+     * bottom.
+     */
+    public static final float HOME_TOP_ROW_DP =
+        ControlBarView.BADGE_HEIGHT_DP + 2 * AppDeckLayout.INSET_DP;
+    /** Home's two-row bar: its padding and both rows, in dp (112). */
+    public static final float HOME_HEIGHT_DP = 2 * PAD_DP + HOME_TOP_ROW_DP + HOME_BOTTOM_ROW_DP;
     /** A Workspace's two-row bar: its padding and both rows, in dp (104). */
     public static final float WORKSPACE_HEIGHT_DP = 2 * PAD_DP + ROW_DP + WORKSPACE_BOTTOM_ROW_DP;
     /**
@@ -58,9 +65,12 @@ public final class ControlBarPlacement {
         }
     }
 
-    /** The top row's height, in dp: where you are and the marks; the same in every place. */
-    public static float topRowDp() {
-        return ROW_DP;
+    /**
+     * The top row's height in {@code place}, in dp: where you are and the marks. Home's fits its
+     * status pill ({@link #HOME_TOP_ROW_DP}); a Workspace's is a row.
+     */
+    public static float topRowDp(@NonNull Place place) {
+        return place == Place.HOME ? HOME_TOP_ROW_DP : ROW_DP;
     }
 
     /**
@@ -71,22 +81,6 @@ public final class ControlBarPlacement {
      */
     public static float edgeGapPx(float padPx, float rowPx, float acrossPx) {
         return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
-    }
-
-    /**
-     * Where the marks start in their span from {@code spanFrom}, from cell
-     * {@code marksFirstCell}, after Home's badge, which ends at {@code badgeRightPx} (NaN: none)
-     * and whose span ends at cell {@code badgeEndCell}: one pill gap {@code gapPx} after the badge,
-     * so a badge narrower than its span (the house, its label hidden) leaves no hole before them.
-     * Only when the two spans meet and the badge leaves room to reclaim: anything the layout puts
-     * between them keeps its room, and marks already a gap or less off the badge keep their span.
-     */
-    public static float marksAfterBadgePx(float spanFrom, int marksFirstCell,
-                                          int badgeEndCell, float badgeRightPx, float gapPx) {
-        if (Float.isNaN(badgeRightPx) || badgeEndCell != marksFirstCell || badgeRightPx + gapPx >= spanFrom) {
-            return spanFrom;
-        }
-        return badgeRightPx + gapPx;
     }
 
     /** The bottom row's height of a two-row bar in {@code place}, in dp. */

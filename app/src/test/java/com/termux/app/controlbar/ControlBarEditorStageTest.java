@@ -262,7 +262,7 @@ public class ControlBarEditorStageTest {
             assertNotNull(item.block().name(), shown);
             assertEquals(item.width(), shown.width);
             // Every cell it covers is taken, not room.
-            for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(c));
+            for (int c = item.first(); c < item.end(); c++) assertSame(shown, row.itemAt(item.line(), c));
         }
         // The model the drop goes through holds them too: nothing lands in that row.
         DockEdit.Result added = DockEdit.add(shipped, DockLayoutKind.HOME, 0, 0, DockButton.of(DockAct.key("esc")));
@@ -303,7 +303,7 @@ public class ControlBarEditorStageTest {
         // Every status item taken out and saved under Top: the top bar stays empty.
         bar.setStatusPlace(StatusPlacement.TOP);
         DockLayouts emptied = saved;
-        for (int i = 2; i >= 0; i--) {
+        for (int i = emptied.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).size() - 1; i >= 0; i--) {
             DockItem item = emptied.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(i);
             DockEdit.Result taken = DockEdit.remove(emptied, DockLayoutKind.HOME,
                 DockEdit.Spot.of(0, 0, item.first()));
@@ -324,10 +324,12 @@ public class ControlBarEditorStageTest {
         front(Place.home(0), shipped);
         assertEquals(View.VISIBLE, bar.topBar().getVisibility());
         assertTrue("the shipped top row samples", bar.readingWantsSampler());
-        DockItem readings = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(2);
-        assertEquals(DockBlock.READINGS, readings.block());
-        DockEdit.Result taken = DockEdit.remove(shipped, DockLayoutKind.HOME,
-            DockEdit.Spot.of(0, 0, readings.first()));
+        // The shipped Status with its readings turned off.
+        DockItem status = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(0);
+        assertEquals(DockBlock.STATUS, status.block());
+        DockEdit.Result taken = DockEdit.setStatusPieces(shipped, DockLayoutKind.HOME,
+            DockEdit.Spot.of(0, 0, status.first()), com.termux.app.controlbar.dock.StatusPieces.toggled(
+                status.pieces(), com.termux.app.controlbar.dock.StatusPieces.READINGS, false));
         assertTrue(taken.isOk());
         bar.setDockLayouts(taken.layouts(), shipped);
         assertFalse("a row without readings samples nothing", bar.readingWantsSampler());
@@ -469,9 +471,9 @@ public class ControlBarEditorStageTest {
         assertNotNull(row);
         assertEquals(1, row.page);
         assertEquals(2, row.pageCount);
-        assertNull(row.itemAt(0));
-        assertNotNull(row.itemAt(3));
-        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(3).spot);
+        assertNull(row.itemAt(0, 0));
+        assertNotNull(row.itemAt(0, 3));
+        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(0, 3).spot);
         // The kind's own kept page is untouched by the editor's.
         assertEquals(0, bar.dockPage(DockLayoutKind.TERMINAL));
     }
@@ -481,7 +483,8 @@ public class ControlBarEditorStageTest {
         front(Place.home(0), homeWithKeys());
         DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
         float rows = 0f;
-        for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home);
+        for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home,
+            ControlBarPlacement.Place.HOME);
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         float density = activity.getResources().getDisplayMetrics().density;

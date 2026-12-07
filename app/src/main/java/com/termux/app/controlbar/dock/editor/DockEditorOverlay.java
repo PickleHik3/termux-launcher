@@ -108,6 +108,22 @@ final class DockEditorOverlay extends View {
     private Drag mDrag = Drag.NONE;
     private boolean mDragging;
     private float mDownX;
+    /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
+    private float mDownRawX;
+    private float mDownRawY;
+    private long mDownTime;
+    /** Where a sideways swipe from an empty cell turns its row's pages (the Dock editor's own row swipe). */
+    interface RowSwipe {
+        /** A swipe began on row {@code row}; false when that row has no pages to turn. */
+        boolean begin(int row, float downX, float downY, float x, float y, long downTime);
+
+        void move(float x, float y);
+
+        void end(boolean canceled);
+    }
+
+    @Nullable private RowSwipe mRowSwipe;
+    private boolean mRowSwiping;
     private float mDownY;
     @Nullable private RectF mGhost;
     private boolean mGhostValid = true;
@@ -147,7 +163,8 @@ final class DockEditorOverlay extends View {
         mLongPressTarget = null;
         if (target == null || mDragging) return;
         mLongPressed = true;
-        mController.longPress(target);
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) mController.holdEmpty(target, mDownRawX, mDownRawY);
+        else mController.longPress(target);
     }
 
 
@@ -198,6 +215,10 @@ final class DockEditorOverlay extends View {
         mSaidText.setTextAlign(Paint.Align.CENTER);
         // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
         setClickable(true);
+    }
+
+    void setRowSwipe(@Nullable RowSwipe swipe) {
+        mRowSwipe = swipe;
     }
 
     /** Edit mode owns the touches on the Dock (true): only the page line's taps are taken here. */
@@ -274,7 +295,7 @@ final class DockEditorOverlay extends View {
             mHeldPlace = place;
             mHeldPlaceSet = true;
             Row row = place == null ? null : mGeometry.row(place.drop.row);
-            mGhost = row == null ? null : span(row, place.drop.first, place.width);
+            mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
             mGhostValid = place != null && place.valid;
         }
         invalidate();
@@ -321,7 +342,7 @@ final class DockEditorOverlay extends View {
         for (Row row : geometry.rows) {
             RectF rowRect = rect(row.bounds);
             rowRect.inset(-ring, -ring);
-            mRowRects.add(rowRect);
+            int cellsBefore = mCellRects.size();
             float handleRight = mGestures.rowHandleRight(geometry, row);
             float cx = (geometry.card.left + handleRight) / 2f;
             float w = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
@@ -332,12 +353,7 @@ final class DockEditorOverlay extends View {
                 mRings.add(new RectF(rowRect));
             }
             mRowHandles.add(handle);
-            for (int c = 0; c < row.cells.size(); c++) {
-                if (row.itemAt(c) != null) continue;
-                Box cell = row.cells.get(c);
-                dots.add(cell.centerX());
-                dots.add(cell.centerY());
-            }
+            addEmptyMarks(row, dots);
             for (Item item : row.items) {
                 // A status block the Dock does not hold keeps its cells but draws nothing here: the
                 // top bar's outline is edit mode's (the controller reads the row's place).
@@ -357,7 +373,12 @@ final class DockEditorOverlay extends View {
                     }
                 }
             }
+            // One outline per target: a row with items is shown by its items' outlines and its
+            // handle; only a row with nothing outlined in it draws its own, so no item's outline
+            // stacks on its row's.
+            if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
         }
+        keepApart(geometry);
         mDots = new float[dots.size()];
         for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
         mPageLine = pageLine;
@@ -383,11 +404,50 @@ final class DockEditorOverlay extends View {
         invalidate();
     }
 
+    /**
+     * The rows' and items' outlines stand {@link com.termux.app.editmode.EditOutlines#NEST_GAP_DP}
+     * inside the Dock's card (where edit mode draws the Dock's own outline) and as far from each
+     * other, so no two dashed lines run side by side as one double line. Once per change.
+     */
+    private void keepApart(@NonNull Geometry geometry) {
+        int rows = mRowRects.size();
+        int count = rows + mCellRects.size();
+        float[] boxes = new float[4 * count];
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            boxes[4 * i] = r.left;
+            boxes[4 * i + 1] = r.top;
+            boxes[4 * i + 2] = r.right;
+            boxes[4 * i + 3] = r.bottom;
+        }
+        com.termux.app.editmode.EditOutlines.keepApart(boxes, count, rows, geometry.card.left, geometry.card.top,
+            geometry.card.right, geometry.card.bottom, com.termux.app.editmode.EditOutlines.NEST_GAP_DP * mDensity);
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            r.set(boxes[4 * i], boxes[4 * i + 1], boxes[4 * i + 2], boxes[4 * i + 3]);
+        }
+    }
+
     /** The ring and the bar handles stay inside the Dock's card where the item touches its side. */
     private void keepInCard(@NonNull RectF ring, @NonNull Geometry geometry) {
         float room = Math.max(mRingPaint.getStrokeWidth(), WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity) / 2f;
         ring.left = Math.max(ring.left, geometry.card.left + room);
         ring.right = Math.min(ring.right, geometry.card.right - room);
+    }
+
+    /**
+     * A dot's centre (x, then y) for every empty cell of {@code row}, line by line: each in the
+     * middle of its column on its own line, the cell a tap there aims the Add sheet at.
+     */
+    static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
+        for (int line = 0; line < row.lines; line++) {
+            float y = row.lineCenterY(line);
+            for (int c = 0; c < row.cells.size(); c++) {
+                if (row.itemAt(line, c) != null) continue;
+                dots.add(row.cells.get(c).centerX());
+                dots.add(y);
+            }
+        }
     }
 
     /** The free-cell dots as drawn. */
@@ -488,6 +548,7 @@ final class DockEditorOverlay extends View {
         float y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                endRowSwipe(true);
                 resetTouch();
                 mLastX = x;
                 mLastY = y;
@@ -503,8 +564,23 @@ final class DockEditorOverlay extends View {
                         return true;
                     }
                 }
-                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen.
-                if (mOwnedElsewhere) return false;
+                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
+                // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
+                if (mOwnedElsewhere) {
+                    Target empty = mGestures.hit(mGeometry, Selection.NONE, x, y);
+                    if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
+                    mDown = empty;
+                    mDrag = Drag.NONE;
+                    mDownX = x;
+                    mDownY = y;
+                    mDownRawX = event.getRawX();
+                    mDownRawY = event.getRawY();
+                    mDownTime = event.getDownTime();
+                    mLongPressTarget = empty;
+                    postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
@@ -527,7 +603,20 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
-                if (mOwnedElsewhere) return true;
+                if (mOwnedElsewhere) {
+                    // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
+                    // which turns that row's pages as one that starts on an item does.
+                    if (mRowSwiping) {
+                        if (mRowSwipe != null) mRowSwipe.move(x, y);
+                    } else if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                        removeCallbacks(mLongPress);
+                        mDragging = true;
+                        RowSwipe swipe = mRowSwipe;
+                        mRowSwiping = swipe != null && mDown.row >= 0
+                            && swipe.begin(mDown.row, mDownX, mDownY, x, y, mDownTime);
+                    }
+                    return true;
+                }
                 if (mDown == null) return true;
                 if (mLongPressTarget != null && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
                     removeCallbacks(mLongPress);
@@ -545,6 +634,11 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                if (mRowSwiping) {
+                    endRowSwipe(false);
+                    resetTouch();
+                    return true;
+                }
                 if (mDownAddRow && mAddRow.contains(x, y)) {
                     resetTouch();
                     mController.addRow();
@@ -575,12 +669,20 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
+                endRowSwipe(true);
                 resetTouch();
                 invalidate();
                 return true;
             default:
                 return true;
         }
+    }
+
+    /** Lets the row swipe in flight go ({@code canceled}: it settles nowhere). */
+    private void endRowSwipe(boolean canceled) {
+        if (!mRowSwiping) return;
+        mRowSwiping = false;
+        if (mRowSwipe != null) mRowSwipe.end(canceled);
     }
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }
@@ -605,12 +707,13 @@ final class DockEditorOverlay extends View {
         switch (mDrag) {
             case MOVE: {
                 if (item == null) return;
-                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, x, y);
+                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, down.line, x, y);
                 if (drop == null || drop.equals(mDrop)) return;
                 mDrop = drop;
                 Row row = mGeometry.row(drop.row);
                 if (row == null) return;
-                mGhost = span(row, drop.first, item.width);
+                mGhost = span(row, drop.first, item.width,
+                    drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
                 mGhostValid = mController.trialMove(item.spot, drop).isOk();
                 break;
             }
@@ -622,7 +725,7 @@ final class DockEditorOverlay extends View {
                 mSpan = span;
                 Row row = mGeometry.row(item.spot.row);
                 if (row == null) return;
-                mGhost = span(row, span.first, span.width);
+                mGhost = span(row, span.first, span.width, item.spot.line, item.height);
                 mGhostValid = DockEdit.resize(mController.layouts(), mController.kind(), item.spot,
                     span.first, span.width).isOk();
                 break;
@@ -642,12 +745,22 @@ final class DockEditorOverlay extends View {
         invalidate();
     }
 
+    /**
+     * The cells {@code first} to {@code first + width - 1} on lines {@code line} to
+     * {@code line + height - 1} of {@code row}: the row's height shared evenly among its lines, as
+     * {@link Row#lineAt} reads it, held inside the row. Null when the cells pass the row.
+     */
+    @VisibleForTesting
     @Nullable
-    private static RectF span(@NonNull Row row, int first, int width) {
+    static RectF span(@NonNull Row row, int first, int width, int line, int height) {
         if (first < 0 || first + width > row.cells.size() || width < 1) return null;
         Box from = row.cells.get(first);
         Box to = row.cells.get(first + width - 1);
-        return new RectF(from.left, from.top, to.right, to.bottom);
+        int lines = row.lines;
+        int top = Math.max(0, Math.min(lines - 1, line));
+        int end = Math.max(top + 1, Math.min(lines, top + Math.max(1, height)));
+        float tall = from.bottom - from.top;
+        return new RectF(from.left, from.top + tall * top / lines, to.right, from.top + tall * end / lines);
     }
 
     private void finishDrag(@NonNull Target down) {
@@ -686,6 +799,7 @@ final class DockEditorOverlay extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        endRowSwipe(true);
         removeCallbacks(mLongPress);
         removeCallbacks(mUnsay);
         super.onDetachedFromWindow();

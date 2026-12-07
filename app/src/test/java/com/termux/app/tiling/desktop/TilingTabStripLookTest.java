@@ -229,6 +229,91 @@ public class TilingTabStripLookTest {
         assertTrue("nothing is pressed", pressed.isEmpty());
     }
 
+    /** Each listed window's tab, in order, as a tab row ({@link #tabs} names window i+1 "names[i]"). */
+    private static java.util.List<TilingTabStrip.Tab> tabsOf(long... ids) {
+        java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
+        for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.WindowKind.SHELL, "w" + id, null, null));
+        return out;
+    }
+
+    private static boolean overlaps(android.graphics.RectF a, android.graphics.RectF b) {
+        return a.left < b.right - 0.5f && b.left < a.right - 0.5f;
+    }
+
+    @Test public void landingSlotPartsTabs() {
+        // A join: window 9 goes in at slot 1 of three tabs and is shown after.
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabsOf(1, 2, 3), 1, false);
+        strip.prepare();
+        android.graphics.RectF[] before = new android.graphics.RectF[3];
+        for (int i = 0; i < 3; i++) strip.drawnTabBox(i, before[i] = new android.graphics.RectF());
+        assertTrue(strip.setLanding(1, 1, 4, 1, 9));
+        android.graphics.RectF shape = new android.graphics.RectF();
+        assertTrue(strip.tabShape(shape));
+        android.graphics.RectF box = new android.graphics.RectF();
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertFalse("tab " + i + " parts for the landing tab", overlaps(box, shape));
+        }
+        assertTrue("cancelling puts the row back", strip.clearLanding());
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertEquals(before[i], box);
+        }
+
+        // A reorder: tab 3 moves before the first; the shown tab stays shown.
+        assertTrue(strip.setLanding(0, 1, 3, 1, 3));
+        assertTrue(strip.tabShape(shape));
+        strip.drawnTabBox(2, box);
+        assertTrue("the carried tab left its place", box.isEmpty());
+        for (int i = 0; i < 2; i++) {
+            strip.drawnTabBox(i, box);
+            assertFalse("tab " + i + " parts for the landing tab", overlaps(box, shape));
+        }
+        // Drawing a parted row lays nothing out.
+        int laid = strip.layoutCount();
+        strip.draw(new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(600, 200, android.graphics.Bitmap.Config.ARGB_8888)));
+        assertEquals(laid, strip.layoutCount());
+        assertTrue(strip.clearLanding());
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertEquals(before[i], box);
+        }
+    }
+
+    @Test public void landingTabMatchesScrolledCommittedRow() {
+        // An overflowing row: a tab appended at its end, shown after, is where the row scrolls to.
+        long[] ids = new long[14];
+        for (int i = 0; i < ids.length; i++) ids[i] = i + 1;
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabsOf(ids), 1, false);
+        strip.prepare();
+        assertTrue(strip.setLanding(14, 1, 15, 14, 99));
+        android.graphics.RectF shape = new android.graphics.RectF();
+        assertTrue("the appended tab is in view", strip.tabShape(shape));
+        long[] after = java.util.Arrays.copyOf(ids, 15);
+        after[14] = 99;
+        strip.set(tabsOf(after), 99, false);
+        strip.prepare();
+        android.graphics.RectF committed = new android.graphics.RectF();
+        strip.drawnTabBox(14, committed);
+        assertEquals(committed.left, shape.left, 0.5f);
+        assertEquals(Math.min(600f, committed.right), shape.right, 0.5f);
+
+        // An inactive tab reordered: the shown tab keeps its width, the moved tab gets its own.
+        TilingTabStrip row = laidOut(600);
+        row.set(tabsOf(1, 2, 3), 2, false);
+        row.prepare();
+        assertTrue(row.setLanding(0, 1, 3, 2, 3));
+        assertTrue(row.tabShape(shape));
+        row.set(tabsOf(3, 1, 2), 2, false);
+        row.prepare();
+        row.drawnTabBox(0, committed);
+        assertEquals(committed.left, shape.left, 0.5f);
+        assertEquals(committed.right, shape.right, 0.5f);
+    }
+
     @Test public void overflowTabCanBeReachedByTouch() {
         java.util.List<Long> pressed = new java.util.ArrayList<>();
         java.util.List<Long> torn = new java.util.ArrayList<>();
@@ -370,5 +455,171 @@ public class TilingTabStripLookTest {
             assertTrue("eases out, never a darker line: row " + y, a <= previous);
             previous = a;
         }
+    }
+
+    private static java.util.List<TilingTabStrip.Tab> tabOfKind(com.termux.app.tiling.WindowKind kind) {
+        java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
+        out.add(new TilingTabStrip.Tab(1, kind, "w", null, null));
+        return out;
+    }
+
+    private static android.graphics.Bitmap drawn(TilingTabStrip strip) {
+        strip.prepare();
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(600, 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        strip.draw(new android.graphics.Canvas(bitmap));
+        return bitmap;
+    }
+
+    @Test public void aShellBarWearsASolidRowsColourWithNoFade() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabs("vim"), 1, false);
+        assertTrue(strip.fades());
+        assertTrue(strip.setTopRow(0xFF112233));
+        assertFalse("no fade", strip.fades());
+        assertEquals(0xFF112233, strip.barColour());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("the bar's last row is the row's colour", 0xFF112233, bitmap.getPixel(20, last));
+        assertEquals(0xFF112233, bitmap.getPixel(20, 0));
+        assertFalse("asking again changes nothing", strip.setTopRow(0xFF112233));
+    }
+
+    @Test public void aShellBarWithoutASolidRowIsAsItWas() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabs("vim"), 1, false);
+        int tint = strip.barColour();
+        strip.setTopRow(0xFF112233);
+        assertTrue(strip.setTopRow(0));
+        assertTrue(strip.fades());
+        assertEquals(tint, strip.barColour());
+    }
+
+    @Test public void theBarFollowsTheLookWhileItWearsARow() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        strip.setTopRow(0xFF112233);
+        strip.setLook(0f, 30, 0xFF203040);
+        assertEquals("the row's colour holds under a new opacity", 0xFF112233, strip.barColour());
+        strip.setTopRow(0);
+        assertEquals(TilingTabStrip.barAlpha(30), strip.barColour() >>> 24);
+    }
+
+    @Test public void aLinuxWindowWithNoRowEndsTheBarStraightOnItsTint() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        int tint = strip.barColour();
+        assertFalse("no fade", strip.fades());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
+        assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
+    }
+
+    @Test public void aLinuxWindowWithASolidRowWearsItWithNoFade() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        int tint = strip.barColour();
+        assertTrue(strip.setTopRow(0xFF112233));
+        assertEquals(0xFF112233, strip.barColour());
+        assertFalse(strip.fades());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("the bar's last row is the row's colour", 0xFF112233, bitmap.getPixel(20, last));
+        assertEquals(0xFF112233, bitmap.getPixel(20, 0));
+        assertFalse("asking again changes nothing", strip.setTopRow(0xFF112233));
+        assertTrue("the row going away is a change", strip.setTopRow(0));
+        assertEquals("and the tint is back", tint, strip.barColour());
+    }
+
+    @Test public void aLinuxRowIsWornAtTheLinuxOpacity() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        strip.setTopRow(0xFF112233);
+        assertTrue(strip.setLinuxOpacity(50));
+        assertEquals(Math.round(255 * 0.5f), strip.barColour() >>> 24);
+        assertFalse(strip.setLinuxOpacity(50));
+    }
+
+    @Test public void aTintChangeUnderAWornRowDrawsNothingNew() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.SHELL), 1, false);
+        strip.setTopRow(0xFF112233);
+        assertFalse("the drawn colour is the row's still", strip.setLook(0f, 30, 0xFF203040));
+        assertTrue("a corner is drawn", strip.setLook(8f, 30, 0xFF203040));
+    }
+
+    @Test public void switchingFromAShellToALinuxTabNeverShowsTheShellsRow() {
+        TilingTabStrip strip = laidOut(600);
+        java.util.List<TilingTabStrip.Tab> both = new java.util.ArrayList<>();
+        both.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.WindowKind.SHELL, "sh", null, null));
+        both.add(new TilingTabStrip.Tab(2, com.termux.app.tiling.WindowKind.LINUX_APP, "app", null, null));
+        strip.set(both, 1, false);
+        strip.setTopRow(0xFF112233);
+        assertEquals(0xFF112233, strip.barColour());
+        strip.set(both, 2, false);
+        assertFalse("the shell's row is not the app's", strip.barColour() == 0xFF112233);
+        assertEquals("the app's own row is read afresh", 0xFF445566, wornAfter(strip, 0xFF445566));
+    }
+
+    private static int wornAfter(TilingTabStrip strip, int row) {
+        strip.setTopRow(row);
+        return strip.barColour();
+    }
+
+    @Test public void aDisplayEndsTheBarStraightWhateverRowItIsGiven() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.DISPLAY), 1, false);
+        int tint = strip.barColour();
+        assertFalse("no fade", strip.fades());
+        assertFalse("a row means nothing to it", strip.setTopRow(0xFF112233));
+        assertEquals(tint, strip.barColour());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
+        assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
+    }
+
+    @Test public void anAssistantBarKeepsItsFade() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.ASSISTANT), 1, false);
+        assertTrue(strip.fades());
+    }
+
+    @Test public void theBarsInkFollowsTheColourItWears() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        strip.setTopRow(0xFFF5F5F5);
+        assertEquals(TitleBarJoin.INK_ON_LIGHT, TitleBarJoin.ink(
+            com.termux.app.tiling.WindowKind.SHELL, 0xFFF5F5F5, 0xFFFFFFFF));
+        assertEquals(TitleBarJoin.INK_ON_DARK, TitleBarJoin.ink(
+            com.termux.app.tiling.WindowKind.SHELL, 0xFF101010, 0xFF000000));
+    }
+
+    @Test public void aBackgroundTabClosingKeepsTheScroll() {
+        TilingTabStrip strip = recording(new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        long[] ids = new long[14];
+        for (int i = 0; i < ids.length; i++) ids[i] = i + 1;
+        strip.set(tabsOf(ids), 1, false);
+        float y = strip.barBox().centerY();
+        Rect first = new Rect();
+        strip.tabBounds(0, first);
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
+        float scrolled = strip.scrollPx();
+        assertTrue("the row scrolled", scrolled > 0f);
+        long[] fewer = new long[13];
+        System.arraycopy(ids, 0, fewer, 0, 12);
+        fewer[12] = ids[13];
+        strip.set(tabsOf(fewer), 1, false);
+        strip.prepare();
+        assertTrue("a tab left behind the shown one: the row stays under the finger", strip.scrollPx() > 0f);
     }
 }

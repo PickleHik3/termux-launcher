@@ -142,6 +142,8 @@ public final class DockEditorCards {
         fieldParams.topMargin = DockEditorLook.dp(context, 4);
         column.addView(field, fieldParams);
         column.addView(labelHelp(context));
+        com.termux.app.controlbar.dock.DockItem item = controller.itemAt(spot);
+        if (spot != null && item != null) DockThingCards.height(context, column, controller, spot, item);
     }
 
     /** The card's title for a button of {@code kind}: what it is. */
@@ -354,6 +356,12 @@ public final class DockEditorCards {
     /** A stepper whose "−" is dimmed and does nothing when {@code canLess} is false (at its least). */
     static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label,
                         @NonNull String value, boolean canLess, @NonNull Runnable less, @NonNull Runnable more) {
+        stepper(context, column, label, value, canLess, true, less, more);
+    }
+
+    /** A stepper whose "−" and "+" are dimmed and do nothing when they cannot step ({@code canLess}, {@code canMore}). */
+    static void stepper(@NonNull Context context, @NonNull LinearLayout column, int label, @NonNull String value,
+                        boolean canLess, boolean canMore, @NonNull Runnable less, @NonNull Runnable more) {
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(label), false);
         TextView minus = DockEditorLook.chip(context, controls, "−", false, v -> less.run());
         minus.setContentDescription(context.getString(R.string.dock_editor_less));
@@ -367,6 +375,10 @@ public final class DockEditorCards {
         controls.addView(shown);
         TextView plus = DockEditorLook.chip(context, controls, "+", false, v -> more.run());
         plus.setContentDescription(context.getString(R.string.dock_editor_more));
+        if (!canMore) {
+            plus.setEnabled(false);
+            plus.setAlpha(DISABLED_ALPHA);
+        }
     }
 
     // ------------------------------------------------------------------------------ forms
@@ -574,6 +586,10 @@ public final class DockEditorCards {
     /** The sheet's name for an entry. */
     @NonNull
     public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        if (entry.group == DockPickerCatalogue.Group.QUICK || entry.page() == DockPickerCatalogue.Page.CUSTOM) {
+            String quick = quickName(context, entry);
+            if (quick != null) return quick;
+        }
         if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) return context.getString(R.string.dock_editor_new_text);
         if (DockPickerCatalogue.FORM_APP.equals(entry.id)) return context.getString(R.string.dock_editor_app);
         if (entry.block != null) return blockName(context, entry.block);
@@ -590,6 +606,28 @@ public final class DockEditorCards {
         return entry.id;
     }
 
+    /** Quick add's words for an entry of its short list or of its Custom page; null for any other. */
+    @Nullable
+    static String quickName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        switch (entry.id) {
+            case DockPickerCatalogue.PAGE_KEYS: return context.getString(R.string.dock_quick_extra_keys);
+            case DockPickerCatalogue.PAGE_CUSTOM: return context.getString(R.string.dock_quick_custom);
+            case DockPickerCatalogue.FORM_MACRO: return context.getString(R.string.dock_quick_macro);
+            case DockPickerCatalogue.FORM_TEXT: return context.getString(R.string.dock_quick_text);
+            case DockPickerCatalogue.FORM_APP: return context.getString(R.string.dock_quick_app);
+            default: break;
+        }
+        if (entry.block == DockBlock.PINNED_APPS) return context.getString(R.string.dock_quick_apps_row);
+        if (entry.block == DockBlock.STATUS || entry.block == DockBlock.PLACE) {
+            return context.getString(R.string.dock_quick_status);
+        }
+        if (entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION) {
+            if ("drawer".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_drawer);
+            if ("search".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_search);
+        }
+        return null;
+    }
+
     @NonNull
     static String blockName(@NonNull Context context, @NonNull DockBlock block) {
         switch (block) {
@@ -598,6 +636,7 @@ public final class DockEditorCards {
             case PLACE: return context.getString(R.string.dock_editor_block_place);
             case MARKS: return context.getString(R.string.dock_editor_block_marks);
             case READINGS: return context.getString(R.string.dock_editor_block_readings);
+            case STATUS: return context.getString(R.string.dock_quick_status);
             default: return context.getString(R.string.dock_editor_block_search);
         }
     }

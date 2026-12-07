@@ -97,7 +97,7 @@
     <string name="dock_editor_group_actions">Actions</string>
     <string name="dock_editor_group_apps">Apps and blocks</string>
     <string name="dock_editor_new_text">New text…</string>
-    <string name="dock_editor_combination">Combination…</string>
+    <string name="dock_editor_combination">Macro…</string>
     <string name="dock_editor_app">App…</string>
     <string name="dock_editor_paste">Paste</string>
     <string name="dock_editor_scroll">Scroll</string>
@@ -112,7 +112,7 @@
     <string name="dock_editor_card_text">New text</string>
     <string name="dock_editor_text">Text</string>
     <string name="dock_editor_ends_enter">Ends with Enter</string>
-    <string name="dock_editor_card_combination">Combination</string>
+    <string name="dock_editor_card_combination">Macro</string>
     <string name="dock_editor_keys">Keys</string>
     <string name="dock_editor_keys_hint">ctrl+c, or ctrl+b d</string>
     <string name="dock_editor_add">Add</string>
@@ -172,6 +172,7 @@
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
     <string name="dock_refusal_no_room">No room in this row. Free a cell or use another page.</string>
     <string name="dock_refusal_no_room_there">No room there. Drop it on free cells, or on something as wide to swap.</string>
+    <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>
     <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
     <string name="dock_refusal_button_width">A button needs at least one cell.</string>
@@ -199,7 +200,30 @@
     <!-- The Dock edited in edit mode, like widgets. -->
     <string name="dock_things_replace">Replace</string>
     <string name="dock_things_width">Width</string>
+    <string name="dock_things_height">Height</string>
+    <string name="dock_things_add">Add to the Dock</string>
+    <plurals name="dock_editor_rows_tall">
+        <item quantity="one">%d row</item>
+        <item quantity="other">%d rows</item>
+    </plurals>
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>
+    <!-- Quick add: the short list a hold on an empty Dock cell, the Dock card's Add and the Add sheet show. -->
+    <string name="dock_quick_description">Add to the Dock</string>
+    <string name="dock_quick_apps_row">Apps row</string>
+    <string name="dock_quick_drawer">App drawer</string>
+    <string name="dock_quick_search">Search</string>
+    <string name="dock_quick_status">Status</string>
+    <string name="dock_quick_extra_keys">Extra keys ›</string>
+    <string name="dock_quick_macro">Macro…</string>
+    <string name="dock_quick_custom">Custom…</string>
+    <string name="dock_quick_back">Back</string>
+    <string name="dock_quick_text">Text</string>
+    <string name="dock_quick_app">App shortcut</string>
+    <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
+    <string name="dock_status_place">Place</string>
+    <string name="dock_status_marks">Marks</string>
+    <string name="dock_status_readings">Readings</string>
+    <string name="dock_apps_az">A–Z strip</string>
 </resources>

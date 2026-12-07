@@ -205,6 +205,9 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         LinearLayout depth = new LinearLayout(context);
         depth.setOrientation(LinearLayout.VERTICAL);
         mDepthHolder = depth;
+        // Hidden until the picker reports the tab it opened on (fitPickerHeight): a notification or a
+        // framing result can open Video or Shader, so the stored kind does not decide it.
+        depth.setVisibility(View.GONE);
         root.addView(depth, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mountDepthRow();
@@ -280,6 +283,10 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
         int content = page.contentHeightPx(width);
         int height = content >= 0 ? content : dp(context, PICKER_HEIGHT_DP);
+        // Depth effects is built from a photo's cut-out: its row shows with Photo only.
+        LinearLayout depth = mDepthHolder;
+        int depthVisibility = showsDepthRow(content) ? View.VISIBLE : View.GONE;
+        if (depth != null && depth.getVisibility() != depthVisibility) depth.setVisibility(depthVisibility);
         ViewGroup.LayoutParams params = frame.getLayoutParams();
         if (params == null || params.height == height) return;
         params.height = height;
@@ -316,6 +323,17 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mCrop = null;
     }
 
+    /** The Depth effects holder's visibility, for tests. */
+    int depthVisibility() {
+        LinearLayout holder = mDepthHolder;
+        return holder == null ? View.GONE : holder.getVisibility();
+    }
+
+    /** Depth effects shows on the Photo tab only: {@code pickerContentPx} is -1 on Video and Shader. */
+    static boolean showsDepthRow(int pickerContentPx) {
+        return pickerContentPx >= 0;
+    }
+
     /** Mounts Depth effects' row under the photo controls (it may register after the card is built). */
     private void mountDepthRow() {
         LinearLayout holder = mDepthHolder;
@@ -344,10 +362,17 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         }
     }
 
+    @Override
+    public boolean tallRoom() {
+        return !mFramer.isOn();
+    }
+
     /** The crop glyph's look carries its state: an accent disc while framing is on. */
     private void showCropOn(boolean on) {
         ImageView crop = mCrop;
         if (crop == null) return;
+        // The card's cap changes with the framing: measure it again, only when the state did.
+        if (crop.isSelected() != on) crop.requestLayout();
         Context context = crop.getContext();
         int ink = EditSurfaceLook.ink(context);
         int accent = EditSurfaceLook.accent(context);

@@ -145,16 +145,28 @@ public interface DockEditorStage {
         @NonNull public final Box bounds;
         /** How many cells it covers. */
         public final int width;
+        /** How many lines of its row it covers, down from {@code spot.line}. */
+        public final int height;
 
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width) {
+            this(spot, bounds, width, 1);
+        }
+
+        public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height) {
             this.spot = spot;
             this.bounds = bounds;
             this.width = width;
+            this.height = height;
         }
 
-        /** Whether it covers cell {@code cell}. */
+        /** Whether it covers cell {@code cell} on its first line. */
         public boolean covers(int cell) {
-            return cell >= spot.first && cell < spot.first + width;
+            return covers(spot.line, cell);
+        }
+
+        /** Whether it covers cell {@code cell} on line {@code line}. */
+        public boolean covers(int line, int cell) {
+            return cell >= spot.first && cell < spot.first + width && line >= spot.line && line < spot.line + height;
         }
     }
 
@@ -174,11 +186,19 @@ public interface DockEditorStage {
          * {@link #items} item covers.
          */
         @NonNull public final List<Box> cells;
-        /** The items on the page in front, in cell order. */
+        /** The items on the page in front, in line, then cell order. */
         @NonNull public final List<Item> items;
+        /** How many lines the row is: each a row of the grid the user sees, sharing the row's height. */
+        public final int lines;
 
         public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Box> cells,
                    @NonNull List<Item> items) {
+            this(index, bounds, page, pageCount, cells, items, 1);
+        }
+
+        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Box> cells,
+                   @NonNull List<Item> items, int lines) {
+            this.lines = Math.max(1, lines);
             this.index = index;
             this.bounds = bounds;
             this.page = page;
@@ -187,11 +207,28 @@ public interface DockEditorStage {
             this.items = Collections.unmodifiableList(new ArrayList<>(items));
         }
 
-        /** The item covering {@code cell}, or null for an empty cell. */
+        /**
+         * The item covering {@code cell} on {@code line}, or null for an empty cell: a cell is a
+         * column on a line, so a tall item covers the cells under it and a one-line item none of
+         * the line above or below it.
+         */
         @Nullable
-        public Item itemAt(int cell) {
-            for (Item item : items) if (item.covers(cell)) return item;
+        public Item itemAt(int line, int cell) {
+            for (Item item : items) if (item.covers(line, cell)) return item;
             return null;
+        }
+
+        /** The middle of {@code line}: the row's height shared evenly among its lines, as {@link #lineAt} reads them. */
+        public float lineCenterY(int line) {
+            return bounds.top + (line + 0.5f) * (bounds.bottom - bounds.top) / lines;
+        }
+
+        /** The line under {@code y}: the row's height shared evenly among its lines, held inside it. */
+        public int lineAt(float y) {
+            int height = bounds.bottom - bounds.top;
+            if (lines <= 1 || height <= 0) return 0;
+            int line = (int) Math.floor((y - bounds.top) * lines / height);
+            return Math.max(0, Math.min(lines - 1, line));
         }
     }
 
@@ -227,8 +264,7 @@ public interface DockEditorStage {
             if (spot == null) return null;
             Row row = row(spot.row);
             if (row == null || row.page != spot.page) return null;
-            Item item = row.itemAt(spot.first);
-            return item;
+            return row.itemAt(spot.line, spot.first);
         }
     }
 }

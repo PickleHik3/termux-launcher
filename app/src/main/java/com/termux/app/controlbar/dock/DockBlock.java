@@ -18,7 +18,16 @@ public enum DockBlock {
     /** The window marks (a dot per Home page on Home). */
     MARKS("marks", 2),
     /** The readings. */
-    READINGS("readings", 2);
+    READINGS("readings", 2),
+    /**
+     * Status as one item (spec "Quick add"): the place chip, the marks and the readings, each a
+     * piece the item shows or leaves out ({@link StatusPieces}). Home's status row holds it; older
+     * layouts' separate pieces are merged into it when read ({@link StatusPieces#merged}).
+     */
+    STATUS("status", 2);
+
+    /** The width a newly added Status takes: room for the chip, the marks and the readings. */
+    static final int STATUS_ADD_CELLS = 6;
 
     private final String mId;
     private final int mMinCells;
@@ -36,12 +45,25 @@ public enum DockBlock {
         return mMinCells;
     }
 
+    /** The width the block takes when it is added: its least, but Status gets room for every piece. */
+    public int addCells() {
+        return this == STATUS ? STATUS_ADD_CELLS : mMinCells;
+    }
+
+    /**
+     * Whether the block is one of status's pieces stored on its own (the chip, the marks, the
+     * readings), as layouts held them before Status was one item.
+     */
+    public boolean isStatusPiece() {
+        return this == PLACE || this == MARKS || this == READINGS;
+    }
+
     /**
      * Whether the block belongs to the status row (the place chip, the marks and the readings): the
      * items that stand in the Dock or in the top bar, never both ({@code StatusRow}).
      */
     public boolean isStatus() {
-        return this == PLACE || this == MARKS || this == READINGS;
+        return this == PLACE || this == MARKS || this == READINGS || this == STATUS;
     }
 
     /** The name in a row line. */

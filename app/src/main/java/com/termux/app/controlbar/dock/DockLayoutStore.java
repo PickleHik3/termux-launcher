@@ -465,6 +465,10 @@ public final class DockLayoutStore {
         }
         DockLayouts layouts = read.layouts();
         if (read.ok() && layouts != null) {
+            // Older lines hold status as separate chip, marks and readings: read as one Status item.
+            DockLayout home = layouts.of(DockLayoutKind.HOME);
+            DockLayout merged = StatusPieces.merged(home);
+            if (merged != home) layouts = layouts.with(DockLayoutKind.HOME, merged);
             mCurrent = layouts;
             mProblems = Collections.emptyList();
         } else {

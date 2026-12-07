@@ -88,6 +88,16 @@ public class AppDeckArtCacheTest {
     }
 
     @Test
+    public void artOfAnOlderSizeAfterInvalidateIsNotHeld() {
+        cache.invalidateAll(2f);
+        cache.art(entry("a"), 3f);
+        assertEquals(0, cache.sizeBytes());
+        assertNull(cache.peek(entry("a"), 3f));
+        cache.art(entry("a"), 2f);
+        assertTrue(cache.sizeBytes() > 0);
+    }
+
+    @Test
     public void shadowAndBeadAreHeldOnce() {
         assertSame(cache.shadow(3f), cache.shadow(3f));
         AppDeckBead bead = cache.bead(0xFF44AAFF, 3f);

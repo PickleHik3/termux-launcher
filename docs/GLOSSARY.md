@@ -851,6 +851,13 @@ shortens every window to end above the keyboard instead. Code: `KeyboardFold` (`
 `FoldTabDrawer` (`com.termux.app.controlbar`).
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
+**Landing frame** (tiling desktop, decided 2026-12-07):
+The one filled frame shown while a **window** is carried: where the window will be if the finger
+lets go now, with the new edges of the windows that give way. On another window's centre or a tab
+row it is a tab shape; where nothing can land it sits on the window's own slot. It glides between
+landing places. Spec: `project-docs/active/landing-frame-2026-12-07.md`.
+_Avoid_: drop zone, lit zone, ghost, drop preview
+
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the
 **titlebar** (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
@@ -1378,6 +1385,17 @@ The one sheet behind the bar's Add and every replace glyph, for widgets, Dock bu
 apps and pages. It opens on what fits the selection; a replace keeps the place, size and row of what
 it replaces. A tap places an item and a hold carries it to the place under the finger.
 _Avoid_: widget picker (a view it uses), Add widget, picker
+
+**Quick add** (edit mode, decided 2026-12-07):
+The short list for adding to the **Dock**: Apps row, App drawer, Search, Status, Extra keys, Macro
+and Custom. A hold on an empty Dock cell shows it as a menu at the cell; the Dock card's Add and the
+**Add sheet**'s Dock part show the same list. Extra keys and Custom turn the list to their own page.
+_Avoid_: popup menu, add menu, key wall
+
+**Status** (Dock item, decided 2026-12-07):
+The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
+piece its card turns on or off.
+_Avoid_: status blocks (the old separate chip, marks and readings)
 
 **Pages view** (edit mode, ADR 0052):
 What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one

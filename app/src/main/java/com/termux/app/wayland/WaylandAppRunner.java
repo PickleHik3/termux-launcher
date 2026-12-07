@@ -347,6 +347,9 @@ public final class WaylandAppRunner {
         public void onWindowOpaque(long id, boolean opaque) {}
 
         @Override
+        public void onWindowEdgeRows(long id, int top, int bottom) {}
+
+        @Override
         public void onIdleStopRefused() {
             main.post(WaylandAppRunner.this::idleStopRefused);
         }

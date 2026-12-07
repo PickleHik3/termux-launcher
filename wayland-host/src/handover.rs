@@ -3,8 +3,9 @@
 //! post on a Surface it handed over with a token, and whether the posted pixels are opaque.
 //!
 //! The launcher holds its old picture until the new Surface has a frame, so the token is told
-//! once, after the first post that really reached that Surface. Opacity is told only when it
-//! changes, so a steady window costs no callbacks.
+//! once, after the first post that really reached that Surface. Opacity and the solid colours of
+//! the first and last row (`edge_rows`) are told only when they change, so a steady window costs
+//! no callbacks.
 
 /// Per window: the token waiting for its first post, and the opacity the launcher was last told.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +14,9 @@ pub struct Handover {
     token: i32,
     /// What the launcher was last told; None before the first post.
     told_opaque: Option<bool>,
+    /// The solid top and bottom row colours the launcher was last told; None before the first
+    /// post on a Surface, and again when a Surface is handed over or taken away.
+    told_edges: Option<(u32, u32)>,
 }
 
 impl Handover {
@@ -20,6 +24,7 @@ impl Handover {
     /// or taken away. A newer Surface replaces a token still waiting: only its post is told.
     pub fn set_target(&mut self, token: i32, has_window: bool) {
         self.token = if has_window { token } else { 0 };
+        self.told_edges = None;
     }
 
     /// A frame reached the window's Surface, `opaque` when every posted pixel is. Returns the token
@@ -29,6 +34,15 @@ impl Handover {
         let changed = self.told_opaque != Some(opaque);
         self.told_opaque = Some(opaque);
         ((token != 0).then_some(token), changed.then_some(opaque))
+    }
+
+    /// A frame reached the window's Surface with `edges` as its first and last row's solid colours
+    /// (`edge_rows::NONE` for a row that is not). Returns them when they differ from what the
+    /// launcher was last told.
+    pub fn posted_edges(&mut self, edges: (u32, u32)) -> Option<(u32, u32)> {
+        let changed = self.told_edges != Some(edges);
+        self.told_edges = Some(edges);
+        changed.then_some(edges)
     }
 }
 
@@ -121,5 +135,26 @@ mod tests {
         assert_eq!(h.posted(true).1, None);
         assert_eq!(h.posted(false).1, Some(false));
         assert_eq!(h.posted(false).1, None);
+    }
+
+    #[test]
+    fn edge_colours_are_told_first_and_then_only_on_a_change() {
+        let mut h = Handover::default();
+        assert_eq!(h.posted_edges((0, 0)), Some((0, 0)));
+        assert_eq!(h.posted_edges((0, 0)), None);
+        assert_eq!(h.posted_edges((0xFF10_2030, 0)), Some((0xFF10_2030, 0)));
+        assert_eq!(h.posted_edges((0xFF10_2030, 0)), None);
+        assert_eq!(h.posted_edges((0xFF10_2030, 0xFF10_2030)), Some((0xFF10_2030, 0xFF10_2030)));
+        assert_eq!(h.posted_edges((0, 0)), Some((0, 0)));
+    }
+
+    #[test]
+    fn a_surface_handed_over_or_taken_away_has_its_edge_colours_told_again() {
+        let mut h = Handover::default();
+        h.posted_edges((0xFF10_2030, 0));
+        h.set_target(0, true);
+        assert_eq!(h.posted_edges((0xFF10_2030, 0)), Some((0xFF10_2030, 0)));
+        h.set_target(0, false);
+        assert_eq!(h.posted_edges((0xFF10_2030, 0)), Some((0xFF10_2030, 0)));
     }
 }

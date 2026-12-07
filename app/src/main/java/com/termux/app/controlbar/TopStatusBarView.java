@@ -87,6 +87,8 @@ final class TopStatusBarView extends View {
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     @NonNull private final RectF mBar = new RectF();
     @NonNull private final RectF mReading = new RectF();
+    /** The status row laid by content, one gap apart (StatusRun), as the Dock lays it. */
+    @NonNull private final StatusRun mRun = new StatusRun();
     @NonNull private final Rect mReadingCell = new Rect();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     private float mStripLeft;
@@ -168,6 +170,8 @@ final class TopStatusBarView extends View {
      * happens when they are the ones shown.
      */
     void setItems(@NonNull List<DockItem> items, int cells) {
+        // The bar is one line: a tall status row's lower-line blocks never stand over another (StatusRow.oneLine).
+        items = StatusRow.oneLine(items);
         if (cells == mCells && items.equals(mItems)) return;
         mItems = items;
         mCells = cells;
@@ -420,45 +424,40 @@ final class TopStatusBarView extends View {
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
         mStripRight = pad;
-        // Where the items placed so far end: the indicators' pill takes the room they leave in
-        // front of its own span, as the one pill had the whole bar less the pages before.
-        float used = -1f;
-        // Home's badge as placed: where its pill ends and the cell after its span.
-        float badgeRight = Float.NaN;
-        int badgeEnd = -1;
+        // The items stand by their content, one gap apart where their spans meet (StatusRun), as
+        // the Dock's grid places them.
+        mRun.reset();
+        float gap = dp(StatusRun.GAP_DP);
         for (DockItem item : mItems) {
             if (!item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
             DockGrid.Span span = grid.span(item);
+            float from = mRun.startPx(item.line(), item.first(), span.from, gap);
+            float drawn = Float.NaN;
             switch (item.block()) {
                 case PLACE:
                     if (home) {
                         mBadge.set(span.from, top, span.to, top + pillHeight);
                         mPlace.fitBadge(rows);
-                        used = Math.max(used, mBadge.right);
-                        if (!mBadge.isEmpty()) {
-                            badgeRight = mBadge.right;
-                            badgeEnd = item.end();
-                        }
+                        if (!mBadge.isEmpty()) drawn = mBadge.right;
                     }
                     break;
                 case MARKS: {
                     int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
-                    // One gap after the badge, however much of its span the house leaves.
-                    mStripLeft = ControlBarPlacement.marksAfterBadgePx(span.from, item.first(),
-                        badgeEnd, badgeRight, dp(TopStatusBar.GAP_DP));
+                    mStripLeft = from;
                     mStripRight = span.to;
                     mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), mStripRight - mStripLeft);
-                    if (shown > 0) used = Math.max(used, mStripLeft + mStrip.packedLength());
+                    if (shown > 0) drawn = mStripLeft + mStrip.packedLength();
                     break;
                 }
                 case READINGS:
-                    placeReading(used < 0f ? span.from : Math.min(span.from, used + dp(TopStatusBar.GAP_DP)),
-                        span.to, top, pillHeight);
+                    placeReading(from, span.to, top, pillHeight);
+                    if (!mReading.isEmpty()) drawn = mReading.right;
                     break;
                 default:
                     break;
             }
+            mRun.drew(item.line(), item.first(), item.end(), drawn);
         }
     }
 

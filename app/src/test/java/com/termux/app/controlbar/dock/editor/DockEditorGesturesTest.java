@@ -132,6 +132,31 @@ public class DockEditorGesturesTest {
     }
 
     @Test
+    public void aTallItemLandsWithTheLineItWasHeldByUnderTheFinger() {
+        // Row 0: two lines at 110-210 holding a two-line item at cell 0; row 1: two lines at 215-315.
+        List<Box> upper = new ArrayList<>();
+        List<Box> lower = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            upper.add(new Box(20 + i * 40, 110, 20 + (i + 1) * 40, 210));
+            lower.add(new Box(20 + i * 40, 215, 20 + (i + 1) * 40, 315));
+        }
+        Item tall = new Item(DockEdit.Spot.of(0, 0, 0), new Box(20, 110, 60, 210), 1, 2);
+        Geometry g = new Geometry(new Box(0, 100, 440, 320), Arrays.asList(
+            new Row(0, new Box(20, 110, 420, 210), 0, 1, upper, Arrays.asList(tall), 2),
+            new Row(1, new Box(20, 215, 420, 315), 0, 1, lower, Arrays.<Item>asList(), 2)));
+        // Held by its lower line, let go over the lower line: its top lands on the first line.
+        DockEditorGestures.Drop drop = DockEditorGestures.drop(g, tall, 0, 1, 145, 290);
+        assertEquals(1, drop.row);
+        assertEquals(3, drop.first);
+        assertEquals(0, drop.line);
+        // Held by its upper line over the lower line: its top lands there (the model refuses it).
+        assertEquals(1, DockEditorGestures.drop(g, tall, 0, 0, 145, 290).line);
+        // Never above the row's first line.
+        assertEquals(0, DockEditorGestures.drop(g, tall, 0, 1, 145, 230).line);
+        assertEquals("Drop{1/0/3 line 1}", DockEditorGestures.drop(g, tall, 0, 0, 145, 290).toString());
+    }
+
+    @Test
     public void aHeldButtonLandsOnTheCellUnderTheFinger() {
         Geometry g = geometry();
         // Over cell 7 of row 2 (x 300 is cell 7): that cell, whether or not the model will accept it.

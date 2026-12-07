@@ -34,7 +34,34 @@ public final class TerlGlass {
         com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
             com.termux.shared.termux.settings.preferences.FrostStops.MIST);
 
+    /**
+     * A floored sheet's fill, percent, where it has no wallpaper frame to stand on ({@link
+     * #coverOpacityPercent}): near-opaque, so widgets and text beneath never read through it.
+     */
+    public static final int BARE_COVER_OPACITY_PERCENT = 94;
+
     private TerlGlass() { }
+
+    /**
+     * Whether a floored sheet ({@link #resolveFloored}) wears the Live picture of what is beneath:
+     * never. It stands on the stored blurred wallpaper frame drawn whole, a picture of the wallpaper
+     * at that spot, so it still reads as frost over the wallpaper while the widgets, terminals and
+     * notices under it vanish (a Live picture leaves holes where the system draws the wallpaper or a
+     * surface view stands, and those showed the widgets sharp through the edit cards).
+     */
+    public static boolean flooredWearsLive() {
+        return false;
+    }
+
+    /**
+     * A floored sheet's fill opacity, percent: the Look's ({@code wornOpacityPercent}, already
+     * floored) over the wallpaper frame when it has one ({@code framed}), which hides what is
+     * beneath; at least {@link #BARE_COVER_OPACITY_PERCENT} with none (no still to blur, Show
+     * wallpaper off, the frame not baked yet), so the fill alone covers.
+     */
+    public static int coverOpacityPercent(int wornOpacityPercent, boolean framed) {
+        return framed ? wornOpacityPercent : Math.max(BARE_COVER_OPACITY_PERCENT, wornOpacityPercent);
+    }
 
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
     public static boolean isReadableFirst(@NonNull TerlSurface surface) {

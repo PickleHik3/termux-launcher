@@ -130,14 +130,14 @@ public final class LiveSceneFrame {
     }
 
     /** Any thread: a new frame is ready; the visible glass is invalidated once, on the main thread. */
-    static void publish(@NonNull Bitmap bitmap, @NonNull BitmapShader shader) {
+    public static void publish(@NonNull Bitmap bitmap, @NonNull BitmapShader shader) {
         if (sFrame == null) sSweep = true;
         sFrame = new Frame(bitmap, shader, sGeneration.incrementAndGet());
         postInvalidate();
     }
 
     /** Any thread: no live frame any more (scene off, surface gone); glass goes back to the still one. */
-    static void retire() {
+    public static void retire() {
         if (sFrame == null) return;
         sFrame = null;
         sSweep = true;
@@ -149,6 +149,32 @@ public final class LiveSceneFrame {
         sFrame = null;
         sSweep = true;
         invalidateDrawn();
+    }
+
+    /** Main thread: told when a frame first comes out or the last one goes ({@link #setPresenceListener}). */
+    @Nullable private static Runnable sPresence;
+    /** Main thread: whether a frame was out at the last presence check. */
+    private static boolean sPresent;
+
+    /**
+     * Main thread: {@code listener} runs once when a frame first comes out and once when it goes,
+     * never per frame, so a sheet standing on it can be dressed again. One listener at a time.
+     */
+    public static void setPresenceListener(@Nullable Runnable listener) {
+        sPresence = listener;
+    }
+
+    /** Main thread: takes {@code listener} down if it is the one set. */
+    public static void clearPresenceListener(@NonNull Runnable listener) {
+        if (sPresence == listener) sPresence = null;
+    }
+
+    private static void notePresence() {
+        boolean present = sFrame != null;
+        if (present == sPresent) return;
+        sPresent = present;
+        Runnable listener = sPresence;
+        if (listener != null) listener.run();
     }
 
     /**
@@ -222,5 +248,6 @@ public final class LiveSceneFrame {
             sPublishing = false;
             Trace.endSection();
         }
+        notePresence();
     }
 }

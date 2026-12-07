@@ -119,6 +119,13 @@ public final class PhysicalSurfaceViews {
     @NonNull
     public static TextView menuRow(@NonNull Context context, @NonNull PhysicalSurface.Spec spec,
                                    @StringRes int label, @DrawableRes int icon) {
+        return menuRow(context, spec, context.getString(label), ContextCompat.getDrawable(context, icon));
+    }
+
+    /** {@link #menuRow(Context, PhysicalSurface.Spec, int, int)} for words and a glyph made at run time; no glyph for null. */
+    @NonNull
+    public static TextView menuRow(@NonNull Context context, @NonNull PhysicalSurface.Spec spec,
+                                   @NonNull CharSequence label, @androidx.annotation.Nullable Drawable icon) {
         float density = context.getResources().getDisplayMetrics().density;
         TextView row = new TextView(context);
         row.setText(label);
@@ -130,7 +137,7 @@ public final class PhysicalSurfaceViews {
         row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         row.setPaddingRelative(px(PhysicalSurface.Menu.ROW_START_DP, density), 0,
             px(PhysicalSurface.Menu.ROW_END_DP, density), 0);
-        Drawable glyph = ContextCompat.getDrawable(context, icon);
+        Drawable glyph = icon;
         if (glyph != null) {
             glyph = glyph.mutate();
             glyph.setTint(spec.ink);

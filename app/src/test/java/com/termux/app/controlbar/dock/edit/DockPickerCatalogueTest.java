@@ -78,7 +78,8 @@ public class DockPickerCatalogueTest {
     @Test
     public void blocksAreOnlyThoseNotAlreadyPlaced() {
         List<DockPickerCatalogue.Entry> all = of(DockPickerCatalogue.Group.BLOCKS, DockLayout.empty());
-        assertEquals(DockBlock.values().length, all.size());
+        // Status as one item on Home, no separate pieces and no A–Z strip (the Apps row's option).
+        assertEquals(java.util.Arrays.asList("block:apps", "block:status"), blockIds(all));
         DockLayout home = DockLayoutDefaults.home(true, false, true);
         Set<String> offered = new HashSet<>();
         for (DockPickerCatalogue.Entry entry : of(DockPickerCatalogue.Group.BLOCKS, home)) offered.add(entry.id);
@@ -87,10 +88,10 @@ public class DockPickerCatalogueTest {
         assertFalse(offered.contains("block:chip"));
         assertFalse(offered.contains("block:marks"));
         assertFalse(offered.contains("block:readings"));
-        assertFalse(offered.contains("block:search_field"));
+        assertFalse(offered.contains("block:status"));
         assertEquals(0, offered.size());
         // Null reads as an empty layout.
-        assertEquals(DockBlock.values().length, of(DockPickerCatalogue.Group.BLOCKS, null).size());
+        assertEquals(2, of(DockPickerCatalogue.Group.BLOCKS, null).size());
     }
 
     @Test
@@ -100,7 +101,7 @@ public class DockPickerCatalogueTest {
         DockEdit.Result removed = DockEdit.remove(shipped, home, DockEdit.Spot.of(0, 0, 0));
         assertTrue(removed.message(), removed.isOk());
         DockLayout layout = removed.layouts().of(home);
-        assertTrue(has(of(DockPickerCatalogue.Group.BLOCKS, layout), "block:chip"));
+        assertTrue(has(of(DockPickerCatalogue.Group.BLOCKS, layout), "block:status"));
     }
 
     @Test
@@ -129,7 +130,7 @@ public class DockPickerCatalogueTest {
             assertTrue(entry.id + ": " + result.message(), result.isOk());
             assertFalse(DockLimits.check(result.layouts()).isProblem());
         }
-        assertTrue(EnumSet.allOf(DockPickerCatalogue.Group.class).size() == 5);
+        assertTrue(EnumSet.allOf(DockPickerCatalogue.Group.class).size() == 6);
     }
 
     @Test
@@ -174,16 +175,18 @@ public class DockPickerCatalogueTest {
     public void statusBlocksAreOfferedOnlyWhileTheDockHoldsTheRow() {
         DockLayout empty = DockLayout.empty();
         List<String> inDock = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, "dock"));
-        assertTrue(inDock.contains("block:chip"));
-        assertTrue(inDock.contains("block:marks"));
-        assertTrue(inDock.contains("block:readings"));
+        assertTrue(inDock.contains("block:status"));
+        assertFalse(inDock.contains("block:chip"));
+        assertFalse(inDock.contains("block:marks"));
+        assertFalse(inDock.contains("block:readings"));
         for (String place : new String[] {"top", "hidden"}) {
             List<String> ids = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, place));
             assertFalse(place, ids.contains("block:chip"));
             assertFalse(place, ids.contains("block:marks"));
             assertFalse(place, ids.contains("block:readings"));
+            assertFalse(place, ids.contains("block:status"));
             assertTrue(place, ids.contains("block:apps"));
-            assertTrue(place, ids.contains("block:az"));
+            assertFalse(place, ids.contains("block:az"));
         }
     }
 
@@ -233,8 +236,11 @@ public class DockPickerCatalogueTest {
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
                 java.util.Collections.singletonList(
                     com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
+        // Loose pieces with no Status offer the missing pieces; a row holding none offers Status.
         assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
             blockIds(DockPickerCatalogue.statusBarEntries(partial)));
+        assertEquals(java.util.Collections.singletonList("block:status"),
+            blockIds(DockPickerCatalogue.statusBarEntries(DockLayout.empty())));
     }
 
     @Test

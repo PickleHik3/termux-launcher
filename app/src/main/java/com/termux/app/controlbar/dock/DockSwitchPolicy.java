@@ -80,7 +80,7 @@ public final class DockSwitchPolicy {
                 pages.add(kept);
             }
             if (rowChanged) {
-                rows.set(r, new DockRow(pages, row.show(), row.everyPage()));
+                rows.set(r, row.withPages(pages));
                 changed = true;
             }
         }
@@ -89,8 +89,10 @@ public final class DockSwitchPolicy {
 
     /**
      * The Drawer action where the shipped Home puts it: the first cell of the row that holds the
-     * Pinned apps block. A taken cell gives way to the nearest free one on that row; a full row
-     * gives one cell from the left of the Pinned apps block, as the shipped row does.
+     * Pinned apps block, on the apps' first line. A taken cell gives way to the first free cell
+     * ({@link DockCells}: a column on a line) on that line, then on the band's other lines top to
+     * bottom; a band with no free cell gives one cell from the left of the Pinned apps block, as the
+     * shipped row does. A result {@link DockLimits} would refuse for this change leaves the layout as it was.
      */
     @NonNull
     private static DockLayout withDrawer(@NonNull DockLayout home) {
@@ -106,26 +108,28 @@ public final class DockSwitchPolicy {
         DockRow row = home.rows().get(rowIndex);
         List<DockItem> page = new ArrayList<>(row.pages().get(0));
         int cells = home.cells();
-        boolean[] taken = new boolean[cells];
         DockItem apps = null;
-        for (DockItem item : page) {
-            for (int c = Math.max(0, item.first()); c < Math.min(cells, item.end()); c++) taken[c] = true;
-            if (item.isBlock() && item.block() == DockBlock.PINNED_APPS) apps = item;
+        for (DockItem item : page) if (item.isBlock() && item.block() == DockBlock.PINNED_APPS) apps = item;
+        int appsLine = apps == null ? 0 : Math.max(0, Math.min(apps.line(), row.lines() - 1));
+        DockItem drawer = null;
+        for (int i = -1; i < row.lines() && drawer == null; i++) {
+            // The apps' own line first, then every line of the band top to bottom.
+            int line = i < 0 ? appsLine : i;
+            if (i == appsLine) continue;
+            int slot = DockCells.firstFreeRun(page, cells, 1, line, null);
+            if (slot >= 0) drawer = drawerAt(slot).withLine(line);
         }
-        int slot = -1;
-        for (int c = 0; c < cells && slot < 0; c++) if (!taken[c]) slot = c;
-        DockItem drawer;
-        if (slot >= 0) {
-            drawer = drawerAt(slot);
-        } else {
+        if (drawer == null) {
             if (apps == null || apps.width() <= DockBlock.PINNED_APPS.minCells()) return home;
             page.set(page.indexOf(apps), apps.withFirst(apps.first() + 1).withWidth(apps.width() - 1));
-            drawer = drawerAt(apps.first());
+            drawer = drawerAt(apps.first()).withLine(appsLine);
         }
         page.add(drawer);
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(rowIndex, row.withPage(0, page));
-        return home.withRows(rows);
+        DockLayout out = home.withRows(rows);
+        // Only a problem this change brings keeps the layout as it was.
+        return DockLimits.check(out).isProblem() && !DockLimits.check(home).isProblem() ? home : out;
     }
 
     @NonNull

@@ -77,3 +77,11 @@ the Dock, and its card rises; the Dock stays live in its real place. Settings �
 opens edit mode on the Dock, and the layout edited is the one of the page in front, so the layout
 pills go. The way back for anything a user removed is still that door. The rest of this record,
 the three layouts and their buttons, stands.
+
+## Amended 2026-12-06: rows × columns
+
+The Dock reads as a grid of rows × columns, and an item can be more than one row tall. A stored
+row becomes a band of lines with its items placed by line and height; Show, every page and pages
+stay per band, and stretching an item down joins two rows into one band only when those match.
+Old lines read as one-line rows, and the row limits count lines (spec "Rows × columns and tall
+items").

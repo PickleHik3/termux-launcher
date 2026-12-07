@@ -95,6 +95,7 @@ use smithay::backend::input::KeyState;
 use smithay::input::keyboard::{FilterResult, Keycode};
 
 use crate::compose::{self, HitLayer};
+use crate::edge_rows;
 use crate::geometry::{
     clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
@@ -482,6 +483,9 @@ pub struct Toplevel {
     handover: crate::handover::Handover,
     /// The last post's pixels were all opaque (an X format, one surface); read right after a post.
     posted_opaque: bool,
+    /// The solid colours of the last post's first and last row (`edge_rows`, 0 for not solid); a
+    /// composed tree has none. Told to the launcher when they change, like the opacity.
+    posted_edges: (u32, u32),
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
     feedback: Vec<(WlSurface, PresentationFeedbackCallback)>,
@@ -1174,6 +1178,9 @@ impl State {
         }
         if let Some(opaque) = opaque {
             self.events.window_opaque(id, opaque);
+        }
+        if let Some((top, bottom)) = t.handover.posted_edges(t.posted_edges) {
+            self.events.window_edge_rows(id, top, bottom);
         }
         if let Some(token) = token {
             self.events.surface_presented(id, token);
@@ -2231,6 +2238,8 @@ impl State {
         }
         // A tree's composed frame is never taken as opaque: its parts may leave pixels clear.
         t.posted_opaque = false;
+        // Nor does a tree's first row belong to one surface: a part may cover it.
+        t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
         t.content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
         t.shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
         let result = match t.window.as_mut() {
@@ -2621,6 +2630,7 @@ impl State {
             icon_asked: false,
             handover: Default::default(),
             posted_opaque: false,
+            posted_edges: (edge_rows::NONE, edge_rows::NONE),
             feedback: Vec::new(),
             window: None,
             visible: true,
@@ -2996,6 +3006,8 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
         // SAFETY: the pool or dmabuf mapping lives for this closure and content_span checked the
         // range against its length.
         let src = unsafe { std::slice::from_raw_parts(ptr.add(start), bytes) };
+        // The rows the titlebar may wear, read from the pixels just copied and inside the same read.
+        let edges = edge_rows::edge_rows(src, desc.stride as usize, shown.2 as usize, shown.3 as usize, desc.format);
         let posted = window.post(src, desc.stride as usize, shown.2, shown.3, desc.format).map(|timing| {
             stats.frames += 1;
             stats.copy_us_sum += timing.copy_us;
@@ -3003,9 +3015,9 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
             stats.total_us_sum += timing.total_us;
             stats.last_copy_us = timing.copy_us;
         });
-        Some((posted, *desc, shown, full, logical))
+        Some((posted, *desc, shown, full, logical, edges))
     });
-    let (posted, desc, shown, full, logical) = match result {
+    let (posted, desc, shown, full, logical, edges) = match result {
         Ok(Some(v)) => v,
         Ok(None) => return Ok(()),
         Err(e) => {
@@ -3034,6 +3046,7 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
     // An alpha format counts as opaque when the client's opaque region covers the whole surface.
     // Xwayland gives a depth-24 window an X format already, so the format answers for X windows.
     t.posted_opaque = desc.format.opaque || t.shell.wl_surface().is_some_and(|surface| opaque_region_covers(&surface, (desc.width, desc.height)));
+    t.posted_edges = edges;
     t.shown = shown;
     t.content = logical;
     if COPY_LOG.load(Ordering::Relaxed) && t.last_log.elapsed() >= LOG_INTERVAL && t.stats.frames > 0 {

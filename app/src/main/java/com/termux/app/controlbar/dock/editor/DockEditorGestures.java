@@ -110,12 +110,19 @@ public final class DockEditorGestures {
         public final int cell;
         /** The item, for {@link Kind#ITEM} and the handles. */
         @Nullable public final Item item;
+        /** The line of the row under the finger (0 for a one-line row). */
+        public final int line;
 
         Target(@NonNull Kind kind, int row, int cell, @Nullable Item item) {
+            this(kind, row, cell, item, 0);
+        }
+
+        Target(@NonNull Kind kind, int row, int cell, @Nullable Item item, int line) {
             this.kind = kind;
             this.row = row;
             this.cell = cell;
             this.item = item;
+            this.line = line;
         }
 
         @NonNull
@@ -125,34 +132,43 @@ public final class DockEditorGestures {
         }
     }
 
-    /** Where a dragged item lands: a row, the page in front there, its new first cell. */
+    /**
+     * Where a dragged item lands: a row, the page in front there, its new first cell and the line
+     * its top stands on ({@link DockEdit#KEEP_LINE} for a place that names none).
+     */
     public static final class Drop {
         public final int row;
         public final int page;
         public final int first;
+        public final int line;
 
         Drop(int row, int page, int first) {
+            this(row, page, first, DockEdit.KEEP_LINE);
+        }
+
+        Drop(int row, int page, int first, int line) {
             this.row = row;
             this.page = page;
             this.first = first;
+            this.line = line;
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Drop)) return false;
             Drop o = (Drop) other;
-            return row == o.row && page == o.page && first == o.first;
+            return row == o.row && page == o.page && first == o.first && line == o.line;
         }
 
         @Override
         public int hashCode() {
-            return (row * 31 + page) * 31 + first;
+            return ((row * 31 + page) * 31 + first) * 31 + line;
         }
 
         @NonNull
         @Override
         public String toString() {
-            return "Drop{" + row + "/" + page + "/" + first + "}";
+            return "Drop{" + row + "/" + page + "/" + first + (line > 0 ? " line " + line : "") + "}";
         }
     }
 
@@ -223,9 +239,10 @@ public final class DockEditorGestures {
             if (x < rowHandleRight(geometry, row)) return new Target(Kind.ROW_HANDLE, row.index, -1, null);
             int cell = cellAt(row, x);
             if (cell < 0) return new Target(Kind.CARD, row.index, -1, null);
-            Item item = row.itemAt(cell);
-            return item != null ? new Target(Kind.ITEM, row.index, cell, item)
-                : new Target(Kind.EMPTY_CELL, row.index, cell, null);
+            int line = row.lineAt(y);
+            Item item = row.itemAt(line, cell);
+            return item != null ? new Target(Kind.ITEM, row.index, cell, item, line)
+                : new Target(Kind.EMPTY_CELL, row.index, cell, null, line);
         }
         return new Target(Kind.CARD, -1, -1, null);
     }
@@ -296,18 +313,31 @@ public final class DockEditorGestures {
      */
     @Nullable
     public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, float x, float y) {
+        return drop(geometry, item, grabCell, item.spot.line, x, y);
+    }
+
+    /**
+     * As above, held by line {@code grabLine} of its row: the line it was grabbed on lands on the
+     * line under the finger, so a tall item keeps its height and its top follows (never above the
+     * row's first line). Whether its lines fit there is the model's answer.
+     */
+    @Nullable
+    public static Drop drop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, int grabLine,
+                            float x, float y) {
         Row row = nearestRow(geometry, y);
         if (row == null || row.cells.isEmpty()) return null;
         int cells = row.cells.size();
         int offset = Math.max(0, Math.min(item.width - 1, grabCell - item.spot.first));
         int first = nearestCell(row, x) - offset;
         first = Math.max(0, Math.min(cells - item.width, first));
-        return new Drop(row.index, row.page, Math.max(0, first));
+        int lineOffset = Math.max(0, Math.min(item.height - 1, grabLine - item.spot.line));
+        int line = Math.max(0, row.lineAt(y) - lineOffset);
+        return new Drop(row.index, row.page, Math.max(0, first), line);
     }
 
     /**
      * Where a new button or block {@code width} cells wide, held over ({@code x}, {@code y}), would
-     * be set down: the row nearest the finger and the cell under it, kept inside the grid. Null
+     * be set down: the row nearest the finger, the line and the cell under it, kept inside the grid. Null
      * when the finger is outside the Dock's card (lifting there cancels) or the geometry has no
      * rows. Whether the model accepts the place is its own answer.
      */
@@ -318,7 +348,7 @@ public final class DockEditorGestures {
         if (row == null || row.cells.isEmpty()) return null;
         int first = nearestCell(row, x);
         first = Math.max(0, Math.min(row.cells.size() - Math.max(1, width), first));
-        return new Drop(row.index, row.page, first);
+        return new Drop(row.index, row.page, first, row.lineAt(y));
     }
 
     /**

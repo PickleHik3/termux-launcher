@@ -177,7 +177,9 @@ final class TilingTabStrip {
     @NonNull private final Listener mListener;
     private final float mDensity;
     private final float mFontScale;
-    private final int mInk;
+    /** The ink today's bar wears; {@link #mInk} differs only while the bar wears a terminal's row. */
+    private final int mDefaultInk;
+    private int mInk;
     private final int mAccent;
     @NonNull private final PhysicalSurface.Spec mPillSpec;
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -209,6 +211,17 @@ final class TilingTabStrip {
     // The look: the window's corner, px, and the bar's tint with its alpha.
     private float mCornerPx;
     private int mBarColour = ColorUtils.setAlphaComponent(0xFF202124, barAlpha(100));
+    /** The bar's tint at the window's opacity: {@link #mBarColour} unless it wears the row facing it. */
+    private int mTintColour = mBarColour;
+    /** The colour of the content row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
+    private int mTopRow;
+    /** The window's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
+    private int mLinuxOpacity = 100;
+    /** The window the row in {@link #mTopRow} was read from, so a row never outlives it. */
+    private long mTopRowWindow = -1;
+    @Nullable private WindowKind mTopRowKind;
+    /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
+    private boolean mFades = true;
     // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
     @NonNull private TitleBar.Box mSeamBox = new TitleBar.Box(0f, 0f, 0f, 0f);
     private int mSeamColour;
@@ -268,6 +281,7 @@ final class TilingTabStrip {
         mDensity = context.getResources().getDisplayMetrics().density;
         float scaled = context.getResources().getDisplayMetrics().scaledDensity;
         mFontScale = mDensity > 0f ? scaled / mDensity : 1f;
+        mDefaultInk = ink;
         mInk = ink;
         mAccent = accent;
         mPillSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
@@ -317,6 +331,18 @@ final class TilingTabStrip {
         if (!tabsChanged && shown == mShown && maximised == mMaximised) return false;
         mMaximised = maximised;
         if (tabsChanged) {
+            // A tab that joined or left: the row scrolls from its start to show its shown tab (as the
+            // landing frame's tab shape predicts it, layOutLanding); a reorder keeps its scroll.
+            // Only a tab that joined, or a changed shown tab (below), resets it: a tab that left
+            // leaves the scroll under the finger to the clamp.
+            if (!sameWindows(tabs, mTabs) && tabs.size() > mTabs.size()) {
+                mScrollToShown = true;
+                mScroll = 0f;
+            }
+            // The landing frame's slot was for the row before; the view plans it again (see below).
+            if (mLandIndex >= 0 || mLandFit != null) mLandingCleared = true;
+            mLandIndex = -1;
+            mLandFit = null;
             followGestureInto(tabs);
             mTabs.clear();
             mTabs.addAll(tabs);
@@ -327,11 +353,27 @@ final class TilingTabStrip {
         mShown = shown;
         mShownIndex = 0;
         for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == shown) mShownIndex = i;
-        for (int i = 0; i < mTabs.size(); i++) {
-            Drawable icon = mIcons.get(i);
-            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+        // The row was the previous window's: it is read again for this one, never worn meanwhile.
+        WindowKind kind = shownKind();
+        if (mTopRowKind != kind || mTopRowWindow != shown) {
+            mTopRow = 0;
+            mTopRowKind = kind;
+            mTopRowWindow = shown;
         }
+        rejoin();
+        tintIcons();
         mLaidWidth = -1;
+        return true;
+    }
+
+    /** Whether {@code a} and {@code b} hold the same windows, in any order. */
+    private static boolean sameWindows(@NonNull List<Tab> a, @NonNull List<Tab> b) {
+        if (a.size() != b.size()) return false;
+        outer:
+        for (Tab tab : a) {
+            for (Tab other : b) if (other.windowId == tab.windowId) continue outer;
+            return false;
+        }
         return true;
     }
 
@@ -420,11 +462,80 @@ final class TilingTabStrip {
      */
     boolean setLook(float windowCornerPx, int windowsOpacityPercent, int tint) {
         int colour = ColorUtils.setAlphaComponent(tint, barAlpha(windowsOpacityPercent));
-        if (mCornerPx == windowCornerPx && mBarColour == colour) return false;
+        if (mCornerPx == windowCornerPx && mTintColour == colour) return false;
+        boolean cornerChanged = mCornerPx != windowCornerPx;
         mCornerPx = windowCornerPx;
+        mTintColour = colour;
+        boolean drawn = rejoin();
+        // The corner is a layout input; the tint alone changes layout only through the join.
+        if (cornerChanged) mLaidWidth = -1;
+        return drawn || cornerChanged;
+    }
+
+    /**
+     * The Linux Opacity the window body is drawn at, percent; a worn Linux row takes it
+     * ({@link TitleBarJoin#barColour}). True when anything drawn changed.
+     */
+    boolean setLinuxOpacity(int percent) {
+        if (percent == mLinuxOpacity) return false;
+        mLinuxOpacity = percent;
+        return rejoin();
+    }
+
+    /** The kind of the shown window; a bar with no tabs reads as a shell's. */
+    @NonNull
+    private WindowKind shownKind() {
+        return mShownIndex < mTabs.size() ? mTabs.get(mShownIndex).kind : WindowKind.SHELL;
+    }
+
+    /**
+     * The content row facing the bar is one solid colour {@code rowColour} (0 when it is not, or the
+     * shown window shows none): the bar of a shell or a Linux window then wears it ({@link TitleBarJoin}).
+     * True when anything drawn changed.
+     */
+    boolean setTopRow(int rowColour) {
+        if (rowColour == mTopRow) return false;
+        mTopRow = rowColour;
+        return rejoin();
+    }
+
+    /** The kind of the shown window, for the frame that finds the row facing the bar. */
+    @NonNull
+    WindowKind shown() {
+        return shownKind();
+    }
+
+    /** Whether the bar's tint eases out into the body, for the Float's backing and tests. */
+    boolean fades() {
+        return mFades;
+    }
+
+    /**
+     * Takes {@link TitleBarJoin}'s answer for the shown kind, the row and the tint. True (and laid out
+     * again) only when the colour, the fade or the ink changed.
+     */
+    private boolean rejoin() {
+        WindowKind kind = shownKind();
+        int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour, mLinuxOpacity);
+        boolean fades = TitleBarJoin.fades(kind, mTopRow);
+        int ink = TitleBarJoin.ink(kind, mTopRow, mDefaultInk);
+        if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
+        mFades = fades;
+        if (ink != mInk) {
+            mInk = ink;
+            if (mPinMark != null) mPinMark.setTint(mInk);
+            tintIcons();
+        }
         mLaidWidth = -1;
         return true;
+    }
+
+    private void tintIcons() {
+        for (int i = 0; i < mTabs.size() && i < mIcons.size(); i++) {
+            Drawable icon = mIcons.get(i);
+            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+        }
     }
 
     /** The bar's colour now (its tint at a step more than the window's), for tests. */
@@ -470,7 +581,7 @@ final class TilingTabStrip {
         TitleBar.Box fade = TitleBar.seamFade(mBar, mAtBottom, mDensity);
         mSeamBox = fade;
         mSeamColour = mBarColour;
-        if (!(fade.height() > 0f)) {
+        if (!mFades || !(fade.height() > 0f)) {
             mSeamFade = null;
             return;
         }
@@ -518,6 +629,7 @@ final class TilingTabStrip {
             mReserve = 0f;
             mFit = null;
             layOutName();
+            layOutLanding();
             return;
         }
         mName = null;
@@ -532,35 +644,52 @@ final class TilingTabStrip {
             mTexts = new String[n];
             mTextWidths = new float[n];
         }
+        int[] slots = new int[n];
+        for (int i = 0; i < n; i++) slots[i] = i;
+        fitLabels(fit, n, slots, mReserve, mTexts, mTextWidths);
+        mScroll = mScrollToShown ? scrollFor(fit, mShownIndex, n, mRoom, mLead, mScroll)
+            : TabStripLayout.clampScroll(fit, mRoom, mScroll);
+        mScrollToShown = false;
+        layOutLanding();
+    }
+
+    /**
+     * Each of this bar's tabs' label for its place in {@code fit} ({@code slots}: the tab's index in
+     * a row of {@code count}, -1 for none), into {@code texts} and {@code widths}; the last tab keeps
+     * {@code reserve} for the pill.
+     */
+    private void fitLabels(@NonNull TabStripLayout.Tabs fit, int count, @NonNull int[] slots, float reserve,
+                           @NonNull String[] texts, @NonNull float[] widths) {
+        int n = mTabs.size();
         List<String> names = new ArrayList<>(n);
         for (Tab tab : mTabs) names.add(tab.name);
         int[] keeps = TabLabels.keeps(names);
         float icon = ICON_DP * mDensity;
         float gap = LABEL_GAP_DP * mDensity;
         for (int i = 0; i < n; i++) {
+            int j = slots[i];
             String text = null;
-            if (fit.expanded[i]) {
-                float labelRoom = fit.widths[i] - (i == n - 1 ? mReserve : 0f) - 2f * LABEL_PAD_DP * mDensity
+            if (j >= 0 && fit.expanded[j]) {
+                float labelRoom = fit.widths[j] - (j == count - 1 ? reserve : 0f) - 2f * LABEL_PAD_DP * mDensity
                     - icon - gap;
                 text = labelRoom <= 0f ? null : TabLabels.fit(mTabs.get(i).name, keeps[i], labelRoom, mMeasure);
                 if (text != null && text.isEmpty()) text = null;
             }
-            mTexts[i] = text;
-            mTextWidths[i] = text == null ? 0f : mText.measureText(text);
+            texts[i] = text;
+            widths[i] = text == null ? 0f : mText.measureText(text);
         }
-        mScroll = mScrollToShown ? scrollFor(fit, mShownIndex, mScroll)
-            : TabStripLayout.clampScroll(fit, mRoom, mScroll);
-        mScrollToShown = false;
     }
 
     /**
-     * The scroll that keeps tab {@code i} whole and tappable: a tab but the last is fitted against the
-     * room short of the pill's reach, which covers the row's right end; the last tab owns that room.
+     * The scroll that keeps tab {@code i} of {@code count} whole and tappable in a row {@code room}
+     * wide from {@code lead}: a tab but the last is fitted against the room short of the pill's
+     * reach, which covers the row's right end; the last tab owns that room.
      */
-    private float scrollFor(@NonNull TabStripLayout.Tabs fit, int i, float scroll) {
-        float room = i == mTabs.size() - 1 ? mRoom : Math.max(0f, Math.min(mRoom, mPillTouch.left - mLead));
-        float s = TabStripLayout.scrollToShow(fit, i, room, scroll);
-        return TabStripLayout.clampScroll(fit, mRoom, s);
+    private float scrollFor(@NonNull TabStripLayout.Tabs fit, int i, int count, float room, float lead,
+                            float scroll) {
+        float reach = i == count - 1 ? room : Math.max(0f, Math.min(room, mPillTouch.left - lead));
+        float s = TabStripLayout.scrollToShow(fit, i, reach, scroll);
+        return TabStripLayout.clampScroll(fit, room, s);
     }
 
     /** A sole window's name: its icon and as much of its name as fits before the pill. */
@@ -624,7 +753,8 @@ final class TilingTabStrip {
             else canvas.drawRect(bar.left, bar.top, bar.right, fade.top, mFill);
             canvas.drawRect(fade.left, fade.top, fade.right, fade.bottom, mSeamPaint);
         }
-        if (sole()) drawName(canvas);
+        if (mLandFit != null) drawLandingTabs(canvas);
+        else if (sole()) drawName(canvas);
         else drawTabs(canvas);
         drawPill(canvas);
     }
@@ -710,18 +840,29 @@ final class TilingTabStrip {
         float r = l + fit.widths[i];
         if (r < mScroll || l > mScroll + mRoom) return;
         boolean lit = i == mShownIndex;
-        if (lit || dx != 0f || dy != 0f) {
+        drawTabAt(canvas, i, l, r, top, bottom, radius, dy, lit, lit || dx != 0f || dy != 0f, mTexts[i],
+            mTextWidths[i], i == mTabs.size() - 1 ? mReserve : 0f);
+    }
+
+    /**
+     * Tab {@code i}'s look between {@code l} and {@code r}, moved down by {@code dy}: its lit ground
+     * when {@code ground}, its glyph and {@code text} ({@code textWidth} wide), centred before
+     * {@code reserve} (the last tab's room for the pill).
+     */
+    private void drawTabAt(@NonNull Canvas canvas, int i, float l, float r, float top, float bottom, float radius,
+                           float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
+                           float reserve) {
+        if (ground) {
             mFill.setColor(ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
         }
         Drawable icon = mIcons.get(i);
-        String text = mTexts[i];
         float size = ICON_DP * mDensity;
         float gap = LABEL_GAP_DP * mDensity;
         float content = (icon == null ? 0f : size)
-            + (text == null ? 0f : mTextWidths[i] + (icon == null ? 0f : gap));
+            + (text == null ? 0f : textWidth + (icon == null ? 0f : gap));
         // The last tab's content is centred before the pill's room.
-        float x = (l + r - (i == mTabs.size() - 1 ? mReserve : 0f)) / 2f - content / 2f;
+        float x = (l + r - reserve) / 2f - content / 2f;
         float cy = (top + bottom) / 2f + dy;
         if (icon != null) {
             int s = Math.round(size);
@@ -782,6 +923,163 @@ final class TilingTabStrip {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return frameX < mLaidWidth / 2f ? 0 : 1;
         return TabStripLayout.insertionAt(fit, frameX - mLead + mScroll);
+    }
+
+    /** Whether the tabs changed under a landing slot since the last ask; the owner plans the landing again. */
+    boolean takeLandingCleared() {
+        boolean cleared = mLandingCleared;
+        mLandingCleared = false;
+        return cleared;
+    }
+
+    // ---- the landing frame's slot in this row (spec landing-frame, "A tab row") -------------------
+
+    /** Carried tabs landing in this row: {@link #mLandSpan} of them at this index, -1 for none. */
+    private int mLandIndex = -1;
+    /** {@link #set} cleared a landing slot because the tabs changed; read once by {@link #takeLandingCleared}. */
+    private boolean mLandingCleared;
+    private int mLandSpan;
+    private int mLandCount;
+    private int mLandSelected;
+    private long mLandCarried = TilingStack.NO_WINDOW;
+    /** The row as the drop will lay it out: its fit and scroll, and each of this row's tabs' place in it. */
+    @Nullable private TabStripLayout.Tabs mLandFit;
+    private float mLandScroll;
+    private float mLandReserve;
+    @NonNull private int[] mLandSlotOf = new int[0];
+    @NonNull private String[] mLandTexts = new String[0];
+    @NonNull private float[] mLandTextWidths = new float[0];
+
+    /**
+     * Makes room for the landing frame's tab shape: {@code span} carried tabs go in at {@code index}
+     * of a row of {@code count}, tab {@code selected} shown after, and this row's other tabs part
+     * for them. {@code carried}, when it is one of this row's tabs (a reorder), leaves its place.
+     * True when what is drawn changed. Laid out here, once per change of landing place.
+     */
+    boolean setLanding(int index, int span, int count, int selected, long carried) {
+        if (index == mLandIndex && span == mLandSpan && count == mLandCount && selected == mLandSelected
+            && carried == mLandCarried && mLandFit != null) {
+            return false;
+        }
+        mLandIndex = index;
+        mLandSpan = span;
+        mLandCount = count;
+        mLandSelected = selected;
+        mLandCarried = carried;
+        ensureLaidOut();
+        layOutLanding();
+        return true;
+    }
+
+    /** The row goes back to its own tabs; true when it was making room. */
+    boolean clearLanding() {
+        if (mLandIndex < 0 && mLandFit == null) return false;
+        mLandIndex = -1;
+        mLandFit = null;
+        return true;
+    }
+
+    /**
+     * The row after the drop, as {@link #layOut} would lay it: the same fit for that many tabs with
+     * the shown one wide, and the scroll the drop gives it (a tab that joined is scrolled to; a
+     * reorder keeps the row's scroll), so the shape and the committed tab are one box.
+     */
+    private void layOutLanding() {
+        mLandFit = null;
+        int count = mLandCount;
+        int n = mTabs.size();
+        if (mLandIndex < 0 || mLaidWidth < 0 || count < 1 || mLandSpan < 1 || mLandIndex + mLandSpan > count
+            || mLandSelected < 0 || mLandSelected >= count) {
+            return;
+        }
+        if (mLandSlotOf.length != n) {
+            mLandSlotOf = new int[n];
+            mLandTexts = new String[n];
+            mLandTextWidths = new float[n];
+        }
+        boolean reorder = false;
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            if (mTabs.get(i).windowId == mLandCarried) {
+                mLandSlotOf[i] = -1;
+                reorder = true;
+                continue;
+            }
+            int j = k < mLandIndex ? k : k + mLandSpan;
+            mLandSlotOf[i] = j < count ? j : -1;
+            k++;
+        }
+        // A group's tabs run the bar's whole width, as layOut lays a group out.
+        float room = mLaidWidth;
+        float reserve = TitleBar.pillReservePx(mLaidWidth, mPillTouch, mDensity);
+        TabStripLayout.Tabs fit = TabStripLayout.tabs(room, count, mLandSelected, mDensity, mFontScale, reserve);
+        mLandScroll = reorder && mFit != null ? TabStripLayout.clampScroll(fit, room, mScroll)
+            : scrollFor(fit, mLandSelected, count, room, 0f, 0f);
+        mLandReserve = reserve;
+        fitLabels(fit, count, mLandSlotOf, reserve, mLandTexts, mLandTextWidths);
+        mLandFit = fit;
+    }
+
+    /** The row parted for the landing tabs: this row's tabs at their places after the drop, the landing slot left open. */
+    private void drawLandingTabs(@NonNull Canvas canvas) {
+        TabStripLayout.Tabs fit = mLandFit;
+        if (fit == null) return;
+        float top = mBar.top;
+        float bottom = mBar.bottom;
+        float radius = TitleBar.litRadiusPx(mCornerPx, bottom - top);
+        float room = mLaidWidth;
+        float from = mLandScroll;
+        canvas.save();
+        canvas.clipRect(0f, top, room, bottom);
+        canvas.translate(-from, 0f);
+        for (int i = 0; i < mTabs.size() && i < mLandSlotOf.length; i++) {
+            int j = mLandSlotOf[i];
+            if (j < 0) continue;
+            float l = fit.lefts[j];
+            float r = l + fit.widths[j];
+            if (r < from || l > from + room) continue;
+            boolean lit = j == mLandSelected;
+            drawTabAt(canvas, i, l, r, top, bottom, radius, 0f, lit, lit, mLandTexts[i], mLandTextWidths[i],
+                j == mLandCount - 1 ? mLandReserve : 0f);
+        }
+        canvas.restore();
+    }
+
+    /**
+     * The landing frame's tab shape (spec landing-frame): the slot this row opened for the carried
+     * tabs ({@link #setLanding}), where the drop lays them out and scrolls the row, cut to the row,
+     * into {@code out} in frame coordinates. False when the row makes no room or it is scrolled away.
+     */
+    boolean tabShape(@NonNull android.graphics.RectF out) {
+        TabStripLayout.Tabs fit = mLandFit;
+        if (fit == null) return false;
+        int last = mLandIndex + mLandSpan - 1;
+        float l = Math.max(0f, fit.lefts[mLandIndex] - mLandScroll);
+        float r = Math.min(mLaidWidth, fit.lefts[last] + fit.widths[last] - mLandScroll);
+        if (r <= l) return false;
+        out.set(l, mBar.top, r, mBar.bottom);
+        return true;
+    }
+
+    /** Tab {@code i}'s box as drawn now, frame coordinates, not cut to the row; for tests. */
+    void drawnTabBox(int i, @NonNull android.graphics.RectF out) {
+        TabStripLayout.Tabs fit = mLandFit;
+        if (fit != null) {
+            int j = i < mLandSlotOf.length ? mLandSlotOf[i] : -1;
+            if (j < 0) {
+                out.setEmpty();
+                return;
+            }
+            out.set(fit.lefts[j] - mLandScroll, mBar.top, fit.lefts[j] + fit.widths[j] - mLandScroll, mBar.bottom);
+            return;
+        }
+        ensureLaidOut();
+        fit = mFit;
+        if (fit == null || i < 0 || i >= mTabs.size()) {
+            out.setEmpty();
+            return;
+        }
+        out.set(mLead + fit.lefts[i] - mScroll, mBar.top, mLead + fit.lefts[i] + fit.widths[i] - mScroll, mBar.bottom);
     }
 
     /** Shows the insertion marker before {@code slot} and {@code text} (-1 and null clear them); true when it changed. */
@@ -1163,7 +1461,7 @@ final class TilingTabStrip {
         ensureLaidOut();
         TabStripLayout.Tabs fit = mFit;
         if (fit == null || i < 0 || i >= mTabs.size()) return false;
-        float s = scrollFor(fit, i, mScroll);
+        float s = scrollFor(fit, i, mTabs.size(), mRoom, mLead, mScroll);
         if (s == mScroll) return false;
         mScroll = s;
         mHost.invalidate();

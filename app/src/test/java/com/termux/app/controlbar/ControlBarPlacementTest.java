@@ -154,7 +154,7 @@ public class ControlBarPlacementTest {
     public void thicknessDependsOnThePlaceOnlyInTwoRows() {
         ControlBarPlacement.Place home = ControlBarPlacement.Place.HOME;
         ControlBarPlacement.Place workspace = ControlBarPlacement.Place.WORKSPACE;
-        assertEquals(120f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
+        assertEquals(112f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
         assertEquals(104f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, workspace), 0f);
         for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
             assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place), 0f);
@@ -167,10 +167,13 @@ public class ControlBarPlacementTest {
     public void theRowsAndPaddingSumToTheTwoRowThickness() {
         for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
             assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place),
-                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()
+                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp(place)
                     + ControlBarPlacement.bottomRowDp(place), 0f);
         }
-        assertEquals(44f, ControlBarPlacement.topRowDp(), 0f);
+        assertEquals(36f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.HOME), 0f);
+        assertEquals(44f, ControlBarPlacement.topRowDp(ControlBarPlacement.Place.WORKSPACE), 0f);
+        assertEquals(112f, ControlBarPlacement.HOME_HEIGHT_DP, 0f);
+        assertEquals(104f, ControlBarPlacement.WORKSPACE_HEIGHT_DP, 0f);
     }
 
     @Test
@@ -223,34 +226,5 @@ public class ControlBarPlacementTest {
         int margin = 12;
         assertEquals(0, ControlBarPlacement.barMarginDp(true, margin));
         assertEquals(margin, ControlBarPlacement.barMarginDp(false, margin));
-    }
-
-    // pong 12-06: Home's house badge took a third of its span and the marks stood 28dp off it.
-    @Test
-    public void marksStartOneGapAfterABadgeNarrowerThanItsSpan() {
-        assertEquals(42f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 34f, 8f), 0f);
-    }
-
-    @Test
-    // Review 12-06: pushing marks off a badge that fills its span took their cells' room.
-    public void marksWithNoRoomToReclaimKeepTheirSpan() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 80f, 8f), 0f);
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 75f, 8f), 0f);
-    }
-
-    @Test
-    public void withNoBadgeTheSpanIsKept() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, -1, Float.NaN, 8f), 0f);
-    }
-
-    // Review 12-06: PLACE | Search | MARKS: the marks never cross into Search's cell.
-    @Test
-    public void somethingBetweenTheBadgeAndTheMarksKeepsItsRoom() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 3, 2, 34f, 8f), 0f);
-    }
-
-    @Test
-    public void aBadgeEndingPastTheSpanIsNotBeforeIt() {
-        assertEquals(80f, ControlBarPlacement.marksAfterBadgePx(80f, 2, 2, 120f, 8f), 0f);
     }
 }

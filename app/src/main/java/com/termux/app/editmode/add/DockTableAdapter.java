@@ -95,7 +95,8 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     GridLayoutManager.SpanSizeLookup spans(@NonNull GridLayoutManager manager) {
         return new GridLayoutManager.SpanSizeLookup() {
             @Override public int getSpanSize(int position) {
-                return cells.get(position).isHeader() ? manager.getSpanCount() : 1;
+                DockTable.Cell cell = cells.get(position);
+                return cell.isHeader() || DockTable.BACK_GROUP.equals(cell.group) ? manager.getSpanCount() : 1;
             }
         };
     }
@@ -105,7 +106,7 @@ final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         DockTable.Cell cell = cells.get(position);
         if (cell.isHeader()) return TYPE_HEADER;
         // Every cap of the Actions group is named, glyph or not, so its rows keep one height.
-        return DockTable.NAMED_GROUP.equals(cell.group) ? TYPE_NAMED_CAP : TYPE_CAP;
+        return DockTable.named(cell.group) ? TYPE_NAMED_CAP : TYPE_CAP;
     }
 
     @NonNull

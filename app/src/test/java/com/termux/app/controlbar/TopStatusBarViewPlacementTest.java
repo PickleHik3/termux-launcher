@@ -268,4 +268,23 @@ public class TopStatusBarViewPlacementTest {
         bar.show(false);
         assertEquals(before + 1, letGo[0]);
     }
+
+    /**
+     * A tall status row may hold two status blocks in the same cells on different lines; the top bar
+     * is one line, so the upper one keeps the cells and nothing is drawn over it.
+     */
+    @Test public void statusBlocksOnSeparateLinesOfTheSameCellsDoNotOverlapOnTop() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockItem marks = DockItem.block(DockBlock.MARKS, 0, 6);
+        DockItem readings = DockItem.block(DockBlock.READINGS, 0, 6).withLine(1);
+        DockItem place = DockItem.block(DockBlock.PLACE, 7, 2).withLine(1);
+        bar.setItems(java.util.Arrays.asList(marks, readings, place), cells);
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        bar.setReading(true, new ReadingValue(ReadingKind.CPU, "100", "%"));
+        assertEquals(java.util.Arrays.asList(marks, place.withLine(0)), bar.items());
+        assertTrue("the readings are not laid over the marks", bar.readingBounds().isEmpty());
+        assertFalse("a lower-line block in free cells still stands", bar.badgeBounds().isEmpty());
+    }
 }

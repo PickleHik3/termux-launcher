@@ -48,7 +48,7 @@ public final class DockButtonRows {
     public static final float STAGE_LINE_DP = 28f;
 
     /** No layout, or a layout with no button rows: the shipped Dock, unchanged. */
-    @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, null);
+    @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, null, ControlBarPlacement.Place.HOME);
 
     @NonNull private final List<DockRow> mAboveDown;
     @NonNull private final List<DockRow> mBelowDown;
@@ -78,7 +78,8 @@ public final class DockButtonRows {
      * keyboard state whichever the keyboard is in, every row that shows in that state laid out
      * (an empty one too, so its cells can take a drop), an empty layout as an empty card.
      */
-    private DockButtonRows(@Nullable DockLayout layout, boolean typing) {
+    private DockButtonRows(@Nullable DockLayout layout, boolean typing,
+                           @NonNull ControlBarPlacement.Place place) {
         mStaged = true;
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
@@ -95,7 +96,7 @@ public final class DockButtonRows {
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
             if (!row.shows(typing)) continue;
-            float dp = DockPlacement.rowDp(row, layout);
+            float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);
             mGridDownDp.add(dp);
@@ -106,7 +107,8 @@ public final class DockButtonRows {
         }
     }
 
-    private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
+    private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped,
+                           @NonNull ControlBarPlacement.Place place) {
         mStaged = false;
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
@@ -119,8 +121,8 @@ public final class DockButtonRows {
         mCaseDown = DockPlacement.caseOf(layout, shipped, false);
         mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
         if (layout == null) return;
-        if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, mGridDown, mGridDownDp, mGridDownIndex);
-        if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, mGridTyping, mGridTypingDp, mGridTypingIndex);
+        if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, place, mGridDown, mGridDownDp, mGridDownIndex);
+        if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, place, mGridTyping, mGridTypingDp, mGridTypingIndex);
         boolean fixedDown = mCaseDown == DockPlacement.Case.UNCHANGED;
         boolean fixedTyping = mCaseTyping == DockPlacement.Case.UNCHANGED;
         List<DockRow> rows = layout.rows();
@@ -148,14 +150,15 @@ public final class DockButtonRows {
         return -1;
     }
 
-    private static void gridRows(@NonNull DockLayout layout, boolean typing, @NonNull List<DockRow> rows,
+    private static void gridRows(@NonNull DockLayout layout, boolean typing,
+                                 @NonNull ControlBarPlacement.Place place, @NonNull List<DockRow> rows,
                                  @NonNull List<Float> heights, @NonNull List<Integer> indexes) {
         List<DockRow> all = layout.rows();
         for (int i = 0; i < all.size(); i++) {
             DockRow row = all.get(i);
             if (!row.shows(typing) || !DockPlacement.hasItems(row)) continue;
             rows.add(row);
-            heights.add(DockPlacement.rowDp(row, layout));
+            heights.add(DockPlacement.rowDp(row, layout, place));
             indexes.add(i);
         }
     }
@@ -211,11 +214,18 @@ public final class DockButtonRows {
     /**
      * {@code layout} staged for the Dock editor in the keyboard state {@code typing}: always on its
      * grid, whichever state the keyboard is in, every row shown in that state laid out (an empty
-     * one too), and no layout or no rows an empty card ({@code DockEditorStage}).
+     * one too), and no layout or no rows an empty card ({@code DockEditorStage}); Home's Dock.
      */
     @NonNull
     public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing) {
-        return new DockButtonRows(layout, typing);
+        return staged(layout, typing, ControlBarPlacement.Place.HOME);
+    }
+
+    /** {@link #staged(DockLayout, boolean)} for {@code place}'s Dock, whose top row is its own height. */
+    @NonNull
+    public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing,
+                                        @NonNull ControlBarPlacement.Place place) {
+        return new DockButtonRows(layout, typing, place);
     }
 
     /**
@@ -229,12 +239,22 @@ public final class DockButtonRows {
 
     /**
      * The button rows of {@code layout}, where {@code shipped} is the layout of the same kind the
-     * settings derive today; {@link #NONE} for none or no layout.
+     * settings derive today, in Home's Dock; {@link #NONE} for none or no layout.
      */
     @NonNull
     public static DockButtonRows of(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
+        return of(layout, shipped, ControlBarPlacement.Place.HOME);
+    }
+
+    /**
+     * {@link #of(DockLayout, DockLayout)} for {@code place}'s Dock: a grid row holding the status
+     * blocks takes that place's top row ({@link ControlBarPlacement#topRowDp}).
+     */
+    @NonNull
+    public static DockButtonRows of(@Nullable DockLayout layout, @Nullable DockLayout shipped,
+                                    @NonNull ControlBarPlacement.Place place) {
         if (layout == null) return NONE;
-        DockButtonRows rows = new DockButtonRows(layout, shipped);
+        DockButtonRows rows = new DockButtonRows(layout, shipped, place);
         if (rows.mAboveDown.isEmpty() && rows.mBelowDown.isEmpty() && rows.mAboveTyping.isEmpty()
             && rows.mBelowTyping.isEmpty() && rows.mCaseDown == DockPlacement.Case.UNCHANGED
             && rows.mCaseTyping == DockPlacement.Case.UNCHANGED) {
@@ -306,12 +326,12 @@ public final class DockButtonRows {
 
     /** The band above the shipped rows, dp: its rows and the gap under it. */
     public float aboveDp(boolean typing) {
-        return bandDp(typing ? mAboveTyping.size() : mAboveDown.size());
+        return bandDp(typing ? mAboveTyping : mAboveDown);
     }
 
     /** The band under the shipped rows, dp: the gap over it and its rows. */
     public float belowDp(boolean typing) {
-        return bandDp(typing ? mBelowTyping.size() : mBelowDown.size());
+        return bandDp(typing ? mBelowTyping : mBelowDown);
     }
 
     /**
@@ -322,8 +342,15 @@ public final class DockButtonRows {
         return aboveDp(typing) + belowDp(typing);
     }
 
-    private float bandDp(int rows) {
-        return rows * (mRowDp + ROW_GAP_DP);
+    private float bandDp(@NonNull List<DockRow> rows) {
+        float dp = 0f;
+        for (int i = 0; i < rows.size(); i++) dp += buttonRowDp(rows.get(i)) + ROW_GAP_DP;
+        return dp;
+    }
+
+    /** A row of buttons' height, dp: its lines at the layout's row height ({@link DockBands#linesDp}). */
+    public float buttonRowDp(@NonNull DockRow row) {
+        return DockBands.linesDp(row.lines(), mRowDp, ROW_GAP_DP);
     }
 
     /** One row's height, dp: the layout's. */
@@ -349,21 +376,49 @@ public final class DockButtonRows {
     /**
      * Places page {@code page} of {@code row} between {@code left} and {@code right}, from
      * {@code top} to {@code bottom}: each button's target is its whole span of cells and the row's
-     * full height ({@code outCells}, beside {@code outItems}); each pill one run ({@code outPills}).
-     * Appends; allocates the rectangles it adds, so it runs on a change, never per frame.
+     * full height of its lines ({@code outCells}, beside {@code outItems}); each pill one run
+     * ({@code outPills}). The row's lines share {@code top} to {@code bottom} as its cells share
+     * its width ({@link #lines}). Appends; allocates the rectangles it adds, so it runs on a change,
+     * never per frame.
      */
     public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                       float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
                       @NonNull List<RectF> outPills) {
         DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        DockGrid lines = lines(row, top, bottom, cellGapPx);
         List<DockItem> items = row.itemsOf(page);
         for (DockItem item : items) {
-            if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
+            if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
             DockGrid.Span span = grid.span(item);
             outItems.add(item);
-            outCells.add(new RectF(span.from, top, span.to, bottom));
+            outCells.add(new RectF(span.from, lines.from(item.line()), span.to, lines.to(item.line(), item.height())));
         }
-        for (DockGrid.Span span : grid.pills(items)) outPills.add(new RectF(span.from, top, span.to, bottom));
+        // Pills stay in one line, their items as tall as each other (DockLimits): a run along it,
+        // the head's lines across.
+        int i = 0;
+        while (i < items.size()) {
+            DockItem head = items.get(i);
+            int last = i;
+            while (last + 1 < items.size() && head.pill() != DockItem.NO_PILL
+                && items.get(last + 1).pill() == head.pill()) {
+                last++;
+            }
+            if (head.pill() != DockItem.NO_PILL) {
+                DockItem tail = items.get(last);
+                outPills.add(new RectF(grid.from(head.first()), lines.from(head.line()),
+                    grid.to(tail.first(), tail.width()), lines.to(head.line(), head.height())));
+            }
+            i = last + 1;
+        }
+    }
+
+    /**
+     * The lines of {@code row} from {@code top} to {@code bottom}, px: the same grid as the cells,
+     * across the row ({@link DockBands}). One line is the whole band.
+     */
+    @NonNull
+    public static DockGrid lines(@NonNull DockRow row, float top, float bottom, float gapPx) {
+        return new DockGrid(top, bottom, gapPx, Math.max(1, row.lines()));
     }
 
     @Override

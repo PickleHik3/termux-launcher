@@ -12,6 +12,7 @@ import com.termux.app.controlbar.dock.DockRow;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -121,6 +122,35 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockItem> topItems(@Nullable DockLayout home) {
+        // A Status item stands in the bar as its pieces, each in its share of the item's cells.
+        return oneLine(com.termux.app.controlbar.dock.StatusPieces.expandAll(rowItems(home)));
+    }
+
+    /**
+     * {@code items} as the top bar's one line holds them: each on line 0 in its own cells, in cell
+     * order. The status row may be a band of lines where two blocks share cells on different lines;
+     * on one line the upper one keeps the cells and the lower one is not drawn on top (it still
+     * stands in the Dock's row).
+     */
+    @NonNull
+    static List<DockItem> oneLine(@NonNull List<DockItem> items) {
+        boolean flat = true;
+        for (DockItem item : items) flat &= item.line() == 0;
+        if (flat) return items;
+        List<DockItem> out = new ArrayList<>(items.size());
+        for (DockItem item : items) {
+            DockItem flatItem = item.withLine(0);
+            boolean taken = false;
+            for (DockItem kept : out) taken |= kept.overlaps(flatItem);
+            if (!taken) out.add(flatItem);
+        }
+        Collections.sort(out, (a, b) -> Integer.compare(a.first(), b.first()));
+        return Collections.unmodifiableList(out);
+    }
+
+    /** The status blocks of Home's status row, on whichever line of it each stands. */
+    @NonNull
+    private static List<DockItem> rowItems(@Nullable DockLayout home) {
         if (home == null) return statusItems(DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS));
         for (DockRow row : home.rows()) {
             List<DockItem> items = statusItems(row);
@@ -136,15 +166,18 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockBlock> topAddable(@Nullable DockLayout home) {
-        List<DockItem> drawn = topItems(home);
-        List<DockBlock> out = new ArrayList<>();
-        for (DockBlock block : DockBlock.values()) {
-            if (!block.isStatus()) continue;
-            boolean placed = false;
-            for (DockItem item : drawn) if (item.block() == block) placed = true;
-            if (!placed) out.add(block);
+        // Every status block the row holds counts, a lower-line one the bar leaves out included.
+        // Status is one item: offered while the row holds no status of its own (old separate pieces count).
+        List<DockItem> held = rowItems(home);
+        if (held.isEmpty()) return Collections.singletonList(DockBlock.STATUS);
+        // Loose pieces an older row could not merge into a Status: the missing ones are offered one by
+        // one; beside a Status nothing is.
+        EnumSet<DockBlock> missing = EnumSet.of(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS);
+        for (DockItem item : held) {
+            if (item.block() == DockBlock.STATUS) return Collections.emptyList();
+            missing.remove(item.block());
         }
-        return Collections.unmodifiableList(out);
+        return new ArrayList<>(missing);
     }
 
     /** Whether the top bar stands: it holds the row, Home is in front and the Dock itself is shown. */

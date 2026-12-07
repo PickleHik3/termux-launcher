@@ -229,6 +229,121 @@ bar.button.gs           = type "git status" enter, up: type "git stash" enter, l
 `.` is an empty cell, `*n` a width in cells, parentheses a pill, `follow` the reserved word of
 ADR 0041.
 
+## Rows × columns and tall items (2026-12-06)
+
+The developer: a tap on an empty cell in edit mode offered nothing, Add hid behind a two-arrow
+glyph on a selected item, and an item could not reach down into the next row ("the idea behind
+verticality is that users can give 2 rows height to the pinned app icons so the icons will be
+bigger"). What is built:
+
+- **What the user sees is a grid of rows × columns.** Columns are the cells across (6–12). Rows
+  are **lines**: the Dock card has a Rows stepper beside Cells. Adding a row appends an empty
+  one-line row at the bottom (shown always when both keyboard states have room, else with the
+  keyboard down); removing one takes only an empty bottom row and refuses otherwise. The row
+  limits count lines: four with the keyboard down, three while typing; the A–Z strip still counts
+  in neither.
+- **In the model a row is a band of lines.** `DockRow` has a height in lines (at least 1); a
+  `DockItem` has its line inside its row and its height in lines (at least 1). Show, every page
+  and the pages stay on the row, so a tall item never straddles rows that show or turn
+  differently. Buttons and the Pinned apps may be tall; the place chip, the marks, the readings
+  and the A–Z strip are one line tall.
+- **Stretching down joins rows; shrinking splits them.** In edit mode an item stretched past its
+  row's bottom joins that row and the next into one band, only when their Show and every page
+  match; otherwise the editor refuses with a plain message. Shrinking it back (or removing it)
+  splits the band wherever no item on any page crosses between two lines.
+- **Heights.** A line is the layout's row height. A band of n lines is n·line + (n−1)·gap and
+  never less than its tallest block's own height, so a one-line row holding a block keeps exactly
+  today's height. Inside a band the lines share its height evenly, as cells share a row's width
+  (a second `DockGrid` across the row; once the rail places the layout it transposes both, so a two-line band is two
+  columns wide there). One pure policy, `DockBands`, answers band heights and the Pinned apps'
+  icon scale; the measure pass, the placing pass and the editor's stage all read it.
+- **The Pinned apps grow with their band.** The deck's targets and icons scale with the band's
+  height against a one-line apps row (never smaller than today); apps per page follow from the
+  width at that target, still owned by `AppDeckLayout`, and the Most-used page keeps its place.
+- **Adding.** A tap on an empty cell in edit mode opens the Add sheet aimed at that cell (row,
+  line and column); the item lands there one cell wide, or a block at its minimum width when that
+  fits, else the editor refuses. A hold on an empty cell opens quick add's menu aimed the same way,
+  and the Dock card's Add opens that menu for the first free cell (see "Quick add (2026-12-07)",
+  which replaces the sheet's full list of keys and blocks). Replace on a selected item uses a
+  find-and-replace glyph (`ic_ms_find_replace`), not the two arrows.
+- **Stored lines.** A row's line is its first line on page 1, as before. Lines below it are
+  `bar.<layout>.row.<n>.line.<l>` (and `.page.<p>.line.<l>` for later pages), numbered from 2
+  without gaps; a row's height in lines is the highest line any page has. An item more than one
+  line tall is written `name*WxH` (`apps*4x2`); a cell under an item from a line above is `.`.
+  An old line reads as a one-line row of one-line items, and shipped layouts are unchanged.
+
+Decided while building (2026-12-06, phase 2):
+
+- **Bigger icons.** A Pinned apps block more than one line tall scales by its band against a
+  one-line apps row (`DockBands.appsScale(lines, span)`, exactly 1 at one line). The art is
+  rendered at that size through the deck's art cache and its budget; a new size drops the old.
+- **The rail.** The rail places no layout rows yet (the Dock's layout shows only when the bar is
+  not a rail), so there is nothing to transpose; a two-line band becomes two columns wide when the
+  rail first places the layout.
+- **Dragging a tall item** keeps its height: the line it was held by lands on the line under the
+  finger, and a place where its lines would run past the row's last line refuses ("Too tall to
+  stand there").
+- **One status row.** Home's badge, a Workspace's chip, the marks and the readings stay separate
+  blocks (each can be moved, sized or removed; on Home they became one Status item on
+  2026-12-07, see "Quick add"), but both bars lay them out by one rule
+  (`StatusRun`): each stands by its content and an item whose span starts where the one before
+  ends starts one gap after what that one drew; anything else between keeps its room.
+- **Even inner padding** is not built: the grid's rows must keep the fixed rows' thickness (one
+  owner of the rows' heights), so the status row's height has to change in the fixed rows'
+  owner (`ControlBarPlacement.topRowDp`, the same in every place today) and the grid together.
+
+## Quick add (2026-12-07)
+
+The developer: "a long press popup menu for the dock edit, so users can add stuff easily", "I don't
+want the first thing users see to be a full wall of buttons", and "like setting up a home screen
+with widgets and app icons, but instead we offer the stuff in the Dock". Less is more: few
+entries, in thumb reach.
+
+- **Hold on an empty cell** in edit mode opens a short menu anchored at the cell (the Home hold
+  menu's physical-surface card); what is picked lands in the held cell. The Dock card's Add glyph
+  opens the same menu, placing in the first free cell as before. A hold on an item keeps its
+  meaning (with a selection, the item joins it).
+  A press on an empty cell that travels sideways past touch slop is the editor's own row swipe: it
+  turns that row's pages as a swipe that starts on an item does, and does nothing on a row with one
+  page. A vertical swipe from an empty cell does nothing either: the Dock keeps its gestures while
+  it is edited (the developer's decision, 2026-12-07).
+- **Tap on an empty cell** still opens the one Add sheet aimed at the cell; the sheet's Dock part
+  shows the same short list, not the Keys / Modifiers / Actions / Blocks / Custom wall. Its search
+  still finds every entry on every page.
+- **The short list**, in both: Apps row, App drawer, Search, Status, Extra keys ›, Macro…,
+  Custom…. A block that is already in the layout is left out (Apps row, Status).
+  - **Extra keys ›** turns the same card (or the sheet's Dock part) into the key list, grouped
+    Keys, Modifiers and Actions, with a ‹ Back row at the top. Picking a key places it. No
+    second popup. Actions are there too so nothing the old wall offered is lost; App drawer and
+    Search are not repeated.
+  - **Macro…** opens the key-sequence form (formerly "Combination…").
+  - **Custom…** turns the card to two rows, Text and App shortcut (the Text and App forms).
+- **Status is one item** (`DockBlock.STATUS`, written `status`, or `status:chip+readings` when some
+  pieces are off). Its pieces (the chip, the marks, the readings) are options: a tap on a placed
+  Status in edit mode selects it, and its card has a switch per piece (the last one shown stays
+  on) and the readings chips while the readings show. The bars draw a Status as its pieces in its
+  cells (`StatusPieces.split`): the chip two cells, the readings up to three beside the marks
+  (giving up cells before the marks do), the marks the rest; the shipped Home row is one Status
+  across the row and draws exactly as the three blocks did.
+  - **Older layouts** keep reading: `chip`, `marks` and `readings` stay valid tokens. When Home's
+    layout is read, the first run of separate pieces standing cell after cell on one line (one
+    line tall, each at most once) becomes one Status over their combined cells, showing those
+    pieces, under their pill when they shared one each keeping the width it had
+    (`StatusPieces.merged`; the item carries its pieces' widths, written `status:chip.2+marks.2+readings.5*9`). The lines are not
+    rewritten until the next save. Pieces apart from each other, a second run, or a layout that
+    already holds a Status stay as they are and are still drawn. Loose pieces with no Status
+    are offered one by one to add; Status is offered only when none is placed. A Status is never
+    narrower than the pieces it shows (two cells each): turning a piece on grows it to the right
+    when the cells are free, else the switch is refused. Resizing a Status drops the carried widths
+    and the rule above applies.
+  - A Workspace's own chip is not status and stays `chip`; its Dock offers it as Status.
+- **Apps row** works the same way: its card has an A–Z strip switch (on puts the strip row right
+  under the Apps row's row, off takes it away) beside its Width and Height. The A–Z strip is no
+  longer offered on its own; a stored strip keeps working wherever it stands, and the switch reads
+  on only while a strip sits directly under the Apps row.
+- **App drawer and Search** leave the Dock card's tool switches (they are buttons you add now).
+  The stored tool lists keep them: the other switches write the list back with them unchanged.
+
 ## Moving over from extra keys
 
 - Nothing is imported on its own.
