@@ -74,7 +74,9 @@ public final class RetroEffectBinder {
     /** The Starfield's program, built the first time this view is drawn through it. */
     @Nullable private StarfieldEffect mStars;
     /** Where the Starfield's sky stands for this view: on screen, and read for this frame. */
-    @NonNull private final StarfieldSky.Place mSkyOnScreen = new StarfieldSky.Place();
+    @NonNull final StarfieldSky.Place mSkyOnScreen = new StarfieldSky.Place();
+    /** How many effects this binder has wrapped; for tests. */
+    int mWraps;
     @NonNull private final StarfieldSky.Place mSkyScratch = new StarfieldSky.Place();
     @NonNull private final PreDrawHook mHook;
 
@@ -340,6 +342,9 @@ public final class RetroEffectBinder {
         }
         // Where the view is, is only known in a window; the first frame after attaching asks again.
         if (!mView.isAttachedToWindow()) return;
+        // A hidden view (a pane's glass with terminal glass off) shows none of it: nothing is
+        // read or wrapped until it is shown, when the first frame wraps the place it has then.
+        if (mView.getVisibility() != View.VISIBLE) return;
         mView.getLocationInWindow(mLocation);
         float scaleX = 1f;
         float scaleY = 1f;
@@ -385,6 +390,7 @@ public final class RetroEffectBinder {
         if (stars) mSkyOnScreen.copyFrom(mSkyScratch);
         mOnScreenStyle = mStyle;
         mApplied = true;
+        mWraps++;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (stars) {
                 if (mStars == null) mStars = new StarfieldEffect();
