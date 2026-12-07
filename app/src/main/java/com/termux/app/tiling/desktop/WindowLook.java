@@ -94,7 +94,7 @@ public final class WindowLook {
 
         boolean rimOn();
 
-        /** The rim's colour name ({@code accent} or a named colour). */
+        /** The rim's colour as stored ({@link RimColour}): a Material role or a custom {@code #RRGGBBAA}. */
         @NonNull String rimColour();
 
         /** How much an unfocused window is dimmed, in percent. */
@@ -113,9 +113,9 @@ public final class WindowLook {
         }
     }
 
-    /** The rim colours by name; {@code accent} first. A test holds the list to the declaration's. */
+    /** The rim's colour names (the theme's three roles). A test holds the list to the declaration's. */
     public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
-        java.util.Arrays.asList("accent", "white", "red", "orange", "green", "blue"));
+        java.util.Arrays.asList(RimColour.PRIMARY, RimColour.SECONDARY, RimColour.TERTIARY));
 
     /** What the windows wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
     public static final Source DEFAULT = new Source() {
@@ -123,7 +123,7 @@ public final class WindowLook {
         @Override public int cornerDp() { return 4; }
         @Override public int glassOpacity() { return 46; }
         @Override public boolean rimOn() { return true; }
-        @NonNull @Override public String rimColour() { return "accent"; }
+        @NonNull @Override public String rimColour() { return RimColour.PRIMARY; }
         @Override public int unfocusedDimPercent() { return 0; }
         @Override public int linuxOpacity(@NonNull String appId) { return MAX_OPACITY; }
         @NonNull @Override public String appIdOf(long linuxId) { return ""; }
@@ -186,17 +186,9 @@ public final class WindowLook {
         return Math.max(1, Math.round(rimDp * density));
     }
 
-    /** The rim's colour: {@code accent} (or an unknown name) is the accent passed in, else the named colour. */
+    /** The rim's colour for {@code name} ({@link RimColour}) with the one accent standing for every role. */
     public static int rimColour(@Nullable String name, int accent) {
-        if (name == null) return accent;
-        switch (name) {
-            case "white": return 0xFFFFFFFF;
-            case "red": return 0xFFEF5350;
-            case "orange": return 0xFFFFA726;
-            case "green": return 0xFF66BB6A;
-            case "blue": return 0xFF42A5F5;
-            default: return accent;
-        }
+        return RimColour.resolve(name, accent, accent, accent);
     }
 
     /**

@@ -1706,7 +1706,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERL_WINDOWS_RIM = "terl_windows_rim";
         public static final boolean DEFAULT_VALUE_TERL_WINDOWS_RIM = true;
         public static final String KEY_TERL_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
-        public static final String DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR = "accent";
+        /** A Material role ({@code primary}, {@code secondary}, {@code tertiary}) or a custom {@code #RRGGBBAA}. */
+        public static final String DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR = "primary";
+        /** Set once the rim's switch and colour have been folded into the one colour value (the rim is always drawn). */
+        public static final String KEY_TERL_WINDOWS_RIM_FOLDED = "terl_windows_rim_folded";
         public static final String KEY_TERL_WINDOWS_UNFOCUSED_DIM = "terl_windows_unfocused_dim";
         public static final int MIN_TERL_WINDOWS_UNFOCUSED_DIM = 0;
         public static final int MAX_TERL_WINDOWS_UNFOCUSED_DIM = 60;

@@ -780,15 +780,19 @@ public final class SettingDeclarations {
         "A line round the window that has the keys.").saidAs("I can't tell which window is focused")
         .notOffered();
 
-    /** The rim's colour (#423): the accent, or one named colour. */
+    /**
+     * The rim's colour (#423): the primary, secondary or tertiary colour of the theme. Edit mode
+     * also stores a custom colour here ({@code #RRGGBBAA}, its last pair the opacity), which is not
+     * one of the names; no name is offered for it.
+     */
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM_COLOUR = SettingDeclaration.choice(
         "windows.rim_colour", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
-        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
-        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
-        "accent", false, SettingRefresh.RESTYLE).described("Rim colour",
-        "The colour of the focused window's rim. Accent follows the Tint.")
+        Arrays.asList("primary", "secondary", "tertiary"),
+        Arrays.asList("primary", "secondary", "tertiary"),
+        "primary", false, SettingRefresh.RESTYLE).described("Rim colour",
+        "The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
 
     /** The gap between windows in dp: desktop tiles, apart from the Margin the dock keeps. */
