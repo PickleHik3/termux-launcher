@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.tiling.navigation.NavigationDrop;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,12 @@ public final class LandingPlan {
     public static final class Landing {
         /** Nothing lands: the carried window stays on its own slot. */
         public static final Landing HOME = new Landing(true, 0, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
+        /**
+         * The drop does change something but the plan cannot show it (the carried tile folded away
+         * under the keyboard, a Float or minimised window, a copy that failed): the frame shows
+         * nothing, and the real drop runs without the flight home.
+         */
+        public static final Landing UNSHOWN = new Landing(true, 0, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
 
         public final boolean home;
         /** The Workspace it lands on, numbered as before the drop: the page the frame is drawn on. */
@@ -93,6 +100,11 @@ public final class LandingPlan {
             this.giving = giving;
         }
 
+        /** Whether the drop changes nothing: the carried window stays on its own slot and the pill flies home. */
+        public boolean isNoChange() {
+            return this == HOME;
+        }
+
         /** Whether it joins a tab group: the frame is the group's and a tab shape shows where it sits. */
         public boolean isTab() {
             return tabIndex >= 0;
@@ -127,17 +139,26 @@ public final class LandingPlan {
         try {
             copy = TilingStack.fromJson(stack.toJson());
         } catch (TilingStack.SavedFormException | RuntimeException e) {
-            return Landing.HOME;
+            return Landing.UNSHOWN;
         }
         Map<TilingWorkspace, Bays.State> copyBook = new IdentityHashMap<>();
         // Each Workspace's number before the drop: one the drop empties goes, and those after it move up.
+        // The copy keeps each Workspace's uid, which the saved form carries, so the two are matched by it.
         Map<TilingWorkspace, Integer> numberBefore = new IdentityHashMap<>();
+        Map<Long, Integer> numberOfUid = new HashMap<>();
         for (int n = 1; n <= stack.workspaceCount(); n++) {
             TilingWorkspace own = stack.workspace(n);
-            TilingWorkspace twin = copy.workspace(n);
-            if (twin != null) numberBefore.put(twin, n);
+            if (own != null) numberOfUid.put(own.uid(), n);
+        }
+        for (int c = 1; c <= copy.workspaceCount(); c++) {
+            TilingWorkspace twin = copy.workspace(c);
+            if (twin == null) continue;
+            Integer n = numberOfUid.get(twin.uid());
+            if (n == null) continue;
+            numberBefore.put(twin, n);
+            TilingWorkspace own = stack.workspace(n);
             Bays.State state = own == null ? null : book.get(own);
-            if (twin != null && state != null) copyBook.put(twin, state);
+            if (state != null) copyBook.put(twin, state);
         }
         // The windows that travel: a whole group carried by its header, else the window alone.
         List<Long> travelling = new ArrayList<>();
@@ -162,11 +183,11 @@ public final class LandingPlan {
         Place place = copy.placeOf(carried);
         TilingWindow window = copy.window(carried);
         if (place == null || place.isHome() || window == null || window.isFloat() || window.isMinimised()) {
-            return Landing.HOME;
+            return Landing.UNSHOWN;
         }
         int number = place.workspaceNumber();
         TilingWorkspace after = copy.workspace(number);
-        if (after == null) return Landing.HOME;
+        if (after == null) return Landing.UNSHOWN;
         Integer before = numberBefore.get(after);
         int page = before != null ? before : level;
         List<Frame> now = frames(copy, number, copyBook, metrics, room);
@@ -184,7 +205,7 @@ public final class LandingPlan {
             Frame old = find(then, f.id);
             if (old == null || !old.sameBox(f)) giving.add(f);
         }
-        if (own == null) return Landing.HOME;
+        if (own == null) return Landing.UNSHOWN;
         int index = -1;
         int span = 0;
         int count = 0;

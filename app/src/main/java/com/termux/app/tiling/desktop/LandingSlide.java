@@ -57,6 +57,8 @@ final class LandingSlide {
     @Nullable private ValueAnimator mAnimator;
     /** The carried window's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.WindowFrame mCarriedFrame;
+    /** The backstop's callback, kept so a normal end can take it off the page. */
+    @NonNull private final Runnable mBackstop = this::finish;
     private boolean mStarted;
     private boolean mEnded;
 
@@ -200,13 +202,14 @@ final class LandingSlide {
         });
         mAnimator = slide;
         slide.start();
-        page.postDelayed(this::finish, BACKSTOP_MS);
+        page.postDelayed(mBackstop, BACKSTOP_MS);
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the bays and handles back. */
     void finish() {
         if (mEnded) return;
         mEnded = true;
+        page.removeCallbacks(mBackstop);
         ValueAnimator slide = mAnimator;
         mAnimator = null;
         if (slide != null) {

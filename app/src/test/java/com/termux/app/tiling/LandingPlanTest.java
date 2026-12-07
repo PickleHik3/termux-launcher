@@ -342,4 +342,30 @@ public class LandingPlanTest {
         assertEquals(after.get(landing.tabIndex).id(), carried);
         assertEquals(WindowDrop.shownTabOf(real.stack, group), after.get(landing.tabSelected).id());
     }
+
+    @Test
+    public void noChangeAndCannotShowAreToldApart() {
+        Desk desk = new Desk(3, 0, PHONE);
+        long carried = desk.ids[2];
+        NavigationDrop.Tile t = desk.tile(desk.ids[0]);
+        NavigationDrop.Drop side = desk.at(carried, t.left + 40f, (t.top + t.bottom) / 2f);
+        assertEquals(NavigationDrop.Type.SIDE, side.type);
+
+        // A drop that lands and can be shown has a frame.
+        LandingPlan.Landing shown = LandingPlan.plan(desk.stack, desk.book, desk.metrics, carried, false, false, 1,
+            side, -1);
+        assertFalse(shown.home);
+        assertFalse(shown.isNoChange());
+
+        // No drop at all: nothing changes, the pill flies home.
+        LandingPlan.Landing none = LandingPlan.plan(desk.stack, desk.book, desk.metrics, carried, false, false, 1,
+            null, -1);
+        assertTrue(none.home);
+        assertTrue(none.isNoChange());
+
+        // The plan that cannot show a drop that still runs is home for the frame, not for the pill.
+        assertTrue(LandingPlan.Landing.UNSHOWN.home);
+        assertFalse(LandingPlan.Landing.UNSHOWN.isNoChange());
+        assertTrue(LandingPlan.Landing.HOME.isNoChange());
+    }
 }

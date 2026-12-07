@@ -456,4 +456,26 @@ public class TilingTabStripLookTest {
             previous = a;
         }
     }
+
+    @Test public void aBackgroundTabClosingKeepsTheScroll() {
+        TilingTabStrip strip = recording(new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        long[] ids = new long[14];
+        for (int i = 0; i < ids.length; i++) ids[i] = i + 1;
+        strip.set(tabsOf(ids), 1, false);
+        float y = strip.barBox().centerY();
+        Rect first = new Rect();
+        strip.tabBounds(0, first);
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
+        float scrolled = strip.scrollPx();
+        assertTrue("the row scrolled", scrolled > 0f);
+        long[] fewer = new long[13];
+        System.arraycopy(ids, 0, fewer, 0, 12);
+        fewer[12] = ids[13];
+        strip.set(tabsOf(fewer), 1, false);
+        strip.prepare();
+        assertTrue("a tab left behind the shown one: the row stays under the finger", strip.scrollPx() > 0f);
+    }
 }

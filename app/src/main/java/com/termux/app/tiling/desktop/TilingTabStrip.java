@@ -319,11 +319,14 @@ final class TilingTabStrip {
         if (tabsChanged) {
             // A tab that joined or left: the row scrolls from its start to show its shown tab (as the
             // landing frame's tab shape predicts it, layOutLanding); a reorder keeps its scroll.
-            if (!sameWindows(tabs, mTabs)) {
+            // Only a tab that joined, or a changed shown tab (below), resets it: a tab that left
+            // leaves the scroll under the finger to the clamp.
+            if (!sameWindows(tabs, mTabs) && tabs.size() > mTabs.size()) {
                 mScrollToShown = true;
                 mScroll = 0f;
             }
-            // The landing frame's slot was for the row before.
+            // The landing frame's slot was for the row before; the view plans it again (see below).
+            if (mLandIndex >= 0 || mLandFit != null) mLandingCleared = true;
             mLandIndex = -1;
             mLandFit = null;
             followGestureInto(tabs);
@@ -834,10 +837,19 @@ final class TilingTabStrip {
         return TabStripLayout.insertionAt(fit, frameX - mLead + mScroll);
     }
 
+    /** Whether the tabs changed under a landing slot since the last ask; the owner plans the landing again. */
+    boolean takeLandingCleared() {
+        boolean cleared = mLandingCleared;
+        mLandingCleared = false;
+        return cleared;
+    }
+
     // ---- the landing frame's slot in this row (spec landing-frame, "A tab row") -------------------
 
     /** Carried tabs landing in this row: {@link #mLandSpan} of them at this index, -1 for none. */
     private int mLandIndex = -1;
+    /** {@link #set} cleared a landing slot because the tabs changed; read once by {@link #takeLandingCleared}. */
+    private boolean mLandingCleared;
     private int mLandSpan;
     private int mLandCount;
     private int mLandSelected;

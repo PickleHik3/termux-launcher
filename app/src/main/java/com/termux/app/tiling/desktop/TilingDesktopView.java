@@ -2366,11 +2366,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 int slot = mDropSlot;
                 LandingPlan.Landing landing = mLandingPlan;
                 boolean lands = drop != null && drop.type != NavigationDrop.Type.NONE;
-                // Where the plan says nothing changes (its own slot, its own tab's place), the pill flies home.
-                boolean goesHome = !lands || landing.home;
+                // Where the plan says nothing changes (its own slot, its own tab's place), the pill flies home;
+                // a drop the plan cannot show still runs, and lands at once.
+                boolean goesHome = !lands || landing.isNoChange();
                 float[] pill = pillRect();
                 float[] home = goesHome ? homeRect(carried) : null;
-                if (!goesHome) armSlides(landing, carried, levelHolding(carried));
+                if (!goesHome && !landing.home) armSlides(landing, carried, levelHolding(carried));
                 endCarry();
                 if (lands) {
                     mPanScroll.clear();
@@ -2614,7 +2615,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarried = windowId;
         mCarryX = mNavDownX;
         mCarryY = mNavDownY;
-        // A new pick-up ends a running slide at once.
+        // A new pick-up ends a running slide at once, and a window still un-fading is its own again.
+        mUnfading = NavigationDrop.NO_WINDOW;
         finishSlides();
         WindowFrame frame = frameOf(mCarried);
         if (frame != null) {
@@ -2634,6 +2636,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The carried window goes back to looking as it did; nothing is carried. */
     private void endCarry() {
+        mUnfading = NavigationDrop.NO_WINDOW;
         boolean carrying = mCarried != NavigationDrop.NO_WINDOW;
         if (carrying) {
             WindowFrame frame = frameOf(mCarried);
@@ -2679,6 +2682,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             NavigationDrop.Index index = dropIndex(level, layout, scroll, room);
             // Sticky borders: the place shown (a side, a gap, a centre or a tab row's slot) holds
             // until the finger is clearly inside the next.
+            // A page laid out anew leaves the held spot's header and drop geometry stale: probe from scratch.
+            if (mHeldGeneration != mLayoutGeneration) mHeldSpot = null;
+            mHeldGeneration = mLayoutGeneration;
             DropSpot held = level == mDropLevel ? mHeldSpot : null;
             DropSpot spot = StickyDrop.hold(held, (x, y) -> spotAt(page, layout, index, x, y), sx, sy,
                 StickyDrop.MARGIN_DP * mDensity, DROP_SPOT_SAME);
@@ -2726,6 +2732,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The place shown last, header and slot included: what the sticky borders hold. */
     @Nullable private DropSpot mHeldSpot;
+    /** The {@link #mLayoutGeneration} the held spot was probed at. */
+    private int mHeldGeneration;
 
     /** The hit-test index of the page under the carry, kept while its layout, scroll and room stay. */
     @Nullable private NavigationDrop.Index mDropIndex;
@@ -4387,6 +4395,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
+            // A carry's landing was cleared from this row: plan it again so the parted row comes back.
+            if (mTabBar.takeLandingCleared() && mCarried != NavigationDrop.NO_WINDOW) layoutsChanged();
             changed |= mTabBar.setFocused(mFocused);
             changed |= mTabBar.setCardOpen(shown == mCardWindow);
             mTabBar.prepare();
