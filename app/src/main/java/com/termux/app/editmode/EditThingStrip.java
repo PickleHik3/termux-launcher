@@ -1,0 +1,131 @@
+package com.termux.app.editmode;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+
+import com.google.android.material.color.MaterialColors;
+import com.termux.R;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.ThingIds;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * The strip under the miniature: the seven things edit mode changes (Global, Wallpaper, Home,
+ * Workspace, Dock, Status, Keyboard), one row that scrolls sideways where it does not fit. A tap
+ * selects that thing; the selected one is lit. Lit state is set only when it changes.
+ */
+@SuppressLint("ViewConstructor")
+final class EditThingStrip extends HorizontalScrollView {
+
+    /** The things in strip order, with their names and glyphs. */
+    static final String[] THINGS = {ThingIds.GLOBAL, ThingIds.WALLPAPER, ThingIds.HOME,
+        ThingIds.WORKSPACE, ThingIds.DOCK, ThingIds.STATUS, ThingIds.KEYBOARD};
+    @StringRes private static final int[] NAMES = {R.string.edit_mode_strip_global,
+        R.string.edit_mode_wallpaper_chip, R.string.edit_mode_card_home, R.string.edit_mode_card_windows,
+        R.string.edit_mode_card_control_bar, R.string.edit_mode_strip_status, R.string.edit_mode_card_keyboard};
+    @DrawableRes private static final int[] GLYPHS = {R.drawable.ic_ms_palette, R.drawable.ic_ms_wallpaper,
+        R.drawable.ic_ms_home, R.drawable.ic_ms_desktop_windows, R.drawable.ic_ms_dock_to_bottom,
+        R.drawable.ic_ms_status_bar_compact, R.drawable.ic_ms_keyboard};
+
+    /** A chip's least width and height, dp. */
+    static final int CHIP_WIDTH_DP = 64;
+    static final int CHIP_HEIGHT_DP = 56;
+    private static final int CHIP_RADIUS_DP = 16;
+    private static final int GLYPH_DP = 22;
+
+    @NonNull private final List<TextView> mChips = new ArrayList<>();
+    @Nullable private String mLit;
+    private boolean mLitShown;
+
+    EditThingStrip(@NonNull Context context, @NonNull Consumer<String> tap) {
+        super(context);
+        setHorizontalScrollBarEnabled(false);
+        setFillViewport(false);
+        setClipToPadding(false);
+        float density = context.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int gap = Math.round(4 * density);
+        row.setPadding(gap, 0, gap, 0);
+        for (int i = 0; i < THINGS.length; i++) {
+            String thing = THINGS[i];
+            TextView chip = new TextView(context);
+            chip.setText(NAMES[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setSingleLine(true);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinWidth(Math.round(CHIP_WIDTH_DP * density));
+            chip.setMinimumWidth(Math.round(CHIP_WIDTH_DP * density));
+            chip.setMinHeight(Math.round(CHIP_HEIGHT_DP * density));
+            chip.setPadding(gap * 2, gap, gap * 2, gap);
+            chip.setCompoundDrawablePadding(Math.round(2 * density));
+            chip.setTag(GLYPHS[i]);
+            chip.setOnClickListener(view -> tap.accept(thing));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMargins(gap / 2, 0, gap / 2, 0);
+            row.addView(chip, params);
+            mChips.add(chip);
+            dress(chip, false);
+        }
+        addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /** Lights {@code thing}'s chip (one of {@link #THINGS}), or none for null or any other id. */
+    void setLit(@Nullable String thing) {
+        if (mLitShown && TextUtils.equals(thing, mLit)) return;
+        mLitShown = true;
+        mLit = thing;
+        for (int i = 0; i < THINGS.length; i++) {
+            TextView chip = mChips.get(i);
+            boolean lit = THINGS[i].equals(thing);
+            if (chip.isSelected() == lit && chip.getBackground() != null) continue;
+            dress(chip, lit);
+            if (lit) {
+                // Bring a lit chip past the edge into sight.
+                post(() -> requestChildRectangleOnScreen(chip,
+                    new android.graphics.Rect(0, 0, chip.getWidth(), chip.getHeight()), false));
+            }
+        }
+    }
+
+    /** The lit thing, or null. */
+    @Nullable
+    String lit() {
+        return mLit;
+    }
+
+    private void dress(@NonNull TextView chip, boolean lit) {
+        Context context = chip.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int ink = MaterialColors.getColor(context, lit ? com.google.android.material.R.attr.colorOnPrimary
+            : com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        chip.setSelected(lit);
+        chip.setTextColor(ink);
+        chip.setBackground(EditSurfaceLook.raisedPill(context, lit, CHIP_RADIUS_DP * density));
+        Drawable glyph = androidx.core.content.ContextCompat.getDrawable(context, (int) chip.getTag());
+        if (glyph != null) {
+            glyph = glyph.mutate();
+            int size = Math.round(GLYPH_DP * density);
+            glyph.setBounds(0, 0, size, size);
+            glyph.setTint(ink);
+        }
+        chip.setCompoundDrawables(null, glyph, null, null);
+    }
+}

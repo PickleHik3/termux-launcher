@@ -225,4 +225,14 @@
         <item>green</item>
         <item>blue</item>
     </string-array>
+
+    <!-- The miniature screen: the strip's names, the preview buttons, Back and the sheet's handle. -->
+    <string name="edit_mode_strip_global">Global</string>
+    <string name="edit_mode_strip_status">Status</string>
+    <string name="edit_mode_preview_home">Show Home</string>
+    <string name="edit_mode_preview_workspace">Show a Workspace</string>
+    <string name="edit_mode_preview_keyboard">Show the keyboard</string>
+    <string name="edit_mode_preview_palette">Show the command palette</string>
+    <string name="edit_mode_back">Back</string>
+    <string name="edit_mode_sheet_handle">Raise or lower the controls</string>
 </resources>

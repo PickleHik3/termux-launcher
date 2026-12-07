@@ -49,6 +49,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
          * list of everything. Only on a bar made {@link #forEditMode}.
          */
         default void onPathSegment(@NonNull com.termux.app.things.BarPath.Segment segment) { }
+        /** The bar's Back glyph: what the system's Back does. Only on a bar made {@link #forEditMode}. */
+        default void onBack() { }
     }
 
     /**
@@ -65,6 +67,16 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         bar.mAddChip.setText(R.string.edit_mode_add_chip);
         bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
         float density = context.getResources().getDisplayMetrics().density;
+        // Back first, at the bar's start: it does what the system's Back does.
+        int backInk = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        EditGlyphButton back = new EditGlyphButton(context, R.drawable.ic_category_back_arrow, backInk,
+            MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
+        back.dim(true);
+        back.say(context.getString(R.string.edit_mode_back));
+        back.setOnClickListener(view -> actions.onBack());
+        bar.mStrip.addView(back, 0);
+        bar.mBack = back;
         PathRow path = new PathRow(context);
         path.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         path.setGravity(Gravity.CENTER_VERTICAL);
@@ -86,6 +98,15 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     @Nullable private Actions mActions;
+    /** Edit mode's Back glyph, at the bar's start; null on the widget editor's bar. */
+    @Nullable private EditGlyphButton mBack;
+
+    /** Edit mode's Back glyph, for a test; null on the widget editor's bar. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View backButton() {
+        return mBack;
+    }
     @Nullable private PathRow mPath;
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";

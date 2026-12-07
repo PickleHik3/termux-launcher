@@ -1,0 +1,186 @@
+package com.termux.app.editmode;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.TerlLookStore;
+import com.termux.app.place.BottomInsetFrameLayout;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingProvider;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The miniature on a live shell: open draws the shell scaled, every way out puts it back at full
+ * size, and a press on the miniature reaches the thing standing under it on the desktop.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
+public class MiniatureShellTest {
+
+    private EditModeController controller;
+    private BottomInsetFrameLayout shell;
+    private FrameLayout layer;
+    private boolean palette;
+
+    @Before public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        FrameLayout root = new FrameLayout(activity);
+        shell = new BottomInsetFrameLayout(activity);
+        root.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        layer = new FrameLayout(activity);
+        root.addView(layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        activity.setContentView(root);
+        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        controller = new EditModeController(new Host() {
+            @NonNull @Override public Context context() { return activity; }
+            @Nullable @Override public ViewGroup editorLayer() { return layer; }
+            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @Nullable @Override public View keyboardView() { return null; }
+            @Override public boolean isKeyboardShown() { return false; }
+            @Override public boolean showKeyboard() { return false; }
+            @Override public void hideKeyboard() { }
+            @Nullable @Override public EditSession.Launcher launcher() { return null; }
+            @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
+                return Collections.emptyList();
+            }
+            @Override public void warmIconPack(@NonNull String pack) { }
+            @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
+            @Nullable @Override public EditSession.Home home() { return null; }
+            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
+            @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
+            @Override public void onLeft() { }
+            @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
+            @Override public boolean paletteShown() { return palette; }
+            @Override public void showPalette(boolean show) { palette = show; }
+        });
+        // A widget on the desktop, in desktop coordinates (where it stands at full size).
+        Thing clock = new Thing("widget:7", ThingIds.WIDGET, ThingIds.HOME, "Clock",
+            () -> new Thing.Box(100, 300, 300, 500));
+        controller.registerProvider(new ThingProvider() {
+            @Nullable @Override public Thing hitTest(float x, float y) {
+                Thing.Box box = clock.onScreen();
+                return box != null && box.contains(x, y) ? clock : null;
+            }
+            @Override public void things(@NonNull List<Thing> out) { out.add(clock); }
+        });
+    }
+
+    private interface Host extends EditModeController.MiniatureHost { }
+
+    private void openAndLayOut() {
+        controller.open(null);
+        ShadowLooper.idleMainLooper();
+    }
+
+    @Test public void openDrawsTheShellAsAMiniatureAndLeaveRestoresIt() {
+        openAndLayOut();
+        assertTrue("the shell is drawn scaled", shell.hasContentTransform());
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        assertTrue(pose.scale < 1f);
+        controller.leave();
+        assertFalse("leave puts the shell back at full size", shell.hasContentTransform());
+    }
+
+    @Test public void leaveForRebuildAndADetachRestoreTheShellToo() {
+        openAndLayOut();
+        controller.leaveForRebuild();
+        assertFalse(shell.hasContentTransform());
+        openAndLayOut();
+        assertTrue(shell.hasContentTransform());
+        // The overlay taken out of the window by anyone: the shell comes back all the same.
+        layer.removeAllViews();
+        assertFalse(shell.hasContentTransform());
+        controller.leave();
+    }
+
+    @Test public void aPressOnTheMiniatureSelectsTheThingUnderItOnTheDesktop() {
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        View touch = controller.touchView();
+        assertNotNull(touch);
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        // The widget's centre (200, 400 desktop) as the miniature draws it.
+        float x = at[0] + pose.pivotX + (200 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (400 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        long t = SystemClock.uptimeMillis();
+        touch.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        touch.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        assertEquals("widget:7", controller.selectedThing());
+        // A press below the miniature (on the sheet's ground) is no thing's, wherever the desktop
+        // would have something at full size.
+        controller.closeCard();
+        float below = at[1] + pose.bottom + 4f;
+        assertFalse(controller.touchTarget().hit(at[0] + 200f, below) != null);
+    }
+
+    @Test public void theHandleRaisesTheSheetAndShrinksTheMiniature() {
+        openAndLayOut();
+        MiniatureGeometry.Pose rest = controller.pose();
+        View handle = controller.handle();
+        assertNotNull(rest);
+        assertNotNull(handle);
+        handle.performClick();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.sheetRaised());
+        MiniatureGeometry.Pose raised = controller.pose();
+        assertNotNull(raised);
+        assertTrue(raised.scale <= rest.scale);
+        assertTrue(raised.sheetTop < rest.sheetTop);
+        // The carry keeps the height over a rebuild.
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.sheetRaised());
+        controller.leave();
+    }
+
+    @Test public void theStripSelectsAThingAndLightsItsChip() {
+        openAndLayOut();
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(strip);
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        assertEquals(EditThingStrip.THINGS.length, row.getChildCount());
+        // Global is the first chip.
+        row.getChildAt(0).performClick();
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        assertEquals(ThingIds.GLOBAL, strip.lit());
+        controller.leave();
+    }
+}

@@ -242,6 +242,20 @@ public final class EditOutlines {
         return out;
     }
 
+    /**
+     * The selection ring alone (edit-mode-miniature spec): the lit outlines, with no labels; the
+     * dashed outlines and names of the rest go, the strip names them.
+     */
+    @NonNull
+    public static List<Outline> ringsOnly(@NonNull List<Outline> outlines) {
+        List<Outline> out = new ArrayList<>(1);
+        for (Outline outline : outlines) {
+            if (!outline.lit) continue;
+            out.add(new Outline(outline.surface, outline.box, outline.radiusPx, "", outline.labelAt, true));
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ where the labels stand
 
     /** The air between a label and what it keeps clear of, and between two labels, dp. */

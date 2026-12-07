@@ -338,37 +338,12 @@ public class EditModeStripTest {
         return at[1];
     }
 
-    /** Round 3: the strip jumped up when the Bar card opened; it keeps the bottom and the bar stands above it. */
-    @Test public void theStripKeepsTheBottomAndTheBarStandsAboveItWhenItsCardOpens() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
-            android.view.Gravity.BOTTOM));
-        controller.open(null);
-        idle();
-        idle();
-        EditStripLayout strip = strip(layer);
-        assertNotNull(strip);
-        int stripTop = screenTop(strip);
-        assertTrue("the bar is lifted clear of the strip", lifted > 0);
-        assertTrue(screenTop(barStand) + barStand.getHeight() <= stripTop);
-
-        controller.openCard(Card.BAR);
-        idle();
-        idle();
-        assertEquals(Card.BAR, controller.openCard());
-        assertEquals("the strip stays where it was", stripTop, screenTop(strip));
-        assertTrue(screenTop(barStand) + barStand.getHeight() <= stripTop);
-
-        controller.leave();
-        assertEquals("leaving puts the bar back", 0, lifted);
-    }
-
     /**
-     * Decided 2026-11-28: the card edit mode raises never covers the bar (nor Home's A-Z row it
-     * carries): every card stands above the lifted bar, which stands above the strip.
+     * The miniature screen (edit-mode-miniature spec, "The screen"): the bar stands at the top,
+     * over the miniature, and every card stands in the sheet under the strip, never over the
+     * miniature.
      */
-    @Test public void everyCardStandsAboveTheLiftedBar() {
+    @Test public void theBarStandsAtTheTopAndEveryCardInTheSheetUnderTheStrip() {
         withBar = true;
         barStand = new View(layer.getContext());
         layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
@@ -376,46 +351,41 @@ public class EditModeStripTest {
         controller.open(null);
         idle();
         idle();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        EditStripLayout bar = strip(layer);
+        assertNotNull(bar);
+        int layerTop = screenTop(layer);
+        assertTrue("the bar stands over the miniature", screenTop(bar) + bar.getHeight() <= layerTop + pose.top);
         for (Card card : new Card[] {Card.GLOBAL, Card.WALLPAPER, Card.HOME, Card.BAR, Card.WINDOWS}) {
             controller.openCard(card);
             idle();
             idle();
             View open = openCardView(layer);
             assertNotNull(card + " shows", open);
-            assertTrue(card + "'s card stands above the bar",
-                screenTop(open) + open.getHeight() <= screenTop(barStand));
+            assertEquals(card + "'s card stands in the sheet", layerTop + pose.sheetTop, screenTop(open));
+            assertTrue(card + "'s card keeps off the miniature", screenTop(open) >= layerTop + pose.bottom);
+            assertTrue(card + " stays on screen", screenTop(open) + open.getHeight() <= layerTop + layer.getHeight());
         }
+    }
+
+    /** The Dock stands in the miniature: edit mode no longer lifts it above anything. */
+    @Test public void theDockIsNeverLiftedWhileEditing() {
+        withBar = true;
+        barStand = new View(layer.getContext());
+        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
+            android.view.Gravity.BOTTOM));
+        controller.open(null);
+        idle();
+        controller.openCard(Card.BAR);
+        idle();
+        assertEquals(0, lifted);
+        controller.leave();
+        assertEquals(0, lifted);
     }
 
     /** Home's A–Z letters as a column, when a test stands one on an edge. */
     @Nullable private View azColumn;
-
-    /** Decided 2026-11-28: no card covers Home's A–Z letters standing on the left or right edge. */
-    @Test public void noCardCoversTheAzColumnOnEitherEdge() {
-        for (int gravity : new int[] {android.view.Gravity.START, android.view.Gravity.END}) {
-            azColumn = new View(layer.getContext());
-            layer.addView(azColumn, new FrameLayout.LayoutParams(60, 1200,
-                gravity | android.view.Gravity.BOTTOM));
-            controller.open(null);
-            idle();
-            for (Card card : new Card[] {Card.GLOBAL, Card.HOME, Card.WALLPAPER}) {
-                controller.openCard(card);
-                idle();
-                idle();
-                View open = openCardView(layer);
-                assertNotNull(card + " shows", open);
-                int left = screenLeft(open);
-                int right = left + open.getWidth();
-                int azLeft = screenLeft(azColumn);
-                int azRight = azLeft + azColumn.getWidth();
-                assertTrue(card + " keeps clear of the letters (" + left + ".." + right + " vs "
-                    + azLeft + ".." + azRight + ")", right <= azLeft || left >= azRight);
-            }
-            controller.leave();
-            layer.removeView(azColumn);
-        }
-        azColumn = null;
-    }
 
     private static int screenLeft(@NonNull View view) {
         int[] at = new int[2];
@@ -503,27 +473,6 @@ public class EditModeStripTest {
     }
 
 
-    /** Review of round 3: the lift was read off the bar mid-ride; a ride never changes it. */
-    @Test public void theBarsRideNeverChangesItsLiftAboveTheStrip() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
-            android.view.Gravity.BOTTOM));
-        controller.open(null);
-        idle();
-        idle();
-        int settled = lifted;
-        assertTrue(settled > 0);
-
-        // The keyboard comes up: the bar rides up by a translation, mid-slide, and a layout runs.
-        ride = -400f;
-        barStand.setTranslationY(ride - lifted);
-        layer.requestLayout();
-        idle();
-        idle();
-        assertEquals("the lift is the laid-out bar's, whatever the ride", settled, lifted);
-    }
-
     // ---------------------------------------------------------------- live labels (round 5)
 
     @Nullable
@@ -553,144 +502,15 @@ public class EditModeStripTest {
             at[1] + bottom), 30f, name);
     }
 
+    /**
+     * The miniature's ring (spec "Touch on the miniature"): nothing is outlined at rest (the strip
+     * names the things), and the open card's surface wears the ring, with no label.
+     */
     @Test
-    public void statusOutlineAlignsWithLeftSystemBarInset() {
+    public void onlyTheOpenCardsSurfaceWearsTheRing() {
         withBar = true;
         statusStand = new View(layer.getContext());
         layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
-        statusStand.setTranslationX(100);
-        statusStand.setTranslationY(60);
-        idle();
-        controller.open(null);
-        idle();
-        EditOutlinesView view = outlinesView(layer);
-        assertNotNull(view);
-        // A left navigation bar: the overlay pads in by 80 px, its outlines view with it.
-        ((View) view.getParent()).setPadding(80, 0, 0, 0);
-        idle();
-        controller.open(null);
-        idle();
-        view = outlinesView(layer);
-        EditOutlines.Outline status = outline(view, EditOutlines.Surface.STATUS);
-        assertNotNull(status);
-        int[] strip = new int[2];
-        int[] own = new int[2];
-        statusStand.getLocationOnScreen(strip);
-        view.getLocationOnScreen(own);
-        assertEquals(strip[0] - own[0], status.box.left, 0f);
-        assertEquals(strip[1] - own[1], status.box.top, 0f);
-    }
-
-    @Test
-    public void registeredWallpaperCardUsesTallRoom() {
-        withBar = true;
-        statusStand = new View(layer.getContext());
-        layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
-        idle();
-        View[] built = new View[1];
-        boolean[] framing = {false};
-        controller.registerCard(com.termux.app.things.ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
-            @NonNull @Override public View build(@NonNull Context context, @NonNull com.termux.app.things.Thing thing) {
-                built[0] = new View(context);
-                built[0].setMinimumHeight(6000);
-                return built[0];
-            }
-
-            @Override public boolean tallRoom() {
-                return !framing[0];
-            }
-        });
-        controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
-        idle();
-        View panel = (View) built[0].getParent();
-        float density = layer.getResources().getDisplayMetrics().density;
-        int gap = Math.round(12 * density);
-        assertTrue("reaches the gap under the status bar", panel.getTop() <= 90 + gap + 1);
-        assertTrue("not into the status bar", panel.getTop() >= 90 + gap - 1);
-        // While the card frames the photo it keeps the ordinary cap, so the preview stays in reach.
-        framing[0] = true;
-        panel.requestLayout();
-        idle();
-        assertTrue("framing: the ordinary cap", panel.getHeight() <= Math.round(0.55f * 2340) + 1);
-        framing[0] = false;
-        panel.requestLayout();
-        idle();
-        assertTrue("back to the tall limit", panel.getTop() <= 90 + gap + 1);
-        // With the keyboard up the card stays above it.
-        keys = new View(layer.getContext());
-        layer.addView(keys, new FrameLayout.LayoutParams(1080, 700, android.view.Gravity.BOTTOM));
-        keyboardUp = true;
-        controller.leave();
-        idle();
-        controller.open(null);
-        idle();
-        controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
-        idle();
-        View again = (View) built[0].getParent();
-        int[] panelAt = new int[2];
-        int[] keysAt = new int[2];
-        again.getLocationOnScreen(panelAt);
-        keys.getLocationOnScreen(keysAt);
-        assertTrue("above the keyboard", panelAt[1] + again.getHeight() <= keysAt[1]);
-    }
-
-    @Test
-    public void statusLabelsFollowPlacement() {
-        withBar = true;
-        // Top: the host hands over the strip, and its outline (with the pill) is drawn.
-        statusStand = new View(layer.getContext());
-        layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
-        idle();
-        controller.open(null);
-        idle();
-        assertNotNull("Top: the strip is outlined", outline(outlinesView(layer), EditOutlines.Surface.STATUS));
-        controller.leave();
-        idle();
-        // Dock and Hidden: the host has no strip (the Dock carries the status blocks, or none is
-        // drawn), so edit mode draws no Status outline of its own.
-        layer.removeView(statusStand);
-        statusStand = null;
-        for (String placement : new String[] {"Dock", "Hidden"}) {
-            controller.open(null);
-            idle();
-            assertNull(placement + ": no Status outline",
-                outline(outlinesView(layer), EditOutlines.Surface.STATUS));
-            controller.leave();
-            idle();
-        }
-    }
-
-    @Test
-    public void editModeLabelsTheWorkspacesWindowsTheFrameAndTheBar() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
-            android.view.Gravity.BOTTOM));
-        idle();
-        onScreen = java.util.Arrays.asList(windowAt(20, 100, 200, 700, "fish"),
-            windowAt(210, 100, 400, 700, "vim"));
-        controller.open(null);
-        idle();
-        EditOutlinesView view = outlinesView(layer);
-        assertNotNull("edit mode draws its live labels", view);
-        EditOutlines.Outline frame = outline(view, EditOutlines.Surface.WALLPAPER);
-        assertNotNull(frame);
-        assertEquals(label(com.termux.R.string.edit_mode_wallpaper_chip), frame.label);
-        int windows = 0;
-        for (EditOutlines.Outline outline : view.outlines()) {
-            if (outline.surface != EditOutlines.Surface.WINDOW) continue;
-            windows++;
-            if (outline.label.equals("fish")) assertEquals(new EditOutlines.Box(20, 100, 200, 700), outline.box);
-        }
-        assertEquals(2, windows);
-        EditOutlines.Outline bar = outline(view, EditOutlines.Surface.BAR);
-        assertNotNull(bar);
-        assertEquals(label(com.termux.R.string.edit_mode_card_control_bar), bar.label);
-        assertNull("no Home on a Workspace", outline(view, EditOutlines.Surface.HOME));
-    }
-
-    @Test
-    public void theOpenCardsSurfaceIsLitAndTheWallpaperChipOpensItsCard() {
         int[] at = new int[2];
         layer.getLocationOnScreen(at);
         homeOnScreen = new EditOutlines.Box(at[0], at[1], at[0] + 400, at[1] + 700);
@@ -698,41 +518,26 @@ public class EditModeStripTest {
         idle();
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
-        EditOutlines.Outline home = outline(view, EditOutlines.Surface.HOME);
-        assertNotNull(home);
-        assertFalse(home.lit);
+        assertTrue("no outlines at rest", view.outlines().isEmpty());
         controller.openCard(Card.HOME);
         idle();
-        assertTrue("Home's card lights Home's outline", outline(view, EditOutlines.Surface.HOME).lit);
+        EditOutlines.Outline home = outline(view, EditOutlines.Surface.HOME);
+        assertNotNull("Home's card rings Home", home);
+        assertTrue(home.lit);
+        assertEquals("", home.label);
+        assertNull("nothing else is outlined", outline(view, EditOutlines.Surface.STATUS));
         controller.closeCard();
         idle();
-
-        // The chip is drawn, then tapped.
-        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, view.getWidth()),
-            Math.max(1, view.getHeight()),
-            android.graphics.Bitmap.Config.ARGB_8888);
-        view.draw(new android.graphics.Canvas(bitmap));
-        android.graphics.RectF chip = view.chipRect();
-        assertFalse("the Wallpaper chip is drawn", chip.isEmpty());
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, chip.centerX(), chip.centerY(), 0);
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 50,
-            android.view.MotionEvent.ACTION_UP, chip.centerX(), chip.centerY(), 0);
-        assertTrue(view.onTouchEvent(down));
-        view.onTouchEvent(up);
-        assertEquals(Card.WALLPAPER, controller.openCard());
-        // Away from the chip it takes no touch: the scene under it keeps its own.
-        android.view.MotionEvent elsewhere = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, 200f, 400f, 0);
-        assertFalse(view.onTouchEvent(elsewhere));
+        assertTrue(view.outlines().isEmpty());
     }
 
-    /** Review P2-3: a Workspace scrolled with no layout after it; at rest the outlines follow. */
+    /** Review P2-3: a Workspace scrolled with no layout after it; at rest the ring follows. */
     @Test
-    public void theOutlinesFollowTheWindowsWhenTheyComeToRest() {
+    public void theRingFollowsTheWindowsWhenTheyComeToRest() {
         onScreen = java.util.Arrays.asList(windowAt(20, 100, 200, 700, "fish"));
         controller.open(null);
+        idle();
+        controller.openCard(Card.WINDOWS);
         idle();
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
@@ -740,13 +545,17 @@ public class EditModeStripTest {
         // The columns scrolled: the window stands elsewhere, and nothing is laid out.
         onScreen = java.util.Arrays.asList(windowAt(120, 100, 300, 700, "fish"));
         windowsAtRest.run();
-        EditOutlines.Outline fish = null;
-        for (EditOutlines.Outline outline : view.outlines()) if ("fish".equals(outline.label)) fish = outline;
+        EditOutlines.Outline fish = outline(view, EditOutlines.Surface.WINDOW);
         assertNotNull(fish);
-        assertEquals(new EditOutlines.Box(120, 100, 300, 700), fish.box);
+        // No shell here: the mapper is the identity, the box the window's own, clipped to the
+        // miniature's frame.
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        assertEquals(new EditOutlines.Box(120, 100, 300, Math.min(700, pose.bottom)), fish.box);
         controller.leave();
         assertNull("leaving stops listening", windowsAtRest);
     }
+
 
     // ------------------------------------------------------------ one edit mode: the bar and the list
 
@@ -810,8 +619,9 @@ public class EditModeStripTest {
         assertEquals(View.GONE, bar.helpButton().getVisibility());
         assertEquals("nothing selected: the bar names the page",
             java.util.Arrays.asList(label(com.termux.R.string.edit_mode_card_home)), path());
-        assertNull("no chips", chip(label(com.termux.R.string.edit_mode_card_global)));
-        assertNull(chip(label(com.termux.R.string.edit_mode_card_keyboard)));
+        // The things' names stand in the strip under the miniature, not in the bar.
+        assertNull("no chips in the bar", find(bar, label(com.termux.R.string.edit_mode_card_global)));
+        assertNull(find(bar, label(com.termux.R.string.edit_mode_card_keyboard)));
     }
 
     @Test public void theBarNamesThePathAndAParentsNameSelectsIt() {

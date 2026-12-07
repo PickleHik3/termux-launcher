@@ -17436,7 +17436,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.editmode.EditModeController.PlaceHost,
             com.termux.app.editmode.EditModeController.PickerHost,
             com.termux.app.editmode.EditModeController.GlassHost,
-            com.termux.app.editmode.EditModeController.ThingHost {
+            com.termux.app.editmode.EditModeController.ThingHost,
+            com.termux.app.editmode.EditModeController.MiniatureHost {
+        // The miniature draws the shell's container scaled; the palette lives in its sheets layer,
+        // so it shows inside the miniature when the preview brings it up.
+        @Nullable @Override public com.termux.app.place.BottomInsetFrameLayout shell() {
+            return findViewById(R.id.terminal_root_container);
+        }
+
+        @Override public boolean paletteShown() {
+            com.termux.app.terminal.TerminalCommandPaletteController palette = getCommandPaletteController();
+            return palette != null && palette.isOpen();
+        }
+
+        @Override public void showPalette(boolean show) {
+            com.termux.app.terminal.TerminalCommandPaletteController palette = getCommandPaletteController();
+            if (palette == null || show == palette.isOpen()) return;
+            if (show) palette.open();
+            else palette.dismissImmediately();
+        }
+
         // The list's search takes the system keyboard through the one seam every field uses.
         @Override public void onSystemImeRequested() {
             TermuxActivity.this.onSystemImeRequested();

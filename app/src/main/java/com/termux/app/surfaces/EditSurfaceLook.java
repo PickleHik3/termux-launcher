@@ -245,6 +245,12 @@ public final class EditSurfaceLook {
         return fill;
     }
 
+    /** What edit mode's screen shows round the miniature: the theme's background. */
+    @ColorInt
+    public static int stage(@NonNull Context context) {
+        return MaterialColors.getColor(context, android.R.attr.colorBackground, 0xFF000000);
+    }
+
     /** The dimming behind a modal sheet. */
     @ColorInt
     public static int scrim(@NonNull Context context) {

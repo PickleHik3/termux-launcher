@@ -352,6 +352,23 @@ public final class EditModeController {
         void closePicker();
     }
 
+    /**
+     * What edit mode needs to draw the desktop as its miniature and to preview the command palette
+     * in it (a sub-interface: Host stands at its method cap). A host that is not a MiniatureHost
+     * keeps the shell at full size behind the same screen, with the mapper at the identity.
+     */
+    public interface MiniatureHost extends Host {
+        /** The container every surface of the desktop stands in, drawn scaled as the miniature; null for none. */
+        @Nullable
+        com.termux.app.place.BottomInsetFrameLayout shell();
+
+        /** Whether the command palette is up. */
+        boolean paletteShown();
+
+        /** Brings the command palette up or puts it down, for the miniature's preview. */
+        void showPalette(boolean show);
+    }
+
     /** The bar's and the keyboard's outline corners, dp, clamped to half their height. */
     private static final float BAR_OUTLINE_RADIUS_DP = 22f;
     private static final float KEYBOARD_OUTLINE_RADIUS_DP = 16f;
@@ -459,7 +476,30 @@ public final class EditModeController {
 
     @Nullable private EditSession mSession;
     @Nullable private FrameLayout mOverlay;
-    @Nullable private View mOutline;
+    /** The desktop as a small live picture (made on open, put back to full size on leave). */
+    @Nullable private Miniature mMiniature;
+    /** The identity while no miniature is shown: hit tests and boxes read through it either way. */
+    @NonNull private final MiniatureMapper mIdentity = new MiniatureMapper();
+    /** The ground round the miniature, the strip of things, the preview column and the sheet's handle. */
+    @Nullable private MiniatureStage mStage;
+    @Nullable private EditThingStrip mThingStrip;
+    @Nullable private LinearLayout mPreviewColumn;
+    @Nullable private EditGlyphButton mShowHome;
+    @Nullable private EditGlyphButton mShowWorkspace;
+    @Nullable private EditGlyphButton mShowKeyboard;
+    @Nullable private EditGlyphButton mShowPalette;
+    @Nullable private View mHandle;
+    /** The sheet stands raised (the miniature smaller); carried over a rebuild. */
+    private boolean mSheetRaised;
+    /** The next placement glides the miniature (the sheet's height changed). */
+    private boolean mGlideNext;
+    /** The screen as last placed; null before the first layout. */
+    @Nullable private MiniatureGeometry.Pose mPose;
+    /** The keyboard and the palette the preview buttons brought up: leaving puts them down. */
+    private boolean mPreviewKeyboard;
+    private boolean mPreviewPalette;
+    @NonNull private final int[] mShellAt = new int[2];
+    @NonNull private final int[] mOverlayAt = new int[2];
     /** The live labels over the scene ({@link EditOutlines}). */
     @Nullable private EditOutlinesView mOutlines;
     /** Their words, read once per open; and the scratch every sync reuses (review P3-2). */
@@ -625,7 +665,7 @@ public final class EditModeController {
         String selected = mSelection.primary();
         return EditModeCarry.encode(new EditModeCarry.Header(
             selected == null ? EditModeDoor.AT_REST : selected,
-            mOpenCard == Card.WINDOWS && mTextTabShown, mStartPlace, mMovedTo)) + "\n" + saved;
+            mOpenCard == Card.WINDOWS && mTextTabShown, mStartPlace, mMovedTo, mSheetRaised)) + "\n" + saved;
     }
 
     /** Opens edit mode again as {@link #carry()} left it; at rest and with no history if it cannot be read. */
@@ -642,6 +682,8 @@ public final class EditModeController {
         // The place the visit began on and the one it moved to, kept so Done still goes back to the start.
         mStartPlace = header.startPlace;
         mMovedTo = header.movedTo;
+        // The sheet's height as it stood: the rebuilt screen opens at it, without a glide.
+        mSheetRaised = header.raised;
         if (thing != null) selectThing(thing, false, false);
         if (ThingIds.WORKSPACE.equals(thing) && header.textTab) mTextTabShown = true;
         refresh();
@@ -822,6 +864,12 @@ public final class EditModeController {
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        // The shell first: whatever follows, the home screen stands whole again.
+        restoreMiniature();
+        if (mPreviewPalette && mHost instanceof MiniatureHost) ((MiniatureHost) mHost).showPalette(false);
+        mPreviewPalette = false;
+        if (mPreviewKeyboard && mHost.isKeyboardShown()) mHost.hideKeyboard();
+        mPreviewKeyboard = false;
         if (mPagesLeave != null) mPagesLeave.run();
         if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         if (mAddSheet != null) mAddSheet.close();
@@ -847,7 +895,6 @@ public final class EditModeController {
         mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
-        mTallThingCard = null;
         mThingCardOpen = null;
         mThingCardView = null;
         mList = null;
@@ -866,8 +913,6 @@ public final class EditModeController {
         if (home != null) home.onEmptyTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(null);
-        if (mHost instanceof BarHost && mBarLift != 0) ((BarHost) mHost).liftBar(0);
-        mBarLift = 0;
         if (mHost instanceof WindowsHost) ((WindowsHost) mHost).onWindowTap(null);
         FrameLayout overlay = mOverlay;
         if (overlay != null) overlay.removeCallbacks(mOutlinesAgain);
@@ -882,7 +927,18 @@ public final class EditModeController {
                 ((ViewGroup) overlay.getParent()).removeView(overlay);
             }
         }
-        mOutline = null;
+        mMiniature = null;
+        mStage = null;
+        mThingStrip = null;
+        mPreviewColumn = null;
+        mShowHome = null;
+        mShowWorkspace = null;
+        mShowKeyboard = null;
+        mShowPalette = null;
+        mHandle = null;
+        mPose = null;
+        mGlideNext = false;
+        mSheetRaised = false;
         mOutlines = null;
         mOutlineLabels = null;
         mOutlineWindows.clear();
@@ -986,7 +1042,34 @@ public final class EditModeController {
 
     // ---------------------------------------------------------------- building
 
+    /**
+     * Builds the visit's views; whatever goes wrong on the way puts the shell back at full size
+     * first (a shell left scaled is a broken home screen).
+     */
     private boolean build(@Nullable EditSession restored) {
+        try {
+            return buildViews(restored);
+        } catch (RuntimeException e) {
+            restoreMiniature();
+            throw e;
+        }
+    }
+
+    /** The shell back at full size; safe from any state. */
+    private void restoreMiniature() {
+        Miniature miniature = mMiniature;
+        if (miniature != null) miniature.restore();
+    }
+
+    /** The overlay leaving the window by any road (not only {@link #leave}) puts the shell back. */
+    private final View.OnAttachStateChangeListener mOverlayAttach = new View.OnAttachStateChangeListener() {
+        @Override public void onViewAttachedToWindow(View view) { }
+        @Override public void onViewDetachedFromWindow(View view) {
+            restoreMiniature();
+        }
+    };
+
+    private boolean buildViews(@Nullable EditSession restored) {
         ViewGroup layer = mHost.editorLayer();
         if (layer == null) return false;
         Context context = mHost.context();
@@ -1031,7 +1114,11 @@ public final class EditModeController {
         mImeBottomPx = known != null && known.isVisible(WindowInsetsCompat.Type.ime())
             ? known.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
 
-        // Bottom of the overlay: the live labels, under the keyboard's door, the cards and the strip.
+        // Bottom of the overlay: the ground round the miniature, the selection ring, the touch owner,
+        // then the column, the strip, the handle, the cards (the sheet), the meter and the bar.
+        mStage = new MiniatureStage(context);
+        overlay.addView(mStage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
         mOutlines = new EditOutlinesView(context, accentOf(context), () -> tapThing(ThingIds.WALLPAPER));
         mOutlineLabels = new EditOutlines.Labels(
             context.getString(R.string.edit_mode_wallpaper_chip),
@@ -1039,12 +1126,13 @@ public final class EditModeController {
             context.getString(R.string.edit_mode_card_control_bar),
             context.getString(R.string.edit_mode_card_keyboard),
             context.getString(R.string.edit_mode_card_status));
-        // Windows that scroll or move with no layout after them: the outlines follow at rest.
+        // Windows that scroll or move with no layout after them: the ring follows at rest.
         if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onWindowsAtRest(this::place);
         overlay.addView(mOutlines, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        // The one touch owner, over the labels and under every card and the bar: those take their
-        // own touches first, then it claims presses on things, and the rest falls to the desktop.
+        // The one touch owner, over the ring and under every card and the bar: those take their
+        // own touches first, then it claims presses on things in the miniature, and the rest falls
+        // to the stage (outside the miniature) or the scaled desktop (inside it).
         mTouch = new ThingTouchView(context, mTouchTarget);
         // The Wallpaper chip answers its own press even where a widget stands under it (the touch
         // owner is above the outlines): its gesture goes to the outlines view, same bounds.
@@ -1065,55 +1153,30 @@ public final class EditModeController {
         });
         overlay.addView(mTouch, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        mOutline = buildOutline(context);
-        overlay.addView(mOutline, new FrameLayout.LayoutParams(0, 0));
+        mPreviewColumn = buildPreviewColumn(context);
+        overlay.addView(mPreviewColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        mThingStrip = new EditThingStrip(context, this::stripTap);
+        overlay.addView(mThingStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
+        mHandle = buildHandle(context);
+        overlay.addView(mHandle, topParams(dp(MiniatureGeometry.HANDLE_DP)));
         mCard = buildKeyboardCard(context);
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        cardParams.leftMargin = dp(GAP_DP);
-        cardParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mCard, cardParams);
+        overlay.addView(mCard, cardParams());
         setVisible(mCard, false);
         mGlobalCard = buildGlobalCard(context);
-        FrameLayout.LayoutParams globalParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        globalParams.leftMargin = dp(GAP_DP);
-        globalParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mGlobalCard, globalParams);
+        overlay.addView(mGlobalCard, cardParams());
         setVisible(mGlobalCard, false);
         mWallpaperCard = buildWallpaperCard(context);
-        FrameLayout.LayoutParams wallpaperParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        wallpaperParams.leftMargin = dp(GAP_DP);
-        wallpaperParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mWallpaperCard, wallpaperParams);
+        overlay.addView(mWallpaperCard, cardParams());
         setVisible(mWallpaperCard, false);
         mHomeCard = buildHomeCard(context);
-        FrameLayout.LayoutParams homeParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        homeParams.leftMargin = dp(GAP_DP);
-        homeParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mHomeCard, homeParams);
+        overlay.addView(mHomeCard, cardParams());
         setVisible(mHomeCard, false);
         mBarCard = buildBarCard(context);
-        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        barParams.leftMargin = dp(GAP_DP);
-        barParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mBarCard, barParams);
+        overlay.addView(mBarCard, cardParams());
         setVisible(mBarCard, false);
         mWindowsCard = buildWindowsCard(context);
-        FrameLayout.LayoutParams windowsParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        windowsParams.leftMargin = dp(GAP_DP);
-        windowsParams.rightMargin = dp(GAP_DP);
-        overlay.addView(mWindowsCard, windowsParams);
+        overlay.addView(mWindowsCard, cardParams());
         setVisible(mWindowsCard, false);
         mMeter = buildMeter(context);
         FrameLayout.LayoutParams meterParams = new FrameLayout.LayoutParams(
@@ -1123,18 +1186,15 @@ public final class EditModeController {
         meterParams.rightMargin = dp(GAP_DP);
         overlay.addView(mMeter, meterParams);
         setVisible(mMeter, false);
+        // The bar stands at the top (spec "The screen"): Back, Add, the path, Undo, Revert, Done.
         mStrip = buildStrip(context);
-        FrameLayout.LayoutParams stripParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM);
-        stripParams.leftMargin = dp(GAP_DP);
-        stripParams.rightMargin = dp(GAP_DP);
-        stripParams.bottomMargin = dp(GAP_DP / 2);
-        overlay.addView(mStrip, stripParams);
+        overlay.addView(mStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
 
         layer.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         mOverlay = overlay;
+        mMiniature = new Miniature(mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null);
+        overlay.addOnAttachStateChangeListener(mOverlayAttach);
         overlay.getViewTreeObserver().addOnGlobalLayoutListener(mPlaceListener);
         ViewCompat.requestApplyInsets(overlay);
         look().syncAll();
@@ -1161,15 +1221,6 @@ public final class EditModeController {
         return true;
     }
 
-    @NonNull
-    private View buildOutline(@NonNull Context context) {
-        // The keyboard's door: a tap target only, its dashed outline and label are EditOutlines'.
-        View outline = new View(context);
-        outline.setContentDescription(context.getString(R.string.edit_mode_card_keyboard));
-        outline.setOnClickListener(view -> tapThing(ThingIds.KEYBOARD));
-        outline.setVisibility(View.GONE);
-        return outline;
-    }
 
     /**
      * The Keyboard card: Opacity and Blur (the keyboard's own, with Follow Global), its Form
@@ -1673,36 +1724,24 @@ public final class EditModeController {
     }
 
     /** A card that scrolls past a share of the screen, or past the room above the keyboard. */
-    @NonNull
-    private ScrollView scrollPanel(@NonNull Context context) {
-        return scrollPanel(context, () -> false);
-    }
-
     /**
-     * A card that scrolls past a share of the screen, or, {@code tall} (the Wallpaper card, which
-     * edits what lies behind everything), past the room up to the status bar on top or the system
-     * bar ({@link #mTallCardTopPx}); past the room above the keyboard either way.
+     * A card that scrolls inside the sheet: the sheet gives it its height ({@link #place}); before
+     * it has one, it scrolls past a share of the screen.
      */
     @NonNull
-    private ScrollView scrollPanel(@NonNull Context context, boolean tall) {
-        return scrollPanel(context, () -> tall);
-    }
-
-    /** As above; {@code tall} is asked at each measure (the Wallpaper card steps down while framing). */
-    @NonNull
-    private ScrollView scrollPanel(@NonNull Context context, @NonNull java.util.function.BooleanSupplier tall) {
+    private ScrollView scrollPanel(@NonNull Context context) {
         int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels
             * GLOBAL_CARD_MAX_SHARE);
         ScrollView scroll = new ScrollView(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                // Above the keyboard there may be less room than the share: the room wins.
+                if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                    return;
+                }
                 boolean unbounded = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED;
                 int size = MeasureSpec.getSize(heightMeasureSpec);
-                int room = unbounded ? maxHeight : size - dp(GAP_DP);
-                int most = tall.getAsBoolean() && !unbounded && mTallCardTopPx != Integer.MAX_VALUE
-                    ? EditModePlacement.tallCardMaxHeightPx(size, mTallCardTopPx, dp(GAP_DP))
-                    : Math.min(maxHeight, room);
+                int most = unbounded ? maxHeight : Math.min(maxHeight, size);
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
                     Math.max(0, most), MeasureSpec.AT_MOST));
             }
@@ -1724,7 +1763,7 @@ public final class EditModeController {
      */
     @NonNull
     private View buildWallpaperCard(@NonNull Context context) {
-        ScrollView scroll = scrollPanel(context, true);
+        ScrollView scroll = scrollPanel(context);
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(16);
@@ -2405,6 +2444,9 @@ public final class EditModeController {
                     mLeavingDone = false;
                 }
             }
+            @Override public void onBack() {
+                EditModeController.this.onBack();
+            }
             @Override public void onPathSegment(@NonNull BarPath.Segment segment) {
                 if (segment.last) openList();
                 else if (segment.thingId != null) selectThing(segment.thingId, false, false);
@@ -2800,11 +2842,7 @@ public final class EditModeController {
                 look().forget(view);
                 overlay.removeView(view);
             }
-            // The registered Wallpaper card stands for the built-in one: it reaches as far up.
-            boolean tall = ThingIds.WALLPAPER.equals(key);
-            // Not while the card frames the photo: the preview must stay in reach of the finger.
-            ScrollView panel = scrollPanel(mHost.context(), () -> tall && card.tallRoom());
-            if (tall) mTallThingCard = panel;
+            ScrollView panel = scrollPanel(mHost.context());
             panel.addView(card.build(mHost.context(), thing));
             overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
             mThingCardViews.put(key, panel);
@@ -2820,10 +2858,10 @@ public final class EditModeController {
         place();
     }
 
+    /** A card's place in the sheet; {@link #place} sets its top and height. */
     @NonNull
     private FrameLayout.LayoutParams cardParams() {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        FrameLayout.LayoutParams params = topParams(ViewGroup.LayoutParams.WRAP_CONTENT);
         params.leftMargin = dp(GAP_DP);
         params.rightMargin = dp(GAP_DP);
         return params;
@@ -2977,7 +3015,15 @@ public final class EditModeController {
     /** The touch owner's target: the registry's hit test, the selection, and each provider's gesture. */
     private final TouchDispatch.Target mTouchTarget = new TouchDispatch.Target() {
         @Nullable @Override public ThingRegistry.Hit hit(float x, float y) {
-            return isOpen() ? mThings.hitTest(x, y, mSelection) : null;
+            if (!isOpen()) return null;
+            // Only presses on the miniature are the desktop's things; the stage takes the rest.
+            if (mMiniature != null && mMiniature.shown() && !inMiniature(x, y)) return null;
+            MiniatureMapper map = mapper();
+            ThingRegistry.Hit hit = mThings.hitTest(map.toDesktopX(x), map.toDesktopY(y), mSelection);
+            // Dock rows and items are not targets in the miniature: the press falls to the Dock,
+            // whose tap selects the Dock (spec "Touch on the miniature").
+            if (hit != null && ThingIds.DOCK.equals(hit.thing.parentId)) return null;
+            return hit;
         }
         @Override public boolean isSelected(@NonNull String id) {
             return mSelection.contains(id);
@@ -2993,20 +3039,30 @@ public final class EditModeController {
             selectThing(hit.thing.id, true, false);
         }
         @Override public boolean beginMove(@NonNull ThingRegistry.Hit hit, float x, float y) {
-            return hit.provider.beginMove(hit.thing, x, y);
+            return hit.provider.beginMove(hit.thing, mapper().toDesktopX(x), mapper().toDesktopY(y));
         }
         @Override public void move(@NonNull ThingRegistry.Hit hit, float x, float y) {
-            hit.provider.move(x, y);
+            hit.provider.move(mapper().toDesktopX(x), mapper().toDesktopY(y));
         }
         @Override public void endMove(@NonNull ThingRegistry.Hit hit, boolean canceled) {
             hit.provider.endMove(canceled);
             refresh();
         }
         @Override public boolean beginSize(@NonNull ThingRegistry.Hit hit, float x, float y) {
-            return hit.handle != null && hit.provider.beginSize(hit.handle, x, y);
+            return hit.handle != null
+                && hit.provider.beginSize(hit.handle, mapper().toDesktopX(x), mapper().toDesktopY(y));
         }
         @Override public void size(@NonNull ThingRegistry.Hit hit, float x, float y) {
-            hit.provider.size(x, y);
+            hit.provider.size(mapper().toDesktopX(x), mapper().toDesktopY(y));
+        }
+        @Override public boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float downX, float downY,
+                                            float x, float y) {
+            MiniatureMapper map = mapper();
+            return hit.provider.beginSwipe(hit.thing, map.toDesktopX(downX), map.toDesktopY(downY),
+                map.toDesktopX(x), map.toDesktopY(y));
+        }
+        @Override public void swipe(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.swipe(mapper().toDesktopX(x), mapper().toDesktopY(y));
         }
         @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) {
             hit.provider.endSize(canceled);
@@ -3016,6 +3072,16 @@ public final class EditModeController {
             if (mPagesView != null) mPagesView.run();
         }
     };
+
+    /** Whether a screen point stands on the miniature as last placed. */
+    private boolean inMiniature(float x, float y) {
+        MiniatureGeometry.Pose pose = mPose;
+        FrameLayout overlay = mOverlay;
+        if (pose == null || overlay == null) return true;
+        float left = mOverlayAt[0] + overlay.getPaddingLeft();
+        float top = mOverlayAt[1];
+        return x >= left + pose.left && x < left + pose.right && y >= top + pose.top && y < top + pose.bottom;
+    }
 
     /** The touch owner's target, for a test that drives gestures without views. */
     @androidx.annotation.VisibleForTesting
@@ -3030,10 +3096,20 @@ public final class EditModeController {
      * from the screen under edit mode (the host's tap hooks), so the desktop keeps every gesture of its own.
      */
     private final class BuiltInThings implements ThingProvider {
-        /** Only the status bar on top answers a hit (its tap opens the Status bar card); the rest come from the screen. */
+        /**
+         * The status bar on top and the keyboard answer a hit (their taps open their cards), each
+         * at least {@link MiniatureGeometry#MIN_TARGET_DP} on screen; the rest come from the screen.
+         */
         @Nullable @Override public Thing hitTest(float x, float y) {
-            Thing.Box box = statusBox();
-            return box != null && box.contains(x, y) ? find(ThingIds.STATUS) : null;
+            MiniatureMapper map = mapper();
+            float sx = map.toScreenX(x);
+            float sy = map.toScreenY(y);
+            float least = dp(MiniatureGeometry.MIN_TARGET_DP);
+            Thing.Box status = statusBox();
+            if (status != null && map.touches(status, sx, sy, least)) return find(ThingIds.STATUS);
+            Thing.Box keyboard = keyboardBox();
+            if (keyboard != null && map.touches(keyboard, sx, sy, least)) return find(ThingIds.KEYBOARD);
+            return null;
         }
 
         /** The status bar on top while it shows, else null (in the Dock the status row is the Dock's blocks). */
@@ -3271,42 +3347,55 @@ public final class EditModeController {
         int steps = journal == null ? 0 : journal.size();
         int changes = Math.max(session.changeCount(), steps);
         bar.setChanges(changes, journal != null && journal.canUndo(), changes > 0);
+        if (mThingStrip != null) {
+            String selected = mSelection.primary();
+            Thing thing = mThings.find(selected);
+            mThingStrip.setLit(stripThingOf(selected, thing == null ? null : thing.parentId));
+        }
         bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
             context.getString(R.string.edit_mode_title),
             count -> context.getString(R.string.edit_mode_several, count)));
     }
 
     /**
-     * The live labels for the scene as it stands (round 5): measured here, in the layout pass and
-     * on a card opening or closing, and drawn only when they changed; nothing per frame.
+     * The selection ring for the scene as it stands: the selected surface's outline, mapped from
+     * the desktop's coordinates into the miniature (spec "Touch on the miniature"; the dashed
+     * outlines and labels of the others went, the strip names them). Measured here, in the layout
+     * pass and on a card opening or closing, and drawn only when it changed; nothing per frame.
      */
     private void syncOutlines(@NonNull FrameLayout overlay, @Nullable View keyboard) {
         EditOutlinesView view = mOutlines;
         EditOutlines.Labels labels = mOutlineLabels;
-        if (view == null || labels == null || overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return;
-        // The outlines view stands inside the overlay's padding (a side system bar), so everything is
-        // measured from its own origin and size, not the overlay's.
+        MiniatureGeometry.Pose pose = mPose;
+        if (view == null || labels == null || pose == null || overlay.getWidth() <= 0
+            || overlay.getHeight() <= 0) return;
+        MiniatureMapper map = mapper();
+        // The ring view stands inside the overlay's padding, so boxes are shifted to its origin.
         int[] origin = mOutlineOrigin;
         view.getLocationOnScreen(origin);
-        int viewWidth = view.getWidth() > 0 ? view.getWidth() : overlay.getWidth();
-        int viewHeight = view.getHeight() > 0 ? view.getHeight() : overlay.getHeight();
-        EditOutlines.Box screen = new EditOutlines.Box(0, 0, viewWidth, viewHeight);
+        int[] overlayAt = mOverlayAt;
+        overlay.getLocationOnScreen(overlayAt);
+        float shiftX = overlayAt[0] + overlay.getPaddingLeft() - origin[0];
+        float shiftY = overlayAt[1] - origin[1];
+        EditOutlines.Box screen = new EditOutlines.Box(pose.left + shiftX, pose.top + shiftY,
+            pose.right + shiftX, pose.bottom + shiftY);
         List<EditOutlines.Window> windows = mOutlineWindows;
         windows.clear();
         EditOutlines.Box home = null;
         if (mHost instanceof OutlineHost) {
             OutlineHost host = (OutlineHost) mHost;
             for (EditOutlines.Window window : host.windowsOnScreen()) {
-                windows.add(new EditOutlines.Window(shifted(window.box, origin), window.radiusPx, window.name));
+                windows.add(new EditOutlines.Window(map.toScreen(window.box, origin[0], origin[1]),
+                    window.radiusPx * map.scale(), window.name));
             }
             EditOutlines.Box onScreen = host.homeOnScreen();
-            if (onScreen != null) home = shifted(onScreen, origin);
+            if (onScreen != null) home = map.toScreen(onScreen, origin[0], origin[1]);
         }
         View bar = mHost instanceof BarHost ? ((BarHost) mHost).barView() : null;
         EditOutlines.Box barBox = bar != null && bar.isShown() ? boxOf(bar, origin, mOutlineAt) : null;
         EditOutlines.Box keyboardBox = keyboard != null ? boxOf(keyboard, origin, mOutlineAt) : null;
-        // The status bar's outline stands only while the strip is up on top (the Dock draws no
-        // status outline: there status is the Dock's blocks).
+        // The status bar's ring stands only while the strip is up on top (in the Dock, status is
+        // the Dock's blocks).
         View strip = mHost instanceof BarHost ? ((BarHost) mHost).statusStrip() : null;
         EditOutlines.Box statusBox = strip != null && strip.isShown() ? boxOf(strip, origin, mOutlineAt) : null;
         EditOutlines.Scene scene = new EditOutlines.Scene(screen, home, windows,
@@ -3316,60 +3405,13 @@ public final class EditModeController {
             statusBox, statusBox == null ? 0f : Math.min(dp(BAR_OUTLINE_RADIUS_DP), statusBox.height() / 2f),
             mStatusCardUp,
             mHost.context().getResources().getDisplayMetrics().density);
-        view.setOutlines(EditOutlines.of(scene, labels, mOpenCard));
-        // The Wallpaper chip keeps clear of the widgets on screen.
-        int count = 0;
-        for (ThingProvider provider : mThings.providers()) {
-            mOutlineThings.clear();
-            provider.things(mOutlineThings);
-            for (Thing thing : mOutlineThings) {
-                if (!ThingIds.WIDGET.equals(thing.kind)) continue;
-                Thing.Box box = thing.onScreen();
-                if (box == null || box.right <= box.left || box.bottom <= box.top) continue;
-                if (mOutlineAvoid.length < 4 * (count + 1)) {
-                    mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
-                }
-                mOutlineAvoid[4 * count] = box.left - origin[0];
-                mOutlineAvoid[4 * count + 1] = box.top - origin[1];
-                mOutlineAvoid[4 * count + 2] = box.right - origin[0];
-                mOutlineAvoid[4 * count + 3] = box.bottom - origin[1];
-                count++;
-            }
-        }
-        mOutlineThings.clear();
-        // The open card stands over the scene (the Wallpaper card up to the status bar): a label
-        // under it would be hidden, so the labels keep clear of it too.
-        // The edit strip at the bottom likewise.
-        for (View over : new View[] {openCardView(), mStrip}) {
-            if (over == null || over.getVisibility() != View.VISIBLE || over.getHeight() <= 0) continue;
-            EditOutlines.Box box = boxOf(over, origin, mOutlineAt);
-            if (mOutlineAvoid.length < 4 * (count + 1)) {
-                mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
-            }
-            mOutlineAvoid[4 * count] = box.left;
-            mOutlineAvoid[4 * count + 1] = box.top;
-            mOutlineAvoid[4 * count + 2] = box.right;
-            mOutlineAvoid[4 * count + 3] = box.bottom;
-            count++;
-        }
-        // A rail along the side (taller than wide) is kept clear of as well: its top icons.
-        if (barBox != null && barBox.height() > barBox.width()) {
-            if (mOutlineAvoid.length < 4 * (count + 1)) {
-                mOutlineAvoid = java.util.Arrays.copyOf(mOutlineAvoid, 4 * (count + 4));
-            }
-            mOutlineAvoid[4 * count] = barBox.left;
-            mOutlineAvoid[4 * count + 1] = barBox.top;
-            mOutlineAvoid[4 * count + 2] = barBox.right;
-            mOutlineAvoid[4 * count + 3] = barBox.bottom;
-            count++;
-        }
-        view.setAvoid(mOutlineAvoid, count);
+        view.setOutlines(EditOutlines.ringsOnly(EditOutlines.of(scene, labels, mOpenCard)));
+        view.setAvoid(mOutlineAvoid, 0);
     }
 
-    private final List<Thing> mOutlineThings = new ArrayList<>();
-    @NonNull private float[] mOutlineAvoid = new float[16];
+    @NonNull private final float[] mOutlineAvoid = new float[0];
 
-    /** The keyboard the outlines last framed, or null; read again when the bar moves. */
+    /** The keyboard the ring last framed, or null; read again when the bar moves. */
     @Nullable private View mOutlineKeyboard;
     private boolean mOutlinesPosted;
     @NonNull private final Runnable mOutlinesAgain = () -> {
@@ -3378,7 +3420,7 @@ public final class EditModeController {
         if (overlay != null) syncOutlines(overlay, mOutlineKeyboard);
     };
 
-    /** The bar's translation was written: the outlines read it again after this frame, once. */
+    /** The bar's translation was written: the ring reads it again after this frame, once. */
     private void postOutlines() {
         FrameLayout overlay = mOverlay;
         if (overlay == null || mOutlinesPosted) return;
@@ -3386,118 +3428,139 @@ public final class EditModeController {
         overlay.post(mOutlinesAgain);
     }
 
-    /** {@code view}'s rect as it stands (its translation in), in the overlay at {@code origin}. */
+    /** {@code view}'s rect as it stands in the miniature (desktop px mapped), in a view at {@code origin}. */
     @NonNull
-    private static EditOutlines.Box boxOf(@NonNull View view, @NonNull int[] origin, @NonNull int[] at) {
+    private EditOutlines.Box boxOf(@NonNull View view, @NonNull int[] origin, @NonNull int[] at) {
         view.getLocationOnScreen(at);
-        return new EditOutlines.Box(at[0] - origin[0], at[1] - origin[1],
-            at[0] - origin[0] + view.getWidth(), at[1] - origin[1] + view.getHeight());
+        return mapper().toScreen(new EditOutlines.Box(at[0], at[1], at[0] + view.getWidth(),
+            at[1] + view.getHeight()), origin[0], origin[1]);
     }
 
+    /** The mapper between the desktop and the screen: the miniature's, or the identity. */
     @NonNull
-    private static EditOutlines.Box shifted(@NonNull EditOutlines.Box box, @NonNull int[] origin) {
-        return new EditOutlines.Box(box.left - origin[0], box.top - origin[1], box.right - origin[0],
-            box.bottom - origin[1]);
+    private MiniatureMapper mapper() {
+        Miniature miniature = mMiniature;
+        return miniature != null ? miniature.mapper() : mIdentity;
     }
 
     private static int accentOf(@NonNull Context context) {
         return MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFFA9C1FF);
     }
 
-    /**
-     * The Wallpaper card's highest top, in the overlay ({@link EditModePlacement#tallCardTopPx}):
-     * under the status bar while it stands on top, else under the system bar; MAX_VALUE until known.
-     */
-    private int mTallCardTopPx = Integer.MAX_VALUE;
-
-    /** The registered Wallpaper card's panel, measured against {@link #mTallCardTopPx} too. */
-    @Nullable private View mTallThingCard;
-
-    /** Reads where the Wallpaper card may reach to; measures it again only when that changed. */
-    private void placeTallCardTop(@NonNull FrameLayout overlay) {
-        View strip = mHost instanceof BarHost ? ((BarHost) mHost).statusStrip() : null;
-        overlay.getLocationOnScreen(mOutlineOrigin);
-        int statusBottom = EditModePlacement.OFF_SCREEN;
-        if (strip != null && strip.isShown() && strip.getHeight() > 0) {
-            strip.getLocationOnScreen(mOutlineAt);
-            statusBottom = mOutlineAt[1] - mOutlineOrigin[1] + strip.getHeight();
+    /** What the screen's geometry is computed from, as the overlay and the shell stand now. */
+    @NonNull
+    private MiniatureGeometry.Room room(@NonNull FrameLayout overlay) {
+        overlay.getLocationOnScreen(mOverlayAt);
+        View shell = mHost instanceof MiniatureHost ? ((MiniatureHost) mHost).shell() : null;
+        int shellLeft = 0;
+        int shellTop = 0;
+        int width = overlay.getWidth() - overlay.getPaddingLeft() - overlay.getPaddingRight();
+        int shellWidth = width;
+        int shellHeight = overlay.getHeight();
+        mShellAt[0] = mOverlayAt[0] + overlay.getPaddingLeft();
+        mShellAt[1] = mOverlayAt[1];
+        if (shell != null && shell.getWidth() > 0 && shell.getHeight() > 0) {
+            // Unscaled: the miniature is drawn by the shell's canvas, its location stays its own.
+            shell.getLocationOnScreen(mShellAt);
+            shellLeft = mShellAt[0] - mOverlayAt[0] - overlay.getPaddingLeft();
+            shellTop = mShellAt[1] - mOverlayAt[1];
+            shellWidth = shell.getWidth();
+            shellHeight = shell.getHeight();
         }
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(overlay);
         int topInset = insets == null ? 0 : EditOutlinesView.topRoom(insets);
-        int top = EditModePlacement.tallCardTopPx(statusBottom, topInset, dp(GAP_DP));
-        if (top == mTallCardTopPx) return;
-        mTallCardTopPx = top;
-        View card = mWallpaperCard;
-        if (card != null && card.getVisibility() == View.VISIBLE) card.requestLayout();
-        View thingCard = mTallThingCard;
-        if (thingCard != null && thingCard.getVisibility() == View.VISIBLE) thingCard.requestLayout();
+        return new MiniatureGeometry.Room(width, overlay.getHeight(), topInset, overlay.getPaddingBottom(),
+            shellLeft, shellTop, shellWidth, shellHeight, mStrip == null ? 0 : mStrip.getHeight(),
+            mThingStrip == null ? 0 : mThingStrip.getHeight(),
+            mHost.context().getResources().getDisplayMetrics().density);
     }
 
-    /** Puts the outline on the keyboard and the card above it; moves a view only when it changed. */
+    /**
+     * Stands the screen as {@link MiniatureGeometry} says: the bar at the top, the miniature and its
+     * column, the strip, the handle and the open card in the sheet (above the system keyboard).
+     * Moves a view only when its place changed; the miniature's transform is the only thing that
+     * animates.
+     */
     private void place() {
         FrameLayout overlay = mOverlay;
-        if (overlay == null || mOutline == null) return;
+        if (overlay == null || overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return;
+        MiniatureGeometry.Room room = room(overlay);
+        MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, mSheetRaised);
+        mPose = pose;
+        boolean glide = mGlideNext;
+        mGlideNext = false;
+        Miniature miniature = mMiniature;
+        if (miniature != null) miniature.show(pose, mShellAt[0], mShellAt[1], glide);
+        if (mStage != null) mStage.setHole(pose.left, pose.top, pose.right, pose.bottom, pose.radiusPx);
+        int gap = dp(GAP_DP);
+        if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (mPreviewColumn != null) {
+            setFrame(mPreviewColumn, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        if (mThingStrip != null) {
+            setFrame(mThingStrip, gap, pose.stripTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        if (mHandle != null) setFrame(mHandle, gap, pose.handleTop, gap, dp(MiniatureGeometry.HANDLE_DP));
+        View under = mUnderTouch;
+        if (under != null && under.getParent() == overlay) {
+            // The crop frames the picture the miniature shows: it stands on the miniature.
+            setFrame(under, pose.left, pose.top, -1, pose.bottom - pose.top, pose.right - pose.left);
+        }
+        int ime = 0;
+        if (mImeBottomPx > 0) {
+            overlay.getLocationInWindow(mAtWindow);
+            ime = EditModePlacement.imeOverlapPx(true, mImeBottomPx, overlay.getRootView().getHeight(),
+                mAtWindow[1] + overlay.getHeight());
+        }
+        int cardTop = pose.cardTop(room, ime);
+        int cardHeight = Math.max(0, pose.cardHeight(room, ime));
+        for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard, mList}) {
+            if (card != null) setFrame(card, gap, cardTop, gap, cardHeight);
+        }
+        for (View card : mThingCardViews.values()) setFrame(card, gap, cardTop, gap, cardHeight);
+        if (mMeter != null && mMeter.getVisibility() == View.VISIBLE) {
+            // Above the sheet, so it never moves a slider under the finger.
+            int above = overlay.getHeight() - cardTop + gap / 2;
+            FrameLayout.LayoutParams meterParams = (FrameLayout.LayoutParams) mMeter.getLayoutParams();
+            if (meterParams.bottomMargin != above) {
+                meterParams.bottomMargin = above;
+                mMeter.setLayoutParams(meterParams);
+            }
+        }
         View keyboard = mHost.isKeyboardShown() ? mHost.keyboardView() : null;
-        int top = EditModePlacement.OFF_SCREEN;
-        if (keyboard != null && keyboard.isShown() && keyboard.getWidth() > 0
-            && keyboard.getHeight() > 0) {
-            int[] at = new int[2];
-            int[] origin = new int[2];
-            keyboard.getLocationOnScreen(at);
-            overlay.getLocationOnScreen(origin);
-            int left = at[0] - origin[0];
-            top = at[1] - origin[1];
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) mOutline.getLayoutParams();
-            if (params.leftMargin != left || params.topMargin != top
-                || params.width != keyboard.getWidth() || params.height != keyboard.getHeight()) {
-                params.leftMargin = left;
-                params.topMargin = top;
-                params.width = keyboard.getWidth();
-                params.height = keyboard.getHeight();
-                mOutline.setLayoutParams(params);
-            }
-        }
-        setVisible(mOutline, top != EditModePlacement.OFF_SCREEN);
-        // The lift first: the outlines read the bar where it is drawn once lifted (read before,
-        // the Dock's tag stood a lift's change away from the bar).
-        int barTop = placeBarAboveStrip(overlay);
-        placeTallCardTop(overlay);
-        mOutlineKeyboard = keyboard != null && top != EditModePlacement.OFF_SCREEN ? keyboard : null;
+        mOutlineKeyboard = keyboard != null && keyboard.isShown() && keyboard.getWidth() > 0 ? keyboard : null;
         syncOutlines(overlay, mOutlineKeyboard);
-        View card = openCardView();
-        if (card != null && mStrip != null && overlay.getHeight() > 0) {
-            int contentBottom = overlay.getHeight() - overlay.getPaddingBottom();
-            ViewGroup.MarginLayoutParams stripParams =
-                (ViewGroup.MarginLayoutParams) mStrip.getLayoutParams();
-            // Every card stands above the bar, which stands above the strip (with the keyboard up,
-            // on the keyboard): the bar and Home's A-Z row it carries stay in sight and in reach,
-            // and the card is never over them (decided 2026-11-28).
-            int margin = EditModePlacement.cardBottomMarginPx(contentBottom,
-                EditModePlacement.highest(top, barTop),
-                mStrip.getHeight() + stripParams.bottomMargin, dp(GAP_DP));
-            if (mImeBottomPx > 0) {
-                overlay.getLocationInWindow(mAtWindow);
-                margin = EditModePlacement.cardMarginAboveImePx(margin,
-                    EditModePlacement.imeOverlapPx(true, mImeBottomPx, overlay.getRootView().getHeight(),
-                        mAtWindow[1] + overlay.getHeight()),
-                    overlay.getPaddingBottom(), dp(GAP_DP));
-            }
-            FrameLayout.LayoutParams cardParams = (FrameLayout.LayoutParams) card.getLayoutParams();
-            if (cardParams.bottomMargin != margin) {
-                cardParams.bottomMargin = margin;
-                card.setLayoutParams(cardParams);
-            }
-            if (mMeter != null && mMeter.getVisibility() == View.VISIBLE) {
-                // Above the card, so it never moves a slider under the finger.
-                int above = margin + card.getHeight() + dp(GAP_DP / 2);
-                FrameLayout.LayoutParams meterParams =
-                    (FrameLayout.LayoutParams) mMeter.getLayoutParams();
-                if (meterParams.bottomMargin != above) {
-                    meterParams.bottomMargin = above;
-                    mMeter.setLayoutParams(meterParams);
-                }
-            }
-        }
+        refreshPreview();
+    }
+
+    /** Sets a top-anchored, full-width view's margins and height; {@code right} below 0 wraps its width. */
+    private static void setFrame(@NonNull View view, int left, int top, int right, int height) {
+        setFrame(view, left, top, right, height,
+            right < 0 ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private static void setFrame(@NonNull View view, int left, int top, int right, int height, int width) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int gravity = Gravity.TOP | Gravity.START;
+        int rightMargin = Math.max(0, right);
+        if (params.gravity == gravity && params.leftMargin == left && params.topMargin == top
+            && params.rightMargin == rightMargin && params.height == height && params.width == width
+            && params.bottomMargin == 0) return;
+        params.gravity = gravity;
+        params.leftMargin = left;
+        params.topMargin = top;
+        params.rightMargin = rightMargin;
+        params.bottomMargin = 0;
+        params.height = height;
+        params.width = width;
+        view.setLayoutParams(params);
+    }
+
+    /** A view anchored at the overlay's top, full width, {@code height} tall (set by {@link #place}). */
+    @NonNull
+    private static FrameLayout.LayoutParams topParams(int height) {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height,
+            Gravity.TOP | Gravity.START);
     }
 
     /**
@@ -3505,7 +3568,7 @@ public final class EditModeController {
      * while it is down. The activity calls this from its one inset dispatch: the overlay's own
      * listener never hears the keyboard, because the editor layer stands beside the root view,
      * which consumes the insets, and under targetSdk 28 a consumed dispatch stops at the first
-     * sibling. The open card then stands above the keyboard (a text field on it has focus).
+     * sibling. The sheet then stands above the keyboard (a text field on it has focus).
      */
     public void onImeMoved(int imeBottomPx) {
         int ime = Math.max(0, imeBottomPx);
@@ -3519,111 +3582,187 @@ public final class EditModeController {
     private int mImeBottomPx;
     private final int[] mAtWindow = new int[2];
 
-    /** How far the bar stands lifted above its strip now ({@link EditModePlacement#barLiftPx}). */
-    private int mBarLift;
+    // ---------------------------------------------------------------- the miniature's screen
 
-    /**
-     * The strip keeps the very bottom whatever card is open (round 3: it jumped up for the bar's
-     * card); a bar along the bottom is lifted to stand just above it, so it stays in sight and in
-     * reach, as the prototype has it. Beside a rail (taller than wide) the strip and the bar's card
-     * keep to the rail's inner side instead, so the rail stays whole in sight. Returns the bar's
-     * top in the overlay as it now stands, or {@link EditModePlacement#OFF_SCREEN}.
-     */
-    private int placeBarAboveStrip(@NonNull FrameLayout overlay) {
-        if (mStrip == null) return EditModePlacement.OFF_SCREEN;
-        int lift = 0;
-        int leftInset = 0;
-        int rightInset = 0;
-        int barTop = EditModePlacement.OFF_SCREEN;
-        View bar = mHost instanceof BarHost ? ((BarHost) mHost).barView() : null;
-        if (bar != null && bar.isShown() && overlay.getHeight() > 0 && bar.getWidth() > 0
-                && mStrip.getHeight() > 0) {
-            int[] at = new int[2];
-            int[] origin = new int[2];
-            bar.getLocationOnScreen(at);
-            overlay.getLocationOnScreen(origin);
-            if (bar.getWidth() > bar.getHeight()) {
-                int contentBottom = overlay.getHeight() - overlay.getPaddingBottom();
-                ViewGroup.MarginLayoutParams stripParams = (ViewGroup.MarginLayoutParams) mStrip.getLayoutParams();
-                int stripTop = contentBottom - stripParams.bottomMargin - mStrip.getHeight();
-                // Where the bar is laid out: its settled bottom, without the keyboard's ride, the
-                // full-screen raise or this lift, all of which its translation holds (review:
-                // read mid-ride the lift was wrong until the next layout).
-                int laidOutBottom = at[1] - origin[1] - Math.round(bar.getTranslationY()) + bar.getHeight();
-                // Lifted from where the ride carries it, so a layout landing (which the ride
-                // absorbs) moves neither the lift nor the bar (EditModePlacement.riddenBottomPx).
-                lift = EditModePlacement.barLiftPx(
-                    EditModePlacement.riddenBottomPx(laidOutBottom, ((BarHost) mHost).barRideTyPx()),
-                    stripTop, dp(GAP_DP / 2));
-                // Where the bar is drawn once lifted: its ride on the keyboard counted, so a card
-                // stands above a bar the keyboard carries up as well.
-                barTop = EditModePlacement.settledBarTopPx(
-                    at[1] - origin[1] - Math.round(bar.getTranslationY()),
-                    ((BarHost) mHost).barRideTyPx(), lift);
-            } else if (openCardView() != null) {
-                int barLeft = at[0] - origin[0];
-                int barRight = barLeft + bar.getWidth();
-                if (barLeft + bar.getWidth() / 2 < overlay.getWidth() / 2) {
-                    leftInset = Math.max(0, barRight - overlay.getPaddingLeft());
-                } else {
-                    rightInset = Math.max(0, overlay.getWidth() - overlay.getPaddingRight() - barLeft);
-                }
+    /** The sheet stands raised or at rest; the miniature glides to its size for it. */
+    private void setSheetRaised(boolean raised) {
+        if (mSheetRaised == raised) return;
+        mSheetRaised = raised;
+        mGlideNext = true;
+        place();
+    }
+
+    /** Whether the sheet stands raised, for a test. */
+    @androidx.annotation.VisibleForTesting
+    boolean sheetRaised() {
+        return mSheetRaised;
+    }
+
+    /** The screen as last placed, for a test; null before the first layout. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    MiniatureGeometry.Pose pose() {
+        return mPose;
+    }
+
+    /** The sheet's handle, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View handle() {
+        return mHandle;
+    }
+
+    /** The strip of things, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    EditThingStrip thingStrip() {
+        return mThingStrip;
+    }
+
+    /** The sheet's handle: a tap toggles its height, a drag up raises it and a drag down lowers it. */
+    @NonNull
+    private View buildHandle(@NonNull Context context) {
+        FrameLayout handle = new FrameLayout(context);
+        handle.setContentDescription(context.getString(R.string.edit_mode_sheet_handle));
+        handle.setClickable(true);
+        handle.setOnClickListener(view -> setSheetRaised(!mSheetRaised));
+        View pill = new View(context);
+        pill.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(2)));
+        pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        handle.addView(pill, new FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER));
+        float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            private float mDownY;
+            @Override public boolean onTouch(View view, android.view.MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) mDownY = event.getRawY();
+                if (action != android.view.MotionEvent.ACTION_UP) return false;
+                float moved = event.getRawY() - mDownY;
+                if (Math.abs(moved) <= slop) return false;
+                // A drag: its direction sets the height, and it is no tap.
+                view.setPressed(false);
+                setSheetRaised(moved < 0);
+                return true;
             }
-        }
-        setInsets(mStrip, dp(GAP_DP / 2), leftInset, rightInset);
-        // Every card keeps to the rail's inner side, and clear of Home's A–Z letters standing as a
-        // column on the left or right, so both stay whole in sight (decided 2026-11-28).
-        int[] az = azColumnInsets(overlay);
-        int cardLeft = Math.max(leftInset, az[0]);
-        int cardRight = Math.max(rightInset, az[1]);
-        java.util.List<View> cards = new ArrayList<>(java.util.Arrays.asList(mCard, mGlobalCard, mWallpaperCard,
-            mHomeCard, mBarCard, mWindowsCard, mList));
-        cards.addAll(mThingCardViews.values());
-        for (View card : cards) {
-            if (card != null) setInsets(card, -1, cardLeft, cardRight);
-        }
-        if (lift != mBarLift && mHost instanceof BarHost) {
-            mBarLift = lift;
-            ((BarHost) mHost).liftBar(lift);
-        }
-        return barTop;
+        });
+        return handle;
     }
 
     /**
-     * How far the cards keep in from the left and right for Home's A–Z letters when they stand as
-     * a column (taller than wide) on that side: {left, right}, overlay px; none for a row.
+     * The preview buttons beside the miniature: Home, Workspace, Keyboard (only while a Workspace
+     * shows) and Command palette. They change what the miniature shows and select nothing.
      */
     @NonNull
-    private int[] azColumnInsets(@NonNull FrameLayout overlay) {
-        int[] insets = {0, 0};
-        View letters = mHost instanceof BarHost ? ((BarHost) mHost).azLetters() : null;
-        if (letters == null || !letters.isShown() || letters.getWidth() <= 0
-            || letters.getHeight() <= letters.getWidth() || overlay.getWidth() <= 0) return insets;
-        int[] at = new int[2];
-        int[] origin = new int[2];
-        letters.getLocationOnScreen(at);
-        overlay.getLocationOnScreen(origin);
-        int left = at[0] - origin[0];
-        int right = left + letters.getWidth();
-        if (left + letters.getWidth() / 2 < overlay.getWidth() / 2) {
-            insets[0] = Math.max(0, right - overlay.getPaddingLeft());
-        } else {
-            insets[1] = Math.max(0, overlay.getWidth() - overlay.getPaddingRight() - left);
+    private LinearLayout buildPreviewColumn(@NonNull Context context) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
+        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        mShowHome = previewButton(context, column, R.drawable.ic_ms_home, R.string.edit_mode_preview_home,
+            ink, accent, onAccent, view -> showPlace(EditPlaces.HOME));
+        mShowWorkspace = previewButton(context, column, R.drawable.ic_ms_desktop_windows,
+            R.string.edit_mode_preview_workspace, ink, accent, onAccent, view -> showWorkspace());
+        mShowKeyboard = previewButton(context, column, R.drawable.ic_ms_keyboard,
+            R.string.edit_mode_preview_keyboard, ink, accent, onAccent, view -> toggleKeyboardPreview());
+        mShowPalette = previewButton(context, column, R.drawable.ic_ms_keyboard_command_key,
+            R.string.edit_mode_preview_palette, ink, accent, onAccent, view -> togglePalettePreview());
+        if (!(mHost instanceof MiniatureHost)) mShowPalette.setVisibility(View.GONE);
+        if (!(mHost instanceof PlaceHost)) {
+            mShowHome.setVisibility(View.GONE);
+            mShowWorkspace.setVisibility(View.GONE);
         }
-        return insets;
+        return column;
     }
 
-    /** Sets a view's side margins to the gap plus the insets, and its bottom margin when {@code bottom} >= 0. */
-    private void setInsets(@NonNull View view, int bottom, int leftInset, int rightInset) {
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
-        int left = dp(GAP_DP) + leftInset;
-        int right = dp(GAP_DP) + rightInset;
-        if (params.leftMargin == left && params.rightMargin == right
-            && (bottom < 0 || params.bottomMargin == bottom)) return;
-        params.leftMargin = left;
-        params.rightMargin = right;
-        if (bottom >= 0) params.bottomMargin = bottom;
-        view.setLayoutParams(params);
+    @NonNull
+    private static EditGlyphButton previewButton(@NonNull Context context, @NonNull LinearLayout column,
+                                                 int glyph, int name, int ink, int accent, int onAccent,
+                                                 @NonNull View.OnClickListener click) {
+        EditGlyphButton button = new EditGlyphButton(context, glyph, ink, accent, onAccent);
+        button.dim(true);
+        button.say(context.getString(name));
+        button.setOnClickListener(click);
+        column.addView(button);
+        return button;
+    }
+
+    /** Brings {@code place} into the miniature; leaving goes back from it as from a door's move. */
+    private void showPlace(int place) {
+        if (!(mHost instanceof PlaceHost)) return;
+        PlaceHost host = (PlaceHost) mHost;
+        if (host.frontPlace() == place || !host.goToPlace(place)) return;
+        mMovedTo = place;
+        place();
+    }
+
+    /** The Workspace a Workspace card would bring ({@link EditPlaces#target}), else the last or the first. */
+    private void showWorkspace() {
+        if (!(mHost instanceof PlaceHost)) return;
+        PlaceHost host = (PlaceHost) mHost;
+        if (host.frontPlace() != EditPlaces.HOME) return;
+        int to = EditPlaces.target(Card.WINDOWS, host.frontPlace(), host.lastWorkspace(),
+            host.workspaceCount(), mHoldsWindow, mHoldsTerminal);
+        if (to == EditPlaces.STAY) to = host.lastWorkspace() > EditPlaces.HOME ? host.lastWorkspace() : 1;
+        showPlace(to);
+    }
+
+    private void toggleKeyboardPreview() {
+        if (mHost.isKeyboardShown()) {
+            mPreviewKeyboard = false;
+            mHost.hideKeyboard();
+        } else {
+            mPreviewKeyboard = mHost.showKeyboard();
+        }
+        place();
+    }
+
+    private void togglePalettePreview() {
+        if (!(mHost instanceof MiniatureHost)) return;
+        MiniatureHost host = (MiniatureHost) mHost;
+        boolean show = !host.paletteShown();
+        host.showPalette(show);
+        mPreviewPalette = show;
+        place();
+    }
+
+    /** The preview buttons as the miniature stands: the one showing lit, Keyboard only on a Workspace. */
+    private void refreshPreview() {
+        boolean placed = mHost instanceof PlaceHost;
+        boolean onHome = placed && ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
+        if (mShowHome != null) lightPreview(mShowHome, onHome);
+        if (mShowWorkspace != null) lightPreview(mShowWorkspace, placed && !onHome);
+        if (mShowKeyboard != null) {
+            setVisible(mShowKeyboard, !onHome);
+            lightPreview(mShowKeyboard, mHost.isKeyboardShown());
+        }
+        if (mShowPalette != null && mHost instanceof MiniatureHost) {
+            lightPreview(mShowPalette, ((MiniatureHost) mHost).paletteShown());
+        }
+    }
+
+    private static void lightPreview(@NonNull EditGlyphButton button, boolean lit) {
+        if (button.isSelected() == lit && button.getTag() != null) return;
+        button.setTag(Boolean.TRUE);
+        button.setSelected(lit);
+        if (lit) button.fill();
+        else button.dim(true);
+    }
+
+    /** A tap on the strip: selects that thing (and brings its place, as a door does). */
+    private void stripTap(@NonNull String thing) {
+        // Status standing in the Dock has no thing of its own: the Dock card holds it then.
+        String id = mThings.find(thing) == null && ThingIds.STATUS.equals(thing) ? ThingIds.DOCK : thing;
+        if (mListShown) hideList();
+        selectThing(id, false, true);
+    }
+
+    /** The strip's chip a selection lights: the thing itself, or the Dock for a Dock item or row. */
+    @Nullable
+    static String stripThingOf(@Nullable String selected, @Nullable String parent) {
+        if (selected == null) return null;
+        for (String thing : EditThingStrip.THINGS) if (thing.equals(selected)) return thing;
+        return ThingIds.DOCK.equals(parent) ? ThingIds.DOCK : null;
     }
 
     // ---------------------------------------------------------------- the Dock card

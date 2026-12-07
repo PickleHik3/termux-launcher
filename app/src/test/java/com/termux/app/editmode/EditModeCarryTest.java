@@ -37,6 +37,13 @@ public class EditModeCarryTest {
     }
 
     @Test
+    public void theSheetsHeightSurvivesTheHeader() {
+        assertTrue(EditModeCarry.decode(EditModeCarry.encode(
+            new EditModeCarry.Header("HOME", false, EditPlaces.STAY, EditPlaces.STAY, true))).raised);
+        assertFalse(EditModeCarry.decode("HOME").raised);
+    }
+
+    @Test
     public void anOldCarryWithTheCardAloneStillReads() {
         EditModeCarry.Header old = EditModeCarry.decode("WINDOWS");
         assertEquals("WINDOWS", old.card);
