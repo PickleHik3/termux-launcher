@@ -20,7 +20,6 @@ public final class DockLayoutDefaults {
     /** The place chip's width in cells. */
     private static final int CHIP_CELLS = 2;
     /** The readings' width in cells on Home's status row; the marks take what is left. */
-    private static final int READINGS_CELLS = 3;
     /** Navigation and Search: one pill of two buttons at the end of a row. */
     private static final int TRAILING_CELLS = 2;
     private static final int FIRST_PILL = 1;
@@ -88,13 +87,9 @@ public final class DockLayoutDefaults {
      */
     @NonNull
     public static DockRow statusRow(int cells) {
-        List<DockItem> status = new ArrayList<>();
-        status.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
-        // The readings give up cells before the marks do, so the three blocks hold at every cell count.
-        int readings = Math.min(READINGS_CELLS, cells - CHIP_CELLS - DockBlock.MARKS.minCells());
-        status.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - readings));
-        status.add(DockItem.block(DockBlock.READINGS, cells - readings, readings));
-        return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status);
+        // One Status item across the row; its pieces split it as the three blocks once did (StatusPieces).
+        return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true,
+            Collections.singletonList(DockItem.block(DockBlock.STATUS, 0, cells)));
     }
 
     /**

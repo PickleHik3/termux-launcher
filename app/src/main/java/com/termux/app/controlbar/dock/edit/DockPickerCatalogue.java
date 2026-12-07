@@ -28,13 +28,34 @@ public final class DockPickerCatalogue {
 
     /** The sheet's groups, in the order they are shown. */
     public enum Group {
-        KEYS, MODIFIERS, ACTIONS, BLOCKS, CUSTOM
+        /** Quick add's first list: the few things most Docks are made of, and the doors to the rest. */
+        QUICK, KEYS, MODIFIERS, ACTIONS, BLOCKS, CUSTOM
     }
+
+    /**
+     * Quick add's pages (spec "Quick add"): the short first list, Extra keys (keys, modifiers and
+     * actions) and Custom (Text or App shortcut). The hold menu and the Add sheet's Dock part show the
+     * same pages.
+     */
+    public enum Page {
+        TOP, KEYS, CUSTOM
+    }
+
+    /** Id of the Extra keys entry: it turns the list to {@link Page#KEYS}. */
+    public static final String PAGE_KEYS = "page:keys";
+    /** Id of the Custom entry: it turns the list to {@link Page#CUSTOM}. */
+    public static final String PAGE_CUSTOM = "page:custom";
+    /** Id of the entry that opens the Macro form (a key sequence). */
+    public static final String FORM_MACRO = "form:macro";
 
     /** Id of the entry that opens the Text form. */
     public static final String FORM_TEXT = "form:text";
     /** Id of the entry that opens the App form. */
     public static final String FORM_APP = "form:app";
+
+    /** The App drawer and Search actions, which quick add's short list offers by name. */
+    private static final String DRAWER = "drawer";
+    private static final String SEARCH = "search";
 
     /** The common terminal keys, in the order the sheet lists them. */
     private static final List<String> KEYS = Collections.unmodifiableList(Arrays.asList(
@@ -60,7 +81,30 @@ public final class DockPickerCatalogue {
 
         /** Whether picking it opens a form instead of adding at once. */
         public boolean opensForm() {
-            return button == null && block == null;
+            return button == null && block == null && opens() == null;
+        }
+
+        /** The page picking it turns the list to, or null when it adds or opens a form. */
+        @Nullable
+        public Page opens() {
+            if (PAGE_KEYS.equals(id)) return Page.KEYS;
+            if (PAGE_CUSTOM.equals(id)) return Page.CUSTOM;
+            return null;
+        }
+
+        /** The quick add page it stands on: Keys, Modifiers and Actions on Extra keys, Text and App on Custom. */
+        @NonNull
+        public Page page() {
+            switch (group) {
+                case KEYS:
+                case MODIFIERS:
+                case ACTIONS:
+                    return Page.KEYS;
+                case CUSTOM:
+                    return Page.CUSTOM;
+                default:
+                    return Page.TOP;
+            }
         }
 
         @Override
@@ -125,12 +169,71 @@ public final class DockPickerCatalogue {
             }
         }
         for (DockBlock block : DockBlock.values()) {
-            if (editing != null && placed(editing, block)) continue;
-            if (!StatusRow.offered(kind, block, statusPlace)) continue;
+            if (!addable(editing, kind, block, statusPlace)) continue;
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
         }
         out.add(new Entry(Group.CUSTOM, FORM_TEXT, null, null));
         out.add(new Entry(Group.CUSTOM, FORM_APP, null, null));
+        return out;
+    }
+
+    /**
+     * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: not the A-Z
+     * strip (an option of the Apps row), Status as one item on Home (its separate pieces never; a
+     * Workspace offers its own chip), each only while the layout holds none of it, and status only
+     * where the bar holding the row offers it.
+     */
+    private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
+                                   @NonNull DockBlock block, @Nullable String statusPlace) {
+        if (block == DockBlock.AZ) return false;
+        if (kind == DockLayoutKind.HOME ? block.isStatusPiece() : block == DockBlock.STATUS) return false;
+        if (editing != null && placed(editing, block)) return false;
+        if (block == DockBlock.STATUS && editing != null) {
+            for (DockBlock piece : DockBlock.values()) if (piece.isStatusPiece() && placed(editing, piece)) return false;
+        }
+        return StatusRow.offered(kind, block, statusPlace);
+    }
+
+    /**
+     * Quick add's entries for adding into {@code editing} of {@code kind} while status stands in
+     * {@code statusPlace}, every page in one list ({@link Entry#page} says where each stands): first
+     * the short list (Apps row, App drawer, Search, Status, Extra keys, Macro, Custom; a block only
+     * while it can be added), then Extra keys' Keys, Modifiers and Actions, then Custom's Text and
+     * App shortcut.
+     */
+    @NonNull
+    public static List<Entry> quick(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
+                                    @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
+        List<Entry> out = new ArrayList<>();
+        if (addable(editing, kind, DockBlock.PINNED_APPS, statusPlace)) {
+            out.add(new Entry(Group.QUICK, "block:" + DockBlock.PINNED_APPS.id(), null, DockBlock.PINNED_APPS));
+        }
+        out.add(new Entry(Group.QUICK, "action:" + DRAWER, DockButton.of(DockAct.action(DRAWER)), null));
+        out.add(new Entry(Group.QUICK, "action:" + SEARCH, DockButton.of(DockAct.action(SEARCH)), null));
+        DockBlock status = kind == DockLayoutKind.HOME ? DockBlock.STATUS : DockBlock.PLACE;
+        if (addable(editing, kind, status, statusPlace)) {
+            out.add(new Entry(Group.QUICK, "block:" + status.id(), null, status));
+        }
+        out.add(new Entry(Group.QUICK, PAGE_KEYS, null, null));
+        out.add(new Entry(Group.QUICK, FORM_MACRO, null, null));
+        out.add(new Entry(Group.QUICK, PAGE_CUSTOM, null, null));
+        for (Entry entry : entries(editing, launcherActions, kind, statusPlace)) {
+            if (entry.group == Group.BLOCKS) continue;
+            // App drawer and Search stand in the short list; Extra keys does not repeat them.
+            if (entry.group == Group.ACTIONS && entry.button != null
+                && (DRAWER.equals(entry.button.tap().value()) || SEARCH.equals(entry.button.tap().value()))) {
+                continue;
+            }
+            out.add(entry);
+        }
+        return out;
+    }
+
+    /** The entries of {@code all} standing on {@code page}, in order. */
+    @NonNull
+    public static List<Entry> onPage(@NonNull List<Entry> all, @NonNull Page page) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry entry : all) if (entry.page() == page) out.add(entry);
         return out;
     }
 

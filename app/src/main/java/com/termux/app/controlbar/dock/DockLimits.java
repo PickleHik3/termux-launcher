@@ -371,11 +371,14 @@ public final class DockLimits {
                     for (DockItem item : row.itemsOf(page)) {
                         DockBlock block = item.block();
                         if (block == null) continue;
-                        Integer earlier = first.get(block);
-                        if (earlier == null) {
-                            first.put(block, r);
-                        } else if (reported.add(block)) {
-                            out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, block.id(), earlier));
+                        // Status stands for each piece it shows: a separate one beside it is twice.
+                        for (DockBlock each : StatusPieces.standsFor(item)) {
+                            Integer earlier = first.get(each);
+                            if (earlier == null) {
+                                first.put(each, r);
+                            } else if (reported.add(each)) {
+                                out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, block.id(), earlier));
+                            }
                         }
                     }
                 }
@@ -394,6 +397,7 @@ public final class DockLimits {
             case PLACE: return "place chip";
             case MARKS: return "marks";
             case READINGS: return "readings";
+            case STATUS: return "Status";
             default: return "block";
         }
     }

@@ -97,6 +97,8 @@ public final class DockButtonRows {
             DockRow row = rows.get(i);
             if (!row.shows(typing)) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
+            // The bar draws a Status item as its pieces, in the item's cells.
+            row = com.termux.app.controlbar.dock.StatusPieces.expandRow(row);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);
             mGridDownDp.add(dp);
@@ -157,7 +159,8 @@ public final class DockButtonRows {
         for (int i = 0; i < all.size(); i++) {
             DockRow row = all.get(i);
             if (!row.shows(typing) || !DockPlacement.hasItems(row)) continue;
-            rows.add(row);
+            // The bar draws a Status item as its pieces, in the item's cells.
+            rows.add(com.termux.app.controlbar.dock.StatusPieces.expandRow(row));
             heights.add(DockPlacement.rowDp(row, layout, place));
             indexes.add(i);
         }

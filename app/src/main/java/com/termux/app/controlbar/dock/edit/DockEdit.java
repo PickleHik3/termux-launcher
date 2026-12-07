@@ -218,7 +218,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(NO_LAYOUT);
-        return addItem(layouts, kind, row, page, block.minCells(), DockItem.block(block, 0, block.minCells()));
+        return addItem(layouts, kind, row, page, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
 
     @NonNull
@@ -262,7 +262,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null || at == null) return Result.refused(NO_LAYOUT);
-        return addItemAt(layouts, kind, at, block.minCells(), DockItem.block(block, 0, block.minCells()));
+        return addItemAt(layouts, kind, at, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
 
     /** {@link #addAt} for an item {@code width} cells wide: at the spot's cell, or ending at the row's last cell when it would pass it. */
@@ -750,6 +750,58 @@ public final class DockEdit {
         DockRow found = row(layout, row);
         if (found == null) return Result.refused(NO_ROW);
         return finish(layouts, kind, setRow(layout, row, found.withEveryPage(everyPage)), null);
+    }
+
+    /** Shows {@code pieces} on the Status item at {@code spot} (its card's piece switches); the last piece stays on. */
+    @NonNull
+    public static Result setStatusPieces(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                         @Nullable Spot spot, int pieces) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        int at = indexOf(layout, spot);
+        if (at < 0) return Result.refused(NO_ITEM);
+        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
+        DockItem old = items.get(at);
+        if (old.block() != DockBlock.STATUS) return Result.refused(NO_ITEM);
+        items.set(at, old.withPieces(pieces));
+        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
+    }
+
+    /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */
+    public static boolean hasAzStrip(@NonNull DockLayout layout, int appsRow) {
+        int under = appsRow + 1;
+        return appsRow >= 0 && under < layout.rows().size() && layout.rows().get(under).isAzStrip();
+    }
+
+    /**
+     * The Apps row's A–Z option: on puts the A-Z strip right under row {@code appsRow} (a strip
+     * standing anywhere else moves there), shown as that row is; off takes the strip under it away.
+     * Refused when the row holds no Pinned apps.
+     */
+    @NonNull
+    public static Result setAzStrip(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int appsRow,
+                                    boolean on) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        DockRow apps = row(layout, appsRow);
+        if (apps == null || !apps.holds(DockBlock.PINNED_APPS)) return Result.refused(NO_ROW);
+        if (hasAzStrip(layout, appsRow) == on) return Result.ok(layouts, null);
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        if (on) {
+            int index = appsRow;
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                if (!rows.get(i).isAzStrip()) continue;
+                rows.remove(i);
+                if (i < index) index--;
+            }
+            rows.add(index + 1, DockRow.of(apps.show(), true,
+                Collections.singletonList(DockItem.block(DockBlock.AZ, 0, layout.cells()))));
+        } else {
+            rows.remove(appsRow + 1);
+        }
+        return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
     /** Adds an empty page after the row's last. */

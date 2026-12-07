@@ -121,7 +121,8 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockItem> topItems(@Nullable DockLayout home) {
-        return oneLine(rowItems(home));
+        // A Status item stands in the bar as its pieces, each in its share of the item's cells.
+        return oneLine(com.termux.app.controlbar.dock.StatusPieces.expandAll(rowItems(home)));
     }
 
     /**
@@ -165,15 +166,9 @@ public final class StatusRow {
     @NonNull
     public static List<DockBlock> topAddable(@Nullable DockLayout home) {
         // Every status block the row holds counts, a lower-line one the bar leaves out included.
-        List<DockItem> drawn = rowItems(home);
-        List<DockBlock> out = new ArrayList<>();
-        for (DockBlock block : DockBlock.values()) {
-            if (!block.isStatus()) continue;
-            boolean placed = false;
-            for (DockItem item : drawn) if (item.block() == block) placed = true;
-            if (!placed) out.add(block);
-        }
-        return Collections.unmodifiableList(out);
+        // Status is one item: offered while the row holds no status of its own (old separate pieces count).
+        return rowItems(home).isEmpty() ? Collections.singletonList(DockBlock.STATUS)
+            : Collections.<DockBlock>emptyList();
     }
 
     /** Whether the top bar stands: it holds the row, Home is in front and the Dock itself is shown. */

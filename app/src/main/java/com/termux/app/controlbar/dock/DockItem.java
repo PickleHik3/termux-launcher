@@ -24,9 +24,16 @@ public final class DockItem {
     private final int mPill;
     private final int mLine;
     private final int mHeight;
+    /** A Status block's pieces ({@link StatusPieces}); {@link StatusPieces#ALL} for every other item. */
+    private final int mPieces;
 
     private DockItem(@Nullable DockButton button, @Nullable DockBlock block, int first, int width,
                      int pill, int line, int height) {
+        this(button, block, first, width, pill, line, height, StatusPieces.ALL);
+    }
+
+    private DockItem(@Nullable DockButton button, @Nullable DockBlock block, int first, int width,
+                     int pill, int line, int height, int pieces) {
         mButton = button;
         mBlock = block;
         mFirst = first;
@@ -34,6 +41,7 @@ public final class DockItem {
         mPill = pill;
         mLine = line;
         mHeight = height;
+        mPieces = block == DockBlock.STATUS ? StatusPieces.valid(pieces) : StatusPieces.ALL;
     }
 
     /** A new button, one line tall on its row's first line; {@link #withButton} changes a placed one. */
@@ -129,29 +137,41 @@ public final class DockItem {
 
     @NonNull
     public DockItem withFirst(int first) {
-        return new DockItem(mButton, mBlock, first, mWidth, mPill, mLine, mHeight);
+        return new DockItem(mButton, mBlock, first, mWidth, mPill, mLine, mHeight, mPieces);
     }
 
     @NonNull
     public DockItem withWidth(int width) {
-        return new DockItem(mButton, mBlock, mFirst, width, mPill, mLine, mHeight);
+        return new DockItem(mButton, mBlock, mFirst, width, mPill, mLine, mHeight, mPieces);
     }
 
     @NonNull
     public DockItem withPill(int pill) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, pill, mLine, mHeight);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, pill, mLine, mHeight, mPieces);
     }
 
     /** This item starting on {@code line} of its row. */
     @NonNull
     public DockItem withLine(int line) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, line, mHeight);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, line, mHeight, mPieces);
     }
 
     /** This item {@code height} lines tall. */
     @NonNull
     public DockItem withHeight(int height) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, mLine, height);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, mLine, height, mPieces);
+    }
+
+    /** A Status block's pieces ({@link StatusPieces} bits); {@link StatusPieces#ALL} for any other item. */
+    public int pieces() {
+        return mPieces;
+    }
+
+    /** This Status block showing {@code pieces} (never none); any other item comes back as it is. */
+    @NonNull
+    public DockItem withPieces(int pieces) {
+        if (mBlock != DockBlock.STATUS) return this;
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, mLine, mHeight, pieces);
     }
 
     @Override
@@ -159,18 +179,19 @@ public final class DockItem {
         if (!(other instanceof DockItem)) return false;
         DockItem that = (DockItem) other;
         return mFirst == that.mFirst && mWidth == that.mWidth && mPill == that.mPill
-            && mLine == that.mLine && mHeight == that.mHeight
+            && mLine == that.mLine && mHeight == that.mHeight && mPieces == that.mPieces
             && mBlock == that.mBlock && Objects.equals(mButton, that.mButton);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mButton, mBlock, mFirst, mWidth, mPill, mLine, mHeight);
+        return Objects.hash(mButton, mBlock, mFirst, mWidth, mPill, mLine, mHeight, mPieces);
     }
 
     @Override
     public String toString() {
-        return "DockItem{" + (mBlock != null ? mBlock : mButton) + " at " + mFirst + "*" + mWidth
+        return "DockItem{" + (mBlock != null ? mBlock : mButton)
+            + (mPieces == StatusPieces.ALL ? "" : " pieces " + mPieces) + " at " + mFirst + "*" + mWidth
             + (mLine == 0 && mHeight == 1 ? "" : " line " + mLine + "x" + mHeight)
             + (mPill == NO_PILL ? "" : " pill " + mPill) + "}";
     }
