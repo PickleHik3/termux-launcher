@@ -238,6 +238,34 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals("Home is in front", 0, rig.front);
     }
 
+    /** The cards without tabs keep their rows in one inset panel, a hairline between them, the title above it. */
+    @Test public void untabbedCardsHaveOneInsetPanel() {
+        for (String thing : new String[] {ThingIds.WALLPAPER, ThingIds.STATUS}) {
+            Rig rig = newRig(0);
+            rig.open(thing);
+            List<View> panels = new ArrayList<>();
+            panelsIn(rig.layer, panels);
+            org.junit.Assert.assertEquals(thing + ": one panel", 1, panels.size());
+            ViewGroup panel = (ViewGroup) panels.get(0);
+            org.junit.Assert.assertTrue(thing + ": its rows", panel.getChildCount() >= 2);
+            int ruled = 0;
+            for (int i = 1; i < panel.getChildCount(); i++) {
+                if (panel.getChildAt(i).getVisibility() == View.GONE) continue;
+                if (com.termux.app.surfaces.EditSurfaceLook.hasRule(panel.getChildAt(i))) ruled++;
+            }
+            org.junit.Assert.assertTrue(thing + ": rows are separated", ruled >= 1);
+        }
+    }
+
+    private static void panelsIn(@NonNull View view, @NonNull List<View> out) {
+        if (view.getVisibility() == View.GONE) return;
+        if (com.termux.app.surfaces.EditSurfaceLook.isPanel(view)) out.add(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) panelsIn(group.getChildAt(i), out);
+        }
+    }
+
     /** The Status card lists the readings it Shows whether the status row stands in the Dock or on top. */
     @Test public void theStatusCardShowsItsReadingsInTheDockAndOnTop() throws Exception {
         java.lang.reflect.Field label = EditModeController.class.getDeclaredField("mReadingsLabel");

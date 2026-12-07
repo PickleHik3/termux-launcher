@@ -129,7 +129,7 @@
     <string name="edit_mode_status_style">Status style</string>
     <string name="edit_mode_status_style_calm">Calm</string>
     <string name="edit_mode_status_style_expressive">Expressive</string>
-    <string name="edit_mode_readings">Readings</string>
+    <string name="edit_mode_readings">Shows</string>
     <string name="edit_mode_reading_processor">CPU</string>
     <string name="edit_mode_reading_memory">Memory</string>
     <string name="edit_mode_reading_battery">Battery</string>

@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 /**
  * Where edit mode's screen stands (edit-mode-miniature spec, "The screen"), as pure arithmetic in
  * the overlay's pixels: the bar at the top, the miniature under it (the live shell scaled about its
- * top centre), the preview buttons in a column beside it, the strip under it, the sheet's handle,
+ * top centre), the preview buttons in a column at the window's left edge (in a wide window between the miniature and the sheet), the strip under it, the sheet's handle,
  * and the sheet down to the system bar. Views only apply the answer.
  *
  * <ul>
@@ -256,7 +256,7 @@ public final class MiniatureGeometry {
         int handleTop = stripTop + room.stripHeight;
         int sheetTop = handleTop + room.dp(HANDLE_DP);
         return new Pose(scale, pivotX, 0f, translationX, translationY, left, top, left + width, bottom,
-            room.dp(CORNER_DP), barTop, left + width + gap, top, stripTop, handleTop, sheetTop,
+            room.dp(CORNER_DP), barTop, gap, top, stripTop, handleTop, sheetTop,
             Math.max(sheetTop, room.height), room.bottomInset, gap, room.dp(HANDLE_DP));
     }
 

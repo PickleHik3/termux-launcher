@@ -30,10 +30,12 @@ final class EditGlyphButton extends FrameLayout {
     @NonNull private final ImageView mGlyph;
     @NonNull private final TextView mBadge;
     @NonNull private final GradientDrawable mDisc = new GradientDrawable();
-    private final int mInk;
-    private final int mAccent;
-    private final int mOnAccent;
-    private final int mFace;
+    private int mInk;
+    private int mAccent;
+    private int mOnAccent;
+    private int mFace;
+    /** The colour the disc is filled with now (0: none, a ring), for tests. */
+    private int mShownFill;
 
     EditGlyphButton(@NonNull Context context, @DrawableRes int glyph, int ink, int accent, int onAccent) {
         super(context);
@@ -80,9 +82,55 @@ final class EditGlyphButton extends FrameLayout {
         return Math.round(dp * mDensity);
     }
 
+    /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
+    static final float SQUARE_CORNER_SHARE = 11f / 34f;
+
+    /** A rounded square instead of a circle: the preview buttons beside the miniature. */
+    void square() {
+        mDisc.setShape(GradientDrawable.RECTANGLE);
+        mDisc.setCornerRadius(px(CIRCLE_DP) * SQUARE_CORNER_SHARE);
+    }
+
+    /** The disc's fill now: 0 for a ring, the accent when filled, the ink's faint fill at rest. */
+    int shownFill() {
+        return mShownFill;
+    }
+
+    /** The accent this button fills with. */
+    int accentColor() {
+        return mAccent;
+    }
+
+    /** The ink's faint fill the plain look wears. */
+    int faceColor() {
+        return mFace;
+    }
+
+    /** Whether the face is the rounded square, not the circle. */
+    boolean isSquare() {
+        return mDisc.getShape() == GradientDrawable.RECTANGLE;
+    }
+
+    /**
+     * Re-dresses the face: its colours and, {@code square} or not, its shape. The state it shows
+     * (dim, ring, fill) is the caller's to set again.
+     */
+    void dress(int ink, int accent, int onAccent, boolean square) {
+        mInk = ink;
+        mAccent = accent;
+        mOnAccent = onAccent;
+        mFace = (ink & 0x00FFFFFF) | (0x24 << 24);
+        if (square) {
+            square();
+        } else {
+            mDisc.setShape(GradientDrawable.OVAL);
+        }
+    }
+
     /** The plain look: the ink's faint fill; {@code enabled} false dims it. */
     void dim(boolean enabled) {
         mDisc.setColor(mFace);
+        mShownFill = mFace;
         mDisc.setStroke(0, 0);
         mGlyph.setColorFilter(mInk);
         setEnabled(enabled);
@@ -92,6 +140,7 @@ final class EditGlyphButton extends FrameLayout {
     /** An empty ring: nothing to do yet. */
     void ring(boolean unused) {
         mDisc.setColor(0);
+        mShownFill = 0;
         mDisc.setStroke(px(2), (mInk & 0x00FFFFFF) | (0x99 << 24));
         mGlyph.setColorFilter(mInk);
         setEnabled(true);
@@ -101,6 +150,7 @@ final class EditGlyphButton extends FrameLayout {
     /** The accent filled circle: there is something to keep. */
     void fill() {
         mDisc.setColor(mAccent);
+        mShownFill = mAccent;
         mDisc.setStroke(0, 0);
         mGlyph.setColorFilter(mOnAccent);
         setEnabled(true);

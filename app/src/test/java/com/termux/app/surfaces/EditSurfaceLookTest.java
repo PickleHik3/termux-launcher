@@ -50,4 +50,22 @@ public class EditSurfaceLookTest {
     public void withAlphaKeepsTheColourAndReplacesTheAlpha() {
         assertEquals(0x40ABCDEF, EditSurfaceLook.withAlpha(0xFFABCDEF, 0x40));
     }
+
+    @Test
+    public void theStageIsDarkInEveryTheme() {
+        // A dark theme stands on its own surface and primary.
+        EditSurfaceLook.StageLook dark = EditSurfaceLook.stageLook(true, 0xFF111111, 0xFFEEEEEE,
+            0xFFAAAAFF, 0xFF000033, 0xFFEEEEEE, 0xFF222222, 0xFF3333AA);
+        assertEquals(0xFF111111, dark.ground);
+        assertEquals(0xFFEEEEEE, dark.ink);
+        assertEquals(0xFFAAAAFF, dark.accent);
+        assertEquals(0xFF000033, dark.onAccent);
+        // A light theme stands on its inverse roles: a dark ground, light ink, the pastel accent.
+        EditSurfaceLook.StageLook light = EditSurfaceLook.stageLook(false, 0xFFFFFFFF, 0xFF111111,
+            0xFF3333AA, 0xFFFFFFFF, 0xFF222222, 0xFFEEEEEE, 0xFFAAAAFF);
+        assertEquals(0xFF222222, light.ground);
+        assertEquals(0xFFEEEEEE, light.ink);
+        assertEquals(0xFFAAAAFF, light.accent);
+        assertEquals("the glyph on the accent is the dark ground", 0xFF222222, light.onAccent);
+    }
 }

@@ -60,12 +60,20 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void centresTheMiniatureWithTheColumnBesideIt() {
+    public void centresTheMiniatureWithTheColumnAtTheWindowsLeftEdge() {
         MiniatureGeometry.Pose pose = MiniatureGeometry.pose(phone(), false);
         assertTrue(Math.abs(pose.left - (1080 - pose.right)) <= 1);
-        assertEquals(pose.right + dp(MiniatureGeometry.GAP_DP), pose.columnLeft);
-        assertTrue(pose.columnLeft + dp(MiniatureGeometry.COLUMN_DP) <= 1080);
+        assertEquals(dp(MiniatureGeometry.GAP_DP), pose.columnLeft);
+        assertTrue("the column stands left of the miniature",
+            pose.columnLeft + dp(MiniatureGeometry.COLUMN_DP) <= pose.left);
         assertEquals(pose.top, pose.columnTop);
+    }
+
+    @Test
+    public void theColumnStaysLeftOfTheMiniatureWhenTheSheetIsRaised() {
+        MiniatureGeometry.Pose pose = MiniatureGeometry.pose(phone(), true);
+        assertEquals(dp(MiniatureGeometry.GAP_DP), pose.columnLeft);
+        assertTrue(pose.columnLeft + dp(MiniatureGeometry.COLUMN_DP) <= pose.left);
     }
 
     @Test

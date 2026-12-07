@@ -635,6 +635,13 @@ public abstract class SweepBase {
                 && ((android.widget.LinearLayout) parent).getOrientation() == android.widget.LinearLayout.HORIZONTAL) {
             return text;
         }
+        // A stacked row: a box of the head (label, value) over the slider's line.
+        if (parent.getParent() instanceof android.widget.FrameLayout) {
+            ViewGroup box = (ViewGroup) parent.getParent();
+            View head = box.getChildAt(0);
+            String headText = head instanceof ViewGroup ? lastPlainText((ViewGroup) head, bar) : null;
+            if (headText != null) return headText;
+        }
         int index = parent.indexOfChild(bar);
         if (index > 0) {
             View head = parent.getChildAt(index - 1);
