@@ -100,6 +100,13 @@ public class TouchDispatchTest {
         assertEquals("[beginMove widget:1, move 80,50, move 90,60, endMove false]", widgets.calls.toString());
     }
 
+    @Test public void aMoveLetGoTellsTheProviderWhereTheFingerLifted() {
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.up(120, 60);
+        assertEquals("[beginMove widget:1, move 80,50, releasedAt 120,60, endMove false]", widgets.calls.toString());
+    }
+
     @Test public void sidewaysTravelAProviderSwipesSelectsAndMovesNothing() {
         widgets.swipesSideways = true;
         touch.down(50, 50);

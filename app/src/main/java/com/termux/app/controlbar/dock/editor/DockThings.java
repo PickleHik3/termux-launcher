@@ -652,6 +652,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public void releasedAt(float x, float y) {
+        move(x, y);
+    }
+
+    @Override
     public void endMove(boolean canceled) {
         endDrag(canceled);
     }

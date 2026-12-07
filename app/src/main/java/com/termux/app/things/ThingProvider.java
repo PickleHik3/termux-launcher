@@ -74,6 +74,14 @@ public interface ThingProvider {
     default void move(float x, float y) {
     }
 
+    /**
+     * The finger lifted at ({@code x}, {@code y}) while a move was under way: called just before
+     * {@link #endMove}, so a drop that depends on where the finger is (a bin) is decided where it
+     * was let go, not where the last move left it.
+     */
+    default void releasedAt(float x, float y) {
+    }
+
     /** The move ended: dropped where it stands, or put back when {@code canceled}. */
     default void endMove(boolean canceled) {
     }

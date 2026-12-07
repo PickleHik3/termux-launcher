@@ -202,6 +202,7 @@ public final class TouchDispatch {
     public void up(float x, float y) {
         ThingRegistry.Hit hit = mHit;
         if (mState == State.SWIPING && hit != null) mTarget.swipe(hit, x, y);
+        if (mState == State.MOVING && hit != null) hit.provider.releasedAt(x, y);
         finish(false);
     }
 

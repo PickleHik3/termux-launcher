@@ -90,6 +90,10 @@ final class FakeProvider implements ThingProvider {
         calls.add("move " + (int) x + "," + (int) y);
     }
 
+    @Override public void releasedAt(float x, float y) {
+        calls.add("releasedAt " + (int) x + "," + (int) y);
+    }
+
     @Override public void endMove(boolean canceled) {
         calls.add("endMove " + canceled);
     }
