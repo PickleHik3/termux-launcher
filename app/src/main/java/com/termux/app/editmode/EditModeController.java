@@ -858,6 +858,11 @@ public final class EditModeController {
         if (!isOpen()) return false;
         if (mPagesBack != null && mPagesBack.getAsBoolean()) return true;
         if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
+        if (mArranging) {
+            // The bar's Back and the system's take one path: a form or sheet of the Dock's goes first.
+            DockBoard dockBoard = board();
+            if (dockBoard != null && dockBoard.dockBack()) return true;
+        }
         if (mAddSheet != null && mAddSheet.back()) return true;
         if (closeCard()) return true;
         if (mArranging) {
@@ -940,6 +945,7 @@ public final class EditModeController {
         mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
+        if (mFormImpl != null) mFormImpl.released();
         mFormImpl = null;
         mThingCardOpen = null;
         mThingCardView = null;
@@ -3242,6 +3248,11 @@ public final class EditModeController {
             placeGhost(screen, label, refused);
         }
 
+        @Override public void onWords(@Nullable String words) {
+            mGhostWords = words;
+            placeWords();
+        }
+
         @Override public void onBinHover(boolean over) {
             EditGlyphButton glyph = mBinGlyph;
             if (glyph == null) return;
@@ -3250,6 +3261,7 @@ public final class EditModeController {
         }
     };
     private final int[] mBinAt = new int[2];
+    private final int[] mHoleAt = new int[2];
 
     /** The carried item's pill, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
     @Nullable private TextView mGhostView;
@@ -3261,6 +3273,8 @@ public final class EditModeController {
         if (overlay == null) return;
         if (screen == null || !mArranging) {
             if (mGhostView != null) setVisible(mGhostView, false);
+            mGhostWords = null;
+            placeWords();
             return;
         }
         if (mGhostView == null) {
@@ -3289,6 +3303,63 @@ public final class EditModeController {
         ghost.setTranslationY(screen.top - mGhostAt[1] - ghost.getTop());
         ghost.setAlpha(refused ? 0.6f : 1f);
         setVisible(ghost, true);
+        placeWords();
+    }
+
+    /** The refusal said above the stage while carrying, and the words it holds. */
+    @Nullable private TextView mWordsView;
+    @Nullable private String mGhostWords;
+
+    /** Stands the refusal's words above the ghost (below it when the top has no room), or takes them away. */
+    private void placeWords() {
+        FrameLayout overlay = mOverlay;
+        TextView ghost = mGhostView;
+        String words = mGhostWords;
+        boolean show = overlay != null && ghost != null && words != null && ghost.getVisibility() == View.VISIBLE;
+        if (!show) {
+            if (mWordsView != null) setVisible(mWordsView, false);
+            return;
+        }
+        if (mWordsView == null) {
+            Context context = mHost.context();
+            TextView view = new TextView(context);
+            view.setSingleLine(true);
+            view.setGravity(Gravity.CENTER);
+            view.setTextSize(12f);
+            view.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+            view.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
+            view.setPadding(dp(12), 0, dp(12), 0);
+            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            overlay.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+            mWordsView = view;
+        }
+        TextView view = mWordsView;
+        if (!words.contentEquals(view.getText())) view.setText(words);
+        int height = dp(32);
+        view.measure(View.MeasureSpec.makeMeasureSpec(overlay.getWidth(), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        float ghostTop = ghost.getTop() + ghost.getTranslationY();
+        float ghostLeft = ghost.getLeft() + ghost.getTranslationX();
+        float centre = ghostLeft + ghost.getLayoutParams().width / 2f;
+        float width = view.getMeasuredWidth();
+        float left = Math.max(0f, Math.min(overlay.getWidth() - width, centre - width / 2f));
+        float top = ghostTop - dp(8) - height;
+        if (top < 0f) top = ghostTop + ghost.getLayoutParams().height + dp(8);
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params.width != view.getMeasuredWidth()) {
+            params.width = view.getMeasuredWidth();
+            view.setLayoutParams(params);
+        }
+        view.setTranslationX(left - view.getLeft());
+        view.setTranslationY(top - view.getTop());
+        setVisible(view, true);
+    }
+
+    /** The refusal's pill above the stage, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View wordsView() {
+        return mWordsView;
     }
 
     /** The carried item's pill, for a test. */
@@ -4264,6 +4335,8 @@ public final class EditModeController {
             // The board is drawn over the Dock where the shell stands it, at every frame of the glide.
             MiniatureMapper map = mMiniature.mapper();
             board.drawBoard(map.scale(), map.pivotX(), map.pivotY(), map.translationX(), map.translationY());
+            overlay.getLocationOnScreen(mHoleAt);
+            board.boardVisible(mHoleAt[0] + left, mHoleAt[1] + top, mHoleAt[0] + right, mHoleAt[1] + bottom);
         }
         if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
         if (mThingStrip != null) mThingStrip.setTranslationY(lerp(from.stripTop, to.stripTop, t) - to.stripTop);

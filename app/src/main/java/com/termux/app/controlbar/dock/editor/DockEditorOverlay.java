@@ -88,6 +88,10 @@ final class DockEditorOverlay extends View {
         /** The carried item stands at {@code rect} (this view's drawn px; null: none), its drop refused or not. */
         default void onGhost(@Nullable RectF rect, @NonNull String label, boolean refused) {
         }
+
+        /** The refusal's words while carrying, or null for none: the host says them above its ground. */
+        default void onWords(@Nullable String words) {
+        }
     }
 
     @NonNull private final DockEditorController mController;
@@ -124,6 +128,8 @@ final class DockEditorOverlay extends View {
     private boolean mReservedSeen;
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
+    /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
+    private final List<Float> mRingRadii = new ArrayList<>();
     private int mSelectedRowHandle = -1;
     @NonNull private float[] mDots = new float[0];
     private final RectF mSingle = new RectF();
@@ -284,6 +290,29 @@ final class DockEditorOverlay extends View {
         if (!mBoardMatrix.invert(mBoardInverse)) mBoardInverse.reset();
         invalidate();
     }
+
+    /** The board's visible part, this view's drawn px (after the transform); none until the shell says. */
+    private final RectF mVisible = new RectF();
+    private boolean mHasVisible;
+    private final float[] mTagCorners = new float[4];
+
+    /** What of the board shows: the shell's hole, in this view's px. The size tag keeps inside it. */
+    void setVisibleBoard(float left, float top, float right, float bottom) {
+        if (mHasVisible && mVisible.left == left && mVisible.top == top && mVisible.right == right
+            && mVisible.bottom == bottom) return;
+        mVisible.set(left, top, right, bottom);
+        mHasVisible = true;
+        if (mTagLabel != null) {
+            placeTag();
+            invalidate();
+        }
+    }
+
+    /** The room the tag may stand in, for a test. */
+    @VisibleForTesting @NonNull RectF tagBounds() { return mTagBounds; }
+
+    /** The tag's rect, for a test. */
+    @VisibleForTesting @NonNull RectF tagRect() { return mTagRect; }
 
     private final float[] mMatrixValues = new float[9];
     private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
@@ -530,9 +559,17 @@ final class DockEditorOverlay extends View {
 
     /** Whether the words standing are the carry's: they follow the finger and go when the drop would be taken. */
     private boolean mSaidLive;
+    /** Whether the host holds words now (so they are taken away once). */
+    private boolean mWordsHosted;
 
     /** The refusal of the cells the carried item is over ({@code words}), or null for none: said at the finger. */
     void sayWhileCarrying(@Nullable String words) {
+        // A host draws the carry above its own ground, where this view's pill would be covered.
+        if (mCarryHost != null) {
+            if (words != null || mWordsHosted) mCarryHost.onWords(words);
+            mWordsHosted = words != null;
+            return;
+        }
         if (words == null) {
             if (mSaidLive) {
                 mSaidLive = false;
@@ -616,6 +653,7 @@ final class DockEditorOverlay extends View {
         mCellRects.clear();
         mRowHandles.clear();
         mRings.clear();
+        mRingRadii.clear();
         mSelectedRowHandle = -1;
         mHasSingle = false;
         List<Float> dots = new ArrayList<>();
@@ -632,6 +670,7 @@ final class DockEditorOverlay extends View {
             if (selection.row == row.index) {
                 mSelectedRowHandle = mRowHandles.size();
                 mRings.add(new RectF(rowRect));
+                mRingRadii.add(CELL_RADIUS_DP * mDensity);
             }
             mRowHandles.add(handle);
             addEmptyMarks(row, dots);
@@ -644,10 +683,14 @@ final class DockEditorOverlay extends View {
                     mCellRects.add(cell);
                 }
                 if (selection.contains(item.spot)) {
+                    // The ring is the item's drawn plate: the Dock draws it PLATE_DP tall, centred in the
+                    // cell, with the plate's corners, so the ring sits on it and not on the taller cell.
                     RectF selected = rect(item.bounds);
-                    selected.inset(-ring, -ring);
+                    float plate = Math.min(com.termux.app.controlbar.DockButtonLook.PLATE_DP * mDensity, selected.height());
+                    selected.inset(0f, (selected.height() - plate) / 2f);
                     keepInCard(selected, geometry);
                     mRings.add(selected);
+                    mRingRadii.add(Math.min(com.termux.app.controlbar.DockButtonLook.PLATE_CORNER_DP * mDensity, plate / 2f));
                     if (item.spot.equals(selection.single())) {
                         mSingle.set(selected);
                         mHasSingle = true;
@@ -698,6 +741,19 @@ final class DockEditorOverlay extends View {
     private void placeTag() {
         if (mTagLabel == null) return;
         mTagBounds.set(0f, 0f, getWidth(), getHeight());
+        if (mBoard && mHasVisible) {
+            // Only the board's visible part is drawn (the stage covers the rest): the tag stays in it.
+            float[] c = mTagCorners;
+            c[0] = mVisible.left;
+            c[1] = mVisible.top;
+            c[2] = mVisible.right;
+            c[3] = mVisible.bottom;
+            mBoardInverse.mapPoints(c);
+            mTagBounds.left = Math.max(mTagBounds.left, Math.min(c[0], c[2]));
+            mTagBounds.top = Math.max(mTagBounds.top, Math.min(c[1], c[3]));
+            mTagBounds.right = Math.min(mTagBounds.right, Math.max(c[0], c[2]));
+            mTagBounds.bottom = Math.min(mTagBounds.bottom, Math.max(c[1], c[3]));
+        }
         WidgetEditChrome.place(mSingle, mTagBounds, 0f, WidgetEditChrome.CLEARANCE_DP * mDensity,
             mTagTextWidth + 2f * TAG_PAD_DP * mDensity, TAG_HEIGHT_DP * mDensity, mTagRect);
     }
@@ -824,6 +880,10 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> rings() { return mRings; }
 
+    /** The ring's corner radius, for a test. */
+    @androidx.annotation.VisibleForTesting
+    float ringRadius(int i) { return mRingRadii.get(i); }
+
     @NonNull
     private static RectF rect(@NonNull Box box) {
         return new RectF(box.left, box.top, box.right, box.bottom);
@@ -866,7 +926,7 @@ final class DockEditorOverlay extends View {
         }
         if (mCarrying) drawCarried(canvas, radius);
         if (!mDragging) {
-            for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), radius, radius, mRingPaint);
+            for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), mRingRadii.get(i), mRingRadii.get(i), mRingPaint);
             if (mHasSingle) {
                 float length = Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.height() * 0.7f);
                 float thickness = WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity;

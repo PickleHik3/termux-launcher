@@ -886,6 +886,42 @@ public class DockThingsIntegrationTest {
         assertEquals("1 × 1", things.overlay().sizeTag());
     }
 
+    @Test
+    public void aSelectedItemsRingIsNoTallerThanItsPlate() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        DockEditorOverlay overlay = things.overlay();
+        assertEquals(1, overlay.rings().size());
+        android.graphics.RectF ring = overlay.rings().get(0);
+        float plate = com.termux.app.controlbar.DockButtonLook.PLATE_DP * activity.getResources().getDisplayMetrics().density;
+        float cell = thing(b).onScreen().bottom - thing(b).onScreen().top;
+        assertTrue("ring " + ring.height() + " <= plate " + plate + " and the cell " + cell,
+            ring.height() <= Math.min(plate, cell) + 0.01f);
+        assertTrue(overlay.ringRadius(0) <= ring.height() / 2f + 0.01f);
+    }
+
+    @Test
+    public void theSizeTagStaysInTheBoardsDrawnPartAndGoesBelowWhenTheTopHasNoRoom() {
+        open();
+        things.arrange(true, null);
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay.sizeTag());
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        Thing.Box item = thing(b).onScreen();
+        float itemTop = item.top - at[1];
+        // The shell's hole starts a little above the item: the stage covers everything over it.
+        layout();
+        things.boardVisible(0f, item.top - 6f, 1000f, 2000f);
+        assertTrue("the tag does not stand over the covered top: " + overlay.tagRect(),
+            overlay.tagRect().top >= item.top - 6f - at[1]);
+        assertTrue("it goes below the item instead: " + overlay.tagRect() + " item " + itemTop + " bounds " + overlay.tagBounds(),
+            overlay.tagRect().top >= itemTop);
+    }
+
     // ------------------------------------------------------------------------------ selection after a step
 
     @Test
@@ -1691,6 +1727,41 @@ public class DockThingsIntegrationTest {
         overlay.sayWhileCarrying("No room here");
         things.endMove(true);
         assertNull("the carry's words do not outlive it", overlay.said());
+    }
+
+    @Test
+    public void aHostedCarrySaysItsRefusalToTheHostNotOnTheStageCoveredOverlay() {
+        open();
+        List<String> words = new ArrayList<>();
+        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
+            @Override public void onCarry(boolean carrying) { }
+            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(0f, 0f, 1000f, 120f); }
+            @Override public void onBinHover(boolean over) { }
+            @Override public void onWords(@Nullable String said) { words.add(said); }
+        });
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        // A refusal while carrying goes to the host, not to this view's covered pill.
+        things.overlay().sayWhileCarrying("No room here");
+        assertEquals("No room here", words.get(words.size() - 1));
+        assertNull("the overlay's own pill is not the one drawn", things.overlay().said());
+        // A real hover over a free cell takes the words away.
+        things.move(cellX(2), rowY());
+        assertNull("a valid cell takes them away", words.get(words.size() - 1));
+        things.endMove(true);
+    }
+
+    @Test
+    public void leavingArrangeReleasesFormHolder() {
+        open();
+        things.arrange(true, null);
+        com.termux.app.things.ThingCard card = things.formCard();
+        assertNotNull(card);
+        card.build(activity, thing(id(0, 0, 1)));
+        assertNotNull("the form's holder stands while it is shown", things.formHolder());
+        things.attach(null);
+        assertNull("the visit's end lets the holder go", things.formHolder());
     }
 
     @Test
