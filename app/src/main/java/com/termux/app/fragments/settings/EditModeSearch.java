@@ -41,6 +41,8 @@ public final class EditModeSearch {
 
     /** Everyday words for an opacity control, besides its title. */
     public static final String OPACITY_WORDS = "transparent transparency see-through see through glass opacity";
+    /** Everyday words for a corner radius control (its title was "Corners" until the cards were regrouped). */
+    public static final String CORNER_WORDS = "corners rounded round roundness";
     /** Everyday words for a blur control. */
     public static final String BLUR_WORDS = "frosted glass blur";
 
@@ -53,6 +55,7 @@ public final class EditModeSearch {
         if (id == null) return null;
         if (id.endsWith(".opacity")) return OPACITY_WORDS;
         if (id.endsWith(".blur")) return BLUR_WORDS;
+        if (id.endsWith(".corners")) return CORNER_WORDS;
         return null;
     }
 
