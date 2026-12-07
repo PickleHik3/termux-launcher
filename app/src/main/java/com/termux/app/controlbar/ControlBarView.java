@@ -687,7 +687,6 @@ public final class ControlBarView extends View {
     private float mPressFrom = 1f;
     private float mPressTo = 1f;
     private float mPageFrom;
-    private float mPageTo;
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
@@ -1739,7 +1738,7 @@ public final class ControlBarView extends View {
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
                     appsScale);
-                mAppPage = mDeck.followPage(mAppPage, onMostUsed);
+                followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
                 settleDeck();
@@ -3433,13 +3432,26 @@ public final class ControlBarView extends View {
         boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
         mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinCount,
             mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
-        mAppPage = mDeck.followPage(mAppPage, onMostUsed);
+        followDeckPage(onMostUsed);
         followDeckCorner();
         // An app carried in from outside over a short deck opens one more cell to land in.
         if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
         float cy = mDeck.iconCentreY;
         placeDeckTools(rows, zones, cy, tool);
         settleDeck();
+    }
+
+    /**
+     * The page in front after the deck was placed again ({@link AppDeckLayout.Geometry#followPage}):
+     * the Most-used page keeps its place when capacity moves it. {@link #mAppPage} is the one page
+     * the drawing settles to (the page animator reads it each frame), the hit targets are placed for
+     * and TalkBack reads, so all of them follow it here.
+     */
+    private void followDeckPage(boolean onMostUsed) {
+        int followed = mDeck.followPage(mAppPage, onMostUsed);
+        if (followed == mAppPage) return;
+        mAppPage = followed;
+        if (mAccess != null) mAccess.invalidateRoot();
     }
 
     /** Home's leading tools and the tools pill's glyphs in the deck just placed. */
@@ -5435,6 +5447,11 @@ public final class ControlBarView extends View {
         return mAppPage;
     }
 
+    /** The page position the deck is drawn at now (between two pages while it settles), for tests. */
+    float drawnAppPage() {
+        return mPagePos;
+    }
+
     /** How many app pages the deck has; 1 when it is not shown. */
     int appPageCount() {
         return mDeckShown ? mDeck.pages : 1;
@@ -5475,7 +5492,6 @@ public final class ControlBarView extends View {
             ValueAnimator animator = pageAnimator();
             animator.cancel();
             mPageFrom = mPagePos;
-            mPageTo = target;
             animator.start();
         }
         if (changed) mAccess.sendEventForVirtualView(DECK_NODE, AccessibilityEvent.TYPE_VIEW_SCROLLED);
@@ -5494,7 +5510,8 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    private boolean pageSettling() {
+    /** Whether the deck's page is settling toward {@link #mAppPage}. */
+    boolean pageSettling() {
         return mPageAnimator != null && mPageAnimator.isRunning();
     }
 
@@ -5509,9 +5526,10 @@ public final class ControlBarView extends View {
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
         animator.setInterpolator(mPageEase);
-        // The fraction, not the boxed value: a frame allocates nothing.
+        // The fraction, not the boxed value: a frame allocates nothing. It settles on the page in
+        // front as it is each frame, so a page that moved under it (capacity) is where it lands.
         animator.addUpdateListener(a -> {
-            mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();
+            mPagePos = mPageFrom + (mAppPage - mPageFrom) * a.getAnimatedFraction();
             invalidate();
         });
         mPageAnimator = animator;
