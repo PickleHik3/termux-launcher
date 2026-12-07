@@ -4009,21 +4009,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * bottom follows the keyboard's top.
      */
     public void keyboardMoveFrame(float riseLeftPx) {
-        if (mDestroyed || !mView.hasPage(currentLevel())) return;
-        TilingDesktopView.Page page = mView.pageAt(currentLevel());
-        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
-        // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
-        page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
+        if (mDestroyed) return;
+        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top,
+        // on every page, sliding or not: the pages' floor (SlideFloor), a clip in the view's
+        // coordinates, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        mView.setKeyboardMoveTop(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
             mKeyboardMoveTravelPx, riseLeftPx));
     }
 
     /** The keyboard's move landed: the room the windows read is the room the view has again. */
     public void endKeyboardMove() {
         if (mDestroyed) return;
-        if (mView.hasPage(currentLevel())) {
-            TilingDesktopView.Page page = mView.pageAt(currentLevel());
-            page.setKeyboardEdge(Float.NaN);
-        }
+        // The floor goes back to the rest's: the view's bottom with the keyboard up, none with it down.
+        mView.setKeyboardMoveTop(Float.NaN);
+        mView.setKeyboardTakesRoom(keyboardTakesRoom());
         mKeyboardMoveTravelPx = 0;
         if (mKeyboardMoveRisePx == 0f) return;
         mKeyboardMoveRisePx = 0f;
@@ -4308,6 +4307,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
 
 
+    /** Whether the keyboard takes room from the windows now ({@code KeyboardRoom#takesRoom}). */
+    private boolean keyboardTakesRoom() {
+        return mKeyboardUp != null && mKeyboardUp.getAsBoolean();
+    }
+
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
@@ -4338,7 +4342,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // The windows are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
-        if (mKeyboardUp == null || !mKeyboardUp.getAsBoolean()) {
+        boolean keyboardUp = keyboardTakesRoom();
+        // While it takes room no page draws below the view's bottom, however it slides (SlideFloor).
+        mView.setKeyboardTakesRoom(keyboardUp);
+        if (!keyboardUp) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
         } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {
