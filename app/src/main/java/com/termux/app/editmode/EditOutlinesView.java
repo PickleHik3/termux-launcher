@@ -227,11 +227,19 @@ final class EditOutlinesView extends View {
         return mLabelBoxes;
     }
 
+    /** Whether {@code outline}'s line would cover the thing its card edits: a lit window's rim. */
+    static boolean hidesItsRim(@NonNull EditOutlines.Outline outline) {
+        return outline.lit && outline.surface == EditOutlines.Surface.WINDOW;
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         float d = mDensity;
         for (int i = 0; i < mOutlines.size() && i < mShown.length; i++) {
             EditOutlines.Outline outline = mOutlines.get(i);
+            // A window whose card is open shows its own rim (the card changes its colour and
+            // corners): a ring on that edge would cover it, seen on a device at the miniature's size.
+            if (hidesItsRim(outline)) continue;
             float stroke = (outline.lit ? LIT_STROKE_DP : DASH_STROKE_DP) * d;
             mLine.setStrokeWidth(stroke);
             mLine.setPathEffect(outline.lit ? null : mDash);
