@@ -3207,6 +3207,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onStart() {
         super.onStart();
+        mEditSettingsTrip = false;
         com.termux.app.terminal.TouchDownHint.attach(this);
         if (mScene != null) mScene.attach();
         if (mScene != null && mPreferences != null) {
@@ -17571,6 +17572,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openSettings() {
+            mEditSettingsTrip = true;
             openSettingsHome();
         }
 
@@ -17635,6 +17637,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openFonts() {
+            mEditSettingsTrip = true;
             try {
                 startActivity(SettingsActivity.createFragmentIntent(TermuxActivity.this,
                     com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment.class,
@@ -24136,6 +24139,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 R.string.settings_section_dock_drawer));
     }
 
+    /**
+     * Edit mode opened a Settings page (Font, All settings): the stop that follows keeps edit mode
+     * open on its card, so Back from Settings lands where it left. Cleared when the window starts again.
+     */
+    private boolean mEditSettingsTrip;
+
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
     }
@@ -25154,6 +25163,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
                 // mode and its picker wait for the answer.
+                if (com.termux.app.editmode.EditModeCarry.staysThroughStop(reason, mEditSettingsTrip)) return;
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
                     && com.termux.app.chrome.wallpaper.WallpaperCard.staysThroughStop(
                         mWallpaperCard != null && mWallpaperCard.page() != null,

@@ -25,6 +25,14 @@ public final class EditModeCarry {
     }
 
     /**
+     * Whether a close for {@code reason} leaves edit mode open: the window stops because edit mode
+     * itself opened a Settings page ({@code settingsTrip}), and Back from it returns to the card.
+     */
+    public static boolean staysThroughStop(@NonNull OverlayRegistry.CloseReason reason, boolean settingsTrip) {
+        return settingsTrip && reason == OverlayRegistry.CloseReason.STOP;
+    }
+
+    /**
      * The carry to hold after the window stops: during a rebuild with edit mode open, the visit as it
      * is now (falling back to the one already taken); otherwise nothing, as every other leave clears it.
      */
