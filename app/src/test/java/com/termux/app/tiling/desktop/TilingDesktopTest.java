@@ -2391,6 +2391,47 @@ public class TilingDesktopTest {
         assertNull("the shell gave the keyboard up", host.panes.focusedHomeFloat());
     }
 
+    @Test public void aLinuxWindowsBarWearsTheSolidRowTheHostReadsAndLetsItGo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
+        idle();
+        TilingDesktopView.WindowFrame frame = ((TilingDesktopView) desktop.view()).frameOf(desktop.windowOfLinux(70));
+        assertNotNull(frame.mTabBar);
+        int tint = frame.mTabBar.barColour();
+        boolean atBottom = frame.mTabBar.atBottom();
+
+        desktop.linuxEdgeRows(70, 0xFF112233, 0xFF445566);
+        assertEquals("the row facing the bar", atBottom ? 0xFF445566 : 0xFF112233, frame.mTabBar.barColour());
+        assertFalse("no fade", frame.mTabBar.fades());
+
+        desktop.linuxEdgeRows(70, 0, 0);
+        assertEquals("the tint is back", tint, frame.mTabBar.barColour());
+        assertFalse("and still straight", frame.mTabBar.fades());
+    }
+
+    @Test public void aLinuxWindowsRowToldBeforeItsFrameIsWornWhenItAppears() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxEdgeRows(71, 0xFF778899, 0xFF778899);
+        desktop.linuxWindowOpened(71, "firefox", "Firefox", false);
+        idle();
+        TilingDesktopView.WindowFrame frame = ((TilingDesktopView) desktop.view()).frameOf(desktop.windowOfLinux(71));
+        assertEquals(0xFF778899, frame.mTabBar.barColour());
+    }
+
+    @Test public void aLinuxWindowGoingTakesItsRowsWithIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.linuxWindowOpened(72, "firefox", "Firefox", false);
+        desktop.linuxEdgeRows(72, 0xFF778899, 0xFF778899);
+        desktop.linuxWindowGone(72);
+        desktop.linuxWindowOpened(72, "firefox", "Firefox", false);
+        idle();
+        TilingDesktopView.WindowFrame frame = ((TilingDesktopView) desktop.view()).frameOf(desktop.windowOfLinux(72));
+        assertFalse("a new window of a reused id starts with no row", frame.mTabBar.barColour() == 0xFF778899);
+    }
+
     @Test public void focusMovingToAShellTakesTheKeyboardFromTheLinuxApp() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

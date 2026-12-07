@@ -213,7 +213,7 @@ final class TilingTabStrip {
     private int mBarColour = ColorUtils.setAlphaComponent(0xFF202124, barAlpha(100));
     /** The bar's tint at the window's opacity: {@link #mBarColour} unless it wears the row facing it. */
     private int mTintColour = mBarColour;
-    /** The colour of the terminal row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
+    /** The colour of the content row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
     private int mTopRow;
     /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
     private boolean mFades = true;
@@ -465,8 +465,9 @@ final class TilingTabStrip {
     }
 
     /**
-     * The terminal row facing the bar is one solid colour {@code rowColour} (0 when it is not, or the
-     * shown window is no terminal): a shell's bar then wears it. True when anything drawn changed.
+     * The content row facing the bar is one solid colour {@code rowColour} (0 when it is not, or the
+     * shown window shows none): the bar of a shell or a Linux window then wears it ({@link TitleBarJoin}).
+     * True when anything drawn changed.
      */
     boolean setTopRow(int rowColour) {
         if (rowColour == mTopRow) return false;
@@ -474,9 +475,10 @@ final class TilingTabStrip {
         return rejoin();
     }
 
-    /** Whether the shown window is a shell, the only kind whose bar can wear a terminal's row. */
-    boolean shownIsShell() {
-        return shownKind() == WindowKind.SHELL;
+    /** The kind of the shown window, for the frame that finds the row facing the bar. */
+    @NonNull
+    WindowKind shown() {
+        return shownKind();
     }
 
     /** Whether the bar's tint eases out into the body, for the Float's backing and tests. */

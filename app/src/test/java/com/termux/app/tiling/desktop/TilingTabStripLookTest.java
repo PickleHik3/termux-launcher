@@ -507,22 +507,47 @@ public class TilingTabStripLookTest {
         assertEquals(TilingTabStrip.barAlpha(30), strip.barColour() >>> 24);
     }
 
-    @Test public void aLinuxWindowAndADisplayEndTheBarStraight() {
-        for (com.termux.app.tiling.WindowKind kind : new com.termux.app.tiling.WindowKind[] {
-            com.termux.app.tiling.WindowKind.LINUX_APP, com.termux.app.tiling.WindowKind.DISPLAY}) {
-            TilingTabStrip strip = laidOut(600);
-            strip.setLook(0f, 60, 0xFF203040);
-            strip.set(tabOfKind(kind), 1, false);
-            int tint = strip.barColour();
-            assertFalse(kind + " has no fade", strip.fades());
-            assertEquals("the colour is the window tint", tint,
-                TitleBarJoin.barColour(kind, 0xFF112233, tint));
-            android.graphics.Bitmap bitmap = drawn(strip);
-            int last = Math.round(strip.barBox().bottom) - 1;
-            assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
-            assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
-            assertFalse("a row means nothing to it", strip.setTopRow(0xFF112233));
-        }
+    @Test public void aLinuxWindowWithNoRowEndsTheBarStraightOnItsTint() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        int tint = strip.barColour();
+        assertFalse("no fade", strip.fades());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
+        assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
+    }
+
+    @Test public void aLinuxWindowWithASolidRowWearsItWithNoFade() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        int tint = strip.barColour();
+        assertTrue(strip.setTopRow(0xFF112233));
+        assertEquals(0xFF112233, strip.barColour());
+        assertFalse(strip.fades());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("the bar's last row is the row's colour", 0xFF112233, bitmap.getPixel(20, last));
+        assertEquals(0xFF112233, bitmap.getPixel(20, 0));
+        assertFalse("asking again changes nothing", strip.setTopRow(0xFF112233));
+        assertTrue("the row going away is a change", strip.setTopRow(0));
+        assertEquals("and the tint is back", tint, strip.barColour());
+    }
+
+    @Test public void aDisplayEndsTheBarStraightWhateverRowItIsGiven() {
+        TilingTabStrip strip = laidOut(600);
+        strip.setLook(0f, 60, 0xFF203040);
+        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.DISPLAY), 1, false);
+        int tint = strip.barColour();
+        assertFalse("no fade", strip.fades());
+        assertFalse("a row means nothing to it", strip.setTopRow(0xFF112233));
+        assertEquals(tint, strip.barColour());
+        android.graphics.Bitmap bitmap = drawn(strip);
+        int last = Math.round(strip.barBox().bottom) - 1;
+        assertEquals("whole tint to the edge", tint >>> 24, bitmap.getPixel(20, last) >>> 24, 2);
+        assertEquals("nothing past it", 0, bitmap.getPixel(20, last + 1) >>> 24);
     }
 
     @Test public void anAssistantBarKeepsItsFade() {

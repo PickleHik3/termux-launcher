@@ -292,6 +292,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Linux window id to the Linux windows host's id for the window it shows. */
     @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
     /**
+     * Linux host window id to the solid colours of the first and last row of what it shows
+     * ({@code 0xFFRRGGBB}), as the host last read them; absent for a window with none. Kept here
+     * rather than in a frame: a tab that is not shown has no frame yet, and the frame of a shown one
+     * is rebuilt.
+     */
+    @NonNull private final Map<Long, int[]> mLinuxEdges = new HashMap<>();
+    /**
      * Saved Linux windows waiting, after a restart, for the host's replay ({@link #linuxReplayEnded}):
      * window id to the host id it showed, or {@link LinuxWindowReturn#NO_LINUX_ID}.
      */
@@ -1770,6 +1777,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (changed) scheduleSave();
     }
 
+    /**
+     * Linux host window {@code linuxId}'s first and last row are each one solid opaque colour
+     * ({@code top}, {@code bottom}: {@code 0xFFRRGGBB}) or not (0): the bar facing the row wears it
+     * ({@link TitleBarJoin}). Told on a change; a window the desktop does not show is remembered
+     * until it does.
+     */
+    public void linuxEdgeRows(long linuxId, int top, int bottom) {
+        if (mDestroyed) return;
+        if (top == 0 && bottom == 0) {
+            mLinuxEdges.remove(linuxId);
+        } else {
+            int[] edges = mLinuxEdges.get(linuxId);
+            if (edges == null) mLinuxEdges.put(linuxId, new int[] {top, bottom});
+            else {
+                edges[0] = top;
+                edges[1] = bottom;
+            }
+        }
+        long id = windowOfLinux(linuxId);
+        TilingDesktopView.WindowFrame frame = id == TilingStack.NO_WINDOW ? null : mView.frameOf(id);
+        if (frame != null) frame.setLinuxEdgeRows(top, bottom);
+    }
+
     /** The Linux host window ids this desktop's windows show. */
     @NonNull
     public java.util.Collection<Long> linuxWindowIds() {
@@ -1778,6 +1808,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** Linux host window {@code linuxId} is gone (its app closed it or ended): its window closes. */
     public void linuxWindowGone(long linuxId) {
+        mLinuxEdges.remove(linuxId);
         long id = windowOfLinux(linuxId);
         if (id != TilingStack.NO_WINDOW) closeWindow(id);
     }
@@ -1787,6 +1818,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * windows still waiting for a replay keep waiting.
      */
     public void linuxWindowsGone() {
+        mLinuxEdges.clear();
         for (long id : new ArrayList<>(mLinux.keySet())) closeWindow(id);
     }
 
@@ -3200,7 +3232,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mPictures.drop(id);
         TilingWindow window = mStack.window(id);
         if (window != null && window.kind() != WindowKind.SHELL) letContentGo(window);
-        mLinux.remove(id);
+        Long closedLinux = mLinux.remove(id);
+        if (closedLinux != null) mLinuxEdges.remove(closedLinux);
         mLinuxWaiting.remove(id);
         mRelaunch.forget(id);
         mSizeStep.remove(id);
@@ -4057,8 +4090,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (content == null || window.kind() == WindowKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID) return;
         if (content.attach(id, contentId, frame)) {
             mAttached.add(id);
-            if (window.kind() == WindowKind.LINUX_APP) frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
-            else frame.setCardGround();
+            if (window.kind() == WindowKind.LINUX_APP) {
+                frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
+                int[] edges = mLinuxEdges.get(contentId);
+                frame.setLinuxEdgeRows(edges == null ? 0 : edges[0], edges == null ? 0 : edges[1]);
+            } else frame.setCardGround();
         } else if (mAttached.contains(id)) letContentGo(window);
     }
 

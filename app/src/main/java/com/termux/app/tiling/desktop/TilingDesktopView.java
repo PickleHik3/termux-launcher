@@ -52,6 +52,7 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
 import com.termux.app.tiling.WallpaperTap;
+import com.termux.app.tiling.WindowKind;
 import com.termux.app.tiling.WindowMarkLook;
 import com.termux.app.tiling.WindowMarkPainter;
 import com.termux.app.tiling.navigation.NavigationDrop;
@@ -4386,8 +4387,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mJoinTerminal != null) {
                     mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
                     mJoinTerminal = null;
-                    mJoinBar = null;
                 }
+                mJoinBar = null;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
                 invalidate();
                 return;
@@ -4575,31 +4576,48 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         // The terminal whose row facing the bar the bar wears (TitleBarJoin), the bar and the view
-        // that draws it; the terminal tells us when its edge rows changed, never per frame.
+        // that draws it; the terminal tells us when its edge rows changed, never per frame. A Linux
+        // window's rows come from the host instead ({@link #setLinuxEdgeRows}).
+        private int mLinuxTopRow;
+        private int mLinuxBottomRow;
         @Nullable private com.termux.view.TerminalView mJoinTerminal;
         @Nullable private TilingTabStrip mJoinBar;
         @Nullable private View mJoinHost;
         @NonNull private final com.termux.view.TerminalView.EdgeRowListener mOnEdgeRows = this::onEdgeRows;
 
         /**
-         * Has {@code bar} (drawn by {@code host}) wear the row of this frame's terminal that faces
-         * it, when {@code bar}'s shown window is a shell; true when the bar's look changed. The
-         * terminal samples its edge rows for as long as it is watched, with the pane margin fill
-         * left as it was.
+         * Has {@code bar} (drawn by {@code host}) wear the row of this frame's content that faces
+         * it, when {@code bar}'s shown window is a shell or a Linux window; true when the bar's look
+         * changed. The terminal samples its edge rows for as long as it is watched, with the pane
+         * margin fill left as it was; a Linux window's come from the host.
          */
         boolean joinTopRow(@NonNull TilingTabStrip bar, @NonNull View host) {
-            com.termux.view.TerminalView terminal = bar.shownIsShell() ? terminalIn(this, 0) : null;
+            WindowKind kind = bar.shown();
+            com.termux.view.TerminalView terminal = kind == WindowKind.SHELL ? terminalIn(this, 0) : null;
             if (terminal != mJoinTerminal) {
                 if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
                 mJoinTerminal = terminal;
                 if (terminal != null) terminal.setEdgeRowListener(mOnEdgeRows);
             }
-            mJoinBar = terminal == null ? null : bar;
+            mJoinBar = terminal != null || kind == WindowKind.LINUX_APP ? bar : null;
             mJoinHost = host;
             return bar.setTopRow(sampledRow(terminal, bar));
         }
 
+        /**
+         * The solid colours of the first and the last row of the Linux window this frame shows, as
+         * the host read them (0 for a row that is not one); the bar facing the row wears it. Does
+         * nothing when they are the ones held, and no bar means nothing to redress.
+         */
+        void setLinuxEdgeRows(int top, int bottom) {
+            if (mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
+            mLinuxTopRow = top;
+            mLinuxBottomRow = bottom;
+            onEdgeRows();
+        }
+
         private int sampledRow(@Nullable com.termux.view.TerminalView terminal, @NonNull TilingTabStrip bar) {
+            if (bar.shown() == WindowKind.LINUX_APP) return bar.atBottom() ? mLinuxBottomRow : mLinuxTopRow;
             if (terminal == null) return 0;
             return bar.atBottom() ? terminal.getEdgeRowSolidBottom() : terminal.getEdgeRowSolidTop();
         }

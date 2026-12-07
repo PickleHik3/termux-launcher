@@ -33,13 +33,33 @@ public class TitleBarJoinTest {
         assertEquals(TINT, TitleBarJoin.barColour(WindowKind.SHELL, 0x00112233, TINT));
     }
 
-    @Test public void linuxAndDisplayKeepTheirTintAndEndStraight() {
-        for (WindowKind kind : new WindowKind[] {WindowKind.LINUX_APP, WindowKind.DISPLAY}) {
-            assertEquals(TINT, TitleBarJoin.barColour(kind, ROW, TINT));
-            assertFalse(TitleBarJoin.fades(kind, 0));
-            assertFalse(TitleBarJoin.fades(kind, ROW));
-            assertEquals(INK, TitleBarJoin.ink(kind, ROW, INK));
-        }
+    @Test public void aLinuxWindowWithASolidRowWearsItAsAShellDoes() {
+        assertTrue(TitleBarJoin.wearsRow(WindowKind.LINUX_APP, ROW));
+        assertEquals(ROW, TitleBarJoin.barColour(WindowKind.LINUX_APP, ROW, TINT));
+        assertFalse(TitleBarJoin.fades(WindowKind.LINUX_APP, ROW));
+        assertEquals(TitleBarJoin.ink(WindowKind.SHELL, ROW, INK), TitleBarJoin.ink(WindowKind.LINUX_APP, ROW, INK));
+        assertEquals(TitleBarJoin.INK_ON_DARK, TitleBarJoin.ink(WindowKind.LINUX_APP, 0xFF1E1E2E, INK));
+        assertEquals(TitleBarJoin.INK_ON_LIGHT, TitleBarJoin.ink(WindowKind.LINUX_APP, 0xFFEFF1F5, INK));
+    }
+
+    @Test public void aLinuxWindowWithNoRowKeepsItsTintAndEndsStraight() {
+        assertEquals(TINT, TitleBarJoin.barColour(WindowKind.LINUX_APP, 0, TINT));
+        assertFalse(TitleBarJoin.fades(WindowKind.LINUX_APP, 0));
+        assertEquals(INK, TitleBarJoin.ink(WindowKind.LINUX_APP, 0, INK));
+    }
+
+    @Test public void aDisplayNeverWearsARowAndAlwaysEndsStraight() {
+        assertFalse(TitleBarJoin.readsRow(WindowKind.DISPLAY));
+        assertEquals(TINT, TitleBarJoin.barColour(WindowKind.DISPLAY, ROW, TINT));
+        assertFalse(TitleBarJoin.fades(WindowKind.DISPLAY, 0));
+        assertFalse(TitleBarJoin.fades(WindowKind.DISPLAY, ROW));
+        assertEquals(INK, TitleBarJoin.ink(WindowKind.DISPLAY, ROW, INK));
+    }
+
+    @Test public void onlyAShellAndALinuxWindowReadARow() {
+        assertTrue(TitleBarJoin.readsRow(WindowKind.SHELL));
+        assertTrue(TitleBarJoin.readsRow(WindowKind.LINUX_APP));
+        assertFalse(TitleBarJoin.readsRow(WindowKind.ASSISTANT));
     }
 
     @Test public void anAssistantIsUnchanged() {
