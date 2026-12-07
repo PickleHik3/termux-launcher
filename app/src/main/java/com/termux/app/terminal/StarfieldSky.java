@@ -74,7 +74,42 @@ public final class StarfieldSky {
      */
     public static final float NIGHT_TINT = 0.30f;
 
+    /**
+     * Over the Starfield the glass samples the wallpaper blurred, its stars with it: soft blobs
+     * of all three layers, the near ones where the wallpaper draws them. The pane takes that
+     * light off before it draws its own sky: per pixel, the glass's local mean (the pixel and
+     * four neighbours {@link #GLASS_SMOOTH_PX} away) less the darkest of {@link #GLASS_RING_TAPS}
+     * samples on a ring {@link #GLASS_RING} screen heights out, which reaches past a blurred
+     * near star with its glint. A smooth sky, the tint, the veil and the grain's texture stay.
+     */
+    public static final float GLASS_RING = 0.035f;
+    public static final float GLASS_SMOOTH_PX = 1.5f;
+    public static final int GLASS_RING_TAPS = 8;
+
+    /** One channel of the glass a pane samples, at view px ({@code x}, {@code y}). */
+    public interface Glass {
+        float at(float x, float y);
+    }
+
     private StarfieldSky() {}
+
+    /**
+     * The glass at view px ({@code x}, {@code y}) with the wallpaper's starlight taken off, for a
+     * ring {@code ringPx} view px out: what {@link StarfieldEffect} draws its one sky over.
+     */
+    public static float starlessGlass(@NonNull Glass glass, float x, float y, float ringPx) {
+        float g = glass.at(x, y);
+        float d = GLASS_SMOOTH_PX;
+        float mean = (g + glass.at(x + d, y) + glass.at(x - d, y) + glass.at(x, y + d)
+            + glass.at(x, y - d)) * 0.2f;
+        float low = mean;
+        for (int i = 0; i < GLASS_RING_TAPS; i++) {
+            double t = i * (2.0 * Math.PI / GLASS_RING_TAPS);
+            low = Math.min(low, glass.at(x + ringPx * (float) Math.cos(t),
+                y + ringPx * (float) Math.sin(t)));
+        }
+        return g - Math.max(mean - low, 0f);
+    }
 
     /** The sky point of window px ({@code x}, {@code y}) in a window {@code rootHeight} px tall. */
     public static void skyPoint(float rootHeight, float x, float y, @NonNull float[] out) {
