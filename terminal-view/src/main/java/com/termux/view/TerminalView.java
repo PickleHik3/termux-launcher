@@ -273,6 +273,19 @@ public final class TerminalView extends View {
         void onPaddingFillColorsChanged();
     }
 
+    /**
+     * A second reader of the edge colours, for a chrome strip that joins the top or bottom row (a
+     * Terl window's titlebar): while one is set the colours are sampled even with padding fill off,
+     * and no margin is painted for it. Told only when they changed, like the padding fill's.
+     */
+    @Nullable
+    private EdgeRowListener mEdgeRowListener;
+
+    /** See {@link #mEdgeRowListener}. */
+    public interface EdgeRowListener {
+        void onEdgeRowsChanged();
+    }
+
     private TextSelectionCursorController mTextSelectionCursorController;
 
     /**
@@ -4570,6 +4583,46 @@ public final class TerminalView extends View {
         return mPaddingFillEnabled;
     }
 
+    /** See {@link #mEdgeRowListener}; null stops the sampling that only it asked for. */
+    public void setEdgeRowListener(@Nullable EdgeRowListener listener) {
+        if (mEdgeRowListener == listener) return;
+        mEdgeRowListener = listener;
+        if (listener == null && !mPaddingFillEnabled) {
+            // Nothing keeps the colours fresh now: forget them, so a later reader never sees stale ones.
+            mEdgeColorsColumns = 0;
+            mEdgeColorsRows = 0;
+        } else {
+            invalidate();
+        }
+    }
+
+    /** Stops {@code listener}'s sampling, unless another reader has taken the slot since. */
+    public void removeEdgeRowListener(@Nullable EdgeRowListener listener) {
+        if (listener != null && mEdgeRowListener == listener) setEdgeRowListener(null);
+    }
+
+    /**
+     * The one colour the top visible row has across its whole width, or 0 when it is not one solid
+     * colour (a cell on the default background, two colours) or nothing is sampled.
+     */
+    public int getEdgeRowSolidTop() {
+        return solidColour(mEdgeTopColors, mEdgeColorsColumns);
+    }
+
+    /** {@link #getEdgeRowSolidTop()} for the bottom visible row. */
+    public int getEdgeRowSolidBottom() {
+        return solidColour(mEdgeBottomColors, mEdgeColorsColumns);
+    }
+
+    /** The colour all of {@code colors}' first {@code count} entries share, else 0 (also for none). */
+    static int solidColour(int[] colors, int count) {
+        if (count <= 0 || count > colors.length) return 0;
+        final int first = colors[0];
+        if (first == 0) return 0;
+        for (int i = 1; i < count; i++) if (colors[i] != first) return 0;
+        return first;
+    }
+
     /** The pane frame around this view calls this once it knows this view is its terminal child. */
     public void setPaddingFillListener(@Nullable PaddingFillListener listener) {
         mPaddingFillListener = listener;
@@ -4642,7 +4695,7 @@ public final class TerminalView extends View {
      * behind are this frame's.
      */
     public void computeEdgeColorsIfEnabled() {
-        if (mPaddingFillEnabled) computeEdgeColors();
+        if (mPaddingFillEnabled || mEdgeRowListener != null) computeEdgeColors();
     }
 
     /**
@@ -4715,7 +4768,9 @@ public final class TerminalView extends View {
             System.arraycopy(mEdgeBottomColors, 0, mPrevEdgeBottomColors, 0, columns);
             System.arraycopy(mEdgeLeftColors, 0, mPrevEdgeLeftColors, 0, rows);
             System.arraycopy(mEdgeRightColors, 0, mPrevEdgeRightColors, 0, rows);
-            if (mPaddingFillListener != null) mPaddingFillListener.onPaddingFillColorsChanged();
+            if (mPaddingFillEnabled && mPaddingFillListener != null)
+                mPaddingFillListener.onPaddingFillColorsChanged();
+            if (mEdgeRowListener != null) mEdgeRowListener.onEdgeRowsChanged();
         }
     }
 
@@ -4757,6 +4812,7 @@ public final class TerminalView extends View {
         mEdgeColorsColumns = 0;
         mEdgeColorsRows = 0;
         if (mPaddingFillListener != null) mPaddingFillListener.onPaddingFillColorsChanged();
+        if (mEdgeRowListener != null) mEdgeRowListener.onEdgeRowsChanged();
     }
 
     /**

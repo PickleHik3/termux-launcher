@@ -35,4 +35,17 @@ public class EdgeFillWholeRowTest {
         TerminalView.keepOnlyWholeRow(colors, 3);
         assertArrayEquals(new int[] {BAR, BAR, BAR, 0}, colors);
     }
+
+    @Test
+    public void aRowOfOneColourIsSolid() {
+        org.junit.Assert.assertEquals(BAR, TerminalView.solidColour(new int[] {BAR, BAR, BAR, 0}, 3));
+    }
+
+    @Test
+    public void aRowOfTwoColoursOrAGapIsNotSolid() {
+        org.junit.Assert.assertEquals(0, TerminalView.solidColour(new int[] {BAR, PILL, BAR}, 3));
+        org.junit.Assert.assertEquals(0, TerminalView.solidColour(new int[] {0, 0, 0}, 3));
+        org.junit.Assert.assertEquals(0, TerminalView.solidColour(new int[] {BAR}, 0));
+        org.junit.Assert.assertEquals(0, TerminalView.solidColour(new int[] {BAR}, 2));
+    }
 }
