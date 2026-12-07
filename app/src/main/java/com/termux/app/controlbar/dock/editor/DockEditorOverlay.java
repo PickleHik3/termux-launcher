@@ -1112,6 +1112,9 @@ final class DockEditorOverlay extends View {
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                if (mBoard) android.util.Log.i("ArrangeAddRow", android.os.SystemClock.uptimeMillis() + " overlay down raw="
+                    + event.getX() + "," + event.getY() + " board=" + x + "," + y + " pageLine=" + mPageLine + " lineY=" + mPageLineY
+                    + " addRow=" + mAddRow + " card=" + mGeometry.card + " ownedElsewhere=" + mOwnedElsewhere);
                 endRowSwipe(true);
                 resetTouch();
                 mLastX = x;
@@ -1213,6 +1216,8 @@ final class DockEditorOverlay extends View {
                     resetTouch();
                     return true;
                 }
+                if (mBoard) android.util.Log.i("ArrangeAddRow", android.os.SystemClock.uptimeMillis() + " overlay up board=" + x + "," + y
+                    + " downAddRow=" + mDownAddRow + " inAddRow=" + mAddRow.contains(x, y));
                 if (mDownAddRow && mAddRow.contains(x, y)) {
                     resetTouch();
                     mController.addRow();
