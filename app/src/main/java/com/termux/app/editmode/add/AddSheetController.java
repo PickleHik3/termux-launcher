@@ -672,11 +672,30 @@ public final class AddSheetController implements EditModeController.AddSheet {
     @Nullable private DockTableAdapter mShelfTable;
     @Nullable private String mShelfPage;
 
-    /** The Dock's target: the provider that owns the Dock, when it takes picks. */
+    /**
+     * The Dock's target: the provider that owns the Dock when it takes picks, else the one provider
+     * that takes a Dock entry ({@code entries}, the Add sheet's Dock part). The thing named Dock is
+     * edit mode's own, so its owner is never the Dock editor that places the entries.
+     */
+    @Nullable
+    private AddTarget dockTarget(@NonNull List<AddItem> entries) {
+        ThingProvider owner = mHost.providerOf(com.termux.app.things.ThingIds.DOCK);
+        if (owner instanceof AddTarget) return (AddTarget) owner;
+        for (ThingProvider provider : mHost.providers()) {
+            if (!(provider instanceof AddTarget)) continue;
+            for (int i = 0; i < entries.size(); i++) {
+                if (AddItem.KIND_DOCK.equals(entries.get(i).kind)
+                    && ((AddTarget) provider).canPlace(entries.get(i), null)) {
+                    return (AddTarget) provider;
+                }
+            }
+        }
+        return null;
+    }
+
     @Nullable
     private AddTarget dockTarget() {
-        ThingProvider owner = mHost.providerOf(com.termux.app.things.ThingIds.DOCK);
-        return owner instanceof AddTarget ? (AddTarget) owner : null;
+        return dockTarget(mHost.dockItems());
     }
 
     /**
@@ -717,10 +736,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
     @Override
     public void refreshShelf() {
         DockTableAdapter table = mShelfTable;
-        AddTarget target = dockTarget();
         if (table == null) return;
         Context context = mHost.context();
-        List<AddItem> items = target == null ? Collections.emptyList() : mHost.dockItems();
+        List<AddItem> items = mHost.dockItems();
+        AddTarget target = dockTarget(items);
+        if (target == null) items = Collections.emptyList();
         table.submit(DockShelf.cells(items, item -> target != null && target.canPlace(item, null), mShelfPage,
             context.getString(R.string.dock_quick_back)));
     }

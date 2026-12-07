@@ -80,6 +80,17 @@ public class AddSheetControllerTest {
         assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(1));
     }
 
+    /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */
+    @Test public void theShelfOffersTheDockEntriesWhenEditModeOwnsTheDockThing() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        androidx.recyclerview.widget.RecyclerView list =
+            (androidx.recyclerview.widget.RecyclerView) ((ViewGroup) shelf).getChildAt(0);
+        assertTrue("the shelf has tiles", list.getAdapter().getItemCount() > 0);
+    }
+
     /** Each tab names what it searches; Pages has nothing to search and hides the field. */
     @Test public void eachTabHasItsOwnSearchHintAndPagesHasNone() {
         Fixture f = new Fixture();
