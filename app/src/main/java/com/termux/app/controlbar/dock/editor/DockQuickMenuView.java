@@ -36,7 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Quick add's menu (spec "Quick add"): a small card on the physical surface in the SHEETS layer,
+ * Quick add's menu (spec "Quick add"): a small card on the physical surface in the EDITOR layer,
  * anchored where it was opened (a held empty Dock cell, or the Dock card's Add), dressed as the Home
  * hold menu is. It shows the short list; Extra keys › and Custom… turn the same card to their page
  * with a Back row at its top. A pick closes the card and goes to the owner; a touch outside closes
@@ -198,11 +198,11 @@ final class DockQuickMenuView extends FrameLayout {
     }
 
     /**
-     * Opens the card in the SHEETS layer of {@code root}'s window, its corner at ({@code rawX},
-     * {@code rawY}), screen pixels. False when there is no sheets layer.
+     * Opens the card in the EDITOR layer of {@code root}'s window, in front of the Dock editor's overlay and cards, its corner at ({@code rawX},
+     * {@code rawY}), screen pixels. False when there is no editor layer.
      */
     boolean show(@NonNull View root, float rawX, float rawY) {
-        ViewGroup host = sheetsHost(root);
+        ViewGroup host = editorHost(root);
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
         mRawX = rawX;
         mRawY = rawY;
@@ -215,9 +215,9 @@ final class DockQuickMenuView extends FrameLayout {
     }
 
     @Nullable
-    private ViewGroup sheetsHost(@NonNull View root) {
+    private ViewGroup editorHost(@NonNull View root) {
         if (getParent() instanceof ViewGroup) return (ViewGroup) getParent();
-        return WindowLayers.host(id -> root.getRootView().findViewById(id), WindowLayer.SHEETS);
+        return WindowLayers.host(id -> root.getRootView().findViewById(id), WindowLayer.EDITOR);
     }
 
     /** Places the card at the press, inside its host, as tall as its rows up to the cap. */
