@@ -22,6 +22,7 @@ import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.termux.PerformanceRowPolicy.Reason;
 import com.termux.app.terminal.PaneRetroEffect;
+import com.termux.app.terminal.PaneRetroStyle;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
@@ -144,21 +145,34 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
         if (effect != null) {
             Reason reason = PerformanceRowPolicy.terminalEffect(facts);
             effect.setEnabled(reason.enabled());
-            offerEffects(effect, PaneRetroEffect.starfieldOffered(Build.VERSION.SDK_INT,
+            boolean starfield = PaneRetroEffect.starfieldOffered(Build.VERSION.SDK_INT,
                 PaneRetroEffect.terminalGlassOn(prefs.isUseSystemWallpaperEnabled(),
                     prefs.getTerminalGlassBlurRadius(),
-                    prefs.getTerminalGlassGrain(), prefs.isTerminalBorderEnabled())));
-            String stored = prefs.getTerminalRetroEffect();
-            if (stored != null && !stored.equals(effect.getValue())) effect.setValue(stored);
+                    prefs.getTerminalGlassGrain(), prefs.isTerminalBorderEnabled()));
+            offerEffects(effect, starfield);
+            // A stored Starfield that is not offered reads as None, and stays stored: the row
+            // only shows what is stored, so showing it saves nothing.
+            String shown = shownEffect(prefs.getTerminalRetroEffect(), starfield);
+            if (shown != null && !shown.equals(effect.getValue())) {
+                boolean persistent = effect.isPersistent();
+                effect.setPersistent(false);
+                effect.setValue(shown);
+                effect.setPersistent(persistent);
+            }
             // A list shows no value of its own, so a greyed one names the choice the preset wrote.
-            // A stored Starfield that is not offered reads as None, and stays stored.
             CharSequence entry = effect.getEntry();
-            if (entry == null && effect.getEntries() != null && effect.getEntries().length > 0)
-                entry = effect.getEntries()[0];
             effect.setSummary(reason == Reason.SET_BY_LOW_MEMORY_PRESET && entry != null
                 ? getString(R.string.settings_performance_set_by_preset_value, entry)
                 : summary(reason, R.string.settings_performance_terminal_effect_summary));
         }
+    }
+
+    /** The effect the list shows for {@code stored}: None for a Starfield that is not offered. */
+    @Nullable
+    static String shownEffect(@Nullable String stored, boolean starfieldOffered) {
+        if (!starfieldOffered && PaneRetroStyle.STARFIELD.id().equals(stored))
+            return PaneRetroStyle.NONE.id();
+        return stored;
     }
 
     /** The effect list without Starfield (the last entry) unless it is offered. */
