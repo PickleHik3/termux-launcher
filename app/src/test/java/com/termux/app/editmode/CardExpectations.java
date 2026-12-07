@@ -97,7 +97,7 @@ final class CardExpectations {
         status.put("Position", new String[] {"bar.statusPlace"});
         status.put("Status style", new String[] {"bar.style"});
         status.put("Readings look", new String[] {"bar.detail"});
-        status.put("Readings", new String[] {"bar.readings"});
+        status.put("Shows", new String[] {"bar.readings"});
 
         Map<String, String[]> ws = card("Workspace");
         ws.put("Opacity", new String[] {"look.own.WINDOWS.OPACITY"});
