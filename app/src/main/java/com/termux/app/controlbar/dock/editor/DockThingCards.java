@@ -18,6 +18,7 @@ import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -80,11 +81,50 @@ final class DockThingCards {
         int width = item.width();
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
             context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
-            width > item.block().minCells(),
+            width > StatusPieces.minCells(item),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
+        if (item.block() == DockBlock.PINNED_APPS) azOption(context, column, controller, spot);
+        if (item.block() == DockBlock.STATUS) {
+            pieces(context, column, controller, spot, item);
+            if (StatusPieces.has(item.pieces(), StatusPieces.READINGS)) readings(context, column, editMode);
+        }
         if (item.block() == DockBlock.READINGS) readings(context, column, editMode);
+    }
+
+    /** The pieces' words on a Status card, in {@link #PIECES}' order. */
+    private static final int[] PIECES = {StatusPieces.CHIP, StatusPieces.MARKS, StatusPieces.READINGS};
+    private static final int[] PIECE_NAMES = {R.string.dock_status_place, R.string.dock_status_marks,
+        R.string.dock_status_readings};
+
+    /** A Status's card: one chip per piece, on while shown; the last piece shown stays on. */
+    private static void pieces(@NonNull Context context, @NonNull LinearLayout column,
+                               @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
+                               @NonNull DockItem item) {
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setTag(Boolean.TRUE);
+        column.addView(chips);
+        for (int i = 0; i < PIECES.length; i++) {
+            int piece = PIECES[i];
+            boolean on = StatusPieces.has(item.pieces(), piece);
+            DockEditorLook.chip(context, chips, context.getString(PIECE_NAMES[i]), on,
+                v -> controller.setStatusPieces(spot, StatusPieces.toggled(item.pieces(), piece, !on)));
+        }
+    }
+
+    /** The Apps row's A–Z option: on while the A–Z strip sits right under its row. */
+    private static void azOption(@NonNull Context context, @NonNull LinearLayout column,
+                                 @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
+        if (spot.page != 0) return;
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setTag(Boolean.TRUE);
+        column.addView(chips);
+        boolean on = controller.hasAzStrip(spot.row);
+        DockEditorLook.chip(context, chips, context.getString(R.string.dock_apps_az), on,
+            v -> controller.setAzStrip(spot.row, !on));
     }
 
     /**
@@ -150,7 +190,14 @@ final class DockThingCards {
             typing ? R.string.dock_editor_show_down : R.string.dock_editor_show_typing, controller::toggleTyping);
         View[] glyphs;
         // Add opens the one Add sheet; what is picked lands in the first free cell.
-        View add = glyph(context, R.drawable.ic_rl_add, R.string.dock_things_add, () -> controller.openAddAt(null));
+        View add = DockEditorLook.glyphButton(context, R.drawable.ic_rl_add, context.getString(R.string.dock_things_add),
+            DockEditorLook.ink(context));
+        // Add opens quick add's menu at the glyph; what is picked lands in the first free cell.
+        add.setOnClickListener(v -> {
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            controller.openMenuAt(null, at[0] + v.getWidth() / 2f, at[1] + v.getHeight() / 2f);
+        });
         if (kind == DockLayoutKind.HOME) {
             glyphs = new View[] {add, keyboard};
         } else {

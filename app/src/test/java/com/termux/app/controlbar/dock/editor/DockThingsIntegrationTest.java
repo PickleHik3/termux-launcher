@@ -280,6 +280,20 @@ public class DockThingsIntegrationTest {
     private View tapTarget(@NonNull String says) {
         layout();
         View view = described(editorLayer, says);
+        // Quick add keeps keys behind Extra keys and the forms behind Custom: turn to them.
+        int[] doors = {R.string.dock_quick_extra_keys, R.string.dock_quick_custom};
+        for (int i = 0; i < doors.length && view == null; i++) {
+            View door = described(editorLayer, activity.getString(doors[i]));
+            if (door == null) continue;
+            door.performClick();
+            layout();
+            view = described(editorLayer, says);
+            View back = view == null ? described(editorLayer, activity.getString(R.string.dock_quick_back)) : null;
+            if (back != null) {
+                back.performClick();
+                layout();
+            }
+        }
         assertNotNull("nothing on screen says " + says, view);
         return view;
     }
@@ -429,17 +443,20 @@ public class DockThingsIntegrationTest {
         open();
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
         assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
-        // Home edited while Terminal stays in front: Home's marks and readings are offered.
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
+        // Home edited while Terminal stays in front: Home's catalogue, Status as one item (placed, so not offered).
         controller().chooseKind(DockLayoutKind.HOME);
         assertEquals(DockLayoutKind.TERMINAL, front);
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.READINGS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         things.attach(null);
         // Home in front, Terminal edited: Terminal's catalogue again, though Home is in front.
         front = DockLayoutKind.HOME;
         openAsStored();
         assertEquals(DockLayoutKind.HOME, controller().kind());
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        // The shipped Home row already holds its one Status, and the pieces are never offered apart.
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertEquals(DockLayoutKind.HOME, front);
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
@@ -827,6 +844,76 @@ public class DockThingsIntegrationTest {
         DockEditorStage.Box card = controller().geometry().card;
         assertTrue("ring " + rings.get(0), rings.get(0).right <= card.right);
         assertTrue(rings.get(0).left >= card.left);
+    }
+
+    /** The overlay with the editor open on {@code layout}; the centre of the first free cell of row 0. */
+    private float[] overlayWithFreeCell(@NonNull DockLayout layout) {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        openAsStored();
+        layout();
+        assertNotNull(things.overlay());
+        things.overlay().update();
+        DockEditorStage.Row row = controller().geometry().rows.get(0);
+        for (int c = 0; c < row.cells.size(); c++) {
+            if (row.itemAt(controller().page(), c) != null) continue;
+            return new float[] {row.cells.get(c).centerX(), row.cells.get(c).centerY()};
+        }
+        throw new AssertionError("the test row has a free cell");
+    }
+
+    /** A press at ({@code x}, {@code y}) on the overlay, a move {@code dx} to the side, and the finger up. */
+    private void swipeOverlay(float x, float y, float dx) {
+        DockEditorOverlay overlay = things.overlay();
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        overlay.dispatchTouchEvent(down);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, x + dx / 2, y, 0);
+        overlay.dispatchTouchEvent(move);
+        android.view.MotionEvent more = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_MOVE, x + dx, y, 0);
+        overlay.dispatchTouchEvent(more);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, x + dx, y, 0);
+        overlay.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        more.recycle();
+        up.recycle();
+    }
+
+    @Test
+    public void aSwipeThatStartsOnAnEmptyCellTurnsThePagesOfItsRow() {
+        List<List<DockItem>> pages = Arrays.asList(
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
+        float[] at = overlayWithFreeCell(turning);
+        assertEquals(2, controller().pageCount());
+        assertEquals(0, controller().page());
+        swipeOverlay(at[0], at[1], -300);
+        assertEquals("the finger going left brings the next page", 1, controller().page());
+        assertTrue("nothing selected", controller().selection().isEmpty());
+        assertEquals("nothing moved", turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aSwipeFromAnEmptyCellOnARowWithOnePageDoesNothing() {
+        float[] at = overlayWithFreeCell(keys("a", "b"));
+        DockLayout before = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL);
+        swipeOverlay(at[0], at[1], -300);
+        assertEquals(0, controller().page());
+        assertTrue(controller().selection().isEmpty());
+        assertEquals(before, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aPressOnAnEmptyCellThatDoesNotTravelTurnsNoPage() {
+        List<List<DockItem>> pages = Arrays.asList(
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+        float[] at = overlayWithFreeCell(DockLayout.of(Collections.singletonList(
+            new DockRow(pages, DockRow.Show.ALWAYS, false))));
+        swipeOverlay(at[0], at[1], 1);
+        assertEquals(0, controller().page());
     }
 
     @Test

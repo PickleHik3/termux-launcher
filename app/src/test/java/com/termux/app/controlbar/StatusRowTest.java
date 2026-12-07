@@ -110,7 +110,7 @@ public class StatusRowTest {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         List<DockItem> items = StatusRow.topItems(home);
         assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS), blocks(items));
-        assertEquals(home.rows().get(0).itemsOf(0), items);
+        assertEquals(com.termux.app.controlbar.dock.StatusPieces.expand(home.rows().get(0).itemsOf(0).get(0)), items);
     }
 
     @Test
@@ -119,6 +119,7 @@ public class StatusRowTest {
             DockItem.block(DockBlock.READINGS, 0, 3), DockItem.block(DockBlock.PLACE, 4, 2)));
         DockLayout home = DockLayout.of(Collections.singletonList(row));
         assertEquals(Arrays.asList(DockBlock.READINGS, DockBlock.PLACE), blocks(StatusRow.topItems(home)));
+        // Loose pieces with no Status: the missing piece is offered on its own.
         assertEquals(Collections.singletonList(DockBlock.MARKS), StatusRow.topAddable(home));
     }
 
@@ -148,8 +149,7 @@ public class StatusRowTest {
     public void aLayoutWithoutStatusDrawsNoneAndOffersAllThree() {
         DockLayout saved = DockLayoutDefaults.home(false, false, false);
         assertEquals(Collections.<DockBlock>emptyList(), blocks(StatusRow.topItems(saved)));
-        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
-            StatusRow.topAddable(saved));
+        assertEquals(Collections.singletonList(DockBlock.STATUS), StatusRow.topAddable(saved));
     }
 
     @Test

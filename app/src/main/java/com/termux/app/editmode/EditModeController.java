@@ -3704,7 +3704,9 @@ public final class EditModeController {
             card.addView(rowLabel(context, placeNames[i]));
             ToolRow row = new ToolRow(context, toolStyle(), on -> {
                 if (mSession == null) return;
-                mSession.setBarTools(place, on.isEmpty() ? "-" : android.text.TextUtils.join(",", on));
+                EditSession.Bar now = barSettings();
+                // App drawer and Search are not switches (quick add adds them); the stored list keeps them.
+                mSession.setBarTools(place, DockToolSwitches.written(now == null ? null : now.tools(place), on));
                 refresh();
             });
             mToolRows.put(place, row);
@@ -3956,7 +3958,7 @@ public final class EditModeController {
             if (!"-".equals(stored) && !stored.isEmpty()) {
                 for (String tool : stored.split(",")) if (!tool.isEmpty()) on.add(tool);
             }
-            entry.getValue().show(bar.toolOptions(entry.getKey()), on);
+            entry.getValue().show(DockToolSwitches.shown(bar.toolOptions(entry.getKey())), on);
         }
     }
 

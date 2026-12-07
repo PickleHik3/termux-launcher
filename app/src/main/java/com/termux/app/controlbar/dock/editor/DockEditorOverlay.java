@@ -108,6 +108,22 @@ final class DockEditorOverlay extends View {
     private Drag mDrag = Drag.NONE;
     private boolean mDragging;
     private float mDownX;
+    /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
+    private float mDownRawX;
+    private float mDownRawY;
+    private long mDownTime;
+    /** Where a sideways swipe from an empty cell turns its row's pages (the Dock editor's own row swipe). */
+    interface RowSwipe {
+        /** A swipe began on row {@code row}; false when that row has no pages to turn. */
+        boolean begin(int row, float downX, float downY, float x, float y, long downTime);
+
+        void move(float x, float y);
+
+        void end(boolean canceled);
+    }
+
+    @Nullable private RowSwipe mRowSwipe;
+    private boolean mRowSwiping;
     private float mDownY;
     @Nullable private RectF mGhost;
     private boolean mGhostValid = true;
@@ -147,7 +163,8 @@ final class DockEditorOverlay extends View {
         mLongPressTarget = null;
         if (target == null || mDragging) return;
         mLongPressed = true;
-        mController.longPress(target);
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) mController.holdEmpty(target, mDownRawX, mDownRawY);
+        else mController.longPress(target);
     }
 
 
@@ -198,6 +215,10 @@ final class DockEditorOverlay extends View {
         mSaidText.setTextAlign(Paint.Align.CENTER);
         // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
         setClickable(true);
+    }
+
+    void setRowSwipe(@Nullable RowSwipe swipe) {
+        mRowSwipe = swipe;
     }
 
     /** Edit mode owns the touches on the Dock (true): only the page line's taps are taken here. */
@@ -527,6 +548,7 @@ final class DockEditorOverlay extends View {
         float y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                endRowSwipe(true);
                 resetTouch();
                 mLastX = x;
                 mLastY = y;
@@ -542,8 +564,23 @@ final class DockEditorOverlay extends View {
                         return true;
                     }
                 }
-                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen.
-                if (mOwnedElsewhere) return false;
+                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
+                // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
+                if (mOwnedElsewhere) {
+                    Target empty = mGestures.hit(mGeometry, Selection.NONE, x, y);
+                    if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
+                    mDown = empty;
+                    mDrag = Drag.NONE;
+                    mDownX = x;
+                    mDownY = y;
+                    mDownRawX = event.getRawX();
+                    mDownRawY = event.getRawY();
+                    mDownTime = event.getDownTime();
+                    mLongPressTarget = empty;
+                    postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
@@ -566,7 +603,20 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
-                if (mOwnedElsewhere) return true;
+                if (mOwnedElsewhere) {
+                    // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
+                    // which turns that row's pages as one that starts on an item does.
+                    if (mRowSwiping) {
+                        if (mRowSwipe != null) mRowSwipe.move(x, y);
+                    } else if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                        removeCallbacks(mLongPress);
+                        mDragging = true;
+                        RowSwipe swipe = mRowSwipe;
+                        mRowSwiping = swipe != null && mDown.row >= 0
+                            && swipe.begin(mDown.row, mDownX, mDownY, x, y, mDownTime);
+                    }
+                    return true;
+                }
                 if (mDown == null) return true;
                 if (mLongPressTarget != null && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
                     removeCallbacks(mLongPress);
@@ -584,6 +634,11 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                if (mRowSwiping) {
+                    endRowSwipe(false);
+                    resetTouch();
+                    return true;
+                }
                 if (mDownAddRow && mAddRow.contains(x, y)) {
                     resetTouch();
                     mController.addRow();
@@ -614,12 +669,20 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
+                endRowSwipe(true);
                 resetTouch();
                 invalidate();
                 return true;
             default:
                 return true;
         }
+    }
+
+    /** Lets the row swipe in flight go ({@code canceled}: it settles nowhere). */
+    private void endRowSwipe(boolean canceled) {
+        if (!mRowSwiping) return;
+        mRowSwiping = false;
+        if (mRowSwipe != null) mRowSwipe.end(canceled);
     }
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }
@@ -736,6 +799,7 @@ final class DockEditorOverlay extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        endRowSwipe(true);
         removeCallbacks(mLongPress);
         removeCallbacks(mUnsay);
         super.onDetachedFromWindow();

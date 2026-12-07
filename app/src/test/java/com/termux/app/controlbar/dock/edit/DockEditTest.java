@@ -508,10 +508,10 @@ public class DockEditTest {
 
     @Test
     public void setButtonCreatesAndReusesANameAndRoundTrips() {
-        DockButton text = new DockButton(DockAct.text("git status", true), null, "Status", null);
+        DockButton text = new DockButton(DockAct.text("git stash", true), null, "Stash", null);
         DockLayouts first = ok(DockEdit.setButton(base(), T, spot(0, 0, 0), text));
         DockButton placed = items(first, 0, 0).get(0).button();
-        assertEquals("status", placed.name());
+        assertEquals("stash", placed.name());
         assertRoundTrips(first);
         DockLayouts second = ok(DockEdit.setButton(first, T, spot(0, 0, 1), text));
         assertEquals(placed, items(second, 0, 0).get(1).button());
@@ -669,9 +669,10 @@ public class DockEditTest {
             DockEdit.Result added = DockEdit.add(layouts, T, 2, 0, block);
             DockLayouts next = ok(added);
             DockItem item = items(next, 2, 0).get(0);
-            assertEquals(block.toString(), block.minCells(), item.width());
+            // Status is added with room for its three pieces; it can still be narrowed to its least.
+            assertEquals(block.toString(), block.addCells(), item.width());
             if (block.minCells() > 1) {
-                refused(DockEdit.resize(next, T, added.spot(), 0, block.minCells() - 1));
+                refused(DockEdit.resize(next, T, added.spot(), item.first(), block.minCells() - 1));
             }
         }
     }

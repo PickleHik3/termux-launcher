@@ -1386,6 +1386,17 @@ apps and pages. It opens on what fits the selection; a replace keeps the place, 
 it replaces. A tap places an item and a hold carries it to the place under the finger.
 _Avoid_: widget picker (a view it uses), Add widget, picker
 
+**Quick add** (edit mode, decided 2026-12-07):
+The short list for adding to the **Dock**: Apps row, App drawer, Search, Status, Extra keys, Macro
+and Custom. A hold on an empty Dock cell shows it as a menu at the cell; the Dock card's Add and the
+**Add sheet**'s Dock part show the same list. Extra keys and Custom turn the list to their own page.
+_Avoid_: popup menu, add menu, key wall
+
+**Status** (Dock item, decided 2026-12-07):
+The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
+piece its card turns on or off.
+_Avoid_: status blocks (the old separate chip, marks and readings)
+
 **Pages view** (edit mode, ADR 0052):
 What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one
 wallpaper. Drag a page to reorder, tap + to add, tap a page to go in, hold for its kind, name and

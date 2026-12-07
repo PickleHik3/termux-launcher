@@ -12,6 +12,7 @@ import com.termux.app.controlbar.dock.DockRow;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -121,7 +122,8 @@ public final class StatusRow {
      */
     @NonNull
     public static List<DockItem> topItems(@Nullable DockLayout home) {
-        return oneLine(rowItems(home));
+        // A Status item stands in the bar as its pieces, each in its share of the item's cells.
+        return oneLine(com.termux.app.controlbar.dock.StatusPieces.expandAll(rowItems(home)));
     }
 
     /**
@@ -165,15 +167,17 @@ public final class StatusRow {
     @NonNull
     public static List<DockBlock> topAddable(@Nullable DockLayout home) {
         // Every status block the row holds counts, a lower-line one the bar leaves out included.
-        List<DockItem> drawn = rowItems(home);
-        List<DockBlock> out = new ArrayList<>();
-        for (DockBlock block : DockBlock.values()) {
-            if (!block.isStatus()) continue;
-            boolean placed = false;
-            for (DockItem item : drawn) if (item.block() == block) placed = true;
-            if (!placed) out.add(block);
+        // Status is one item: offered while the row holds no status of its own (old separate pieces count).
+        List<DockItem> held = rowItems(home);
+        if (held.isEmpty()) return Collections.singletonList(DockBlock.STATUS);
+        // Loose pieces an older row could not merge into a Status: the missing ones are offered one by
+        // one; beside a Status nothing is.
+        EnumSet<DockBlock> missing = EnumSet.of(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS);
+        for (DockItem item : held) {
+            if (item.block() == DockBlock.STATUS) return Collections.emptyList();
+            missing.remove(item.block());
         }
-        return Collections.unmodifiableList(out);
+        return new ArrayList<>(missing);
     }
 
     /** Whether the top bar stands: it holds the row, Home is in front and the Dock itself is shown. */
