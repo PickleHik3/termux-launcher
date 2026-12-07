@@ -64,6 +64,9 @@ public class ControlBarGridBlocksTest {
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
+            @Override public int placeFirst() { return 0; }
+            @Override public int placeLast() { return 4; }
+            @Override public boolean onPlaceLevel(int level) { heard.add("place " + level); return true; }
             @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) {
                 return dotted.contains(start);
             }
@@ -148,8 +151,9 @@ public class ControlBarGridBlocksTest {
 
         RectF chip = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(chip.isEmpty());
-        // In its two cells at the row's end, on the status row's centre line.
-        assertEquals(cellFrom(8), chip.left, 0.5f);
+        // In its two cells at the row's end, on the status row's centre line: the wide Workspaces
+        // reel, at its own proportion centred in the span.
+        assertTrue(chip.left >= cellFrom(8) - 0.5f);
         assertTrue(chip.right <= cellFrom(10) + 0.5f);
         assertEquals(4f + 18f, chip.centerY(), 0.5f);
         assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(chip.centerX(), chip.centerY()));
@@ -336,30 +340,69 @@ public class ControlBarGridBlocksTest {
         }
     }
 
-    @Test public void workspacePipsStayInCapsuleInEitherRowOrder() {
+    private RectF showSquareReel() {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PLACE, 0, 1),
+            DockItem.block(DockBlock.READINGS, 5, 5)));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertFalse(reel.isEmpty());
+        // One cell, one line: the square reel.
+        assertEquals(reel.width(), reel.height(), 0.5f);
+        return reel;
+    }
+
+    @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
+        RectF reel = showSquareReel();
+        // Home is in front; the next station stands a little below its centre.
+        tap(reel.centerX(), reel.centerY() + 17f * reel.height() / 40f);
+        assertEquals(Arrays.asList("place 1"), heard);
+    }
+
+    @Test public void aDragOnTheReelChangesThePlaceOnlyWhenItIsLetGo() {
+        RectF reel = showSquareReel();
+        long t = SystemClock.uptimeMillis();
+        float unit = reel.height() / 40f;
+        float x = reel.centerX();
+        float y = reel.centerY();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y - 30f * unit, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 55f * unit, 0));
+        assertTrue(heard.toString(), heard.isEmpty());
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y - 55f * unit, 0));
+        // 55 design px is two stations (27 each, rounded).
+        assertEquals(Arrays.asList("place 2"), heard);
+    }
+
+    @Test public void aTapOnTheFrontStationIsLeftToTheChip() {
+        RectF reel = showSquareReel();
+        tap(reel.centerX(), reel.centerY());
+        assertTrue(heard.toString(), heard.isEmpty());
+    }
+
+    /** The Place block alone is the Workspaces reel, which holds no pips:the marks draw theirs in their own row. */
+    @Test public void workspacePipsStandInTheMarksRowBesideTheReelInEitherRowOrder() {
         DockLayout terminal = DockLayoutDefaults.terminal();
         ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
         DockRow place = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PLACE, 0, 4), key("esc", 9));
         DockRow marks = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.MARKS, 0, 10));
-        RectF[] pips = new RectF[2];
         for (int order = 0; order < 2; order++) {
             show(order == 0 ? Arrays.asList(place, marks) : Arrays.asList(marks, place), terminal, front);
             assertEquals(DockPlacement.Case.CHANGED, view.placement());
-            RectF capsule = view.zoneBounds(ControlBarRows.Zone.PLACE);
+            RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
             RectF pip = view.zoneBounds(ControlBarRows.Zone.MARKS);
+            assertFalse(reel.isEmpty());
             assertFalse(pip.isEmpty());
-            String where = "order " + order + ": pip " + pip + " capsule " + capsule;
-            assertTrue(where, capsule.contains(pip.centerX(), pip.centerY()));
-            assertTrue(where, pip.top >= capsule.top - 0.5f && pip.bottom <= capsule.bottom + 0.5f);
+            String where = "order " + order + ": pip " + pip + " reel " + reel;
+            assertFalse(where, reel.contains(pip.centerX(), pip.centerY()));
             // Touch and the screen reader find the pip where it is drawn.
             int node = view.virtualViewAt(pip.centerX(), pip.centerY());
             assertTrue(where + " node " + node, node >= 0 && node < ControlBarView.TOOL_BASE);
-            pips[order] = new RectF(pip);
-            pips[order].offset(0f, -capsule.top);
+            assertEquals(where, ControlBarView.BADGE_NODE, view.virtualViewAt(reel.centerX(), reel.centerY()));
         }
-        // The same pip in the capsule, whichever row comes first.
-        assertEquals(pips[0], pips[1]);
     }
 
     @Test public void theStripKeepsNothingOfARemovedCapsule() {

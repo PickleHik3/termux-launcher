@@ -491,8 +491,8 @@ public final class DockLimits {
         return false;
     }
 
-    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band. */
+    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band, the place chip's Workspaces reel stands two lines tall. */
     public static boolean mayBeTall(@NonNull DockBlock block) {
-        return block == DockBlock.PINNED_APPS;
+        return block == DockBlock.PINNED_APPS || block == DockBlock.PLACE;
     }
 }
