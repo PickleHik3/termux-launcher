@@ -190,7 +190,7 @@ public final class StatusPieces {
     public static int minCells(int pieces) {
         int least = 0;
         int shown = valid(pieces);
-        for (int piece : ORDER) if (has(shown, piece)) least += blockOf(piece).minCells();
+        for (int piece : ORDER) if (has(shown, piece)) least += piece == CHIP ? CHIP_CELLS : blockOf(piece).minCells();
         return least;
     }
 

@@ -176,6 +176,8 @@ public class StatusPiecesTest {
         assertEquals(6, StatusPieces.minCells(StatusPieces.ALL));
         assertEquals(2, StatusPieces.minCells(StatusPieces.MARKS));
         assertEquals(4, StatusPieces.minCells(StatusPieces.CHIP | StatusPieces.READINGS));
+        // The chip piece keeps its two cells inside a Status, though the Place block alone may be one.
+        assertEquals(2, StatusPieces.minCells(StatusPieces.CHIP));
         DockLayouts layouts = DockLayouts.linked(home(DockItem.block(DockBlock.STATUS, 0, 6)), DockLayoutDefaults.terminal());
         DockEdit.Spot spot = DockEdit.Spot.of(0, 0, 0);
         assertFalse("shrinking below the pieces shown is refused",

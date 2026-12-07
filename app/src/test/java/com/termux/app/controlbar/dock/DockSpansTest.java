@@ -133,9 +133,12 @@ public class DockSpansTest {
     }
 
     @Test
-    public void onlyButtonsAndThePinnedAppsAreTall() {
+    public void onlyButtonsThePinnedAppsAndThePlaceReelAreTall() {
+        DockRow reel = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.PLACE, 0, 1).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+        assertFalse(DockLimits.check(DockLayout.of(Collections.singletonList(reel))).isProblem());
         DockRow chip = new DockRow(Collections.singletonList(Collections.singletonList(
-            DockItem.block(DockBlock.PLACE, 0, 2).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+            DockItem.block(DockBlock.MARKS, 0, 2).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
         assertEquals(DockLimits.Reason.ONE_LINE, DockLimits.check(DockLayout.of(Collections.singletonList(chip))).reason());
     }
 
