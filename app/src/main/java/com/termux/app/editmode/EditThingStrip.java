@@ -2,7 +2,9 @@ package com.termux.app.editmode;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -16,7 +18,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
-import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.ThingIds;
@@ -46,8 +47,10 @@ final class EditThingStrip extends HorizontalScrollView {
     /** A chip's least width and height, dp. */
     static final int CHIP_WIDTH_DP = 64;
     static final int CHIP_HEIGHT_DP = 56;
-    private static final int CHIP_RADIUS_DP = 16;
-    private static final int GLYPH_DP = 22;
+    /** The round button's diameter and the glyph in it, dp, and the name's alpha at rest. */
+    private static final int CIRCLE_DP = 36;
+    private static final int GLYPH_DP = 20;
+    private static final int NAME_ALPHA = 0xBF;
 
     @NonNull private final List<TextView> mChips = new ArrayList<>();
     @Nullable private String mLit;
@@ -74,8 +77,8 @@ final class EditThingStrip extends HorizontalScrollView {
             chip.setMinWidth(Math.round(CHIP_WIDTH_DP * density));
             chip.setMinimumWidth(Math.round(CHIP_WIDTH_DP * density));
             chip.setMinHeight(Math.round(CHIP_HEIGHT_DP * density));
-            chip.setPadding(gap * 2, gap, gap * 2, gap);
-            chip.setCompoundDrawablePadding(Math.round(2 * density));
+            chip.setPadding(gap, gap, gap, gap);
+            chip.setCompoundDrawablePadding(Math.round(4 * density));
             chip.setTag(GLYPHS[i]);
             chip.setOnClickListener(view -> tap.accept(thing));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -96,7 +99,7 @@ final class EditThingStrip extends HorizontalScrollView {
         for (int i = 0; i < THINGS.length; i++) {
             TextView chip = mChips.get(i);
             boolean lit = THINGS[i].equals(thing);
-            if (chip.isSelected() == lit && chip.getBackground() != null) continue;
+            if (chip.isSelected() == lit && chip.getCompoundDrawables()[1] != null) continue;
             dress(chip, lit);
         }
         // The lit chip into sight now, or after the layout its new dress asks for.
@@ -156,21 +159,36 @@ final class EditThingStrip extends HorizontalScrollView {
         return mLit;
     }
 
+    /**
+     * One entry: a round button with the thing's glyph, its name under it, no box round the pair.
+     * The lit one's circle is filled and its name stronger. They stand on the stage, so they take
+     * its colours.
+     */
     private void dress(@NonNull TextView chip, boolean lit) {
         Context context = chip.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        int ink = MaterialColors.getColor(context, lit ? com.google.android.material.R.attr.colorOnPrimary
-            : com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        EditSurfaceLook.StageLook stage = EditSurfaceLook.stageLook(context);
         chip.setSelected(lit);
-        chip.setTextColor(ink);
-        chip.setBackground(EditSurfaceLook.raisedPill(context, lit, CHIP_RADIUS_DP * density));
+        chip.setTextColor(lit ? stage.ink : EditSurfaceLook.withAlpha(stage.ink, NAME_ALPHA));
+        chip.setTypeface(null, lit ? Typeface.BOLD : Typeface.NORMAL);
+        if (chip.getBackground() == null) {
+            chip.setBackgroundResource(EditModeController.selectableBorderless(context));
+        }
+        int circle = Math.round(CIRCLE_DP * density);
         Drawable glyph = androidx.core.content.ContextCompat.getDrawable(context, (int) chip.getTag());
+        Drawable face = EditSurfaceLook.disc(lit ? stage.accent
+            : EditSurfaceLook.withAlpha(stage.ink, EditSurfaceLook.STAGE_FACE_ALPHA), circle);
+        Drawable entry = face;
         if (glyph != null) {
             glyph = glyph.mutate();
+            glyph.setTint(lit ? stage.onAccent : stage.ink);
+            LayerDrawable layers = new LayerDrawable(new Drawable[] {face, glyph});
             int size = Math.round(GLYPH_DP * density);
-            glyph.setBounds(0, 0, size, size);
-            glyph.setTint(ink);
+            layers.setLayerSize(1, size, size);
+            layers.setLayerGravity(1, Gravity.CENTER);
+            entry = layers;
         }
-        chip.setCompoundDrawables(null, glyph, null, null);
+        entry.setBounds(0, 0, circle, circle);
+        chip.setCompoundDrawables(null, entry, null, null);
     }
 }

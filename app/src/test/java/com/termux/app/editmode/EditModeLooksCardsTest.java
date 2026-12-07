@@ -284,7 +284,7 @@ public class EditModeLooksCardsTest {
         assertNull(EditModeController.addContextId(null, null));
     }
 
-    @Test public void anInlineSliderLabelWrapsToTwoLinesInsteadOfEllipsizing() {
+    @Test public void aSliderLabelHasTheLineToItselfWithTheSliderUnderIt() {
         android.widget.LinearLayout rows = (android.widget.LinearLayout) controller.wallpaperLooks(layer.getContext());
         TextView dim = null;
         for (int i = 0; i < rows.getChildCount() && dim == null; i++) {
@@ -295,7 +295,10 @@ public class EditModeLooksCardsTest {
         }
         assertNotNull(dim);
         assertEquals(label(R.string.edit_mode_dim), dim.getText().toString());
-        assertEquals("two lines at most", 2, dim.getMaxLines());
+        assertEquals("one line, the value beside it", 1, dim.getMaxLines());
+        View head = (View) dim.getParent();
+        View under = rows.getChildAt(rows.indexOfChild(head) + 1);
+        assertTrue("the slider stands under its label and value", under instanceof android.widget.SeekBar);
     }
 
     @Test public void theFilmstripIsTheShippedLooksAndCustomInOneRowThatNeverScrolls() {

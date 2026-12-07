@@ -83,11 +83,10 @@ public class WidgetEditBarTest {
         assertEquals(bar.revertButton().getTop(), done.getTop());
     }
 
-    @Test public void pathNamesTakeTheAccentPillsOnColour() {
+    @Test public void pathNamesTakeTheStagesInk() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
-        int onPrimary = com.google.android.material.color.MaterialColors.getColor(activity,
-            com.google.android.material.R.attr.colorOnPrimary, 0);
+        int onPrimary = com.termux.app.surfaces.EditSurfaceLook.stageLook(activity).ink;
         WidgetEditBar bar = bar(activity);
         bar.setPath(path("Home", "Dock", "Row 3"));
         ViewGroup row = bar.pathView();

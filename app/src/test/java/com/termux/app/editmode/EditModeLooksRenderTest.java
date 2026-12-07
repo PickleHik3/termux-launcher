@@ -184,13 +184,13 @@ public class EditModeLooksRenderTest {
 
     @Test public void onlyVisibleSurfacesHoldGlass() {
         render(false, Card.GLOBAL);
-        // The Global card, the strip and (hidden) nobody else: a hidden card or the meter holds none.
+        // The Global card and (hidden) nobody else: a hidden card or the meter holds none; the bar is bare.
         for (View view : worn.keySet()) {
             org.junit.Assert.assertEquals("a worn view is visible", View.VISIBLE, view.getVisibility());
         }
-        org.junit.Assert.assertEquals("strip and the open card", 2, worn.size());
+        org.junit.Assert.assertEquals("the open card: the bar stands bare on the stage", 1, worn.size());
         controller.openCard(Card.HOME);
-        org.junit.Assert.assertEquals("the Global card let go, Home's took it", 2, worn.size());
+        org.junit.Assert.assertEquals("the Global card let go, Homes took it", 1, worn.size());
         for (View view : worn.keySet()) {
             org.junit.Assert.assertEquals(View.VISIBLE, view.getVisibility());
         }
@@ -203,8 +203,8 @@ public class EditModeLooksRenderTest {
         looksStore.wear(TerlLookStore.CUSTOM);
         int asked = asks.size();
         looksStore.setCustomValue(com.termux.app.look.TerlProperty.OPACITY, 37);
-        org.junit.Assert.assertEquals("the card and the strip ask again", asked + 2, asks.size());
-        org.junit.Assert.assertEquals(2, worn.size());
+        org.junit.Assert.assertEquals("the card asks again", asked + 1, asks.size());
+        org.junit.Assert.assertEquals(1, worn.size());
         for (float[] values : worn.values()) {
             org.junit.Assert.assertEquals("at the new value", looksStore.value(
                 com.termux.app.look.TerlSurface.SHEETS, com.termux.app.look.TerlProperty.OPACITY),

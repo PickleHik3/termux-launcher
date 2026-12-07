@@ -1611,16 +1611,9 @@ public final class EditModeController {
     private RowViews addOwnRow(@NonNull Context context, @NonNull LinearLayout card,
                                @NonNull TerlSurface surface, @NonNull TerlProperty property,
                                int labelRes) {
-        return addOwnRow(context, card, surface, property, labelRes, false);
-    }
-
-    @NonNull
-    private RowViews addOwnRow(@NonNull Context context, @NonNull LinearLayout card,
-                               @NonNull TerlSurface surface, @NonNull TerlProperty property,
-                               int labelRes, boolean inline) {
         return addSliderRow(context, card, EditSession.Setting.own(surface, property), surface,
             property, property.min, property.max, 1, valueTextOf(property), labelRes,
-            () -> mHost.looks().value(surface, property), inline);
+            () -> mHost.looks().value(surface, property));
     }
 
     private static int valueTextOf(@NonNull TerlProperty property) {
@@ -1669,11 +1662,11 @@ public final class EditModeController {
             mRows.add(addSliderRow(context, custom, EditSession.Setting.custom(property), null, null,
                 property.min, property.max, 1, valueTextOf(property),
                 property == TerlProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
-                () -> mHost.looks().customValue(property), true));
+                () -> mHost.looks().customValue(property)));
         }
         mRows.add(addSliderRow(context, custom, EditSession.Setting.CUSTOM_TINT, null, null, 0,
             TerlLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
-            () -> mHost.looks().customTint(), true));
+            () -> mHost.looks().customTint()));
         mCustomRows = custom;
         lookTab.addView(custom);
         setVisible(custom, false);
@@ -1684,9 +1677,9 @@ public final class EditModeController {
         refraction.setOrientation(LinearLayout.VERTICAL);
         refraction.addView(sectionLabel(context, R.string.edit_mode_section_refraction));
         mRows.add(addSliderRow(context, refraction, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth(), true));
+            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth()));
         mRows.add(addSliderRow(context, refraction, EditSession.Setting.SHINE, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine(), true));
+            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine()));
         lookTab.addView(refraction);
         mRefractionRows = refraction;
         setVisible(refraction, refractionTunable());
@@ -1695,12 +1688,12 @@ public final class EditModeController {
         LinearLayout shapeTab = tabGroup(context);
         mRows.add(addSliderRow(context, shapeTab, EditSession.Setting.CORNERS, null, null, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
-            () -> mHost.looks().cornerRadiusDp(), true));
+            () -> mHost.looks().cornerRadiusDp()));
         if (keyed != null) {
             mRows.add(addSliderRow(context, shapeTab, EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN),
                 null, null, com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
                 com.termux.app.controlbar.ControlBarPlacement.MAX_MARGIN_DP, 1, R.string.edit_mode_dp,
-                R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN), true));
+                R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN)));
         }
 
         // Colour: the Theme and Colours from wallpaper (they rebuild the window; the tab is carried),
@@ -1742,7 +1735,7 @@ public final class EditModeController {
                 com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.max,
                 com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.step,
                 R.string.edit_mode_percent, R.string.edit_mode_text_size,
-                launcher::textSizePercent, true));
+                launcher::textSizePercent));
         }
 
         addTabs(context, card, Card.GLOBAL, new int[] {R.string.edit_mode_tab_look,
@@ -1847,6 +1840,7 @@ public final class EditModeController {
         label.setSingleLine(false);
         label.setMaxLines(2);
         copyable(label, EditModeControls.idOfTitle(labelRes));
+        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout controls = new LinearLayout(context);
         controls.setTag(INLINE_CONTROLS);
@@ -2035,7 +2029,7 @@ public final class EditModeController {
         if (wallpaper == null) return;
         // Wallpaper tint on one line (label, slider, value), as the Dock card's sliders are.
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim, true));
+            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
         mDriftSwitch = addSwitchRow(context, card, R.string.edit_mode_drift, on -> {
             if (mSession == null) return;
             mSession.setDrift(on);
@@ -2353,6 +2347,7 @@ public final class EditModeController {
         });
         row.addView(endColumn(context, toggle));
         copyable(row, EditModeControls.idOfTitle(labelRes));
+        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         card.addView(row);
         return toggle;
     }
@@ -2452,43 +2447,20 @@ public final class EditModeController {
         return ask;
     }
 
+    /** A slider row: its label and value on one line, the slider under them, a rule above it in a panel. */
     @NonNull
     private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
                                   @NonNull EditSession.Setting setting,
                                   @Nullable TerlSurface surface, @Nullable TerlProperty property,
                                   int min, int max, int step, int valueText, int labelRes,
                                   @NonNull Reader reader) {
-        return addSliderRow(context, card, setting, surface, property, min, max, step, valueText,
-            labelRes, reader, false);
-    }
-
-    /**
-     * A slider row: its label and value over the slider, or {@code inline} as the prototype's All
-     * glass and Home cards have it, the label, the slider and the value on one line.
-     */
-    @NonNull
-    private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
-                                  @NonNull EditSession.Setting setting,
-                                  @Nullable TerlSurface surface, @Nullable TerlProperty property,
-                                  int min, int max, int step, int valueText, int labelRes,
-                                  @NonNull Reader reader, boolean inline) {
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(0, dp(8), 0, 0);
 
         TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
-        if (inline) {
-            label.setMinWidth(dp(INLINE_LABEL_DP));
-            label.setMaxWidth(dp(INLINE_LABEL_DP + 24));
-            // A long name takes a second line (the row grows), never "…" at a large font.
-            label.setSingleLine(false);
-            label.setMaxLines(2);
-            head.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        } else {
-            head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        }
+        head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView value = new TextView(context);
         value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         value.setTextColor(MaterialColors.getColor(context,
@@ -2501,12 +2473,6 @@ public final class EditModeController {
                 MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline,
                     0xFF6B7A8A), context.getResources().getDisplayMetrics().density)
             : new SeekBar(context);
-        if (inline) {
-            head.setPadding(0, 0, 0, 0);
-            head.addView(slider, new LinearLayout.LayoutParams(0, dp(TOUCH_DP + 8), 1f));
-            value.setGravity(Gravity.END);
-            value.setMinWidth(dp(44));
-        }
         head.addView(value);
 
         // Only an own value has a marker: it offers Follow Global.
@@ -2524,6 +2490,7 @@ public final class EditModeController {
         }
         EditModeControls.Control control = EditModeControls.of(setting);
         copyable(head, control == null ? null : control.id);
+        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(head);
         card.addView(head);
 
         slider.setMax(stops ? com.termux.app.look.TerlBlurStops.TRACK_MAX : (max - min) / step);
@@ -2532,10 +2499,8 @@ public final class EditModeController {
         slider.setProgressTintList(ColorStateList.valueOf(accent));
         slider.setThumbTintList(ColorStateList.valueOf(accent));
         slider.setContentDescription(context.getString(labelRes));
-        if (!inline) {
-            card.addView(slider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(TOUCH_DP)));
-        }
+        card.addView(slider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(TOUCH_DP)));
 
         RowViews row = new RowViews(setting, surface, property, min, step, valueText, reader,
             slider, value, marker, target);
@@ -4585,9 +4550,12 @@ public final class EditModeController {
     private LinearLayout buildPreviewColumn(@NonNull Context context) {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
-        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        // They stand on the stage, in its colours.
+        com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
+            com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
+        int ink = stage.ink;
+        int accent = stage.accent;
+        int onAccent = stage.onAccent;
         mShowHome = previewButton(context, column, R.drawable.ic_ms_home, R.string.edit_mode_preview_home,
             ink, accent, onAccent, view -> showPlace(EditPlaces.HOME));
         mShowWorkspace = previewButton(context, column, R.drawable.ic_ms_desktop_windows,
@@ -4609,6 +4577,7 @@ public final class EditModeController {
                                                  int glyph, int name, int ink, int accent, int onAccent,
                                                  @NonNull View.OnClickListener click) {
         EditGlyphButton button = new EditGlyphButton(context, glyph, ink, accent, onAccent);
+        button.square();
         button.dim(true);
         button.say(context.getString(name));
         button.setOnClickListener(click);
@@ -4787,9 +4756,9 @@ public final class EditModeController {
         LinearLayout look = new LinearLayout(context);
         look.setOrientation(LinearLayout.VERTICAL);
         mRows.add(addOwnRow(context, look, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
-            R.string.edit_mode_opacity, true));
+            R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, look, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
-            R.string.edit_mode_blur, true));
+            R.string.edit_mode_blur));
         mDockLookRows = look;
         mDockTitle = title;
         mDockColumn = card;
@@ -5864,6 +5833,7 @@ public final class EditModeController {
         TextView label = text(context, res, 15, com.google.android.material.R.attr.colorOnSurface);
         label.setPadding(0, dp(CARD_FIRST_CONTROL_GAP_DP), 0, dp(4));
         copyable(label, EditModeControls.idOfTitle(res));
+        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(label);
         return label;
     }
 
@@ -5990,7 +5960,7 @@ public final class EditModeController {
         return mHost instanceof GlassHost ? ((GlassHost) mHost).sheetGlass() : null;
     }
 
-    private static int selectableBorderless(@NonNull Context context) {
+    static int selectableBorderless(@NonNull Context context) {
         TypedValue value = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,
             value, true);

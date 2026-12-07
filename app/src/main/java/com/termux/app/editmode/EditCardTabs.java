@@ -18,11 +18,11 @@ import com.termux.R;
 import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
- * The one tab row of edit mode's cards: a segmented row directly under a card's title, one chip
- * per tab, each tab a group of rows already built into the card. A tap shows that group and hides
+ * The one tab row of edit mode's cards: a segmented row directly under a card's title, one
+ * rounded track holding a segment per tab, each tab a group of rows already built into the card. A tap shows that group and hides
  * the others, keeps the card's scroll at the top, and tells the owner which tab stands, so the
  * card is never rebuilt for a tab and the chosen tab can be carried over a rebuild
- * ({@link EditModeCarry}). The chosen chip is ringed like every chip; it also says "selected" aloud.
+ * ({@link EditModeCarry}). The chosen segment is raised in the track; it also says "selected" aloud.
  */
 public final class EditCardTabs {
 
@@ -32,12 +32,21 @@ public final class EditCardTabs {
     }
 
     private static final int TOUCH_DP = EditModeController.TOUCH_DP;
+    /** The track's inset and the air between segments, and the corner radii (the prototype's 3, 13 and 10), dp. */
+    private static final int TRACK_GAP_DP = 3;
+    private static final int TRACK_RADIUS_DP = 17;
+    private static final int SEGMENT_RADIUS_DP = 14;
+    /** A panel's corner radius, its side padding, and the air above and below it, dp. */
+    private static final int PANEL_RADIUS_DP = 15;
+    private static final int PANEL_SIDE_DP = 12;
+    private static final int PANEL_AIR_DP = 6;
 
     @NonNull private final LinearLayout mRow;
     @NonNull private final TextView[] mChips;
     @NonNull private final View[] mGroups;
     @Nullable private final Listener mListener;
     private int mSelected;
+    private boolean mDressed;
 
     private EditCardTabs(@NonNull LinearLayout row, @NonNull TextView[] chips, @NonNull View[] groups,
                          @Nullable Listener listener) {
@@ -61,6 +70,11 @@ public final class EditCardTabs {
         TextView[] chips = new TextView[labels.length];
         EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener);
         float density = context.getResources().getDisplayMetrics().density;
+        // One rounded track with the segments standing in it, equal widths.
+        int inset = Math.round(TRACK_GAP_DP * density);
+        row.setPadding(inset, inset, inset, inset);
+        row.setBackground(EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density));
+        for (View group : groups) dressPanel(group, density);
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
             TextView chip = new TextView(context);
@@ -72,12 +86,14 @@ public final class EditCardTabs {
             chip.setMinHeight(Math.round(TOUCH_DP * density));
             chip.setMinWidth(0);
             chip.setPadding(Math.round(4 * density), 0, Math.round(4 * density), 0);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setContentDescription(labels[i]);
             chip.setOnClickListener(view -> tabs.choose(index, true));
             ChipFit.apply(chip, 9, 14);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 Math.round(TOUCH_DP * density), 1f);
-            params.rightMargin = Math.round(4 * density);
+            if (i > 0) params.leftMargin = Math.round(TRACK_GAP_DP * density);
             row.addView(chip, params);
             chips[i] = chip;
         }
@@ -118,18 +134,32 @@ public final class EditCardTabs {
         mSelected = index;
         Context context = mRow.getContext();
         String selectedWord = context.getString(R.string.edit_mode_tab_selected);
-        float radius = TOUCH_DP * context.getResources().getDisplayMetrics().density / 2f;
+        float radius = SEGMENT_RADIUS_DP * context.getResources().getDisplayMetrics().density;
         for (int i = 0; i < mChips.length; i++) {
             boolean chosen = i == index;
             TextView chip = mChips[i];
-            if (chip.getBackground() == null || chip.isSelected() != chosen) {
+            if (!mDressed || chip.isSelected() != chosen) {
                 chip.setSelected(chosen);
-                chip.setBackground(EditSurfaceLook.ring(context, chosen, radius));
+                chip.setBackground(chosen ? EditSurfaceLook.segmentChosen(context, radius) : null);
+                chip.setTypeface(null, chosen ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             }
             ViewCompat.setStateDescription(chip, chosen ? selectedWord : null);
             int wanted = chosen ? View.VISIBLE : View.GONE;
             if (mGroups[i].getVisibility() != wanted) mGroups[i].setVisibility(wanted);
         }
+        mDressed = true;
+    }
+
+    /** The rows of one tab stand in one inset panel: a rounded wash with a gap above and below. */
+    private static void dressPanel(@NonNull View group, float density) {
+        group.setBackground(EditSurfaceLook.panel(group.getContext(), PANEL_RADIUS_DP * density));
+        int side = Math.round(PANEL_SIDE_DP * density);
+        group.setPadding(side, 0, side, 0);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = Math.round(PANEL_AIR_DP * density);
+        params.bottomMargin = Math.round(PANEL_AIR_DP * density);
+        group.setLayoutParams(params);
     }
 
     private void scrollToTop() {

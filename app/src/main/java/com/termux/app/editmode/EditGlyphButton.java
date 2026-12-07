@@ -80,6 +80,15 @@ final class EditGlyphButton extends FrameLayout {
         return Math.round(dp * mDensity);
     }
 
+    /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
+    static final float SQUARE_CORNER_SHARE = 11f / 34f;
+
+    /** A rounded square instead of a circle: the preview buttons beside the miniature. */
+    void square() {
+        mDisc.setShape(GradientDrawable.RECTANGLE);
+        mDisc.setCornerRadius(px(CIRCLE_DP) * SQUARE_CORNER_SHARE);
+    }
+
     /** The plain look: the ink's faint fill; {@code enabled} false dims it. */
     void dim(boolean enabled) {
         mDisc.setColor(mFace);

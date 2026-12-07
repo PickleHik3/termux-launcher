@@ -59,6 +59,8 @@ final class EditOutlinesView extends View {
     private final int mSurface;
     @NonNull private List<EditOutlines.Outline> mOutlines = new ArrayList<>();
     private int mAccent;
+    /** The selection ring: the stage light ink, so it reads on the miniature in every theme. */
+    private final int mRing;
     private boolean mChipDown;
     /** The system bar's height over the overlay: the chip stands under it. */
     private int mTopInset;
@@ -67,6 +69,7 @@ final class EditOutlinesView extends View {
         super(context);
         mDensity = context.getResources().getDisplayMetrics().density;
         mAccent = accent;
+        mRing = com.termux.app.surfaces.EditSurfaceLook.stageLook(context).ink;
         mInk = com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
         mSurface = com.google.android.material.color.MaterialColors.getColor(context,
@@ -243,7 +246,7 @@ final class EditOutlinesView extends View {
             float stroke = (outline.lit ? LIT_STROKE_DP : DASH_STROKE_DP) * d;
             mLine.setStrokeWidth(stroke);
             mLine.setPathEffect(outline.lit ? null : mDash);
-            mLine.setColor(outline.lit ? mAccent : withAlpha(mInk,
+            mLine.setColor(outline.lit ? mRing : withAlpha(mInk,
                 outline.surface == EditOutlines.Surface.WALLPAPER ? FRAME_ALPHA : DASH_ALPHA));
             float half = stroke / 2f;
             mScratch.set(outline.box.left + half, outline.box.top + half,
