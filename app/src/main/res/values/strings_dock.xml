@@ -24,4 +24,6 @@
     <string name="deck_pin_remove">Remove from dock</string>
     <!-- A screen reader's name for the App deck's last cell, which shows the next apps. -->
     <string name="control_bar_more_apps">More apps</string>
+    <!-- A screen reader's name for the Workspaces reel standing on a Workspace: its place among those there are. -->
+    <string name="control_bar_reel_workspace">Workspace %1$d of %2$d</string>
 </resources>

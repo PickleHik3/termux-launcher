@@ -159,6 +159,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** The first level of the places (Home is 0), 1 without a Home; what the Workspaces reel lists first. */
+        default int placeFirst() {
+            return 0;
+        }
+
+        /** The last level of the places: the last Workspace there is to go to. */
+        default int placeLast() {
+            return 0;
+        }
+
+        /** Goes to {@code level} (Home is 0, else a Workspace by number); false when there is no such place. */
+        default boolean goToLevel(int level) {
+            return false;
+        }
+
         /** Goes to the place {@code step} from the one in front; false when there is none. */
         default boolean stepPlace(int step) {
             return false;
@@ -334,6 +349,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean canStepPlace(int step) { return desktop.canStepPlace(step); }
             @Override public boolean placesSideways() { return desktop.stackAxis().sideways(); }
             @Override public boolean stepPlace(int step) { return desktop.stepPlaceAsked(step); }
+            @Override public int placeFirst() { return desktop.firstLevel(); }
+            @Override public int placeLast() { return desktop.lastLevel(); }
+            @Override public boolean goToLevel(int level) { return desktop.goToLevel(level); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop);
             @NonNull @Override public WindowActions windowActions() { return mActions; }
@@ -3038,6 +3056,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean placesSideways() {
         return mDesktop.placesSideways();
+    }
+
+    @Override
+    public int placeFirst() {
+        return mDesktop.placeFirst();
+    }
+
+    @Override
+    public int placeLast() {
+        return mDesktop.placeLast();
+    }
+
+    /** The Workspaces reel chose {@code level}: go there, as a tap on that Workspace's number does. */
+    @Override
+    public boolean onPlaceLevel(int level) {
+        return mDesktop.goToLevel(level);
     }
 
     @Nullable
