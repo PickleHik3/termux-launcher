@@ -1,6 +1,7 @@
 package com.termux.app.editmode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -28,7 +29,10 @@ public class MiniatureGeometryTest {
         assertTrue(rest.scale >= MiniatureGeometry.MIN_SCALE);
         assertTrue("the sheet keeps its share at rest: " + (rest.sheetBottom - rest.sheetTop),
             rest.sheetBottom - rest.sheetTop >= Math.round(2400 * MiniatureGeometry.REST_SHEET_SHARE) - 1);
-        assertEquals(2400 - 63, rest.sheetBottom);
+        // The sheet reaches the bottom edge; its scroll ends above the navigation bar.
+        assertEquals(2400, rest.sheetBottom);
+        assertEquals(63, rest.cardBottomPadding(room, 0));
+        assertEquals(0, rest.cardBottomPadding(room, 900));
     }
 
     @Test
@@ -80,11 +84,32 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void aShortWindowStopsAtTheFloor() {
+    public void shortWindowKeepsControlsReachable() {
+        // Landscape on a phone: at the floor the miniature would leave the card nothing, so it
+        // gives way below the floor and the card keeps its least height in both heights.
         MiniatureGeometry.Room room = new MiniatureGeometry.Room(2400, 1080, 63, 0, 0, 63, 2400, 1017,
             dp(56), dp(64), DENSITY);
-        assertEquals(MiniatureGeometry.MIN_SCALE, MiniatureGeometry.pose(room, true).scale, 0f);
-        assertEquals(MiniatureGeometry.MIN_SCALE, MiniatureGeometry.pose(room, false).scale, 0f);
+        int least = dp(MiniatureGeometry.MIN_CARD_DP);
+        for (boolean raised : new boolean[] {false, true}) {
+            MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, raised);
+            assertTrue("the miniature gives way: " + pose.scale, pose.scale < MiniatureGeometry.MIN_SCALE);
+            assertTrue("a usable card: " + pose.cardHeight(room, 0), pose.cardHeight(room, 0) >= least);
+            assertTrue(pose.handleTop + dp(MiniatureGeometry.HANDLE_DP) <= pose.sheetTop);
+            // The search field's keyboard up: the card still keeps its least height.
+            assertTrue(pose.cardHeight(room, 500) >= least);
+            assertTrue(pose.cardTop(room, 500) >= 63);
+        }
+    }
+
+    @Test
+    public void aWindowTooShortForTheMiniatureHidesItAndKeepsTheControls() {
+        // A split-screen half: no room for a miniature one target tall over the card.
+        MiniatureGeometry.Room room = new MiniatureGeometry.Room(1080, 800, 0, 0, 0, 0, 1080, 800,
+            dp(56), dp(64), DENSITY);
+        MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, true);
+        assertFalse(pose.shown());
+        assertEquals(pose.top, pose.stripTop);
+        assertTrue(pose.cardHeight(room, 0) >= dp(MiniatureGeometry.MIN_CARD_DP));
     }
 
     @Test

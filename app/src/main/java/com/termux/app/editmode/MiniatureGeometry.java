@@ -1,6 +1,7 @@
 package com.termux.app.editmode;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * Where edit mode's screen stands (edit-mode-miniature spec, "The screen"), as pure arithmetic in
@@ -14,6 +15,11 @@ import androidx.annotation.NonNull;
  *   <li>Raised, the sheet asks for {@link #RAISED_SHEET_SHARE} of the window and the miniature
  *   shrinks to the room left, never below {@link #MIN_SCALE}; at the floor the sheet takes what is
  *   left.</li>
+ *   <li>The card always keeps {@link #MIN_CARD_DP} in both heights: where the window is too short
+ *   for that (landscape, split screen), the miniature gives way first, below the floor, and hides
+ *   when it would be shorter than one {@link #MIN_TARGET_DP} target; the controls never do.</li>
+ *   <li>The sheet reaches the overlay's bottom edge; the card's scroll ends above the navigation bar
+ *   by {@link Pose#cardBottomPadding} inside it.</li>
  *   <li>The system keyboard shortens the sheet from below; past {@link #MIN_CARD_DP} the card's
  *   top rises over the strip instead, so a focused field stays in sight.</li>
  * </ul>
@@ -38,8 +44,12 @@ public final class MiniatureGeometry {
     public static final int CORNER_DP = 20;
     /** The least on-screen size of a tap target on the miniature, dp. */
     public static final int MIN_TARGET_DP = 44;
-    /** The least height of the card over the system keyboard, dp. */
+    /** The least height of the card: over the system keyboard, and under the controls in a short window, dp. */
     public static final int MIN_CARD_DP = 120;
+    /** The shell's scale while a short window hides the miniature: drawn under the stage, never seen. */
+    static final float HIDDEN_SCALE = 0.05f;
+    /** The air between the selected surface's outline and its ring in the miniature, dp. */
+    public static final int RING_GAP_DP = 3;
 
     /** What the geometry is computed from, px of the overlay. */
     public static final class Room {
@@ -97,10 +107,12 @@ public final class MiniatureGeometry {
         public final int handleTop;
         public final int sheetTop;
         public final int sheetBottom;
+        /** The navigation bar's height under the sheet's bottom: the card's scroll ends above it. */
+        public final int bottomInset;
 
         Pose(float scale, float pivotX, float pivotY, float translationX, float translationY, int left,
              int top, int right, int bottom, float radiusPx, int barTop, int columnLeft, int columnTop,
-             int stripTop, int handleTop, int sheetTop, int sheetBottom) {
+             int stripTop, int handleTop, int sheetTop, int sheetBottom, int bottomInset) {
             this.scale = scale;
             this.pivotX = pivotX;
             this.pivotY = pivotY;
@@ -118,6 +130,31 @@ public final class MiniatureGeometry {
             this.handleTop = handleTop;
             this.sheetTop = sheetTop;
             this.sheetBottom = sheetBottom;
+            this.bottomInset = bottomInset;
+        }
+
+        /** Whether the miniature is drawn at all: a window too short for it hides it, the controls stay. */
+        public boolean shown() {
+            return bottom > top;
+        }
+
+        /**
+         * The padding at the bottom of the card's scroll with the system keyboard {@code imePx} up:
+         * the part of the navigation bar the card still reaches over, so its last row ends above it.
+         */
+        public int cardBottomPadding(@NonNull Room room, int imePx) {
+            return Math.max(0, cardBottom(room, imePx) - (sheetBottom - bottomInset));
+        }
+
+        /** Whether {@code other} stands every view and the shell where this one does. */
+        public boolean sameAs(@Nullable Pose other) {
+            return other != null && other.scale == scale && other.translationX == translationX
+                && other.translationY == translationY && other.left == left && other.top == top
+                && other.right == right && other.bottom == bottom && other.barTop == barTop
+                && other.columnLeft == columnLeft && other.columnTop == columnTop
+                && other.stripTop == stripTop && other.handleTop == handleTop
+                && other.sheetTop == sheetTop && other.sheetBottom == sheetBottom
+                && other.bottomInset == bottomInset && other.radiusPx == radiusPx;
         }
 
         /** The sheet's card height with the system keyboard {@code imePx} up from the overlay's bottom. */
@@ -146,32 +183,42 @@ public final class MiniatureGeometry {
         int gap = room.dp(GAP_DP);
         int barTop = room.topInset + gap / 2;
         int top = barTop + room.barHeight + gap;
-        int sheetBottom = room.height - room.bottomInset;
+        int usableBottom = room.height - room.bottomInset;
         int below = gap + room.stripHeight + room.dp(HANDLE_DP);
         float share = raised ? RAISED_SHEET_SHARE : REST_SHEET_SHARE;
         float scale = REST_SCALE;
+        // The most the miniature may take: what leaves the card its least height under the controls.
+        float most = REST_SCALE;
         if (room.shellHeight > 0) {
-            float fitHeight = (sheetBottom - Math.round(room.height * share) - below - top)
+            float fitHeight = (usableBottom - Math.round(room.height * share) - below - top)
                 / (float) room.shellHeight;
             scale = Math.min(scale, fitHeight);
+            most = (usableBottom - room.dp(MIN_CARD_DP) - below - top) / (float) room.shellHeight;
         }
         if (room.shellWidth > 0) {
             float fitWidth = (room.width - 2f * (room.dp(COLUMN_DP) + gap)) / room.shellWidth;
             scale = Math.min(scale, fitWidth);
         }
         scale = Math.max(MIN_SCALE, Math.min(REST_SCALE, scale));
-        int width = Math.round(room.shellWidth * scale);
-        int height = Math.round(room.shellHeight * scale);
+        // The card before the floor: in a window too short for both, the miniature gives way.
+        scale = Math.min(scale, most);
+        boolean shown = room.shellHeight <= 0 || Math.round(room.shellHeight * scale) >= room.dp(MIN_TARGET_DP);
+        if (!shown) {
+            // Hidden: drawn nowhere (the stage has no hole), still a scale the shell can invert.
+            scale = HIDDEN_SCALE;
+        }
+        int width = shown ? Math.round(room.shellWidth * scale) : 0;
+        int height = shown ? Math.round(room.shellHeight * scale) : 0;
         int left = (room.width - width) / 2;
         int bottom = top + height;
         float pivotX = room.shellWidth / 2f;
         float translationX = left + width / 2f - (room.shellLeft + pivotX);
         float translationY = top - room.shellTop;
-        int stripTop = bottom + gap;
+        int stripTop = shown ? bottom + gap : top;
         int handleTop = stripTop + room.stripHeight;
         int sheetTop = handleTop + room.dp(HANDLE_DP);
         return new Pose(scale, pivotX, 0f, translationX, translationY, left, top, left + width, bottom,
             room.dp(CORNER_DP), barTop, left + width + gap, top, stripTop, handleTop, sheetTop,
-            Math.max(sheetTop, sheetBottom));
+            Math.max(sheetTop, room.height), room.bottomInset);
     }
 }
