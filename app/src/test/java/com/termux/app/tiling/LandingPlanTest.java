@@ -80,10 +80,18 @@ public class LandingPlanTest {
     /** The real drop on {@code real}, the plan on {@code twin} (built the same): the frames agree. */
     private static LandingPlan.Landing assertParity(Desk real, Desk twin, long carried, boolean fromHeader,
                                                     boolean whole, int level, NavigationDrop.Drop drop, int slot) {
+        return assertParity(real, twin, ShownLayout.Room.down(real.metrics), carried, fromHeader, whole, level, drop,
+            slot);
+    }
+
+    /** As above, the pages shown in {@code room}: the frame is the one the page shows after the drop. */
+    private static LandingPlan.Landing assertParity(Desk real, Desk twin, ShownLayout.Room room, long carried,
+                                                    boolean fromHeader, boolean whole, int level,
+                                                    NavigationDrop.Drop drop, int slot) {
         String before = twin.stack.toJson().toString();
         Map<TilingWorkspace, Bays.State> bookBefore = new IdentityHashMap<>(twin.book);
-        LandingPlan.Landing landing = LandingPlan.plan(twin.stack, twin.book, twin.metrics, carried, fromHeader, whole,
-            level, drop, slot);
+        LandingPlan.Landing landing = LandingPlan.plan(twin.stack, twin.book, twin.metrics, room, carried, fromHeader,
+            whole, level, drop, slot);
         assertEquals("the plan leaves the stack as it was", before, twin.stack.toJson().toString());
         assertEquals("the plan leaves the bays as they were", bookBefore, twin.book);
 
@@ -99,7 +107,7 @@ public class LandingPlanTest {
         assertFalse(landing.home);
         Place place = real.stack.placeOf(carried);
         assertEquals(place.workspaceNumber(), landing.level);
-        List<LandingPlan.Frame> laid = LandingPlan.frames(real.stack.workspace(landing.level), real.book, real.metrics);
+        List<LandingPlan.Frame> laid = LandingPlan.frames(real.stack, landing.level, real.book, real.metrics, room);
         long tile = WindowDrop.shownTabOf(real.stack, carried);
         assertNotNull(landing.frame);
         assertFrame(find(laid, tile), landing.frame);
@@ -224,5 +232,114 @@ public class LandingPlanTest {
         assertEquals(NavigationDrop.Type.NONE, drop.type);
         assertTrue(LandingPlan.plan(desk.stack, desk.book, PHONE, carried, false, false, 1, drop, -1).home);
         assertTrue(LandingPlan.plan(desk.stack, desk.book, PHONE, carried, false, false, 1, null, -1).home);
+    }
+
+    @Test
+    public void emptyingSourceKeepsPreviewOnDestinationPage() {
+        Desk real = new Desk(3, 0, PHONE);
+        Desk twin = new Desk(3, 0, PHONE);
+        // Workspace 1 keeps one window; the other two stand on Workspace 2.
+        for (Desk desk : new Desk[] {real, twin}) {
+            assertTrue(desk.stack.moveWindow(desk.ids[1], Place.workspace(2)));
+            assertTrue(desk.stack.moveWindow(desk.ids[2], Place.workspace(2)));
+            desk.layOut();
+        }
+        long carried = real.ids[0];
+        assertEquals(Place.workspace(1), real.stack.placeOf(carried));
+        List<NavigationDrop.Tile> two = real.tiles(2);
+        NavigationDrop.Tile target = null;
+        for (NavigationDrop.Tile t : two) if (t.windowId == real.ids[1]) target = t;
+        assertNotNull(target);
+        NavigationDrop.Drop drop = NavigationDrop.at(two, carried, (target.left + target.right) / 2f,
+            target.bottom - 2f, CATCH, new float[] {0f, 0f, PHONE.width, PHONE.height});
+        assertEquals(NavigationDrop.Type.SIDE, drop.type);
+
+        LandingPlan.Landing landing = assertParity(real, twin, carried, false, false, 2, drop, -1);
+        assertEquals("drawn on the destination's page as it stands now", 2, landing.page);
+        assertEquals("the emptied Workspace went: the destination is Workspace 1 after", 1, landing.level);
+        // Given against the destination before the drop: the target shrinks, the window beside it keeps its frame.
+        List<LandingPlan.Frame> was = LandingPlan.frames(twin.stack, 2, twin.book, PHONE,
+            ShownLayout.Room.down(PHONE));
+        boolean targetGives = false;
+        for (LandingPlan.Frame g : landing.giving) {
+            if (g.id == real.ids[1]) targetGives = true;
+            boolean moved = true;
+            for (LandingPlan.Frame w : was) if (w.id == g.id && w.sameBox(g)) moved = false;
+            assertTrue("only windows that move are giving", moved);
+        }
+        assertTrue(targetGives);
+    }
+
+    @Test
+    public void wholeGroupSideAndBayDropsPreviewTile() {
+        for (boolean bay : new boolean[] {false, true}) {
+            Desk real = new Desk(3, 2, WIDE);
+            Desk twin = new Desk(3, 2, WIDE);
+            long carried = real.ids[0];
+            assertEquals(2, WindowDrop.groupOf(real.stack, carried).size());
+            NavigationDrop.Tile t = real.tile(real.ids[2]);
+            NavigationDrop.Drop drop = bay
+                ? NavigationDrop.pastEnd(real.tiles(1), carried, true, CATCH, new float[] {0f, 0f, WIDE.width, WIDE.height})
+                : real.at(carried, (t.left + t.right) / 2f, t.bottom - 2f);
+            assertEquals(bay ? NavigationDrop.Type.COLUMN : NavigationDrop.Type.SIDE, drop.type);
+            LandingPlan.Landing landing = assertParity(real, twin, carried, true, true, 1, drop, -1);
+            assertFalse("a group let go beside a tile lands as a tile", landing.isTab());
+            assertEquals("every tab kept", 2, WindowDrop.groupOf(real.stack, carried).size());
+        }
+    }
+
+    @Test
+    public void theKeyboardsShortenAndFoldAndAMaximisedWindowGiveTheShownFrame() {
+        float visible = PHONE.height / 2f;
+        ShownLayout.Room shorten = new ShownLayout.Room(KeyboardFold.Mode.SHORTEN, PHONE.width, PHONE.width,
+            PHONE.height, visible, PHONE.gap, 1f, false, PHONE.width, PHONE.height);
+        ShownLayout.Room fold = new ShownLayout.Room(KeyboardFold.Mode.FOLD, PHONE.width, PHONE.width,
+            PHONE.height, visible, PHONE.gap, 1f, false, PHONE.width, PHONE.height);
+        for (ShownLayout.Room room : new ShownLayout.Room[] {shorten, fold}) {
+            Desk real = new Desk(3, 0, PHONE);
+            Desk twin = new Desk(3, 0, PHONE);
+            long carried = real.ids[2];
+            NavigationDrop.Tile t = real.tile(real.ids[0]);
+            NavigationDrop.Drop drop = real.at(carried, (t.left + t.right) / 2f, t.bottom - 2f);
+            LandingPlan.Landing landing = assertParity(real, twin, room, carried, false, false, 1, drop, -1);
+            assertNotNull(landing.frame);
+            assertTrue("the frame ends above the keyboard", landing.frame.bottom <= visible + 0.5f);
+            if (room == fold) {
+                // Folded, the focused (dropped) window takes the whole room above the keyboard.
+                assertEquals(0f, landing.frame.top, 0.5f);
+                assertEquals(PHONE.width, landing.frame.right - landing.frame.left, 0.5f);
+                assertTrue("the others fold away: nothing gives way on screen", landing.giving.isEmpty());
+            }
+        }
+
+        Desk real = new Desk(3, 0, PHONE);
+        Desk twin = new Desk(3, 0, PHONE);
+        long carried = real.ids[2];
+        for (Desk desk : new Desk[] {real, twin}) assertTrue(desk.stack.setMaximised(carried, true));
+        NavigationDrop.Tile t = real.tile(real.ids[0]);
+        NavigationDrop.Drop drop = real.at(carried, (t.left + t.right) / 2f, t.bottom - 2f);
+        LandingPlan.Landing landing = assertParity(real, twin, carried, false, false, 1, drop, -1);
+        assertNotNull(landing.frame);
+        assertEquals("maximised, it fills the room", PHONE.width, landing.frame.right - landing.frame.left, 0.5f);
+        assertEquals(PHONE.height, landing.frame.bottom - landing.frame.top, 0.5f);
+    }
+
+    @Test
+    public void aTabJoinSaysWhichTabIsShownAfter() {
+        Desk real = new Desk(4, 3, PHONE);
+        Desk twin = new Desk(4, 3, PHONE);
+        long group = real.ids[0];
+        long shown = WindowDrop.shownTabOf(real.stack, group);
+        List<TilingWindow> tabs = WindowDrop.groupOf(real.stack, group);
+        // An inactive tab reordered to the front: the shown tab stays shown.
+        long carried = tabs.get(0).id() == shown ? tabs.get(1).id() : tabs.get(0).id();
+        NavigationDrop.Tile t = real.tile(shown);
+        NavigationDrop.Drop drop = NavigationDrop.tabOn(t.windowId, t.left, t.top, t.right, t.bottom);
+        LandingPlan.Landing landing = assertParity(real, twin, carried, true, false, 1, drop, 3);
+        assertTrue(landing.isTab());
+        assertEquals(1, landing.tabSpan);
+        List<TilingWindow> after = WindowDrop.groupOf(real.stack, group);
+        assertEquals(after.get(landing.tabIndex).id(), carried);
+        assertEquals(WindowDrop.shownTabOf(real.stack, group), after.get(landing.tabSelected).id());
     }
 }

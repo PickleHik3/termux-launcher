@@ -27,6 +27,7 @@ import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
+import com.termux.app.tiling.ShownLayout;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.Place;
@@ -2408,7 +2409,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                                          @NonNull NavigationDrop.Drop drop, int slot) {
         if (mDestroyed) return LandingPlan.Landing.HOME;
         // The drop's own code on a copy: the frame shown is the one the drop gives.
-        return LandingPlan.plan(mStack, mBays, metrics(), windowId, fromHeader, wholeGroup, level, drop, slot);
+        return LandingPlan.plan(mStack, mBays, metrics(), shownRoom(viewport()), windowId, fromHeader, wholeGroup,
+            level, drop, slot);
     }
 
     // ---- the view's listener ---------------------------------------------------------------------
@@ -3355,6 +3357,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Map<Integer, Set<Long>> liveOn = new HashMap<>();
         Map<TilingWorkspace, Bays.State> states = new IdentityHashMap<>();
         Bays.Metrics metrics = metrics();
+        ShownLayout.Room room = shownRoom(viewport);
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
@@ -3373,13 +3376,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 ? mView.panScroll(number) : Float.NaN;
             Bays.Arranged arranged = Bays.arrange(state, metrics);
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
-            ScrollingLayoutPolicy.Layout layout = fullScreen != null
-                ? ScrollingLayoutPolicy.single(fullScreen.id(), mView.fullRoomWidth(), mView.fullRoomHeight())
-                : arranged.layout();
-            // Maximised (#425): the focused window alone over the room, the bar still shown.
-            long maximised = fullScreen != null ? TilingStack.NO_WINDOW : maximisedOf(workspace);
-            ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
-                : MaximisedLayout.over(layout, maximised, scroll, viewport.width, viewport.height);
+            // Full screen, maximised (#425: the focused window alone over the room, the bar still
+            // shown) and the keyboard's fold, as the landing frame's plan reads them too.
+            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused, maximisedOf(workspace),
+                fullScreen != null ? fullScreen.id() : TilingStack.NO_WINDOW, room);
+            ScrollingLayoutPolicy.Layout layout = shownNow.row;
+            ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
             ScrollingColumns.Tabbed tabbed = fullScreen != null
@@ -3391,10 +3393,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             // shows in its row; with the switch off every window shortens to end above the keyboard
             // (real resizes, nothing covered). Worked out per render and never stored, so keyboard
             // down gives back the layout as laid out.
-            KeyboardFold.Arranged covered = fullScreen != null ? null
-                : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
-                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity,
-                    mLook.titleBarAtBottom());
+            KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -3511,9 +3510,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * {@link TilingStack#NO_WINDOW} otherwise; a maximised window not in focus stands in its tile.
      */
     private static long maximisedOf(@NonNull TilingWorkspace workspace) {
-        TilingWindow focused = workspace.focusedWindow();
-        return focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()
-            ? focused.id() : TilingStack.NO_WINDOW;
+        return ShownLayout.maximisedOf(workspace);
+    }
+
+    /** The room the pages show their windows in now, as {@link ShownLayout} reads it (render and landing plan alike). */
+    @NonNull
+    private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
+        return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
+            mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity, mLook.titleBarAtBottom(),
+            mView.fullRoomWidth(), mView.fullRoomHeight());
     }
 
     /**

@@ -18,8 +18,9 @@ import java.util.Map;
  * gives are one number. Worked out once per change of landing place, never per move.
  *
  * <p>Rectangles are in the landing Workspace's strip coordinates, as its layout places frames.
- * Keyboard folding, a maximised window and full screen change the frames the desktop shows after
- * the layout; the plan gives the row's frames.
+ * The frames are the ones the page shows ({@link ShownLayout}): with the keyboard up (shortened or
+ * folded), a window maximised or full screen, as the render places them, the strip at the scroll
+ * the drop's render gives it.
  *
  * <p>Pure: no Android views.
  */
@@ -48,30 +49,47 @@ public final class LandingPlan {
         }
     }
 
-    /** The answer: home, or the frame the carried window takes on Workspace {@link #level}. */
+    /**
+     * The answer: home, or the frame the carried window takes. It is drawn on the page of
+     * Workspace {@link #page} as numbered before the drop, and the window is on Workspace
+     * {@link #level} after it: they differ when the drop empties a Workspace before it.
+     */
     public static final class Landing {
         /** Nothing lands: the carried window stays on its own slot. */
-        public static final Landing HOME = new Landing(true, 0, null, -1, 0, new ArrayList<Frame>());
+        public static final Landing HOME = new Landing(true, 0, 0, null, -1, 0, 0, -1, new ArrayList<Frame>());
 
         public final boolean home;
+        /** The Workspace it lands on, numbered as before the drop: the page the frame is drawn on. */
+        public final int page;
+        /** The same Workspace numbered as after the drop: the page its window is on once let go. */
         public final int level;
         /**
          * The tile the carried window stands in after the drop: its own frame, or for a tab join the
          * whole group's, which keeps its size. Null for home.
          */
         @Nullable public final Frame frame;
-        /** Joined as a tab: its place in the group's tabs and their count after the drop; -1 otherwise. */
+        /**
+         * Joined as tabs (a centre or a tab row): where the first carried tab sits in the group after
+         * the drop, how many carried tabs sit there in a run, the group's tab count, and which tab is
+         * shown; -1 (and 0) otherwise. A whole group let go beside a tile lands as a tile, not a tab.
+         */
         public final int tabIndex;
+        public final int tabSpan;
         public final int tabCount;
+        public final int tabSelected;
         /** The windows that shrink or move for it, at their new frames; the carried tile not among them. */
         @NonNull public final List<Frame> giving;
 
-        Landing(boolean home, int level, @Nullable Frame frame, int tabIndex, int tabCount, @NonNull List<Frame> giving) {
+        Landing(boolean home, int page, int level, @Nullable Frame frame, int tabIndex, int tabSpan, int tabCount,
+                int tabSelected, @NonNull List<Frame> giving) {
             this.home = home;
+            this.page = page;
             this.level = level;
             this.frame = frame;
             this.tabIndex = tabIndex;
+            this.tabSpan = tabSpan;
             this.tabCount = tabCount;
+            this.tabSelected = tabSelected;
             this.giving = giving;
         }
 
@@ -81,9 +99,19 @@ public final class LandingPlan {
         }
     }
 
+    /** {@link #plan(TilingStack, Map, Bays.Metrics, ShownLayout.Room, long, boolean, boolean, int, NavigationDrop.Drop, int)} with the keyboard down. */
+    @NonNull
+    public static Landing plan(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Bays.State> book,
+                               @NonNull Bays.Metrics metrics, long carried, boolean fromHeader, boolean wholeGroup,
+                               int level, @Nullable NavigationDrop.Drop drop, int slot) {
+        return plan(stack, book, metrics, ShownLayout.Room.down(metrics), carried, fromHeader, wholeGroup, level, drop,
+            slot);
+    }
+
     /**
      * Where {@code carried} lands when let go as {@code drop} on the page of Workspace {@code level}
-     * of {@code stack}, whose Workspaces were last laid out as {@code book} says in {@code metrics}.
+     * of {@code stack}, whose Workspaces were last laid out as {@code book} says in {@code metrics}
+     * and are shown in {@code room} ({@link ShownLayout}: keyboard, maximised, full screen).
      * {@code fromHeader}: the carry began on a header ({@link WindowDrop#dropFromHeader}, a whole
      * window when {@code wholeGroup}, a tab going in before {@code slot}); otherwise the navigation
      * drop ({@link WindowDrop#dropWindow}, then the window takes focus as the desktop gives it).
@@ -91,8 +119,9 @@ public final class LandingPlan {
      */
     @NonNull
     public static Landing plan(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Bays.State> book,
-                               @NonNull Bays.Metrics metrics, long carried, boolean fromHeader, boolean wholeGroup,
-                               int level, @Nullable NavigationDrop.Drop drop, int slot) {
+                               @NonNull Bays.Metrics metrics, @NonNull ShownLayout.Room room, long carried,
+                               boolean fromHeader, boolean wholeGroup, int level, @Nullable NavigationDrop.Drop drop,
+                               int slot) {
         if (drop == null || drop.type == NavigationDrop.Type.NONE || stack.window(carried) == null) return Landing.HOME;
         TilingStack copy;
         try {
@@ -101,25 +130,35 @@ public final class LandingPlan {
             return Landing.HOME;
         }
         Map<TilingWorkspace, Bays.State> copyBook = new IdentityHashMap<>();
+        // Each Workspace's number before the drop: one the drop empties goes, and those after it move up.
+        Map<TilingWorkspace, Integer> numberBefore = new IdentityHashMap<>();
         for (int n = 1; n <= stack.workspaceCount(); n++) {
             TilingWorkspace own = stack.workspace(n);
             TilingWorkspace twin = copy.workspace(n);
+            if (twin != null) numberBefore.put(twin, n);
             Bays.State state = own == null ? null : book.get(own);
             if (twin != null && state != null) copyBook.put(twin, state);
         }
+        // The windows that travel: a whole group carried by its header, else the window alone.
+        List<Long> travelling = new ArrayList<>();
+        if (fromHeader && wholeGroup) for (TilingWindow w : WindowDrop.groupOf(stack, carried)) travelling.add(w.id());
+        if (travelling.isEmpty()) travelling.add(carried);
         boolean changed = fromHeader
             ? WindowDrop.dropFromHeader(copy, copyBook, metrics, carried, wholeGroup, level, drop, slot)
             : WindowDrop.dropWindow(copy, copyBook, metrics, carried, level, drop);
         if (!changed) return Landing.HOME;
         if (!fromHeader && copy.window(carried) != null) copy.focusWindow(carried);
-        return landingIn(stack, book, copy, copyBook, metrics, carried);
+        return landingIn(stack, book, copy, copyBook, metrics, room, carried, level, numberBefore, travelling,
+            drop.type == NavigationDrop.Type.TAB);
     }
 
     /** The carried window's frame and the frames that changed, {@code copy} being the stack after the drop. */
     @NonNull
     private static Landing landingIn(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Bays.State> book,
                                      @NonNull TilingStack copy, @NonNull Map<TilingWorkspace, Bays.State> copyBook,
-                                     @NonNull Bays.Metrics metrics, long carried) {
+                                     @NonNull Bays.Metrics metrics, @NonNull ShownLayout.Room room, long carried,
+                                     int level, @NonNull Map<TilingWorkspace, Integer> numberBefore,
+                                     @NonNull List<Long> travelling, boolean tab) {
         Place place = copy.placeOf(carried);
         TilingWindow window = copy.window(carried);
         if (place == null || place.isHome() || window == null || window.isFloat() || window.isMinimised()) {
@@ -128,11 +167,13 @@ public final class LandingPlan {
         int number = place.workspaceNumber();
         TilingWorkspace after = copy.workspace(number);
         if (after == null) return Landing.HOME;
-        List<Frame> now = frames(after, copyBook, metrics);
-        TilingWorkspace before = stack.workspace(number);
-        List<Frame> was = before == null ? new ArrayList<Frame>() : frames(before, book, metrics);
+        Integer before = numberBefore.get(after);
+        int page = before != null ? before : level;
+        List<Frame> now = frames(copy, number, copyBook, metrics, room);
+        // The giving edges are against the destination as it stands now, under its number before the drop.
+        TilingWorkspace was = stack.workspace(page);
+        List<Frame> then = was == null ? new ArrayList<Frame>() : frames(stack, page, book, metrics, room);
         long tile = WindowDrop.shownTabOf(copy, carried);
-        List<TilingWindow> group = WindowDrop.groupOf(copy, carried);
         Frame own = null;
         List<Frame> giving = new ArrayList<>();
         for (Frame f : now) {
@@ -140,26 +181,49 @@ public final class LandingPlan {
                 own = f;
                 continue;
             }
-            Frame old = find(was, f.id);
+            Frame old = find(then, f.id);
             if (old == null || !old.sameBox(f)) giving.add(f);
         }
         if (own == null) return Landing.HOME;
         int index = -1;
+        int span = 0;
         int count = 0;
-        if (group.size() > 1) {
+        int selected = -1;
+        if (tab) {
+            List<TilingWindow> group = WindowDrop.groupOf(copy, carried);
             count = group.size();
-            for (int i = 0; i < count; i++) if (group.get(i).id() == carried) index = i;
+            for (int i = 0; i < count; i++) {
+                long id = group.get(i).id();
+                if (travelling.contains(id)) {
+                    if (index < 0) index = i;
+                    span++;
+                }
+                if (id == tile) selected = i;
+            }
+            if (index < 0) count = 0;
         }
-        return new Landing(false, number, own, index, index < 0 ? 0 : count, giving);
+        return new Landing(false, page, number, own, index, span, count, selected, giving);
     }
 
-    /** {@code workspace}'s windows as the desktop lays them out: one frame per tile, by its shown window. */
+    /**
+     * Workspace {@code number} of {@code stack} as its page shows it ({@link ShownLayout}): one frame
+     * per tile, by its shown window, leaving out the windows folded away under the keyboard.
+     */
     @NonNull
-    static List<Frame> frames(@NonNull TilingWorkspace workspace, @NonNull Map<TilingWorkspace, Bays.State> book,
-                              @NonNull Bays.Metrics metrics) {
-        Bays.Arranged arranged = Bays.arrange(WindowDrop.baysOf(workspace, book, metrics), metrics);
-        List<Frame> out = new ArrayList<>(arranged.placed.size());
-        for (Bays.Placed p : arranged.placed) out.add(new Frame(p.id, p.left, p.top, p.right, p.bottom));
+    static List<Frame> frames(@NonNull TilingStack stack, int number, @NonNull Map<TilingWorkspace, Bays.State> book,
+                              @NonNull Bays.Metrics metrics, @NonNull ShownLayout.Room room) {
+        TilingWorkspace workspace = stack.workspace(number);
+        if (workspace == null) return new ArrayList<>();
+        Bays.State state = WindowDrop.baysOf(workspace, book, metrics);
+        Bays.Arranged arranged = Bays.arrange(state, metrics);
+        TilingWindow full = stack.fullScreenWindow(number);
+        ShownLayout.Shown shown = ShownLayout.of(arranged, arranged.scroll, state.focused,
+            ShownLayout.maximisedOf(workspace), full == null ? TilingStack.NO_WINDOW : full.id(), room);
+        List<Frame> out = new ArrayList<>(shown.layout.placements.size());
+        for (ScrollingLayoutPolicy.Placement p : shown.layout.placements) {
+            if (!shown.shows(p.windowId)) continue;
+            out.add(new Frame(p.windowId, p.left, p.top, p.right, p.bottom));
+        }
         return out;
     }
 
