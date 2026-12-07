@@ -21,7 +21,10 @@ import com.termux.shared.logger.Logger;
  * blurred; the glass takes that light off the wallpaper frame it samples
  * ({@link StarfieldSky#starlight}, told through {@link StarlessGlass}), before its own rim, tint,
  * veil and grain go over it, so the far and mid layers are drawn once, sharp, the wallpaper's
- * near layer not at all (spec decision 8), and the slab keeps its rim.
+ * near layer not at all (spec decision 8), and the slab keeps its rim. Only the stored wallpaper
+ * frame is ever made starless: a glass showing Live blur's picture
+ * ({@link StarlessGlass#showsLivePicture}) leaves the one sky and is drawn as over any other
+ * wallpaper.
  *
  * <p>Nothing here moves on its own: {@link RetroEffectBinder} wraps a new effect only when the
  * pane's place, the window's size or the wallpaper's pan moved, so a pane at rest draws nothing.
@@ -117,6 +120,16 @@ public final class StarfieldEffect {
      */
     public interface StarlessGlass {
         void setStarlessSky(boolean on);
+
+        /**
+         * Whether the glass shows Live blur's picture of what is beneath it rather than the
+         * stored wallpaper frame. That picture holds more than the wallpaper (pages, panes,
+         * widgets), so the starlight rule never runs on it: such a pane leaves the one sky and
+         * draws its own three layers, as over any other wallpaper (spec decision 9). Read by
+         * {@link RetroEffectBinder} before each frame; a glass whose answer changes between
+         * those reads asks for one more frame.
+         */
+        boolean showsLivePicture();
     }
 
     /** The compiled program (a {@code RuntimeShader}), kept as Object off API 33. */

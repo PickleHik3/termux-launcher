@@ -389,7 +389,8 @@ public final class RetroEffectBinder {
             // slide or a stack move wraps one new effect per frame and nothing at rest.
             View root = mView.getRootView();
             mSkyScratch.set(mLocation[0], mLocation[1], scaleX, scaleY, root.getWidth(),
-                root.getHeight(), StarSkyFeed.panX(), StarSkyFeed.panY(), StarSkyFeed.oneSky());
+                root.getHeight(), StarSkyFeed.panX(), StarSkyFeed.panY(),
+                StarSkyFeed.oneSky() && !glassShowsLive());
         }
         if (mApplied && mOnScreenStyle == mStyle && mOnScreen.equals(mScratch)
             && (!stars || mSkyOnScreen.equals(mSkyScratch)))
@@ -408,6 +409,15 @@ public final class RetroEffectBinder {
                 Api33.apply(mView, mEffect, mStyle, mOnScreen);
             }
         }
+    }
+
+    /**
+     * Whether the glass shows Live blur's picture instead of the stored wallpaper frame: the one
+     * place a pane's one sky learns it, so the starlight rule only ever runs on the stored frame.
+     */
+    private boolean glassShowsLive() {
+        return mView instanceof StarfieldEffect.StarlessGlass
+            && ((StarfieldEffect.StarlessGlass) mView).showsLivePicture();
     }
 
     /** Tells a glass that samples the wallpaper whether to take its stars off ({@link StarfieldEffect.StarlessGlass}). */

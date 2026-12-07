@@ -74,6 +74,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean mStarless;
     /** The plain draw's starless frame, built on first use; see {@link StarlessFrame}. */
     @Nullable private StarlessFrame mStarlessFrame;
+    /**
+     * {@link #showsLivePicture} as the Starfield's binder last read it, so a draw that finds the
+     * answer changed since (the live picture's first recording, its release) asks for one more
+     * frame, in which the binder reads it again.
+     */
+    private boolean mSkyReadLive;
 
     /**
      * What this draw reads ({@link GlassSource}): the live picture, the scene's live frame or the
@@ -340,6 +346,17 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return drawsLive() && mLivePicture.ready();
     }
 
+    /** {@link #showsLive} where a draw takes it: a corner mask never does. */
+    private boolean showsLiveHere() {
+        return mCornerMaskRadiusPx <= 0f && showsLive();
+    }
+
+    @Override
+    public boolean showsLivePicture() {
+        mSkyReadLive = showsLiveHere();
+        return mSkyReadLive;
+    }
+
     /**
      * Empties the live node, and gives back its effect's layer, once the slab has no live picture
      * to show; called from a hardware draw that did not draw the node, so nothing still recorded
@@ -422,9 +439,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             return drawLiveTiles((android.graphics.RecordingCanvas) canvas, width, height, margin,
                 look, density);
         }
-        // The live picture is in this slab's px, which are the screen's.
-        builder.setStarless(mStarless ? StarfieldSky.GLASS_RING * getRootView().getHeight() : 0f,
-            mStarless ? StarfieldSky.GLASS_SMOOTH_PX : 0f);
         android.graphics.RenderEffect effect = builder.effect(width, height, margin, mRadiusPx,
             look, mPose);
         if (effect == null) return false;
@@ -1116,8 +1130,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /**
      * The Starfield's one sky over this slab: on, the wallpaper's blurred stars are taken off the
-     * frame this slab samples ({@link StarfieldSky#starlight}), in the refraction program, the
-     * plain draw or the live effect alike, before the rim, tint, veil and grain go over it.
+     * stored frame this slab samples ({@link StarfieldSky#starlight}), in the refraction program
+     * or the plain draw alike, before the rim, tint, veil and grain go over it. Never on while the
+     * slab shows the live picture ({@link #showsLivePicture}).
      */
     @Override
     public void setStarlessSky(boolean on) {
@@ -1373,8 +1388,15 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         GlassSource source = mSource;
         float storedParallax = mParallax == null ? 0f : mParallax.offsetPx();
         float storedParallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
-        boolean liveShown = mCornerMaskRadiusPx <= 0f && showsLive()
-            && canvas instanceof android.graphics.RecordingCanvas;
+        boolean liveHere = showsLiveHere();
+        boolean liveShown = liveHere && canvas instanceof android.graphics.RecordingCanvas;
+        // Under the Starfield (starless, or already read as live) the binder's one-sky answer
+        // must follow the picture shown: a change since its last read costs one more frame.
+        if ((mStarless || mSkyReadLive) && liveHere != mSkyReadLive
+                && canvas.isHardwareAccelerated()) {
+            mSkyReadLive = liveHere;
+            postInvalidateOnAnimation();
+        }
         int kind = source.select(liveShown, liveFrame, mFrame, mFrameShader, mFrameRect,
             storedParallax, storedParallaxY);
         // The live frame is a hardware bitmap, which a software canvas refuses outright.

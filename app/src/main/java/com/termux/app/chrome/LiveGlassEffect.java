@@ -33,10 +33,6 @@ public final class LiveGlassEffect {
     @NonNull private final float[] mKey = new float[KEY_SIZE];
     @Nullable private GlassRefraction.Look mKeyLook;
 
-    /** {@link GlassRefraction.Program#setStarless} in the node's px; 0 for none. */
-    private float mStarRing;
-    private float mStarSmooth;
-
     public LiveGlassEffect(float density) {
         mDensity = density;
     }
@@ -77,7 +73,6 @@ public final class LiveGlassEffect {
         }
         program.setAim(1f, 1f, 0f, 0f);
         program.setLocal(null);
-        program.setStarless(mStarRing, mStarSmooth);
         // In the node's px: the outline stands margin in. Every sample is kept inside the node,
         // and a turn's shift is held to the margin past the outline.
         program.setRect(margin, margin, margin + width, margin + height, radiusPx);
@@ -97,18 +92,6 @@ public final class LiveGlassEffect {
      */
     static float heldReachPx(int marginPx) {
         return Math.max(0f, marginPx - GlassRefraction.FRAME_MARGIN_PX);
-    }
-
-    /**
-     * The Starfield's one sky over this slab: the wallpaper's starlight is taken off the live
-     * picture, a ring {@code ringPx} and a step {@code smoothPx} out in the node's px; 0 for none.
-     * A change makes the next effect afresh.
-     */
-    public void setStarless(float ringPx, float smoothPx) {
-        if (ringPx == mStarRing && smoothPx == mStarSmooth) return;
-        mStarRing = ringPx;
-        mStarSmooth = smoothPx;
-        forget();
     }
 
     /** Forgets the effect, so the next call makes one afresh; the program is kept. */
