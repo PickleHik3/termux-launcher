@@ -130,8 +130,13 @@ public class StatusTerminalCardsTest {
         assertEquals(2, TerminalCard.trailIndex(true, "motion_blur"));
         assertEquals("an unknown style reads Default", 1, TerminalCard.trailIndex(true, "nope"));
         assertEquals("a stored off is never a style", 1, TerminalCard.trailIndex(true, "off"));
-        assertEquals(Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft"),
-            TerminalCard.EFFECTS);
+        assertEquals(Arrays.asList("none", "crt", "crt_green", "crt_amber", "crt_material", "tft",
+            "starfield"), TerminalCard.EFFECTS);
+        assertEquals(6, TerminalCard.effectIndex("starfield"));
+        assertEquals("not offered reads None", 0, TerminalCard.effectIndex("starfield", false));
+        assertEquals(5, TerminalCard.effectIndex("tft", false));
+        assertEquals(6, TerminalCard.tileCount(false));
+        assertEquals(7, TerminalCard.tileCount(true));
         assertEquals(4, TerminalCard.effectIndex("crt_material"));
         assertEquals(0, TerminalCard.effectIndex("nope"));
         assertEquals(0, TerminalCard.effectIndex(null));
@@ -404,7 +409,7 @@ public class StatusTerminalCardsTest {
         CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
         f.layOut(effects.view);
         List<View> effectTiles = tiles(effects.view);
-        assertEquals(6, effectTiles.size());
+        assertEquals(7, effectTiles.size());
         assertEquals("Material", String.valueOf(effectTiles.get(4).getContentDescription()));
         effectTiles.get(4).performClick();
         assertEquals(4, host.effect);
@@ -449,10 +454,22 @@ public class StatusTerminalCardsTest {
         @Override public void openCameraGap() { cameraGapOpened++; }
     }
 
+    @Test
+    public void starfieldTileShowsOnlyWhereOffered() {
+        Fixture f = new Fixture(1f);
+        FakeTerminal host = new FakeTerminal();
+        host.starfield = false;
+        CardRowView effects = TerminalCard.view(f.themed, Row.EFFECT, f.width, host);
+        f.layOut(effects.view);
+        assertEquals(6, tiles(effects.view).size());
+    }
+
     private static final class FakeTerminal implements TerminalCard.Host {
         int effect;
 
         @Override public int effect() { return effect; }
+        boolean starfield = true;
+        @Override public boolean starfieldOffered() { return starfield; }
         @Override public void setEffect(int index) { effect = index; }
     }
 

@@ -144,14 +144,30 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
         if (effect != null) {
             Reason reason = PerformanceRowPolicy.terminalEffect(facts);
             effect.setEnabled(reason.enabled());
+            offerEffects(effect, PaneRetroEffect.starfieldOffered(Build.VERSION.SDK_INT,
+                PaneRetroEffect.terminalGlassOn(prefs.getTerminalGlassBlurRadius(),
+                    prefs.getTerminalGlassGrain(), prefs.isTerminalBorderEnabled())));
             String stored = prefs.getTerminalRetroEffect();
             if (stored != null && !stored.equals(effect.getValue())) effect.setValue(stored);
             // A list shows no value of its own, so a greyed one names the choice the preset wrote.
+            // A stored Starfield that is not offered reads as None, and stays stored.
             CharSequence entry = effect.getEntry();
+            if (entry == null && effect.getEntries() != null && effect.getEntries().length > 0)
+                entry = effect.getEntries()[0];
             effect.setSummary(reason == Reason.SET_BY_LOW_MEMORY_PRESET && entry != null
                 ? getString(R.string.settings_performance_set_by_preset_value, entry)
                 : summary(reason, R.string.settings_performance_terminal_effect_summary));
         }
+    }
+
+    /** The effect list without Starfield (the last entry) unless it is offered. */
+    private void offerEffects(@NonNull ListPreference effect, boolean starfieldOffered) {
+        CharSequence[] entries = getResources().getTextArray(R.array.settings_terminal_retro_effect_entries);
+        CharSequence[] values = getResources().getTextArray(R.array.settings_terminal_retro_effect_values);
+        int count = starfieldOffered ? entries.length : entries.length - 1;
+        if (effect.getEntries() != null && effect.getEntries().length == count) return;
+        effect.setEntries(java.util.Arrays.copyOf(entries, count));
+        effect.setEntryValues(java.util.Arrays.copyOf(values, count));
     }
 
     private void showSwitch(@NonNull String key, boolean stored, @NonNull Reason reason,

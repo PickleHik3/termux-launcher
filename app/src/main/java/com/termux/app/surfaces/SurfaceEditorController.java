@@ -6385,12 +6385,22 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 TermuxAppSharedPreferences prefs = prefs();
                 return prefs == null ? 0
                     : com.termux.app.surfaces.cards.TerminalCard.effectIndex(
-                        prefs.getTerminalRetroEffect());
+                        prefs.getTerminalRetroEffect(), starfieldOffered());
+            }
+
+            @Override public boolean starfieldOffered() {
+                TermuxAppSharedPreferences prefs = prefs();
+                return prefs != null && com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
+                    android.os.Build.VERSION.SDK_INT,
+                    com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
+                        prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
+                        prefs.isTerminalBorderEnabled()));
             }
 
             @Override public void setEffect(int index) {
                 List<String> effects = com.termux.app.surfaces.cards.TerminalCard.EFFECTS;
-                if (index >= 0 && index < effects.size())
+                if (index >= 0 && index < com.termux.app.surfaces.cards.TerminalCard.tileCount(
+                    starfieldOffered()))
                     writeRetroEffect(effects.get(index));
             }
         };

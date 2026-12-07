@@ -403,6 +403,23 @@ public final class PaneRetroEffect {
     }
 
     /**
+     * Whether Starfield is offered: the stars are drawn on the pane's glass, so it needs a phone
+     * that runs the shader and terminal glass on. A stored Starfield stays stored while this is
+     * false and draws nothing; the lists show None until glass is back.
+     */
+    public static boolean starfieldOffered(int sdkInt, boolean terminalGlassOn) {
+        return sdkInt >= Build.VERSION_CODES.TIRAMISU && terminalGlassOn;
+    }
+
+    /**
+     * Whether the terminal's glass is on, from its stored settings: a blur or grain amount behind
+     * an enabled border (what shows the pane's glass slab).
+     */
+    public static boolean terminalGlassOn(int blurRadius, int grain, boolean borderEnabled) {
+        return borderEnabled && (blurRadius > 0 || grain > 0);
+    }
+
+    /**
      * The effect for {@code style} drawn with {@code uniforms}, or null for no effect (NONE,
      * unsupported phone, empty size, or a shader that failed to compile).
      */

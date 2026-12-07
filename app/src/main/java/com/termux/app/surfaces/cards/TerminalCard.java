@@ -94,18 +94,30 @@ public final class TerminalCard {
      */
     public static final List<String> EFFECTS = Collections.unmodifiableList(Arrays.asList(
         PaneRetroStyle.NONE.id(), PaneRetroStyle.CRT.id(), PaneRetroStyle.CRT_GREEN.id(),
-        PaneRetroStyle.CRT_AMBER.id(), PaneRetroStyle.CRT_MATERIAL.id(), PaneRetroStyle.TFT.id()));
+        PaneRetroStyle.CRT_AMBER.id(), PaneRetroStyle.CRT_MATERIAL.id(), PaneRetroStyle.TFT.id(),
+        PaneRetroStyle.STARFIELD.id()));
 
     @StringRes
     static final int[] EFFECT_NAMES = {R.string.editor_st_effect_none,
         R.string.editor_st_effect_crt, R.string.editor_st_effect_green,
         R.string.editor_st_effect_amber, R.string.editor_st_effect_material,
-        R.string.editor_st_effect_tft};
+        R.string.editor_st_effect_tft, R.string.editor_st_effect_starfield};
 
     /** The tile of the stored effect; None for an unknown one, as the panes read it. */
     public static int effectIndex(@Nullable String id) {
+        return effectIndex(id, true);
+    }
+
+    /** {@link #effectIndex(String)} where Starfield, when not offered, reads as None. */
+    public static int effectIndex(@Nullable String id, boolean starfieldOffered) {
         int index = id == null ? -1 : EFFECTS.indexOf(id);
+        if (index >= tileCount(starfieldOffered)) return 0;
         return Math.max(0, index);
+    }
+
+    /** How many tiles show: Starfield, the last, only where it is offered. */
+    public static int tileCount(boolean starfieldOffered) {
+        return starfieldOffered ? EFFECTS.size() : EFFECTS.size() - 1;
     }
 
     // ------------------------------------------------------------------------------- views
@@ -114,6 +126,8 @@ public final class TerminalCard {
     public interface Host {
         /** The Screen effect tile ({@link #effectIndex}). */
         int effect();
+        /** Whether the Starfield tile is offered ({@code PaneRetroEffect.starfieldOffered}). */
+        boolean starfieldOffered();
         void setEffect(int index);
     }
 
@@ -131,8 +145,9 @@ public final class TerminalCard {
 
     @NonNull
     private static CardRowView effects(@NonNull Context context, @NonNull Host host) {
-        List<PreviewTilesRow.Tile> tiles = new ArrayList<>(EFFECTS.size());
-        for (int i = 0; i < EFFECTS.size(); i++)
+        int count = tileCount(host.starfieldOffered());
+        List<PreviewTilesRow.Tile> tiles = new ArrayList<>(count);
+        for (int i = 0; i < count; i++)
             tiles.add(new PreviewTilesRow.Tile(context.getString(EFFECT_NAMES[i]),
                 new EffectPreview(context, PaneRetroStyle.fromId(EFFECTS.get(i)))));
         PreviewTilesRow row = PreviewTilesRow.build(context, tiles, host.effect(),
@@ -160,6 +175,7 @@ public final class TerminalCard {
         @ColorInt static final int SCREEN = 0xFF1B1B21;
         @ColorInt static final int CRT_GLASS = 0xFF9AA3B2;
         @ColorInt static final int TFT_PANEL = 0xFF4A5A95;
+        @ColorInt static final int NIGHT = 0xFF0E1226;
 
         EffectPreview(@NonNull Context context, @NonNull PaneRetroStyle style) {
             super(context);
@@ -201,6 +217,9 @@ public final class TerminalCard {
                 case TFT:
                     mPaint.setColor(TFT_PANEL);
                     break;
+                case STARFIELD:
+                    mPaint.setColor(NIGHT);
+                    break;
                 case NONE:
                 default:
                     mPaint.setColor(SCREEN);
@@ -223,6 +242,13 @@ public final class TerminalCard {
                     canvas.drawRect(x, mRect.top, x + line, mRect.bottom, mPaint);
                 for (float y = mRect.top; y < mRect.bottom; y += step)
                     canvas.drawRect(mRect.left, y, mRect.right, y + line, mPaint);
+            } else if (style == PaneRetroStyle.STARFIELD) {
+                mPaint.setColor(0xFFE8ECFF);
+                float s = Math.max(1f, d);
+                star(canvas, mRect.left + 6f * d, mRect.top + 5f * d, s);
+                star(canvas, mRect.left + 17f * d, mRect.top + 12f * d, 1.5f * s);
+                star(canvas, mRect.left + 28f * d, mRect.top + 6f * d, s);
+                star(canvas, mRect.left + 10f * d, mRect.top + 17f * d, s);
             } else {
                 // The plain terminal: a prompt and its cursor.
                 mPaint.setColor(0xFFC9C9D1);
@@ -232,6 +258,10 @@ public final class TerminalCard {
                     mRect.top + 8f * d, mPaint);
             }
             canvas.restore();
+        }
+
+        private void star(@NonNull Canvas canvas, float x, float y, float size) {
+            canvas.drawRect(x, y, x + size, y + size, mPaint);
         }
 
         @ColorInt
