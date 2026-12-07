@@ -2615,7 +2615,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         mLandingDrop = null;
         mLandingShown = false;
-        mBodyDrop = null;
+        mHeldSpot = null;
         mEdgePan.reset();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
@@ -2638,7 +2638,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mDropSlot = -1;
         mLandingDrop = null;
         mLandingShown = false;
-        mBodyDrop = null;
+        mHeldSpot = null;
         mLandingPlan = LandingPlan.Landing.HOME;
         mLanding.clear();
         showDropHint(null, -1, null);
@@ -2661,22 +2661,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Rect room = roomOf(page);
             float scroll = scrollOf(level, page);
             ScrollingLayoutPolicy.Layout layout = layoutOf(page);
-            List<NavigationDrop.Tile> tiles = new ArrayList<>();
-            if (layout != null) {
-                for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                    tiles.add(new NavigationDrop.Tile(p.windowId, p.column, p.left, p.top, p.right, p.bottom));
-                }
-            }
-            float[] span = {scroll, 0f, scroll + room.width(), room.height()};
             float sx = px - room.left + scroll;
             float sy = py - room.top;
-            float catchPx = NAVIGATION_GAP_CATCH_DP * mDensity;
-            long carried = mCarried;
-            // Sticky borders: the place shown holds until the finger is clearly inside the next.
-            NavigationDrop.Drop held = level == mDropLevel ? mBodyDrop : null;
-            mDropAt = StickyDrop.hold(held, (x, y) -> NavigationDrop.at(tiles, carried, x, y, catchPx, span), sx, sy,
-                StickyDrop.MARGIN_DP * mDensity);
-            mBodyDrop = mDropAt;
+            NavigationDrop.Index index = dropIndex(level, layout, scroll, room);
+            // Sticky borders: the place shown (a side, a gap, a centre or a tab row's slot) holds
+            // until the finger is clearly inside the next.
+            DropSpot held = level == mDropLevel ? mHeldSpot : null;
+            DropSpot spot = StickyDrop.hold(held, (x, y) -> spotAt(page, layout, index, x, y), sx, sy,
+                StickyDrop.MARGIN_DP * mDensity, DROP_SPOT_SAME);
+            mHeldSpot = spot;
+            mDropAt = spot.drop;
             mDropLevel = level;
             // The arming was at the edge: a finger moved or lifted inside since makes no bay.
             if (mEndBay && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
@@ -2685,24 +2679,121 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             if (mEndBay) {
                 // Held at the row's end: the drop is the new bay past it, lit as a gap's band is.
-                mDropAt = NavigationDrop.pastEnd(tiles, mCarried, carriedLeavesNothing(),
-                    NAVIGATION_GAP_CATCH_DP * mDensity, span);
+                mDropAt = NavigationDrop.pastEnd(mDropTiles, mCarried, carriedLeavesNothing(),
+                    NAVIGATION_GAP_CATCH_DP * mDensity, mDropSpan);
                 mDropSlot = -1;
                 showDropHint(null, -1, null);
                 updateLanding();
                 return;
             }
-            headerDrop(page, layout, sx, sy);
+            applySpot(spot);
             updateLanding();
             return;
         }
-        mBodyDrop = null;
+        mHeldSpot = null;
         showDropHint(null, -1, null);
         updateLanding();
     }
 
-    /** The body's drop last shown, before a header outranks it: what the sticky borders hold. */
-    @Nullable private NavigationDrop.Drop mBodyDrop;
+    /** A landing place under a point: the drop, the tab slot it goes in at (-1 for none), and the header showing it. */
+    private static final class DropSpot {
+        @NonNull final NavigationDrop.Drop drop;
+        final int slot;
+        @Nullable final WindowFrame header;
+
+        DropSpot(@NonNull NavigationDrop.Drop drop, int slot, @Nullable WindowFrame header) {
+            this.drop = drop;
+            this.slot = slot;
+            this.header = header;
+        }
+    }
+
+    private static final StickyDrop.Same<DropSpot> DROP_SPOT_SAME =
+        (a, b) -> a.slot == b.slot && StickyDrop.same(a.drop, b.drop);
+
+    /** The place shown last, header and slot included: what the sticky borders hold. */
+    @Nullable private DropSpot mHeldSpot;
+
+    /** The hit-test index of the page under the carry, kept while its layout, scroll and room stay. */
+    @Nullable private NavigationDrop.Index mDropIndex;
+    @Nullable private ScrollingLayoutPolicy.Layout mDropIndexLayout;
+    private int mDropIndexLevel = -1;
+    @NonNull private final List<NavigationDrop.Tile> mDropTiles = new ArrayList<>();
+    @NonNull private final float[] mDropSpan = new float[4];
+
+    /**
+     * The hit-test index for page {@code level} laid out as {@code layout}: made again only when the
+     * page, its layout, its scroll or its room changed, so a move and its border probes share it.
+     */
+    @NonNull
+    private NavigationDrop.Index dropIndex(int level, @Nullable ScrollingLayoutPolicy.Layout layout, float scroll,
+                                           @NonNull Rect room) {
+        float catchPx = NAVIGATION_GAP_CATCH_DP * mDensity;
+        mDropSpan[0] = scroll;
+        mDropSpan[1] = 0f;
+        mDropSpan[2] = scroll + room.width();
+        mDropSpan[3] = room.height();
+        NavigationDrop.Index index = mDropIndex;
+        if (index != null && level == mDropIndexLevel && layout == mDropIndexLayout
+            && index.isFor(mCarried, catchPx, mDropSpan)) {
+            return index;
+        }
+        mDropTiles.clear();
+        if (layout != null) {
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                mDropTiles.add(new NavigationDrop.Tile(p.windowId, p.column, p.left, p.top, p.right, p.bottom));
+            }
+        }
+        index = NavigationDrop.index(mDropTiles, mCarried, catchPx, mDropSpan);
+        mDropIndex = index;
+        mDropIndexLayout = layout;
+        mDropIndexLevel = level;
+        return index;
+    }
+
+    /**
+     * The landing place at strip point ({@code sx}, {@code sy}) of {@code page}: over a window's
+     * header a carried tab goes in among its tabs at the slot there (spec section 05: a header
+     * outranks the body); over a window's centre it is appended after the last tab; else the body's
+     * drop. A whole window carried by its grip joins as tabs the same way, but not its own group.
+     */
+    @NonNull
+    private DropSpot spotAt(@NonNull Page page, @Nullable ScrollingLayoutPolicy.Layout layout,
+                            @NonNull NavigationDrop.Index index, float sx, float sy) {
+        if (layout != null) {
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                WindowFrame frame = page.mFrames.get(p.windowId);
+                if (frame == null || !frame.hasTabBar() || sx < p.left || sx >= p.right) continue;
+                float barH = frame.mTabBar.heightPx();
+                float barTop = frame.mTabBar.atBottom() ? p.bottom - barH : p.top;
+                if (sy < barTop || sy >= barTop + barH) continue;
+                // The carried tab's own group: a reorder, unless the whole group is carried.
+                if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
+                int slot = frame.mTabBar.insertionAt(sx - p.left);
+                if (slot < 0) break;
+                return new DropSpot(NavigationDrop.tabOn(p.windowId, p.left, p.top, p.right, p.bottom), slot, frame);
+            }
+        }
+        NavigationDrop.Drop body = index.at(sx, sy);
+        if (body.type == NavigationDrop.Type.TAB) {
+            WindowFrame frame = page.mFrames.get(body.targetId);
+            if (frame != null && frame.hasTabBar()) return new DropSpot(body, frame.mTabBar.tabCount(), frame);
+        }
+        return new DropSpot(body, -1, null);
+    }
+
+    /** The spot shown: its slot, and its header says what letting go does (the landing frame's tab shape shows where). */
+    private void applySpot(@NonNull DropSpot spot) {
+        WindowFrame target = spot.header;
+        mDropSlot = target == null ? -1 : spot.slot;
+        if (target == null || target.mTabBar == null) {
+            showDropHint(null, -1, null);
+            return;
+        }
+        boolean reorder = !mCarryWhole && target.mTabBar.holds(mCarried);
+        showDropHint(target, -1, getResources().getString(reorder
+            ? R.string.tiling_header_release_reorder : R.string.tiling_header_release_group));
+    }
 
     /**
      * The landing place may have changed: when it did, the plan says where the window lands and
@@ -2730,51 +2821,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Whether the frame shows a landing place of this carry yet ({@link #mLandingDrop} null is home). */
     private boolean mLandingShown;
 
-
-    /**
-     * A carried tab over a window's header (strip coordinates {@code sx}, {@code sy}) goes in
-     * among its tabs at the insertion marker (spec section 05: a header outranks the body); over a
-     * window's centre it is appended, the marker after the last tab. Either way the target's header
-     * says what letting go does. A whole window carried by its grip joins as tabs the same way.
-     */
-    private void headerDrop(@NonNull Page page, @Nullable ScrollingLayoutPolicy.Layout layout, float sx, float sy) {
-        mDropSlot = -1;
-        WindowFrame target = null;
-        int slot = -1;
-        if (layout != null) {
-            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                WindowFrame frame = page.mFrames.get(p.windowId);
-                if (frame == null || !frame.hasTabBar() || sx < p.left || sx >= p.right) continue;
-                float barH = frame.mTabBar.heightPx();
-                float barTop = frame.mTabBar.atBottom() ? p.bottom - barH : p.top;
-                if (sy < barTop || sy >= barTop + barH) continue;
-                // The carried tab's own group: a reorder, unless the whole group is carried.
-                if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
-                slot = frame.mTabBar.insertionAt(sx - p.left);
-                if (slot < 0) break;
-                target = frame;
-                mDropAt = NavigationDrop.tabOn(p.windowId, p.left, p.top, p.right, p.bottom);
-                break;
-            }
-        }
-        NavigationDrop.Drop drop = mDropAt;
-        if (target == null && drop != null && drop.type == NavigationDrop.Type.TAB) {
-            WindowFrame frame = page.mFrames.get(drop.targetId);
-            if (frame != null && frame.hasTabBar()) {
-                target = frame;
-                slot = frame.mTabBar.tabCount();
-            }
-        }
-        if (target == null) {
-            showDropHint(null, -1, null);
-            return;
-        }
-        mDropSlot = slot;
-        boolean reorder = !mCarryWhole && target.mTabBar.holds(mCarried);
-        // The landing frame's tab shape shows where it goes: the header keeps only what letting go does.
-        showDropHint(target, -1, getResources().getString(reorder
-            ? R.string.tiling_header_release_reorder : R.string.tiling_header_release_group));
-    }
 
     /** Shows the insertion marker before {@code slot} and {@code text} in {@code frame}'s header alone; null clears it. */
     private void showDropHint(@Nullable WindowFrame frame, int slot, @Nullable String text) {

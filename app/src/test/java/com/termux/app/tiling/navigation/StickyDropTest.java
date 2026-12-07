@@ -73,6 +73,46 @@ public class StickyDropTest {
     }
 
     @Test
+    public void boundaryProbesReusePreparedTiles() {
+        // One index for the five points a border probes, answering as the hit test always did.
+        NavigationDrop.Index index = NavigationDrop.index(TILES, CARRIED, CATCH, SPAN);
+        int[] probes = {0};
+        StickyDrop.Probe counted = (x, y) -> {
+            probes[0]++;
+            return index.at(x, y);
+        };
+        NavigationDrop.Drop left = at(90f, 200f);
+        assertSame(left, StickyDrop.hold(left, counted, 101f, 200f, MARGIN));
+        StickyDrop.hold(left, counted, 200f, 60f, MARGIN);
+        assertEquals("every probe of both moves read the one index", 7, probes[0]);
+        for (float x = -20f; x <= 830f; x += 7f) {
+            for (float y = -10f; y <= 810f; y += 13f) {
+                NavigationDrop.Drop fresh = at(x, y);
+                NavigationDrop.Drop indexed = index.at(x, y);
+                assertTrue("same answer at " + x + "," + y, StickyDrop.same(fresh, indexed));
+                assertEquals(fresh.left, indexed.left, 0f);
+                assertEquals(fresh.right, indexed.right, 0f);
+            }
+        }
+        assertTrue(index.isFor(CARRIED, CATCH, SPAN.clone()));
+    }
+
+    @Test
+    public void aTabSlotHoldsAtATabsMiddleUntilClearlyPast() {
+        // A tab row of 100 px tabs: the slot flips at each tab's middle (50, 150, ...).
+        StickyDrop.PlaceProbe<Integer> slots = (x, y) -> Math.max(0, Math.round(x / 100f));
+        StickyDrop.Same<Integer> same = Integer::equals;
+        Integer held = StickyDrop.hold(null, slots, 40f, 10f, MARGIN, same);
+        assertEquals(Integer.valueOf(0), held);
+        // Jitter across the middle keeps the shown slot.
+        for (float x : new float[] {52f, 48f, 55f, 49f}) {
+            assertEquals(Integer.valueOf(0), StickyDrop.hold(held, slots, x, 10f, MARGIN, same));
+        }
+        // Clearly past it, the slot changes.
+        assertEquals(Integer.valueOf(1), StickyDrop.hold(held, slots, 70f, 10f, MARGIN, same));
+    }
+
+    @Test
     public void theSamePlaceKeepsItsAnswer() {
         NavigationDrop.Drop held = at(200f, 400f);
         assertTrue(StickyDrop.same(held, StickyDrop.hold(held, PROBE, 210f, 410f, MARGIN)));

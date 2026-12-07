@@ -41,12 +41,34 @@ public final class StickyDrop {
     @NonNull
     public static NavigationDrop.Drop hold(@Nullable NavigationDrop.Drop held, @NonNull Probe probe, float x, float y,
                                            float marginPx) {
-        NavigationDrop.Drop now = probe.at(x, y);
-        if (held == null || same(held, now)) return now;
-        if (!same(now, probe.at(x - marginPx, y))) return held;
-        if (!same(now, probe.at(x + marginPx, y))) return held;
-        if (!same(now, probe.at(x, y - marginPx))) return held;
-        if (!same(now, probe.at(x, y + marginPx))) return held;
+        return hold(held, probe::at, x, y, marginPx, StickyDrop::same);
+    }
+
+    /** Any landing place under a point: a drop, or a drop with its tab slot. */
+    public interface PlaceProbe<T> {
+        @NonNull
+        T at(float x, float y);
+    }
+
+    /** Whether two landing places land the same way. */
+    public interface Same<T> {
+        boolean same(@NonNull T a, @NonNull T b);
+    }
+
+    /**
+     * {@link #hold(NavigationDrop.Drop, Probe, float, float, float)} for any landing place: a tab
+     * row's insertion slot holds the same way as a window's side, so a finger resting on a tab's
+     * middle or on the row's edge never makes the frame flutter either.
+     */
+    @NonNull
+    public static <T> T hold(@Nullable T held, @NonNull PlaceProbe<T> probe, float x, float y, float marginPx,
+                             @NonNull Same<T> same) {
+        T now = probe.at(x, y);
+        if (held == null || same.same(held, now)) return now;
+        if (!same.same(now, probe.at(x - marginPx, y))) return held;
+        if (!same.same(now, probe.at(x + marginPx, y))) return held;
+        if (!same.same(now, probe.at(x, y - marginPx))) return held;
+        if (!same.same(now, probe.at(x, y + marginPx))) return held;
         return now;
     }
 }
