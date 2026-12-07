@@ -87,4 +87,13 @@ public class EditModeCarryTest {
         assertFalse(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.STOP));
         assertFalse(EditModeCarry.reopensInPlace(OverlayRegistry.CloseReason.HOME));
     }
+
+    @org.junit.Test public void aSettingsTripKeepsEditModeOpenThroughTheStop() {
+        org.junit.Assert.assertTrue(EditModeCarry.staysThroughStop(
+            com.termux.app.chrome.OverlayRegistry.CloseReason.STOP, true));
+        org.junit.Assert.assertFalse("a plain stop leaves", EditModeCarry.staysThroughStop(
+            com.termux.app.chrome.OverlayRegistry.CloseReason.STOP, false));
+        org.junit.Assert.assertFalse("only the stop of the trip stays", EditModeCarry.staysThroughStop(
+            com.termux.app.chrome.OverlayRegistry.CloseReason.ROTATION, true));
+    }
 }

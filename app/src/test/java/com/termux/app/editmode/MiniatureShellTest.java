@@ -54,6 +54,7 @@ public class MiniatureShellTest {
     private FrameLayout layer;
     private boolean palette;
     private boolean keyboard;
+    @Nullable private View keyboardBar;
     private boolean held;
     private boolean clockHere = true;
     private int keyboardLowered;
@@ -74,7 +75,7 @@ public class MiniatureShellTest {
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
-            @Nullable @Override public View keyboardView() { return null; }
+            @Nullable @Override public View keyboardView() { return keyboardBar; }
             @Override public boolean isKeyboardShown() { return keyboard; }
             @Override public boolean showKeyboard() {
                 keyboard = true;
@@ -327,6 +328,37 @@ public class MiniatureShellTest {
         controller.closeCard();
         float below = at[1] + pose.bottom + 4f;
         assertFalse(controller.touchTarget().hit(at[0] + 200f, below) != null);
+    }
+
+    @Test public void aSlimKeyboardTargetReachesPastTheMiniaturesEdge() {
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        // A slim target at the desktop's top, so its grown box reaches above the miniature's top edge
+        // (below it stands the strip, which keeps its own touches).
+        float edge = at[1] + pose.top;
+        keyboardBar = new View(shell.getContext());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(400, 20);
+        params.leftMargin = 0;
+        params.topMargin = 0;
+        shell.addView(keyboardBar, params);
+        keyboardBar.layout(0, 0, 400, 20);
+        keyboard = true;
+        controller.select(ThingIds.GLOBAL);
+        ShadowLooper.idleMainLooper();
+        float x = at[0] + pose.left + 20f;
+        float just = edge - 6f;
+        assertNotNull("inside the edge it is the keyboard's", controller.touchTarget().hit(x, edge + 8f));
+        int[] bar = new int[2];
+        keyboardBar.getLocationOnScreen(bar);
+        assertNotNull("the keyboard's target is not cut at the edge: shell " + shell.getWidth() + "x"
+            + shell.getHeight() + " bar at " + bar[0] + "," + bar[1] + " shown " + keyboardBar.isShown()
+            + " pose " + pose.left + "," + pose.top + "," + pose.right + "," + pose.bottom + " scale "
+            + pose.scale + " at " + at[1] + " probe " + x + "," + just,
+            controller.touchTarget().hit(x, just));
+        assertEquals(ThingIds.KEYBOARD, controller.touchTarget().hit(x, just).thing.id);
     }
 
     @Test public void theHandleRaisesTheSheetAndShrinksTheMiniature() {

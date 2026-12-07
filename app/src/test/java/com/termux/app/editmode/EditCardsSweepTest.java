@@ -225,4 +225,30 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals("the card goes back down with the keyboard", restMargin,
             ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin);
     }
+
+    /** The registered Wallpaper card (the real one) brings Home forward from a Workspace, as the built-in one does. */
+    @Test public void theRegisteredWallpaperCardBringsHomeForward() {
+        Rig rig = newRig(1);
+        rig.controller.registerCard(ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @Override public View build(android.content.Context context, com.termux.app.things.Thing thing) {
+                return new View(context);
+            }
+        });
+        rig.open(ThingIds.WALLPAPER);
+        org.junit.Assert.assertEquals("Home is in front", 0, rig.front);
+    }
+
+    /** The Status card lists the readings it Shows whether the status row stands in the Dock or on top. */
+    @Test public void theStatusCardShowsItsReadingsInTheDockAndOnTop() throws Exception {
+        java.lang.reflect.Field label = EditModeController.class.getDeclaredField("mReadingsLabel");
+        label.setAccessible(true);
+        for (String place : new String[] {"dock", "top"}) {
+            Rig rig = newRig(0);
+            rig.statusPlace = place;
+            rig.open(ThingIds.STATUS);
+            View shows = (View) label.get(rig.controller);
+            org.junit.Assert.assertNotNull(place + ": the row is built", shows);
+            org.junit.Assert.assertEquals(place + ": the Shows row is visible", View.VISIBLE, shows.getVisibility());
+        }
+    }
 }

@@ -190,6 +190,37 @@ public class ControlBarViewTest {
         return firstMarkLeft() - PageSegments.PAD_DP - 2f;
     }
 
+    @Test public void aMarksOnlyStatusStillHasBounds() throws Exception {
+        for (ControlBarRows rows : new ControlBarRows[] {
+            ControlBarRows.of(ControlBarFront.home(3, 1)),
+            ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1))}) {
+            view.setRows(rows);
+            view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+            view.layout(0, 0, 388, 120);
+            java.lang.reflect.Field start = ControlBarView.class.getDeclaredField("mStripStart");
+            java.lang.reflect.Field strip = ControlBarView.class.getDeclaredField("mStrip");
+            java.lang.reflect.Field from = ControlBarView.class.getDeclaredField("mStripBandFrom");
+            java.lang.reflect.Field to = ControlBarView.class.getDeclaredField("mStripBandTo");
+            for (java.lang.reflect.Field f : new java.lang.reflect.Field[] {start, strip, from, to}) f.setAccessible(true);
+            MarkStrip marks = (MarkStrip) strip.get(view);
+            org.junit.Assume.assumeTrue("a strip is drawn", marks.count() > 0);
+            float left = start.getFloat(view);
+            float middle = (from.getFloat(view) + to.getFloat(view)) / 2f;
+            // A Marks-only status: no badge and no reading beside the marks.
+            for (String name : new String[] {"mBadge", "mReading"}) {
+                java.lang.reflect.Field f = ControlBarView.class.getDeclaredField(name);
+                f.setAccessible(true);
+                ((android.graphics.RectF) f.get(view)).setEmpty();
+            }
+            android.graphics.RectF box = new android.graphics.RectF();
+            assertTrue("the status row is drawn", view.statusBounds(box));
+            assertTrue("the marks (" + left + ".." + (left + marks.packedLength()) + " at " + middle
+                + ") are part of " + box, box.contains(left + 1f, middle)
+                && box.contains(left + marks.packedLength() - 1f, middle));
+        }
+    }
+
     @Test public void aTapOnAMarkGoesToIt() {
         tap(markX(2), 26f);
         assertEquals(Arrays.asList("mark 2"), heard);

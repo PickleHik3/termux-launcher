@@ -1230,8 +1230,18 @@ public final class ControlBarView extends View {
         boolean any = false;
         if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
         if (!mReading.isEmpty()) any = grow(out, mReading, any);
+        // The marks (pips, page segments) are status too: a Marks-only status is only these.
+        if (mStrip.count() > 0 && mStripBandTo > mStripBandFrom) {
+            float end = mStripStart + mStrip.packedLength();
+            if (mStripRail) mStatusMarks.set(mStripBandFrom, mStripStart, mStripBandTo, end);
+            else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
+            any = grow(out, mStatusMarks, any);
+        }
         return any;
     }
+
+    /** The marks' box as {@link #statusBounds} measures it; reused. */
+    @NonNull private final RectF mStatusMarks = new RectF();
 
     private static boolean grow(@NonNull RectF out, @NonNull RectF box, boolean has) {
         if (has) out.union(box);

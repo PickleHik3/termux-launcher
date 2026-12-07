@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -791,9 +792,33 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
         Arrays.asList("primary", "secondary", "tertiary"),
         Arrays.asList("primary", "secondary", "tertiary"),
-        "primary", false, SettingRefresh.RESTYLE).described("Rim colour",
+        "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
+        .described("Rim colour",
         "The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
+
+    private static final String[] LEGACY_RIM_NAMES = {"white", "red", "orange", "green", "blue"};
+    private static final String[] LEGACY_RIM_HEX = {"#FFFFFFFF", "#EF5350FF", "#FFA726FF", "#66BB6AFF", "#42A5F5FF"};
+
+    /**
+     * The rim colour a text stands for, as stored: {@code #RRGGBB} or {@code #RRGGBBAA} (upper
+     * case, opaque when no alpha is given), the earlier format's {@code accent} as {@code primary}
+     * and its five named colours as their hex; null for anything else.
+     */
+    @Nullable
+    static String rimColourStored(@NonNull String text) {
+        String name = text.trim().toLowerCase(Locale.ROOT);
+        if (name.equals("accent")) return "primary";
+        for (int i = 0; i < LEGACY_RIM_NAMES.length; i++) {
+            if (LEGACY_RIM_NAMES[i].equals(name)) return LEGACY_RIM_HEX[i];
+        }
+        String hex = name.startsWith("#") ? name.substring(1) : name;
+        if (hex.length() != 6 && hex.length() != 8) return null;
+        for (int i = 0; i < hex.length(); i++) {
+            if (Character.digit(hex.charAt(i), 16) < 0) return null;
+        }
+        return "#" + hex.toUpperCase(Locale.ROOT) + (hex.length() == 6 ? "FF" : "");
+    }
 
     /** The gap between windows in dp: desktop tiles, apart from the Margin the dock keeps. */
     @NonNull
