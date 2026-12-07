@@ -55,8 +55,8 @@ final class DockEditorOverlay extends View {
     private static final float HELD_GHOST_DP = 44f;
     private static final float PAGE_DOT_DP = 6f;
     private static final float PAGE_DOT_GAP_DP = 10f;
-    /** How far a carried item rides above the finger, dp: about a row's height and a gap, so the drop outline shows. */
-    static final float CARRY_LIFT_DP = 60f;
+    /** The room between a carried item's bottom edge and the finger, dp: the drop outline shows in it. */
+    static final float CARRY_GAP_DP = 16f;
     /** The corner handle's touch box, and the dot drawn at the corner, dp. */
     static final float CORNER_HIT_DP = 44f;
     private static final float CORNER_DOT_DP = 14f;
@@ -350,7 +350,13 @@ final class DockEditorOverlay extends View {
         mDownY = y;
         mDragging = true;
         if (drag == Drag.MOVE) beginCarry(down.item);
-        if (drag == Drag.RESIZE_CORNER) mCornerTall = down.item != null && mController.canBeTall(down.item.spot);
+        if (drag == Drag.RESIZE_CORNER) {
+            mCornerTall = down.item != null && mController.canBeTall(down.item.spot);
+            // The corner box reaches past the item: a press there is no resize until the finger travels.
+            mDragging = false;
+            invalidate();
+            return true;
+        }
         track(x, y);
         invalidate();
         return true;
@@ -406,16 +412,27 @@ final class DockEditorOverlay extends View {
     }
 
     void dragDriven(float x, float y) {
-        if (mDown != null && mDragging) track(x, y);
+        if (mDown == null) return;
+        if (!mDragging && mDrag == Drag.RESIZE_CORNER && Math.hypot(x - mDownX, y - mDownY) >= mSlop) mDragging = true;
+        if (mDragging) track(x, y);
     }
 
     /** The driven drag ends: dropped where it stands, or put back when {@code canceled}. */
     void endDriven(boolean canceled) {
         Target down = mDown;
         boolean live = mDragging && mDrag != Drag.NONE;
+        boolean pressedCorner = !live && mDrag == Drag.RESIZE_CORNER;
+        float downX = mDownX;
+        float downY = mDownY;
         // The drop is read before the touch state goes, as a lift does.
         if (!canceled && down != null && live) finishDrag(down);
         resetTouch();
+        // A press in the corner box that never travelled is a tap on what is under the finger.
+        if (!canceled && down != null && pressedCorner) {
+            Target under = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
+            mController.tap(under.kind == DockEditorGestures.Kind.OUTSIDE
+                ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : under);
+        }
         invalidate();
     }
 
@@ -948,8 +965,9 @@ final class DockEditorOverlay extends View {
             case MOVE: {
                 if (item == null) return;
                 // The item rides above the finger; the outline stands at the cells the finger is over.
-                mCarryRect.set(x - mCarryGrabX, y - mCarryGrabY - CARRY_LIFT_DP * mDensity,
-                    x - mCarryGrabX + item.bounds.width(), y - mCarryGrabY - CARRY_LIFT_DP * mDensity + item.bounds.height());
+                float lift = DockEditorGestures.carryLift(item.bounds.height(), mCarryGrabY, CARRY_GAP_DP * mDensity);
+                mCarryRect.set(x - mCarryGrabX, y - mCarryGrabY - lift,
+                    x - mCarryGrabX + item.bounds.width(), y - mCarryGrabY - lift + item.bounds.height());
                 boolean over = DockEditorGestures.overBin(mBin, x, y);
                 if (over != mOverBin) {
                     mOverBin = over;
@@ -978,9 +996,12 @@ final class DockEditorOverlay extends View {
             }
             case RESIZE_CORNER: {
                 if (item == null) return;
-                DockEditorGestures.Size size = DockEditorGestures.corner(mGeometry, item, mGestures.rtl(),
-                    mCornerTall, x, y);
-                if (size.equals(mSize)) return;
+                boolean left = mGestures.rtl();
+                int first = DockEditorGestures.spanFirst(mGeometry, item, left, x);
+                int width = DockEditorGestures.spanWidth(mGeometry, item, left, x);
+                int height = DockEditorGestures.cornerHeight(mGeometry, item, mCornerTall, y);
+                if (mSize != null && mSize.is(first, width, height)) return;
+                DockEditorGestures.Size size = DockEditorGestures.corner(mGeometry, item, left, mCornerTall, x, y);
                 mSize = size;
                 Row row = mGeometry.row(item.spot.row);
                 if (row == null) return;
@@ -1049,7 +1070,10 @@ final class DockEditorOverlay extends View {
                 else if (item != null && mDrop != null) mController.move(item.spot, mDrop);
                 break;
             case RESIZE_CORNER:
-                if (item != null && mSize != null) mController.resize(item.spot, mSize);
+                // Only a changed size commits: a corner dragged back to where it began adds no step.
+                if (item != null && mSize != null && !mSize.is(item.spot.first, item.width, item.height)) {
+                    mController.resize(item.spot, mSize);
+                }
                 break;
             case RESIZE_LEFT:
             case RESIZE_RIGHT:
@@ -1065,6 +1089,14 @@ final class DockEditorOverlay extends View {
 
     private void resetTouch() {
         endCarry();
+        // A resize in flight showed its proposed size on the tag: what is saved shows again.
+        if ((mSize != null || mSpan != null) && mHasSingle) {
+            Item saved = mGeometry.item(mSelection.single());
+            if (saved != null) {
+                setTagLabel(saved.width, saved.height);
+                placeTag();
+            }
+        }
         mHold = DockEditorGestures.Hold.PRESSED;
         mSize = null;
         mCornerTall = false;

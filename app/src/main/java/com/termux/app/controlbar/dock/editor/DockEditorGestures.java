@@ -386,6 +386,11 @@ public final class DockEditorGestures {
             this.height = height;
         }
 
+        /** Whether this is the size {@code f} + {@code w} × {@code h}. */
+        public boolean is(int f, int w, int h) {
+            return first == f && width == w && height == h;
+        }
+
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Size)) return false;
@@ -415,8 +420,21 @@ public final class DockEditorGestures {
     @NonNull
     public static Size corner(@NonNull Geometry geometry, @NonNull Item item, boolean left, boolean tall,
                               float x, float y) {
-        Span span = resize(geometry, item, left, x);
-        return new Size(span.first, span.width, tall ? heightAt(geometry, item, y) : item.height);
+        return new Size(spanFirst(geometry, item, left, x), spanWidth(geometry, item, left, x),
+            cornerHeight(geometry, item, tall, y));
+    }
+
+    /** The height {@link #corner} gives, without allocating. */
+    public static int cornerHeight(@NonNull Geometry geometry, @NonNull Item item, boolean tall, float y) {
+        return tall ? heightAt(geometry, item, y) : item.height;
+    }
+
+    /**
+     * The lift of a carried item, px: the part of it below the grab point plus {@code gapPx}, so its
+     * bottom edge rides {@code gapPx} above the finger and never over the outline it reveals.
+     */
+    public static float carryLift(float itemHeightPx, float grabYPx, float gapPx) {
+        return Math.max(0f, itemHeightPx - grabYPx) + gapPx;
     }
 
     /** How many lines tall {@code item} is when its bottom reaches the line under {@code y}; at least one. */
@@ -535,17 +553,26 @@ public final class DockEditorGestures {
      */
     @NonNull
     public static Span resize(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
+        return new Span(spanFirst(geometry, item, left, x), spanWidth(geometry, item, left, x));
+    }
+
+    /** The first cell {@link #resize} gives, without allocating. */
+    public static int spanFirst(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
+        Row row = geometry.row(item.spot.row);
+        int first = item.spot.first;
+        if (row == null || row.cells.isEmpty() || !left) return first;
+        return Math.max(0, Math.min(first + item.width - 1, boundaryAt(row, x)));
+    }
+
+    /** The width {@link #resize} gives, without allocating. */
+    public static int spanWidth(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
         Row row = geometry.row(item.spot.row);
         int first = item.spot.first;
         int end = first + item.width;
-        if (row == null || row.cells.isEmpty()) return new Span(first, item.width);
-        if (left) {
-            int to = Math.min(end - 1, boundaryAt(row, x));
-            return new Span(Math.max(0, to), end - Math.max(0, to));
-        }
-        int to = Math.max(first + 1, boundaryAt(row, x));
-        to = Math.min(row.cells.size(), to);
-        return new Span(first, to - first);
+        if (row == null || row.cells.isEmpty()) return item.width;
+        if (left) return end - spanFirst(geometry, item, true, x);
+        int to = Math.min(row.cells.size(), Math.max(first + 1, boundaryAt(row, x)));
+        return to - first;
     }
 
     /** The model index of the shown row a dragged row handle is over: the nearest row. */

@@ -185,6 +185,30 @@ public class DockEditorBoardGesturesTest {
     }
 
     @Test
+    public void theCornerReadsWithoutAllocatingGiveTheSameAnswerAsCorner() {
+        Geometry g = geometry();
+        Item tall = g.item(DockEdit.Spot.of(0, 0, 0));
+        for (boolean left : new boolean[] {false, true}) {
+            Size size = DockEditorGestures.corner(g, tall, left, true, 138, 205);
+            assertTrue(size.is(DockEditorGestures.spanFirst(g, tall, left, 138),
+                DockEditorGestures.spanWidth(g, tall, left, 138),
+                DockEditorGestures.cornerHeight(g, tall, true, 205)));
+        }
+    }
+
+    @Test
+    public void aCarriedItemKeepsAllItsBoundsAboveTheFingerWhereverItWasGrabbed() {
+        float gap = 16f;
+        for (float height : new float[] {40f, 80f, 120f}) {
+            for (float grab : new float[] {2f, height / 2f, height - 2f}) {
+                float lift = DockEditorGestures.carryLift(height, grab, gap);
+                float bottom = 500f - grab - lift + height;
+                assertEquals("the item's bottom rides the named gap above the finger", 500f - gap, bottom, 0.001f);
+            }
+        }
+    }
+
+    @Test
     public void inRtlTheCornerMovesTheLeftEdge() {
         Geometry g = geometry();
         Item one = g.item(DockEdit.Spot.of(0, 0, 3));
