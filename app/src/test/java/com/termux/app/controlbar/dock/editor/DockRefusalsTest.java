@@ -66,6 +66,11 @@ public class DockRefusalsTest {
     }
 
     @Test
+    public void growingIntoARowThatShowsApartIsTranslated() {
+        assertEquals(R.string.dock_refusal_rows_show_apart, DockRefusals.of(DockEdit.ROWS_SHOW_APART).res);
+    }
+
+    @Test
     public void anUnknownSentenceIsLeftAsItIs() {
         assertNull(DockRefusals.of("Something else entirely."));
         assertNull(DockRefusals.of(null));

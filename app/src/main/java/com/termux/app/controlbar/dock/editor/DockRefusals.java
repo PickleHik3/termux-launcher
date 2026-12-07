@@ -59,6 +59,7 @@ public final class DockRefusals {
         {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
         {STATUS_CELL, R.string.dock_refusal_status_cell},
         {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
+        {DockEdit.ROWS_SHOW_APART, R.string.dock_refusal_rows_show_apart},
     };
 
     private static final Pattern BLOCK_WIDTH = Pattern.compile("^The .+ must be at least (\\d+) cells wide\\.$");
