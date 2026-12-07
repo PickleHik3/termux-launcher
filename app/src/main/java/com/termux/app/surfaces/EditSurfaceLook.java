@@ -352,6 +352,16 @@ public final class EditSurfaceLook {
     /** Marks the view that wears it as a panel: a row's rule looks no higher than that. */
     private static final class PanelDrawable extends GradientDrawable { }
 
+    /** Whether {@code view} stands as an inset panel (its background is {@link #panel}'s). */
+    public static boolean isPanel(@NonNull View view) {
+        return view.getBackground() instanceof PanelDrawable;
+    }
+
+    /** Whether {@code row} wears a panel's hairline (it draws none while it is the panel's first row). */
+    public static boolean hasRule(@NonNull View row) {
+        return row.getForeground() instanceof RowRule;
+    }
+
     /**
      * Puts a hairline over the top of {@code row}, the line between two rows of a panel; the row
      * that is the first one showing in its parent draws none.

@@ -397,6 +397,49 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    @Test public void theStripEntriesHaveTheirOwnIdsInOrder() {
+        openAndLayOut();
+        LinearLayout row = (LinearLayout) controller.thingStrip().getChildAt(0);
+        int[] ids = {com.termux.R.id.edit_strip_global, com.termux.R.id.edit_strip_wallpaper,
+            com.termux.R.id.edit_strip_home, com.termux.R.id.edit_strip_workspace,
+            com.termux.R.id.edit_strip_dock, com.termux.R.id.edit_strip_status,
+            com.termux.R.id.edit_strip_keyboard};
+        assertEquals(ids.length, row.getChildCount());
+        for (int i = 0; i < ids.length; i++) assertEquals("entry " + i, ids[i], row.getChildAt(i).getId());
+        controller.leave();
+    }
+
+    @Test public void stripRevealsTheWholeBoldSelection() {
+        openAndLayOut();
+        EditThingStrip strip = controller.thingStrip();
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        assertTrue("the strip scrolls here", row.getWidth() > strip.getWidth());
+        for (String thing : new String[] {ThingIds.KEYBOARD, ThingIds.WORKSPACE, ThingIds.STATUS}) {
+            strip.setLit(thing);
+            ShadowLooper.idleMainLooper();
+            View chip = row.getChildAt(java.util.Arrays.asList(EditThingStrip.THINGS).indexOf(thing));
+            assertTrue(thing + ": its whole entry stands in sight", chip.getLeft() >= strip.getScrollX()
+                && chip.getRight() <= strip.getScrollX() + strip.getWidth());
+        }
+        controller.leave();
+    }
+
+    @Test public void arrangeKeepsItsPreviewButtonFaces() {
+        openAndLayOut();
+        EditGlyphButton keyboardButton = (EditGlyphButton) controller.previewKeyboardButton();
+        assertNotNull(keyboardButton);
+        assertTrue("on the stage the faces are rounded squares", keyboardButton.isSquare());
+        int stageInk = keyboardButton.faceColor();
+        controller.leave();
+        FakeBoard board = arrange();
+        EditGlyphButton inArrange = (EditGlyphButton) controller.previewKeyboardButton();
+        assertFalse("Arrange's row keeps the round faces it had", inArrange.isSquare());
+        assertTrue("and the theme's colours, not the stage's", inArrange.faceColor() != stageInk);
+        assertTrue(controller.onBack());
+        assertTrue("back on the stage they are squares again", ((EditGlyphButton) controller.previewKeyboardButton()).isSquare());
+        assertEquals(stageInk, ((EditGlyphButton) controller.previewKeyboardButton()).faceColor());
+    }
+
     // ---- round 3: the selection is never empty, Back's order, the previews, the rings
 
     @Test public void backFromACardLeavesEditModeNeverABlankSheet() {

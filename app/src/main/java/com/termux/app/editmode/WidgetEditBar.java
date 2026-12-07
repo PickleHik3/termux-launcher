@@ -82,7 +82,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         path.setGravity(Gravity.CENTER_VERTICAL);
         path.setMinimumHeight(dp(density, EditModeController.TOUCH_DP + 8));
         // Plain text on the stage, no pill: the parents fainter, the last name strong.
-        int pad = dp(density, EditModeController.STRIP_CHIP_PAD_DP);
+        int pad = dp(density, EditModeController.STRIP_PATH_PAD_DP);
         path.setPadding(pad, 0, pad, 0);
         bar.mStrip.addView(path, bar.mStrip.indexOfChild(bar.mAddChip) + 1);
         bar.mPath = path;
@@ -423,7 +423,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mRevert.dim(canRevert);
         mRevert.say(canRevert ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
             : res.getString(R.string.edit_mode_revert_label_none));
-        if (any) mDone.fill(); else mDone.ring(false);
+        // Nothing to keep: on edit mode's stage Done rests as a soft disc like Back, the accent kept
+        // for when there is something; the widget editor's bar keeps its ring.
+        if (any) mDone.fill(); else if (mStage != null) mDone.dim(true); else mDone.ring(false);
         mDone.badge(changes);
         mDone.say(any ? res.getQuantityString(R.plurals.edit_mode_done_label, changes, changes)
             : res.getString(R.string.edit_mode_done_label_none));

@@ -1219,6 +1219,32 @@ public class DockThingsIntegrationTest {
             activity.getString(R.string.dock_things_form))));
     }
 
+    /** Every setting of the Dock card's panels stands under a hairline of its own: Form and each Layout row. */
+    @Test
+    public void dockTabsSeparateEverySetting() {
+        open();
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        TextView form = labelled(view, activity.getString(R.string.dock_things_form));
+        assertNotNull(form);
+        assertTrue("Form is a row of the panel, ruled from the one above",
+            com.termux.app.surfaces.EditSurfaceLook.hasRule(form));
+        ViewGroup layout = (ViewGroup) labelled(view,
+            activity.getString(R.string.dock_editor_cells_across)).getParent().getParent();
+        assertTrue("the Layout tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(layout));
+        int rows = 0;
+        for (int i = 0; i < layout.getChildCount(); i++) {
+            View row = layout.getChildAt(i);
+            if (!(row instanceof android.widget.LinearLayout)
+                || ((android.widget.LinearLayout) row).getOrientation() != android.widget.LinearLayout.HORIZONTAL) continue;
+            rows++;
+            assertTrue("Layout row " + i + " is separated", com.termux.app.surfaces.EditSurfaceLook.hasRule(row));
+        }
+        assertTrue("the grid's rows and the actions", rows >= 4);
+    }
+
     private static boolean shownUnder(@Nullable View view) {
         if (view == null) return false;
         for (View at = view; at != null; ) {

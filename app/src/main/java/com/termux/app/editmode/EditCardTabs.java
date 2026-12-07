@@ -34,6 +34,8 @@ public final class EditCardTabs {
     private static final int TOUCH_DP = EditModeController.TOUCH_DP;
     /** The track's inset and the air between segments, and the corner radii (the prototype's 3, 13 and 10), dp. */
     private static final int TRACK_GAP_DP = 3;
+    /** The track as drawn (the prototype's), dp; the row stands the touch height around it. */
+    private static final int TRACK_DRAWN_DP = 36;
     private static final int TRACK_RADIUS_DP = 17;
     private static final int SEGMENT_RADIUS_DP = 14;
     /** A panel's corner radius, its side padding, and the air above and below it, dp. */
@@ -72,8 +74,10 @@ public final class EditCardTabs {
         float density = context.getResources().getDisplayMetrics().density;
         // One rounded track with the segments standing in it, equal widths.
         int inset = Math.round(TRACK_GAP_DP * density);
-        row.setPadding(inset, inset, inset, inset);
-        row.setBackground(EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density));
+        row.setPadding(inset, 0, inset, 0);
+        // The track is drawn TRACK_DRAWN_DP tall inside the touch-tall row; the segments are touch-tall.
+        row.setBackground(new android.graphics.drawable.InsetDrawable(
+            EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density), 0, trackInset(density), 0, trackInset(density)));
         for (View group : groups) dressPanel(group, density);
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
@@ -134,13 +138,15 @@ public final class EditCardTabs {
         mSelected = index;
         Context context = mRow.getContext();
         String selectedWord = context.getString(R.string.edit_mode_tab_selected);
-        float radius = SEGMENT_RADIUS_DP * context.getResources().getDisplayMetrics().density;
+        float density = context.getResources().getDisplayMetrics().density;
+        float radius = SEGMENT_RADIUS_DP * density;
         for (int i = 0; i < mChips.length; i++) {
             boolean chosen = i == index;
             TextView chip = mChips[i];
             if (!mDressed || chip.isSelected() != chosen) {
                 chip.setSelected(chosen);
-                chip.setBackground(chosen ? EditSurfaceLook.segmentChosen(context, radius) : null);
+                chip.setBackground(chosen ? new android.graphics.drawable.InsetDrawable(
+                    EditSurfaceLook.segmentChosen(context, radius), 0, segmentInset(density), 0, segmentInset(density)) : null);
                 chip.setTypeface(null, chosen ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             }
             ViewCompat.setStateDescription(chip, chosen ? selectedWord : null);
@@ -150,8 +156,16 @@ public final class EditCardTabs {
         mDressed = true;
     }
 
+    private static int trackInset(float density) {
+        return Math.round((TOUCH_DP - TRACK_DRAWN_DP) / 2f * density);
+    }
+
+    private static int segmentInset(float density) {
+        return trackInset(density) + Math.round(TRACK_GAP_DP * density);
+    }
+
     /** The rows of one tab stand in one inset panel: a rounded wash with a gap above and below. */
-    private static void dressPanel(@NonNull View group, float density) {
+    static void dressPanel(@NonNull View group, float density) {
         group.setBackground(EditSurfaceLook.panel(group.getContext(), PANEL_RADIUS_DP * density));
         int side = Math.round(PANEL_SIDE_DP * density);
         group.setPadding(side, 0, side, 0);

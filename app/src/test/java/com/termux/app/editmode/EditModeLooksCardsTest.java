@@ -286,19 +286,24 @@ public class EditModeLooksCardsTest {
 
     @Test public void aSliderLabelHasTheLineToItselfWithTheSliderUnderIt() {
         android.widget.LinearLayout rows = (android.widget.LinearLayout) controller.wallpaperLooks(layer.getContext());
+        // The rows stand in one panel; a slider row is a box: the head (label, value), then the slider's line.
+        ViewGroup panel = (ViewGroup) rows.getChildAt(0);
         TextView dim = null;
-        for (int i = 0; i < rows.getChildCount() && dim == null; i++) {
-            View head = rows.getChildAt(i);
-            if (head instanceof ViewGroup && ((ViewGroup) head).getChildAt(0) instanceof TextView) {
-                dim = (TextView) ((ViewGroup) head).getChildAt(0);
+        ViewGroup box = null;
+        for (int i = 0; i < panel.getChildCount() && dim == null; i++) {
+            View row = panel.getChildAt(i);
+            if (row instanceof ViewGroup && ((ViewGroup) row).getChildAt(0) instanceof ViewGroup
+                && ((ViewGroup) ((ViewGroup) row).getChildAt(0)).getChildAt(0) instanceof TextView) {
+                box = (ViewGroup) row;
+                dim = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
             }
         }
         assertNotNull(dim);
         assertEquals(label(R.string.edit_mode_dim), dim.getText().toString());
         assertEquals("one line, the value beside it", 1, dim.getMaxLines());
-        View head = (View) dim.getParent();
-        View under = rows.getChildAt(rows.indexOfChild(head) + 1);
-        assertTrue("the slider stands under its label and value", under instanceof android.widget.SeekBar);
+        View under = box.getChildAt(1);
+        assertTrue("the slider's line stands under its label and value",
+            under instanceof ViewGroup && ((ViewGroup) under).getChildAt(0) instanceof android.widget.SeekBar);
     }
 
     @Test public void theFilmstripIsTheShippedLooksAndCustomInOneRowThatNeverScrolls() {
