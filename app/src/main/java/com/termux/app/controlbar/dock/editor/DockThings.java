@@ -370,6 +370,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                     pickFromMenu(entry);
                 }
 
+                @Override public void onSystemImeRequested() {
+                    LauncherDockEditorHost now = mHost;
+                    if (now != null) now.onSystemImeRequested();
+                }
+
                 @Override public void onDismiss() {
                     mMenu = null;
                     DockEditorController now = mController;

@@ -467,7 +467,10 @@ public class DockThingsIntegrationTest {
         assertNotNull(things.menu());
         menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
         layout();
-        menuRow("Esc").performClick();
+        // Extra keys is a table of caps now: the face reads Esc, its cap takes the tap.
+        View cap = menuRow("Esc");
+        while (!cap.isClickable()) cap = (View) cap.getParent();
+        cap.performClick();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         DockItem placed = at(DockLayoutKind.TERMINAL, 2);
         assertNotNull("Esc landed in the held cell", placed);
