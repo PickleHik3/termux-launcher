@@ -105,6 +105,11 @@ final class WorkspaceReelDrawer {
         return mReel;
     }
 
+    /** The reel's corner as it is drawn: its own, half its smaller side at most. */
+    float cornerPx() {
+        return Math.min(WorkspaceReelGeometry.CORNER * mUnit, Math.min(mReel.width(), mReel.height()) / 2f);
+    }
+
     boolean vertical() {
         return mVertical;
     }
@@ -150,7 +155,7 @@ final class WorkspaceReelDrawer {
     /** The container (the badge's own glass over {@code backing}, so the scheme and the ink follow), then the stations. */
     void draw(@NonNull Canvas canvas, @NonNull WorkspaceReelMotion motion, int backing) {
         if (mReel.isEmpty()) return;
-        float corner = Math.min(WorkspaceReelGeometry.CORNER * mUnit, Math.min(mReel.width(), mReel.height()) / 2f);
+        float corner = cornerPx();
         mKit.capsule.drawFill(canvas, mReel, corner, backing);
         mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mReel, corner, corner, mKit.fill);

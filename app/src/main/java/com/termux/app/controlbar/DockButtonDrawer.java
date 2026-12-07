@@ -157,20 +157,32 @@ final class DockButtonDrawer {
     float restShape(int i, @NonNull RectF cell, @NonNull List<RectF> pills, @NonNull DockItem item,
                     @NonNull DockButtonArt appArt, @NonNull RectF out) {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
-        for (int p = 0; p < pills.size(); p++) {
-            RectF pill = pills.get(p);
-            if (!pill.contains(cell.centerX(), cell.centerY())) continue;
-            float radius = pillShape(pill, plateHeight, out);
-            out.left = Math.max(pill.left, cell.left);
-            out.right = Math.min(pill.right, cell.right);
-            return radius;
-        }
+        float part = pillPart(cell, pills, plateHeight, out);
+        if (part >= 0f) return part;
         DockButton button = item.button();
         DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
         boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && button != null
             && appArt.icon(button.tap()) == null && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
         return capShape(cell, plateHeight, cap ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
             dp(DockButtonLook.PLATE_CORNER_DP), out);
+    }
+
+    /**
+     * {@code cell}'s part of the pill it stands in, into {@code out}: the pill's capsule
+     * ({@link #pillShape}) across the cell's span; returns the capsule's corner, or -1 when the
+     * cell stands in no pill. What {@link #drawPills} draws behind a key or a tool in a pill.
+     */
+    static float pillPart(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                          @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (!pill.contains(cell.centerX(), cell.centerY())) continue;
+            float radius = pillShape(pill, plateHeightPx, out);
+            out.left = Math.max(pill.left, cell.left);
+            out.right = Math.min(pill.right, cell.right);
+            return radius;
+        }
+        return -1f;
     }
 
     /** Where the swipe-up marks start: {@code upTopPx} below the cap's top, or the cell's when there is no cap. */

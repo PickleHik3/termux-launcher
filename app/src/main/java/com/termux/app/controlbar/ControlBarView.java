@@ -437,8 +437,10 @@ public final class ControlBarView extends View {
     @NonNull private final MarkDrawer mMarks;
     /** A Workspace's window pips (#486). */
     @NonNull private final WindowPipDrawer mPips;
-    @NonNull private final PlaceDrawer mPlace;
-    @NonNull private final ReadingDrawer mReadingDrawer;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final PlaceDrawer mPlace;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final ReadingDrawer mReadingDrawer;
     /** The reading pill's text for the form and width, which the drawer draws and layout measures. */
     @NonNull private final ReadingDrawer.Text mReadingText = new ReadingDrawer.Text() {
         @NonNull @Override public String shown() {
@@ -588,8 +590,10 @@ public final class ControlBarView extends View {
     @Nullable private Runnable mEditTap;
 
     // Placed by place(): the cells in view coordinates.
-    @NonNull private final RectF mBadge = new RectF();
-    @NonNull private final RectF mReading = new RectF();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final RectF mBadge = new RectF();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final RectF mReading = new RectF();
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
@@ -612,7 +616,8 @@ public final class ControlBarView extends View {
     private float mStripBandTo;
     /** Whether the strip runs down the rail (a Workspace's window pips in landscape) rather than along a row. */
     private boolean mStripRail;
-    @NonNull private final List<RectF> mToolCells = new ArrayList<>();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
@@ -621,7 +626,8 @@ public final class ControlBarView extends View {
     @NonNull private final Runnable mHold = this::fireHold;
 
     // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
-    @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
     /** The status row's items laid by content in the grid, as the top bar lays them. */
     @NonNull private final StatusRun mStatusRun = new StatusRun();
     /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
@@ -761,7 +767,8 @@ public final class ControlBarView extends View {
 
     // ---- the Workspaces reel: the place block alone in the Dock (WorkspaceReelGeometry) ----------
 
-    @NonNull private final WorkspaceReelDrawer mReelDrawer;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final WorkspaceReelDrawer mReelDrawer;
     @NonNull private final WorkspaceReelMotion mReel = new WorkspaceReelMotion();
     /** Whether the Place block was placed as the reel this pass; the badge's rectangle is then its rectangle. */
     private boolean mReelOn;
@@ -1580,14 +1587,9 @@ public final class ControlBarView extends View {
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Box bounds = stageBox(span.from,
                     linesGrid.from(item.line()), span.to, linesGrid.to(item.line(), item.height()), dx, dy);
                 // What the Dock draws for it at rest: the ring the editor puts on it is exactly that.
-                int drawnAt = mButtonItems.indexOf(item);
-                float radius = -1f;
-                com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = bounds;
-                if (drawnAt >= 0 && drawnAt < mButtonCells.size()) {
-                    radius = mButtonDrawer.restShape(drawnAt, mButtonCells.get(drawnAt), mButtonPills, item,
-                        mButtonArt, mStageShape);
-                    drawn = stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
-                }
+                float radius = drawnShape(item, span.from, span.to, mStageShape);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = radius < 0f ? bounds
+                    : stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
                     com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
                     bounds, item.width(), item.height(), drawn, radius));
@@ -1602,6 +1604,107 @@ public final class ControlBarView extends View {
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
     private final RectF mStageShape = new RectF();
+    /** Scratch for one piece of a Status item's drawn shape. */
+    private final RectF mStagePiece = new RectF();
+
+    /**
+     * The shape the Dock draws {@code item} as at rest (it spans {@code from} to {@code to} along its
+     * row), into {@code out}, from the very rects and corners the drawing reads; returns its corner,
+     * or -1 when nothing of it is drawn here (the ring then takes its cells). A key: its cap or its
+     * part of a pill; a tool: its part of a pill, else the disc it is lit in; a block: what its drawer
+     * draws (the deck's plane, the place badge, reel or capsule, the reading pill, Home's pages
+     * track); Status: its drawn pieces together, at the smallest of their corners.
+     */
+    private float drawnShape(@NonNull com.termux.app.controlbar.dock.DockItem item, float from, float to,
+                             @NonNull RectF out) {
+        if (item.isBlock()) return blockShape(item, out);
+        int drawnAt = mButtonItems.indexOf(item);
+        if (drawnAt >= 0 && drawnAt < mButtonCells.size()) {
+            return mButtonDrawer.restShape(drawnAt, mButtonCells.get(drawnAt), mButtonPills, item, mButtonArt, out);
+        }
+        // A tool's button was taken into the tool cells (takeToolButtons): the cell in its span.
+        for (int i = 0; i < mToolCells.size(); i++) {
+            RectF cell = mToolCells.get(i);
+            if (cell.centerX() <= from || cell.centerX() >= to) continue;
+            com.termux.app.controlbar.dock.DockButton button = item.button();
+            if (button == null || DockButtonLook.toolOf(button.tap()) != mToolOrder.get(i)) continue;
+            float part = DockButtonDrawer.pillPart(cell, mButtonPills, dp(DockButtonLook.PLATE_DP), out);
+            return part >= 0f ? part : mTools.litShape(cell, out);
+        }
+        return -1f;
+    }
+
+    /** {@link #drawnShape} for a block. */
+    private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
+        com.termux.app.controlbar.dock.DockBlock block = item.block();
+        if (block.isStatus() && mStatusReserved) return -1f;
+        if (block != com.termux.app.controlbar.dock.DockBlock.STATUS) {
+            return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
+        }
+        float corner = -1f;
+        for (com.termux.app.controlbar.dock.DockItem piece : com.termux.app.controlbar.dock.StatusPieces.expand(item)) {
+            float r = pieceShape(piece.block(), false, mStagePiece);
+            if (r < 0f) continue;
+            if (corner < 0f) {
+                out.set(mStagePiece);
+                corner = r;
+            } else {
+                out.union(mStagePiece);
+                corner = Math.min(corner, r);
+            }
+        }
+        return corner;
+    }
+
+    /** One block's drawn shape as placed ({@code own}: a Place block of its own, the reel); -1 when it draws nothing. */
+    private float pieceShape(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean own, @NonNull RectF out) {
+        ControlBarRows rows = placedRows();
+        boolean home = rows != null && rows.home;
+        float corner = -1f;
+        switch (block) {
+            case PINNED_APPS:
+                if (!mDeckShown) break;
+                out.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+                corner = mDeck.radiusPx;
+                break;
+            case PLACE:
+                if (own && mReelOn) {
+                    out.set(mReelDrawer.rect());
+                    corner = mReelDrawer.cornerPx();
+                } else if (home) {
+                    out.set(mBadge);
+                    corner = mPlace.badgeCornerPx();
+                } else if (mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            case READINGS:
+                out.set(mReading);
+                corner = mReadingDrawer.pillCornerPx(mReading);
+                break;
+            case MARKS:
+                if (home && mStrip.count() > 0) {
+                    // Home's pages track, as PagePill draws it.
+                    float height = PageSegments.heightPx(mStripBandTo - mStripBandFrom, mKit.density);
+                    float top = PageSegments.top((mStripBandFrom + mStripBandTo) / 2f, height);
+                    PageSegments.track(mStripStart + mStrip.cellStart(0), mStripStart + mStrip.cellEnd(mStrip.count() - 1),
+                        top, height, mStageEdges);
+                    out.set(mStageEdges[0], mStageEdges[1], mStageEdges[2], mStageEdges[3]);
+                    corner = height / 2f;
+                } else if (!home && mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            default:
+                break;
+        }
+        return corner >= 0f && !out.isEmpty() ? corner : -1f;
+    }
+
+    /** Scratch for Home's pages track while the editor's geometry is built. */
+    private final float[] mStageEdges = new float[4];
     /** Where this view stood in the editor's coordinates when its geometry was last built. */
     private int mStageViewX;
     private int mStageViewY;

@@ -80,10 +80,7 @@ final class ToolDrawer {
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = mToolOrder.get(i) == litTool;
             if (lit) {
-                RectF cell = mToolCells.get(i);
-                mLit.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
-                    cell.bottom - mLitInsetPx);
-                float r = Math.min(mLit.width(), mLit.height()) / 2f;
+                float r = litShape(mToolCells.get(i), mLit);
                 mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
                 canvas.drawRoundRect(mLit, r, r, mFill);
             }
@@ -118,6 +115,17 @@ final class ToolDrawer {
                 canvas.drawCircle(mDotXY[0], mDotXY[1], r, mDotPaint);
             }
         }
+    }
+
+    /**
+     * A tool's own shape over {@code cell}, into {@code out}: the disc it is lit in, the lit inset in
+     * from the cell; returns its corner (half its smaller side). The lit tool is drawn by it and the
+     * Dock editor's ring frames a tool by it.
+     */
+    float litShape(@NonNull RectF cell, @NonNull RectF out) {
+        out.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
+            cell.bottom - mLitInsetPx);
+        return Math.min(out.width(), out.height()) / 2f;
     }
 
     void drawIcon(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell,
