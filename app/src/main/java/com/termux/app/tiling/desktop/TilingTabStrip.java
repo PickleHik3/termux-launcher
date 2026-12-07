@@ -177,7 +177,9 @@ final class TilingTabStrip {
     @NonNull private final Listener mListener;
     private final float mDensity;
     private final float mFontScale;
-    private final int mInk;
+    /** The ink today's bar wears; {@link #mInk} differs only while the bar wears a terminal's row. */
+    private final int mDefaultInk;
+    private int mInk;
     private final int mAccent;
     @NonNull private final PhysicalSurface.Spec mPillSpec;
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -209,6 +211,17 @@ final class TilingTabStrip {
     // The look: the window's corner, px, and the bar's tint with its alpha.
     private float mCornerPx;
     private int mBarColour = ColorUtils.setAlphaComponent(0xFF202124, barAlpha(100));
+    /** The bar's tint at the window's opacity: {@link #mBarColour} unless it wears the row facing it. */
+    private int mTintColour = mBarColour;
+    /** The colour of the content row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
+    private int mTopRow;
+    /** The window's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
+    private int mLinuxOpacity = 100;
+    /** The window the row in {@link #mTopRow} was read from, so a row never outlives it. */
+    private long mTopRowWindow = -1;
+    @Nullable private WindowKind mTopRowKind;
+    /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
+    private boolean mFades = true;
     // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
     @NonNull private TitleBar.Box mSeamBox = new TitleBar.Box(0f, 0f, 0f, 0f);
     private int mSeamColour;
@@ -268,6 +281,7 @@ final class TilingTabStrip {
         mDensity = context.getResources().getDisplayMetrics().density;
         float scaled = context.getResources().getDisplayMetrics().scaledDensity;
         mFontScale = mDensity > 0f ? scaled / mDensity : 1f;
+        mDefaultInk = ink;
         mInk = ink;
         mAccent = accent;
         mPillSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
@@ -339,10 +353,15 @@ final class TilingTabStrip {
         mShown = shown;
         mShownIndex = 0;
         for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == shown) mShownIndex = i;
-        for (int i = 0; i < mTabs.size(); i++) {
-            Drawable icon = mIcons.get(i);
-            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+        // The row was the previous window's: it is read again for this one, never worn meanwhile.
+        WindowKind kind = shownKind();
+        if (mTopRowKind != kind || mTopRowWindow != shown) {
+            mTopRow = 0;
+            mTopRowKind = kind;
+            mTopRowWindow = shown;
         }
+        rejoin();
+        tintIcons();
         mLaidWidth = -1;
         return true;
     }
@@ -443,11 +462,80 @@ final class TilingTabStrip {
      */
     boolean setLook(float windowCornerPx, int windowsOpacityPercent, int tint) {
         int colour = ColorUtils.setAlphaComponent(tint, barAlpha(windowsOpacityPercent));
-        if (mCornerPx == windowCornerPx && mBarColour == colour) return false;
+        if (mCornerPx == windowCornerPx && mTintColour == colour) return false;
+        boolean cornerChanged = mCornerPx != windowCornerPx;
         mCornerPx = windowCornerPx;
+        mTintColour = colour;
+        boolean drawn = rejoin();
+        // The corner is a layout input; the tint alone changes layout only through the join.
+        if (cornerChanged) mLaidWidth = -1;
+        return drawn || cornerChanged;
+    }
+
+    /**
+     * The Linux Opacity the window body is drawn at, percent; a worn Linux row takes it
+     * ({@link TitleBarJoin#barColour}). True when anything drawn changed.
+     */
+    boolean setLinuxOpacity(int percent) {
+        if (percent == mLinuxOpacity) return false;
+        mLinuxOpacity = percent;
+        return rejoin();
+    }
+
+    /** The kind of the shown window; a bar with no tabs reads as a shell's. */
+    @NonNull
+    private WindowKind shownKind() {
+        return mShownIndex < mTabs.size() ? mTabs.get(mShownIndex).kind : WindowKind.SHELL;
+    }
+
+    /**
+     * The content row facing the bar is one solid colour {@code rowColour} (0 when it is not, or the
+     * shown window shows none): the bar of a shell or a Linux window then wears it ({@link TitleBarJoin}).
+     * True when anything drawn changed.
+     */
+    boolean setTopRow(int rowColour) {
+        if (rowColour == mTopRow) return false;
+        mTopRow = rowColour;
+        return rejoin();
+    }
+
+    /** The kind of the shown window, for the frame that finds the row facing the bar. */
+    @NonNull
+    WindowKind shown() {
+        return shownKind();
+    }
+
+    /** Whether the bar's tint eases out into the body, for the Float's backing and tests. */
+    boolean fades() {
+        return mFades;
+    }
+
+    /**
+     * Takes {@link TitleBarJoin}'s answer for the shown kind, the row and the tint. True (and laid out
+     * again) only when the colour, the fade or the ink changed.
+     */
+    private boolean rejoin() {
+        WindowKind kind = shownKind();
+        int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour, mLinuxOpacity);
+        boolean fades = TitleBarJoin.fades(kind, mTopRow);
+        int ink = TitleBarJoin.ink(kind, mTopRow, mDefaultInk);
+        if (colour == mBarColour && fades == mFades && ink == mInk) return false;
         mBarColour = colour;
+        mFades = fades;
+        if (ink != mInk) {
+            mInk = ink;
+            if (mPinMark != null) mPinMark.setTint(mInk);
+            tintIcons();
+        }
         mLaidWidth = -1;
         return true;
+    }
+
+    private void tintIcons() {
+        for (int i = 0; i < mTabs.size() && i < mIcons.size(); i++) {
+            Drawable icon = mIcons.get(i);
+            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(sole() || i == mShownIndex));
+        }
     }
 
     /** The bar's colour now (its tint at a step more than the window's), for tests. */
@@ -493,7 +581,7 @@ final class TilingTabStrip {
         TitleBar.Box fade = TitleBar.seamFade(mBar, mAtBottom, mDensity);
         mSeamBox = fade;
         mSeamColour = mBarColour;
-        if (!(fade.height() > 0f)) {
+        if (!mFades || !(fade.height() > 0f)) {
             mSeamFade = null;
             return;
         }

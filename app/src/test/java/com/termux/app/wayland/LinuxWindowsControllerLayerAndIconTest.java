@@ -1,5 +1,6 @@
 package com.termux.app.wayland;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -43,6 +44,8 @@ public class LinuxWindowsControllerLayerAndIconTest {
     private final Application app = ApplicationProvider.getApplicationContext();
     private final List<Long> added = new ArrayList<>();
     private final List<Long> focused = new ArrayList<>();
+    /** What the host's edge-row messages reached the desktop as: window id, top, bottom. */
+    private final List<long[]> edgeRows = new ArrayList<>();
     private int chipRefreshes;
     private LinuxWindowsController controller;
     private ILinuxWindowsCallback callback;
@@ -74,6 +77,7 @@ public class LinuxWindowsControllerLayerAndIconTest {
                 return zero(method.getReturnType());
             });
         controller = new LinuxWindowsController(app, host);
+        controller.setEdgeRowListener((id, top, bottom) -> edgeRows.add(new long[] {id, top, bottom}));
         controller.start();
         shadowOf(Looper.getMainLooper()).idle();
         assertNotNull("the controller listens to the host", callback);
@@ -127,6 +131,28 @@ public class LinuxWindowsControllerLayerAndIconTest {
         idle();
         assertTrue(focused.isEmpty());
         assertEquals(1, controller.chips().size());
+    }
+
+    @Test
+    public void theSolidRowsAWindowsPixelsHaveReachTheDesktopAsTold() throws Exception {
+        callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        callback.onWindowEdgeRows(8L, 0xFF112233, 0);
+        callback.onWindowEdgeRows(8L, 0, 0);
+        idle();
+        assertEquals(2, edgeRows.size());
+        assertArrayEquals(new long[] {8L, 0xFF112233, 0}, edgeRows.get(0));
+        assertArrayEquals(new long[] {8L, 0, 0}, edgeRows.get(1));
+    }
+
+    @Test
+    public void edgeRowsForAWindowThatIsGoneOrNeverWasAreDropped() throws Exception {
+        callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
+        idle();
+        callback.onWindowDestroyed(8L);
+        callback.onWindowEdgeRows(8L, 0xFF112233, 0xFF112233);
+        callback.onWindowEdgeRows(99L, 0xFF112233, 0xFF112233);
+        idle();
+        assertTrue(edgeRows.isEmpty());
     }
 
     @Test

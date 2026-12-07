@@ -36358,6 +36358,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
+        mLinuxWindows.setEdgeRowListener((id, top, bottom) -> {
+            if (mTilingDesktop != null) mTilingDesktop.linuxEdgeRows(id, top, bottom);
+        });
         mLinuxWindows.setReplayEndedListener(() -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxReplayEnded();
         });

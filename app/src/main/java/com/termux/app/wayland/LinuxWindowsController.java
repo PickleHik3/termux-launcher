@@ -577,6 +577,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public void onWindowEdgeRows(long id, int top, int bottom) {
+            main.post(() -> {
+                EdgeRowListener listener = edgeRowListener;
+                if (listener != null && windows.get(id) != null) listener.edgeRowsChanged(id, top, bottom);
+            });
+        }
+
+        @Override
         public void onXDisplay(String display) {}
 
         @Override
@@ -677,6 +685,21 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     @NonNull private PasteShortcuts pasteShortcuts = appId -> false;
+
+    /** Where the solid colours of a window's first and last row go ({@link #setEdgeRowListener}). */
+    public interface EdgeRowListener {
+        /**
+         * Window {@code id}'s first and last row are each one solid opaque colour ({@code 0xFFRRGGBB})
+         * or not (0), as the host last read them: a titlebar facing the row wears it.
+         */
+        void edgeRowsChanged(long id, int top, int bottom);
+    }
+
+    @Nullable private EdgeRowListener edgeRowListener;
+
+    public void setEdgeRowListener(@Nullable EdgeRowListener listener) {
+        edgeRowListener = listener;
+    }
 
     /** The Paste key follows each app's Paste shortcut through {@code shortcuts}; null is Ctrl+V. */
     public void setPasteShortcuts(@Nullable PasteShortcuts shortcuts) {

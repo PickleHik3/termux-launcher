@@ -57,6 +57,9 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         int[] layer;
         /** The posted pixels are all opaque, as last told; false until told. */
         boolean opaque;
+        /** The solid colours of the first and last row, as last told (0 for none), for replay. */
+        int edgeTop;
+        int edgeBottom;
     }
 
     private interface Call {
@@ -452,6 +455,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
                 }
                 if (w.note != null) callback.onWindowNote(id, w.note);
                 if (w.opaque) callback.onWindowOpaque(id, true);
+                if (w.edgeTop != 0 || w.edgeBottom != 0) callback.onWindowEdgeRows(id, w.edgeTop, w.edgeBottom);
             }
             LongSparseArray<LinuxAppChildren.Child> live = mChildren.live();
             for (int i = 0; i < live.size(); i++) {
@@ -573,6 +577,15 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         if (!mRunning || w == null) return;
         w.opaque = opaque;
         broadcast(cb -> cb.onWindowOpaque(id, opaque));
+    }
+
+    @Override
+    public void onWindowEdgeRows(long id, int top, int bottom) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.edgeTop = top;
+        w.edgeBottom = bottom;
+        broadcast(cb -> cb.onWindowEdgeRows(id, top, bottom));
     }
 
     @Override

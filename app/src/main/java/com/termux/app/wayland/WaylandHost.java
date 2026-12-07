@@ -54,6 +54,11 @@ public final class WaylandHost {
         void onSurfacePresented(long id, int token);
         /** The window's posted pixels became all opaque, or no longer are. */
         void onWindowOpaque(long id, boolean opaque);
+        /**
+         * The window's first and last row are each one solid opaque colour ({@code 0xFFRRGGBB}) or
+         * not (0): what a titlebar facing the row may wear. Told on a change only.
+         */
+        void onWindowEdgeRows(long id, int top, int bottom);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -285,6 +290,15 @@ public final class WaylandHost {
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onWindowOpaque(id, opaque);
+        });
+    }
+
+    @Keep
+    static void onWindowEdgeRows(long id, int top, int bottom) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowEdgeRows(id, top, bottom);
         });
     }
 

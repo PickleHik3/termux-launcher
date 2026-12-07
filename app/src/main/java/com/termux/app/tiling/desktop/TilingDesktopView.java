@@ -52,6 +52,7 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
 import com.termux.app.tiling.WallpaperTap;
+import com.termux.app.tiling.WindowKind;
 import com.termux.app.tiling.WindowMarkLook;
 import com.termux.app.tiling.WindowMarkPainter;
 import com.termux.app.tiling.navigation.NavigationDrop;
@@ -4101,6 +4102,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mLinuxOpacity == percent && mGround == GROUND_LINUX && mGroundWorn
                 && mGlassAlpha == tintAlpha && mGlassBlur == mLook.glassBlurDp()) return;
             mLinuxOpacity = percent;
+            if (mPendingBar != null && mPendingBar.setLinuxOpacity(percent) && mJoinHost != null) {
+                mPendingBar.prepare();
+                mJoinHost.invalidate();
+            }
             mGround = GROUND_LINUX;
             View content = getChildCount() > 0 ? getChildAt(0) : null;
             if (content != null) content.setAlpha(WindowLook.linuxAlpha(percent));
@@ -4379,7 +4384,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (tabs == null || tabs.isEmpty()) {
                 if (!mTabBarOn) return;
                 mTabBarOn = false;
-                if (mTabBar != null) mTabBar.release();
+                if (mTabBar != null) {
+                    mTabBar.release();
+                    mTabBar.setTopRow(0);
+                }
+                leaveTopRow();
+                mPendingBar = null;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
                 invalidate();
                 return;
@@ -4395,6 +4405,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
+            changed |= joinTopRow(mTabBar, this);
             // A carry's landing was cleared from this row: plan it again so the parted row comes back.
             if (mTabBar.takeLandingCleared() && mCarried != NavigationDrop.NO_WINDOW) layoutsChanged();
             changed |= mTabBar.setFocused(mFocused);
@@ -4420,6 +4431,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         protected void onDetachedFromWindow() {
+            leaveTopRow();
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
             mSwipe = SWIPE_IDLE;
@@ -4562,6 +4574,103 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int below = bottom ? bar : 0;
             if (getPaddingTop() != top || getPaddingBottom() != below) {
                 setPadding(getPaddingLeft(), top, getPaddingRight(), below);
+            }
+        }
+
+        // The terminal whose row facing the bar the bar wears (TitleBarJoin), the bar and the view
+        // that draws it; the terminal tells us when its edge rows changed, never per frame. A Linux
+        // window's rows come from the host instead ({@link #setLinuxEdgeRows}).
+        private int mLinuxTopRow;
+        private int mLinuxBottomRow;
+        @Nullable private com.termux.view.TerminalView mJoinTerminal;
+        @Nullable private TilingTabStrip mJoinBar;
+        /** The bar last given to {@link #joinTopRow}, kept while detached so an attach joins again. */
+        @Nullable private TilingTabStrip mPendingBar;
+        @Nullable private View mJoinHost;
+        @NonNull private final com.termux.view.TerminalView.EdgeRowListener mOnEdgeRows = this::onEdgeRows;
+
+        /**
+         * Has {@code bar} (drawn by {@code host}) wear the row of this frame's content that faces
+         * it, when {@code bar}'s shown window is a shell or a Linux window; true when the bar's look
+         * changed. The terminal samples its edge rows for as long as it is watched, with the pane
+         * margin fill left as it was; a Linux window's come from the host.
+         */
+        boolean joinTopRow(@NonNull TilingTabStrip bar, @NonNull View host) {
+            mPendingBar = bar;
+            mJoinHost = host;
+            WindowKind kind = bar.shown();
+            com.termux.view.TerminalView terminal = kind == WindowKind.SHELL ? terminalIn(this, 0) : null;
+            if (terminal != mJoinTerminal) {
+                if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
+                mJoinTerminal = terminal;
+            }
+            // Again every time: a terminal holds one listener, and another frame may have taken it.
+            if (terminal != null) terminal.setEdgeRowListener(mOnEdgeRows);
+            mJoinBar = terminal != null || kind == WindowKind.LINUX_APP ? bar : null;
+            boolean drawn = bar.setLinuxOpacity(kind == WindowKind.LINUX_APP && mLinuxOpacity >= 0 ? mLinuxOpacity : 100);
+            return bar.setTopRow(sampledRow(terminal, bar)) | drawn;
+        }
+
+        /**
+         * Joins again with the bar last given to {@link #joinTopRow}, for content that arrived after
+         * it (a shell attached once its bar was set) or a frame that is attached again; draws what
+         * changed. Does nothing before a bar was given.
+         */
+        void rejoinTopRow() {
+            TilingTabStrip bar = mPendingBar;
+            View host = mJoinHost;
+            if (bar == null || host == null) return;
+            if (joinTopRow(bar, host)) {
+                bar.prepare();
+                host.invalidate();
+            }
+        }
+
+        /** The terminal this frame's bar is watching, or null (for tests). */
+        @Nullable
+        com.termux.view.TerminalView joinedTerminal() {
+            return mJoinTerminal;
+        }
+
+        /** Stops watching the terminal and the bar: terminals outlive frames, and must not keep a dead one. */
+        private void leaveTopRow() {
+            if (mJoinTerminal != null) mJoinTerminal.removeEdgeRowListener(mOnEdgeRows);
+            mJoinTerminal = null;
+            mJoinBar = null;
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            rejoinTopRow();
+        }
+
+        /**
+         * The solid colours of the first and the last row of the Linux window this frame shows, as
+         * the host read them (0 for a row that is not one); the bar facing the row wears it. Does
+         * nothing when they are the ones held, and no bar means nothing to redress.
+         */
+        void setLinuxEdgeRows(int top, int bottom) {
+            if (mLinuxTopRow == top && mLinuxBottomRow == bottom) return;
+            mLinuxTopRow = top;
+            mLinuxBottomRow = bottom;
+            if (mJoinBar == null) rejoinTopRow();
+            else onEdgeRows();
+        }
+
+        private int sampledRow(@Nullable com.termux.view.TerminalView terminal, @NonNull TilingTabStrip bar) {
+            if (bar.shown() == WindowKind.LINUX_APP) return bar.atBottom() ? mLinuxBottomRow : mLinuxTopRow;
+            if (terminal == null) return 0;
+            return bar.atBottom() ? terminal.getEdgeRowSolidBottom() : terminal.getEdgeRowSolidTop();
+        }
+
+        private void onEdgeRows() {
+            TilingTabStrip bar = mJoinBar;
+            View host = mJoinHost;
+            if (bar == null || host == null) return;
+            if (bar.setTopRow(sampledRow(mJoinTerminal, bar))) {
+                bar.prepare();
+                host.invalidate();
             }
         }
 
@@ -5266,7 +5375,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // Under the bar's fade (TitleBar.seamFade) the ground eases in toward the content, so
                 // the bar meets the body with no see-through band and no step at the seam.
                 float fade = Math.min(TitleBar.SEAM_FADE_DP * mDensity, bar / 2f);
-                if (!(fade > 0f)) return;
+                // A bar with no fade (a Linux window, a Display, a bar wearing its row) has no band to ease in.
+                if (!(fade > 0f) || (mBar != null && !mBar.fades())) return;
                 float edge = atBottom ? b.bottom - bar : b.top + bar;
                 if (mFade == null || mFadePx != fade || mFadeBottom != atBottom || mFadeColour != mGroundColor) {
                     mFadePx = fade;
@@ -5393,6 +5503,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void titleBarMoved() {
             boolean atBottom = titleBarAtBottom();
             if (!mBar.setAtBottom(atBottom)) return;
+            mContent.joinTopRow(mBar, this);
             mBar.prepare();
             mBar.dismissButtons();
             insetContent(atBottom);
@@ -5435,6 +5546,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mBarTab.add(tab);
             }
             boolean drawn = mBar.set(mBarTab, mWindowId, false);
+            drawn |= mContent.joinTopRow(mBar, this);
             mBar.prepare();
             // The description says what the bar draws: the tab's own label, as headerTab resolved it.
             String said = tab.name;
