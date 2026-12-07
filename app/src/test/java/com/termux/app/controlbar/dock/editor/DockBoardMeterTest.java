@@ -77,4 +77,54 @@ public class DockBoardMeterTest {
         assertEquals(400f - target, box[0], 0.01f);
         assertEquals(400f, box[2], 0.01f);
     }
+
+    // ---- the size tag: above or below the selected item, on the side that covers nothing ----
+
+    private static final float[] BOARD = {0f, 0f, 400f, 300f};
+    private static final float CLEAR = 4f;
+    private static final float TAG_W = 40f;
+    private static final float TAG_H = 20f;
+
+    /** The selected item in the middle row: 100..140 across, 100..140 down. */
+    private static final float[] FRAME = {100f, 100f, 140f, 140f};
+
+    @Test
+    public void theTagStandsAboveWhenNothingIsThere() {
+        float[] out = new float[4];
+        DockBoardMeter.placeTag(FRAME, BOARD, CLEAR, TAG_W, TAG_H, new float[0], 0, out);
+        assertEquals(100f - CLEAR - TAG_H, out[1], 0.01f);
+        assertEquals(100f, out[0], 0.01f);
+    }
+
+    /** A neighbour's text above (the status block's battery): the tag goes below, where nothing is. */
+    @Test
+    public void theTagGoesBelowWhenANeighbourIsAbove() {
+        float[] others = {60f, 60f, 200f, 90f};
+        float[] out = new float[4];
+        DockBoardMeter.placeTag(FRAME, BOARD, CLEAR, TAG_W, TAG_H, others, 1, out);
+        assertEquals("below the frame", 140f + CLEAR, out[1], 0.01f);
+        assertEquals(140f + CLEAR + TAG_H, out[3], 0.01f);
+    }
+
+    /** Neighbours on both sides: it overlaps above, where it stood before. */
+    @Test
+    public void theTagStaysAboveWhenNeitherSideIsFree() {
+        float[] others = {60f, 60f, 200f, 90f, 60f, 150f, 200f, 180f};
+        float[] out = new float[4];
+        DockBoardMeter.placeTag(FRAME, BOARD, CLEAR, TAG_W, TAG_H, others, 2, out);
+        assertEquals(100f - CLEAR - TAG_H, out[1], 0.01f);
+    }
+
+    /** No room above in the board's drawn part and a neighbour below: it keeps the old rule (below). */
+    @Test
+    public void theTagKeepsInsideTheBoard() {
+        float[] frame = {100f, 10f, 140f, 50f};
+        float[] out = new float[4];
+        DockBoardMeter.placeTag(frame, BOARD, CLEAR, TAG_W, TAG_H, new float[0], 0, out);
+        assertEquals("below: no room above", 50f + CLEAR, out[1], 0.01f);
+        // At the board's right edge it slides in, its right on the edge.
+        float[] edge = {380f, 100f, 400f, 140f};
+        DockBoardMeter.placeTag(edge, BOARD, CLEAR, TAG_W, TAG_H, new float[0], 0, out);
+        assertEquals(400f, out[2], 0.01f);
+    }
 }

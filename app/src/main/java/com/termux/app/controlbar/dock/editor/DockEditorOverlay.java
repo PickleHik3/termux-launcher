@@ -332,6 +332,13 @@ final class DockEditorOverlay extends View {
     private final RectF mVisible = new RectF();
     private boolean mHasVisible;
     private final float[] mTagCorners = new float[4];
+    /** placeTag's frame, bounds and answer, left, top, right, bottom. */
+    private final float[] mTagFrame = new float[4];
+    private final float[] mTagRoom = new float[4];
+    private final float[] mTagOut = new float[4];
+    /** Every other item's drawn rect on the board, four floats each: the tag keeps off them. */
+    @NonNull private float[] mTagOthers = new float[0];
+    private int mTagOtherCount;
 
     /** What of the board shows: the shell's hole, in this view's px. The size tag keeps inside it. */
     void setVisibleBoard(float left, float top, float right, float bottom) {
@@ -719,6 +726,7 @@ final class DockEditorOverlay extends View {
         mCellRects.clear();
         mRowHandles.clear();
         mRings.clear();
+        mTagOtherCount = 0;
         mRingRadii.clear();
         mSelectedRowHandle = -1;
         mHasSingle = false;
@@ -747,6 +755,9 @@ final class DockEditorOverlay extends View {
                     RectF cell = rect(item.bounds);
                     cell.inset(mDensity, mDensity);
                     mCellRects.add(cell);
+                }
+                if (!item.spot.equals(selection.single()) && !mController.isReserved(item.spot)) {
+                    addTagOther(item.drawn);
                 }
                 if (selection.contains(item.spot)) {
                     // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
@@ -820,8 +831,29 @@ final class DockEditorOverlay extends View {
             mTagBounds.right = Math.min(mTagBounds.right, Math.max(c[0], c[2]));
             mTagBounds.bottom = Math.min(mTagBounds.bottom, Math.max(c[1], c[3]));
         }
-        WidgetEditChrome.place(mSingle, mTagBounds, 0f, WidgetEditChrome.CLEARANCE_DP * mDensity,
-            mTagTextWidth + 2f * TAG_PAD_DP * mDensity, TAG_HEIGHT_DP * mDensity, mTagRect);
+        mTagFrame[0] = mSingle.left;
+        mTagFrame[1] = mSingle.top;
+        mTagFrame[2] = mSingle.right;
+        mTagFrame[3] = mSingle.bottom;
+        mTagRoom[0] = mTagBounds.left;
+        mTagRoom[1] = mTagBounds.top;
+        mTagRoom[2] = mTagBounds.right;
+        mTagRoom[3] = mTagBounds.bottom;
+        DockBoardMeter.placeTag(mTagFrame, mTagRoom, WidgetEditChrome.CLEARANCE_DP * mDensity,
+            mTagTextWidth + 2f * TAG_PAD_DP * mDensity, TAG_HEIGHT_DP * mDensity, mTagOthers, mTagOtherCount,
+            mTagOut);
+        mTagRect.set(mTagOut[0], mTagOut[1], mTagOut[2], mTagOut[3]);
+    }
+
+    /** Keeps {@code drawn} (an item other than the selected one) for {@link #placeTag}. */
+    private void addTagOther(@NonNull Box drawn) {
+        int at = 4 * mTagOtherCount;
+        if (at + 4 > mTagOthers.length) mTagOthers = java.util.Arrays.copyOf(mTagOthers, Math.max(16, 2 * (at + 4)));
+        mTagOthers[at] = drawn.left;
+        mTagOthers[at + 1] = drawn.top;
+        mTagOthers[at + 2] = drawn.right;
+        mTagOthers[at + 3] = drawn.bottom;
+        mTagOtherCount++;
     }
 
     /**

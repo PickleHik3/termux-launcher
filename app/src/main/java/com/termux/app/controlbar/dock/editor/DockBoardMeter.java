@@ -20,6 +20,58 @@ public final class DockBoardMeter {
     private DockBoardMeter() {}
 
     /**
+     * Where the size tag ({@code tagW} x {@code tagH}) stands for the selected item's frame
+     * ({@code frame}, left, top, right, bottom) inside {@code bounds} (the board's drawn part),
+     * into {@code out}: {@code clearancePx} above the frame, its start on the frame's start, or
+     * below where above leaves the bounds; inside the frame's top where neither has room. Of above
+     * and below it takes the side where it covers no other item's drawn rect ({@code others}, four
+     * floats each, {@code count} of them), above first; it overlaps one only when neither side is
+     * free. It is then moved into the bounds, start and top winning.
+     */
+    public static void placeTag(@NonNull float[] frame, @NonNull float[] bounds, float clearancePx,
+                                float tagW, float tagH, @NonNull float[] others, int count,
+                                @NonNull float[] out) {
+        float above = frame[1] - clearancePx - tagH;
+        float below = frame[3] + clearancePx;
+        boolean aboveFits = above >= bounds[1];
+        boolean belowFits = below + tagH <= bounds[3];
+        float top;
+        if (aboveFits && !covers(frame, bounds, above, tagW, tagH, others, count)) top = above;
+        else if (belowFits && !covers(frame, bounds, below, tagW, tagH, others, count)) top = below;
+        else if (aboveFits) top = above;
+        else if (belowFits) top = below;
+        else top = frame[1] + clearancePx;
+        tagAt(frame, bounds, top, tagW, tagH, out);
+    }
+
+    /** The tag with its top at {@code top}, its start on the frame's, moved into {@code bounds}. */
+    private static void tagAt(@NonNull float[] frame, @NonNull float[] bounds, float top, float tagW,
+                              float tagH, @NonNull float[] out) {
+        float left = frame[0];
+        if (left + tagW > bounds[2]) left = bounds[2] - tagW;
+        if (left < bounds[0]) left = bounds[0];
+        if (top + tagH > bounds[3]) top = bounds[3] - tagH;
+        if (top < bounds[1]) top = bounds[1];
+        out[0] = left;
+        out[1] = top;
+        out[2] = left + tagW;
+        out[3] = top + tagH;
+    }
+
+    /** Whether the tag with its top at {@code top} covers any of {@code others}' rects. */
+    private static boolean covers(@NonNull float[] frame, @NonNull float[] bounds, float top, float tagW,
+                                  float tagH, @NonNull float[] others, int count) {
+        float l = Math.max(bounds[0], Math.min(frame[0], bounds[2] - tagW));
+        float r = l + tagW;
+        float b = top + tagH;
+        for (int i = 0; i < count; i++) {
+            int k = 4 * i;
+            if (l < others[k + 2] && others[k] < r && top < others[k + 3] && others[k + 1] < b) return true;
+        }
+        return false;
+    }
+
+    /**
      * Row {@code row}'s number on Arrange's board (left, top, right, bottom into {@code out}): its own
      * gutter left of the row's cells, ending where the leftmost cell begins so it never reaches into
      * cell 0, {@code targetPx} wide where the room from {@code leftLimit} allows, and at least
