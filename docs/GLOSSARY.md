@@ -1395,8 +1395,44 @@ _Avoid_: popup menu, add menu, key wall
 
 **Status** (Dock item, decided 2026-12-07):
 The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
-piece its card turns on or off.
+piece its card turns on or off (the place chip's piece reads Workspaces, after the **Workspaces reel**).
 _Avoid_: status blocks (the old separate chip, marks and readings)
+
+**Arrange** (edit mode, decided 2026-12-07, spec `edit-mode-miniature-2026-12-07.md`):
+The state of **edit mode** where the **Dock**'s items are worked on at full size: the **board** takes
+the **miniature**'s place under the bar, the **shelf** or the selected item's card stands in the
+sheet. Opened by Dock › Layout › Arrange items, Settings › Arrange the Dock, or picking a Dock row or
+item in the list; Back returns to the Dock card. While an item is carried a bin stands in the bar's
+place.
+_Avoid_: Dock editor (retired), inventory screen
+
+**Board** (edit mode, decided 2026-12-07):
+The live **Dock** in **Arrange**, at its real size: one smooth surface with a dot in each free cell,
+row numbers at its left edge (a tap selects the row), and a line under it that says how many cells
+are free. Items are tapped to select, held then dragged to carry, sized by the corner handle.
+_Avoid_: grid, dashed rows
+
+**Miniature** (edit mode, decided 2026-12-07):
+The whole live desktop drawn small at the top of **edit mode**, under the bar, with rounded corners:
+the shell under a view transform, never a picture. A tap selects the surface under the finger.
+_Avoid_: preview, thumbnail, snapshot
+
+**Shelf** (edit mode, decided 2026-12-07):
+The sheet in **Arrange** while nothing on the **board** is selected: the **Add sheet**'s Dock entries
+as tiles. A tap adds to the first free place, a hold then drag carries a new item onto the board.
+_Avoid_: palette, add menu
+
+**Strip** (edit mode, decided 2026-12-07):
+The one row under the **miniature** naming the seven things edit mode changes: Global, Wallpaper,
+Home, Workspace, Dock, Status, Keyboard. A tap selects that thing; it scrolls sideways where it does
+not fit. Hidden in **Arrange**.
+_Avoid_: tabs (a card's own tab row), chips bar
+
+**Workspaces reel** (Dock item, decided 2026-12-07):
+The **Dock**'s Workspaces item (the model's Place block): the places as stations on a reel, the one
+in front lit; drag along it to go to another Workspace. Sizes 1 × 1, 1 × 2, 2 × 1. Named Workspaces
+on its card, its shelf tile and the Status pieces.
+_Avoid_: place chip (its old drawing), Place (as a name users see)
 
 **Pages view** (edit mode, ADR 0052):
 What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one

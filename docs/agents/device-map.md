@@ -527,6 +527,19 @@ a Linux app.
   slider at y=956, x 316–890 (`swipe 620 956 250 956 700` min, `600 956 950 956 700` max); scroll
   Global (`swipe 540 1300 540 500 400`) for the Tint chips at y≈1448 (Auto x≈606). The Global card
   switches the stage to Home, so judge a window's look after Done.
+- Edit mode's screen (feat/edit-miniature, tl16 1080×2400, from the round-2/3 emulator notes): the
+  bar at the top (Back, Add, the path, Undo, Revert, Done); the miniature under it; the preview
+  buttons in a column at its right, x≈908, y≈380 Home / 506 Workspace / 633 Keyboard (only on a
+  Workspace) / 760 Command palette; the strip's chips (Global … Keyboard) at y≈1600 at rest, 1316
+  raised; the sheet's handle at y≈1705 at rest, 1421 raised (tap or drag it). A tap on the miniature
+  selects the surface under it; Dock rows and items are not targets there.
+- Arrange (the Dock as a board): Dock chip › Layout tab › "Arrange items" (first row), Settings ›
+  Arrange the Dock, or a Dock row or item picked in the path's list. The strip hides, the Dock stands
+  under the bar at full size with row numbers at its left, a meter line under it ("N cells free")
+  with Home, Workspace and Keyboard buttons in a row at its right (Keyboard shows the typing rows,
+  Home too); the sheet shows the shelf (tiles) or the selected item's card. Hold a key then drag:
+  the bar turns into the bin; drop there to remove. Back returns to the Dock card. Coordinates not
+  measured yet.
 - A window opens from the Dock's Drawer → Terminal; the Dock's "+" opens a new tiled window, not a
   tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the
   window card (Tiled / Maximised / Floating / Full screen / Split beside / Split below / …).
