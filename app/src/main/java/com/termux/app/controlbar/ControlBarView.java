@@ -1181,6 +1181,25 @@ public final class ControlBarView extends View {
         return mStatusInDock;
     }
 
+    /**
+     * The status row's pieces (the place badge, the marks, the readings) as one box in this view's
+     * own px, into {@code out}; false when status is not in the Dock or nothing of it is drawn.
+     * Edit mode rings and targets it.
+     */
+    boolean statusBounds(@NonNull RectF out) {
+        if (!mStatusInDock) return false;
+        boolean any = false;
+        if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
+        if (!mReading.isEmpty()) any = grow(out, mReading, any);
+        return any;
+    }
+
+    private static boolean grow(@NonNull RectF out, @NonNull RectF box, boolean has) {
+        if (has) out.union(box);
+        else out.set(box);
+        return true;
+    }
+
     // ---- the Dock layout's button rows (ADR 0051) -----------------------------------------------
 
     /** The button rows of the layout in front; none until a layout holds some. */

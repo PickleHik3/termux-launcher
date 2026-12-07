@@ -296,6 +296,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             DockEditorOverlay.ROW_HANDLE_DP * density);
         DockEditorOverlay overlay = new DockEditorOverlay(context, controller, host.dockInk());
         overlay.setTouchOwnedElsewhere(true);
+        // Edit mode shows the desktop as a miniature (a canvas transform of the shell): this overlay
+        // lives in the editor layer at full size, so drawn it would stand its dashed rows, cells and
+        // ring at the Dock's unscaled place over the keyboard. The Dock's rows and items are reached
+        // through the list and, later, the Arrange board; until then nothing of it is drawn here
+        // (alpha 0 skips the drawing and leaves the view's behaviour as it was).
+        overlay.setAlpha(0f);
         overlay.setRowSwipe(new DockEditorOverlay.RowSwipe() {
             @Override public boolean begin(int row, float downX, float downY, float x, float y, long downTime) {
                 if (Math.abs(x - downX) <= Math.abs(y - downY) || !beginRowSwipe(row, downX, x)) return false;

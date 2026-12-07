@@ -1597,6 +1597,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         restyle();
     }
 
+    /**
+     * The status row's pieces in the Dock as a screen box ({left, top, right, bottom} into
+     * {@code out}); false when status stands elsewhere or draws nothing there.
+     */
+    public boolean statusOnScreen(@NonNull int[] out) {
+        android.graphics.RectF box = new android.graphics.RectF();
+        if (!mView.statusBounds(box)) return false;
+        mView.getLocationOnScreen(out);
+        int x = out[0];
+        int y = out[1];
+        out[0] = x + Math.round(box.left);
+        out[1] = y + Math.round(box.top);
+        out[2] = x + Math.round(box.right);
+        out[3] = y + Math.round(box.bottom);
+        return true;
+    }
+
     /** Edit mode's tap on the bar; null stops ({@link ControlBarView#setEditTap}). */
     public void setEditTap(@Nullable Runnable tap) {
         mView.setEditTap(tap);

@@ -191,10 +191,6 @@ public final class EditOutlines {
     /** The screen frame's inset and corner, dp (the prototype's {@code #edlayer .frame}). */
     static final float FRAME_INSET_DP = 3f;
     static final float FRAME_RADIUS_DP = 36f;
-    /** Home's outline inset from its page, dp: left/right, top, bottom (the prototype's {@code .homeW .eo}). */
-    static final float HOME_INSET_SIDE_DP = 10f;
-    static final float HOME_INSET_TOP_DP = 12f;
-    static final float HOME_INSET_BOTTOM_DP = 18f;
     static final float HOME_RADIUS_DP = 20f;
 
     /**
@@ -213,8 +209,8 @@ public final class EditOutlines {
         out.add(new Outline(Surface.WALLPAPER, scene.screen.inset(frame, frame, frame, frame),
             FRAME_RADIUS_DP * d, labels.wallpaper, LabelAt.CHIP, open == EditModeController.Card.WALLPAPER));
         if (scene.home != null) {
-            Box home = scene.home.inset(HOME_INSET_SIDE_DP * d, HOME_INSET_TOP_DP * d,
-                HOME_INSET_SIDE_DP * d, HOME_INSET_BOTTOM_DP * d);
+            // The Home page's own area; whoever draws it keeps it inside its frame (insideOf).
+            Box home = scene.home;
             if (!home.isEmpty()) {
                 out.add(new Outline(Surface.HOME, home, HOME_RADIUS_DP * d, labels.home, LabelAt.INSIDE,
                     open == EditModeController.Card.HOME));
@@ -252,6 +248,28 @@ public final class EditOutlines {
         for (Outline outline : outlines) {
             if (!outline.lit) continue;
             out.add(new Outline(outline.surface, outline.box, outline.radiusPx, "", outline.labelAt, true));
+        }
+        return out;
+    }
+
+    /**
+     * {@code outlines} kept wholly inside {@code room} (the miniature's rect, its corners {@code
+     * roomRadiusPx} round): each box clipped to the room shrunk by {@code edge} (the ring's half
+     * stroke and its air), its corner no larger than half its shorter side. The wallpaper's ring is
+     * the room's own, so it follows the room's corner inside the edge.
+     */
+    @NonNull
+    public static List<Outline> insideOf(@NonNull List<Outline> outlines, @NonNull Box room, float edge,
+                                         float roomRadiusPx) {
+        Box inner = room.inset(edge, edge, edge, edge);
+        List<Outline> out = new ArrayList<>(outlines.size());
+        for (Outline outline : outlines) {
+            Box box = outline.box.clippedTo(inner);
+            if (box.isEmpty()) continue;
+            float radius = outline.surface == Surface.WALLPAPER ? Math.max(0f, roomRadiusPx - edge)
+                : outline.radiusPx;
+            radius = Math.min(radius, Math.min(box.width(), box.height()) / 2f);
+            out.add(new Outline(outline.surface, box, radius, outline.label, outline.labelAt, outline.lit));
         }
         return out;
     }

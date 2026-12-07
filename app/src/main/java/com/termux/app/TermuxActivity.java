@@ -17644,6 +17644,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar == null ? null : mControlBar.topBarView();
         }
 
+        @Override public boolean statusInDock(@NonNull int[] out) {
+            return mControlBar != null && mControlBar.statusOnScreen(out);
+        }
+
         @Override public boolean raiseBar() {
             return mControlBar != null && mControlBar.raise();
         }
@@ -24986,6 +24990,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * app drawer as it opens and so outranks it; and the surface editor is conceptually behind
      * everything else.
      */
+    /** Edit mode took a Back press from the open palette: its release is swallowed. */
+    private boolean mEditBackKeyUp;
+
     private com.termux.app.chrome.OverlayRegistry createOverlayRegistry() {
         com.termux.app.chrome.OverlayRegistry registry = new com.termux.app.chrome.OverlayRegistry();
         // terl-back: KEYBOARD
@@ -25066,6 +25073,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean onBack() {
                 com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
                 if (palette == null) return false;
+                // A palette shown as edit mode's preview is put fully down by edit mode (and its
+                // button unlit), not half-collapsed here.
+                if (mEditMode.isOpen()) return mEditMode.onBack();
                 palette.collapse();
                 return true;
             }
@@ -25073,12 +25083,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mSheets.isCommandPaletteOpen();
             }
             @Override public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_BACK && mEditMode.isOpen() && mSheets.isCommandPaletteOpen()) {
+                    // The key route's Back too: one owner while edit mode is up.
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        mEditBackKeyUp = true;
+                        mEditMode.onBack();
+                    }
+                    return true;
+                }
                 return mSheets.handleCommandPaletteKey(keyCode, event);
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
                 return mSheets.handleCommandPaletteCodePoint(codePoint, ctrlDown);
             }
             @Override public boolean swallowsKeyUp() {
+                // The release of a Back that edit mode took from the open palette.
+                if (mEditBackKeyUp) {
+                    mEditBackKeyUp = false;
+                    return true;
+                }
                 return mSheets.isCommandPaletteOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {

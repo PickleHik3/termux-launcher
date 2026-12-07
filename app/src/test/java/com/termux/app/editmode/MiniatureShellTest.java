@@ -55,6 +55,8 @@ public class MiniatureShellTest {
     private boolean palette;
     private boolean keyboard;
     private boolean held;
+    private boolean clockHere = true;
+    private int keyboardLowered;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -74,9 +76,15 @@ public class MiniatureShellTest {
             @NonNull @Override public TerlLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
             @Override public boolean isKeyboardShown() { return keyboard; }
-            @Override public boolean showKeyboard() { return false; }
+            @Override public boolean showKeyboard() {
+                keyboard = true;
+                return true;
+            }
             // The editor's claim ends; a keyboard the user had stays (as on the device).
-            @Override public void hideKeyboard() { }
+            @Override public void hideKeyboard() {
+                keyboardLowered++;
+                keyboard = false;
+            }
             @Override public void previewKeyboard(boolean shown) { keyboard = shown; }
             @Override public void holdDesktop(boolean hold) { held = hold; }
             @Nullable @Override public EditSession.Launcher launcher() { return null; }
@@ -101,7 +109,7 @@ public class MiniatureShellTest {
                 Thing.Box box = clock.onScreen();
                 return box != null && box.contains(x, y) ? clock : null;
             }
-            @Override public void things(@NonNull List<Thing> out) { out.add(clock); }
+            @Override public void things(@NonNull List<Thing> out) { if (clockHere) out.add(clock); }
         });
     }
 
@@ -354,6 +362,118 @@ public class MiniatureShellTest {
         row.getChildAt(0).performClick();
         assertEquals(ThingIds.GLOBAL, controller.selectedThing());
         assertEquals(ThingIds.GLOBAL, strip.lit());
+        controller.leave();
+    }
+
+    // ---- round 3: the selection is never empty, Back's order, the previews, the rings
+
+    @Test public void backFromACardLeavesEditModeNeverABlankSheet() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        assertNotNull("a card stands in the sheet", controller.openCard());
+        assertTrue(controller.onBack());
+        assertFalse("Back from a card leaves; it never closes the card", controller.isOpen());
+    }
+
+    @Test public void clearingTheSelectionFallsBackToThePlacesCard() {
+        openAndLayOut();
+        controller.select("widget:7");
+        controller.selectThings(Collections.emptyList());
+        assertEquals("something is always selected", ThingIds.HOME, controller.selectedThing());
+        assertEquals(ThingIds.HOME, controller.thingStrip().lit());
+        assertFalse("the list is the only layer closeCard puts down", controller.closeCard());
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void aSelectedThingThatGoesLeavesThePlacesCardNotABlankSheet() {
+        openAndLayOut();
+        controller.select("widget:7");
+        assertEquals("widget:7", controller.selectedThing());
+        clockHere = false;
+        controller.refreshNow();
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        assertEquals("its chip is lit", ThingIds.HOME, controller.thingStrip().lit());
+        controller.leave();
+    }
+
+    @Test public void backPutsAPreviewedPaletteFullyDownAndUnlightsItsButton() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        View button = controller.previewPaletteButton();
+        assertNotNull(button);
+        button.performClick();
+        assertTrue(palette);
+        assertTrue("lit while it shows", button.isSelected());
+        assertTrue(controller.onBack());
+        assertFalse("fully down", palette);
+        assertFalse("its button is unlit", button.isSelected());
+        assertTrue("Back took the palette, not edit mode", controller.isOpen());
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void backLowersAPreviewKeyboardBeforeLeaving() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        View button = controller.previewKeyboardButton();
+        assertNotNull(button);
+        assertFalse(keyboard);
+        button.performClick();
+        assertTrue(keyboard);
+        assertTrue(controller.onBack());
+        assertFalse(keyboard);
+        assertTrue(controller.isOpen());
+        assertTrue(controller.onBack());
+        assertFalse(controller.isOpen());
+    }
+
+    @Test public void selectingAThingNeverChangesWhatThePreviewButtonsShow() {
+        openAndLayOut();
+        controller.select(ThingIds.KEYBOARD);
+        assertTrue("the Keyboard card raises the keyboard", keyboard);
+        int lowered = keyboardLowered;
+        controller.select(ThingIds.GLOBAL);
+        assertTrue("Global stays on whatever is shown", keyboard);
+        assertEquals(lowered, keyboardLowered);
+        assertTrue("its button stays lit", controller.previewKeyboardButton().isSelected());
+        controller.leave();
+        assertFalse("leaving lowers what the card raised", keyboard);
+    }
+
+    @Test public void aPalettePreviewHidesTheRingAndTakesNoPresses() {
+        openAndLayOut();
+        controller.select("widget:7");
+        EditOutlinesView ring = controller.ringView();
+        assertNotNull(ring);
+        assertEquals(View.VISIBLE, ring.getVisibility());
+        MiniatureGeometry.Pose pose = controller.pose();
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        float x = at[0] + pose.pivotX + (200 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (400 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        assertNotNull(controller.touchTarget().hit(x, y));
+        controller.previewPaletteButton().performClick();
+        assertEquals("no ring over the palette", View.INVISIBLE, ring.getVisibility());
+        assertEquals("a press goes nowhere", null, controller.touchTarget().hit(x, y));
+        controller.onBack();
+        assertEquals("the ring returns with the desktop", View.VISIBLE, ring.getVisibility());
+        assertNotNull(controller.touchTarget().hit(x, y));
+        controller.leave();
+    }
+
+    @Test public void everyRingStandsInsideTheMiniatureAndHomesIsThePageArea() {
+        openAndLayOut();
+        controller.select(ThingIds.WALLPAPER);
+        EditOutlinesView ring = controller.ringView();
+        assertNotNull(ring);
+        RectF drawn = controller.drawnMiniature();
+        for (EditOutlines.Outline outline : ring.outlines()) {
+            assertTrue(outline.box.left > drawn.left && outline.box.top > drawn.top
+                && outline.box.right < drawn.right && outline.box.bottom < drawn.bottom);
+        }
+        assertFalse(ring.outlines().isEmpty());
         controller.leave();
     }
 }

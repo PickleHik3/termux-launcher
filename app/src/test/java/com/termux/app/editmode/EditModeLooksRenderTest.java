@@ -194,8 +194,6 @@ public class EditModeLooksRenderTest {
         for (View view : worn.keySet()) {
             org.junit.Assert.assertEquals(View.VISIBLE, view.getVisibility());
         }
-        controller.closeCard();
-        org.junit.Assert.assertEquals("only the strip is left", 1, worn.size());
         controller.leave();
         org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
     }

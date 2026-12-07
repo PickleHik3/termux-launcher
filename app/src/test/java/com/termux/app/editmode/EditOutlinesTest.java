@@ -40,10 +40,10 @@ public class EditOutlinesTest {
     public void onHomeTheFrameHomeAndTheBarAreLabelled() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(home(null), LABELS, null);
         assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock", surfaces(outlines));
-        // The prototype's insets: the frame 3dp in, Home 10/12/10/18 in from its page.
+        // The frame 3dp in; Home's ring is its page's own area (the frame keeps it inside, insideOf).
         assertEquals(new EditOutlines.Box(3, 3, 397, 797), outlines.get(0).box);
         assertEquals(EditOutlines.LabelAt.CHIP, outlines.get(0).labelAt);
-        assertEquals(new EditOutlines.Box(10, 12, 390, 672), outlines.get(1).box);
+        assertEquals(new EditOutlines.Box(0, 0, 400, 690), outlines.get(1).box);
         assertEquals(EditOutlines.LabelAt.INSIDE, outlines.get(1).labelAt);
         assertEquals(EditOutlines.LabelAt.ON_EDGE, outlines.get(2).labelAt);
         for (EditOutlines.Outline outline : outlines) assertFalse("at rest nothing is lit", outline.lit);
@@ -391,5 +391,24 @@ public class EditOutlinesTest {
         assertEquals(400f, boxes[2], 0f);
         assertEquals(440f, boxes[4], 0f);
         assertEquals(200f, boxes[7], 0f);
+    }
+
+    @Test
+    public void everyRingIsKeptWhollyInsideTheMiniaturesRoundedRect() {
+        EditOutlines.Box room = new EditOutlines.Box(100, 50, 500, 850);
+        List<EditOutlines.Outline> rings = EditOutlines.insideOf(Arrays.asList(
+            new EditOutlines.Outline(EditOutlines.Surface.KEYBOARD, new EditOutlines.Box(90, 600, 510, 860),
+                30f, "", EditOutlines.LabelAt.ON_EDGE, true),
+            new EditOutlines.Outline(EditOutlines.Surface.WALLPAPER, new EditOutlines.Box(103, 53, 497, 847),
+                100f, "", EditOutlines.LabelAt.CHIP, true),
+            new EditOutlines.Outline(EditOutlines.Surface.WINDOW, new EditOutlines.Box(-50, -50, 40, 40),
+                10f, "", EditOutlines.LabelAt.INSIDE, true)), room, 4f, 20f);
+        assertEquals("a ring wholly outside is dropped", 2, rings.size());
+        assertEquals(new EditOutlines.Box(104, 600, 496, 846), rings.get(0).box);
+        assertEquals("the wallpaper's ring follows the room's corner inside the edge", 16f,
+            rings.get(1).radiusPx, 0f);
+        for (EditOutlines.Outline ring : rings) {
+            assertTrue(ring.box.left >= 104 && ring.box.top >= 54 && ring.box.right <= 496 && ring.box.bottom <= 846);
+        }
     }
 }

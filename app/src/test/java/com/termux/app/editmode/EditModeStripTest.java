@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.editmode.EditModeController.Card;
 import com.termux.app.look.MemoryLookStore;
+import com.termux.app.things.ThingIds;
 import com.termux.app.look.StoredTerlLookStore;
 import com.termux.app.look.TerlLookStore;
 
@@ -77,6 +78,11 @@ public class EditModeStripTest {
             @Nullable @Override public EditSession.Bar bar() { return withBar ? bar : null; }
             @Nullable @Override public View barView() { return barStand; }
             @Nullable @Override public View statusStrip() { return statusStand; }
+            @Override public boolean statusInDock(@NonNull int[] out) {
+                if (dockStatus == null) return false;
+                System.arraycopy(dockStatus, 0, out, 0, 4);
+                return true;
+            }
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
@@ -114,6 +120,8 @@ public class EditModeStripTest {
     private boolean withBar;
     /** The control bar's view, on screen at the layer's bottom when a test puts it there. */
     @Nullable private View barStand;
+    /** The status row's pieces in the Dock (screen px {left, top, right, bottom}), when a test stands them. */
+    @Nullable private int[] dockStatus;
     /** The status bar's strip on top, when a test stands one. */
     @Nullable private View statusStand;
     private int lifted;
@@ -519,7 +527,8 @@ public class EditModeStripTest {
         assertTrue(home.lit);
         assertEquals("", home.label);
         assertNull("nothing else is outlined", outline(view, EditOutlines.Surface.STATUS));
-        controller.closeCard();
+        // A card with no surface of its own (Global) rings nothing; a card is always up.
+        controller.select(com.termux.app.things.ThingIds.GLOBAL);
         idle();
         assertTrue(view.outlines().isEmpty());
     }
@@ -546,8 +555,9 @@ public class EditModeStripTest {
         assertNotNull(pose);
         float density = layer.getResources().getDisplayMetrics().density;
         float out = Math.round(MiniatureGeometry.RING_GAP_DP * density) + Math.round(2 * density) / 2f;
-        assertEquals(new EditOutlines.Box(120 - out, 100 - out, 300 + out, Math.min(700 + out, pose.bottom)),
-            fish.box);
+        float edge = Math.round(2 * density) / 2f + Math.round(MiniatureGeometry.RING_EDGE_DP * density);
+        assertEquals(new EditOutlines.Box(Math.max(120 - out, pose.left + edge), Math.max(100 - out, pose.top + edge),
+            Math.min(300 + out, pose.right - edge), Math.min(700 + out, pose.bottom - edge)), fish.box);
         controller.leave();
         assertNull("leaving stops listening", windowsAtRest);
     }
@@ -647,17 +657,15 @@ public class EditModeStripTest {
         assertEquals(com.termux.app.things.ThingIds.GLOBAL, controller.selectedThing());
     }
 
-    @Test public void backPutsTheListDownThenTheSelectionThenLeaves() {
+    @Test public void backPutsTheListDownThenLeavesAndNeverClosesTheCard() {
         controller.open(Card.HOME);
         idle();
         tapPath(label(com.termux.R.string.edit_mode_card_home));
         assertTrue(controller.onBack());
         assertNull(controller.listRows());
         assertTrue(controller.isOpen());
-        assertTrue(controller.onBack());
-        assertNull(controller.openCard());
-        assertNull(controller.selectedThing());
-        assertTrue(controller.isOpen());
+        assertEquals("the card is still up", Card.HOME, controller.openCard());
+        assertEquals(com.termux.app.things.ThingIds.HOME, controller.selectedThing());
         assertTrue(controller.onBack());
         assertFalse(controller.isOpen());
     }
@@ -712,5 +720,35 @@ public class EditModeStripTest {
             shows(layer, label(com.termux.R.string.edit_mode_thing_no_card)));
         controller.leave();
         assertTrue(said.contains("detached"));
+    }
+
+    @Test
+    public void theStatusRowIsRingedAndATargetWhereverItStands() {
+        withBar = true;
+        barStand = new View(layer.getContext());
+        layer.addView(barStand, new FrameLayout.LayoutParams(400, 200, android.view.Gravity.BOTTOM));
+        controller.open(null);
+        idle();
+        int[] at = new int[2];
+        layer.getLocationOnScreen(at);
+        // Standing in the Dock: a small box on the Dock's top row.
+        int[] bar = new int[2];
+        barStand.getLocationOnScreen(bar);
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        dockStatus = new int[] {at[0] + pose.left + 20, at[1] + pose.top + 20, at[0] + pose.left + 120,
+            at[1] + pose.top + 50};
+        controller.select(ThingIds.STATUS);
+        idle();
+        EditOutlinesView view = outlinesView(layer);
+        EditOutlines.Outline status = outline(view, EditOutlines.Surface.STATUS);
+        assertNotNull("the status row in the Dock wears the ring", status);
+        assertTrue(status.lit);
+        // Hidden: no ring.
+        dockStatus = null;
+        controller.select(ThingIds.GLOBAL);
+        controller.select(ThingIds.STATUS);
+        idle();
+        assertNull(outline(view, EditOutlines.Surface.STATUS));
     }
 }
