@@ -622,4 +622,33 @@ public class TilingTabStripLookTest {
         strip.prepare();
         assertTrue("a tab left behind the shown one: the row stays under the finger", strip.scrollPx() > 0f);
     }
+    @Test public void theShownTabWearsThePillsRestingGlass() {
+        assertEquals(0x4D3366CC, TilingTabStrip.restingGlass(true, 0xFF3366CC, 0xFFFFFFFF));
+        assertEquals(0x33FFFFFF, TilingTabStrip.restingGlass(false, 0xFF3366CC, 0xFFFFFFFF));
+    }
+
+    @Test public void theShownTabFollowsFocusAndAWornRowsInk() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("one", "two"), 1, false);
+        strip.setTopRow(0xFFF5F5F5);
+        strip.prepare();
+        int bar = groundAt(strip, 1);
+        int unfocused = groundAt(strip, 0);
+        assertTrue("a light row's dark ink darkens the shown tab",
+            android.graphics.Color.red(unfocused) < android.graphics.Color.red(bar));
+        strip.setFocused(true);
+        int focused = groundAt(strip, 0);
+        assertTrue("the focused window's shown tab wears the accent",
+            android.graphics.Color.blue(focused) > android.graphics.Color.red(focused));
+    }
+
+    /** The colour drawn at tab {@code i}'s left end, clear of its label. */
+    private static int groundAt(TilingTabStrip strip, int i) {
+        android.graphics.Bitmap bitmap =
+            android.graphics.Bitmap.createBitmap(600, 200, android.graphics.Bitmap.Config.ARGB_8888);
+        strip.draw(new android.graphics.Canvas(bitmap));
+        android.graphics.RectF box = new android.graphics.RectF();
+        strip.drawnTabBox(i, box);
+        return bitmap.getPixel(Math.round(box.left) + 3, Math.round(strip.barBox().top) + 2);
+    }
 }
