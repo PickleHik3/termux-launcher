@@ -112,8 +112,10 @@ final class DockEditorOverlay extends View {
     private float mDownRawX;
     private float mDownRawY;
     private long mDownTime;
-    /** While a swipe is being handed on: this view refuses the replayed press so the views beneath take it. */
-    private boolean mHandingOn;
+    /** The view beneath that a swipe from an empty cell was handed on to, until the gesture ends. */
+    @Nullable private View mHandTarget;
+    private final int[] mHandAt = new int[2];
+    private final int[] mHandTargetAt = new int[2];
     private float mDownY;
     @Nullable private RectF mGhost;
     private boolean mGhostValid = true;
@@ -534,7 +536,7 @@ final class DockEditorOverlay extends View {
         float y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                if (mHandingOn) return false;
+                cancelHandOn();
                 resetTouch();
                 mLastX = x;
                 mLastY = y;
@@ -591,8 +593,10 @@ final class DockEditorOverlay extends View {
             case MotionEvent.ACTION_MOVE: {
                 if (mOwnedElsewhere) {
                     // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
-                    // and goes on to the views beneath as if this view had never taken it.
-                    if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                    // and goes on to the view beneath as if this view had never taken it.
+                    if (mHandTarget != null) {
+                        forwardHandOn(event);
+                    } else if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
                         handOn(event);
                     }
                     return true;
@@ -614,6 +618,11 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                if (mHandTarget != null) {
+                    forwardHandOn(event);
+                    mHandTarget = null;
+                    return true;
+                }
                 if (mDownAddRow && mAddRow.contains(x, y)) {
                     resetTouch();
                     mController.addRow();
@@ -644,6 +653,10 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
+                if (mHandTarget != null) {
+                    forwardHandOn(event);
+                    mHandTarget = null;
+                }
                 resetTouch();
                 invalidate();
                 return true;
@@ -653,8 +666,10 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * Replays the press and the move that crossed touch slop to the window beneath, which takes the
-     * swipe from here (its dispatch cancels this view's touch). This view refuses the replayed press.
+     * A swipe that began on an empty cell: the view beneath this one in the window takes it. Its press
+     * is replayed at the original point and the move that crossed touch slop follows; the rest of the
+     * gesture is forwarded by {@link #forwardHandOn}. The view is given the events directly, never
+     * through the root, so no dispatch runs inside this one. Nothing beneath takes it: nothing happens.
      */
     private void handOn(@NonNull MotionEvent move) {
         removeCallbacks(mLongPress);
@@ -663,25 +678,77 @@ final class DockEditorOverlay extends View {
         long downTime = mDownTime;
         resetTouch();
         mDragging = true;
-        View root = getRootView();
-        int[] at = new int[2];
-        getLocationInWindow(at);
-        int[] rootAt = new int[2];
-        root.getLocationInWindow(rootAt);
-        float dx = at[0] - rootAt[0];
-        float dy = at[1] - rootAt[1];
-        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, downX + dx, downY + dy, 0);
-        MotionEvent next = MotionEvent.obtain(move);
-        next.offsetLocation(dx, dy);
-        mHandingOn = true;
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, downX, downY, 0);
         try {
-            root.dispatchTouchEvent(down);
+            mHandTarget = beneathTaking(down);
         } finally {
-            mHandingOn = false;
             down.recycle();
         }
-        root.dispatchTouchEvent(next);
-        next.recycle();
+        if (mHandTarget != null) forwardHandOn(move);
+    }
+
+    /**
+     * Gives the nearest view below this one in the window that holds the press and takes it the press
+     * ({@code down}, in this view's coordinates); null when none does. Walks the siblings under this
+     * view and under each ancestor, nearest first, as a dispatch would.
+     */
+    @Nullable
+    private View beneathTaking(@NonNull MotionEvent down) {
+        getLocationInWindow(mHandAt);
+        float wx = mHandAt[0] + down.getX();
+        float wy = mHandAt[1] + down.getY();
+        View child = this;
+        while (child.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup parent = (android.view.ViewGroup) child.getParent();
+            for (int i = parent.indexOfChild(child) - 1; i >= 0; i--) {
+                View sibling = parent.getChildAt(i);
+                if (sibling.getVisibility() != VISIBLE) continue;
+                sibling.getLocationInWindow(mHandTargetAt);
+                float lx = wx - mHandTargetAt[0];
+                float ly = wy - mHandTargetAt[1];
+                if (lx < 0 || ly < 0 || lx >= sibling.getWidth() || ly >= sibling.getHeight()) continue;
+                down.setLocation(lx, ly);
+                boolean taken = sibling.dispatchTouchEvent(down);
+                down.setLocation(wx - mHandAt[0], wy - mHandAt[1]);
+                if (taken) return sibling;
+            }
+            child = parent;
+        }
+        return null;
+    }
+
+    /** Forwards the gesture's event to the view it was handed on to, in that view's coordinates; a gone one is dropped. */
+    private void forwardHandOn(@NonNull MotionEvent event) {
+        View target = mHandTarget;
+        if (target == null) return;
+        if (!target.isAttachedToWindow() || !isAttachedToWindow()) {
+            cancelHandOn();
+            return;
+        }
+        getLocationInWindow(mHandAt);
+        target.getLocationInWindow(mHandTargetAt);
+        float dx = mHandAt[0] - mHandTargetAt[0];
+        float dy = mHandAt[1] - mHandTargetAt[1];
+        event.offsetLocation(dx, dy);
+        try {
+            target.dispatchTouchEvent(event);
+        } finally {
+            event.offsetLocation(-dx, -dy);
+        }
+    }
+
+    /** Ends a hand-on in flight with a cancel, so the view it went to lets go of the gesture. */
+    private void cancelHandOn() {
+        View target = mHandTarget;
+        mHandTarget = null;
+        if (target == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        MotionEvent cancel = MotionEvent.obtain(mDownTime, now, MotionEvent.ACTION_CANCEL, mLastX, mLastY, 0);
+        try {
+            target.dispatchTouchEvent(cancel);
+        } finally {
+            cancel.recycle();
+        }
     }
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }
@@ -798,6 +865,7 @@ final class DockEditorOverlay extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        cancelHandOn();
         removeCallbacks(mLongPress);
         removeCallbacks(mUnsay);
         super.onDetachedFromWindow();

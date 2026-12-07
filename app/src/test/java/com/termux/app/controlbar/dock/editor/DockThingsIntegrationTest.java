@@ -846,8 +846,21 @@ public class DockThingsIntegrationTest {
         assertTrue(rings.get(0).left >= card.left);
     }
 
-    @Test
-    public void aSwipeThatStartsOnAnEmptyCellIsHandedOnToTheViewsBeneath() {
+    /** Beneath-view probe: its events as "action@x,y" in its own coordinates. */
+    private final java.util.List<String> beneathSeen = new java.util.ArrayList<>();
+    private android.widget.FrameLayout beneathRoot;
+    private DockEditorBox emptyCell;
+
+    private static final class DockEditorBox {
+        float x;
+        float y;
+    }
+
+    private static final int BENEATH_LEFT = 30;
+    private static final int BENEATH_TOP = 20;
+
+    /** The overlay over a view that records what it is given, with the finger on an empty cell. */
+    private DockEditorOverlay overlayOverRecorder() {
         open();
         layout();
         DockEditorOverlay overlay = things.overlay();
@@ -860,39 +873,84 @@ public class DockThingsIntegrationTest {
             cell = row.cells.get(c);
         }
         assertNotNull("the test row has a free cell", cell);
-        final java.util.List<Integer> seen = new java.util.ArrayList<>();
-        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        emptyCell = new DockEditorBox();
+        emptyCell.x = cell.centerX();
+        emptyCell.y = cell.centerY();
+        beneathSeen.clear();
+        beneathRoot = new android.widget.FrameLayout(activity);
         android.view.View beneath = new android.view.View(activity) {
             @Override public boolean onTouchEvent(android.view.MotionEvent event) {
-                seen.add(event.getActionMasked());
+                beneathSeen.add(event.getActionMasked() + "@" + (int) event.getX() + "," + (int) event.getY());
                 return true;
             }
         };
         if (overlay.getParent() instanceof android.view.ViewGroup) {
             ((android.view.ViewGroup) overlay.getParent()).removeView(overlay);
         }
-        root.addView(beneath, new android.widget.FrameLayout.LayoutParams(1000, 1000));
-        root.addView(overlay, new android.widget.FrameLayout.LayoutParams(1000, 1000));
-        root.measure(android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY),
+        android.widget.FrameLayout.LayoutParams at = new android.widget.FrameLayout.LayoutParams(900, 900);
+        at.leftMargin = BENEATH_LEFT;
+        at.topMargin = BENEATH_TOP;
+        beneathRoot.addView(beneath, at);
+        beneathRoot.addView(overlay, new android.widget.FrameLayout.LayoutParams(1000, 1000));
+        activity.addContentView(beneathRoot, new android.widget.FrameLayout.LayoutParams(1000, 1000));
+        beneathRoot.measure(android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY),
             android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
-        root.layout(0, 0, 1000, 1000);
-        float x = cell.centerX();
-        float y = cell.centerY();
+        beneathRoot.layout(0, 0, 1000, 1000);
+        return overlay;
+    }
+
+    private String seen(int action, float x, float y) {
+        return action + "@" + (int) (x - BENEATH_LEFT) + "," + (int) (y - BENEATH_TOP);
+    }
+
+    @Test
+    public void aSwipeThatStartsOnAnEmptyCellIsHandedOnToTheViewBeneathInItsOwnCoordinates() {
+        overlayOverRecorder();
+        float x = emptyCell.x;
+        float y = emptyCell.y;
         long t = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
-        root.dispatchTouchEvent(down);
-        assertTrue("a press on an empty cell is the overlay's, until it moves", seen.isEmpty());
+        beneathRoot.dispatchTouchEvent(down);
+        assertTrue("a press on an empty cell is the overlay's, until it moves", beneathSeen.isEmpty());
         float far = x + 3 * android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
         android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, far, y, 0);
-        root.dispatchTouchEvent(move);
-        assertEquals("the swipe goes on to what is beneath: its press, then the move that crossed slop",
-            java.util.Arrays.asList(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE), seen);
-        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, far, y, 0);
-        root.dispatchTouchEvent(up);
-        assertEquals(android.view.MotionEvent.ACTION_UP, (int) seen.get(seen.size() - 1));
+        beneathRoot.dispatchTouchEvent(move);
+        assertEquals("its press at the original point, then the move that crossed slop",
+            java.util.Arrays.asList(seen(android.view.MotionEvent.ACTION_DOWN, x, y),
+                seen(android.view.MotionEvent.ACTION_MOVE, far, y)), beneathSeen);
+        android.view.MotionEvent more = android.view.MotionEvent.obtain(t, t + 30, android.view.MotionEvent.ACTION_MOVE, far + 5, y, 0);
+        beneathRoot.dispatchTouchEvent(more);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, far + 5, y, 0);
+        beneathRoot.dispatchTouchEvent(up);
+        assertEquals(java.util.Arrays.asList(seen(android.view.MotionEvent.ACTION_DOWN, x, y),
+                seen(android.view.MotionEvent.ACTION_MOVE, far, y),
+                seen(android.view.MotionEvent.ACTION_MOVE, far + 5, y),
+                seen(android.view.MotionEvent.ACTION_UP, far + 5, y)), beneathSeen);
+        assertEquals("the caller's events come back untouched", far + 5, up.getX(), 0f);
         down.recycle();
         move.recycle();
+        more.recycle();
         up.recycle();
+    }
+
+    @Test
+    public void aSwipeHandedOnIsCancelledForTheViewBeneathWhenTheOverlayGoes() {
+        DockEditorOverlay overlay = overlayOverRecorder();
+        float x = emptyCell.x;
+        float y = emptyCell.y;
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        beneathRoot.dispatchTouchEvent(down);
+        float far = x + 3 * android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, far, y, 0);
+        beneathRoot.dispatchTouchEvent(move);
+        assertEquals(2, beneathSeen.size());
+        beneathRoot.removeView(overlay);
+        assertEquals("the view beneath is told the gesture is over",
+            android.view.MotionEvent.ACTION_CANCEL, Integer.parseInt(beneathSeen.get(2).split("@")[0]));
+        assertEquals(3, beneathSeen.size());
+        down.recycle();
+        move.recycle();
     }
 
     @Test
