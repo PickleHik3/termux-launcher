@@ -262,6 +262,10 @@ final class DockEditorOverlay extends View {
 
     /** Whether this draws Arrange's board: no dashed rows or cells, row numbers for the grips. */
     private boolean mBoard;
+    /** The free cell a board tap aimed the shelf at, and its mark (the drop target's outline). */
+    @Nullable private DockEdit.Spot mAim;
+    private final RectF mAimRect = new RectF();
+    private boolean mHasAim;
     /** Overlay px to where the shell draws the Dock now (Arrange's pose), applied to the whole drawing. */
     private final android.graphics.Matrix mBoardMatrix = new android.graphics.Matrix();
     private final Paint mNumberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -271,6 +275,7 @@ final class DockEditorOverlay extends View {
     void setBoard(boolean board) {
         if (mBoard == board) return;
         mBoard = board;
+        update();
         invalidate();
     }
 
@@ -640,10 +645,17 @@ final class DockEditorOverlay extends View {
         int pages = mController.pageCount();
         int page = mController.page();
         boolean reserved = mController.statusReserved();
+        DockEdit.Spot aim = mBoard ? mController.addAim() : null;
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageCount && page == mPageInFront && reserved == mReservedSeen) {
+            && pages == mPageCount && page == mPageInFront && reserved == mReservedSeen
+            && java.util.Objects.equals(aim, mAim)) {
             return;
         }
+        mAim = aim;
+        Row aimRow = aim == null ? null : geometry.row(aim.row);
+        RectF aimRect = aimRow == null ? null : span(aimRow, aim.first, 1, aim.line, 1);
+        mHasAim = aimRect != null;
+        if (aimRect != null) mAimRect.set(aimRect);
         mGeometry = geometry;
         mReservedSeen = reserved;
         mSelection = selection;
@@ -880,6 +892,10 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> rings() { return mRings; }
 
+    /** The mark on the free cell the shelf aims at, or null with none (a test). */
+    @androidx.annotation.VisibleForTesting
+    @Nullable RectF aimMark() { return mBoard && mHasAim ? mAimRect : null; }
+
     /** The ring's corner radius, for a test. */
     @androidx.annotation.VisibleForTesting
     float ringRadius(int i) { return mRingRadii.get(i); }
@@ -919,6 +935,10 @@ final class DockEditorOverlay extends View {
             }
             float r = handle.width() / 2f;
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
+        }
+        if (mBoard && mHasAim && mGhost == null) {
+            canvas.drawRoundRect(mAimRect, radius, radius, mGhostFill);
+            canvas.drawRoundRect(mAimRect, radius, radius, mGhostStroke);
         }
         if (mGhost != null) {
             canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mGhostFill : mRefusedFill);
@@ -1156,8 +1176,13 @@ final class DockEditorOverlay extends View {
                         || down.kind == DockEditorGestures.Kind.HANDLE_CORNER) {
                         down = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
                     }
-                    mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
-                        ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
+                    if (mBoard && down.kind == DockEditorGestures.Kind.EMPTY_CELL) {
+                        // The board: a free cell is where the shelf's next tile goes, marked; no sheet opens.
+                        mController.aimAt(down);
+                    } else {
+                        mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
+                            ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
+                    }
                 }
                 invalidate();
                 return true;

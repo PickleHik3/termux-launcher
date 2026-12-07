@@ -1781,6 +1781,84 @@ public class DockThingsIntegrationTest {
         assertFalse("not where it stood before the transform", dispatch(overlay, x, y));
     }
 
+    /**
+     * Arrange: with an item selected (as after the shelf added one), a tap on a free cell of the
+     * board as drawn aims the shelf there; the shelf's next tile lands at that cell, not the first
+     * free one.
+     */
+    @Test
+    public void aTappedFreeCellOnTheBoardIsWhereTheShelfsNextTileLands() {
+        open();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        editMode.select(id(0, 0, 0));
+        overlay.update();
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        // Cell 6 is free; the first free cell is 2.
+        tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
+        android.graphics.RectF mark = overlay.aimMark();
+        assertNotNull("the tapped cell wears the drop outline", mark);
+        assertEquals("on the tapped cell", cellX(6) - at[0], mark.centerX(), 1f);
+        // Arrange ending lets the mark go; tapping again brings it back.
+        things.arrange(false, null);
+        assertNull("no mark once Arrange ends", controller().addAim());
+        things.arrange(true, null);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
+        AddItem tab = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", DockButton.of(DockAct.key("tab")));
+        String placed = things.place(tab, null);
+        assertEquals("the tile lands at the tapped cell", id(0, 0, 6), placed);
+        assertNull("the mark goes once the tile landed", overlay.aimMark());
+        // Selecting something else drops an aim.
+        tap(overlay, cellX(8) - at[0], rowY() - at[1] + 300f);
+        assertNotNull(overlay.aimMark());
+        editMode.select(id(0, 0, 0));
+        assertNull("a selection drops the mark", overlay.aimMark());
+    }
+
+    /** Arrange: "+ Add row" on the board, tapped where it is drawn, adds one row. */
+    @Test
+    public void addRowOnTheBoardAddsARow() {
+        open();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        overlay.update();
+        int rows = controller().layout().rows().size();
+        android.graphics.RectF add = overlay.addRowRect();
+        tap(overlay, add.centerX(), add.centerY() + 300f);
+        assertEquals("one row more", rows + 1, controller().layout().rows().size());
+    }
+
+    /** The same on the shipped Terminal layout, as a fresh install has it. */
+    @Test
+    public void addRowOnTheShippedBoardAddsARow() {
+        openAsStored();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        overlay.update();
+        int rows = controller().layout().rows().size();
+        android.graphics.RectF add = overlay.addRowRect();
+        tap(overlay, add.centerX(), add.centerY() + 300f);
+        assertEquals("one row more", rows + 1, controller().layout().rows().size());
+    }
+
+    private static void tap(@NonNull View view, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        view.dispatchTouchEvent(down);
+        down.recycle();
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 50, android.view.MotionEvent.ACTION_UP, x, y, 0);
+        view.dispatchTouchEvent(up);
+        up.recycle();
+    }
+
     private static boolean dispatch(@NonNull View view, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);

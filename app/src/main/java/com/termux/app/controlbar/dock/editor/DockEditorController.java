@@ -394,10 +394,29 @@ public final class DockEditorController {
         mAddOpener.run();
     }
 
+    /**
+     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there. The selection
+     * clears (the shelf stands for nothing selected) and the next tile placed lands at that cell, or
+     * is refused with the usual words; no sheet opens. Selecting anything, or Arrange ending, drops it.
+     */
+    public void aimAt(@NonNull DockEditorGestures.Target target) {
+        if (!isOpen() || railed() || target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0) return;
+        DockEdit.Spot at = DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line);
+        select(Selection.NONE);
+        mAdd = new AddVisit(at);
+        refresh();
+    }
+
+    /** Drops the shelf's aim (Arrange ended); a form that took the Add on keeps it. */
+    public void clearAim() {
+        if (mAdd == null || mAdd.inForm) return;
+        mAdd = null;
+        refresh();
+    }
+
     /** The cell the Add under way aims at; null for none, or for the first free cell. */
-    @androidx.annotation.VisibleForTesting
     @Nullable
-    DockEdit.Spot addAim() {
+    public DockEdit.Spot addAim() {
         return mAdd == null ? null : mAdd.at;
     }
 
@@ -561,6 +580,8 @@ public final class DockEditorController {
         // The card closes first: a label typed for the old selection is committed on the way out.
         closeSelectionCard();
         cancelPick();
+        // Something selected: a cell the board aimed the shelf at is let go.
+        if (!selection.equals(Selection.NONE) && mAdd != null && !mAdd.inForm) mAdd = null;
         mSelection = selection;
         refresh();
     }
@@ -1244,7 +1265,11 @@ public final class DockEditorController {
         Grown grown = grow(layouts(), aim.row, aim.page);
         DockEdit.Result result = grown.failed != null ? grown.failed : addingAt.at(grown.base, aim);
         boolean done = step(result, result.isOk() ? result.spot() : null);
-        if (done) mAdd = null;
+        if (done) {
+            mAdd = null;
+            // The aim is spent: the board's mark on it goes.
+            refresh();
+        }
         return done;
     }
 

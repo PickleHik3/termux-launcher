@@ -1050,8 +1050,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             overlay.setCarryHost(mCarryHost);
             if (!on) overlay.setBoardTransform(1f, 0f, 0f, 0f, 0f);
         }
-        // The typing rows the preview brought go with Arrange.
+        // The typing rows the preview brought go with Arrange, and so does the cell the board aimed at.
         if (!on && mTypingPreview) showTyping(!typingShown());
+        if (!on && mController != null) mController.clearAim();
     }
 
     @Override
