@@ -940,6 +940,7 @@ public final class EditModeController {
         mDockSectionShown = false;
         mThingCardsBuilt.clear();
         mThingCardViews.clear();
+        mFormImpl = null;
         mThingCardOpen = null;
         mThingCardView = null;
         mList = null;
@@ -2717,7 +2718,10 @@ public final class EditModeController {
     public void registerProvider(@NonNull ThingProvider provider) {
         mThings.register(provider);
         // The Dock card's Arrange items row opens the board.
-        if (provider instanceof DockBoard) ((DockBoard) provider).setArrangeOpener(this::openArrange);
+        if (provider instanceof DockBoard) {
+            ((DockBoard) provider).setArrangeOpener(this::openArrange);
+            ((DockBoard) provider).setFormListener(this::arrangeFormChanged);
+        }
         if (isOpen()) {
             provider.attach(mJournal);
             provider.listen(mThingsChanged);
@@ -3094,11 +3098,48 @@ public final class EditModeController {
             mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1]);
     }
 
+    /** The Dock editor's form card, built once for Arrange; its view is kept with the thing cards'. */
+    @Nullable private ThingCard mFormImpl;
+    private static final String FORM_KEY = "arrange-form";
+
+    /** The Dock editor's form came up or went away in Arrange: the sheet shows it, or the shelf again. */
+    private void arrangeFormChanged() {
+        if (!isOpen() || !mArranging || !ThingIds.DOCK.equals(mSelection.primary())) return;
+        showShelf();
+    }
+
+    /** A form or question the Dock editor asks while Arrange stands, in the sheet's place; false when none is up. */
+    private boolean showArrangeForm() {
+        DockBoard board = board();
+        FrameLayout overlay = mOverlay;
+        Thing dock = mThings.find(ThingIds.DOCK);
+        if (board == null || overlay == null || dock == null || !board.formOpen()) return false;
+        if (mFormImpl == null) mFormImpl = board.formCard();
+        ThingCard card = mFormImpl;
+        if (card == null) return false;
+        View view = mThingCardViews.get(FORM_KEY);
+        if (view == null) {
+            ScrollView panel = scrollPanel(mHost.context());
+            panel.addView(card.build(mHost.context(), dock));
+            overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
+            mThingCardViews.put(FORM_KEY, panel);
+            view = panel;
+        }
+        mThingCardOpen = card;
+        mThingCardView = view;
+        setVisible(view, true);
+        card.shown(dock);
+        refresh();
+        place();
+        return true;
+    }
+
     /** The shelf in the sheet: the Add sheet's Dock entries as tiles under a title and one line. */
     private void showShelf() {
         hideCards();
         FrameLayout overlay = mOverlay;
         if (overlay == null) return;
+        if (showArrangeForm()) return;
         if (mShelfCard == null) {
             Context context = mHost.context();
             ScrollView panel = scrollPanel(context);

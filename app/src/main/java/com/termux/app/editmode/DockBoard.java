@@ -56,4 +56,19 @@ public interface DockBoard {
 
     /** Shows {@code pieces} in the status block, as one step. */
     void setStatusPieces(int pieces);
+
+    /** Whether the Dock editor shows a form or a question (a Text, Macro or App shortcut entry's, a confirm) now. */
+    default boolean formOpen() {
+        return false;
+    }
+
+    /** A card holder the form is drawn into while Arrange stands, or null where the Dock has none. */
+    @Nullable
+    default com.termux.app.things.ThingCard formCard() {
+        return null;
+    }
+
+    /** What edit mode runs when the form comes up or goes away in Arrange; null takes it away. */
+    default void setFormListener(@Nullable Runnable changed) {
+    }
 }

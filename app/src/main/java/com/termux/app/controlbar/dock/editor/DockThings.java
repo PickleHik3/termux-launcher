@@ -879,6 +879,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void showCard(@NonNull Card card) {
+        // Arrange's sheet shows the form in place of its shelf.
+        if (mArranging) {
+            mHolderShows = null;
+            if (mFormChanged != null) mFormChanged.run();
+            render();
+            return;
+        }
         // A form or a question with nothing of the Dock's up shows on the Dock's own card.
         if (mHolder == null) mEditMode.selectThings(Collections.singletonList(ThingIds.DOCK));
         mHolderShows = null;
@@ -888,8 +895,36 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void closeCard() {
         mHolderShows = null;
+        if (mArranging && mFormChanged != null) mFormChanged.run();
         render();
     }
+
+    @Override
+    public boolean formOpen() {
+        DockEditorController controller = mController;
+        Card card = controller == null || !controller.isOpen() ? null : controller.card();
+        return card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
+    }
+
+    @Nullable @Override
+    public com.termux.app.things.ThingCard formCard() {
+        return new HolderCard() {
+            @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
+                FrameLayout holder = (FrameLayout) super.build(context, thing);
+                mFormHolder = holder;
+                return holder;
+            }
+        };
+    }
+
+    @Override
+    public void setFormListener(@Nullable Runnable changed) {
+        mFormChanged = changed;
+    }
+
+    @Nullable private Runnable mFormChanged;
+    /** The holder Arrange's sheet shows a form in: left blank (not the selection's card) when no form is up. */
+    @Nullable private FrameLayout mFormHolder;
 
     @Override
     public void showSheet() {
@@ -1154,6 +1189,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         LauncherDockEditorHost host = mHost;
         if (holder == null || controller == null || host == null || !controller.isOpen()) return;
         Card card = controller.card();
+        if (holder == mFormHolder && !formOpen()) return;
         boolean dock = holder == mDockHolder;
         Object shows;
         if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {

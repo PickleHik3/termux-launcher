@@ -504,6 +504,17 @@ public class MiniatureShellTest {
             out.add(key);
         }
         @Override public void setArrangeOpener(@Nullable Runnable open) { opener = open; }
+        boolean form;
+        @Nullable Runnable formChanged;
+        @Override public boolean formOpen() { return form; }
+        @Override public void setFormListener(@Nullable Runnable changed) { formChanged = changed; }
+        @Nullable @Override public com.termux.app.things.ThingCard formCard() {
+            return (context, thing) -> {
+                android.widget.TextView words = new android.widget.TextView(context);
+                words.setText("FORM");
+                return words;
+            };
+        }
         @Override public boolean dockRect(@NonNull int[] out) {
             Thing.Box box = dock.onScreen();
             if (box == null) return false;
@@ -572,6 +583,35 @@ public class MiniatureShellTest {
         assertEquals(ThingIds.DOCK, controller.selectedThing());
         assertTrue("edit mode stays open", controller.isOpen());
         assertFalse("the miniature again", controller.pose().board());
+    }
+
+    /** Whether a visible view in the layer says {@code words}. */
+    private boolean says(@NonNull View view, @NonNull String words) {
+        if (!view.isShown()) return false;
+        if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) {
+            return true;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) if (says(group.getChildAt(i), words)) return true;
+        }
+        return false;
+    }
+
+    @Test public void arrangeShowsCustomAddForm() {
+        FakeBoard board = arrange();
+        assertNotNull("edit mode listens for the form", board.formChanged);
+        assertFalse(says(layer, "FORM"));
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the form replaces the shelf", says(layer, "FORM"));
+        assertTrue("still Arrange", controller.isArranging());
+        board.form = false;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertFalse("Back returns to the shelf", says(layer, "FORM"));
+        assertTrue(controller.isArranging());
     }
 
     @Test public void pickingADockItemEntersArrangeAndAnotherThingLeavesIt() {
