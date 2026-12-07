@@ -39227,6 +39227,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.AddItem> dockItems() {
+            // While the Dock is being arranged, the layout it edits owns the catalogue.
+            java.util.List<com.termux.app.things.AddItem> staged = mDockThings.addItems(TermuxActivity.this);
+            if (staged != null) return staged;
             com.termux.app.controlbar.ControlBar bar = mControlBar;
             return com.termux.app.controlbar.dock.editor.DockAddEntries.items(TermuxActivity.this,
                 bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME,

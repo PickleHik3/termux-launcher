@@ -226,6 +226,7 @@ public final class DockEditorController {
         // A label still being typed is committed on the way out, while the session can take it; that may
         // reload the store and stage a page, so the stage is cleared after it and nothing stages again.
         closeCardQuietly();
+        mAdd = null;
         mStage.clear();
         mSession = null;
         Screen screen = mScreen;
@@ -321,8 +322,23 @@ public final class DockEditorController {
 
     /** Opens the one Add sheet on the Dock (edit mode's); set by the edit mode that hosts the editor. */
     @Nullable private Runnable mAddOpener;
-    /** The empty cell the Add sheet was opened on: the next item added lands there. Null for the first free cell. */
-    @Nullable private DockEdit.Spot mAddAt;
+    /**
+     * The Add under way, from the Add sheet opening on the Dock until something is placed, the
+     * sheet closes with nothing taking it on, or the form it handed on to is put away; null when
+     * none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
+     * read it here.
+     */
+    @Nullable private AddVisit mAdd;
+
+    /** One Add: the empty cell it aims at (null for the first free cell), and whether a form took it on from the sheet. */
+    private static final class AddVisit {
+        @Nullable final DockEdit.Spot at;
+        boolean inForm;
+
+        AddVisit(@Nullable DockEdit.Spot at) {
+            this.at = at;
+        }
+    }
 
     public void setAddOpener(@Nullable Runnable opener) {
         mAddOpener = opener;
@@ -334,8 +350,20 @@ public final class DockEditorController {
      */
     public void openAddAt(@Nullable DockEdit.Spot at) {
         if (!isOpen() || mAddOpener == null) return;
-        mAddAt = at;
+        mAdd = new AddVisit(at);
         mAddOpener.run();
+    }
+
+    /** The cell the Add under way aims at; null for none, or for the first free cell. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    DockEdit.Spot addAim() {
+        return mAdd == null ? null : mAdd.at;
+    }
+
+    /** Whether the Add under way went on from the sheet to one of the Dock's forms, which now holds its aim. */
+    public boolean addInForm() {
+        return mAdd != null && mAdd.inForm;
     }
 
     /** The "Add button" sheet's entries for the layout being arranged. */
@@ -392,6 +420,8 @@ public final class DockEditorController {
         if (!isOpen() || kind == mKind) return;
         cancelPick();
         closeCardQuietly();
+        // An Add aimed into the layout left behind ends with it.
+        mAdd = null;
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
@@ -957,6 +987,8 @@ public final class DockEditorController {
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else if (DockPickerCatalogue.FORM_APP.equals(entry.id)) openCard(Card.APP);
+            // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
+            if (mAdd != null && mPick == null && isForm(mCard)) mAdd.inForm = true;
             return;
         }
         if (entry.block != null) {
@@ -1056,18 +1088,29 @@ public final class DockEditorController {
      * pick, and the sheet closing drops it ({@link #endAdd}).
      */
     private boolean place(@NonNull Adding adding, @NonNull AddingAt addingAt) {
-        DockEdit.Spot aim = mAddAt;
-        if (aim == null) return place(adding);
+        DockEdit.Spot aim = mAdd == null ? null : mAdd.at;
+        if (aim == null) {
+            boolean done = place(adding);
+            if (done) mAdd = null;
+            return done;
+        }
         Grown grown = grow(layouts(), aim.row, aim.page);
         DockEdit.Result result = grown.failed != null ? grown.failed : addingAt.at(grown.base, aim);
         boolean done = step(result, result.isOk() ? result.spot() : null);
-        if (done) mAddAt = null;
+        if (done) mAdd = null;
         return done;
     }
 
-    /** The Add sheet closed, however: the cell it was opened on is no longer aimed at. */
+    /**
+     * The Add sheet closed, however: the Add ends with it, unless a form took it on from the sheet
+     * ({@link #addInForm}); then it ends when that form is put away.
+     */
     public void endAdd() {
-        mAddAt = null;
+        if (mAdd != null && !mAdd.inForm) mAdd = null;
+    }
+
+    private static boolean isForm(@Nullable Card card) {
+        return card == Card.TEXT || card == Card.COMBINATION || card == Card.APP;
     }
 
     /**
@@ -1131,6 +1174,8 @@ public final class DockEditorController {
         if (mCard == null) return;
         Card was = mCard;
         mCard = null;
+        // A form put away without placing ends the Add it carried.
+        if (isForm(was) && addInForm()) mAdd = null;
         if (mScreen != null) mScreen.closeCard();
         // A form opened from a picking sheet goes back to the sheet's card when the sheet is gone.
         if ((was == Card.TEXT || was == Card.COMBINATION || was == Card.APP) && mPick != null && !mSheet) {

@@ -462,7 +462,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
             return;
         }
         String placed = target.place(item, mReplacing);
-        if (placed == null) return;
+        if (placed == null) {
+            // A pick the target finishes in a form of its own: the sheet steps aside for the form.
+            if (target.handedOn() && mView != null) mView.close();
+            return;
+        }
         if (mView != null) mView.close();
         mHost.select(placed);
     }

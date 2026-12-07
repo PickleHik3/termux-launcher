@@ -52,6 +52,15 @@ public interface AddTarget {
     default void sheetClosed() {
     }
 
+    /**
+     * Asked right after {@link #place} returned null: whether the pick went on to something of this
+     * target's own (a form that finishes it), so the sheet steps aside instead of covering it. The
+     * target keeps what the sheet was aimed at for that form ({@link #sheetClosed} still follows).
+     */
+    default boolean handedOn() {
+        return false;
+    }
+
     /** Whether this target fills the page behind the others (Home): asked last for a carry. */
     default boolean behind() {
         return false;

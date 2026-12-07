@@ -911,6 +911,25 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller != null) controller.endAdd();
     }
 
+    @Override
+    public boolean handedOn() {
+        DockEditorController controller = mController;
+        return controller != null && controller.addInForm();
+    }
+
+    /**
+     * The Dock's entries for the one Add sheet: the catalogue of the layout this visit is editing
+     * (never the page in front, which a visit need not follow), with the status row where it stands;
+     * null with no visit under way.
+     */
+    @Nullable
+    public List<AddItem> addItems(@NonNull Context context) {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        if (controller == null || host == null || !controller.isOpen()) return null;
+        return DockAddEntries.items(context, controller.kind(), host.statusPlace());
+    }
+
     @Nullable
     @Override
     public String place(@NonNull AddItem item, @Nullable String replacing) {
