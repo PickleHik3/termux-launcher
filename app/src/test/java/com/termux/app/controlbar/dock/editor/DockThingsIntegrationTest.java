@@ -454,7 +454,9 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         assertEquals(DockLayoutKind.HOME, controller().kind());
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        // The shipped Home row already holds its one Status, and the pieces are never offered apart.
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertEquals(DockLayoutKind.HOME, front);
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
@@ -842,6 +844,55 @@ public class DockThingsIntegrationTest {
         DockEditorStage.Box card = controller().geometry().card;
         assertTrue("ring " + rings.get(0), rings.get(0).right <= card.right);
         assertTrue(rings.get(0).left >= card.left);
+    }
+
+    @Test
+    public void aSwipeThatStartsOnAnEmptyCellIsHandedOnToTheViewsBeneath() {
+        open();
+        layout();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        overlay.update();
+        DockEditorStage.Row row = controller().geometry().rows.get(0);
+        DockEditorStage.Box cell = null;
+        for (int c = 0; c < row.cells.size() && cell == null; c++) {
+            if (row.itemAt(0, c) != null) continue;
+            cell = row.cells.get(c);
+        }
+        assertNotNull("the test row has a free cell", cell);
+        final java.util.List<Integer> seen = new java.util.ArrayList<>();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.view.View beneath = new android.view.View(activity) {
+            @Override public boolean onTouchEvent(android.view.MotionEvent event) {
+                seen.add(event.getActionMasked());
+                return true;
+            }
+        };
+        if (overlay.getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) overlay.getParent()).removeView(overlay);
+        }
+        root.addView(beneath, new android.widget.FrameLayout.LayoutParams(1000, 1000));
+        root.addView(overlay, new android.widget.FrameLayout.LayoutParams(1000, 1000));
+        root.measure(android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1000, android.view.View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 1000, 1000);
+        float x = cell.centerX();
+        float y = cell.centerY();
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        assertTrue("a press on an empty cell is the overlay's, until it moves", seen.isEmpty());
+        float far = x + 3 * android.view.ViewConfiguration.get(activity).getScaledTouchSlop();
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, far, y, 0);
+        root.dispatchTouchEvent(move);
+        assertEquals("the swipe goes on to what is beneath: its press, then the move that crossed slop",
+            java.util.Arrays.asList(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE), seen);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, far, y, 0);
+        root.dispatchTouchEvent(up);
+        assertEquals(android.view.MotionEvent.ACTION_UP, (int) seen.get(seen.size() - 1));
+        down.recycle();
+        move.recycle();
+        up.recycle();
     }
 
     @Test

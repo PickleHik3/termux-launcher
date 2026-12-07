@@ -111,6 +111,9 @@ final class DockEditorOverlay extends View {
     /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
     private float mDownRawX;
     private float mDownRawY;
+    private long mDownTime;
+    /** While a swipe is being handed on: this view refuses the replayed press so the views beneath take it. */
+    private boolean mHandingOn;
     private float mDownY;
     @Nullable private RectF mGhost;
     private boolean mGhostValid = true;
@@ -531,6 +534,7 @@ final class DockEditorOverlay extends View {
         float y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                if (mHandingOn) return false;
                 resetTouch();
                 mLastX = x;
                 mLastY = y;
@@ -557,6 +561,7 @@ final class DockEditorOverlay extends View {
                     mDownY = y;
                     mDownRawX = event.getRawX();
                     mDownRawY = event.getRawY();
+                    mDownTime = event.getDownTime();
                     mLongPressTarget = empty;
                     postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
                     getParent().requestDisallowInterceptTouchEvent(true);
@@ -585,11 +590,10 @@ final class DockEditorOverlay extends View {
             }
             case MotionEvent.ACTION_MOVE: {
                 if (mOwnedElsewhere) {
-                    // A press on an empty cell that travels is neither a tap nor a hold: it does nothing.
+                    // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
+                    // and goes on to the views beneath as if this view had never taken it.
                     if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
-                        removeCallbacks(mLongPress);
-                        mLongPressTarget = null;
-                        mDragging = true;
+                        handOn(event);
                     }
                     return true;
                 }
@@ -646,6 +650,38 @@ final class DockEditorOverlay extends View {
             default:
                 return true;
         }
+    }
+
+    /**
+     * Replays the press and the move that crossed touch slop to the window beneath, which takes the
+     * swipe from here (its dispatch cancels this view's touch). This view refuses the replayed press.
+     */
+    private void handOn(@NonNull MotionEvent move) {
+        removeCallbacks(mLongPress);
+        float downX = mDownX;
+        float downY = mDownY;
+        long downTime = mDownTime;
+        resetTouch();
+        mDragging = true;
+        View root = getRootView();
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        int[] rootAt = new int[2];
+        root.getLocationInWindow(rootAt);
+        float dx = at[0] - rootAt[0];
+        float dy = at[1] - rootAt[1];
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, downX + dx, downY + dy, 0);
+        MotionEvent next = MotionEvent.obtain(move);
+        next.offsetLocation(dx, dy);
+        mHandingOn = true;
+        try {
+            root.dispatchTouchEvent(down);
+        } finally {
+            mHandingOn = false;
+            down.recycle();
+        }
+        root.dispatchTouchEvent(next);
+        next.recycle();
     }
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }

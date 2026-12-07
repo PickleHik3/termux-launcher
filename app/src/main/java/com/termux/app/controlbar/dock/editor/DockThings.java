@@ -335,6 +335,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     /** Opens quick add's menu at ({@code rawX}, {@code rawY}) for the Add the controller just aimed. */
     private void openMenu(float rawX, float rawY) {
+        mMenuOpens++;
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null) return;
@@ -383,6 +384,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockQuickMenuView menu = mMenu;
         mMenu = null;
         return menu != null && menu.dismiss();
+    }
+
+    private int mMenuOpens;
+
+    /** How many times quick add's menu was asked for, for a test (a window-less rig cannot show it). */
+    @VisibleForTesting
+    int menuOpens() {
+        return mMenuOpens;
     }
 
     /** Quick add's menu, for a test. */
