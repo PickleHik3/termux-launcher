@@ -577,7 +577,8 @@ cleanup() {
   elif [ "$RUN_OWNED" = 1 ]; then
     runas "rm -rf \"\$TMPDIR/$RUN_DIR_NAME\"" >/dev/null 2>&1 || true
   fi
-  adb_ shell "rm -f $DEVICE_TMP/linux-windows-*.pftrace" >/dev/null 2>&1 || true
+  # Only a run that held the lock has traces there: a refused run must not delete a recording run's.
+  if [ "$RUN_OWNED" = 1 ]; then adb_ shell "rm -f $DEVICE_TMP/linux-windows-*.pftrace" >/dev/null 2>&1 || true; fi
   if [ -n "$MANUAL_LEFT" ]; then echo "perf-linux-windows: left open on purpose (--manual-close):$MANUAL_LEFT" >&2; fi
   report_x11_left
   exit $rc
@@ -918,7 +919,8 @@ session_prepare() { # round phase-index strict|lenient
   fi
   lines="$(runas "mkdir -p \"\$TMPDIR/$RUN_DIR_NAME\"; ENVPID=$envpid; OUTF=\"$SESSION_ENVF\"; $DEV_SESSION_ENVFILE" | tail -1)"
   disp="$(runas ". \"$SESSION_ENVF\" 2>/dev/null; printf %s \"\$DISPLAY\"" | tail -1)"
-  case "$disp" in :*) disp=":${disp#:}"; disp=":${disp%%.*}" ;; esac
+  # ":0.0" names screen 0 of display :0.
+  case "$disp" in :*) disp="${disp%%.*}" ;; esac
   if ! [[ "${lines:-0}" =~ ^[0-9]+$ && "${lines:-0}" -gt 0 && "$disp" =~ ^:[0-9]+$ ]]; then
     if [ "$mode" = strict ]; then
       die "phase $name: could not read the desktop session's environment or DISPLAY (process $envpid, ${lines:-0} variables, DISPLAY '$disp')"
@@ -962,8 +964,10 @@ session_prepare() { # round phase-index strict|lenient
       *) if [ "$v" = true ]; then t=false; else t=true; fi ;;
     esac
     if [ "$t" != "$v" ]; then
+      # The marker first: without it a killed run would leave no record of the value to put back.
+      [ "$(runas "printf '%s\\n' '$orig' > \"$RESTORE_OWED_F\" && echo y" 2>/dev/null | tail -1)" = y ] ||
+        die "phase $name: could not write the restore marker on the device; xfwm4's compositing was not changed"
       COMP_ORIG="$orig" COMP_CHANGED=1 # owed from here on: cleanup puts it back
-      runas "printf '%s\\n' '$orig' > \"$RESTORE_OWED_F\"" >/dev/null 2>&1 || true
       got="$(xfwm_get "$t" 2>/dev/null || true)"
       [ "$got" = "$t" ] || die "phase $name: could not set xfwm4's compositing to $t (got '$got'); it will be put back to $orig"
       COMP_EFFECTIVE="$t"
