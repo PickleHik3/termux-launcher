@@ -219,7 +219,7 @@ final class DockThingCards {
             arrangeRow.setOrientation(LinearLayout.HORIZONTAL);
             arrangeRow.setGravity(Gravity.CENTER_VERTICAL);
             layoutTab.addView(arrangeRow);
-            quiet(context, arrangeRow, R.string.dock_board_arrange, arrange);
+            quiet(context, arrangeRow, R.string.dock_board_arrange, arrange, 0xFF);
         }
         DockLayout layout = controller.layout();
         DockEditorCards.slider(context, layoutTab, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
@@ -238,8 +238,8 @@ final class DockThingCards {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         layoutTab.addView(actions);
-        quiet(context, actions, R.string.dock_editor_reset, controller::askReset);
-        quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf);
+        quiet(context, actions, R.string.dock_editor_reset, controller::askReset, 0xB3);
+        quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf, 0xB3);
         if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(layoutTab, controller);
         // The tab row under the title line, then the two groups: a tap switches them in place.
         EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
@@ -291,9 +291,9 @@ final class DockThingCards {
 
     /** A quiet word-action: plain muted text at the touch height, no pill. */
     private static void quiet(@NonNull Context context, @NonNull LinearLayout row, int label,
-                              @NonNull Runnable act) {
+                              @NonNull Runnable act, int inkAlpha) {
         TextView word = DockEditorLook.text(context, context.getString(label), 14);
-        word.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
+        word.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), inkAlpha));
         word.setGravity(Gravity.CENTER_VERTICAL);
         word.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
         word.setPadding(0, 0, DockEditorLook.dp(context, 20), 0);

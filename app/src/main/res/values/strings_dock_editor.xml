@@ -50,6 +50,7 @@
     <string name="dock_editor_size_tag">%1$d × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
     <string name="dock_editor_removed_many">%1$d items removed</string>
+    <string name="dock_editor_removed_row">Row removed</string>
 
     <!-- The Button card. -->
     <string name="dock_editor_card_button">Button</string>

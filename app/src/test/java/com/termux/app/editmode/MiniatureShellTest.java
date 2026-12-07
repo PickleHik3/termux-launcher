@@ -539,6 +539,12 @@ public class MiniatureShellTest {
         boolean form;
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
+        @Override public boolean dockBack() {
+            if (!form) return false;
+            form = false;
+            if (formChanged != null) formChanged.run();
+            return true;
+        }
         @Override public void setFormListener(@Nullable Runnable changed) { formChanged = changed; }
         @Nullable @Override public com.termux.app.things.ThingCard formCard() {
             return (context, thing) -> {
@@ -644,6 +650,35 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         assertFalse("Back returns to the shelf", says(layer, "FORM"));
         assertTrue(controller.isArranging());
+    }
+
+    @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
+        FakeBoard board = arrange();
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(says(layer, "FORM"));
+        WidgetEditBar bar = barIn(layer);
+        assertNotNull(bar);
+        bar.backButton().performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the form is away", says(layer, "FORM"));
+        assertTrue("still Arrange: the shelf is back", controller.isArranging());
+        assertTrue(board.arranging);
+        bar.backButton().performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the next Back leaves Arrange", controller.isArranging());
+    }
+
+    @Nullable private static WidgetEditBar barIn(@NonNull View view) {
+        if (view instanceof WidgetEditBar) return (WidgetEditBar) view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            WidgetEditBar found = barIn(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @Test public void pickingADockItemEntersArrangeAndAnotherThingLeavesIt() {

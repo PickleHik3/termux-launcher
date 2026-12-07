@@ -30,6 +30,10 @@ public interface DockBoard {
          */
         default void onGhost(@Nullable RectF screen, @NonNull String label, boolean refused) {
         }
+
+        /** Why the carried item's drop is refused, said beside the ghost above the stage; null when nothing is. */
+        default void onWords(@Nullable String words) {
+        }
     }
 
     /** What the Dock card's Arrange items row runs; null takes it away. */
@@ -58,6 +62,15 @@ public interface DockBoard {
 
     /** Gives the status block {@code cells} cells, as one step. */
     void setStatusWidth(int cells);
+
+    /** The part of the board that shows (the shell's hole), screen px; what is drawn outside it is covered. */
+    default void boardVisible(float left, float top, float right, float bottom) {
+    }
+
+    /** Back's step when the Dock holds it (its picking sheet, a form or a question); false when not. */
+    default boolean dockBack() {
+        return false;
+    }
 
     /** The status block's pieces ({@code StatusPieces} bits); -1 with none. */
     int statusPieces();

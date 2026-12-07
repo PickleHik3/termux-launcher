@@ -315,6 +315,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller.session() != null) controller.session().attachJournal(null);
         controller.close();
         mHost = null;
+        // The form's holder reaches the detached overlay's view tree: it goes with the visit.
+        mFormHolder = null;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;
     }
@@ -845,8 +847,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void removed(@NonNull List<DockItem> items, @NonNull Runnable undo) {
         Context context = context();
-        if (context == null || items.isEmpty()) return;
-        String words = items.size() == 1
+        if (context == null) return;
+        String words = items.isEmpty() ? context.getString(R.string.dock_editor_removed_row)
+            : items.size() == 1
             ? context.getString(R.string.dock_editor_removed, nameOf(context, items.get(0)))
             : context.getString(R.string.dock_editor_removed_many, items.size());
         com.termux.app.notice.AppNotice.undoable(context, words, context.getString(R.string.home_item_removed_undo_hint),
@@ -899,6 +902,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         render();
     }
 
+    /** The holder Arrange's form is drawn in, or null; for a test. */
+    @VisibleForTesting @Nullable FrameLayout formHolder() {
+        return mFormHolder;
+    }
+
+    @Override
+    public boolean dockBack() {
+        return onBack();
+    }
+
     @Override
     public boolean formOpen() {
         DockEditorController controller = mController;
@@ -913,6 +926,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 FrameLayout holder = (FrameLayout) super.build(context, thing);
                 mFormHolder = holder;
                 return holder;
+            }
+
+            @Override public void released() {
+                if (mFormHolder != null && mFormHolder == mView) mFormHolder = null;
+                super.released();
             }
         };
     }
@@ -1020,6 +1038,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 }
                 bin.onGhost(rect, label, refused);
             }
+
+            @Override public void onWords(@Nullable String words) {
+                bin.onWords(words);
+            }
         };
         DockEditorOverlay overlay = mOverlay;
         if (overlay != null) {
@@ -1039,6 +1061,14 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         origin();
         // Overlay px -> desktop screen px (+ origin) -> the shell's transform -> overlay px (- origin).
         overlay.setBoardTransform(scale, pivotX - mAt[0], pivotY - mAt[1], translationX, translationY);
+    }
+
+    @Override
+    public void boardVisible(float left, float top, float right, float bottom) {
+        DockEditorOverlay overlay = mOverlay;
+        if (overlay == null) return;
+        origin();
+        overlay.setVisibleBoard(left - mAt[0], top - mAt[1], right - mAt[0], bottom - mAt[1]);
     }
 
     @Override
