@@ -3318,7 +3318,7 @@ public final class EditModeController {
     @Nullable private android.graphics.Bitmap mGhostPicture;
     @Nullable private android.graphics.Bitmap mGhostDressed;
 
-    /** The ghost wears the item's picture, lifted, or the raised pill when there is none. */
+    /** The ghost wears the item's picture (the carry lifts it above the finger), or the raised pill when there is none. */
     private void dressGhost(@NonNull TextView ghost) {
         if (mGhostDressed == mGhostPicture && ghost.getBackground() != null) return;
         mGhostDressed = mGhostPicture;
@@ -3326,10 +3326,8 @@ public final class EditModeController {
         if (mGhostPicture != null) {
             ghost.setBackground(new android.graphics.drawable.BitmapDrawable(context.getResources(), mGhostPicture));
             ghost.setText("");
-            ghost.setElevation(dp(6));
         } else {
             ghost.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
-            ghost.setElevation(0f);
         }
     }
 
