@@ -229,6 +229,91 @@ public class TilingTabStripLookTest {
         assertTrue("nothing is pressed", pressed.isEmpty());
     }
 
+    /** Each listed window's tab, in order, as a tab row ({@link #tabs} names window i+1 "names[i]"). */
+    private static java.util.List<TilingTabStrip.Tab> tabsOf(long... ids) {
+        java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
+        for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.WindowKind.SHELL, "w" + id, null, null));
+        return out;
+    }
+
+    private static boolean overlaps(android.graphics.RectF a, android.graphics.RectF b) {
+        return a.left < b.right - 0.5f && b.left < a.right - 0.5f;
+    }
+
+    @Test public void landingSlotPartsTabs() {
+        // A join: window 9 goes in at slot 1 of three tabs and is shown after.
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabsOf(1, 2, 3), 1, false);
+        strip.prepare();
+        android.graphics.RectF[] before = new android.graphics.RectF[3];
+        for (int i = 0; i < 3; i++) strip.drawnTabBox(i, before[i] = new android.graphics.RectF());
+        assertTrue(strip.setLanding(1, 1, 4, 1, 9));
+        android.graphics.RectF shape = new android.graphics.RectF();
+        assertTrue(strip.tabShape(shape));
+        android.graphics.RectF box = new android.graphics.RectF();
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertFalse("tab " + i + " parts for the landing tab", overlaps(box, shape));
+        }
+        assertTrue("cancelling puts the row back", strip.clearLanding());
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertEquals(before[i], box);
+        }
+
+        // A reorder: tab 3 moves before the first; the shown tab stays shown.
+        assertTrue(strip.setLanding(0, 1, 3, 1, 3));
+        assertTrue(strip.tabShape(shape));
+        strip.drawnTabBox(2, box);
+        assertTrue("the carried tab left its place", box.isEmpty());
+        for (int i = 0; i < 2; i++) {
+            strip.drawnTabBox(i, box);
+            assertFalse("tab " + i + " parts for the landing tab", overlaps(box, shape));
+        }
+        // Drawing a parted row lays nothing out.
+        int laid = strip.layoutCount();
+        strip.draw(new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(600, 200, android.graphics.Bitmap.Config.ARGB_8888)));
+        assertEquals(laid, strip.layoutCount());
+        assertTrue(strip.clearLanding());
+        for (int i = 0; i < 3; i++) {
+            strip.drawnTabBox(i, box);
+            assertEquals(before[i], box);
+        }
+    }
+
+    @Test public void landingTabMatchesScrolledCommittedRow() {
+        // An overflowing row: a tab appended at its end, shown after, is where the row scrolls to.
+        long[] ids = new long[14];
+        for (int i = 0; i < ids.length; i++) ids[i] = i + 1;
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabsOf(ids), 1, false);
+        strip.prepare();
+        assertTrue(strip.setLanding(14, 1, 15, 14, 99));
+        android.graphics.RectF shape = new android.graphics.RectF();
+        assertTrue("the appended tab is in view", strip.tabShape(shape));
+        long[] after = java.util.Arrays.copyOf(ids, 15);
+        after[14] = 99;
+        strip.set(tabsOf(after), 99, false);
+        strip.prepare();
+        android.graphics.RectF committed = new android.graphics.RectF();
+        strip.drawnTabBox(14, committed);
+        assertEquals(committed.left, shape.left, 0.5f);
+        assertEquals(Math.min(600f, committed.right), shape.right, 0.5f);
+
+        // An inactive tab reordered: the shown tab keeps its width, the moved tab gets its own.
+        TilingTabStrip row = laidOut(600);
+        row.set(tabsOf(1, 2, 3), 2, false);
+        row.prepare();
+        assertTrue(row.setLanding(0, 1, 3, 2, 3));
+        assertTrue(row.tabShape(shape));
+        row.set(tabsOf(3, 1, 2), 2, false);
+        row.prepare();
+        row.drawnTabBox(0, committed);
+        assertEquals(committed.left, shape.left, 0.5f);
+        assertEquals(committed.right, shape.right, 0.5f);
+    }
+
     @Test public void overflowTabCanBeReachedByTouch() {
         java.util.List<Long> pressed = new java.util.ArrayList<>();
         java.util.List<Long> torn = new java.util.ArrayList<>();
@@ -370,5 +455,27 @@ public class TilingTabStripLookTest {
             assertTrue("eases out, never a darker line: row " + y, a <= previous);
             previous = a;
         }
+    }
+
+    @Test public void aBackgroundTabClosingKeepsTheScroll() {
+        TilingTabStrip strip = recording(new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        long[] ids = new long[14];
+        for (int i = 0; i < ids.length; i++) ids[i] = i + 1;
+        strip.set(tabsOf(ids), 1, false);
+        float y = strip.barBox().centerY();
+        Rect first = new Rect();
+        strip.tabBounds(0, first);
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 395f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
+        float scrolled = strip.scrollPx();
+        assertTrue("the row scrolled", scrolled > 0f);
+        long[] fewer = new long[13];
+        System.arraycopy(ids, 0, fewer, 0, 12);
+        fewer[12] = ids[13];
+        strip.set(tabsOf(fewer), 1, false);
+        strip.prepare();
+        assertTrue("a tab left behind the shown one: the row stays under the finger", strip.scrollPx() > 0f);
     }
 }

@@ -106,47 +106,89 @@ public final class NavigationDrop {
     @NonNull
     public static Drop at(@NonNull List<Tile> tiles, long carried, float x, float y,
                           float catchPx, @NonNull float[] span) {
-        if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
-        // The columns left to right; each one's windows top to bottom.
-        TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
-        for (Tile tile : tiles) {
-            List<Tile> column = columns.get(tile.column);
-            if (column == null) columns.put(tile.column, column = new ArrayList<>());
-            column.add(tile);
-        }
-        List<List<Tile>> ordered = new ArrayList<>(columns.values());
-        int n = ordered.size();
-        int carriedColumn = -1;
-        boolean carriedAlone = false;
-        for (int c = 0; c < n; c++) {
-            for (Tile tile : ordered.get(c)) {
-                if (tile.windowId != carried) continue;
-                carriedColumn = c;
-                carriedAlone = ordered.get(c).size() == 1;
+        return index(tiles, carried, catchPx, span).at(x, y);
+    }
+
+    /**
+     * {@code tiles} sorted into bays once for {@code carried}, so the points the sticky borders
+     * probe around the finger ({@link StickyDrop}) share one index instead of each building its own.
+     */
+    @NonNull
+    public static Index index(@NonNull List<Tile> tiles, long carried, float catchPx, @NonNull float[] span) {
+        return new Index(tiles, carried, catchPx, span);
+    }
+
+    /** A page's windows sorted into bays for one carried window: {@link #at} answers a point. */
+    public static final class Index {
+        @NonNull private final List<List<Tile>> mOrdered;
+        private final long mCarried;
+        private final float mCatchPx;
+        @NonNull private final float[] mSpan;
+        private final int mCarriedColumn;
+        private final boolean mCarriedAlone;
+
+        Index(@NonNull List<Tile> tiles, long carried, float catchPx, @NonNull float[] span) {
+            mCarried = carried;
+            mCatchPx = catchPx;
+            mSpan = span.clone();
+            // The columns left to right; each one's windows top to bottom.
+            TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
+            for (Tile tile : tiles) {
+                List<Tile> column = columns.get(tile.column);
+                if (column == null) columns.put(tile.column, column = new ArrayList<>());
+                column.add(tile);
             }
+            mOrdered = new ArrayList<>(columns.values());
+            int carriedColumn = -1;
+            boolean carriedAlone = false;
+            for (int c = 0; c < mOrdered.size(); c++) {
+                for (Tile tile : mOrdered.get(c)) {
+                    if (tile.windowId != carried) continue;
+                    carriedColumn = c;
+                    carriedAlone = mOrdered.get(c).size() == 1;
+                }
+            }
+            mCarriedColumn = carriedColumn;
+            mCarriedAlone = carriedAlone;
         }
-        // The gaps: before each bay, and after the last.
-        for (int slot = 0; slot <= n; slot++) {
-            float from = slot == 0 ? -Float.MAX_VALUE : rightOf(ordered.get(slot - 1)) - catchPx;
-            float to = slot == n ? Float.MAX_VALUE : leftOf(ordered.get(slot)) + catchPx;
-            if (x < from || x > to) continue;
-            float centre = slot == 0 ? leftOf(ordered.get(0))
-                : slot == n ? rightOf(ordered.get(n - 1))
-                : (rightOf(ordered.get(slot - 1)) + leftOf(ordered.get(slot))) / 2f;
-            if (carriedAlone && (slot == carriedColumn || slot == carriedColumn + 1)) return Drop.NOTHING;
-            // Named by the column before the gap; the first gap by the column after it. The window
-            // naming it is one that stays there, never the carried one leaving its stack.
-            boolean before = slot == 0;
-            Tile neighbour = staying(before ? ordered.get(0) : ordered.get(slot - 1), carried);
-            return new Drop(Type.COLUMN, neighbour.windowId, before ? Side.LEFT : Side.RIGHT,
-                centre - catchPx / 2f, span[1], centre + catchPx / 2f, span[3]);
+
+        /** Whether this index was built for {@code carried} over {@code span}. */
+        public boolean isFor(long carried, float catchPx, @NonNull float[] span) {
+            return carried == mCarried && catchPx == mCatchPx && java.util.Arrays.equals(span, mSpan);
         }
-        // Inside a bay: the window there, else the nearest of its windows. Any side splits its pane.
-        int c = 0;
-        while (c < n - 1 && x > rightOf(ordered.get(c))) c++;
-        Tile target = nearest(ordered.get(c), x, y);
-        if (target.windowId == carried) return Drop.NOTHING;
-        return onWindow(target, x, y);
+
+        /** What letting go at ({@code x}, {@code y}) does, as {@link NavigationDrop#at} answers it. */
+        @NonNull
+        public Drop at(float x, float y) {
+            List<List<Tile>> ordered = mOrdered;
+            float catchPx = mCatchPx;
+            float[] span = mSpan;
+            long carried = mCarried;
+            int n = ordered.size();
+            if (n == 0) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
+            // The gaps: before each bay, and after the last.
+            for (int slot = 0; slot <= n; slot++) {
+                float from = slot == 0 ? -Float.MAX_VALUE : rightOf(ordered.get(slot - 1)) - catchPx;
+                float to = slot == n ? Float.MAX_VALUE : leftOf(ordered.get(slot)) + catchPx;
+                if (x < from || x > to) continue;
+                float centre = slot == 0 ? leftOf(ordered.get(0))
+                    : slot == n ? rightOf(ordered.get(n - 1))
+                    : (rightOf(ordered.get(slot - 1)) + leftOf(ordered.get(slot))) / 2f;
+                if (mCarriedAlone && (slot == mCarriedColumn || slot == mCarriedColumn + 1)) return Drop.NOTHING;
+                // Named by the column before the gap; the first gap by the column after it. The window
+                // naming it is one that stays there, never the carried one leaving its stack.
+                boolean before = slot == 0;
+                Tile neighbour = staying(before ? ordered.get(0) : ordered.get(slot - 1), carried);
+                return new Drop(Type.COLUMN, neighbour.windowId, before ? Side.LEFT : Side.RIGHT,
+                    centre - catchPx / 2f, span[1], centre + catchPx / 2f, span[3]);
+            }
+            // Inside a bay: the window there, else the nearest of its windows. Any side splits its pane.
+            int c = 0;
+            while (c < n - 1 && x > rightOf(ordered.get(c))) c++;
+            Tile target = nearest(ordered.get(c), x, y);
+            if (target.windowId == carried) return Drop.NOTHING;
+            return onWindow(target, x, y);
+        }
     }
 
     /**
