@@ -93,6 +93,15 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
                 return true;
             });
         }
+        if (effect instanceof ListPreference) {
+            // A Starfield that is not offered shows as None without saving it, so picking None
+            // there is no change to the list: save it here, or the stored Starfield comes back.
+            effect.setOnPreferenceChangeListener((row, newValue) -> {
+                if (newValue instanceof String && newValue.equals(((ListPreference) row).getValue()))
+                    store.putString(KEY_TERMINAL_EFFECT, (String) newValue);
+                return true;
+            });
+        }
         // After the rows' own listeners, so a refused value is vetoed before any of them runs.
         store.bind(getPreferenceScreen());
         refreshRows();

@@ -79,6 +79,31 @@ public class PerformancePreferencesFragmentTest {
     }
 
     @Test
+    public void pickingNoneWhileStarfieldHiddenPersistsNone() {
+        prefs.setUseSystemWallpaperEnabled(false);   // terminal glass off: Starfield not offered
+        prefs.setTerminalRetroEffect("starfield");
+
+        Intent intent = SettingsActivity.createFragmentIntent(context,
+            PerformancePreferencesFragment.class, R.string.settings_destination_performance, null, null);
+        SettingsActivity activity =
+            Robolectric.buildActivity(SettingsActivity.class, intent).create().start().resume().get();
+        activity.getSupportFragmentManager().executePendingTransactions();
+        ShadowLooper.idleMainLooper();
+        Fragment fragment = activity.getSupportFragmentManager().findFragmentById(R.id.settings);
+        ListPreference effect = ((PerformancePreferencesFragment) fragment)
+            .findPreference("terminal_retro_effect");
+        assertNotNull(effect);
+        assertEquals("none", effect.getValue());
+
+        // What the dialog does when a row is picked.
+        if (effect.callChangeListener("none")) effect.setValue("none");
+        ShadowLooper.idleMainLooper();
+
+        assertEquals("None is stored", "none",
+            TermuxAppSharedPreferences.build(context, false).getTerminalRetroEffect());
+    }
+
+    @Test
     public void shownEffectIsNoneOnlyForAStarfieldNotOffered() {
         assertEquals("none", PerformancePreferencesFragment.shownEffect("starfield", false));
         assertEquals("starfield", PerformancePreferencesFragment.shownEffect("starfield", true));
