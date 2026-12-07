@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -37,6 +38,7 @@ import com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Page;
 import com.termux.app.launcher.home.HomeHoldMenu;
 import com.termux.app.window.WindowLayer;
+import com.termux.app.editmode.EditModePlacement;
 import com.termux.app.editmode.add.DockTable;
 import com.termux.app.editmode.add.DockTableAdapter;
 import com.termux.app.things.AddItem;
@@ -59,8 +61,6 @@ final class DockQuickMenuView extends FrameLayout {
     /** The surface's width, dp, as the Home hold menu's. */
     private static final float WIDTH_DP = 240f;
     private static final float GAP_DP = 8f;
-    /** Extra keys' width, dp: four caps across inside the card's own padding. */
-    static final float KEYS_WIDTH_DP = DockTable.MIN_CAP_DP * 4 + 2 * PhysicalSurface.Menu.PAD_DP;
     private static final float SEARCH_RADIUS_DP = 12f;
     private static final float SEARCH_HEIGHT_DP = 44f;
     private static final float SEARCH_SP = 14f;
@@ -80,6 +80,12 @@ final class DockQuickMenuView extends FrameLayout {
 
         /** The search field is about to show the system keyboard: take its hold first. */
         default void onSystemImeRequested() { }
+
+        /**
+         * The search field is asked for ({@code editor}: hand the system keyboard over, as the Add
+         * sheet's search does), or let go (null: give the prior keyboard state back).
+         */
+        default void onSearchFocus(@Nullable View editor) { }
     }
 
     @NonNull private final Listener mListener;
@@ -96,10 +102,15 @@ final class DockQuickMenuView extends FrameLayout {
     @NonNull private final List<AddItem> mItems = new ArrayList<>();
     @NonNull private final int[] mInsets;
     private final float mDensity;
+    private final int[] mAtWindow = new int[2];
     @NonNull private Page mPage = Page.TOP;
     private float mRawX;
     private float mRawY;
     private boolean mPicked;
+    /** Whether the search field holds the keyboard now: only then is it handed back or hidden. */
+    private boolean mSearching;
+    /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
+    private int mImeBottomPx;
 
     DockQuickMenuView(@NonNull Context context, @NonNull List<Entry> entries, float cornerPx,
                       @NonNull Listener listener) {
@@ -133,14 +144,34 @@ final class DockQuickMenuView extends FrameLayout {
         field.setCornerRadius(px(SEARCH_RADIUS_DP));
         mSearch.setBackground(field);
         mSearch.setPaddingRelative(px(PhysicalSurface.Menu.ROW_START_DP), 0, px(PhysicalSurface.Menu.ROW_START_DP), 0);
-        // Every path that shows the system keyboard asks the host first.
+        // Reachable by D-pad, never by touch alone: a tap goes through the click below, and the
+        // centre key or Enter asks for the field as a tap does. Every path asks the host first.
+        mSearch.setFocusable(true);
+        mSearch.setFocusableInTouchMode(false);
         mSearch.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mListener.onSystemImeRequested();
             return false;
         });
+        mSearch.setOnClickListener(v -> {
+            mSearch.setFocusableInTouchMode(true);
+            mSearch.requestFocus();
+            activateSearch();
+        });
+        mSearch.setOnKeyListener((v, keyCode, event) -> {
+            if (mSearching || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_DPAD_CENTER
+                && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                return false;
+            }
+            activateSearch();
+            return true;
+        });
+        mSearch.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) releaseSearch();
+        });
         mSearch.setOnEditorActionListener((v, action, event) -> {
             if (action != EditorInfo.IME_ACTION_SEARCH) return false;
-            hideIme();
+            releaseSearch();
             return true;
         });
         mSearch.addTextChangedListener(new TextWatcher() {
@@ -165,7 +196,8 @@ final class DockQuickMenuView extends FrameLayout {
             }
 
             @Override public void onHold(@NonNull AddItem item, float rawX, float rawY) { }
-        }, item -> item.payload instanceof Entry ? glyphOf(getContext(), (Entry) item.payload) : null, mSpec.ink);
+        }, item -> item.payload instanceof Entry ? glyphOf(getContext(), (Entry) item.payload) : null, mSpec.ink,
+            false);
         mTable = new RecyclerView(context);
         DockTableAdapter.Grid grid = new DockTableAdapter.Grid(context);
         grid.setSpanSizeLookup(mCaps.spans(grid));
@@ -242,10 +274,25 @@ final class DockQuickMenuView extends FrameLayout {
         if (isOpen()) place();
     }
 
-    private void hideIme() {
+    /** The user asked for the field (tap, centre key or Enter): hand the keyboard over through the owner. */
+    private void activateSearch() {
+        if (mSearching) return;
+        mSearching = true;
+        mListener.onSearchFocus(mSearch);
+    }
+
+    /**
+     * Hands the keyboard back: hides it and gives the prior keyboard state back, but only when this
+     * field asked for it, so closing an untouched card leaves an existing keyboard alone.
+     */
+    private void releaseSearch() {
+        mSearch.setFocusableInTouchMode(false);
+        if (!mSearching) return;
+        mSearching = false;
         mSearch.clearFocus();
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(mSearch.getWindowToken(), 0);
+        mListener.onSearchFocus(null);
     }
 
     private void choose(@NonNull Entry entry) {
@@ -262,7 +309,7 @@ final class DockQuickMenuView extends FrameLayout {
     /** Turns the card to {@code page}, keeping it where it was opened. */
     private void turnTo(@NonNull Page page) {
         if (page == mPage) return;
-        if (page != Page.KEYS) hideIme();
+        if (page != Page.KEYS) releaseSearch();
         mPage = page;
         fill();
         mScroll.scrollTo(0, 0);
@@ -325,15 +372,23 @@ final class DockQuickMenuView extends FrameLayout {
         int[] at = new int[2];
         host.getLocationOnScreen(at);
         int gap = px(GAP_DP);
-        int wanted = px(mPage == Page.KEYS ? Math.max(WIDTH_DP, KEYS_WIDTH_DP) : WIDTH_DP);
+        int wanted = mPage == Page.KEYS ? Math.max(px(WIDTH_DP), keysWidthPx()) : px(WIDTH_DP);
         int width = Math.min(wanted, Math.max(0, host.getWidth() - 2 * gap));
         int cardWidth = width + mInsets[0] + mInsets[2];
-        int tallest = Math.max(0, Math.min(px(MAX_HEIGHT_DP), host.getHeight() - 2 * gap));
+        // A system keyboard that stays over the host's foot: the card keeps to what is left above it.
+        int roomHeight = host.getHeight();
+        if (mImeBottomPx > 0) {
+            host.getLocationInWindow(mAtWindow);
+            roomHeight -= EditModePlacement.imeOverlapPx(true, mImeBottomPx, host.getRootView().getHeight(),
+                mAtWindow[1] + host.getHeight());
+        }
+        int tallest = Math.max(0, Math.min(px(MAX_HEIGHT_DP), roomHeight - 2 * gap));
+        // Bounded, so the table binds the rows that show and no more: its share is what is left of the cap.
         mCard.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            MeasureSpec.makeMeasureSpec(tallest + mInsets[1] + mInsets[3], MeasureSpec.AT_MOST));
         int height = Math.min(tallest, Math.max(0, mCard.getMeasuredHeight() - mInsets[1] - mInsets[3]));
         int[] corner = HomeHoldMenu.place(mRawX - at[0], mRawY - at[1], width, height,
-            host.getWidth(), host.getHeight(), gap);
+            host.getWidth(), roomHeight, gap);
         LayoutParams params = (LayoutParams) mCard.getLayoutParams();
         int cardHeight = height + mInsets[1] + mInsets[3];
         int left = corner[0] - mInsets[0];
@@ -349,7 +404,24 @@ final class DockQuickMenuView extends FrameLayout {
         mCard.setLayoutParams(params);
     }
 
-    /** The keyboard shows or goes: the card stays inside what is left of the host, above it. */
+    /** Extra keys' card width, px: four rounded caps and the rounded padding both sides, so four always fit. */
+    private int keysWidthPx() {
+        return 4 * DockTable.capPx(mDensity) + 2 * px(PhysicalSurface.Menu.PAD_DP);
+    }
+
+    /**
+     * The system keyboard moved ({@code imeBottomPx}: its reach up from the window's bottom, 0 while
+     * down): the card stands above it, and returns to where it was opened when it goes. The activity's
+     * one inset dispatch tells this; the host is not resized (the window does not resize for it).
+     */
+    void onImeMoved(int imeBottomPx) {
+        int ime = Math.max(0, imeBottomPx);
+        if (ime == mImeBottomPx) return;
+        mImeBottomPx = ime;
+        if (isOpen()) place();
+    }
+
+    /** The host changed size (a turn of the device): the card stays inside what is left of it. */
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -370,7 +442,7 @@ final class DockQuickMenuView extends FrameLayout {
     private boolean close() {
         ViewGroup parent = getParent() instanceof ViewGroup ? (ViewGroup) getParent() : null;
         if (parent == null) return false;
-        hideIme();
+        releaseSearch();
         parent.removeView(this);
         return true;
     }

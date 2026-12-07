@@ -44,6 +44,7 @@ public class DockQuickKeysTableTest {
     private List<DockPickerCatalogue.Entry> entries;
     private final List<DockPickerCatalogue.Entry> picked = new ArrayList<>();
     private int imeAsks;
+    private final List<Boolean> searchFocus = new ArrayList<>();
 
     @Before
     public void setUp() {
@@ -61,6 +62,7 @@ public class DockQuickKeysTableTest {
             @Override public void onPick(@NonNull DockPickerCatalogue.Entry entry) { picked.add(entry); }
             @Override public void onDismiss() { }
             @Override public void onSystemImeRequested() { imeAsks++; }
+            @Override public void onSearchFocus(android.view.View editor) { searchFocus.add(editor != null); }
         });
         layout();
         assertTrue(menu.show(root, 300f, 300f));
@@ -68,10 +70,14 @@ public class DockQuickKeysTableTest {
     }
 
     private void layout() {
+        layout(1000);
+    }
+
+    private void layout(int width) {
         for (int i = 0; i < 2; i++) {
-            root.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY));
-            root.layout(0, 0, 1000, 2000);
+            root.layout(0, 0, width, 2000);
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         }
     }
@@ -182,5 +188,50 @@ public class DockQuickKeysTableTest {
         assertEquals(View.GONE, menu.table().getVisibility());
         assertEquals(topWidth, cardWidth());
         assertTrue(menu.rowWords().size() > 1);
+    }
+
+    @Test
+    public void dpadActivationRequestsImeBeforeShow() {
+        openKeys();
+        assertTrue("focus alone asks for nothing", searchFocus.isEmpty());
+        assertTrue(menu.searchField().dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER)));
+        assertEquals("the owner is asked (Hold first, then the show) on the centre key", 1, searchFocus.size());
+        assertTrue(searchFocus.get(0));
+    }
+
+    @Test
+    public void broadSearchMeasuresOnlyViewportRows() {
+        openKeys();
+        int total = menu.table().getAdapter().getItemCount();
+        assertTrue("a long catalogue, got " + total, total > 40);
+        assertTrue("only the rows in view are bound, got " + menu.table().getChildCount() + " of " + total,
+            menu.table().getChildCount() < total / 2);
+        menu.searchField().setText("a");
+        layout();
+        assertTrue(menu.table().getChildCount() < menu.table().getAdapter().getItemCount());
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-450dpi")
+    public void fourColumnsAtFractionalDensity() {
+        layout(1500);
+        openKeys();
+        layout(1500);
+        int columns = ((GridLayoutManager) menu.table().getLayoutManager()).getSpanCount();
+        assertEquals(4, columns);
+    }
+
+    @Test
+    public void quickCapsDoNotExposeLongClick() {
+        openKeys();
+        assertFalse(caps().isEmpty());
+        for (View cap : caps()) {
+            assertFalse(cap.isLongClickable());
+            android.view.accessibility.AccessibilityNodeInfo info = cap.createAccessibilityNodeInfo();
+            for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction action : info.getActionList()) {
+                assertFalse(action.getId() == android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK);
+            }
+        }
     }
 }

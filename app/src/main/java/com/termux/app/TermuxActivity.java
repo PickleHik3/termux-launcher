@@ -2898,6 +2898,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 // So do edit mode's cards: its layer stands beside the root, which consumed them.
                 mEditMode.onImeMoved(imeBottomPx);
+                mDockThings.onImeMoved(imeBottomPx);
                 // Dispatched ahead of this traversal's measure: the grid is held from here, so
                 // the window resizing for a system keyboard reflows nothing until the geometry
                 // pass this books has laid the chrome out around it — one resize, not two.
@@ -12692,6 +12693,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mImeRide.owns();
     }
 
+    /**
+     * The one handoff of the system keyboard to a search field of the editor layer (the Add sheet's,
+     * quick add's): the embedded keyboard yields while it is up, the Hold is taken, and the keyboard
+     * shows; null gives the embedded keyboard back.
+     */
+    private void handSystemImeToSearch(@Nullable View editor) {
+        if (editor == null) {
+            if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
+            return;
+        }
+        if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
+        onSystemImeRequested();
+        editor.post(() -> {
+            if (!editor.hasFocus()) editor.requestFocus();
+            KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
+        });
+    }
+
     /** Marks subsequent IME insets as activity-owned rather than inherited from the previous app. */
     public void onSystemImeRequested() {
         mImeRestoreUntilMs = 0L;
@@ -17129,6 +17148,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> new ControlBarHost().ink(),
                 editSheetGlass());
         host.setStatusPlaceSource(this::barStatusPlace);
+        host.setSearchFocus(this::handSystemImeToSearch);
         return host;
     }
 
@@ -39291,16 +39311,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void searchFocus(@Nullable View editor) {
-            if (editor == null) {
-                if (mInAppKeyboard != null) mInAppKeyboard.endExternalTextInput();
-                return;
-            }
-            if (mInAppKeyboard != null && mInAppKeyboard.isEnabled()) mInAppKeyboard.beginExternalTextInput();
-            onSystemImeRequested();
-            editor.post(() -> {
-                if (!editor.hasFocus()) editor.requestFocus();
-                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
-            });
+            handSystemImeToSearch(editor);
         }
 
         @Override public void listenLook(@Nullable Runnable changed) {

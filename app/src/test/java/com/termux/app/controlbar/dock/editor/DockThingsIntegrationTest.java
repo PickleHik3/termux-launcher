@@ -103,9 +103,14 @@ public class DockThingsIntegrationTest {
 
     @Nullable
     private LauncherDockEditorHost host() {
-        return new LauncherDockEditorHost(activity, stage, () -> front, () -> false, () -> { }, () -> true,
-            () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, glass);
+        LauncherDockEditorHost host = new LauncherDockEditorHost(activity, stage, () -> front, () -> false,
+            () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, glass);
+        host.setSearchFocus(editor -> searchFocus.add(editor != null));
+        return host;
     }
+
+    /** What quick add's search told the keyboard owner, in order: true asks for it, false hands it back. */
+    private final List<Boolean> searchFocus = new ArrayList<>();
 
     /** The window's layout pass, then whatever it posted. */
     private void layout() {
@@ -478,6 +483,86 @@ public class DockThingsIntegrationTest {
         stage.land();
         assertEquals("what landed is selected", Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
         assertEquals(DockEdit.Spot.of(0, 0, 2), controller().selection().single());
+    }
+
+    /** Opens quick add's menu on Extra keys, the search field in hand. */
+    @NonNull
+    private android.widget.EditText openKeysSearch() {
+        controller().openMenuAt(null, 300f, 1900f);
+        layout();
+        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
+        layout();
+        return things.menu().searchField();
+    }
+
+    @Test
+    public void quickSearchYieldsAndRestoresEmbeddedKeyboard() {
+        open();
+        layout();
+        // Back hands it back.
+        android.widget.EditText search = openKeysSearch();
+        search.performClick();
+        assertEquals(Collections.singletonList(true), searchFocus);
+        search.performClick();
+        assertEquals("a second tap does not ask twice", 1, searchFocus.size());
+        menuRow(activity.getString(R.string.dock_quick_back)).performClick();
+        assertEquals(Arrays.asList(true, false), searchFocus);
+        // A pick hands it back.
+        search = openKeysSearch();
+        search.performClick();
+        search.setText("pgup");
+        layout();
+        View cap = things.menu().table().getChildAt(1);
+        while (!cap.isClickable()) cap = (View) cap.getParent();
+        cap.performClick();
+        assertEquals(Arrays.asList(true, false, true, false), searchFocus);
+        // An outside tap hands it back.
+        controller().endAdd();
+        search = openKeysSearch();
+        search.performClick();
+        assertTrue(things.menu().dismiss());
+        assertEquals(Arrays.asList(true, false, true, false, true, false), searchFocus);
+    }
+
+    @Test
+    public void dismissUntouchedQuickMenuKeepsExistingIme() {
+        open();
+        layout();
+        openKeysSearch();
+        assertTrue(things.menu().dismiss());
+        controller().openMenuAt(null, 300f, 300f);
+        layout();
+        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
+        menuRow(activity.getString(R.string.dock_quick_back)).performClick();
+        assertTrue(things.menu().dismiss());
+        assertTrue("an untouched search never asked for the keyboard, and gives nothing back", searchFocus.isEmpty());
+    }
+
+    @Test
+    public void quickKeysClearsImeWithoutHostResize() {
+        open();
+        layout();
+        openKeysSearch();
+        DockQuickMenuView menu = things.menu();
+        View card = menu.getChildAt(0);
+        int hostWidth = editorLayer.getWidth();
+        int hostHeight = editorLayer.getHeight();
+        int anchoredBottom = card.getTop() + card.getHeight();
+        int ime = 1400;
+        things.onImeMoved(ime);
+        layout();
+        int[] atWindow = new int[2];
+        editorLayer.getLocationInWindow(atWindow);
+        int overlap = com.termux.app.editmode.EditModePlacement.imeOverlapPx(true, ime,
+            editorLayer.getRootView().getHeight(), atWindow[1] + hostHeight);
+        assertTrue("the keyboard covers where the card stood", anchoredBottom > hostHeight - overlap);
+        assertTrue("the card stands above the keyboard", card.getTop() + card.getHeight() <= hostHeight - overlap);
+        assertEquals(hostWidth, editorLayer.getWidth());
+        assertEquals(hostHeight, editorLayer.getHeight());
+        things.onImeMoved(0);
+        layout();
+        assertEquals("back at its anchor", anchoredBottom, card.getTop() + card.getHeight());
+        assertEquals(hostHeight, editorLayer.getHeight());
     }
 
     @Test

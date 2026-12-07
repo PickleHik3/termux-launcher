@@ -345,6 +345,20 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return true;
     }
 
+    /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
+    private int mImeBottomPx;
+
+    /**
+     * The system keyboard moved: the activity's one inset dispatch tells it, as it tells edit mode's
+     * cards (the editor layer stands beside the root, which consumes the insets). Quick add's card
+     * stands above the keyboard, and back at its anchor when it goes.
+     */
+    public void onImeMoved(int imeBottomPx) {
+        mImeBottomPx = Math.max(0, imeBottomPx);
+        DockQuickMenuView menu = mMenu;
+        if (menu != null) menu.onImeMoved(mImeBottomPx);
+    }
+
     /** Quick add's menu while it is up. */
     @Nullable private DockQuickMenuView mMenu;
 
@@ -375,12 +389,18 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                     if (now != null) now.onSystemImeRequested();
                 }
 
+                @Override public void onSearchFocus(@Nullable android.view.View editor) {
+                    LauncherDockEditorHost now = mHost;
+                    if (now != null) now.searchFocus(editor);
+                }
+
                 @Override public void onDismiss() {
                     mMenu = null;
                     DockEditorController now = mController;
                     if (now != null) now.endAdd();
                 }
             });
+        menu.onImeMoved(mImeBottomPx);
         // The overlay sits in the editor layer: its root view finds the editor layer, no decor needed.
         DockEditorOverlay anchor = mOverlay;
         if (anchor == null || !menu.show(anchor, rawX, rawY)) {
