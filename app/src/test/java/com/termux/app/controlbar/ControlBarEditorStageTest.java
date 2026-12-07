@@ -303,7 +303,7 @@ public class ControlBarEditorStageTest {
         // Every status item taken out and saved under Top: the top bar stays empty.
         bar.setStatusPlace(StatusPlacement.TOP);
         DockLayouts emptied = saved;
-        for (int i = 2; i >= 0; i--) {
+        for (int i = emptied.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).size() - 1; i >= 0; i--) {
             DockItem item = emptied.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(i);
             DockEdit.Result taken = DockEdit.remove(emptied, DockLayoutKind.HOME,
                 DockEdit.Spot.of(0, 0, item.first()));
@@ -324,10 +324,12 @@ public class ControlBarEditorStageTest {
         front(Place.home(0), shipped);
         assertEquals(View.VISIBLE, bar.topBar().getVisibility());
         assertTrue("the shipped top row samples", bar.readingWantsSampler());
-        DockItem readings = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(2);
-        assertEquals(DockBlock.READINGS, readings.block());
-        DockEdit.Result taken = DockEdit.remove(shipped, DockLayoutKind.HOME,
-            DockEdit.Spot.of(0, 0, readings.first()));
+        // The shipped Status with its readings turned off.
+        DockItem status = shipped.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(0);
+        assertEquals(DockBlock.STATUS, status.block());
+        DockEdit.Result taken = DockEdit.setStatusPieces(shipped, DockLayoutKind.HOME,
+            DockEdit.Spot.of(0, 0, status.first()), com.termux.app.controlbar.dock.StatusPieces.toggled(
+                status.pieces(), com.termux.app.controlbar.dock.StatusPieces.READINGS, false));
         assertTrue(taken.isOk());
         bar.setDockLayouts(taken.layouts(), shipped);
         assertFalse("a row without readings samples nothing", bar.readingWantsSampler());

@@ -80,8 +80,8 @@ public class StatusPiecesTest {
         Map<String, String> lines = new LinkedHashMap<>();
         lines.put("bar.home.row.1", "chip*2 marks*4 readings*4");
         lines.put("bar.home.row.1.show", "keyboard down, every page");
-        DockLayoutText.Result read = DockLayoutText.parse(lines);
-        assertTrue(read.ok());
+        DockLayoutText.Result read = DockLayoutText.parse(lines, DockLayoutDefaults.shipped(true, false, false), null);
+        assertTrue(read.problems().toString(), read.ok());
         DockLayout merged = StatusPieces.merged(read.layouts().of(DockLayoutKind.HOME));
         DockItem status = merged.rows().get(0).itemsOf(0).get(0);
         assertEquals(1, merged.rows().get(0).itemsOf(0).size());

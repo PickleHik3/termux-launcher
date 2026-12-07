@@ -280,6 +280,20 @@ public class DockThingsIntegrationTest {
     private View tapTarget(@NonNull String says) {
         layout();
         View view = described(editorLayer, says);
+        // Quick add keeps keys behind Extra keys and the forms behind Custom: turn to them.
+        int[] doors = {R.string.dock_quick_extra_keys, R.string.dock_quick_custom};
+        for (int i = 0; i < doors.length && view == null; i++) {
+            View door = described(editorLayer, activity.getString(doors[i]));
+            if (door == null) continue;
+            door.performClick();
+            layout();
+            view = described(editorLayer, says);
+            View back = view == null ? described(editorLayer, activity.getString(R.string.dock_quick_back)) : null;
+            if (back != null) {
+                back.performClick();
+                layout();
+            }
+        }
         assertNotNull("nothing on screen says " + says, view);
         return view;
     }
@@ -429,11 +443,12 @@ public class DockThingsIntegrationTest {
         open();
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
         assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
-        // Home edited while Terminal stays in front: Home's marks and readings are offered.
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
+        // Home edited while Terminal stays in front: Home's catalogue, Status as one item (placed, so not offered).
         controller().chooseKind(DockLayoutKind.HOME);
         assertEquals(DockLayoutKind.TERMINAL, front);
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertTrue(hasBlock(things.addItems(activity), DockBlock.READINGS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         things.attach(null);
         // Home in front, Terminal edited: Terminal's catalogue again, though Home is in front.
         front = DockLayoutKind.HOME;

@@ -105,7 +105,7 @@ public class DockLayoutStoreTest {
                 .withCells(cells);
             assertFalse("cells " + cells, DockLimits.check(
                 DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
-            assertEquals(3, DockLayoutDefaults.statusRow(cells).itemsOf(0).size());
+            assertEquals(1, DockLayoutDefaults.statusRow(cells).itemsOf(0).size());
         }
     }
 
@@ -159,7 +159,7 @@ public class DockLayoutStoreTest {
         DockLayout home = store.current().of(DockLayoutKind.HOME);
         // The three status items come back as the first row, at their shipped cells.
         assertEquals(DockLayoutDefaults.statusRow(home.cells()), home.rows().get(0));
-        assertEquals(StatusRow.topItems(home), home.rows().get(0).itemsOf(0));
+        assertEquals(StatusRow.topItems(home), com.termux.app.controlbar.dock.StatusPieces.expandAll(home.rows().get(0).itemsOf(0)));
         assertEquals(3, StatusRow.topItems(home).size());
         // Every row and button the user had stays, in order.
         assertEquals(edited.rows(), home.rows().subList(1, home.rows().size()));

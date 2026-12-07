@@ -1613,7 +1613,10 @@ public final class ControlBarView extends View {
             takeToolButtons(placed, mToolCells, mToolOrder);
             com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
             mStatusRun.reset();
-            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            // A Status item is drawn as its pieces in its cells (the stage keeps it one item); a list
+            // is made only for a row holding one, once per placing.
+            for (com.termux.app.controlbar.dock.DockItem item
+                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(row.itemsOf(0))) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
                     || item.lineEnd() > row.lines()) {
                     continue;
@@ -1791,6 +1794,18 @@ public final class ControlBarView extends View {
 
     private static boolean holdsBlock(@NonNull com.termux.app.controlbar.dock.DockRow row,
                                       @NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        // A Status stands for each piece it shows: the bar draws them (placeGrid).
+        int piece = com.termux.app.controlbar.dock.StatusPieces.pieceOf(block);
+        if (piece != 0) {
+            for (java.util.List<com.termux.app.controlbar.dock.DockItem> page : row.pages()) {
+                for (com.termux.app.controlbar.dock.DockItem item : page) {
+                    if (item.block() == com.termux.app.controlbar.dock.DockBlock.STATUS
+                        && com.termux.app.controlbar.dock.StatusPieces.has(item.pieces(), piece)) {
+                        return true;
+                    }
+                }
+            }
+        }
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             if (item.isBlock() && item.block() == block) return true;
         }

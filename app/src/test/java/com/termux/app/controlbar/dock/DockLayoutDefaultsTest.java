@@ -78,9 +78,10 @@ public class DockLayoutDefaultsTest {
         assertEquals(3, home.rows().size());
         DockRow status = home.rows().get(0);
         assertEquals(DockRow.Show.KEYBOARD_DOWN, status.show());
-        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.READINGS),
-            Arrays.asList(status.itemsOf(0).get(0).block(), status.itemsOf(0).get(1).block(),
-                status.itemsOf(0).get(2).block()));
+        // One Status item across the row, every piece shown.
+        assertEquals(1, status.itemsOf(0).size());
+        assertEquals(DockBlock.STATUS, status.itemsOf(0).get(0).block());
+        assertEquals(home.cells(), status.itemsOf(0).get(0).width());
         DockRow apps = home.rows().get(1);
         assertEquals(DockRow.Show.ALWAYS, apps.show());
         List<DockItem> items = apps.itemsOf(0);

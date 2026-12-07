@@ -57,7 +57,7 @@ final class DockTable {
     /** The page an item of {@code group} stands on: null for the short list, else Extra keys or Custom. */
     @Nullable
     private static String pageOf(@Nullable String group) {
-        if (QUICK_GROUP.equals(group)) return null;
+        if (group == null || QUICK_GROUP.equals(group)) return null;
         return CUSTOM_GROUP.equals(group) ? PAGE_CUSTOM : PAGE_KEYS;
     }
 
