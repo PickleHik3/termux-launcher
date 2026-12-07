@@ -97,7 +97,7 @@ public class EditCardsSweepTest extends SweepBase {
         tapCase("tap the Dock", 1, r -> r.barTap, ThingIds.DOCK, EditModeController.Card.BAR);
         tapCase("tap empty air, nothing selected", 1, r -> r.wallpaperTap, ThingIds.WALLPAPER,
             EditModeController.Card.WALLPAPER);
-        // With a window selected, empty air clears it.
+        // With a window selected, bare wallpaper selects the Wallpaper in one tap (miniature spec).
         Rig rig = newRig(1);
         rig.controller.openOn(ThingIds.WORKSPACE);
         rig.idle();
@@ -106,13 +106,13 @@ public class EditCardsSweepTest extends SweepBase {
         if (air != null) {
             air.run();
             rig.idle();
-            cleared = rig.controller.selectedThing() == null && rig.controller.openCard() == null;
+            cleared = ThingIds.WALLPAPER.equals(rig.controller.selectedThing());
         }
         TABLE.add(new String[] {"Workspace taps", "tap empty air, Workspace selected", "tap",
             "selection -> " + rig.controller.selectedThing(), "card " + rig.controller.openCard(), "-",
             cleared ? "ok" : "RED"});
         if (!cleared) {
-            String line = "Workspace taps / tap empty air with the Workspace selected did not clear the selection";
+            String line = "Workspace taps / tap empty air with the Workspace selected did not select the Wallpaper";
             RED.add(line);
             collector.addError(new AssertionError(line));
         }

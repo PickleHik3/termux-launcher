@@ -503,8 +503,9 @@ public class EditModeStripTest {
     }
 
     /**
-     * The miniature's ring (spec "Touch on the miniature"): nothing is outlined at rest (the strip
-     * names the things), and the open card's surface wears the ring, with no label.
+     * The miniature's ring (spec "Touch on the miniature"): only the open card's surface wears the
+     * ring, with no label (the strip names the things); with no card up nothing is outlined.
+     * Opening with nothing asked opens the place's card (Home here).
      */
     @Test
     public void onlyTheOpenCardsSurfaceWearsTheRing() {
@@ -518,9 +519,6 @@ public class EditModeStripTest {
         idle();
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
-        assertTrue("no outlines at rest", view.outlines().isEmpty());
-        controller.openCard(Card.HOME);
-        idle();
         EditOutlines.Outline home = outline(view, EditOutlines.Surface.HOME);
         assertNotNull("Home's card rings Home", home);
         assertTrue(home.lit);
@@ -547,11 +545,14 @@ public class EditModeStripTest {
         windowsAtRest.run();
         EditOutlines.Outline fish = outline(view, EditOutlines.Surface.WINDOW);
         assertNotNull(fish);
-        // No shell here: the mapper is the identity, the box the window's own, clipped to the
-        // miniature's frame.
+        // No shell here: the mapper is the identity, the box the window's own grown by the ring's
+        // gap and half its stroke, clipped to the miniature's frame.
         MiniatureGeometry.Pose pose = controller.pose();
         assertNotNull(pose);
-        assertEquals(new EditOutlines.Box(120, 100, 300, Math.min(700, pose.bottom)), fish.box);
+        float density = layer.getResources().getDisplayMetrics().density;
+        float out = Math.round(MiniatureGeometry.RING_GAP_DP * density) + Math.round(2 * density) / 2f;
+        assertEquals(new EditOutlines.Box(120 - out, 100 - out, 300 + out, Math.min(700 + out, pose.bottom)),
+            fish.box);
         controller.leave();
         assertNull("leaving stops listening", windowsAtRest);
     }

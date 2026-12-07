@@ -19,7 +19,7 @@ public final class ThingRegistry {
         /** The handle under the finger, or null when the press is on the thing itself. */
         @Nullable public final ThingProvider.Handle handle;
 
-        Hit(@NonNull ThingProvider provider, @NonNull Thing thing, @Nullable ThingProvider.Handle handle) {
+        public Hit(@NonNull ThingProvider provider, @NonNull Thing thing, @Nullable ThingProvider.Handle handle) {
             this.provider = provider;
             this.thing = thing;
             this.handle = handle;

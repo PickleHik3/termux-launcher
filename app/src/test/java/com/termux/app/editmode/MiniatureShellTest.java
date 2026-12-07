@@ -4,10 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
+import android.graphics.RectF;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -37,6 +39,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The miniature on a live shell: open draws the shell scaled, every way out puts it back at full
@@ -50,6 +53,8 @@ public class MiniatureShellTest {
     private BottomInsetFrameLayout shell;
     private FrameLayout layer;
     private boolean palette;
+    private boolean keyboard;
+    private boolean held;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -68,9 +73,12 @@ public class MiniatureShellTest {
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
             @NonNull @Override public TerlLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
-            @Override public boolean isKeyboardShown() { return false; }
+            @Override public boolean isKeyboardShown() { return keyboard; }
             @Override public boolean showKeyboard() { return false; }
+            // The editor's claim ends; a keyboard the user had stays (as on the device).
             @Override public void hideKeyboard() { }
+            @Override public void previewKeyboard(boolean shown) { keyboard = shown; }
+            @Override public void holdDesktop(boolean hold) { held = hold; }
             @Nullable @Override public EditSession.Launcher launcher() { return null; }
             @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
                 return Collections.emptyList();
@@ -124,6 +132,171 @@ public class MiniatureShellTest {
         layer.removeAllViews();
         assertFalse(shell.hasContentTransform());
         controller.leave();
+        ShadowLooper.idleMainLooper();
+        assertFalse("nothing on the way out stands the miniature up again", shell.hasContentTransform());
+    }
+
+    @Test public void sheetHeightChangeKeepsDrawAndHitGeometryAligned() {
+        openAndLayOut();
+        MiniatureGeometry.Pose rest = controller.pose();
+        View handle = controller.handle();
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(rest);
+        assertNotNull(handle);
+        assertNotNull(strip);
+        handle.performClick();
+        // The layout the new height asks for runs; the glide is under way.
+        ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS);
+        MiniatureGeometry.Pose raised = controller.pose();
+        assertNotNull(raised);
+        assertTrue(raised.sheetTop < rest.sheetTop);
+        int gap = Math.round(MiniatureGeometry.GAP_DP
+            * strip.getResources().getDisplayMetrics().density);
+        RectF drawn = controller.drawnMiniature();
+        assertDrawnWhereHit(strip, drawn.bottom + gap, "the strip mid-glide");
+        assertDrawnWhereHit(handle, drawn.bottom + gap + strip.getHeight(), "the handle mid-glide");
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        assertEquals("the picture's bottom is the hit area's", drawn.bottom,
+            controller.mapper().toScreenY(at[1] + shell.getHeight()), 1.5f);
+        // At rest: every view at its pose with no shift, and the glide kept to its end.
+        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        assertEquals(raised.stripTop, strip.getTop());
+        assertEquals(0f, strip.getTranslationY(), 0f);
+        assertEquals(raised.handleTop, handle.getTop());
+        assertEquals(0f, handle.getTranslationY(), 0f);
+        assertEquals(raised.bottom, controller.drawnMiniature().bottom, 0.5f);
+        // A press where the strip is drawn reaches its chip.
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        View global = row.getChildAt(0);
+        float x = global.getLeft() + global.getWidth() / 2f;
+        float y = global.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        strip.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        strip.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        // And down again.
+        handle.performClick();
+        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        assertEquals(rest.stripTop, strip.getTop());
+        assertEquals(0f, strip.getTranslationY(), 0f);
+        controller.leave();
+    }
+
+    private static void assertDrawnWhereHit(@NonNull View view, float drawnTop, @NonNull String what) {
+        // Drawn and hit are the same box: the layout's top shifted by the view's own translation.
+        assertEquals(what, drawnTop, view.getTop() + view.getTranslationY(), 1.5f);
+    }
+
+    @Test public void promotedLinuxWindowsStayInTheirViewsUntilExit() {
+        openAndLayOut();
+        assertTrue("the host keeps every window drawable by the transform", held);
+        controller.leave();
+        assertFalse("and lets go on leaving", held);
+        openAndLayOut();
+        assertTrue(held);
+        layer.removeAllViews();
+        assertFalse("a detach lets go too", held);
+        controller.leave();
+        assertFalse(held);
+    }
+
+    @Test public void accessiblePreviewNodesFollowThePicture() {
+        int before = shell.getImportantForAccessibility();
+        openAndLayOut();
+        assertEquals("the scaled desktop's own views are hidden from TalkBack",
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, shell.getImportantForAccessibility());
+        MiniatureTargetsView targets = controller.targetsView();
+        assertNotNull(targets);
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        int index = -1;
+        List<MiniatureTargetsView.Target> list = targets.targets();
+        for (int i = 0; i < list.size(); i++) if ("widget:7".equals(list.get(i).id)) index = i;
+        assertTrue("the widget is a node", index >= 0);
+        RectF box = list.get(index).box;
+        int[] at = new int[2];
+        targets.getLocationOnScreen(at);
+        MiniatureMapper map = controller.mapper();
+        assertEquals(map.toScreenX(100) - at[0], box.left, 1f);
+        assertEquals(map.toScreenY(300) - at[1], box.top, 1f);
+        assertEquals(map.toScreenX(300) - at[0], box.right, 1f);
+        assertTrue("its click selects it", targets.clickTarget(index));
+        assertEquals("widget:7", controller.selectedThing());
+        controller.leave();
+        assertEquals("restored on leaving", before, shell.getImportantForAccessibility());
+    }
+
+    @Test public void openingWithNothingAskedShowsThePlacesCard() {
+        openAndLayOut();
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(strip);
+        assertEquals(ThingIds.HOME, strip.lit());
+        controller.leave();
+    }
+
+    @Test public void emptyAreasSelectTheirOwnSurface() {
+        openAndLayOut();
+        controller.tapEmpty(false);
+        assertEquals(ThingIds.WALLPAPER, controller.selectedThing());
+        controller.tapEmpty(true);
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        controller.select(ThingIds.GLOBAL);
+        controller.tapEmpty(false);
+        assertEquals("one tap, whatever was selected", ThingIds.WALLPAPER, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void previewCanHideAndRestoreUserOwnedKeyboard() {
+        keyboard = true;
+        openAndLayOut();
+        View button = controller.previewKeyboardButton();
+        assertNotNull(button);
+        assertTrue("lit: the keyboard shows", button.isSelected());
+        button.performClick();
+        assertFalse("the preview puts the user's keyboard down", keyboard);
+        ShadowLooper.idleMainLooper();
+        assertFalse(button.isSelected());
+        button.performClick();
+        assertTrue("and brings it back", keyboard);
+        button.performClick();
+        assertFalse(keyboard);
+        controller.leave();
+        assertTrue("leaving gives the user's keyboard back", keyboard);
+    }
+
+    @Test public void heightOnlyResizeAtScaleFloorUpdatesBounds() {
+        View child = new View(shell.getContext());
+        child.setClickable(true);
+        shell.addView(child, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        setShellHeight(1400);
+        openAndLayOut();
+        MiniatureGeometry.Pose before = controller.pose();
+        assertNotNull(before);
+        assumeTrue("the floor holds at this height", before.scale == MiniatureGeometry.MIN_SCALE);
+        setShellHeight(1450);
+        ShadowLooper.idleMainLooper();
+        MiniatureGeometry.Pose after = controller.pose();
+        assertNotNull(after);
+        assumeTrue(after.scale == before.scale && after.translationY == before.translationY);
+        // Just inside the taller shell's drawn bottom, past the old one: the shell takes the press.
+        float y = before.translationY + 1440 * MiniatureGeometry.MIN_SCALE;
+        float x = shell.getWidth() / 2f;
+        long t = SystemClock.uptimeMillis();
+        assertTrue("the clip and touch bounds follow the resized shell",
+            shell.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)));
+        shell.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, x, y, 0));
+        controller.leave();
+    }
+
+    private void setShellHeight(int height) {
+        ViewGroup.LayoutParams params = shell.getLayoutParams();
+        params.height = height;
+        shell.setLayoutParams(params);
+        ShadowLooper.idleMainLooper();
     }
 
     @Test public void aPressOnTheMiniatureSelectsTheThingUnderItOnTheDesktop() {

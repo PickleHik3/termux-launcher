@@ -17456,6 +17456,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             else palette.dismissImmediately();
         }
 
+        @Override public void holdDesktop(boolean held) {
+            // A Linux window promoted to its own surface would not scale with the miniature.
+            if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+        }
+
+        @Override public void previewKeyboard(boolean shown) {
+            if (shown) {
+                raiseKeyboardForEditor();
+            } else if (mInAppKeyboard != null) {
+                // Put down whoever raised it: the preview shows the place without a keyboard.
+                mInAppKeyboard.hide(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+            }
+        }
+
         // The list's search takes the system keyboard through the one seam every field uses.
         @Override public void onSystemImeRequested() {
             TermuxActivity.this.onSystemImeRequested();
@@ -39270,6 +39285,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final class AddSheetHost implements com.termux.app.editmode.add.AddSheetController.Host {
+        // Carries over edit mode's miniature land where they are released on the picture.
+        @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+            return mEditMode.toDesktop(rawX, rawY, out);
+        }
+
         @Nullable private Runnable mLookChanged;
         private final com.termux.app.look.TerlLookStore.Listener mLook = () -> {
             if (mLookChanged != null) mLookChanged.run();

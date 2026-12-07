@@ -19,21 +19,31 @@ final class Miniature {
 
     static final long MOVE_MS = 220;
 
+    /**
+     * Hears every pose the screen stands in: once at a jump ({@code from == to}, {@code t == 1}),
+     * and on each frame of a glide, so the stage's hole, the views over the sheet and the touch
+     * bounds follow the same pose the shell is drawn at.
+     */
+    interface Glide {
+        void frame(@NonNull MiniatureGeometry.Pose from, @NonNull MiniatureGeometry.Pose to, float t);
+    }
+
     @Nullable private final BottomInsetFrameLayout mShell;
+    @NonNull private final Glide mGlide;
     @NonNull private final MiniatureMapper mMapper = new MiniatureMapper();
     @Nullable private ValueAnimator mMove;
-    private float mScale = 1f;
-    private float mTranslationX;
-    private float mTranslationY;
-    private float mPivotX;
-    private float mPivotY;
-    private float mRadius;
+    @Nullable private MiniatureGeometry.Pose mFrom;
+    @Nullable private MiniatureGeometry.Pose mTo;
+    private float mT = 1f;
     private float mShellX;
     private float mShellY;
+    private int mShellWidth = -1;
+    private int mShellHeight = -1;
     private boolean mShown;
 
-    Miniature(@Nullable BottomInsetFrameLayout shell) {
+    Miniature(@Nullable BottomInsetFrameLayout shell, @NonNull Glide glide) {
         mShell = shell;
+        mGlide = glide;
     }
 
     @NonNull
@@ -46,53 +56,88 @@ final class Miniature {
         return mShown;
     }
 
+    /** Whether the shell is gliding between the sheet's two heights now. */
+    boolean gliding() {
+        return mMove != null && mMove.isRunning();
+    }
+
+    /** The pose the screen stands in, or glides to; null while not shown. */
+    @Nullable
+    MiniatureGeometry.Pose target() {
+        return mShown ? mTo : null;
+    }
+
+    /** Where the glide started, while one runs; else null. */
+    @Nullable
+    MiniatureGeometry.Pose from() {
+        return gliding() ? mFrom : null;
+    }
+
+    /** How far the glide has come, 0 to 1; 1 at rest. */
+    float progress() {
+        return gliding() ? mT : 1f;
+    }
+
     /**
      * Stands the shell at {@code pose}; {@code shellX} and {@code shellY} are its unscaled top-left
-     * on screen. {@code animate} glides from where it stands (a sheet height change); otherwise it
-     * jumps. Unchanged poses do nothing.
+     * on screen. {@code animate} glides from the pose it stands at (a sheet height change);
+     * otherwise it jumps. The pose it already stands or glides at does nothing, unless the shell
+     * changed size (its clip and touch bounds are measured from it).
      */
     void show(@NonNull MiniatureGeometry.Pose pose, float shellX, float shellY, boolean animate) {
         BottomInsetFrameLayout shell = mShell;
         if (shell == null) return;
+        boolean resized = shell.getWidth() != mShellWidth || shell.getHeight() != mShellHeight;
+        boolean moved = shellX != mShellX || shellY != mShellY;
         mShellX = shellX;
         mShellY = shellY;
-        mPivotX = pose.pivotX;
-        mPivotY = pose.pivotY;
-        mRadius = pose.radiusPx;
-        boolean same = mShown && mScale == pose.scale && mTranslationX == pose.translationX
-            && mTranslationY == pose.translationY;
-        if (same && (mMove == null || !mMove.isRunning())) return;
-        if (mMove != null) mMove.cancel();
+        mShellWidth = shell.getWidth();
+        mShellHeight = shell.getHeight();
+        if (mShown && pose.sameAs(mTo) && !resized && !moved) return;
+        MiniatureGeometry.Pose from = mTo;
+        ValueAnimator running = mMove;
         mMove = null;
-        if (!animate || !mShown) {
-            write(pose.scale, pose.translationX, pose.translationY);
+        if (running != null) running.cancel();
+        mTo = pose;
+        if (!animate || !mShown || from == null || pose.sameAs(from)) {
+            mFrom = pose;
+            mT = 1f;
+            write(pose, pose, 1f);
             return;
         }
-        float fromScale = mScale;
-        float fromX = mTranslationX;
-        float fromY = mTranslationY;
+        mFrom = from;
+        mT = 0f;
         ValueAnimator move = ValueAnimator.ofFloat(0f, 1f);
         move.setDuration(MOVE_MS);
         move.setInterpolator(new DecelerateInterpolator());
         move.addUpdateListener(animation -> {
-            if (!mShown) return;
-            float t = (float) animation.getAnimatedValue();
-            write(fromScale + (pose.scale - fromScale) * t, fromX + (pose.translationX - fromX) * t,
-                fromY + (pose.translationY - fromY) * t);
+            if (!mShown || mMove != animation) return;
+            mT = (float) animation.getAnimatedValue();
+            write(from, pose, mT);
+        });
+        move.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mMove != animation) return;
+                mMove = null;
+                mT = 1f;
+                mFrom = pose;
+                if (mShown) write(pose, pose, 1f);
+            }
         });
         mMove = move;
         move.start();
     }
 
-    private void write(float scale, float translationX, float translationY) {
+    private void write(@NonNull MiniatureGeometry.Pose from, @NonNull MiniatureGeometry.Pose to, float t) {
         BottomInsetFrameLayout shell = mShell;
         if (shell == null) return;
-        mScale = scale;
-        mTranslationX = translationX;
-        mTranslationY = translationY;
+        float scale = from.scale + (to.scale - from.scale) * t;
+        float translationX = from.translationX + (to.translationX - from.translationX) * t;
+        float translationY = from.translationY + (to.translationY - from.translationY) * t;
         mShown = true;
-        shell.setContentTransform(scale, mPivotX, mPivotY, translationX, translationY, mRadius);
-        mMapper.set(scale, mShellX + mPivotX, mShellY + mPivotY, translationX, translationY);
+        shell.setContentTransform(scale, to.pivotX, to.pivotY, translationX, translationY, to.radiusPx);
+        mMapper.set(scale, mShellX + to.pivotX, mShellY + to.pivotY, translationX, translationY);
+        mGlide.frame(from, to, t);
     }
 
     /** The shell back at full size, the mapper the identity. Safe to call at any time, more than once. */
@@ -100,10 +145,12 @@ final class Miniature {
         ValueAnimator move = mMove;
         mMove = null;
         mShown = false;
+        mFrom = null;
+        mTo = null;
+        mT = 1f;
+        mShellWidth = -1;
+        mShellHeight = -1;
         if (move != null) move.cancel();
-        mScale = 1f;
-        mTranslationX = 0f;
-        mTranslationY = 0f;
         mMapper.reset();
         if (mShell != null) mShell.clearContentTransform();
     }
