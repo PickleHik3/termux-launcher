@@ -236,6 +236,22 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     }
 
     /** The host is gone or replaced: every window is forgotten. */
+    /**
+     * Holds every window on its TextureView while {@code held}: a promoted window goes back at once
+     * and none is promoted until released. Edit mode holds it while the desktop is drawn as its
+     * miniature, which a separate surface cannot follow.
+     */
+    void hold(boolean held) {
+        if (this.held == held) return;
+        this.held = held;
+        if (!held) return;
+        if (state != IDLE) hardDemote(false);
+        restId = 0;
+        restFrames = 0;
+    }
+
+    private boolean held;
+
     void reset() {
         if (state != IDLE) hardDemote(false);
         retireNow();
@@ -278,7 +294,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
      */
     private void check() {
         checkPosted = false;
-        if (state != IDLE) return;
+        if (state != IDLE || held) return;
         long now = SystemClock.uptimeMillis();
         long focused = host.focusedId();
         String focusedNo = focused == 0 ? "gone" : answer(focused, inputs);
