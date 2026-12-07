@@ -44,6 +44,7 @@ import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
+import com.termux.app.tiling.SlideFloor;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
@@ -3344,6 +3345,59 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         drawChild(canvas, child, getDrawingTime());
     }
 
+    // ---- the slide floor ---------------------------------------------------------------------
+
+    /** Whether the keyboard takes room now ({@code KeyboardRoom#takesRoom}): the floor stands. */
+    private boolean mKeyboardTakesRoom;
+    /** The keyboard's top while it moves, in this view's coordinates; NaN at rest. */
+    private float mKeyboardMoveTopPx = Float.NaN;
+
+    /** The keyboard takes room ({@code up}) or not: the pages' floor stands or comes off. */
+    void setKeyboardTakesRoom(boolean up) {
+        if (mKeyboardTakesRoom == up) return;
+        mKeyboardTakesRoom = up;
+        invalidate();
+    }
+
+    /**
+     * While the keyboard moves (#490) nothing of any page shows below its top, {@code topPx} in
+     * this view's coordinates: a clip, drawn only. NaN (the move landed) takes it back to the rest's floor.
+     */
+    void setKeyboardMoveTop(float topPx) {
+        if (Float.compare(topPx, mKeyboardMoveTopPx) == 0) return;
+        mKeyboardMoveTopPx = topPx;
+        invalidate();
+    }
+
+    /**
+     * Clips {@code canvas}, in this view's coordinates, at the floor {@code child} draws above
+     * ({@link SlideFloor}): a page at the keyboard's or the lifted dock's top, which stays put while
+     * the page's translation slides it; the pinned layer at the rest's floor only, as it rose over
+     * the keyboard on its own. Nothing is clipped with the keyboard down. Recorded in this view's
+     * display list, so a translation changing under it draws nothing again.
+     */
+    @Override
+    public void clipChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {
+        float floor = SlideFloor.bottomPx(mKeyboardTakesRoom,
+            child == mPinnedHost ? Float.NaN : mKeyboardMoveTopPx, getHeight(), mInsetBottom);
+        if (Float.isNaN(floor)) return;
+        // Only the bottom is the floor: a page sliding out through the top or the sides is not cut.
+        int w = getWidth();
+        int h = getHeight();
+        canvas.clipRect(-w, -h, 2 * w, floor);
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child, long drawingTime) {
+        int save = canvas.save();
+        try {
+            clipChildForBackdrop(canvas, child);
+            return super.drawChild(canvas, child, drawingTime);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+
     final class Page extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container {
         @NonNull final Map<Long, WindowFrame> mFrames = new HashMap<>();
         /** The layout last set, in the viewport's coordinates; the hold's hit test reads it. */
@@ -3642,25 +3696,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private boolean mHasCovers;
-
-        /** The clip {@link #setKeyboardEdge} sets, reused. */
-        @NonNull private final android.graphics.Rect mKeyboardEdgeClip = new android.graphics.Rect();
-
-        /**
-         * While the keyboard moves (#490) nothing on this page shows below the keyboard's top,
-         * {@code bottomPx} in the page's coordinates: a clip, drawn only. NaN takes it off.
-         */
-        void setKeyboardEdge(float bottomPx) {
-            if (Float.isNaN(bottomPx)) {
-                if (getClipBounds() != null) setClipBounds(null);
-                return;
-            }
-            int bottom = Math.max(0, Math.round(bottomPx));
-            if (getClipBounds() != null && mKeyboardEdgeClip.bottom == bottom
-                && mKeyboardEdgeClip.right == getWidth()) return;
-            mKeyboardEdgeClip.set(0, 0, getWidth(), bottom);
-            setClipBounds(mKeyboardEdgeClip);
-        }
 
         /** Whether a frame of this page wears a tab bar; the shown windows of the last strips set. */
         private boolean mHasTabBars;
@@ -4336,9 +4371,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (changed) haloMoved();
         }
 
+        /**
+         * Also squares a pane's corners on the titlebar's edge: the frame's outline rounds the
+         * window, and the bar is the padding on its side.
+         */
         @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
             if (changed) haloMoved();
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child instanceof com.termux.app.terminal.PaneContentFrame) {
+                    ((com.termux.app.terminal.PaneContentFrame) child)
+                        .setSquareEdges(getPaddingTop() > 0, getPaddingBottom() > 0);
+                }
+            }
         }
 
         /**

@@ -442,6 +442,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         } else {
             mStack = TilingStack.firstStart(homePages, null);
         }
+        mStack.joinLog = this::logJoin;
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
         if (coldStart != null) mStack.goTo(coldStart);
@@ -3936,6 +3937,37 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
+     * Diag (auto-tabbing on pong): names both windows as their tabs read, the shells' raw titles
+     * and the calls that led here, so the next unasked merge says which path made it.
+     */
+    private void logJoin(long id, long targetId, @NonNull String mode) {
+        StringBuilder line = new StringBuilder("Joined (").append(mode).append(") ");
+        describeForLog(line, id);
+        line.append(" into ");
+        describeForLog(line, targetId);
+        line.append(" via");
+        int shown = 0;
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            String cls = frame.getClassName();
+            if (!cls.startsWith("com.termux.") || cls.endsWith("TilingStack") || frame.getMethodName().equals("logJoin"))
+                continue;
+            line.append(' ').append(cls.substring(cls.lastIndexOf('.') + 1)).append('.')
+                .append(frame.getMethodName()).append(':').append(frame.getLineNumber());
+            if (++shown == 10) break;
+        }
+        Logger.logInfo(LOG_TAG, line.toString());
+    }
+
+    private void describeForLog(@NonNull StringBuilder line, long id) {
+        TilingWindow window = mStack.window(id);
+        line.append(id);
+        if (window == null) return;
+        line.append(" '").append(headerTab(window).name).append('\'');
+        TerminalSession shell = window.kind() == WindowKind.SHELL ? shellOf(id) : null;
+        if (shell != null) line.append(" title='").append(shell.getTitle()).append('\'');
+    }
+
+    /**
      * Window {@code window}'s tab: a terminal says its program's title while one runs, else its
      * folder ({@link TabLabels}); a window the user named, and every other kind, says its name.
      */
@@ -4026,21 +4058,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * bottom follows the keyboard's top.
      */
     public void keyboardMoveFrame(float riseLeftPx) {
-        if (mDestroyed || !mView.hasPage(currentLevel())) return;
-        TilingDesktopView.Page page = mView.pageAt(currentLevel());
-        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
-        // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
-        page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
-            mKeyboardMoveTravelPx, riseLeftPx));
+        if (mDestroyed) return;
+        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top,
+        // on every page, sliding or not: the pages' floor (SlideFloor), a clip in the view's
+        // coordinates, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        // With no keyboard-down room for this width (started with the keyboard up, a width change
+        // while typing) the keyboard's top is not known: the floor stays at the view's bottom,
+        // which never cuts a window.
+        mView.setKeyboardMoveTop(mKeyboardDownRoomWidth != mRoom.width() ? Float.NaN
+            : com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
+                mKeyboardMoveTravelPx, riseLeftPx));
     }
 
     /** The keyboard's move landed: the room the windows read is the room the view has again. */
     public void endKeyboardMove() {
         if (mDestroyed) return;
-        if (mView.hasPage(currentLevel())) {
-            TilingDesktopView.Page page = mView.pageAt(currentLevel());
-            page.setKeyboardEdge(Float.NaN);
-        }
+        // The floor goes back to the rest's: the view's bottom with the keyboard up, none with it down.
+        mView.setKeyboardMoveTop(Float.NaN);
+        mView.setKeyboardTakesRoom(keyboardTakesRoom());
         mKeyboardMoveTravelPx = 0;
         if (mKeyboardMoveRisePx == 0f) return;
         mKeyboardMoveRisePx = 0f;
@@ -4325,6 +4360,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
 
 
+    /** Whether the keyboard takes room from the windows now ({@code KeyboardRoom#takesRoom}). */
+    private boolean keyboardTakesRoom() {
+        return mKeyboardUp != null && mKeyboardUp.getAsBoolean();
+    }
+
+    /** The room's bottom with the keyboard down, as the room now stands or as it was remembered ({@link SlideFloor#downRoomBottomPx}). */
+    private float keyboardDownRoomBottom() {
+        return com.termux.app.tiling.SlideFloor.downRoomBottomPx(mRoom.top, mRoom.bottom, mRoom.width(),
+            mKeyboardDownRoomWidth, mKeyboardDownRoomHeight);
+    }
+
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
@@ -4355,11 +4401,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // The windows are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
-        if (mKeyboardUp == null || !mKeyboardUp.getAsBoolean()) {
+        boolean keyboardUp = keyboardTakesRoom();
+        // While it takes room no page draws below the view's bottom, however it slides (SlideFloor).
+        mView.setKeyboardTakesRoom(keyboardUp);
+        if (!keyboardUp) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
-        } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {
-            laidHeight = mKeyboardDownRoomHeight;
+        } else {
+            laidHeight = keyboardDownRoomBottom() - mRoom.top;
         }
         // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
         // still a portrait one (its widths, the window menu's presets).

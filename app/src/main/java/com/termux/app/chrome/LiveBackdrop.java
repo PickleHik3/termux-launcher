@@ -106,6 +106,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     public interface Container {
         void drawChildForBackdrop(@NonNull Canvas canvas, @NonNull View child);
+
+        /**
+         * Clips {@code canvas} (in this container's coordinates) as this container's own draw
+         * clips {@code child}, for a recording that draws the child's content itself rather than
+         * through {@link #drawChildForBackdrop} (a child holding a SurfaceView is descended). None
+         * by default.
+         */
+        default void clipChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {}
     }
 
     /**
@@ -1044,9 +1052,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * Draws one view beneath a surface. With a scene on, the scene's SurfaceView cannot be
      * recorded, so its live frame is drawn over its bounds in its place (the frame covers the
      * layer's screen rect, as the stored-frame branch of the slab aims it) and the photo under it
-     * is left out: the scene frame is the one ground. Otherwise the view draws itself.
+     * is left out: the scene frame is the one ground. Otherwise the view draws itself. The parent's
+     * own clip of the view ({@link Container#clipChildForBackdrop}) holds however it is drawn.
      */
     private void drawBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        int clip = canvas.save();
+        try {
+            parent.clipChildForBackdrop(canvas, below);
+            drawBeneathClipped(parent, canvas, below);
+        } finally {
+            canvas.restoreToCount(clip);
+        }
+    }
+
+    private void drawBeneathClipped(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         LiveSceneFrame.Frame frame = LiveSceneFrame.current();
         LiveGround.Draw how = LiveGround.choose(frame != null,
             below instanceof SceneLayerView, below instanceof WallpaperBackdropView);

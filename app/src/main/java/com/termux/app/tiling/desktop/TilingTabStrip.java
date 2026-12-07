@@ -152,8 +152,6 @@ final class TilingTabStrip {
     static final float LIT_INSET_DP = 2f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** The shown tab's accent tint over the bar. */
-    static final int SELECTED_ALPHA = 0x66;
     /** How much more tint the bar wears than its window's ground, an alpha step (0..255). */
     static final int BAR_TINT_STEP = 0x40;
     /** Another tab's label, as an alpha of the ink. */
@@ -161,6 +159,15 @@ final class TilingTabStrip {
     /** The resting pill's glass: an alpha of the accent on the focused window, of the ink on the others. */
     static final int PILL_GLASS_ALPHA = 0x4D;
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
+
+    /**
+     * The resting pill's glass, which the shown tab wears too: the accent on the focused window, the
+     * bar's ink (light or dark for a worn row) on the others.
+     */
+    static int restingGlass(boolean focused, int accent, int ink) {
+        return focused ? ColorUtils.setAlphaComponent(accent, PILL_GLASS_ALPHA)
+            : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
+    }
 
     /** The bar's alpha for a window glass of {@code windowsOpacityPercent}: a step more than the window's own. */
     static int barAlpha(int windowsOpacityPercent) {
@@ -437,7 +444,7 @@ final class TilingTabStrip {
         return mPinShown ? mPinBox : null;
     }
 
-    /** The frame gained or lost focus: the pill's colour follows. True when it changed. */
+    /** The frame gained or lost focus: the pill and the shown tab follow. True when it changed. */
     boolean setFocused(boolean focused) {
         if (focused == mFocused) return false;
         mFocused = focused;
@@ -853,7 +860,7 @@ final class TilingTabStrip {
                            float dy, boolean lit, boolean ground, @Nullable String text, float textWidth,
                            float reserve) {
         if (ground) {
-            mFill.setColor(ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA));
+            mFill.setColor(restingGlass(mFocused, mAccent, mInk));
             canvas.drawRoundRect(l, top + dy, r, bottom + dy, radius, radius, mFill);
         }
         Drawable icon = mIcons.get(i);
@@ -897,9 +904,7 @@ final class TilingTabStrip {
             mFill.setColor(mPillSpec.near.color);
             canvas.drawRoundRect(p.left, p.top + shadow, p.right, p.bottom + shadow, r, r, mFill);
         }
-        mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
-            : mFocused ? ColorUtils.setAlphaComponent(mAccent, PILL_GLASS_ALPHA)
-            : ColorUtils.setAlphaComponent(mInk, DIM_PILL_GLASS_ALPHA));
+        mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingGlass(mFocused, mAccent, mInk));
         canvas.drawRoundRect(p.left, p.top, p.right, p.bottom, r, r, mFill);
         float stroke = Math.max(1f, PhysicalSurface.RIM_DP * mDensity * 0.5f);
         float s2 = stroke / 2f;
