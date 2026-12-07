@@ -71,7 +71,8 @@ public class StarfieldEffectInstrumentationTest {
         if (oneSky) {
             // As the slab draws its frame plain under the one sky: through the starless program.
             Paint starless = new StarlessFrame().paint(
-                new BitmapShader(glass, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP), new Matrix(),
+                new BitmapShader(glass, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP),
+                glass.getWidth(), glass.getHeight(), new Matrix(),
                 StarfieldSky.ringInFrame(H, H, H), StarfieldSky.smoothInFrame(H, H), new Paint());
             assertNotNull("the starless program builds", starless);
             canvas.drawRect(0f, 0f, W, H, starless);

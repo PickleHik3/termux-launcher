@@ -1546,7 +1546,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // Drawn plain: the frame goes through the starless program, aimed as it is.
                     StarlessFrame starless = mStarlessFrame;
                     if (starless == null) mStarlessFrame = starless = new StarlessFrame();
-                    Paint starlessPaint = starless.paint(aimShader, mFrameMatrix,
+                    Paint starlessPaint = starless.paint(aimShader, aimFrame.getWidth(),
+                        aimFrame.getHeight(), mFrameMatrix,
                         starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect), mFramePaint);
                     if (starlessPaint != null) framePaint = starlessPaint;
                 }

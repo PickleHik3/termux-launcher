@@ -844,7 +844,7 @@ public final class GlassRefraction {
         "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
         "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
         "}\n" +
-        com.termux.app.terminal.StarfieldSky.starlightAgsl("content") +
+        com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset") +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
         "    float2 b = (uRectMax - uRectMin) * 0.5;\n" +

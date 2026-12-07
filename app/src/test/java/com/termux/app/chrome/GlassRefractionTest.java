@@ -315,7 +315,7 @@ public class GlassRefractionTest {
         // returns; and the outside tap.
         // The Starfield's starlight is read only under its one sky (uStarRing above 0), where it
         // takes the place of the pane look's own twelve: counted apart.
-        String starlight = com.termux.app.terminal.StarfieldSky.starlightAgsl("content");
+        String starlight = com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset");
         assertEquals(6, count(GlassRefraction.AGSL.replace(starlight, ""), "content.eval("));
         assertEquals(4 + com.termux.app.terminal.StarfieldSky.GLASS_RING_TAPS,
             count(starlight, "content.eval("));
@@ -1016,7 +1016,7 @@ public class GlassRefractionTest {
     @Test
     public void starlightComesOffTheFrameBeforeTheRim() {
         String agsl = GlassRefraction.AGSL;
-        assertTrue(agsl.contains(com.termux.app.terminal.StarfieldSky.starlightAgsl("content")));
+        assertTrue(agsl.contains(com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset")));
         int subtract = agsl.indexOf("col.rgb = max(col.rgb - starK, half3(0.0));");
         assertTrue(subtract > 0);
         assertTrue("before the tone", subtract < agsl.indexOf("col = glassColour(col);"));

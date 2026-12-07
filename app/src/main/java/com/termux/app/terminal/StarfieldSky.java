@@ -99,19 +99,37 @@ public final class StarfieldSky {
      * The wallpaper's starlight at frame px ({@code x}, {@code y}), whose own sample is
      * {@code center}, for a ring {@code ringPx} and a smoothing step {@code smoothPx} in the
      * frame's px: what the slab's program subtracts from the frame ({@link #starlightAgsl}).
+     * Every tap is kept inside the frame box ({@code left}, {@code top})-({@code right},
+     * {@code bottom}), so a pixel nearer the edge than the ring reads the frame's last real
+     * column there rather than what lies past it, and keeps its sky.
      */
     public static float starlight(@NonNull Glass frame, float x, float y, float center,
-                                  float ringPx, float smoothPx) {
+                                  float ringPx, float smoothPx, float left, float top,
+                                  float right, float bottom) {
         float d = smoothPx;
-        float mean = (center + frame.at(x + d, y) + frame.at(x - d, y) + frame.at(x, y + d)
-            + frame.at(x, y - d)) * 0.2f;
+        float mean = (center + tap(frame, x + d, y, left, top, right, bottom)
+            + tap(frame, x - d, y, left, top, right, bottom)
+            + tap(frame, x, y + d, left, top, right, bottom)
+            + tap(frame, x, y - d, left, top, right, bottom)) * 0.2f;
         float low = mean;
         for (int i = 0; i < GLASS_RING_TAPS; i++) {
             double t = i * (2.0 * Math.PI / GLASS_RING_TAPS);
-            low = Math.min(low, frame.at(x + ringPx * (float) Math.cos(t),
-                y + ringPx * (float) Math.sin(t)));
+            low = Math.min(low, tap(frame, x + ringPx * (float) Math.cos(t),
+                y + ringPx * (float) Math.sin(t), left, top, right, bottom));
         }
         return Math.max(mean - low, 0f);
+    }
+
+    /** {@link #starlight} over a frame with no edge in reach. */
+    public static float starlight(@NonNull Glass frame, float x, float y, float center,
+                                  float ringPx, float smoothPx) {
+        return starlight(frame, x, y, center, ringPx, smoothPx, -Float.MAX_VALUE,
+            -Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
+    }
+
+    private static float tap(@NonNull Glass frame, float x, float y, float left, float top,
+                             float right, float bottom) {
+        return frame.at(Math.max(left, Math.min(right, x)), Math.max(top, Math.min(bottom, y)));
     }
 
     /** The frame at ({@code x}, {@code y}) with the wallpaper's starlight taken off. */
@@ -119,6 +137,15 @@ public final class StarfieldSky {
                                       float smoothPx) {
         float g = frame.at(x, y);
         return Math.max(g - starlight(frame, x, y, g, ringPx, smoothPx), 0f);
+    }
+
+    /** {@link #starlessFrame} with every tap kept inside the frame box, as {@link #starlight}. */
+    public static float starlessFrame(@NonNull Glass frame, float x, float y, float ringPx,
+                                      float smoothPx, float left, float top, float right,
+                                      float bottom) {
+        float g = frame.at(x, y);
+        return Math.max(g - starlight(frame, x, y, g, ringPx, smoothPx, left, top, right, bottom),
+            0f);
     }
 
     /**
@@ -141,23 +168,28 @@ public final class StarfieldSky {
     /**
      * {@link #starlight} in AGSL, sampling the child shader {@code child} in its own px: a
      * {@code half3 starlight(float2 f, half3 center, float ring, float d)} function for a program
-     * that already holds the pixel's own sample, so the rule costs it twelve more samples.
+     * that already holds the pixel's own sample, so the rule costs it twelve more samples. Every
+     * tap goes through the program's {@code float2 keep(float2)} function, which holds it
+     * inside the frame box, so no tap reads past the frame.
      */
     @NonNull
-    public static String starlightAgsl(@NonNull String child) {
+    public static String starlightAgsl(@NonNull String child, @NonNull String keep) {
         StringBuilder out = new StringBuilder()
             .append("half3 starlight(float2 f, half3 center, float ring, float d) {\n")
-            .append("    half3 mean = (center + ").append(child).append(".eval(f + float2(d, 0.0)).rgb + ")
-            .append(child).append(".eval(f - float2(d, 0.0)).rgb\n")
-            .append("        + ").append(child).append(".eval(f + float2(0.0, d)).rgb + ")
-            .append(child).append(".eval(f - float2(0.0, d)).rgb) * 0.2;\n")
+            .append("    half3 mean = (center + ").append(child).append(".eval(").append(keep)
+            .append("(f + float2(d, 0.0))).rgb + ")
+            .append(child).append(".eval(").append(keep).append("(f - float2(d, 0.0))).rgb\n")
+            .append("        + ").append(child).append(".eval(").append(keep)
+            .append("(f + float2(0.0, d))).rgb + ")
+            .append(child).append(".eval(").append(keep).append("(f - float2(0.0, d))).rgb) * 0.2;\n")
             .append("    half3 low = mean;\n");
         // The ring's taps written out, no loop: the glass program holds none.
         for (int i = 0; i < GLASS_RING_TAPS; i++) {
             double t = i * (2.0 * Math.PI / GLASS_RING_TAPS);
-            out.append("    low = min(low, ").append(child).append(".eval(f + ring * float2(")
+            out.append("    low = min(low, ").append(child).append(".eval(").append(keep)
+                .append("(f + ring * float2(")
                 .append(String.format(java.util.Locale.ROOT, "%.6f, %.6f", Math.cos(t), Math.sin(t)))
-                .append(")).rgb);\n");
+                .append("))).rgb);\n");
         }
         return out.append("    return max(mean - low, half3(0.0));\n").append("}\n").toString();
     }

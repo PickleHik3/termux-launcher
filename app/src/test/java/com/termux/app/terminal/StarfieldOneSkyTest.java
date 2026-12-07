@@ -102,10 +102,34 @@ public class StarfieldOneSkyTest {
             overComposed - SKY_ONLY.at(PANE_LEFT + 1f, y) < RIM * 0.5f);
     }
 
+    /**
+     * A frame pixel nearer its edge than the ring keeps its sky: the ring's taps are held inside
+     * the frame box, so what lies past the edge (nothing, read as black) is never taken for the
+     * sky's floor. Unheld, the rule reads that black and takes the whole sky off.
+     */
+    @Test
+    public void starlightNearTheFrameEdgeKeepsTheSky() {
+        float right = 400f;
+        StarfieldSky.Glass framed = (x, y) -> x >= 0f && x <= right && y >= 0f && y <= FRAME_H
+            ? SKY_ONLY.at(x, y) : 0f;
+        assertTrue("the ring reaches past the edge", ring() > 5f);
+        for (float x = 0f; x <= 5f; x += 0.5f) {
+            float y = 300f;
+            assertEquals("kept at x=" + x, SKY_ONLY.at(x, y),
+                StarfieldSky.starlessFrame(framed, x, y, ring(), smooth(), 0f, 0f, right, FRAME_H),
+                1e-3f);
+            assertEquals("kept at the far edge", SKY_ONLY.at(right - x, 5f),
+                StarfieldSky.starlessFrame(framed, right - x, 5f, ring(), smooth(), 0f, 0f, right,
+                    FRAME_H), 1e-3f);
+        }
+        assertTrue("unheld, the edge eats the sky",
+            StarfieldSky.starlessFrame(framed, 2f, 300f, ring(), smooth()) < SKY_ONLY.at(2f, 300f) * 0.5f);
+    }
+
     @Test
     public void thePlainSlabIsBuiltFromTheRule() {
         String agsl = StarlessFrame.AGSL;
-        assertTrue(agsl.contains(StarfieldSky.starlightAgsl("frame")));
+        assertTrue(agsl.contains(StarfieldSky.starlightAgsl("frame", "keepIn")));
         // main's own sample, passed in; four neighbours; the ring's taps: 13 samples a pixel.
         assertEquals(1 + 4 + StarfieldSky.GLASS_RING_TAPS, count(agsl, "frame.eval("));
     }

@@ -28,7 +28,12 @@ final class StarlessFrame {
         "uniform shader frame;\n"
         + "uniform float uRing;\n"
         + "uniform float uSmooth;\n"
-        + StarfieldSky.starlightAgsl("frame")
+        // The frame's own box, in its px: every tap of the rule is held inside it.
+        + "uniform float4 uBox;\n"
+        + "float2 keepIn(float2 f) {\n"
+        + "    return clamp(f, uBox.xy, uBox.zw);\n"
+        + "}\n"
+        + StarfieldSky.starlightAgsl("frame", "keepIn")
         + "half4 main(float2 p) {\n"
         + "    half4 c = frame.eval(p);\n"
         + "    c.rgb = max(c.rgb - starlight(p, c.rgb, uRing, uSmooth), half3(0.0));\n"
@@ -42,16 +47,17 @@ final class StarlessFrame {
     /**
      * The paint to draw {@code frame} with, aimed by {@code toSurface} as {@code base} draws it
      * (its filter and alpha), with the starlight taken off a ring {@code ringPx} and a step
-     * {@code smoothPx} out in the frame's px; null where it cannot be built. {@code frame}'s own
+     * {@code smoothPx} out in the frame's px, every tap held inside the frame's
+     * {@code frameWidth} x {@code frameHeight}; null where it cannot be built. {@code frame}'s own
      * matrix is cleared while it is bound and set back to {@code toSurface} after, for anyone
      * else drawing it. Allocates nothing once built.
      */
     @Nullable
-    Paint paint(@NonNull BitmapShader frame, @NonNull Matrix toSurface, float ringPx,
-                float smoothPx, @NonNull Paint base) {
+    Paint paint(@NonNull BitmapShader frame, float frameWidth, float frameHeight,
+                @NonNull Matrix toSurface, float ringPx, float smoothPx, @NonNull Paint base) {
         if (mFailed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null;
         try {
-            Api33.bind(this, frame, toSurface, ringPx, smoothPx);
+            Api33.bind(this, frame, frameWidth, frameHeight, toSurface, ringPx, smoothPx);
         } catch (RuntimeException e) {
             mFailed = true;
             Logger.logError(LOG_TAG, "starless frame shader failed, frame drawn as it is: " + e);
@@ -65,7 +71,8 @@ final class StarlessFrame {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private static final class Api33 {
         static void bind(@NonNull StarlessFrame owner, @NonNull BitmapShader frame,
-                         @NonNull Matrix toSurface, float ringPx, float smoothPx) {
+                         float frameWidth, float frameHeight, @NonNull Matrix toSurface,
+                         float ringPx, float smoothPx) {
             if (owner.mShader == null) owner.mShader = new RuntimeShader(AGSL);
             RuntimeShader shader = (RuntimeShader) owner.mShader;
             // The child is sampled in the frame's own px: the aim goes on the program instead.
@@ -75,6 +82,7 @@ final class StarlessFrame {
             frame.setLocalMatrix(toSurface);
             shader.setFloatUniform("uRing", ringPx);
             shader.setFloatUniform("uSmooth", smoothPx);
+            shader.setFloatUniform("uBox", 0f, 0f, frameWidth, frameHeight);
             shader.setLocalMatrix(toSurface);
             owner.mPaint.setShader(shader);
         }
