@@ -261,10 +261,23 @@ public final class EditOutlines {
     @NonNull
     public static List<Outline> insideOf(@NonNull List<Outline> outlines, @NonNull Box room, float edge,
                                          float roomRadiusPx) {
+        return insideOf(outlines, room, edge, roomRadiusPx, 0f);
+    }
+
+    /**
+     * As above, except that the bar's and the status row's rings may stand up to {@code spill} outside
+     * the room: a Dock flush with the screen's edge keeps its ring's gap, outside it, instead of
+     * having the ring pushed onto the Dock.
+     */
+    @NonNull
+    public static List<Outline> insideOf(@NonNull List<Outline> outlines, @NonNull Box room, float edge,
+                                         float roomRadiusPx, float spill) {
         Box inner = room.inset(edge, edge, edge, edge);
+        Box spilled = room.inset(-spill, -spill, -spill, -spill);
         List<Outline> out = new ArrayList<>(outlines.size());
         for (Outline outline : outlines) {
-            Box box = outline.box.clippedTo(inner);
+            boolean chrome = outline.surface == Surface.BAR || outline.surface == Surface.STATUS;
+            Box box = outline.box.clippedTo(chrome ? spilled : inner);
             if (box.isEmpty()) continue;
             float radius = outline.surface == Surface.WALLPAPER ? Math.max(0f, roomRadiusPx - edge)
                 : outline.radiusPx;
