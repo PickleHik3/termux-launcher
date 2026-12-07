@@ -305,7 +305,8 @@ entries, in thumb reach.
   meaning (with a selection, the item joins it).
   A press on an empty cell that travels sideways past touch slop is the editor's own row swipe: it
   turns that row's pages as a swipe that starts on an item does, and does nothing on a row with one
-  page.
+  page. A vertical swipe from an empty cell does nothing either: the Dock keeps its gestures while
+  it is edited (the developer's decision, 2026-12-07).
 - **Tap on an empty cell** still opens the one Add sheet aimed at the cell; the sheet's Dock part
   shows the same short list, not the Keys / Modifiers / Actions / Blocks / Custom wall. Its search
   still finds every entry on every page.
