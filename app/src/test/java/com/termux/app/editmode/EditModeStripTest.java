@@ -77,11 +77,6 @@ public class EditModeStripTest {
             @Nullable @Override public EditSession.Bar bar() { return withBar ? bar : null; }
             @Nullable @Override public View barView() { return barStand; }
             @Nullable @Override public View statusStrip() { return statusStand; }
-            @Override public void liftBar(int px) {
-                lifted = px;
-                if (barStand != null) barStand.setTranslationY(ride - px);
-            }
-            @Nullable @Override public View azLetters() { return azColumn; }
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }

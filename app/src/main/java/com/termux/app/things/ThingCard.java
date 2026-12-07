@@ -29,14 +29,6 @@ public interface ThingCard {
     default void refresh() {
     }
 
-    /**
-     * Whether the card may stand taller than the ordinary cap (the Wallpaper card); false while it
-     * leaves the live screen to be touched (a framing in progress). Asked at each measure.
-     */
-    default boolean tallRoom() {
-        return true;
-    }
-
     /** The card went down. */
     default void hidden() {
     }

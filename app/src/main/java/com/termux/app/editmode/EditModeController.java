@@ -162,29 +162,8 @@ public final class EditModeController {
          */
         void onBarTap(@Nullable Runnable tap);
 
-        /**
-         * Lifts the bar {@code px} above where it is laid out (a translation), so it stands above
-         * edit mode's strip; 0 puts it back.
-         */
-        default void liftBar(int px) {
-        }
-
-        /** The bar's ride on the keyboard now, px from where it is laid out (its translation's part). */
-        default float barRideTyPx() {
-            return 0f;
-        }
-
         /** Calls {@code moved} after each write of the bar's translation; null stops. */
         default void onBarDrawnMoved(@Nullable Runnable moved) {
-        }
-
-        /**
-         * Home's A–Z letters' view while it shows (at the bottom, a row inside the bar; on the
-         * left or right, a column of its own), or null: a card keeps clear of a column.
-         */
-        @Nullable
-        default View azLetters() {
-            return null;
         }
 
         /** The status bar on top, while status stands there, or null: a tap on it opens the Status bar card. */

@@ -17657,20 +17657,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         // Home's A–Z letters as they stand (a column on the left or right keeps the cards clear).
-        @Nullable @Override public View azLetters() {
-            return mAzScrubRowView;
-        }
-
-        @Override public void liftBar(int px) {
-            // The layout owns the lift: the bar's translation and the Workspaces' end above it.
-            if (mControlBarLayout != null) mControlBarLayout.setEditLift(px);
-            else if (mControlBar != null) mControlBar.setEditLift(px);
-        }
-
-        @Override public float barRideTyPx() {
-            return mControlBar == null ? 0f : mControlBar.rideTyPx();
-        }
-
         @Override public void onBarDrawnMoved(@Nullable Runnable moved) {
             if (mControlBar != null) mControlBar.setDrawnListener(moved);
         }
