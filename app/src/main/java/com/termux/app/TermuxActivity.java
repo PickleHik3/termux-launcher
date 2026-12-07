@@ -17483,6 +17483,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 && com.termux.app.settings.TerminalColoursAdapter.over(mPreferences).hasOwn();
         }
 
+        @Override public boolean terminalGlassOn() {
+            return isTerminalPaneGlassActive();
+        }
+
         // The Look tiles start from the least blurred frame the cache already holds: no capture.
         @Nullable @Override public Bitmap wallpaperFrame() {
             return mChrome == null ? null : mChrome.blurCache().peekSharpest();

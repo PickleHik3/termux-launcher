@@ -79,6 +79,8 @@ public class EditModeLooksCardsTest {
     private boolean settingsOpened;
     /** Settings › Workspace › Glass refraction, as the host reads it. */
     private boolean refraction = true;
+    /** Terminal glass on, as the host reads it ({@code PaneRetroEffect.terminalGlassOn}). */
+    private boolean glass = true;
     private final Map<String, Object> keyed = new HashMap<>();
     private int columns = 4;
 
@@ -164,6 +166,7 @@ public class EditModeLooksCardsTest {
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
             @Override public void openSettings() { settingsOpened = true; }
             @Override public boolean refractionTunable() { return refraction; }
+            @Override public boolean terminalGlassOn() { return glass; }
         });
     }
 
@@ -513,6 +516,45 @@ public class EditModeLooksCardsTest {
         idle();
         assertNull("the Workspace card's Text tab has no Contrast row",
             labelled(layer, label(R.string.edit_mode_contrast)));
+    }
+
+    /** The Workspace card's Text tab, opened. */
+    private void openTextTab() {
+        controller.open(Card.GLOBAL);
+        idle();
+        controller.openCard(Card.WINDOWS);
+        idle();
+        View text = find(layer, label(R.string.edit_mode_tab_text));
+        assertNotNull("the Workspace card has a Text tab", text);
+        text.performClick();
+        idle();
+    }
+
+    /**
+     * Edit mode's Text tab offers Starfield by the one rule (PaneRetroEffect.starfieldOffered):
+     * on API 33+ with terminal glass on; with glass off a stored Starfield stays stored and None
+     * reads chosen.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @Test public void starfieldRequiresSupportedGlass() {
+        keyed.put(EditSession.Keyed.EFFECT, "starfield");
+        openTextTab();
+        View starfield = find(layer, "Starfield");
+        assertNotNull("API 33 with glass on offers Starfield", starfield);
+        assertTrue(starfield.isSelected());
+
+        glass = false;
+        openTextTab();
+        assertNull("glass off: no Starfield", find(layer, "Starfield"));
+        assertTrue("None reads chosen", find(layer, "None").isSelected());
+        assertEquals("the stored effect stays", "starfield", keyed.get(EditSession.Keyed.EFFECT));
+    }
+
+    /** Below API 33 the shader cannot run: no Starfield chip, glass or not. */
+    @Test public void starfieldIsNotOfferedBelowApi33() {
+        openTextTab();
+        assertNotNull(find(layer, "CRT"));
+        assertNull("API 28: no Starfield", find(layer, "Starfield"));
     }
 
     @Test public void tintOffersAutoAndTheWallpapersColours() {
