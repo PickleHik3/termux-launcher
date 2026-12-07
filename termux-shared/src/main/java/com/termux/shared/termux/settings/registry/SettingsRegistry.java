@@ -339,8 +339,9 @@ public final class SettingsRegistry {
             } else if (declaration.kind == SettingDeclaration.Kind.BOOLEAN) {
                 store.putBoolean(declaration.key, Boolean.parseBoolean(value));
             } else {
+                int index = declaration.choices.indexOf(value);
                 store.putString(declaration.key,
-                    declaration.storedChoices.get(declaration.choices.indexOf(value)));
+                    index < 0 ? value : declaration.storedChoices.get(index));
             }
             // A store that could not keep the value (a file that would not write) is a refusal,
             // so a settings file never counts a line as saved that is not.

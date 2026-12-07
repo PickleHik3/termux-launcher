@@ -56,6 +56,29 @@ public class SettingsFileTest {
     }
 
     @Test
+    public void legacyRimColourDoesNotRejectTheFile() {
+        for (String name : new String[] {"accent", "white", "red", "orange", "green", "blue"}) {
+            SettingsFile.Result result = SettingsFile.check("windows.rim_colour = " + name, registry);
+            assertTrue(name + " " + result.errors, result.errors.isEmpty());
+        }
+        SettingsFile.apply("windows.rim_colour = tertiary", registry);
+        SettingsFile.apply("windows.rim_colour = accent", registry);
+        assertEquals("primary", store.getString("terl_windows_rim_colour"));
+        SettingsFile.apply("windows.rim_colour = red", registry);
+        assertEquals("#EF5350FF", store.getString("terl_windows_rim_colour"));
+    }
+
+    @Test
+    public void customRimColourRoundTrips() {
+        SettingsFile.apply("windows.rim_colour = #ff000080", registry);
+        assertEquals("#FF000080", store.getString("terl_windows_rim_colour"));
+        String text = SettingsFile.export(registry);
+        assertTrue(text, text.contains("windows.rim_colour = #FF000080"));
+        assertTrue(SettingsFile.check(text, registry).errors.isEmpty());
+        assertTrue(SettingsFile.check("windows.rim_colour = #12345", registry).errors.size() == 1);
+    }
+
+    @Test
     public void commentsAndBlankLinesAreIgnored() {
         SettingsFile.Result result = SettingsFile.check(
             "# my setup\n\n   \n  # indented\ntext.size = 90  \r\n\n", registry);
