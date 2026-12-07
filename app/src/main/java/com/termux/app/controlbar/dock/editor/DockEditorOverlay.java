@@ -57,6 +57,8 @@ final class DockEditorOverlay extends View {
     private static final float PAGE_DOT_GAP_DP = 10f;
     /** The room between a carried item's bottom edge and the finger, dp: the drop outline shows in it. */
     static final float CARRY_GAP_DP = 16f;
+    /** The board's row numbers, made once (a Dock shows at most four rows). */
+    private static final String[] ROW_NUMBERS = {"1", "2", "3", "4", "5", "6"};
     /** The corner handle's touch box, and the dot drawn at the corner, dp. */
     static final float CORNER_HIT_DP = 44f;
     private static final float CORNER_DOT_DP = 14f;
@@ -248,6 +250,44 @@ final class DockEditorOverlay extends View {
         mCarryHost = host;
     }
 
+    /** Whether this draws Arrange's board: no dashed rows or cells, row numbers for the grips. */
+    private boolean mBoard;
+    /** Overlay px to where the shell draws the Dock now (Arrange's pose), applied to the whole drawing. */
+    private final android.graphics.Matrix mBoardMatrix = new android.graphics.Matrix();
+    private final Paint mNumberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mNumberLit = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Arrange's board ({@code board}) or nothing of the kind: the rows' grips become their numbers. */
+    void setBoard(boolean board) {
+        if (mBoard == board) return;
+        mBoard = board;
+        invalidate();
+    }
+
+    /**
+     * Draws over the Dock where the shell's transform stands it: a point of this view maps to
+     * {@code (p - pivot) * scale + pivot + translation}, {@code pivot} in this view's px.
+     */
+    void setBoardTransform(float scale, float pivotX, float pivotY, float translationX, float translationY) {
+        float[] now = mMatrixValues;
+        mBoardMatrix.getValues(now);
+        float dx = pivotX * (1f - scale) + translationX;
+        float dy = pivotY * (1f - scale) + translationY;
+        if (now[android.graphics.Matrix.MSCALE_X] == scale && now[android.graphics.Matrix.MTRANS_X] == dx
+            && now[android.graphics.Matrix.MTRANS_Y] == dy) return;
+        mBoardMatrix.setScale(scale, scale);
+        mBoardMatrix.postTranslate(dx, dy);
+        invalidate();
+    }
+
+    private final float[] mMatrixValues = new float[9];
+
+    /** The board's drawing transform, for a test. */
+    @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
+
+    /** Whether the board is drawn, for a test. */
+    @VisibleForTesting boolean board() { return mBoard; }
+
     /** The gesture policy with this device's corner box and reading direction. */
     @NonNull
     static DockEditorGestures gesturesFor(@NonNull Context context) {
@@ -305,6 +345,12 @@ final class DockEditorOverlay extends View {
         mHandlePaint.setColor(primary);
         mHandlePaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
         mRowHandlePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mNumberPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mNumberPaint.setTextAlign(Paint.Align.CENTER);
+        mNumberPaint.setTextSize(12f * context.getResources().getDisplayMetrics().scaledDensity);
+        mNumberLit.set(mNumberPaint);
+        mNumberLit.setColor(primary);
+        mNumberLit.setFakeBoldText(true);
         mGhostStroke.setStyle(Paint.Style.STROKE);
         mGhostStroke.setStrokeWidth(1.5f * mDensity);
         mGhostStroke.setColor(primary);
@@ -378,10 +424,13 @@ final class DockEditorOverlay extends View {
                 : DockEditorCards.buttonName(getContext(), held.button()),
             new android.text.TextPaint(mTextPaint), room, android.text.TextUtils.TruncateAt.END).toString();
         RectF hosted = mCarryHost == null ? null : mCarryHost.binRect();
-        mBinHosted = hosted != null;
+        // A host draws the bin itself: no pill of this view's own, even while it has no rect to give.
+        mBinHosted = mCarryHost != null;
         if (hosted != null) {
             mBin = new Box(Math.round(hosted.left), Math.round(hosted.top), Math.round(hosted.right),
                 Math.round(hosted.bottom));
+        } else if (mCarryHost != null) {
+            mBin = Box.NONE;
         } else {
             mBin = DockEditorGestures.binBox(mGeometry, Math.round(BIN_WIDTH_DP * mDensity),
                 Math.round(BIN_HEIGHT_DP * mDensity), Math.round(BIN_GAP_DP * mDensity), getWidth());
@@ -599,6 +648,52 @@ final class DockEditorOverlay extends View {
             mTagTextWidth + 2f * TAG_PAD_DP * mDensity, TAG_HEIGHT_DP * mDensity, mTagRect);
     }
 
+    /**
+     * The selected item's size for TalkBack: the corner handle is drawn, not a view, so the overlay
+     * names the steps it takes (wider, narrower, and taller or shorter where the kind may be tall).
+     */
+    @Override
+    public void onInitializeAccessibilityNodeInfo(@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        DockEdit.Spot single = mController.selection().single();
+        DockItem item = mController.itemAt(single);
+        if (single == null || item == null || mController.isReserved(single)) return;
+        Context context = getContext();
+        info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+            R.id.dock_editor_action_wider, context.getString(R.string.dock_editor_wider)));
+        if (item.width() > 1) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_narrower, context.getString(R.string.dock_editor_narrower)));
+        }
+        if (mController.canBeTall(single)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_taller, context.getString(R.string.dock_editor_taller)));
+            if (item.height() > 1) {
+                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                    R.id.dock_editor_action_shorter, context.getString(R.string.dock_editor_shorter)));
+            }
+        }
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, @Nullable android.os.Bundle arguments) {
+        DockEdit.Spot single = mController.selection().single();
+        DockItem item = mController.itemAt(single);
+        if (single != null && item != null) {
+            if (action == R.id.dock_editor_action_wider) {
+                return mController.resize(single, new DockEditorGestures.Span(item.first(), item.width() + 1));
+            }
+            if (action == R.id.dock_editor_action_narrower) {
+                return mController.resize(single, new DockEditorGestures.Span(item.first(), Math.max(1, item.width() - 1)));
+            }
+            if (action == R.id.dock_editor_action_taller) return mController.setHeight(single, item.height() + 1);
+            if (action == R.id.dock_editor_action_shorter) {
+                return mController.setHeight(single, Math.max(1, item.height() - 1));
+            }
+        }
+        return super.performAccessibilityAction(action, arguments);
+    }
+
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -683,13 +778,31 @@ final class DockEditorOverlay extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         if (mGeometry.isEmpty()) return;
+        int saved = canvas.save();
+        if (mBoard) canvas.concat(mBoardMatrix);
+        drawLayers(canvas);
+        canvas.restoreToCount(saved);
+    }
+
+    private void drawLayers(@NonNull Canvas canvas) {
         float radius = CELL_RADIUS_DP * mDensity;
         if (mHeldLabel != null) drawHeld(canvas, radius);
-        for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
-        for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
+        if (!mBoard) {
+            // The board is one smooth surface: only its free cells' dots, no dashed rows or cells.
+            for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
+            for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
+        }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);
+            if (mBoard) {
+                // Row numbers stand where the grips stood: a tap there selects the row.
+                Paint paint = i == mSelectedRowHandle ? mNumberLit : mNumberPaint;
+                String number = i < ROW_NUMBERS.length ? ROW_NUMBERS[i] : String.valueOf(i + 1);
+                canvas.drawText(number, handle.centerX(),
+                    handle.centerY() - (paint.descent() + paint.ascent()) / 2f, paint);
+                continue;
+            }
             float r = handle.width() / 2f;
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
         }
@@ -997,11 +1110,15 @@ final class DockEditorOverlay extends View {
             case RESIZE_CORNER: {
                 if (item == null) return;
                 boolean left = mGestures.rtl();
-                int first = DockEditorGestures.spanFirst(mGeometry, item, left, x);
-                int width = DockEditorGestures.spanWidth(mGeometry, item, left, x);
-                int height = DockEditorGestures.cornerHeight(mGeometry, item, mCornerTall, y);
+                // The corner travels as far as the finger has from its press: where in the 44 dp box
+                // the press landed does not size anything, so a sideways drag changes the width only.
+                float cx = (left ? item.bounds.left : item.bounds.right) + (x - mDownX);
+                float cy = item.bounds.bottom - 1 + (y - mDownY);
+                int first = DockEditorGestures.spanFirst(mGeometry, item, left, cx);
+                int width = DockEditorGestures.spanWidth(mGeometry, item, left, cx);
+                int height = DockEditorGestures.cornerHeight(mGeometry, item, mCornerTall, cy);
                 if (mSize != null && mSize.is(first, width, height)) return;
-                DockEditorGestures.Size size = DockEditorGestures.corner(mGeometry, item, left, mCornerTall, x, y);
+                DockEditorGestures.Size size = DockEditorGestures.corner(mGeometry, item, left, mCornerTall, cx, cy);
                 mSize = size;
                 Row row = mGeometry.row(item.spot.row);
                 if (row == null) return;

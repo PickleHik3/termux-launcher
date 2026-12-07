@@ -121,11 +121,25 @@ public final class MiniatureGeometry {
         public final int paneLeft;
         /** The handle's height: 0 where the sheet has one height only (a wide window). */
         public final int handleHeight;
+        /**
+         * Arrange's line under the board (the free-cell meter at its start, the preview buttons in a
+         * row at its end), or -1 in the miniature's pose.
+         */
+        public final int lineTop;
 
         Pose(float scale, float pivotX, float pivotY, float translationX, float translationY, int left,
              int top, int right, int bottom, float radiusPx, int barTop, int columnLeft, int columnTop,
              int stripTop, int handleTop, int sheetTop, int sheetBottom, int bottomInset, int paneLeft,
              int handleHeight) {
+            this(scale, pivotX, pivotY, translationX, translationY, left, top, right, bottom, radiusPx, barTop,
+                columnLeft, columnTop, stripTop, handleTop, sheetTop, sheetBottom, bottomInset, paneLeft,
+                handleHeight, -1);
+        }
+
+        Pose(float scale, float pivotX, float pivotY, float translationX, float translationY, int left,
+             int top, int right, int bottom, float radiusPx, int barTop, int columnLeft, int columnTop,
+             int stripTop, int handleTop, int sheetTop, int sheetBottom, int bottomInset, int paneLeft,
+             int handleHeight, int lineTop) {
             this.scale = scale;
             this.pivotX = pivotX;
             this.pivotY = pivotY;
@@ -146,6 +160,12 @@ public final class MiniatureGeometry {
             this.bottomInset = bottomInset;
             this.paneLeft = paneLeft;
             this.handleHeight = handleHeight;
+            this.lineTop = lineTop;
+        }
+
+        /** Whether this is Arrange's pose: the Dock at full size as the board. */
+        public boolean board() {
+            return lineTop >= 0;
         }
 
         /** Whether the miniature is drawn at all: a window too short for it hides it, the controls stay. */
@@ -170,7 +190,8 @@ public final class MiniatureGeometry {
                 && other.stripTop == stripTop && other.handleTop == handleTop
                 && other.sheetTop == sheetTop && other.sheetBottom == sheetBottom
                 && other.bottomInset == bottomInset && other.radiusPx == radiusPx
-                && other.paneLeft == paneLeft && other.handleHeight == handleHeight;
+                && other.paneLeft == paneLeft && other.handleHeight == handleHeight
+                && other.lineTop == lineTop;
         }
 
         /** The sheet's card height with the system keyboard {@code imePx} up from the overlay's bottom. */
@@ -237,6 +258,60 @@ public final class MiniatureGeometry {
         return new Pose(scale, pivotX, 0f, translationX, translationY, left, top, left + width, bottom,
             room.dp(CORNER_DP), barTop, left + width + gap, top, stripTop, handleTop, sheetTop,
             Math.max(sheetTop, room.height), room.bottomInset, gap, room.dp(HANDLE_DP));
+    }
+
+    /** The preview buttons Arrange keeps in its line: Home, Workspace and Keyboard. */
+    public static final int BOARD_BUTTONS = 3;
+
+    /**
+     * Arrange's pose (spec "Arrange: the Dock as a board"): the live shell translated so the Dock's
+     * own rect ({@code dockLeft}..{@code dockBottom}, the shell's own px) stands under the bar at its
+     * real size, the stage's hole the Dock's rect grown by {@link #GAP_DP}. Under it one line: the
+     * meter at the start, the preview buttons in a row at the end. The sheet takes the rest, down to
+     * {@link #MIN_CARD_DP}; only a Dock taller than that leaves scales down. Too wide for the window
+     * it scales to fit the width. A wide window stands the board on the left and the sheet beside
+     * it, as the miniature's pose does. The pivot is the miniature's (the shell's top centre), so the
+     * glide between the two poses moves every point in a straight line. No strip, no handle.
+     */
+    @NonNull
+    public static Pose board(@NonNull Room room, int dockLeft, int dockTop, int dockRight, int dockBottom) {
+        int gap = room.dp(GAP_DP);
+        int barTop = room.topInset + gap / 2;
+        int top = barTop + room.barHeight + gap;
+        int usableBottom = room.height - room.bottomInset;
+        int dockWidth = Math.max(1, dockRight - dockLeft);
+        int dockHeight = Math.max(1, dockBottom - dockTop);
+        int line = room.dp(COLUMN_DP);
+        boolean wide = room.width > room.height;
+        // The width the board may take (its hole's gap both sides) and the height, with the line under it.
+        // Portrait: the whole width, so a Docked Dock (edge to edge) keeps its real size; its hole may
+        // reach past the window's sides.
+        float roomWidth = wide ? room.width * (1f - SIDE_SHEET_SHARE) - 3f * gap : room.width;
+        // Under the bar: the hole's gap, the board, the hole's gap, a gap, the line, a gap (then the sheet).
+        float roomHeight = (wide ? usableBottom : usableBottom - room.dp(MIN_CARD_DP)) - top - 4f * gap - line;
+        float scale = Math.min(1f, Math.min(roomWidth / dockWidth, roomHeight / dockHeight));
+        scale = Math.max(HIDDEN_SCALE, scale);
+        int width = Math.round(dockWidth * scale);
+        int height = Math.round(dockHeight * scale);
+        int boardLeft = wide ? 2 * gap : (room.width - width) / 2;
+        int boardTop = top + gap;
+        float pivotX = room.shellWidth / 2f;
+        float translationX = boardLeft - room.shellLeft - pivotX - (dockLeft - pivotX) * scale;
+        float translationY = boardTop - room.shellTop - dockTop * scale;
+        int left = boardLeft - gap;
+        int right = boardLeft + width + gap;
+        int bottom = boardTop + height + gap;
+        int lineTop = bottom + gap;
+        // The line is at least as wide as its buttons: a narrow board (a rail) widens it, never the hole.
+        // Inside the window, whatever the hole: a hole past its sides keeps the line on screen.
+        int lineLeft = Math.max(left, gap);
+        int lineRight = Math.min(room.width - gap, Math.max(right, lineLeft + BOARD_BUTTONS * line));
+        int columnLeft = lineRight - BOARD_BUTTONS * line;
+        int paneLeft = wide ? lineRight + gap : gap;
+        int sheetTop = wide ? top : lineTop + line + gap;
+        return new Pose(scale, pivotX, 0f, translationX, translationY, left, top, right, bottom,
+            room.dp(CORNER_DP), barTop, columnLeft, lineTop, sheetTop, sheetTop, sheetTop,
+            Math.max(sheetTop, room.height), room.bottomInset, paneLeft, 0, lineTop);
     }
 
     /**

@@ -754,11 +754,12 @@ public final class DockEditorController {
             DockItem item = itemAt(spot);
             if (item != null) gone.add(item);
         }
-        DockEdit.Result result = DockEdit.removeAll(layouts(), mKind, mSelection.items);
+        DockLayouts before = layouts();
+        DockEdit.Result result = DockEdit.removeAll(before, mKind, mSelection.items);
         closeCardQuietly();
         if (step(result, null)) {
             select(Selection.NONE);
-            offerUndo(gone);
+            offerUndo(gone, before);
         }
     }
 
@@ -775,12 +776,21 @@ public final class DockEditorController {
     }
 
     /** Says what was removed and offers to take that step back while it is still the last one. */
-    private void offerUndo(@NonNull List<DockItem> gone) {
+    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before) {
         if (mScreen == null || mSession == null || gone.isEmpty()) return;
         // Bound to the step itself: after an Undo and another edit the depth repeats, the token does not.
-        long step = mSession.lastStepToken();
+        DockEditSession session = mSession;
+        long step = session.lastStepToken();
+        DockLayouts after = layouts();
+        DockEditSession.Sink sink = mHost.sink();
         mScreen.removed(gone, () -> {
-            if (mSession != null && mSession.isNewestStep(step)) undo();
+            if (mSession == session) {
+                if (session.isNewestStep(step)) undo();
+                return;
+            }
+            // Edit mode closed while the notice stood: the action still puts the items back, as long
+            // as nothing has changed the Dock since the removal.
+            if (mSession == null && after.equals(sink.live())) sink.save(before);
         });
     }
 

@@ -1533,4 +1533,125 @@ public class DockThingsIntegrationTest {
             if (mListener != null) mListener.onGeometryChanged();
         }
     }
+
+    // ------------------------------------------------------------------------------ the board's review fixes
+
+    /** Terminal: a, b, _, c over a row of four free cells, so a key may reach one line down. */
+    private void openTwoRows() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        List<DockItem> top = new ArrayList<>();
+        top.add(DockItem.button(DockButton.of(DockAct.key("a")), 0));
+        top.add(DockItem.button(DockButton.of(DockAct.key("b")), 1));
+        top.add(DockItem.button(DockButton.of(DockAct.key("c")), 3));
+        DockLayout layout = DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false, top),
+            DockRow.of(DockRow.Show.ALWAYS, false, new ArrayList<>())));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        openAsStored();
+    }
+
+    @Test
+    public void horizontalCornerDragKeepsHeight() {
+        openTwoRows();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        Thing.Box key = thing(b).onScreen();
+        // Pressed low in the corner's box, under the key: only the finger's travel sizes it.
+        float downY = key.bottom + 15f;
+        ThingProvider.Handle corner = things.handleAt(key.right - 2f, downY, editMode.selection);
+        assertNotNull(corner);
+        assertTrue(things.beginSize(corner, key.right - 2f, downY));
+        things.size(key.left + 2 * CELL + 1f, downY);
+        things.endSize(false);
+        DockItem widened = at(DockLayoutKind.TERMINAL, 1);
+        assertNotNull(widened);
+        assertEquals(2, widened.width());
+        assertEquals("a sideways drag keeps the height", 1, widened.height());
+    }
+
+    @Test
+    public void cornerResizeSettlesAtFingerUp() {
+        open();
+        DockLayouts before = DockLayoutStore.shared(activity).current();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        Thing.Box key = thing(b).onScreen();
+        ThingProvider.Handle corner = things.handleAt(key.right - 2f, key.bottom - 2f, editMode.selection);
+        assertNotNull(corner);
+        int steps = journal.size();
+        assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
+        things.size(key.left + 2 * CELL + 1f, key.bottom - 2f);
+        // The finger lifts back where it started (TouchDispatch forwards the release point).
+        things.size(key.right - 2f, key.bottom - 2f);
+        things.endSize(false);
+        assertEquals("the layout is as it was", before, DockLayoutStore.shared(activity).current());
+        assertEquals("no step", steps, journal.size());
+    }
+
+    @Test
+    public void removalNoticeDoesNotOfferDeadUndoAfterDone() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        controller().removeSelected();
+        assertNull(at(DockLayoutKind.TERMINAL, 1));
+        Runnable undo = things.lastUndoForTest();
+        assertNotNull("the notice offers Undo", undo);
+        // Done: the visit ends while the notice still stands; its action still puts the key back.
+        things.attach(null);
+        assertFalse(things.isOpen());
+        undo.run();
+        assertNotNull("Undo still restores the item", at(DockLayoutKind.TERMINAL, 1));
+    }
+
+    @Test
+    public void selectedItemExposesResizeAction() {
+        open();
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        android.view.accessibility.AccessibilityNodeInfo info = overlay.createAccessibilityNodeInfo();
+        android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction wider = null;
+        for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction action : info.getActionList()) {
+            if (action.getId() == com.termux.R.id.dock_editor_action_wider) wider = action;
+        }
+        assertNotNull("a named Wider action", wider);
+        assertEquals(activity.getString(com.termux.R.string.dock_editor_wider), String.valueOf(wider.getLabel()));
+        assertTrue(overlay.performAccessibilityAction(com.termux.R.id.dock_editor_action_wider, null));
+        assertEquals(2, at(DockLayoutKind.TERMINAL, 1).width());
+    }
+
+    @Test
+    public void carryReplacesBarWithBin() {
+        open();
+        List<String> heard = new ArrayList<>();
+        android.graphics.RectF barRect = new android.graphics.RectF(0f, 0f, 1000f, 120f);
+        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
+            @Override public void onCarry(boolean carrying) { heard.add(carrying ? "bin" : "controls"); }
+            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(barRect); }
+            @Override public void onBinHover(boolean over) { heard.add(over ? "over" : "off"); }
+        });
+        assertTrue(things.overlay().board());
+        String b = id(0, 0, 1);
+        // Carried and let go on the Dock: the controls come back.
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        things.endMove(true);
+        assertEquals("[bin, controls]", heard.toString());
+        heard.clear();
+        // Carried onto the bar's bin: removed, and the controls come back.
+        editMode.select(b);
+        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
+        DockEditorStage.Box bin = things.overlay().binBox();
+        assertNotNull(bin);
+        things.move(500f, 60f);
+        assertTrue(things.overlay().overBin());
+        things.endMove(false);
+        assertNull("the bar's bin accepted the drop", at(DockLayoutKind.TERMINAL, 1));
+        assertEquals("[bin, over, controls]", heard.toString());
+        things.arrange(false, null);
+        assertFalse(things.overlay().board());
+        assertEquals(0f, things.overlay().getAlpha(), 0f);
+    }
 }

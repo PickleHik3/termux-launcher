@@ -17167,7 +17167,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     void openDockEditor() {
         if (mControlBar == null) return;
-        mEditMode.openOn(com.termux.app.things.ThingIds.DOCK);
+        mEditMode.openArrange();
     }
 
     /**

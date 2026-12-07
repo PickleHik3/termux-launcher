@@ -247,4 +247,6 @@
     <string name="edit_mode_preview_palette">Show the command palette</string>
     <string name="edit_mode_back">Back</string>
     <string name="edit_mode_sheet_handle">Raise or lower the controls</string>
+    <string name="edit_mode_status_width">Width</string>
+    <string name="edit_mode_status_pieces">Shows in the Dock</string>
 </resources>

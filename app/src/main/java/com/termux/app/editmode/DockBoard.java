@@ -1,0 +1,59 @@
+package com.termux.app.editmode;
+
+import android.graphics.RectF;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * The Dock as Arrange's board (spec "Arrange: the Dock as a board"): what edit mode needs from the
+ * Dock's things to stand the live Dock under the bar at full size and draw the board over it. The
+ * Dock's provider implements it; edit mode finds it among its providers.
+ */
+public interface DockBoard {
+
+    /** The bin that stands in the bar's place while an item is carried. */
+    interface Bin {
+        /** An item is picked up ({@code carrying}) or let go. */
+        void onCarry(boolean carrying);
+
+        /** The bin's rectangle in the desktop's own screen px, or null while there is none. */
+        @Nullable RectF binRect();
+
+        /** The finger came over the bin or left it. */
+        void onBinHover(boolean over);
+    }
+
+    /** What the Dock card's Arrange items row runs; null takes it away. */
+    void setArrangeOpener(@Nullable Runnable open);
+
+    /** The Dock's rect in the desktop's screen px (left, top, right, bottom) into {@code out}; false with no Dock laid out. */
+    boolean dockRect(@NonNull int[] out);
+
+    /** Arrange begins ({@code on}: the board is drawn, carries hand their bin to {@code bin}) or ends. */
+    void arrange(boolean on, @Nullable Bin bin);
+
+    /** The shell's transform now (the one mapper's numbers), so the board is drawn where the Dock stands. */
+    void drawBoard(float scale, float pivotX, float pivotY, float translationX, float translationY);
+
+    /** Whether the board shows the rows that appear while typing. */
+    boolean typingShown();
+
+    /** Shows the rows that appear while typing ({@code typing}) or those with the keyboard down. */
+    void showTyping(boolean typing);
+
+    /** The board's free cells now (the meter line). */
+    int freeCells();
+
+    /** The status block's width in the Dock in front, cells; -1 with none. */
+    int statusWidth();
+
+    /** Gives the status block {@code cells} cells, as one step. */
+    void setStatusWidth(int cells);
+
+    /** The status block's pieces ({@code StatusPieces} bits); -1 with none. */
+    int statusPieces();
+
+    /** Shows {@code pieces} in the status block, as one step. */
+    void setStatusPieces(int pieces);
+}

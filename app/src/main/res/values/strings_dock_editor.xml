@@ -111,7 +111,7 @@
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Pinned apps</string>
     <string name="dock_editor_block_az">A–Z</string>
-    <string name="dock_editor_block_place">Place</string>
+    <string name="dock_editor_block_place">Workspaces</string>
     <string name="dock_editor_block_marks">Marks</string>
     <string name="dock_editor_block_readings">Readings</string>
     <string name="dock_editor_block_search">Search field</string>
@@ -236,8 +236,23 @@
     <string name="dock_quick_text">Text</string>
     <string name="dock_quick_app">App shortcut</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
-    <string name="dock_status_place">Place</string>
+    <string name="dock_status_place">Workspaces</string>
     <string name="dock_status_marks">Marks</string>
     <string name="dock_status_readings">Readings</string>
     <string name="dock_apps_az">A–Z strip</string>
+    <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
+    <string name="dock_editor_wider">Make wider</string>
+    <string name="dock_editor_narrower">Make narrower</string>
+    <string name="dock_editor_taller">Make taller</string>
+    <string name="dock_editor_shorter">Make shorter</string>
+    <!-- Arrange: the Dock's board in edit mode. -->
+    <string name="dock_board_arrange">Arrange items</string>
+    <string name="dock_board_title">Arrange</string>
+    <string name="dock_board_shelf">Add to the Dock</string>
+    <string name="dock_board_shelf_line">Tap to add, or hold and drag onto the board.</string>
+    <string name="dock_board_drop_bin">Drop here to remove</string>
+    <plurals name="dock_board_free">
+        <item quantity="one">%d cell free</item>
+        <item quantity="other">%d cells free</item>
+    </plurals>
 </resources>

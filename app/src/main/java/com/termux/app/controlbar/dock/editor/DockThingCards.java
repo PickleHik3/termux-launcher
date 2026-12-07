@@ -178,7 +178,7 @@ final class DockThingCards {
      * and Copy as quiet words. The tab stands in edit mode, so a rebuild keeps it.
      */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
-                     @NonNull DockThings.EditMode editMode) {
+                     @NonNull DockThings.EditMode editMode, @androidx.annotation.Nullable Runnable arrange) {
         Context context = holder.getContext();
         LinearLayout stack = new LinearLayout(context);
         stack.setOrientation(LinearLayout.VERTICAL);
@@ -213,6 +213,14 @@ final class DockThingCards {
         moveInto(appearance, editMode.appearanceRows());
         // Layout: the grid, then the rows edit mode keeps, then Reset and Copy.
         LinearLayout layoutTab = group(context);
+        // Arrange items first: the Dock as a board at full size, where its items are worked on.
+        if (arrange != null) {
+            LinearLayout arrangeRow = new LinearLayout(context);
+            arrangeRow.setOrientation(LinearLayout.HORIZONTAL);
+            arrangeRow.setGravity(Gravity.CENTER_VERTICAL);
+            layoutTab.addView(arrangeRow);
+            quiet(context, arrangeRow, R.string.dock_board_arrange, arrange);
+        }
         DockLayout layout = controller.layout();
         DockEditorCards.slider(context, layoutTab, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
             DockLayout.MAX_CELLS, 1, layout.cells(), String::valueOf, controller::setCells,

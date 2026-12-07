@@ -46,12 +46,20 @@ public final class EditModeCarry {
         public final int startPlace;
         public final int movedTo;
         public final boolean raised;
+        /** Whether Arrange stood (the Dock as a board). */
+        public final boolean arranging;
 
         public Header(@NonNull String card, int tab, int startPlace, int movedTo) {
             this(card, tab, startPlace, movedTo, false);
         }
 
         public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised) {
+            this(card, tab, startPlace, movedTo, raised, false);
+        }
+
+        public Header(@NonNull String card, int tab, int startPlace, int movedTo, boolean raised,
+                      boolean arranging) {
+            this.arranging = arranging;
             this.card = card;
             this.tab = Math.max(0, tab);
             this.startPlace = startPlace;
@@ -68,6 +76,7 @@ public final class EditModeCarry {
         if (header.startPlace != EditPlaces.STAY) out.append(";start=").append(header.startPlace);
         if (header.movedTo != EditPlaces.STAY) out.append(";moved=").append(header.movedTo);
         if (header.raised) out.append(";raised=1");
+        if (header.arranging) out.append(";arrange=1");
         return out.toString();
     }
 
@@ -77,6 +86,7 @@ public final class EditModeCarry {
         String[] parts = line.split(";");
         int tab = 0;
         boolean raised = false;
+        boolean arranging = false;
         int start = EditPlaces.STAY;
         int moved = EditPlaces.STAY;
         for (int i = 1; i < parts.length; i++) {
@@ -88,12 +98,13 @@ public final class EditModeCarry {
                 if (key.equals("tab")) tab = Math.max(0, Integer.parseInt(value));
                 else if (key.equals("text")) tab = value.equals("1") ? 1 : 0;
                 else if (key.equals("raised")) raised = value.equals("1");
+                else if (key.equals("arrange")) arranging = value.equals("1");
                 else if (key.equals("start")) start = Integer.parseInt(value);
                 else if (key.equals("moved")) moved = Integer.parseInt(value);
             } catch (NumberFormatException ignored) {
                 // keeps the default
             }
         }
-        return new Header(parts.length == 0 ? "" : parts[0], tab, start, moved, raised);
+        return new Header(parts.length == 0 ? "" : parts[0], tab, start, moved, raised, arranging);
     }
 }

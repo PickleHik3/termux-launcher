@@ -42,6 +42,23 @@ public final class MiniatureMapper {
         set(1f, 0f, 0f, 0f, 0f);
     }
 
+    /** The pivot and translation now, px; with {@link #scale} the whole transform. */
+    public float pivotX() {
+        return mPivotX;
+    }
+
+    public float pivotY() {
+        return mPivotY;
+    }
+
+    public float translationX() {
+        return mTranslationX;
+    }
+
+    public float translationY() {
+        return mTranslationY;
+    }
+
     public float scale() {
         return mScale;
     }

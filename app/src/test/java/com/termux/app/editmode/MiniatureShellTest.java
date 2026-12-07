@@ -476,4 +476,137 @@ public class MiniatureShellTest {
         assertFalse(ring.outlines().isEmpty());
         controller.leave();
     }
+
+    // ---------------------------------------------------------------- Arrange's board
+
+    /** A Dock of one row at the shell's bottom, as the board: its rect and its one key. */
+    private final class FakeBoard implements ThingProvider, DockBoard {
+        boolean arranging;
+        boolean typing;
+        @Nullable Runnable opener;
+        final Thing dock = new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock",
+            () -> new Thing.Box(0, shellBottom() - 200, shell.getWidth(), shellBottom()));
+        final Thing key = new Thing("dock:0.0.0", "dock-item", ThingIds.DOCK, "Esc",
+            () -> new Thing.Box(40, shellBottom() - 150, 140, shellBottom() - 50));
+
+        private int shellBottom() {
+            int[] at = new int[2];
+            shell.getLocationOnScreen(at);
+            return at[1] + shell.getHeight();
+        }
+
+        @Nullable @Override public Thing hitTest(float x, float y) {
+            Thing.Box box = key.onScreen();
+            return box != null && box.contains(x, y) ? key : null;
+        }
+        @Override public void things(@NonNull List<Thing> out) {
+            out.add(dock);
+            out.add(key);
+        }
+        @Override public void setArrangeOpener(@Nullable Runnable open) { opener = open; }
+        @Override public boolean dockRect(@NonNull int[] out) {
+            Thing.Box box = dock.onScreen();
+            if (box == null) return false;
+            out[0] = Math.round(box.left);
+            out[1] = Math.round(box.top);
+            out[2] = Math.round(box.right);
+            out[3] = Math.round(box.bottom);
+            return true;
+        }
+        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) { arranging = on; }
+        @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
+        @Override public boolean typingShown() { return typing; }
+        @Override public void showTyping(boolean shown) { typing = shown; }
+        @Override public int freeCells() { return 7; }
+        @Override public int statusWidth() { return -1; }
+        @Override public void setStatusWidth(int cells) { }
+        @Override public int statusPieces() { return -1; }
+        @Override public void setStatusPieces(int pieces) { }
+    }
+
+    @NonNull
+    private FakeBoard arrange() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        assertNotNull("the Dock card's row can open Arrange", board.opener);
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertTrue(board.arranging);
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        assertTrue("the board pose stands", pose.board());
+        assertTrue(shell.hasContentTransform());
+        return board;
+    }
+
+    @Test public void everyLeavePathRestoresTheShellFromTheBoardPose() {
+        FakeBoard board = arrange();
+        controller.leave();
+        assertFalse("Done puts the shell back at full size", shell.hasContentTransform());
+        assertFalse(board.arranging);
+        assertFalse(controller.isArranging());
+
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.leaveForRebuild();
+        assertFalse("a rebuild puts the shell back", shell.hasContentTransform());
+        assertFalse(board.arranging);
+
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        layer.removeAllViews();
+        assertFalse("a detach puts the shell back", shell.hasContentTransform());
+        controller.leave();
+    }
+
+    @Test public void backOutOfArrangeReturnsToTheDockCardAndThenLeaves() {
+        FakeBoard board = arrange();
+        assertEquals("the shelf: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
+        assertEquals("7 cells free", String.valueOf(controller.boardMeter().getText()));
+        assertTrue(controller.onBack());
+        assertFalse("Back leaves Arrange", controller.isArranging());
+        assertFalse(board.arranging);
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertTrue("edit mode stays open", controller.isOpen());
+        assertFalse("the miniature again", controller.pose().board());
+    }
+
+    @Test public void pickingADockItemEntersArrangeAndAnotherThingLeavesIt() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.select("dock:0.0.0");
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertEquals("dock:0.0.0", controller.selectedThing());
+        controller.select("widget:7");
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertFalse(board.arranging);
+    }
+
+    @Test public void theBinTakesTheBarsPlaceWhileCarryingAndTheControlsReturn() {
+        arrange();
+        View bin = controller.binView();
+        assertNotNull(bin);
+        assertEquals(View.GONE == bin.getVisibility() || View.INVISIBLE == bin.getVisibility(), true);
+        controller.bin().onCarry(true);
+        assertEquals(View.VISIBLE, bin.getVisibility());
+        assertNotNull("the bar's rect in the desktop's px", controller.bin().binRect());
+        controller.bin().onCarry(false);
+        assertTrue(bin.getVisibility() != View.VISIBLE);
+    }
+
+    @Test public void theKeyboardPreviewShowsTheTypingRowsOnTheBoard() {
+        FakeBoard board = arrange();
+        View keyboardButton = controller.previewKeyboardButton();
+        assertNotNull(keyboardButton);
+        assertEquals("offered in Arrange, Home too", View.VISIBLE, keyboardButton.getVisibility());
+        keyboardButton.performClick();
+        assertTrue(board.typing);
+        assertFalse("no keyboard rises", keyboard);
+    }
 }

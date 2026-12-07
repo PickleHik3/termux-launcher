@@ -51,7 +51,8 @@ import java.util.Objects;
  * while it follows Terminal is Terminal's). The Dock's own card is edit mode's; this adds its grid
  * section ({@link #dockSection}). Cards for items and rows are {@link #itemCard} and {@link #rowCard}.
  */
-public final class DockThings implements ThingProvider, AddTarget, DockEditorController.Screen {
+public final class DockThings implements ThingProvider, AddTarget, DockEditorController.Screen,
+    com.termux.app.editmode.DockBoard {
 
     /** The kind of a key, button or block in the Dock. */
     public static final String KIND_ITEM = "dock-item";
@@ -330,7 +331,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         // ring at the Dock's unscaled place over the keyboard. The Dock's rows and items are reached
         // through the list and, later, the Arrange board; until then nothing of it is drawn here
         // (alpha 0 skips the drawing and leaves the view's behaviour as it was).
-        overlay.setAlpha(0f);
+        overlay.setAlpha(mArranging ? 1f : 0f);
+        overlay.setBoard(mArranging);
+        if (mArranging) overlay.setCarryHost(mCarryHost);
         overlay.setRowSwipe(new DockEditorOverlay.RowSwipe() {
             @Override public boolean begin(int row, float downX, float downY, float x, float y, long downTime) {
                 if (Math.abs(x - downX) <= Math.abs(y - downY) || !beginRowSwipe(row, downX, x)) return false;
@@ -848,6 +851,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             : context.getString(R.string.dock_editor_removed_many, items.size());
         com.termux.app.notice.AppNotice.undoable(context, words, context.getString(R.string.home_item_removed_undo_hint),
             undo, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+        mLastUndo = undo;
     }
 
     @NonNull
@@ -921,6 +925,161 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
+    }
+
+    // ------------------------------------------------------------------------------ Arrange's board
+
+    @Nullable private Runnable mArrangeOpener;
+    /** Whether edit mode stands the Dock as Arrange's board: the overlay draws it then, and only then. */
+    private boolean mArranging;
+    /** Whether the board shows the typing rows because Arrange's Keyboard preview asked (not the keyboard). */
+    private boolean mTypingPreview;
+    @Nullable private DockEditorOverlay.CarryHost mCarryHost;
+
+    @Override
+    public void setArrangeOpener(@Nullable Runnable open) {
+        if (mArrangeOpener == open) return;
+        mArrangeOpener = open;
+        mHolderShows = null;
+        render();
+    }
+
+    @Override
+    public boolean dockRect(@NonNull int[] out) {
+        Geometry geometry = geometry();
+        if (geometry.isEmpty() || mOverlay == null) return false;
+        origin();
+        out[0] = geometry.card.left + mAt[0];
+        out[1] = geometry.card.top + mAt[1];
+        out[2] = geometry.card.right + mAt[0];
+        out[3] = geometry.card.bottom + mAt[1];
+        return out[2] > out[0] && out[3] > out[1];
+    }
+
+    @Override
+    public void arrange(boolean on, @Nullable com.termux.app.editmode.DockBoard.Bin bin) {
+        mArranging = on;
+        mCarryHost = !on || bin == null ? null : new DockEditorOverlay.CarryHost() {
+            @Override public void onCarry(boolean carrying) {
+                bin.onCarry(carrying);
+            }
+
+            @Nullable @Override public android.graphics.RectF binRect() {
+                android.graphics.RectF rect = bin.binRect();
+                if (rect == null) return null;
+                // The bin comes in the desktop's screen px; the overlay hit-tests in its own.
+                origin();
+                rect.offset(-mAt[0], -mAt[1]);
+                return rect;
+            }
+
+            @Override public void onBinHover(boolean over) {
+                bin.onBinHover(over);
+            }
+        };
+        DockEditorOverlay overlay = mOverlay;
+        if (overlay != null) {
+            overlay.setAlpha(on ? 1f : 0f);
+            overlay.setBoard(on);
+            overlay.setCarryHost(mCarryHost);
+            if (!on) overlay.setBoardTransform(1f, 0f, 0f, 0f, 0f);
+        }
+        // The typing rows the preview brought go with Arrange.
+        if (!on && mTypingPreview) showTyping(!typingShown());
+    }
+
+    @Override
+    public void drawBoard(float scale, float pivotX, float pivotY, float translationX, float translationY) {
+        DockEditorOverlay overlay = mOverlay;
+        if (overlay == null) return;
+        origin();
+        // Overlay px -> desktop screen px (+ origin) -> the shell's transform -> overlay px (- origin).
+        overlay.setBoardTransform(scale, pivotX - mAt[0], pivotY - mAt[1], translationX, translationY);
+    }
+
+    @Override
+    public boolean typingShown() {
+        DockEditorController controller = mController;
+        return controller != null && controller.isOpen() && controller.typing();
+    }
+
+    @Override
+    public void showTyping(boolean typing) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.typing() == typing) return;
+        mTypingPreview = !mTypingPreview;
+        controller.toggleTyping();
+    }
+
+    @Override
+    public int freeCells() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return 0;
+        return DockBoardMeter.freeCells(controller.layout(), controller.typing(), controller.page());
+    }
+
+    /** Where the status block stands in the Dock in front, or null with none. */
+    @Nullable
+    private DockEdit.Spot statusSpot() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return null;
+        List<com.termux.app.controlbar.dock.DockRow> rows = controller.layout().rows();
+        for (int r = 0; r < rows.size(); r++) {
+            com.termux.app.controlbar.dock.DockRow row = rows.get(r);
+            int page = com.termux.app.controlbar.DockPages.rowPage(row, controller.page());
+            for (DockItem item : row.itemsOf(page)) {
+                if (item.block() == DockBlock.STATUS) return DockEdit.Spot.of(r, page, item.first());
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private DockItem statusItem() {
+        DockEdit.Spot spot = statusSpot();
+        return spot == null || mController == null ? null : mController.itemAt(spot);
+    }
+
+    @Override
+    public int statusWidth() {
+        DockItem item = statusItem();
+        return item == null ? -1 : item.width();
+    }
+
+    @Override
+    public void setStatusWidth(int cells) {
+        DockEdit.Spot spot = statusSpot();
+        DockItem item = statusItem();
+        if (spot == null || item == null || mController == null) return;
+        int least = com.termux.app.controlbar.dock.StatusPieces.minCells(item);
+        mController.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(least, cells)));
+    }
+
+    @Override
+    public int statusPieces() {
+        DockItem item = statusItem();
+        return item == null ? -1 : item.pieces();
+    }
+
+    @Override
+    public void setStatusPieces(int pieces) {
+        DockEdit.Spot spot = statusSpot();
+        if (spot != null && mController != null) mController.setStatusPieces(spot, pieces);
+    }
+
+    /** The last removal notice's action, for a test. */
+    @Nullable private Runnable mLastUndo;
+
+    @VisibleForTesting
+    @Nullable
+    Runnable lastUndoForTest() {
+        return mLastUndo;
+    }
+
+    /** Whether the board is drawn, for a test. */
+    @VisibleForTesting
+    boolean arranging() {
+        return mArranging;
     }
 
     // ------------------------------------------------------------------------------ cards
@@ -1015,7 +1174,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
             DockEditorCards.build(card, holder, controller, host);
         } else if (dock) {
-            DockThingCards.dock(holder, controller, mEditMode);
+            DockThingCards.dock(holder, controller, mEditMode, mArrangeOpener);
         } else {
             DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode);
         }
