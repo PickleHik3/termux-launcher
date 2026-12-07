@@ -115,6 +115,20 @@ public final class TerminalCard {
         return Math.max(0, index);
     }
 
+    /** The effect the card selects for {@code stored}: None for a Starfield that is not offered. */
+    @NonNull
+    public static String shownEffect(@Nullable String stored, boolean starfieldOffered) {
+        return EFFECTS.get(effectIndex(stored, starfieldOffered));
+    }
+
+    /**
+     * Whether the Screen events and Composite signal rows stand: only under an effect that plays
+     * them, the CRT family ({@link PaneRetroStyle#usesCrt}), as the card shows it.
+     */
+    public static boolean showsCrtSwitches(@Nullable String stored, boolean starfieldOffered) {
+        return PaneRetroStyle.fromId(shownEffect(stored, starfieldOffered)).usesCrt();
+    }
+
     /** How many tiles show: Starfield, the last, only where it is offered. */
     public static int tileCount(boolean starfieldOffered) {
         return starfieldOffered ? EFFECTS.size() : EFFECTS.size() - 1;

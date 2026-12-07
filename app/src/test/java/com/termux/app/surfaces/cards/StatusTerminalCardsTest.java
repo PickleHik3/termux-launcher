@@ -122,6 +122,23 @@ public class StatusTerminalCardsTest {
         assertFalse(StatusBarCard.cameraGapOn(TERMUX_APP.STATUS_BAR_CUTOUT_OFF));
     }
 
+    /**
+     * The EFFECT row's summary names what the card selects, and the Screen events and Composite
+     * signal rows stand only under an effect that plays them (the CRT family).
+     */
+    @Test
+    public void effectSummaryAndCrtSwitchesFollowTheShownEffect() {
+        assertEquals("starfield", TerminalCard.shownEffect("starfield", true));
+        assertEquals("a hidden Starfield reads None", "none",
+            TerminalCard.shownEffect("starfield", false));
+        assertEquals("none", TerminalCard.shownEffect(null, true));
+        assertTrue(TerminalCard.showsCrtSwitches("crt_amber", false));
+        assertFalse("Starfield plays neither", TerminalCard.showsCrtSwitches("starfield", true));
+        assertFalse(TerminalCard.showsCrtSwitches("starfield", false));
+        assertFalse("TFT plays neither", TerminalCard.showsCrtSwitches("tft", true));
+        assertFalse(TerminalCard.showsCrtSwitches("none", true));
+    }
+
     @Test
     public void theTrailAndEffectTilesFollowTheStoredValues() {
         assertEquals(7, TerminalCard.TRAILS.size());

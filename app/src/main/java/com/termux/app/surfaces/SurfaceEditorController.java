@@ -3151,7 +3151,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                             prefs.getTerminalCursorTrailStyle()));
                 case EFFECT:
                     return optionLabel(R.array.settings_terminal_retro_effect_entries,
-                        R.array.settings_terminal_retro_effect_values, prefs.getTerminalRetroEffect());
+                        R.array.settings_terminal_retro_effect_values,
+                        com.termux.app.surfaces.cards.TerminalCard.shownEffect(
+                            prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered()));
                 case TINT_HUE:
                     if (mCard != null && cellRow(mCard, row)) {
                         String[] hues = getResources().getStringArray(
@@ -3267,11 +3269,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 LayoutEditorController layout = mHost.layoutEditor();
                 return layout != null && layout.offers(Element.APPS);
             }
-            // The Screen effect's two switches stand while an effect is on.
+            // The Screen effect's two switches stand while the effect shown plays them.
             if (row == Row.SCREEN_EVENTS || row == Row.COMPOSITE_SIGNAL) {
                 TermuxAppSharedPreferences prefs = prefs();
-                return prefs != null && !com.termux.app.terminal.PaneRetroStyle.NONE.id()
-                    .equals(prefs.getTerminalRetroEffect());
+                return prefs != null && com.termux.app.surfaces.cards.TerminalCard.showsCrtSwitches(
+                    prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered());
             }
             // The keyboard's floating shape stands while it floats, the gap while it is split.
             if (row == Row.KEYBOARD_WIDTH || row == Row.KEYBOARD_FLOAT_HEIGHT
