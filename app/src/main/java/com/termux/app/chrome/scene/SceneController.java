@@ -443,7 +443,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             return;
         }
         Log.i(TAG, "edited shader " + motion + " passed, rebuilding the layer");
-        removeLayer();
+        // The running source stays until the replacement builds (or the layer gives up).
+        removeLayer(false);
         poll();
     }
 
@@ -543,8 +544,18 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
+        SceneLayerView[] built = new SceneLayerView[1];
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
-            reason -> onLayerReverted(spec, reason));
+            new SceneLayerView.Listener() {
+                @Override public void onRevert(@NonNull String reason) {
+                    onLayerReverted(spec, reason);
+                }
+
+                @Override public void onBuilt(@NonNull String source) {
+                    if (built[0] != null && built[0] == mLayer) publishRunning(source);
+                }
+            });
+        built[0] = layer;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, 0);
         // The backdrop's own parent holds the layer, so it sits directly above the backdrop wherever
         // the backdrop lives (the ground layer; the root container before the window layers).
@@ -656,6 +667,11 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void removeLayer() {
+        removeLayer(true);
+    }
+
+    /** {@code cleared}: no program runs after this; false when a rebuilt layer follows at once. */
+    private void removeLayer(boolean cleared) {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
@@ -671,6 +687,37 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.destroy();
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         LiveSceneFrame.clear();
+        if (cleared) publishRunning(null);
+    }
+
+    /** What reads the running program's source; main thread. */
+    public interface RunningListener {
+        /** {@code source} is the text the scene's program was built from, null with none on screen. */
+        void onRunning(@Nullable String source);
+    }
+
+    @Nullable private static String sRunningSource;
+    @Nullable private static RunningListener sRunningListener;
+
+    /**
+     * The source of the shader the wallpaper draws right now: set when a layer's program builds,
+     * cleared when the layer goes. An edit that does not pass leaves it as it was. Main thread.
+     */
+    @Nullable
+    public static String runningSource() {
+        return sRunningSource;
+    }
+
+    /** The one reader of {@link #runningSource} changes (the Starfield panes), or null. Main thread. */
+    public static void setRunningListener(@Nullable RunningListener listener) {
+        sRunningListener = listener;
+    }
+
+    private static void publishRunning(@Nullable String source) {
+        if (source == null ? sRunningSource == null : source.equals(sRunningSource)) return;
+        sRunningSource = source;
+        RunningListener listener = sRunningListener;
+        if (listener != null) listener.onRunning(source);
     }
 
     /**

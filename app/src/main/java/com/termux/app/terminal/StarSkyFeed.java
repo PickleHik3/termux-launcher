@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -11,16 +10,12 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.termux.app.chrome.scene.SceneController;
-import com.termux.app.chrome.scene.ScenePreview;
-import com.termux.app.chrome.scene.ShaderStore;
-import com.termux.app.chrome.scene.WallpaperMotion;
-import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -103,12 +98,13 @@ public final class StarSkyFeed {
     }
 
     /**
-     * Watches the wallpaper choice while the activity is started: on each change of the stored
-     * choice, or of the one Edit mode is trying, the shader in use is compared with the bundled
-     * Starfield off the main thread, and {@link #oneSky} is set from the answer. A new choice
-     * installs a new scene layer, whose layout runs the panes' next pre-draw.
+     * Follows the program the wallpaper actually runs while the activity is started
+     * ({@link SceneController#runningSource}): each time a layer's program builds, or the layer
+     * goes, its source is compared with the bundled Starfield off the main thread and
+     * {@link #oneSky} is set from the answer. A saved edit that does not pass keeps the running
+     * program, and so the sky; one that passes switches the panes only once it is built.
      */
-    public static final class Watch implements SharedPreferences.OnSharedPreferenceChangeListener {
+    public static final class Watch implements SceneController.RunningListener {
 
         private static final ExecutorService READER = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "StarSkyWatch");
@@ -118,8 +114,7 @@ public final class StarSkyFeed {
 
         @NonNull private final Context mContext;
         @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
-        @NonNull private final Runnable mPreviewListener = this::check;
-        @Nullable private SharedPreferences mPrefs;
+        @NonNull private final Executor mReader;
         /** Redrawn when the answer changes, so the panes' next pre-draw reads it. */
         @Nullable private android.view.View mRedraw;
         /** Bumped by every check, so an answer that a later check overtook is dropped. */
@@ -128,55 +123,45 @@ public final class StarSkyFeed {
         @Nullable private volatile String mBundled;
 
         public Watch(@NonNull Context context) {
-            mContext = context.getApplicationContext();
+            this(context, null, READER);
         }
 
-        /** From onStart: listens and checks once. */
+        @VisibleForTesting
+        Watch(@NonNull Context context, @Nullable String bundled, @NonNull Executor reader) {
+            mContext = context.getApplicationContext();
+            mBundled = bundled;
+            mReader = reader;
+        }
+
+        /** From onStart: listens and checks the program running now. */
         @MainThread
-        public void attach(@Nullable SharedPreferences prefs, @Nullable android.view.View redraw) {
+        public void attach(@Nullable android.view.View redraw) {
             detach();
-            mPrefs = prefs;
             mRedraw = redraw;
-            if (prefs != null) prefs.registerOnSharedPreferenceChangeListener(this);
-            ScenePreview.addListener(mPreviewListener);
-            check();
+            SceneController.setRunningListener(this);
+            onRunning(SceneController.runningSource());
         }
 
         /** From onStop. */
         @MainThread
         public void detach() {
-            SharedPreferences prefs = mPrefs;
-            mPrefs = null;
-            if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
+            SceneController.setRunningListener(null);
             mRedraw = null;
-            ScenePreview.removeListener(mPreviewListener);
             mGeneration++;
         }
 
-        @Override
-        public void onSharedPreferenceChanged(SharedPreferences prefs, @Nullable String key) {
-            if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
-                || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key))
-                check();
-        }
-
         @MainThread
-        private void check() {
+        @Override
+        public void onRunning(@Nullable String source) {
             int generation = ++mGeneration;
-            SharedPreferences prefs = mPrefs;
-            WallpaperMotion previewed = ScenePreview.motion();
-            WallpaperMotion motion = previewed != null ? previewed
-                : prefs == null ? WallpaperMotion.photo() : ShaderStore.readMotion(prefs);
-            if (!SceneController.isSupported() || motion.kind != WallpaperMotion.Kind.SHADER
-                || motion.id == null) {
+            if (source == null) {
                 answer(false);
                 return;
             }
-            File source = ShaderStore.sourceFile(mContext, motion.id);
-            READER.execute(() -> {
+            mReader.execute(() -> {
                 String bundled = mBundled;
                 if (bundled == null) mBundled = bundled = readAsset(mContext, STARFIELD_ASSET);
-                boolean match = sameSource(ShaderStore.readText(source), bundled);
+                boolean match = sameSource(source, bundled);
                 mMain.post(() -> {
                     if (generation == mGeneration) answer(match);
                 });

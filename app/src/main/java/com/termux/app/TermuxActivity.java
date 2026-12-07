@@ -3208,8 +3208,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mScene != null && mPreferences != null) {
             if (mStarSkyWatch == null)
                 mStarSkyWatch = new com.termux.app.terminal.StarSkyFeed.Watch(this);
-            mStarSkyWatch.attach(mPreferences.getSharedPreferences(),
-                findViewById(R.id.activity_termux_root_view));
+            mStarSkyWatch.attach(findViewById(R.id.activity_termux_root_view));
         }
         Logger.logDebug(LOG_TAG, "onStart");
     

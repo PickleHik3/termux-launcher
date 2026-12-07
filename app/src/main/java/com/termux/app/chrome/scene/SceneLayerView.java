@@ -167,6 +167,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public interface Listener {
         /** The shader cannot go on: the choice should go back to photo. {@code reason} is a REVERT_* constant. */
         void onRevert(@NonNull String reason);
+
+        /** A program built from {@code source} is now the one this layer draws. */
+        default void onBuilt(@NonNull String source) {}
     }
 
     private static final FrameProbe.Source FRAMES = FrameProbe.source("scene");
@@ -497,6 +500,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         Loop loop = mLoop;
         if (loop == null || !mRun || mAwake) return;
         if (mKickPending.compareAndSet(false, true)) loop.handler.post(loop.kick);
+    }
+
+    /** Tells the listener, on the main thread, which source the running program was built from. */
+    private void built(@NonNull String source) {
+        mMain.post(() -> {
+            if (mReverted || mDestroyed) return;
+            mListener.onBuilt(source);
+        });
     }
 
     private void revert(@NonNull String reason) {
@@ -973,6 +984,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mHeavy.reset();
                 mWantsPan = gl.shader().has(ShaderPrelude.TL_VIEW_OFFSET);
                 Log.i(TAG, "shader built (" + gl.shader().built.flavour + ") from " + mSpec.source.getName());
+                built(text);
             } catch (GlShader.CompileException e) {
                 Log.e(TAG, "shader does not build:\n" + e.getMessage());
                 if (mSpec.debugFile) {
