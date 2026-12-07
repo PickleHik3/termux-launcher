@@ -36325,9 +36325,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mPaneController != null) mPaneController.repaintLinuxPaneBorders();
                     scheduleTerlMarks();
                 }
-                @Override public void edgeRowsChanged(long id, int top, int bottom) {
-                    if (mTilingDesktop != null) mTilingDesktop.linuxEdgeRows(id, top, bottom);
-                }
                 @Override public void offerForceClose(@NonNull String appName, @NonNull Runnable forceClose) {
                     com.termux.app.notice.AppNotice.undoable(TermuxActivity.this,
                         getString(R.string.linux_window_force_close_title, appName),
@@ -36361,6 +36358,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
+        mLinuxWindows.setEdgeRowListener((id, top, bottom) -> {
+            if (mTilingDesktop != null) mTilingDesktop.linuxEdgeRows(id, top, bottom);
+        });
         mLinuxWindows.setReplayEndedListener(() -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxReplayEnded();
         });

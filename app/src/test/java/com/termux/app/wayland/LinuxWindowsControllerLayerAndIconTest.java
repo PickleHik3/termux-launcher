@@ -73,13 +73,11 @@ public class LinuxWindowsControllerLayerAndIconTest {
             new Class<?>[] {LinuxWindowsController.Host.class}, (proxy, method, args) -> {
                 if (method.getName().equals("addWindow")) added.add((Long) args[0]);
                 if (method.getName().equals("chipsChanged")) chipRefreshes++;
-                if (method.getName().equals("edgeRowsChanged")) {
-                    edgeRows.add(new long[] {(Long) args[0], (Integer) args[1], (Integer) args[2]});
-                }
                 if (method.getName().equals("iconLookup")) return LinuxWindowIcons.Lookup.NONE;
                 return zero(method.getReturnType());
             });
         controller = new LinuxWindowsController(app, host);
+        controller.setEdgeRowListener((id, top, bottom) -> edgeRows.add(new long[] {id, top, bottom}));
         controller.start();
         shadowOf(Looper.getMainLooper()).idle();
         assertNotNull("the controller listens to the host", callback);
