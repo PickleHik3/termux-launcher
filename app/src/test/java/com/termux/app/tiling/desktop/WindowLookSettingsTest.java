@@ -45,7 +45,7 @@ public class WindowLookSettingsTest {
         assertEquals("tiles are nearly square", 4, look.cornerDp());
         assertFalse(look.titleBarAtBottom());
         assertTrue(look.rimOn());
-        assertEquals("accent", look.rimColour());
+        assertEquals("the primary role", "primary", look.rimColour());
         assertEquals(0, look.unfocusedDimPercent());
         assertEquals(100, look.linuxOpacity("firefox"));
     }

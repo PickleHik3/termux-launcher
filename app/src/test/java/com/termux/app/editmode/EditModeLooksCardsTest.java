@@ -242,8 +242,8 @@ public class EditModeLooksCardsTest {
         return at[1];
     }
 
-    /** The Wallpaper thing's card (a registered card, not edit mode's own slot) shows the stored Theme and Drift as built. */
-    @Test public void theWallpaperCardShowsTheStoredThemeAndDriftWhenBuilt() {
+    /** The Wallpaper thing's card (a registered card, not edit mode's own slot) shows the stored Parallax as built; Theme is Global's. */
+    @Test public void theWallpaperCardShowsTheStoredParallaxWhenBuiltAndThemeIsOnGlobalsColourTab() {
         theme = "true";
         drift = true;
         controller.registerCard(com.termux.app.things.ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
@@ -251,7 +251,6 @@ public class EditModeLooksCardsTest {
                 android.widget.LinearLayout card = new android.widget.LinearLayout(context);
                 card.setOrientation(android.widget.LinearLayout.VERTICAL);
                 card.addView(controller.wallpaperLooks(context));
-                card.addView(controller.wallpaperTheme(context));
                 return card;
             }
         });
@@ -259,7 +258,11 @@ public class EditModeLooksCardsTest {
         idle();
         Switch driftSwitch = findByDescription(layer, Switch.class, label(R.string.edit_mode_drift));
         assertNotNull(driftSwitch);
-        assertTrue("Drift shows on while it is stored on", driftSwitch.isChecked());
+        assertTrue("Parallax shows on while it is stored on", driftSwitch.isChecked());
+        assertNull("Theme left the Wallpaper card", find(layer, label(R.string.appearance_theme_dark)));
+        controller.openOn(com.termux.app.things.ThingIds.GLOBAL);
+        idle();
+        tab(R.string.edit_mode_tab_colour);
         View dark = find(layer, label(R.string.appearance_theme_dark));
         View light = find(layer, label(R.string.appearance_theme_light));
         assertNotNull(dark);
@@ -418,17 +421,17 @@ public class EditModeLooksCardsTest {
         assertEquals("the pick left Custom's Tint alone", 35, looks.customTint());
     }
 
-    /** #499: Corners and Margin stand under Shape below the tiles; no Look, Custom included, moves them. */
+    /** #499: Corner radius and Padding stand on the Shape tab; no Look, Custom included, moves them. */
     @Test public void shapeHoldsCornersAndTheOneMarginAndLooksLeaveThem() {
         controller.open(Card.GLOBAL);
         idle();
+        int tilesBottom = screenTop(tiles(layer).get(0)) + tiles(layer).get(0).getHeight();
+        tab(R.string.edit_mode_tab_shape);
         SeekBar corners = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_corners));
         SeekBar margin = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin));
-        assertNotNull("Corners is under Shape", corners);
-        assertNotNull("Margin is under Shape", margin);
-        assertNotNull(labelled(layer, label(R.string.edit_mode_section_shape)));
-        int tilesBottom = screenTop(tiles(layer).get(0)) + tiles(layer).get(0).getHeight();
-        assertTrue("Shape stands below the look tiles", screenTop(corners) > tilesBottom);
+        assertNotNull("Corner radius is on the Shape tab", corners);
+        assertNotNull("Padding is on the Shape tab", margin);
+        assertNull("the tiles stand on the Look tab", find(layer, "Solid"));
         assertTrue("Margin follows Corners", screenTop(margin) > screenTop(corners));
         SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
         listener.onStartTrackingTouch(margin);
@@ -436,6 +439,7 @@ public class EditModeLooksCardsTest {
         listener.onStopTrackingTouch(margin);
         assertEquals("the Margin writes the one value", 12, keyed.get(EditSession.Keyed.MARGIN));
         looks.setCornerRadiusDp(10);
+        tab(R.string.edit_mode_tab_look);
         for (String id : looks.lookIds()) {
             find(layer, lookName(id)).performClick();
             idle();
@@ -444,8 +448,7 @@ public class EditModeLooksCardsTest {
         }
         controller.openCard(Card.WINDOWS);
         idle();
-        assertNotNull("the Workspace card has the windows' own Gap row", labelled(layer, "Gap"));
-        assertNull("the Margin stays on the Global card", labelled(layer, label(com.termux.R.string.edit_mode_margin)));
+        assertNotNull("the Workspace card has the windows' own Padding row", labelled(layer, "Padding"));
     }
 
     @NonNull
@@ -490,15 +493,15 @@ public class EditModeLooksCardsTest {
         assertNotNull(labelled(layer, label(R.string.edit_mode_section_refraction)));
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
         assertNotNull("Depth comes back with the switch", depth);
-        assertTrue("Refraction stands below Shape", screenTop(depth)
-            > screenTop(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin))));
+        assertTrue("Refraction stands below the Look tiles", screenTop(depth)
+            > screenTop(tiles(layer).get(0)));
     }
 
-    /** #500: Contrast is Global's, under Reading, the one reading control; the Workspace card has none. */
+    /** #500: Contrast is Global's, on the Reading tab, the one reading control; the Workspace card has none. */
     @Test public void contrastIsTheGlobalCardsReadingControl() {
         controller.open(Card.GLOBAL);
         idle();
-        assertNotNull(labelled(layer, label(R.string.edit_mode_section_reading)));
+        tab(R.string.edit_mode_tab_reading);
         View harder = find(layer, label(R.string.appearance_contrast_harder));
         assertNotNull("Softer, Default, Harder stand on the Global card", harder);
         assertNotNull(find(layer, label(R.string.appearance_contrast_softer)));
@@ -518,7 +521,15 @@ public class EditModeLooksCardsTest {
             labelled(layer, label(R.string.edit_mode_contrast)));
     }
 
-    /** The Workspace card's Text tab, opened. */
+    /** Taps the tab of the open card named {@code res}. */
+    private void tab(int res) {
+        View chip = find(layer, label(res));
+        assertNotNull("a tab " + label(res), chip);
+        chip.performClick();
+        idle();
+    }
+
+    /** The Workspace card's Terminal tab, opened. */
     private void openTextTab() {
         controller.open(Card.GLOBAL);
         idle();
@@ -560,6 +571,7 @@ public class EditModeLooksCardsTest {
     @Test public void tintOffersAutoAndTheWallpapersColours() {
         controller.open(Card.GLOBAL);
         idle();
+        tab(R.string.edit_mode_tab_colour);
         View auto = find(layer, label(R.string.edit_mode_tint_auto));
         assertNotNull("Auto leads the Tint row", auto);
         assertTrue("Auto is the Tint worn at first", auto.isSelected());
@@ -596,10 +608,12 @@ public class EditModeLooksCardsTest {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f);
         controller.open(Card.HOME);
         idle();
-        assertChipsWhole(R.string.edit_mode_az_bottom, R.string.edit_mode_az_right,
-            R.string.edit_mode_icon_size_xl);
-        controller.openCard(Card.WALLPAPER);
+        assertChipsWhole(R.string.edit_mode_az_bottom, R.string.edit_mode_az_right);
+        tab(R.string.edit_mode_tab_icons);
+        assertChipsWhole(R.string.edit_mode_icon_size_xl);
+        controller.openCard(Card.GLOBAL);
         idle();
+        tab(R.string.edit_mode_tab_colour);
         assertChipsWhole(R.string.edit_mode_theme_black, R.string.appearance_theme_system);
     }
 
@@ -640,6 +654,7 @@ public class EditModeLooksCardsTest {
         idle();
         assertEquals(3, columns);
 
+        tab(R.string.edit_mode_tab_icons);
         Switch labels = findByDescription(layer, Switch.class, label(R.string.edit_mode_labels));
         assertNotNull("Labels is a switch", labels);
         assertTrue(labels.isChecked());
@@ -687,8 +702,9 @@ public class EditModeLooksCardsTest {
     }
 
     @Test public void theThemeRowOffersBlack() {
-        controller.open(Card.WALLPAPER);
+        controller.open(Card.GLOBAL);
         idle();
+        tab(R.string.edit_mode_tab_colour);
         for (int name : new int[] {R.string.appearance_theme_system, R.string.appearance_theme_light,
                 R.string.appearance_theme_dark}) {
             assertNotNull(find(layer, label(name)));

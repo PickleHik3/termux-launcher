@@ -2682,7 +2682,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.registerProvider(mDepthEffects);
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
-            mEditWallpaper, mEditMode::wallpaperLooks, mEditMode::wallpaperTheme);
+            mEditWallpaper, mEditMode::wallpaperLooks);
         mEditMode.registerProvider(mWallpaperCard);
         mEditMode.registerCard(com.termux.app.things.ThingIds.WALLPAPER, mWallpaperCard);
         // A draft an Appearance editor session left open is dropped before anything reads the
@@ -17346,6 +17346,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     @Nullable @Override public View lookRows() {
                         return mEditMode.dockLookRows();
+                    }
+                    @Nullable @Override public View appearanceRows() {
+                        return mEditMode.dockAppearanceRows();
+                    }
+                    @Nullable @Override public View layoutRows() {
+                        return mEditMode.dockLayoutRows();
+                    }
+                    @Override public int dockTab() {
+                        return mEditMode.dockTab();
+                    }
+                    @Override public void setDockTab(int tab) {
+                        mEditMode.setDockTab(tab);
                     }
                 });
         mEditMode.registerProvider(things);

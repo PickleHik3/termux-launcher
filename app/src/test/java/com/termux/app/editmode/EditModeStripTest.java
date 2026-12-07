@@ -218,6 +218,10 @@ public class EditModeStripTest {
     @Test public void theKeyboardCardsStyleLinkIsAGlyphAndTheExtraKeysSwitchIsGone() {
         controller.open(Card.KEYBOARD);
         idle();
+        TextView appearance = find(layer, label(com.termux.R.string.edit_mode_tab_appearance));
+        assertNotNull(appearance);
+        appearance.performClick();
+        idle();
         View style = described(layer, label(com.termux.R.string.edit_mode_keyboard_style));
         assertTrue("Keyboard style is a glyph", style instanceof android.widget.ImageButton);
         assertNull("no text action", chip("Open"));
@@ -423,6 +427,14 @@ public class EditModeStripTest {
         return null;
     }
 
+    /** The Global card's Shape tab, where Corner radius and Padding stand. */
+    private void shapeTab() {
+        TextView tab = find(layer, label(com.termux.R.string.edit_mode_tab_shape));
+        assertNotNull(tab);
+        tab.performClick();
+        idle();
+    }
+
     /** #454's remainder: a hold on a card's row offers Copy as config, the control's registry id. */
     @Test public void aHoldOnACardsRowOffersCopyAsConfig() {
         withBar = true;
@@ -432,6 +444,7 @@ public class EditModeStripTest {
         assertTrue("the Dock has no Margin row (#499)", dockMargin == null || !dockMargin.isShown());
         controller.openCard(Card.GLOBAL);
         idle();
+        shapeTab();
         TextView margin = labelled(layer, label(com.termux.R.string.edit_mode_margin));
         assertNotNull(margin);
         View head = (View) margin.getParent();
@@ -448,6 +461,7 @@ public class EditModeStripTest {
     @Test public void leavingEditModeTakesTheCopyMenuWithIt() {
         controller.open(Card.GLOBAL);
         idle();
+        shapeTab();
         View head = (View) labelled(layer, label(com.termux.R.string.edit_mode_margin)).getParent();
         assertTrue(head.performLongClick());
         assertNotNull(controller.copyMenu());
@@ -456,6 +470,7 @@ public class EditModeStripTest {
 
         controller.open(Card.GLOBAL);
         idle();
+        shapeTab();
         head = (View) labelled(layer, label(com.termux.R.string.edit_mode_margin)).getParent();
         assertTrue(head.performLongClick());
         controller.carry();
@@ -465,11 +480,17 @@ public class EditModeStripTest {
     @Test public void aRowWithNoRegistryIdOffersNothing() {
         controller.open(Card.WINDOWS);
         idle();
+        TextView padding = labelled(layer, "Padding");
+        assertNotNull("the Workspace card has the windows' own Padding row", padding);
+        TextView terminal = find(layer, label(com.termux.R.string.edit_mode_tab_text));
+        assertNotNull(terminal);
+        terminal.performClick();
+        idle();
         TextView font = labelled(layer, label(com.termux.R.string.edit_mode_font));
-        assertNotNull("the Windows card's Font row is there", font);
+        assertNotNull("the Terminal tab's Font row is there", font);
         assertFalse(font.isLongClickable());
-        TextView gap = labelled(layer, "Gap");
-        assertNotNull("the Workspace card has the windows' own Gap row", gap);
+        find(layer, label(com.termux.R.string.edit_mode_tab_window)).performClick();
+        idle();
         TextView dim = labelled(layer, label(com.termux.R.string.edit_mode_unfocused_dim));
         assertNotNull(dim);
         assertTrue("a row with an id offers it", ((View) dim.getParent()).isLongClickable());

@@ -140,7 +140,8 @@ public final class WindowLookSettings implements WindowLook.Source {
         return com.termux.app.chrome.TerlGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
     }
 
-    @Override public boolean rimOn() { return mPreferences.isTerlWindowsRimShown(); }
+    /** The rim is always drawn: its opacity is the colour's alpha ({@link RimColour}); the old switch is not read. */
+    @Override public boolean rimOn() { return true; }
 
     @NonNull @Override public String rimColour() { return mPreferences.getTerlWindowsRimColour(); }
 

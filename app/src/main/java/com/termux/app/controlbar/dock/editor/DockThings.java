@@ -108,6 +108,34 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         default android.view.View lookRows() {
             return null;
         }
+
+        /**
+         * The Dock card's rows that edit mode keeps and the Appearance tab ends with (Reflection),
+         * or null. One view, moved into each rebuild of the card, like {@link #lookRows}.
+         */
+        @Nullable
+        default android.view.View appearanceRows() {
+            return null;
+        }
+
+        /**
+         * The Dock card's rows that edit mode keeps and the Layout tab stands after Row height
+         * (Apps per page, Frequent apps, Rail side, the Tools rows), or null. One view, moved into
+         * each rebuild of the card.
+         */
+        @Nullable
+        default android.view.View layoutRows() {
+            return null;
+        }
+
+        /** The Dock card's tab standing now, 0 for Appearance and 1 for Layout (it survives a rebuild of the card). */
+        default int dockTab() {
+            return 0;
+        }
+
+        /** Writes the tab the Dock card stands on, after a tap on its tab row. */
+        default void setDockTab(int tab) {
+        }
     }
 
     /** Makes the editor's host for one visit, or null when there is no Dock to arrange. */

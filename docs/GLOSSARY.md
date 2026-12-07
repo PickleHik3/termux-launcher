@@ -548,8 +548,9 @@ _Tiling desktop (decided 2026-11-27, not built): the word retires; every shell i
 
 **Parallax**:
 The wallpaper panning by a fraction of the distance while the pages slide sideways, with the
-glass on every surface staying aligned to the wallpaper behind it.
-_Avoid_: wallpaper scroll, wall motion
+glass on every surface staying aligned to the wallpaper behind it. Edit mode's Wallpaper card
+labels its switch "Parallax".
+_Avoid_: wallpaper scroll, wall motion, Drift
 
 **Home view**:
 The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
@@ -1022,9 +1023,9 @@ _Avoid_: wall ground (the retired single colour), unified background dim
 **Wallpaper dim**:
 A black dim over the wallpaper behind the Terminal's pages, set on the Terminal card. It darkens
 everything around the panes, the chrome's glass included; the panes' own darkness is their
-Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Dim behind
-windows"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
-_Avoid_: background dim, wallpaper opacity
+Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Wallpaper
+tint"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
+_Avoid_: background dim, wallpaper opacity, Dim behind windows
 _ADR 0031 (accepted, not yet built): as built the Home card sets a dim for Home's pages, the Terminal's pages read a wall-wide one that no card sets, and chrome glass does not show it._
 
 **Cell**:
@@ -1175,12 +1176,12 @@ the glass samples, never into the bare wallpaper. 1.0x in every Look.
 _Avoid_: saturation of the wallpaper
 
 **Text size**:
-A **Global** slider, 80% to 150%: one size for the type the launcher draws itself,
+Edit mode's Global card (Reading tab) labels it "Display scaling". A **Global** slider, 80% to 150%: one size for the type the launcher draws itself,
 the terminal font, the keyboard's key legends and the chrome labels (status bar figures, window
 chips, the dock strip's titles, Home's app labels). Each is drawn at its own size times it, so a
 surface's own size stays an offset: pane zoom and the terminal font setting, Home's label size.
 100% is every install's sizes as they were (`text_size_percent`, unset until moved).
-_Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch)
+_Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch), Text size (in edit mode)
 _ADR 0031 (accepted, not yet built): as built the slider sits on the Terminal card under the name Font size._
 
 **Frame pipeline**:
@@ -1337,8 +1338,8 @@ the extra-keys row; the launcher keyboard has one docked form (floating and spli
 window's card has two tabs: Window (its glass) and Text (font, size, colours, cursor and effects,
 for every terminal).
 The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
-picker, a crop glyph for framing on the live screen), Dim, Drift, the **Depth effects** switch, the
-theme and Colours from wallpaper. The live screen is the preview. A picked photo, video or shader,
+picker, a crop glyph for framing on the live screen), Wallpaper tint, Parallax and the **Depth effects**
+switch (the theme and Colours from wallpaper are on the Global card's Colour tab). The live screen is the preview. A picked photo, video or shader,
 and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
 plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
 change stays as soon as it is made.
