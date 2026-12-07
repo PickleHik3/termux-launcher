@@ -173,7 +173,7 @@ final class DockThingCards {
 
     /**
      * The Dock card's section, one card with one title line: the Dock, the layout in front (small and
-     * muted), the link and Add glyphs; then the tab row. Appearance: the look rows edit mode keeps
+     * muted), the link, Add and Arrange's grid glyphs; then the tab row. Appearance: the look rows edit mode keeps
      * (Opacity, Blur), the Form segments, then Reflection. Layout: Cells across, Rows and Row height,
      * then the rows edit mode keeps (Apps per page, Frequent apps, Rail side, the Tools), and Reset
      * and Copy as quiet words. The tab stands in edit mode, so a rebuild keeps it.
@@ -197,13 +197,17 @@ final class DockThingCards {
             v.getLocationOnScreen(at);
             controller.openMenuAt(null, at[0] + v.getWidth() / 2f, at[1] + v.getHeight() / 2f);
         });
+        // The grid glyph after +: Arrange, as the Layout tab's "Arrange items" row opens it.
+        View grid = arrange == null ? null
+            : glyph(context, R.drawable.ic_ms_grid_view, R.string.dock_board_arrange, arrange);
         if (kind == DockLayoutKind.HOME) {
-            glyphs = new View[] {add};
+            glyphs = grid == null ? new View[] {add} : new View[] {add, grid};
         } else {
             boolean linked = controller.linked();
-            glyphs = new View[] {glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
+            View link = glyph(context, linked ? R.drawable.ic_ms_link : R.drawable.ic_ms_link_off,
                 linked ? R.string.dock_editor_linked_label : R.string.dock_editor_unlinked_label,
-                controller::tapLink), add};
+                controller::tapLink);
+            glyphs = grid == null ? new View[] {link, add} : new View[] {link, add, grid};
         }
         titleLine(context, stack, context.getString(R.string.edit_mode_card_control_bar),
             DockThings.layoutWords(context, kind), glyphs);

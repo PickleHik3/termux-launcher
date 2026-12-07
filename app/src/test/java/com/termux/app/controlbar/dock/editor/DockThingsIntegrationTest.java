@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -1192,6 +1193,31 @@ public class DockThingsIntegrationTest {
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_typing)));
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_down)));
         assertNotNull("the Add glyph stays", describedBy(view, activity.getString(R.string.dock_things_add)));
+    }
+
+    /**
+     * The Dock card's head carries the grid glyph right after +, and it opens Arrange: the same
+     * opener as the Layout tab's "Arrange items" row (the design: "Dock › the grid button beside +").
+     */
+    @Test
+    public void theDockCardsHeadHasTheGridGlyphBesideAddThatOpensArrange() {
+        open();
+        int[] opened = {0};
+        things.setArrangeOpener(() -> opened[0]++);
+        ThingCard section = things.dockSection();
+        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
+        View view = section.build(activity, dock);
+        section.shown(dock);
+        View add = describedBy(view, activity.getString(R.string.dock_things_add));
+        View grid = describedBy(view, activity.getString(R.string.dock_board_arrange));
+        assertNotNull("the head has a grid glyph", grid);
+        assertTrue("the grid is a glyph", grid instanceof android.widget.ImageButton);
+        ViewGroup line = (ViewGroup) add.getParent();
+        assertSame("beside +", line, grid.getParent());
+        assertEquals("+ then the grid, at the end", line.indexOfChild(add) + 1, line.indexOfChild(grid));
+        assertEquals(line.getChildCount() - 1, line.indexOfChild(grid));
+        grid.performClick();
+        assertEquals(1, opened[0]);
     }
 
     /** Appearance (Opacity and Blur, Form, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
