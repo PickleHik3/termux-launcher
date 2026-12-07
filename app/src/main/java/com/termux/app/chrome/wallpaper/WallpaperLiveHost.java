@@ -210,6 +210,8 @@ public final class WallpaperLiveHost {
     private final LivePageSwap mSwap = new LivePageSwap();
     /** The list's scroll when the editor opened over it; put back when the list returns. */
     private int mListScrollY;
+    /** The row's offset from its leading edge, kept with it. */
+    private int mListScrollX;
     private boolean mReleased;
     /** Apply or Back to photo changed what the Photo page read: it reads again when shown. */
     private boolean mPhotoStale;
@@ -776,12 +778,23 @@ public final class WallpaperLiveHost {
         return mPage == Page.EDITOR ? mListScrollY : mList.scrollY();
     }
 
+    /** How far the shader row is scrolled from its leading edge: its own number beside {@link #gridScrollY}. */
+    public int gridScrollX() {
+        if (mList == null) return 0;
+        return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
+    }
+
     /**
      * The side a relaunch carried: Video or Shader ({@code live}; the stored kind, Shader when
      * none) with the list scrolled to {@code gridScrollY} once laid out, or Photo. Where they are
      * not offered, nothing.
      */
     public void restoreSide(boolean live, int gridScrollY) {
+        restoreSide(live, 0, gridScrollY);
+    }
+
+    /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */
+    public void restoreSide(boolean live, int gridScrollX, int gridScrollY) {
         if (mReleased || !mSupported) return;
         WallpaperMotion.Kind kind = WallpaperMotion.Kind.PHOTO;
         if (live) {
@@ -791,6 +804,8 @@ public final class WallpaperLiveHost {
         if (kind != mKind) showKind(kind);
         if (kind == WallpaperMotion.Kind.SHADER && mList != null) {
             mListScrollY = gridScrollY;
+            mListScrollX = gridScrollX;
+            mList.restoreScrollX(gridScrollX);
             mList.restoreScrollYWhenLaidOut(gridScrollY);
         }
     }
@@ -1100,7 +1115,10 @@ public final class WallpaperLiveHost {
             mEditor.onClosed();
         }
         mList.bind(readStored());
-        if (fromEditor) mList.restoreScrollY(mListScrollY);
+        if (fromEditor) {
+            mList.restoreScrollY(mListScrollY);
+            mList.restoreScrollX(mListScrollX);
+        }
         goTo(Page.LIST, fromEditor);
     }
 
@@ -1117,6 +1135,7 @@ public final class WallpaperLiveHost {
         if (photoFlow) mEditor.setPhotoFlow(true);
         mEditorSaved = id != null;
         mListScrollY = mList.scrollY();
+        mListScrollX = mList.scrollX();
         goTo(Page.EDITOR, true);
     }
 
@@ -1129,6 +1148,7 @@ public final class WallpaperLiveHost {
             mPicker.alsoPhone().isChecked(), heldReason());
         mEditorSaved = false;
         mListScrollY = mList.scrollY();
+        mListScrollX = mList.scrollX();
         goTo(Page.EDITOR, true);
     }
 

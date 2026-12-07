@@ -128,6 +128,18 @@ public final class SharedFrameDrawable extends Drawable
     }
 
     /**
+     * A surface that holds no stored frame and draws only the wallpaper scene's published frame
+     * ({@link LiveSceneFrame}), nothing while none is out. For a sheet that must cover what is
+     * beneath it while the scene runs without a still to blur ({@code TermuxActivity.buildTerlGlass}).
+     * {@link #frame} is not answered here: such a drawable is on a sheet's stack alone, which the
+     * stored-frame scans never reach.
+     */
+    public SharedFrameDrawable(@Nullable WallpaperParallax parallax, @NonNull GlassAnchor.Origin anchor) {
+        mAnchor = anchor;
+        mParallax = parallax;
+    }
+
+    /**
      * Points this surface at another frame — the same radius re-blurred for a new wallpaper, or a
      * rotation's new capture. With {@code crossfade}, and only while the new frame was captured
      * for the very rect the old one was (a wallpaper change, never a rotation), the old one stays
@@ -471,7 +483,7 @@ public final class SharedFrameDrawable extends Drawable
         Rect bounds = getBounds();
         Bitmap frame = mFrame;
         BitmapShader shader = mShader;
-        if (bounds.isEmpty() || frame == null || frame.isRecycled() || shader == null) return;
+        if (bounds.isEmpty() || (frame != null && (frame.isRecycled() || shader == null))) return;
         GlassSource source = mSource;
         int kind = source.select(false, LiveSceneFrame.current(), frame, shader, mFrameRect,
             mParallax == null ? 0f : mParallax.offsetPx(),
@@ -490,7 +502,7 @@ public final class SharedFrameDrawable extends Drawable
         // is left out of it rather than drawn and thrown. A frame held in GPU memory
         // (HardwareFrame) is refused the same way, and sits the pass out the same way.
         if (!hardwareCanvas && (program != null
-                || frame.getConfig() == Bitmap.Config.HARDWARE
+                || (frame != null && frame.getConfig() == Bitmap.Config.HARDWARE)
                 || (mPreviousFrame != null
                     && mPreviousFrame.getConfig() == Bitmap.Config.HARDWARE))) return;
         BitmapShader aimShader = source.shader();

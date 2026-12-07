@@ -851,6 +851,13 @@ shortens every window to end above the keyboard instead. Code: `KeyboardFold` (`
 `FoldTabDrawer` (`com.termux.app.controlbar`).
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
+**Landing frame** (tiling desktop, decided 2026-12-07):
+The one filled frame shown while a **window** is carried: where the window will be if the finger
+lets go now, with the new edges of the windows that give way. On another window's centre or a tab
+row it is a tab shape; where nothing can land it sits on the window's own slot. It glides between
+landing places. Spec: `project-docs/active/landing-frame-2026-12-07.md`.
+_Avoid_: drop zone, lit zone, ghost, drop preview
+
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the
 **titlebar** (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;

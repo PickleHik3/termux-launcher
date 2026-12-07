@@ -89,4 +89,26 @@ public class EditModePlacementTest {
     public void theSettledBarTopCountsTheRideAndNotTheDrawnTranslation() {
         assertEquals(1900 - 400 - 90, EditModePlacement.settledBarTopPx(1900, -400f, 90));
     }
+
+    @Test
+    public void theWallpaperCardReachesUpToTheStatusBarOnTop() {
+        // Pong: the status bar 150..260 under a 139 px system bar, a 16 px gap.
+        assertEquals(276, EditModePlacement.tallCardTopPx(260, 139, 16));
+    }
+
+    @Test
+    public void withNoStatusBarOnTopItReachesUpToTheSystemBar() {
+        assertEquals(155, EditModePlacement.tallCardTopPx(EditModePlacement.OFF_SCREEN, 139, 16));
+        // A status bar under the system bar's line never lets the card above that line.
+        assertEquals(155, EditModePlacement.tallCardTopPx(100, 139, 16));
+    }
+
+    @Test
+    public void theWallpaperCardsHeightIsTheRoomUpToItsTop() {
+        // Its bottom 1700 px from the overlay's top: tall up to 276.
+        assertEquals(1700 - 276, EditModePlacement.tallCardMaxHeightPx(1700, 276, 16));
+        // The keyboard up leaves 200 px: the room wins, the gap kept.
+        assertEquals(0, EditModePlacement.tallCardMaxHeightPx(200, 276, 16));
+        assertEquals(284, EditModePlacement.tallCardMaxHeightPx(300, 0, 16));
+    }
 }

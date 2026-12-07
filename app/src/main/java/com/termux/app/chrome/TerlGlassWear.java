@@ -97,6 +97,8 @@ public final class TerlGlassWear {
     @NonNull private final HashMap<String, com.termux.app.glass.GlassRegistry.Routing> mChromeRoutes =
         new HashMap<>();
 
+    @NonNull private final Runnable mScenePresence = this::refreshStored;
+
     public TerlGlassWear(@NonNull Service service) {
         mService = service;
     }
@@ -178,6 +180,20 @@ public final class TerlGlassWear {
     @NonNull
     public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,
                          int priority, float blurRadiusPx, boolean samples, @NonNull Builder builder) {
+        return wear(anchor, element, layer, priority, blurRadiusPx, samples, true, builder);
+    }
+
+    /**
+     * {@link #wear(View, String, WindowLayer, int, float, boolean, Builder)}; with {@code liveAllowed}
+     * false the glass never asks for Live and wears the stored wallpaper frame, so nothing beneath
+     * it shows through (a floored sheet, {@code TerlGlass.resolveFloored}).
+     */
+    @NonNull
+    public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,
+                         int priority, float blurRadiusPx, boolean samples, boolean liveAllowed,
+                         @NonNull Builder builder) {
+        // A glass standing on the scene's frame is dressed again as the scene comes and goes.
+        com.termux.app.chrome.scene.LiveSceneFrame.setPresenceListener(mScenePresence);
         Worn worn = mWorn.get(anchor);
         if (worn != null && !worn.element.equals(element)) {
             release(anchor);
@@ -191,6 +207,7 @@ public final class TerlGlassWear {
         worn.priority = priority;
         worn.blurRadiusPx = Math.max(0f, blurRadiusPx);
         worn.samples = samples;
+        worn.liveAllowed = liveAllowed;
         worn.builder = builder;
         worn.glass = new SwappingGlass();
         dress(worn);
@@ -268,7 +285,7 @@ public final class TerlGlassWear {
         WindowLayer actual = com.termux.app.window.WindowLayers.layerOf(worn.anchor);
         if (actual != null) worn.layer = actual;
         GlassService glass = mService.glass();
-        GlassKind wants = wants(Build.VERSION.SDK_INT, worn.samples);
+        GlassKind wants = worn.liveAllowed ? wants(Build.VERSION.SDK_INT, worn.samples) : null;
         LivePicture live = null;
         if (glass != null && wants != null && worn.anchor.isAttachedToWindow()) {
             Worn w = worn;
@@ -407,6 +424,9 @@ public final class TerlGlassWear {
     private void release(@NonNull View anchor) {
         Worn worn = mWorn.remove(anchor);
         if (worn == null) return;
+        if (mWorn.isEmpty()) {
+            com.termux.app.chrome.scene.LiveSceneFrame.clearPresenceListener(mScenePresence);
+        }
         anchor.removeOnAttachStateChangeListener(worn);
         anchor.removeOnLayoutChangeListener(worn);
         GlassService glass = mService.glass();
@@ -429,6 +449,8 @@ public final class TerlGlassWear {
         int priority = GlassEntry.PRIORITY_DOCK;
         float blurRadiusPx;
         boolean samples;
+        /** Whether it may ask for Live; false wears the stored frame only. */
+        boolean liveAllowed = true;
         @NonNull Builder builder = NO_BUILDER;
         @Nullable SwappingGlass glass;
         /** Whether it draws the recorder's Live picture now. */

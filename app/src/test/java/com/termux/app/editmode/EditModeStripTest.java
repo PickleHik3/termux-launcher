@@ -582,6 +582,85 @@ public class EditModeStripTest {
     }
 
     @Test
+    public void registeredWallpaperCardUsesTallRoom() {
+        withBar = true;
+        statusStand = new View(layer.getContext());
+        layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
+        idle();
+        View[] built = new View[1];
+        boolean[] framing = {false};
+        controller.registerCard(com.termux.app.things.ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @NonNull @Override public View build(@NonNull Context context, @NonNull com.termux.app.things.Thing thing) {
+                built[0] = new View(context);
+                built[0].setMinimumHeight(6000);
+                return built[0];
+            }
+
+            @Override public boolean tallRoom() {
+                return !framing[0];
+            }
+        });
+        controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
+        idle();
+        View panel = (View) built[0].getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        int gap = Math.round(12 * density);
+        assertTrue("reaches the gap under the status bar", panel.getTop() <= 90 + gap + 1);
+        assertTrue("not into the status bar", panel.getTop() >= 90 + gap - 1);
+        // While the card frames the photo it keeps the ordinary cap, so the preview stays in reach.
+        framing[0] = true;
+        panel.requestLayout();
+        idle();
+        assertTrue("framing: the ordinary cap", panel.getHeight() <= Math.round(0.55f * 2340) + 1);
+        framing[0] = false;
+        panel.requestLayout();
+        idle();
+        assertTrue("back to the tall limit", panel.getTop() <= 90 + gap + 1);
+        // With the keyboard up the card stays above it.
+        keys = new View(layer.getContext());
+        layer.addView(keys, new FrameLayout.LayoutParams(1080, 700, android.view.Gravity.BOTTOM));
+        keyboardUp = true;
+        controller.leave();
+        idle();
+        controller.open(null);
+        idle();
+        controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
+        idle();
+        View again = (View) built[0].getParent();
+        int[] panelAt = new int[2];
+        int[] keysAt = new int[2];
+        again.getLocationOnScreen(panelAt);
+        keys.getLocationOnScreen(keysAt);
+        assertTrue("above the keyboard", panelAt[1] + again.getHeight() <= keysAt[1]);
+    }
+
+    @Test
+    public void statusLabelsFollowPlacement() {
+        withBar = true;
+        // Top: the host hands over the strip, and its outline (with the pill) is drawn.
+        statusStand = new View(layer.getContext());
+        layer.addView(statusStand, new FrameLayout.LayoutParams(300, 90));
+        idle();
+        controller.open(null);
+        idle();
+        assertNotNull("Top: the strip is outlined", outline(outlinesView(layer), EditOutlines.Surface.STATUS));
+        controller.leave();
+        idle();
+        // Dock and Hidden: the host has no strip (the Dock carries the status blocks, or none is
+        // drawn), so edit mode draws no Status outline of its own.
+        layer.removeView(statusStand);
+        statusStand = null;
+        for (String placement : new String[] {"Dock", "Hidden"}) {
+            controller.open(null);
+            idle();
+            assertNull(placement + ": no Status outline",
+                outline(outlinesView(layer), EditOutlines.Surface.STATUS));
+            controller.leave();
+            idle();
+        }
+    }
+
+    @Test
     public void editModeLabelsTheWorkspacesWindowsTheFrameAndTheBar() {
         withBar = true;
         barStand = new View(layer.getContext());
