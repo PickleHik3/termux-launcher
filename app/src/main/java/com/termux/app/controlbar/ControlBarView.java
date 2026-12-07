@@ -3451,8 +3451,26 @@ public final class ControlBarView extends View {
         int followed = mDeck.followPage(mAppPage, onMostUsed);
         if (followed == mAppPage) return;
         mAppPage = followed;
-        if (mAccess != null) mAccess.invalidateRoot();
+        // TalkBack is told after the layout pass, once however many pages followed in it.
+        if (!mFollowAnnouncePending) {
+            mFollowAnnouncePending = true;
+            mMainHandler.post(mFollowAnnounce);
+        }
     }
+
+    private boolean mFollowAnnouncePending;
+
+    /** Whether TalkBack is yet to be told, after the layout pass, that the deck's page followed. */
+    @androidx.annotation.VisibleForTesting
+    boolean followAnnouncePending() {
+        return mFollowAnnouncePending;
+    }
+    private final Runnable mFollowAnnounce = new Runnable() {
+        @Override public void run() {
+            mFollowAnnouncePending = false;
+            mAccess.invalidateRoot();
+        }
+    };
 
     /** Home's leading tools and the tools pill's glyphs in the deck just placed. */
     private void placeDeckTools(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,

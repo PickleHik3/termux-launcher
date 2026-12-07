@@ -242,6 +242,27 @@ public class ControlBarDeckTest {
         assertEquals("a tap opens the first Most-used app", Arrays.asList("app 6"), heard);
     }
 
+    @Test public void followedPageIsAnnouncedAfterLayoutNotInIt() {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 6; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
+        for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
+        view.setPinnedApps(apps);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        view.setAppPage(view.appPageCount() - 1, false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse(view.followAnnouncePending());
+        view.setAppsPerPage(2);
+        assertTrue("the page followed: the announcement waits for after the pass", view.followAnnouncePending());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse(view.followAnnouncePending());
+        // Placed again with nothing moved: nothing to announce.
+        view.layout(0, 0, WIDTH, HEIGHT);
+        assertFalse(view.followAnnouncePending());
+    }
+
     @Test public void theDecksCornerFollowsTheCardsBottomCornerAndSquaresWhenFlush() {
         view.setCornerRadiusPx(26f);
         assertEquals(20f, deck().radiusPx, 1e-3f);
