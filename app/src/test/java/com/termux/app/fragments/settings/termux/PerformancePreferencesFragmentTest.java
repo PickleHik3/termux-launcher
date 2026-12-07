@@ -79,7 +79,13 @@ public class PerformancePreferencesFragmentTest {
     }
 
     @Test
-    public void pickingNoneWhileStarfieldHiddenPersistsNone() {
+    public void pickingNoneWhileStarfieldHiddenPersistsNone() throws Exception {
+        // The registry is built once per process: one an earlier test built reads that test's
+        // stores, so this test's saves would go there.
+        java.lang.reflect.Field registry = com.termux.app.settings.LauncherSettings.class
+            .getDeclaredField("sRegistry");
+        registry.setAccessible(true);
+        registry.set(null, null);
         prefs.setUseSystemWallpaperEnabled(false);   // terminal glass off: Starfield not offered
         prefs.setTerminalRetroEffect("starfield");
 
