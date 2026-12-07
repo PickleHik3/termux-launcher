@@ -191,6 +191,30 @@ public class DockQuickKeysTableTest {
     }
 
     @Test
+    public void shortImeViewportKeepsMatchingCapReachable() {
+        openKeys();
+        menu.searchField().setText("pgup");
+        layout();
+        // A keyboard that leaves only a short band of the host above it.
+        View host = (View) menu.getParent();
+        int[] at = new int[2];
+        host.getLocationInWindow(at);
+        int hostBottom = at[1] + host.getHeight();
+        int band = 200;
+        menu.onImeMoved((host.getHeight() - band) + (host.getRootView().getHeight() - hostBottom));
+        layout();
+        View card = menu.getChildAt(0);
+        int[] tableAt = new int[2];
+        menu.table().getLocationInWindow(tableAt);
+        assertTrue("the table stays above the keyboard", tableAt[1] + menu.table().getHeight() <= at[1] + band);
+        assertTrue("the table keeps room: " + menu.table().getHeight(), menu.table().getHeight() > 0);
+        assertFalse("a matching cap is on show", caps().isEmpty());
+        View cap = caps().get(0);
+        assertTrue(cap.performClick());
+        assertEquals("key:pgup", picked.get(0).id);
+    }
+
+    @Test
     public void dpadActivationRequestsImeBeforeShow() {
         openKeys();
         assertTrue("focus alone asks for nothing", searchFocus.isEmpty());

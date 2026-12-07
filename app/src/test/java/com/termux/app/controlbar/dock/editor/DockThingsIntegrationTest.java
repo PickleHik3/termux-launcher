@@ -566,6 +566,40 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void inheritedImeDoesNotMoveQuickMenu() {
+        open();
+        layout();
+        openKeysSearch();
+        View card = things.menu().getChildAt(0);
+        int bottom = card.getTop() + card.getHeight();
+        int top = card.getTop();
+        things.onImeMoved(com.termux.app.editmode.EditModePlacement.ownedImeBottomPx(false, 1400));
+        layout();
+        assertEquals("an unowned keyboard leaves the card", bottom, card.getTop() + card.getHeight());
+        assertEquals(top, card.getTop());
+        things.onImeMoved(com.termux.app.editmode.EditModePlacement.ownedImeBottomPx(true, 1400));
+        layout();
+        assertTrue("the same inset, owned, lifts it", card.getTop() + card.getHeight() < bottom);
+    }
+
+    @Test
+    public void imeBackRestoresKeyboardAndAllowsSearchAgain() {
+        open();
+        layout();
+        android.widget.EditText search = openKeysSearch();
+        search.performClick();
+        things.onImeMoved(1400);
+        layout();
+        assertEquals(Collections.singletonList(true), searchFocus);
+        // Android took Back for the keyboard: focus unchanged, the inset goes.
+        things.onImeMoved(0);
+        layout();
+        assertEquals("the embedded keyboard is given back", Arrays.asList(true, false), searchFocus);
+        search.performClick();
+        assertEquals("the next activation asks again", Arrays.asList(true, false, true), searchFocus);
+    }
+
+    @Test
     public void quickMenuStandsInFrontOfTheEditorsOverlayAndCards() {
         open();
         layout();

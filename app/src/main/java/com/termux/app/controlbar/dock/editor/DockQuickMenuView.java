@@ -3,7 +3,6 @@ package com.termux.app.controlbar.dock.editor;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.inputmethod.EditorInfo;
@@ -41,6 +40,7 @@ import com.termux.app.window.WindowLayer;
 import com.termux.app.editmode.EditModePlacement;
 import com.termux.app.editmode.add.DockTable;
 import com.termux.app.editmode.add.DockTableAdapter;
+import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.AddItem;
 import com.termux.app.window.WindowLayers;
 
@@ -139,10 +139,7 @@ final class DockQuickMenuView extends FrameLayout {
         mSearch.setTextColor(mSpec.ink);
         mSearch.setHintTextColor((mSpec.ink & 0x00FFFFFF) | (0x99 << 24));
         mSearch.setTextSize(TypedValue.COMPLEX_UNIT_SP, SEARCH_SP);
-        GradientDrawable field = new GradientDrawable();
-        field.setColor((mSpec.ink & 0x00FFFFFF) | (0x1F << 24));
-        field.setCornerRadius(px(SEARCH_RADIUS_DP));
-        mSearch.setBackground(field);
+        mSearch.setBackground(EditSurfaceLook.searchField(mSpec.ink, px(SEARCH_RADIUS_DP)));
         mSearch.setPaddingRelative(px(PhysicalSurface.Menu.ROW_START_DP), 0, px(PhysicalSurface.Menu.ROW_START_DP), 0);
         // Reachable by D-pad, never by touch alone: a tap goes through the click below, and the
         // centre key or Enter asks for the field as a tap does. Every path asks the host first.
@@ -383,6 +380,7 @@ final class DockQuickMenuView extends FrameLayout {
                 mAtWindow[1] + host.getHeight());
         }
         int tallest = Math.max(0, Math.min(px(MAX_HEIGHT_DP), roomHeight - 2 * gap));
+        capBackRow(cardWidth - mInsets[0] - mInsets[2], tallest);
         // Bounded, so the table binds the rows that show and no more: its share is what is left of the cap.
         mCard.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(tallest + mInsets[1] + mInsets[3], MeasureSpec.AT_MOST));
@@ -404,6 +402,26 @@ final class DockQuickMenuView extends FrameLayout {
         mCard.setLayoutParams(params);
     }
 
+    /**
+     * On the keys page the Back row scrolls inside what is left once the search field and one row
+     * of caps have their room, so a short window above the keyboard still shows matching caps.
+     */
+    private void capBackRow(int innerWidth, int tallest) {
+        ViewGroup.LayoutParams lp = mScroll.getLayoutParams();
+        int height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        if (mPage == Page.KEYS) {
+            mRows.measure(MeasureSpec.makeMeasureSpec(innerWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int searchBlock = px(SEARCH_HEIGHT_DP) + 2 * px(HEADER_BOTTOM_DP);
+            int room = Math.max(0, tallest - searchBlock - DockTable.capPx(mDensity));
+            if (mRows.getMeasuredHeight() > room) height = room;
+        }
+        if (lp.height != height) {
+            lp.height = height;
+            mScroll.setLayoutParams(lp);
+        }
+    }
+
     /** Extra keys' card width, px: four rounded caps and the rounded padding both sides, so four always fit. */
     private int keysWidthPx() {
         return 4 * DockTable.capPx(mDensity) + 2 * px(PhysicalSurface.Menu.PAD_DP);
@@ -417,7 +435,11 @@ final class DockQuickMenuView extends FrameLayout {
     void onImeMoved(int imeBottomPx) {
         int ime = Math.max(0, imeBottomPx);
         if (ime == mImeBottomPx) return;
+        boolean hidden = ime == 0 && mImeBottomPx > 0;
         mImeBottomPx = ime;
+        // The keyboard went down with the field still focused (Android took Back for it): the
+        // embedded keyboard returns and the next activation asks again.
+        if (hidden && mSearching) releaseSearch();
         if (isOpen()) place();
     }
 
