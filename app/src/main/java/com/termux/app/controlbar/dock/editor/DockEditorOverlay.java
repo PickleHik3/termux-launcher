@@ -721,14 +721,14 @@ final class DockEditorOverlay extends View {
                     mCellRects.add(cell);
                 }
                 if (selection.contains(item.spot)) {
-                    // The ring is the item's drawn plate: the Dock draws it PLATE_DP tall, centred in the
-                    // cell, with the plate's corners, so the ring sits on it and not on the taller cell.
-                    RectF selected = rect(item.bounds);
-                    float plate = Math.min(com.termux.app.controlbar.DockButtonLook.PLATE_DP * mDensity, selected.height());
-                    selected.inset(0f, (selected.height() - plate) / 2f);
+                    // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
+                    // with that shape's corner; the cells' rect where the Dock names none.
+                    RectF selected = rect(item.drawn);
+                    float corner = item.drawnRadius >= 0f ? item.drawnRadius
+                        : Math.min(CELL_RADIUS_DP * mDensity, selected.height() / 2f);
                     keepInCard(selected, geometry);
                     mRings.add(selected);
-                    mRingRadii.add(Math.min(com.termux.app.controlbar.DockButtonLook.PLATE_CORNER_DP * mDensity, plate / 2f));
+                    mRingRadii.add(corner);
                     if (item.spot.equals(selection.single())) {
                         mSingle.set(selected);
                         mHasSingle = true;

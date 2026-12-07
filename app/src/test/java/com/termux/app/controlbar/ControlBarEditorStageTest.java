@@ -568,4 +568,65 @@ public class ControlBarEditorStageTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
     }
+
+    /**
+     * The ring's source: every button the editor is given carries the shape the Dock draws for it at
+     * rest. A key on its own: its cap (38 dp at most, centred, half the chips' gap in from each side,
+     * 12 dp corners at most). A key in a pill: its part of the pill's capsule (the capsule's height,
+     * half of it for the corner). Worked out here from the Dock's own cells and pills, not the editor.
+     */
+    @Test
+    public void everyButtonCarriesTheShapeTheDockDrawsForIt() {
+        List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
+        List<DockItem> keys = new ArrayList<>();
+        keys.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), 1, 1, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2, 1, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4, 2, 0));
+        rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, keys));
+        DockLayouts layouts = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+        front(Place.home(0), layouts);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float density = activity.getResources().getDisplayMetrics().density;
+        float plate = DockButtonLook.PLATE_DP * density;
+        int checked = 0;
+        for (int k = 0; k < keys.size(); k++) {
+            DockItem key = keys.get(k);
+            DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(1, 0, key.first()));
+            assertNotNull(key.button().tap().value(), shown);
+            int at = view.mButtonItems.indexOf(view.mButtonItems.stream().filter(
+                d -> d.first() == key.first() && d.button() != null && d.button().equals(key.button())).findFirst().orElse(null));
+            assertTrue(key.button().tap().value() + " is drawn", at >= 0);
+            RectF cell = view.mButtonCells.get(at);
+            // The Dock's cell to the editor's coordinates: the item's bounds are that cell, moved.
+            float dx = shown.bounds.left - cell.left;
+            float dy = shown.bounds.top - cell.top;
+            RectF pill = null;
+            for (RectF p : view.mButtonPills) if (p.contains(cell.centerX(), cell.centerY())) pill = p;
+            RectF want;
+            float corner;
+            if (key.pill() > 0) {
+                assertNotNull("a pilled key stands in its pill", pill);
+                float half = Math.min(plate, pill.height()) / 2f;
+                want = new RectF(cell.left, pill.centerY() - half, cell.right, pill.centerY() + half);
+                corner = half;
+            } else {
+                float half = Math.min(plate, cell.height()) / 2f;
+                float in = ControlBarView.INNER_GAP_DP * density / 2f;
+                want = new RectF(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
+                corner = Math.min(DockButtonLook.PLATE_CORNER_DP * density, half);
+            }
+            want.offset(dx, dy);
+            String what = key.button().tap().value();
+            assertEquals(what + " left", want.left, shown.drawn.left, 1f);
+            assertEquals(what + " top", want.top, shown.drawn.top, 1f);
+            assertEquals(what + " right", want.right, shown.drawn.right, 1f);
+            assertEquals(what + " bottom", want.bottom, shown.drawn.bottom, 1f);
+            assertEquals(what + " corner", corner, shown.drawnRadius, 0.01f);
+            checked++;
+        }
+        assertEquals(4, checked);
+    }
 }

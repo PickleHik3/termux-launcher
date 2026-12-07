@@ -1575,10 +1575,20 @@ public final class ControlBarView extends View {
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
                 if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box bounds = stageBox(span.from,
+                    linesGrid.from(item.line()), span.to, linesGrid.to(item.line(), item.height()), dx, dy);
+                // What the Dock draws for it at rest: the ring the editor puts on it is exactly that.
+                int drawnAt = mButtonItems.indexOf(item);
+                float radius = -1f;
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = bounds;
+                if (drawnAt >= 0 && drawnAt < mButtonCells.size()) {
+                    radius = mButtonDrawer.restShape(drawnAt, mButtonCells.get(drawnAt), mButtonPills, item,
+                        mButtonArt, mStageShape);
+                    drawn = stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
+                }
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
                     com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
-                    stageBox(span.from, linesGrid.from(item.line()), span.to,
-                        linesGrid.to(item.line(), item.height()), dx, dy), item.width(), item.height()));
+                    bounds, item.width(), item.height(), drawn, radius));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
                 stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items,
@@ -1587,6 +1597,9 @@ public final class ControlBarView extends View {
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
             stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
     }
+
+    /** Scratch for an item's drawn shape while the editor's geometry is built. */
+    private final RectF mStageShape = new RectF();
 
     @NonNull
     private static com.termux.app.controlbar.dock.editor.DockEditorStage.Box stageBox(float left, float top,
@@ -1611,7 +1624,8 @@ public final class ControlBarView extends View {
             for (int k = 0; k < x.items.size(); k++) {
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
-                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width) return false;
+                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width
+                    || !p.drawn.equals(q.drawn) || p.drawnRadius != q.drawnRadius) return false;
             }
         }
         return true;

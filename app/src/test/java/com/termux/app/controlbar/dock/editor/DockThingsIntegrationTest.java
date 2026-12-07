@@ -887,17 +887,17 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void aSelectedItemsRingIsNoTallerThanItsPlate() {
+    public void aSelectedItemsRingTakesTheShapeTheDockNamesForIt() {
         open();
         String b = id(0, 0, 1);
         editMode.select(b);
         DockEditorOverlay overlay = things.overlay();
         assertEquals(1, overlay.rings().size());
         android.graphics.RectF ring = overlay.rings().get(0);
-        float plate = com.termux.app.controlbar.DockButtonLook.PLATE_DP * activity.getResources().getDisplayMetrics().density;
-        float cell = thing(b).onScreen().bottom - thing(b).onScreen().top;
-        assertTrue("ring " + ring.height() + " <= plate " + plate + " and the cell " + cell,
-            ring.height() <= Math.min(plate, cell) + 0.01f);
+        DockEditorStage.Item item = controller().geometry().item(DockEdit.Spot.of(0, 0, 1));
+        assertNotNull(item);
+        // This stand-in names no drawn shape: the ring is the cells' rect, its corner no more than half.
+        assertEquals(new android.graphics.RectF(item.drawn.left, item.drawn.top, item.drawn.right, item.drawn.bottom), ring);
         assertTrue(overlay.ringRadius(0) <= ring.height() / 2f + 0.01f);
     }
 
