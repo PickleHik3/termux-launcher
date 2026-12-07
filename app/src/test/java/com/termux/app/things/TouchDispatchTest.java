@@ -269,4 +269,24 @@ public class TouchDispatchTest {
         assertTrue(said.isEmpty());
         assertEquals(TouchDispatch.State.IDLE, touch.state());
     }
+
+    @Test public void holdingSelectedCarryItemKeepsMultiSelection() {
+        widgets.carriesOnHold = true;
+        selection.select("widget:1");
+        selection.add("widget:2");
+        touch.down(50, 50);
+        touch.hold();
+        touch.up(50, 50);
+        assertTrue("both stay selected", selection.contains("widget:1") && selection.contains("widget:2"));
+        assertTrue(said.isEmpty());
+    }
+
+    @Test public void aHandleSettlesWhereTheFingerLifts() {
+        selection.select("widget:1");
+        touch.down(105, 50);
+        touch.move(140, 50);
+        touch.up(180, 50);
+        assertEquals("[beginSize widget:1 RIGHT, size 140,50, size 180,50, endSize false]",
+            widgets.calls.toString().replaceAll("selection \\[[^]]*\\], ", ""));
+    }
 }

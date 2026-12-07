@@ -203,6 +203,8 @@ public final class TouchDispatch {
         ThingRegistry.Hit hit = mHit;
         if (mState == State.SWIPING && hit != null) mTarget.swipe(hit, x, y);
         if (mState == State.MOVING && hit != null) hit.provider.releasedAt(x, y);
+        // A handle settles at the size under the finger as it lifts, not the last move's.
+        if (mState == State.SIZING && hit != null) mTarget.size(hit, x, y);
         finish(false);
     }
 
@@ -224,7 +226,9 @@ public final class TouchDispatch {
                 return;
             case HELD:
                 if (canceled) return;
-                if (mTarget.hasSelection() && !mTarget.isSelected(hit.thing.id)) mTarget.add(hit);
+                // A still hold adds the thing; one already selected keeps the selection it is part of.
+                if (mTarget.isSelected(hit.thing.id)) return;
+                if (mTarget.hasSelection()) mTarget.add(hit);
                 else mTarget.select(hit);
                 return;
             case MOVING:
