@@ -413,6 +413,43 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
+    public void formFromEditModesOwnAddSheetStepsTheSheetAside() {
+        open();
+        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
+        AddItem macro = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_MACRO);
+        assertNotNull(macro);
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), id -> { }, offered);
+        // Edit mode's own Add: no cell was aimed through the controller.
+        sheet.open(thing(DockThings.rowId(0)), null);
+        assertTrue(sheet.isOpen());
+        tapTarget(macro.label).performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse("the sheet is out of the form's way", sheet.isOpen());
+        assertEquals(DockEditorController.Card.COMBINATION, controller().card());
+        assertTrue(controller().placeButton(DockButton.of(DockAct.key("tab"))));
+        boolean landed = false;
+        for (DockItem item : DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).itemsOf(0, 0)) {
+            if (DockButton.of(DockAct.key("tab")).equals(item.button())) landed = true;
+        }
+        assertTrue("the form's button landed", landed);
+    }
+
+    @Test
+    public void quickMenuStandsInFrontOfTheEditorsOverlayAndCards() {
+        open();
+        layout();
+        controller().openMenuAt(null, 300f, 300f);
+        DockQuickMenuView menu = things.menu();
+        assertNotNull(menu);
+        assertEquals("in the editor layer's own host", editorLayer, menu.getParent());
+        int menuAt = editorLayer.indexOfChild(menu);
+        for (int i = 0; i < editorLayer.getChildCount(); i++) {
+            if (editorLayer.getChildAt(i) != menu) assertTrue("drawn after child " + i, menuAt > i);
+        }
+    }
+
+    @Test
     public void formClosedQuietlyEndsItsAdd() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockRow band = new DockRow(Collections.singletonList(Arrays.asList(

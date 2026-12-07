@@ -1026,7 +1026,11 @@ public final class DockEditorController {
             else if (DockPickerCatalogue.FORM_APP.equals(entry.id)) openCard(Card.APP);
             else if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
-            if (mAdd != null && mPick == null && isForm(mCard)) mAdd.inForm = true;
+            // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
+            if (mPick == null && isForm(mCard)) {
+                if (mAdd == null) mAdd = new AddVisit(null);
+                mAdd.inForm = true;
+            }
             return;
         }
         if (entry.block != null) {
