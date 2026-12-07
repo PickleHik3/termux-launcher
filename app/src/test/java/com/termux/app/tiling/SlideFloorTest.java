@@ -56,4 +56,19 @@ public class SlideFloorTest {
         assertTrue(Float.isNaN(SlideFloor.bottomPx(true, Float.NaN, 0, 0)));
         assertEquals(0f, SlideFloor.bottomPx(true, Float.NaN, 30, 60), EPS);
     }
+
+    @Test
+    public void aClosingMovesFirstFramesMeasureFromTheRememberedDownRoom() {
+        // The room still stands keyboard-up (1300 tall) when the close begins: the floor is
+        // measured from the down room's bottom (2000 tall), so it sits on the keyboard's top.
+        float top = 100f;
+        float down = SlideFloor.downRoomBottomPx(top, top + 1300f, 1000f, 1000f, 2000f);
+        assertEquals(top + 2000f, down, EPS);
+        assertEquals(top + 1300f, KeyboardMove.keyboardTopPx(down, 700, 0f), EPS);
+        // Once laid out for the down room, the room itself is the answer.
+        assertEquals(top + 2000f, SlideFloor.downRoomBottomPx(top, top + 2000f, 1000f, 1000f, 2000f), EPS);
+        // Another width (a rotation) or nothing remembered: the room as it stands.
+        assertEquals(top + 1300f, SlideFloor.downRoomBottomPx(top, top + 1300f, 1800f, 1000f, 2000f), EPS);
+        assertEquals(top + 1300f, SlideFloor.downRoomBottomPx(top, top + 1300f, 1000f, -1f, -1f), EPS);
+    }
 }

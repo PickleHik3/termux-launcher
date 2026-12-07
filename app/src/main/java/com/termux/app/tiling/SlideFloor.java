@@ -31,4 +31,18 @@ public final class SlideFloor {
         if (!keyboardUp || viewHeightPx <= 0) return Float.NaN;
         return Math.max(0, viewHeightPx - Math.max(0, insetBottomPx));
     }
+
+    /**
+     * The room's bottom with the keyboard down, px: the room as laid out ({@code roomTop},
+     * {@code roomBottom}) while it is that tall, else the down room's height remembered for the
+     * same width ({@code downWidth}, {@code downHeight}; -1 before any). The keyboard's move is
+     * measured from it ({@code KeyboardMove#keyboardTopPx}), so a closing move's first frames,
+     * which run before the view is laid out for the taller room, still put the floor on the
+     * keyboard's top rather than a keyboard's height above it.
+     */
+    public static float downRoomBottomPx(float roomTop, float roomBottom, float roomWidth,
+                                         float downWidth, float downHeight) {
+        if (downWidth == roomWidth && downHeight > roomBottom - roomTop) return roomTop + downHeight;
+        return roomBottom;
+    }
 }

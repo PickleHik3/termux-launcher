@@ -4013,7 +4013,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // Every window's visible bottom, strips and slivers included, ends on the keyboard's top,
         // on every page, sliding or not: the pages' floor (SlideFloor), a clip in the view's
         // coordinates, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
-        mView.setKeyboardMoveTop(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
+        mView.setKeyboardMoveTop(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(keyboardDownRoomBottom(),
             mKeyboardMoveTravelPx, riseLeftPx));
     }
 
@@ -4312,6 +4312,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mKeyboardUp != null && mKeyboardUp.getAsBoolean();
     }
 
+    /** The room's bottom with the keyboard down, as the room now stands or as it was remembered ({@link SlideFloor#downRoomBottomPx}). */
+    private float keyboardDownRoomBottom() {
+        return com.termux.app.tiling.SlideFloor.downRoomBottomPx(mRoom.top, mRoom.bottom, mRoom.width(),
+            mKeyboardDownRoomWidth, mKeyboardDownRoomHeight);
+    }
+
     /** The room's height and width the last time the keyboard was down; -1 before any. */
     private float mKeyboardDownRoomHeight = -1f;
     private float mKeyboardDownRoomWidth = -1f;
@@ -4348,8 +4354,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!keyboardUp) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
-        } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {
-            laidHeight = mKeyboardDownRoomHeight;
+        } else {
+            laidHeight = keyboardDownRoomBottom() - mRoom.top;
         }
         // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
         // still a portrait one (its widths, the window menu's presets).
