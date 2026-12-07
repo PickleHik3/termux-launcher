@@ -378,6 +378,9 @@ public final class DockEditorCards {
         if (!canLess) {
             minus.setEnabled(lessSays);
             minus.setAlpha(DISABLED_ALPHA);
+            // Still tappable to say why; TalkBack hears it cannot step.
+            if (lessSays) androidx.core.view.ViewCompat.setStateDescription(minus,
+                context.getString(R.string.dock_editor_step_unavailable));
         }
         TextView shown = DockEditorLook.text(context, value, 15);
         shown.setGravity(android.view.Gravity.CENTER);
@@ -388,6 +391,9 @@ public final class DockEditorCards {
         if (!canMore) {
             plus.setEnabled(moreSays);
             plus.setAlpha(DISABLED_ALPHA);
+            // Still tappable to say why; TalkBack hears it cannot step.
+            if (moreSays) androidx.core.view.ViewCompat.setStateDescription(plus,
+                context.getString(R.string.dock_editor_step_unavailable));
         }
     }
 

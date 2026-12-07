@@ -173,7 +173,12 @@
     <string name="dock_refusal_no_room">No room in this row. Free a cell or use another page.</string>
     <string name="dock_refusal_no_room_there">No room there. Drop it on free cells, or on something as wide to swap.</string>
     <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
+    <string name="dock_editor_step_unavailable">Not available</string>
     <string name="dock_refusal_rows_show_apart">It can grow only into a row with the same Show and page settings.</string>
+    <string name="dock_refusal_no_row_under">There is no row below to grow into. Add a row first.</string>
+    <string name="dock_refusal_no_room_height">Something below is in the way. Move it to make room.</string>
+    <string name="dock_refusal_one_row_least">It must be at least one row tall.</string>
+    <string name="dock_refusal_one_row_tall">This stays one row tall.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>
     <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
     <string name="dock_refusal_button_width">A button needs at least one cell.</string>
