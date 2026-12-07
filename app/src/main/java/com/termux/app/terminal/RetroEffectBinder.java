@@ -397,18 +397,21 @@ public final class RetroEffectBinder {
             return;
         mOnScreen.copyFrom(mScratch);
         if (stars) mSkyOnScreen.copyFrom(mSkyScratch);
-        tellStarless(stars && mSkyOnScreen.oneSky > 0.5f);
         mOnScreenStyle = mStyle;
         mApplied = true;
         mWraps++;
+        // The glass goes starless only once the pane's sky is on it: a Starfield that failed to
+        // build leaves the plain glass, the wallpaper's stars and all.
+        boolean skyDrawn = false;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (stars) {
                 if (mStars == null) mStars = new StarfieldEffect();
-                Api33.applyStars(mView, mStars, mSkyOnScreen);
+                skyDrawn = Api33.applyStars(mView, mStars, mSkyOnScreen);
             } else {
                 Api33.apply(mView, mEffect, mStyle, mOnScreen);
             }
         }
+        tellStarless(skyDrawn && mSkyOnScreen.oneSky > 0.5f);
     }
 
     /**
@@ -444,9 +447,12 @@ public final class RetroEffectBinder {
             view.setRenderEffect(effect.effectFor(style, uniforms));
         }
 
-        static void applyStars(@NonNull View view, @NonNull StarfieldEffect effect,
-                               @NonNull StarfieldSky.Place place) {
-            view.setRenderEffect(effect.effectFor(place));
+        /** True when the pane's sky is on the view; false when the program failed to build. */
+        static boolean applyStars(@NonNull View view, @NonNull StarfieldEffect effect,
+                                  @NonNull StarfieldSky.Place place) {
+            android.graphics.RenderEffect sky = effect.effectFor(place);
+            view.setRenderEffect(sky);
+            return sky != null;
         }
     }
 }
