@@ -62,6 +62,18 @@ public class DockEditorGesturesTest {
     }
 
     @Test
+    public void aNarrowSelectedItemsBodyStaysItsOwnBetweenItsEdgeBoxes() {
+        // Boxes of 48 px reach 24 px each side of an edge: on a 40 px item they would cover the body.
+        DockEditorGestures wide = new DockEditorGestures(48f, 16f);
+        Geometry g = geometry();
+        Selection esc = Selection.item(DockEdit.Spot.of(0, 0, 0));
+        assertEquals("the middle is the body: a hold there carries", Kind.ITEM, wide.hit(g, esc, 40, 130).kind);
+        assertEquals(Kind.HANDLE_LEFT, wide.hit(g, esc, 24, 130).kind);
+        assertEquals(Kind.HANDLE_RIGHT, wide.hit(g, esc, 56, 130).kind);
+        assertEquals("outside the item the box still reaches", Kind.HANDLE_LEFT, wide.hit(g, esc, 5, 130).kind);
+    }
+
+    @Test
     public void theSelectedItemsHandlesComeFirst() {
         Geometry g = geometry();
         Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));

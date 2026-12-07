@@ -257,8 +257,15 @@ public final class DockEditorGestures {
                 }
             }
             if (y >= b.top && y < b.bottom) {
-                if (Math.abs(x - b.left) <= half) return new Target(Kind.HANDLE_LEFT, single.row, single.first, selected);
-                if (Math.abs(x - b.right) <= half) return new Target(Kind.HANDLE_RIGHT, single.row, single.first, selected);
+                // A box reaches its full size outside the item but only a third of the item's width in:
+                // a narrow item keeps a body between its edges, which a hold carries.
+                float inside = Math.min(half, b.width() / 3f);
+                if (x >= b.left - half && x <= b.left + inside) {
+                    return new Target(Kind.HANDLE_LEFT, single.row, single.first, selected);
+                }
+                if (x >= b.right - inside && x <= b.right + half) {
+                    return new Target(Kind.HANDLE_RIGHT, single.row, single.first, selected);
+                }
             }
         }
         if (!geometry.card.contains(x, y)) return new Target(Kind.OUTSIDE, -1, -1, null);
