@@ -442,6 +442,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         } else {
             mStack = TilingStack.firstStart(homePages, null);
         }
+        mStack.joinLog = this::logJoin;
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
         if (coldStart != null) mStack.goTo(coldStart);
@@ -3916,6 +3917,37 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public String foldTabName(long windowId) {
         TilingWindow window = mStack.window(windowId);
         return window == null ? null : headerTab(window).name;
+    }
+
+    /**
+     * Diag (auto-tabbing on pong): names both windows as their tabs read, the shells' raw titles
+     * and the calls that led here, so the next unasked merge says which path made it.
+     */
+    private void logJoin(long id, long targetId, @NonNull String mode) {
+        StringBuilder line = new StringBuilder("Joined (").append(mode).append(") ");
+        describeForLog(line, id);
+        line.append(" into ");
+        describeForLog(line, targetId);
+        line.append(" via");
+        int shown = 0;
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+            String cls = frame.getClassName();
+            if (!cls.startsWith("com.termux.") || cls.endsWith("TilingStack") || frame.getMethodName().equals("logJoin"))
+                continue;
+            line.append(' ').append(cls.substring(cls.lastIndexOf('.') + 1)).append('.')
+                .append(frame.getMethodName()).append(':').append(frame.getLineNumber());
+            if (++shown == 10) break;
+        }
+        Logger.logInfo(LOG_TAG, line.toString());
+    }
+
+    private void describeForLog(@NonNull StringBuilder line, long id) {
+        TilingWindow window = mStack.window(id);
+        line.append(id);
+        if (window == null) return;
+        line.append(" '").append(headerTab(window).name).append('\'');
+        TerminalSession shell = window.kind() == WindowKind.SHELL ? shellOf(id) : null;
+        if (shell != null) line.append(" title='").append(shell.getTitle()).append('\'');
     }
 
     /**
