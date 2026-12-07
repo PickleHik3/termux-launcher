@@ -4271,8 +4271,16 @@ public final class EditModeController {
 
     // ---------------------------------------------------------------- the miniature's screen
 
+    /** The tabs of {@code card}, for a test or a picture report; null where it has none or is not built. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    EditCardTabs tabsOf(@NonNull Card card) {
+        return mTabs[card.ordinal()];
+    }
+
     /** The sheet stands raised or at rest; the miniature glides to its size for it. */
-    private void setSheetRaised(boolean raised) {
+    @androidx.annotation.VisibleForTesting
+    void setSheetRaised(boolean raised) {
         if (mSheetRaised == raised) return;
         mSheetRaised = raised;
         mGlideNext = true;
