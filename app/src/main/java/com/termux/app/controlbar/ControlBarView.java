@@ -604,6 +604,8 @@ public final class ControlBarView extends View {
 
     // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
     @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    /** The status row's items laid by content in the grid, as the top bar lays them. */
+    @NonNull private final StatusRun mStatusRun = new StatusRun();
     /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
     private boolean mDeckOpenCell;
     /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
@@ -685,7 +687,6 @@ public final class ControlBarView extends View {
     private float mPressFrom = 1f;
     private float mPressTo = 1f;
     private float mPageFrom;
-    private float mPageTo;
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
@@ -1501,15 +1502,19 @@ public final class ControlBarView extends View {
                 boxes.add(stageBox(span.from, band.top, span.to, band.bottom, dx, dy));
             }
             List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
+            // The band's lines, as placeGrid placed them: an item stands in its own lines.
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, band.top, band.bottom, gap);
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
-                if (item.first() < 0 || item.end() > cells) continue;
+                if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
-                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first()),
-                    stageBox(span.from, band.top, span.to, band.bottom, dx, dy), item.width()));
+                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
+                    stageBox(span.from, linesGrid.from(item.line()), span.to,
+                        linesGrid.to(item.line(), item.height()), dx, dy), item.width(), item.height()));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
-                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items));
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items,
+                row.lines()));
         }
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
             stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
@@ -1606,15 +1611,38 @@ public final class ControlBarView extends View {
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
+            mStatusRun.reset();
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
-                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
+                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
+                    || item.lineEnd() > row.lines()) {
+                    continue;
+                }
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                // A block stands in its own lines of the band; one line is the whole band.
+                float blockTop = linesGrid.from(item.line());
+                float blockBottom = linesGrid.to(item.line(), item.height());
                 if (staged && mStatusReserved && item.block().isStatus()) {
                     // Held for the status row while another bar draws it: the cells keep their room
                     // (the stage's rows and drops follow the layout), nothing is drawn in them.
+                    mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
                     continue;
                 }
-                placeBlock(rows, item.block(), span.from, span.to, y, bottom, cardPad, tool, capsule);
+                float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
+                // The status row's items stand by their content, one gap apart, as the top bar
+                // lays them (StatusRun): the marks and the readings start after what came before.
+                // The badge and the chip stand from their span's start, as in the top bar.
+                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS
+                    || item.block() == com.termux.app.controlbar.dock.DockBlock.READINGS;
+                float from = packs
+                    ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
+                    : span.from;
+                placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
+                    capsule, scale);
+                if (item.block().isStatus()) {
+                    mStatusRun.drew(item.line(), item.first(), item.end(),
+                        statusDrawnEnd(item.block(), capsule));
+                }
             }
             y = bottom;
         }
@@ -1623,13 +1651,28 @@ public final class ControlBarView extends View {
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
 
+    /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
+    private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
+        switch (block) {
+            case PLACE:
+                return mBadge.isEmpty() ? Float.NaN : mBadge.right;
+            case MARKS:
+                // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
+                return capsule || mStrip.count() <= 0 ? Float.NaN : mStripStart + mStrip.packedLength();
+            case READINGS:
+                return mReading.isEmpty() ? Float.NaN : mReading.right;
+            default:
+                return Float.NaN;
+        }
+    }
+
     /**
      * One block of a grid row in its span: {@code from} to {@code to} along the row, {@code top}
      * to {@code bottom} across it.
      */
     private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
-                            boolean capsule) {
+                            boolean capsule, float appsScale) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
         float badge = dp(BADGE_HEIGHT_DP);
@@ -1690,8 +1733,12 @@ public final class ControlBarView extends View {
             case PINNED_APPS:
                 // The deck fills its span: no leading tools and no tools pill of its own (the
                 // layout's buttons beside it are those).
+                // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
+                boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
-                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
+                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
+                    appsScale);
+                followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
                 settleDeck();
@@ -2171,10 +2218,11 @@ public final class ControlBarView extends View {
     private float placeButtonBand(@NonNull List<com.termux.app.controlbar.dock.DockRow> rows, float top,
                                   float left, float right, @NonNull RectF band) {
         if (rows.isEmpty()) return top;
-        float row = dp(mButtonRows.rowDp());
         float gap = dp(DockButtonRows.ROW_GAP_DP);
         float y = top;
         for (com.termux.app.controlbar.dock.DockRow r : rows) {
+            // A band of buttons is its lines tall (DockBands), as the measure pass counts it.
+            float row = dp(mButtonRows.buttonRowDp(r));
             placeRow(r, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP));
             y += row + gap;
         }
@@ -3288,7 +3336,7 @@ public final class ControlBarView extends View {
                             @NonNull ControlBarPlacement.Place place, float sharedPx) {
         if (!tall) return sharedPx;
         return dp(line.contains(ControlBarRows.Zone.TOOLS) ? ControlBarPlacement.bottomRowDp(place)
-            : ControlBarPlacement.topRowDp());
+            : ControlBarPlacement.topRowDp(place));
     }
 
     private static boolean lineHasPills(@NonNull List<ControlBarRows.Zone> line) {
@@ -3381,8 +3429,10 @@ public final class ControlBarView extends View {
         for (ControlBarRows.Zone zone : zones) {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
+        boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
         mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinCount,
             mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
+        followDeckPage(onMostUsed);
         followDeckCorner();
         // An app carried in from outside over a short deck opens one more cell to land in.
         if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -3390,6 +3440,37 @@ public final class ControlBarView extends View {
         placeDeckTools(rows, zones, cy, tool);
         settleDeck();
     }
+
+    /**
+     * The page in front after the deck was placed again ({@link AppDeckLayout.Geometry#followPage}):
+     * the Most-used page keeps its place when capacity moves it. {@link #mAppPage} is the one page
+     * the drawing settles to (the page animator reads it each frame), the hit targets are placed for
+     * and TalkBack reads, so all of them follow it here.
+     */
+    private void followDeckPage(boolean onMostUsed) {
+        int followed = mDeck.followPage(mAppPage, onMostUsed);
+        if (followed == mAppPage) return;
+        mAppPage = followed;
+        // TalkBack is told after the layout pass, once however many pages followed in it.
+        if (!mFollowAnnouncePending) {
+            mFollowAnnouncePending = true;
+            mMainHandler.post(mFollowAnnounce);
+        }
+    }
+
+    private boolean mFollowAnnouncePending;
+
+    /** Whether TalkBack is yet to be told, after the layout pass, that the deck's page followed. */
+    @androidx.annotation.VisibleForTesting
+    boolean followAnnouncePending() {
+        return mFollowAnnouncePending;
+    }
+    private final Runnable mFollowAnnounce = new Runnable() {
+        @Override public void run() {
+            mFollowAnnouncePending = false;
+            mAccess.invalidateRoot();
+        }
+    };
 
     /** Home's leading tools and the tools pill's glyphs in the deck just placed. */
     private void placeDeckTools(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
@@ -3441,6 +3522,8 @@ public final class ControlBarView extends View {
         }
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
+        // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
+        mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
     }
 
@@ -3452,7 +3535,7 @@ public final class ControlBarView extends View {
         int shown = mDeck.shownOn(mAppPage);
         float cy = mDeck.iconCentreY;
         // A wide spread's cell owns its share of the row across, never more than a target down.
-        float half = Math.min(mDeck.targetPx, dp(AppDeckLayout.TARGET_DP)) / 2f;
+        float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);
             mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
@@ -3930,7 +4013,8 @@ public final class ControlBarView extends View {
             if (alpha < 1f) {
                 float above = mTopRowTopPx;
                 layer = canvas.saveLayerAlpha(0f, above, getWidth(),
-                    above + dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()),
+                    above + dp(ControlBarPlacement.PAD_DP
+                        + ControlBarPlacement.topRowDp(ControlBarPlacement.Place.of(rows.home))),
                     Math.round(alpha * 255f));
             }
             drawTopRow(canvas, rows);
@@ -3967,7 +4051,8 @@ public final class ControlBarView extends View {
         int local = mSearchFocus - mPinnedFirst;
         if (!mSearchShown || local < 0 || local >= mPinnedCells.size()) return;
         RectF cell = mPinnedCells.get(local);
-        float half = Math.min(Math.min(cell.width(), cell.height()), dp(AppDeckLayout.TARGET_DP)) / 2f;
+        float half = Math.min(Math.min(cell.width(), cell.height()),
+            AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
         mSearchFocusPaint.setStyle(Paint.Style.STROKE);
         mSearchFocusPaint.setStrokeWidth(dp(2f));
         mSearchFocusPaint.setColor(mKit.accent);
@@ -5003,7 +5088,7 @@ public final class ControlBarView extends View {
         for (int local = 0; local < mPinnedCells.size(); local++) {
             if (!key.equals(pinnedKey(mPinnedFirst + local))) continue;
             RectF cell = mPinnedCells.get(local);
-            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             getLocationOnScreen(mPlaceAt);
             int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
             int top = Math.round(mPlaceAt[1] + mDeck.iconCentreY - size / 2f);
@@ -5237,7 +5322,7 @@ public final class ControlBarView extends View {
             return;
         }
         RectF cell = mPinnedCells.get(local);
-        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
         // The picture leaves from where the icon stands: its corner, from the finger.
         float dx = cell.centerX() - size / 2f - x;
         float dy = mDeck.iconCentreY - size / 2f - y;
@@ -5380,6 +5465,11 @@ public final class ControlBarView extends View {
         return mAppPage;
     }
 
+    /** The page position the deck is drawn at now (between two pages while it settles), for tests. */
+    float drawnAppPage() {
+        return mPagePos;
+    }
+
     /** How many app pages the deck has; 1 when it is not shown. */
     int appPageCount() {
         return mDeckShown ? mDeck.pages : 1;
@@ -5420,7 +5510,6 @@ public final class ControlBarView extends View {
             ValueAnimator animator = pageAnimator();
             animator.cancel();
             mPageFrom = mPagePos;
-            mPageTo = target;
             animator.start();
         }
         if (changed) mAccess.sendEventForVirtualView(DECK_NODE, AccessibilityEvent.TYPE_VIEW_SCROLLED);
@@ -5439,7 +5528,8 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    private boolean pageSettling() {
+    /** Whether the deck's page is settling toward {@link #mAppPage}. */
+    boolean pageSettling() {
         return mPageAnimator != null && mPageAnimator.isRunning();
     }
 
@@ -5454,9 +5544,10 @@ public final class ControlBarView extends View {
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
         animator.setInterpolator(mPageEase);
-        // The fraction, not the boxed value: a frame allocates nothing.
+        // The fraction, not the boxed value: a frame allocates nothing. It settles on the page in
+        // front as it is each frame, so a page that moved under it (capacity) is where it lands.
         animator.addUpdateListener(a -> {
-            mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();
+            mPagePos = mPageFrom + (mAppPage - mPageFrom) * a.getAnimatedFraction();
             invalidate();
         });
         mPageAnimator = animator;

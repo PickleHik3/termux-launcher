@@ -20,8 +20,6 @@ import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 
@@ -228,6 +226,7 @@ public final class DockEditorController {
         // A label still being typed is committed on the way out, while the session can take it; that may
         // reload the store and stage a page, so the stage is cleared after it and nothing stages again.
         closeCardQuietly();
+        mAdd = null;
         mStage.clear();
         mSession = null;
         Screen screen = mScreen;
@@ -311,9 +310,60 @@ public final class DockEditorController {
         return mStage.geometry();
     }
 
-    /** The rows that show in the keyboard state in front. */
+    /**
+     * The rows of the grid that show in the keyboard state in front: lines, so a band of two counts
+     * two; the A-Z strip is not counted, as the row limits do not count it.
+     */
     public int rowsShown() {
-        return layout().rowsShown(mTyping).size();
+        int lines = 0;
+        for (DockRow row : layout().rowsShown(mTyping)) if (!row.isAzStrip()) lines += Math.max(1, row.lines());
+        return lines;
+    }
+
+    /** Opens the one Add sheet on the Dock (edit mode's); set by the edit mode that hosts the editor. */
+    @Nullable private Runnable mAddOpener;
+    /**
+     * The Add under way, from the Add sheet opening on the Dock until something is placed, the
+     * sheet closes with nothing taking it on, or the form it handed on to is put away; null when
+     * none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
+     * read it here.
+     */
+    @Nullable private AddVisit mAdd;
+
+    /** One Add: the empty cell it aims at (null for the first free cell), and whether a form took it on from the sheet. */
+    private static final class AddVisit {
+        @Nullable final DockEdit.Spot at;
+        boolean inForm;
+
+        AddVisit(@Nullable DockEdit.Spot at) {
+            this.at = at;
+        }
+    }
+
+    public void setAddOpener(@Nullable Runnable opener) {
+        mAddOpener = opener;
+    }
+
+    /**
+     * Opens the Add sheet aimed at {@code at} (a tap on an empty cell), or at the first free cell
+     * for null (the Dock card's Add).
+     */
+    public void openAddAt(@Nullable DockEdit.Spot at) {
+        if (!isOpen() || mAddOpener == null) return;
+        mAdd = new AddVisit(at);
+        mAddOpener.run();
+    }
+
+    /** The cell the Add under way aims at; null for none, or for the first free cell. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    DockEdit.Spot addAim() {
+        return mAdd == null ? null : mAdd.at;
+    }
+
+    /** Whether the Add under way went on from the sheet to one of the Dock's forms, which now holds its aim. */
+    public boolean addInForm() {
+        return mAdd != null && mAdd.inForm;
     }
 
     /** The "Add button" sheet's entries for the layout being arranged. */
@@ -327,7 +377,7 @@ public final class DockEditorController {
     public DockItem itemAt(@Nullable DockEdit.Spot spot) {
         if (spot == null) return null;
         for (DockItem item : layout().itemsOf(spot.row, spot.page)) {
-            if (spot.first >= item.first() && spot.first < item.end()) return item;
+            if (item.covers(spot.line, spot.first)) return item;
         }
         return null;
     }
@@ -370,6 +420,8 @@ public final class DockEditorController {
         if (!isOpen() || kind == mKind) return;
         cancelPick();
         closeCardQuietly();
+        // An Add aimed into the layout left behind ends with it.
+        mAdd = null;
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
@@ -473,9 +525,33 @@ public final class DockEditorController {
         refresh();
     }
 
-    /** A tap on the Dock at {@code target}. */
+    /**
+     * A tap on the Dock at {@code target}. An empty cell, with nothing selected, opens the Add
+     * sheet aimed at it (its row, line and cell on the page in front); with a selection the tap
+     * clears it first, as before.
+     */
     public void tap(@NonNull DockEditorGestures.Target target) {
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL && mSelection.equals(Selection.NONE)
+            && target.row >= 0 && !railed()) {
+            openAddAt(DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line));
+            return;
+        }
         select(DockEditorGestures.tap(mSelection, target));
+    }
+
+    /** Whether the item at {@code spot} could be {@code height} rows tall: the Height stepper's "+" is dimmed otherwise. */
+    public boolean canSetHeight(@NonNull DockEdit.Spot spot, int height) {
+        DockItem item = itemAt(spot);
+        return item != null && !isReserved(item) && DockEdit.setHeight(layouts(), mKind, spot, height).isOk();
+    }
+
+    /** Makes the item at {@code spot} {@code height} rows tall: reaching down joins the row under it. */
+    public boolean setHeight(@NonNull DockEdit.Spot spot, int height) {
+        DockItem item = itemAt(spot);
+        if (item != null && item.height() == height) return true;
+        if (item == null || isReserved(item)) return step(DockEdit.Result.refused(DockRefusals.STATUS_CELL), null);
+        DockEdit.Result result = DockEdit.setHeight(layouts(), mKind, spot, height);
+        return step(result, result.spot());
     }
 
     /** A long press on the Dock at {@code target}: with items selected, that item joins them. */
@@ -487,7 +563,10 @@ public final class DockEditorController {
 
     /** Moves the item at {@code spot} to {@code drop}; a refusal springs back with the model's words. */
     public boolean move(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
-        if (spot.row == drop.row && spot.page == drop.page && spot.first == drop.first) return true;
+        if (spot.row == drop.row && spot.page == drop.page && spot.first == drop.first
+            && (drop.line == DockEdit.KEEP_LINE || itemAt(spot) == null || drop.line == itemAt(spot).line())) {
+            return true;
+        }
         DockEdit.Result result = trialMove(spot, drop);
         return step(result, result.spot());
     }
@@ -500,10 +579,10 @@ public final class DockEditorController {
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
         if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
-        if (overlapsReserved(drop.row, drop.page, drop.first, item.width())) {
+        if (overlapsReserved(drop.row, drop.page, DockEdit.landing(layouts(), mKind, spot, drop.row, drop.first, drop.line))) {
             return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
         }
-        return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first);
+        return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
     /** Gives the item at {@code spot} the cells of {@code span}. */
@@ -534,12 +613,12 @@ public final class DockEditorController {
         return isReserved(itemAt(spot));
     }
 
-    /** Whether cells {@code first}..{@code first + width} of the row and page cover a reserved item. */
-    private boolean overlapsReserved(int row, int page, int first, int width) {
+    /** Whether {@code landed}, standing on the row and page, would share a cell (a column on a line) with a reserved item. */
+    private boolean overlapsReserved(int row, int page, @Nullable DockItem landed) {
         List<DockRow> rows = layout().rows();
-        if (row < 0 || row >= rows.size()) return false;
+        if (landed == null || row < 0 || row >= rows.size()) return false;
         for (DockItem other : layout().itemsOf(row, page)) {
-            if (isReserved(other) && other.first() < first + width && other.end() > first) return true;
+            if (isReserved(other) && other.overlaps(landed)) return true;
         }
         return false;
     }
@@ -580,17 +659,8 @@ public final class DockEditorController {
             return;
         }
         if (mSelection.items.isEmpty()) return;
-        // Later pages and cells first, so a page that goes never moves one still to come.
-        List<DockEdit.Spot> spots = new ArrayList<>(mSelection.items);
-        Collections.sort(spots, Comparator.comparingInt((DockEdit.Spot s) -> s.row)
-            .thenComparingInt(s -> s.page).thenComparingInt(s -> s.first).reversed());
-        DockEdit.Result result = null;
-        DockLayouts working = layouts();
-        for (DockEdit.Spot spot : spots) {
-            result = DockEdit.remove(working, mKind, spot);
-            if (!result.isOk()) break;
-            working = result.layouts();
-        }
+        // One change: every item is found before any goes, so a band that splits moves none still to come.
+        DockEdit.Result result = DockEdit.removeAll(layouts(), mKind, mSelection.items);
         closeCardQuietly();
         if (step(result, null)) select(Selection.NONE);
     }
@@ -598,8 +668,13 @@ public final class DockEditorController {
     /** Groups the selected items under one pill, or ungroups the one pill selected. */
     public void groupOrUngroup() {
         if (mSelection.items.isEmpty()) return;
-        if (selectionIsOnePill()) step(DockEdit.ungroup(layouts(), mKind, mSelection.items.get(0)), null);
-        else if (step(DockEdit.group(layouts(), mKind, mSelection.items), null)) selectPillOf(mSelection.items.get(0));
+        if (selectionIsOnePill()) {
+            step(DockEdit.ungroup(layouts(), mKind, mSelection.items.get(0)), null);
+            return;
+        }
+        // The new pill is found from where the model says it starts, not from the selection it replaced.
+        DockEdit.Result result = DockEdit.group(layouts(), mKind, mSelection.items);
+        if (step(result, null) && result.spot() != null) selectPillOf(result.spot());
     }
 
     /** Whether the selection can go under one pill now (next to each other, one row and page): the context row offers Group. */
@@ -614,7 +689,7 @@ public final class DockEditorController {
         if (lead == null || lead.pill() <= 0) return;
         List<DockEdit.Spot> members = new ArrayList<>();
         for (DockItem item : layout().itemsOf(any.row, any.page)) {
-            if (item.pill() == lead.pill()) members.add(DockEdit.Spot.of(any.row, any.page, item.first()));
+            if (item.pill() == lead.pill()) members.add(DockEdit.Spot.at(any.row, any.page, item));
         }
         mSelection = Selection.items(members);
         refresh();
@@ -845,8 +920,10 @@ public final class DockEditorController {
             ? DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldBlock)
             : DockEdit.add(grown.base, mKind, drop.row, drop.page, mHeldButton);
         DockEdit.Spot at = added.spot();
-        if (!added.isOk() || at == null || at.first == drop.first) return added;
-        return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first);
+        if (!added.isOk() || at == null) return added;
+        int line = drop.line == DockEdit.KEEP_LINE ? at.line : drop.line;
+        if (at.first == drop.first && at.line == line) return added;
+        return DockEdit.move(added.layouts(), mKind, at, drop.row, drop.page, drop.first, line);
     }
 
     /** What {@link #grow} made: the layouts with the page there, or the refusal that stopped it. */
@@ -910,12 +987,15 @@ public final class DockEditorController {
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else if (DockPickerCatalogue.FORM_APP.equals(entry.id)) openCard(Card.APP);
+            // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
+            if (mAdd != null && mPick == null && isForm(mCard)) mAdd.inForm = true;
             return;
         }
         if (entry.block != null) {
             if (mPick != null) return;
             DockBlock block = entry.block;
-            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
+                (base, at) -> DockEdit.addAt(base, mKind, at, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -960,7 +1040,8 @@ public final class DockEditorController {
             }
             return done;
         }
-        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
+        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button),
+            (base, at) -> DockEdit.addAt(base, mKind, at, button));
         if (done) closeCardQuietly();
         return done;
     }
@@ -968,7 +1049,8 @@ public final class DockEditorController {
     /** Adds {@code block} as the sheet's tap does: the selected row or the first row with room, the page in front. */
     public boolean placeBlock(@NonNull DockBlock block) {
         if (!isOpen()) return false;
-        return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
+        return place((base, row, page) -> DockEdit.add(base, mKind, row, page, block),
+            (base, at) -> DockEdit.addAt(base, mKind, at, block));
     }
 
     /**
@@ -984,35 +1066,51 @@ public final class DockEditorController {
             say(Say.BUTTON_GONE);
             return false;
         }
-        DockEdit.Spot at = DockEdit.Spot.of(spot.row, spot.page, old.first());
-        if (button != null && !old.isBlock()) {
-            return step(DockEdit.setButton(layouts(), mKind, at, button), at);
-        }
-        DockEdit.Result result = DockEdit.remove(layouts(), mKind, at);
-        if (result.isOk()) {
-            DockLayouts removed = result.layouts();
-            result = block != null ? DockEdit.add(removed, mKind, at.row, at.page, block)
-                : DockEdit.add(removed, mKind, at.row, at.page, button);
-        }
-        if (result.isOk() && result.spot() != null && result.spot().first != at.first) {
-            result = DockEdit.move(result.layouts(), mKind, result.spot(), at.row, at.page, at.first);
-        }
-        int width = block != null ? Math.max(block.minCells(), old.width()) : old.width();
-        if (result.isOk() && result.spot() != null) {
-            DockItem placed = null;
-            for (DockItem item : result.layouts().of(mKind).itemsOf(at.row, at.page)) {
-                if (item.first() == result.spot().first) placed = item;
-            }
-            if (placed != null && placed.width() != width) {
-                result = DockEdit.resize(result.layouts(), mKind, result.spot(), result.spot().first, width);
-            }
-        }
+        // One change in the model: the band settles after, so the new item keeps the old one's cell.
+        DockEdit.Result result = DockEdit.replace(layouts(), mKind, spot, button, block);
         return step(result, result.isOk() ? result.spot() : null);
     }
 
     /** One try at adding into a row and page of {@code base}. */
     private interface Adding {
         @NonNull DockEdit.Result into(@NonNull DockLayouts base, int row, int page);
+    }
+
+    /** Adding at one cell of {@code base}: the empty cell the Add sheet was opened on. */
+    private interface AddingAt {
+        @NonNull DockEdit.Result at(@NonNull DockLayouts base, @NonNull DockEdit.Spot at);
+    }
+
+    /**
+     * {@link #place(Adding)}, or at the empty cell the Add sheet was opened on: the item lands
+     * there, or the refusal says why. A shorter turning row gets the page in front made as part of
+     * the same step. The aim is used once it places something; a refusal keeps it for the next
+     * pick, and the sheet closing drops it ({@link #endAdd}).
+     */
+    private boolean place(@NonNull Adding adding, @NonNull AddingAt addingAt) {
+        DockEdit.Spot aim = mAdd == null ? null : mAdd.at;
+        if (aim == null) {
+            boolean done = place(adding);
+            if (done) mAdd = null;
+            return done;
+        }
+        Grown grown = grow(layouts(), aim.row, aim.page);
+        DockEdit.Result result = grown.failed != null ? grown.failed : addingAt.at(grown.base, aim);
+        boolean done = step(result, result.isOk() ? result.spot() : null);
+        if (done) mAdd = null;
+        return done;
+    }
+
+    /**
+     * The Add sheet closed, however: the Add ends with it, unless a form took it on from the sheet
+     * ({@link #addInForm}); then it ends when that form is put away.
+     */
+    public void endAdd() {
+        if (mAdd != null && !mAdd.inForm) mAdd = null;
+    }
+
+    private static boolean isForm(@Nullable Card card) {
+        return card == Card.TEXT || card == Card.COMBINATION || card == Card.APP;
     }
 
     /**
@@ -1076,6 +1174,7 @@ public final class DockEditorController {
         if (mCard == null) return;
         Card was = mCard;
         mCard = null;
+        endAddOfForm(was);
         if (mScreen != null) mScreen.closeCard();
         // A form opened from a picking sheet goes back to the sheet's card when the sheet is gone.
         if ((was == Card.TEXT || was == Card.COMBINATION || was == Card.APP) && mPick != null && !mSheet) {
@@ -1113,10 +1212,17 @@ public final class DockEditorController {
         mLabelResult = null;
     }
 
+    /** A form put away, whichever way, without placing ends the Add it carried. */
+    private void endAddOfForm(@Nullable Card was) {
+        if (isForm(was) && addInForm()) mAdd = null;
+    }
+
     private void closeCardQuietly() {
         endLabelSession();
         if (mCard == null) return;
+        Card was = mCard;
         mCard = null;
+        endAddOfForm(was);
         if (mScreen != null) mScreen.closeCard();
     }
 
@@ -1211,21 +1317,68 @@ public final class DockEditorController {
         step(DockEdit.setRowHeight(layouts(), mKind, layout().rowHeightDp() + delta * ROW_HEIGHT_STEP_DP), null);
     }
 
-    /** The Grid card's "Rows" stepper: a row at the bottom, or the last empty row goes. */
+    /** Whether the "Rows" stepper can step by {@code delta}: a row fits at the bottom, or the bottom row is empty. */
+    public boolean canStepRows(int delta) {
+        if (!isOpen()) return false;
+        List<DockRow> rows = layout().rows();
+        if (delta > 0) return DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()).isOk();
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            DockRow row = rows.get(i);
+            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            return empty(row);
+        }
+        return false;
+    }
+
+    /**
+     * When the Rows stepper's new bottom row shows (spec "Rows × columns and tall items"): always
+     * when both keyboard states have room for it, else in the keyboard state in front.
+     */
+    @NonNull
+    private DockRow.Show newRowShow() {
+        if (DockEdit.addRow(layouts(), mKind, gridBottom(), DockRow.Show.ALWAYS).isOk()) return DockRow.Show.ALWAYS;
+        return mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
+    }
+
+    /**
+     * The row the Rows stepper's new row goes under: the grid's bottom row, above an A-Z strip
+     * carried at the bottom (the strip is not a row of the grid), so the Pinned apps above can
+     * reach into the new row; -1 puts it at the top.
+     */
+    private int gridBottom() {
+        List<DockRow> rows = layout().rows();
+        int last = rows.size() - 1;
+        while (last >= 0 && rows.get(last).isAzStrip()) last--;
+        return last;
+    }
+
+    /** The "Rows" stepper: an empty row at the bottom, or the empty bottom row goes (a filled one is refused). */
     public void stepRows(int delta) {
         List<DockRow> rows = layout().rows();
         if (delta > 0) {
-            DockRow.Show show = mTyping ? DockRow.Show.TYPING : DockRow.Show.KEYBOARD_DOWN;
-            step(DockEdit.addRow(layouts(), mKind, rows.size() - 1, show), null);
+            step(DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()), null);
             return;
         }
+        // Only the bottom row goes, and only when it is empty (the A-Z strip is not a row of the grid).
         for (int i = rows.size() - 1; i >= 0; i--) {
-            if (rows.get(i).shows(mTyping) && empty(rows.get(i))) {
+            DockRow row = rows.get(i);
+            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            if (!empty(row)) break;
+            if (row.lines() > 1) {
+                step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, row.withLines(row.lines() - 1))))), null);
+            } else {
                 step(DockEdit.removeRow(layouts(), mKind, i), null, removedRow(i));
-                return;
             }
+            return;
         }
         say(Say.NO_EMPTY_ROW);
+    }
+
+    @NonNull
+    private static List<DockRow> withRow(@NonNull List<DockRow> rows, int index, @NonNull DockRow row) {
+        List<DockRow> next = new ArrayList<>(rows);
+        next.set(index, row);
+        return next;
     }
 
     private static boolean empty(@NonNull DockRow row) {
@@ -1324,7 +1477,7 @@ public final class DockEditorController {
         for (DockEdit.Spot spot : selection.items) {
             int row = rowMap.applyAsInt(spot.row);
             if (row < 0) return Selection.NONE;
-            moved.add(DockEdit.Spot.of(row, spot.page, spot.first));
+            moved.add(spot.withRow(row));
         }
         return Selection.items(moved);
     }
@@ -1336,7 +1489,7 @@ public final class DockEditorController {
         List<DockEdit.Spot> kept = new ArrayList<>();
         for (DockEdit.Spot spot : selection.items) {
             DockItem item = itemAt(spot);
-            if (item != null) kept.add(DockEdit.Spot.of(spot.row, spot.page, item.first()));
+            if (item != null) kept.add(DockEdit.Spot.at(spot.row, spot.page, item));
         }
         return Selection.items(kept);
     }

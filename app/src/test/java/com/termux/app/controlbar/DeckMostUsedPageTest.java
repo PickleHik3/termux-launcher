@@ -63,4 +63,20 @@ public class DeckMostUsedPageTest {
     @Test public void theRailGainsOneSegmentForThePage() {
         assertTrue(placed(9, 3).railWidth(DENSITY) > placed(9, 0).railWidth(DENSITY));
     }
+
+    /** One line, then the block made taller while the Most-used page is open: the Most-used page stays in front. */
+    @Test public void theMostUsedPageStaysInFrontWhenTheBlockGrowsTaller() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 380f * DENSITY, 0f, 68f * DENSITY, 44f * DENSITY, 8f * DENSITY, 0, 0, 9, DENSITY, 0, 3, 1f);
+        int page = g.pinnedPages();
+        assertTrue(g.isMostUsedPage(page));
+        boolean onMostUsed = g.isMostUsedPage(page);
+        g.place(0f, 380f * DENSITY, 0f, 2f * 68f * DENSITY, 44f * DENSITY, 8f * DENSITY, 0, 0, 9, DENSITY, 0, 3, 2f);
+        assertTrue("the taller block holds fewer a page, so the pins take more pages", g.pinnedPages() > page);
+        int next = g.followPage(page, onMostUsed);
+        assertEquals(g.pinnedPages(), next);
+        assertTrue(g.isMostUsedPage(next));
+        // Any other page keeps its number.
+        assertEquals(1, g.followPage(1, false));
+    }
 }

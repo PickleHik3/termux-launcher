@@ -66,7 +66,7 @@ public class ControlBarFoldTest {
             assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, ControlBarPlacement.Place.HOME,
                 az, true), ControlBarFold.heightPx(two, one, 1f), 0f);
             // Only the top row goes: the app row's height stays.
-            assertEquals(ControlBarPlacement.topRowDp(), two - one, 0f);
+            assertEquals(ControlBarPlacement.topRowDp(ControlBarPlacement.Place.HOME), two - one, 0f);
         }
     }
 

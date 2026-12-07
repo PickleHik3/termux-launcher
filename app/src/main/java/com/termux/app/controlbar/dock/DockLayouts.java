@@ -127,7 +127,7 @@ public final class DockLayouts {
                     DockButton placed = item.button();
                     DockButton current = placed == null || placed.name() == null ? null : defined.get(placed.name());
                     if (current != null && !current.equals(placed)) {
-                        items.add(DockItem.button(current, item.first(), item.width(), item.pill()));
+                        items.add(item.withButton(current));
                         pageChanged = true;
                     } else {
                         items.add(item);

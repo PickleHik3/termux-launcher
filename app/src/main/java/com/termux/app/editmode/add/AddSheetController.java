@@ -228,6 +228,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
     /** The sheet has closed, however: nothing is loading and the Look is no longer followed. */
     private void released() {
         endCarry();
+        // A close that a reopen overtook (open() closes the old sheet first) lets go of nothing.
+        if (mView == null || !mView.isOpen()) {
+            for (AddTarget target : orderedTargets()) target.sheetClosed();
+        }
         WidgetAddSource widgets = mHost.widgets();
         if (widgets != null) widgets.cancelCatalog();
         mHost.listenLook(null);
@@ -458,7 +462,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
             return;
         }
         String placed = target.place(item, mReplacing);
-        if (placed == null) return;
+        if (placed == null) {
+            // A pick the target finishes in a form of its own: the sheet steps aside for the form.
+            if (target.handedOn() && mView != null) mView.close();
+            return;
+        }
         if (mView != null) mView.close();
         mHost.select(placed);
     }

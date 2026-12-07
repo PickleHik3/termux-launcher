@@ -274,7 +274,7 @@ final class DockEditorOverlay extends View {
             mHeldPlace = place;
             mHeldPlaceSet = true;
             Row row = place == null ? null : mGeometry.row(place.drop.row);
-            mGhost = row == null ? null : span(row, place.drop.first, place.width);
+            mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
             mGhostValid = place != null && place.valid;
         }
         invalidate();
@@ -332,12 +332,7 @@ final class DockEditorOverlay extends View {
                 mRings.add(new RectF(rowRect));
             }
             mRowHandles.add(handle);
-            for (int c = 0; c < row.cells.size(); c++) {
-                if (row.itemAt(c) != null) continue;
-                Box cell = row.cells.get(c);
-                dots.add(cell.centerX());
-                dots.add(cell.centerY());
-            }
+            addEmptyMarks(row, dots);
             for (Item item : row.items) {
                 // A status block the Dock does not hold keeps its cells but draws nothing here: the
                 // top bar's outline is edit mode's (the controller reads the row's place).
@@ -417,6 +412,21 @@ final class DockEditorOverlay extends View {
         float room = Math.max(mRingPaint.getStrokeWidth(), WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity) / 2f;
         ring.left = Math.max(ring.left, geometry.card.left + room);
         ring.right = Math.min(ring.right, geometry.card.right - room);
+    }
+
+    /**
+     * A dot's centre (x, then y) for every empty cell of {@code row}, line by line: each in the
+     * middle of its column on its own line, the cell a tap there aims the Add sheet at.
+     */
+    static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
+        for (int line = 0; line < row.lines; line++) {
+            float y = row.lineCenterY(line);
+            for (int c = 0; c < row.cells.size(); c++) {
+                if (row.itemAt(line, c) != null) continue;
+                dots.add(row.cells.get(c).centerX());
+                dots.add(y);
+            }
+        }
     }
 
     /** The free-cell dots as drawn. */
@@ -634,12 +644,13 @@ final class DockEditorOverlay extends View {
         switch (mDrag) {
             case MOVE: {
                 if (item == null) return;
-                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, x, y);
+                DockEditorGestures.Drop drop = DockEditorGestures.drop(mGeometry, item, down.cell, down.line, x, y);
                 if (drop == null || drop.equals(mDrop)) return;
                 mDrop = drop;
                 Row row = mGeometry.row(drop.row);
                 if (row == null) return;
-                mGhost = span(row, drop.first, item.width);
+                mGhost = span(row, drop.first, item.width,
+                    drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
                 mGhostValid = mController.trialMove(item.spot, drop).isOk();
                 break;
             }
@@ -651,7 +662,7 @@ final class DockEditorOverlay extends View {
                 mSpan = span;
                 Row row = mGeometry.row(item.spot.row);
                 if (row == null) return;
-                mGhost = span(row, span.first, span.width);
+                mGhost = span(row, span.first, span.width, item.spot.line, item.height);
                 mGhostValid = DockEdit.resize(mController.layouts(), mController.kind(), item.spot,
                     span.first, span.width).isOk();
                 break;
@@ -671,12 +682,22 @@ final class DockEditorOverlay extends View {
         invalidate();
     }
 
+    /**
+     * The cells {@code first} to {@code first + width - 1} on lines {@code line} to
+     * {@code line + height - 1} of {@code row}: the row's height shared evenly among its lines, as
+     * {@link Row#lineAt} reads it, held inside the row. Null when the cells pass the row.
+     */
+    @VisibleForTesting
     @Nullable
-    private static RectF span(@NonNull Row row, int first, int width) {
+    static RectF span(@NonNull Row row, int first, int width, int line, int height) {
         if (first < 0 || first + width > row.cells.size() || width < 1) return null;
         Box from = row.cells.get(first);
         Box to = row.cells.get(first + width - 1);
-        return new RectF(from.left, from.top, to.right, to.bottom);
+        int lines = row.lines;
+        int top = Math.max(0, Math.min(lines - 1, line));
+        int end = Math.max(top + 1, Math.min(lines, top + Math.max(1, height)));
+        float tall = from.bottom - from.top;
+        return new RectF(from.left, from.top + tall * top / lines, to.right, from.top + tall * end / lines);
     }
 
     private void finishDrag(@NonNull Target down) {

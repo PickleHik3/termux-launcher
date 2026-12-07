@@ -67,6 +67,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Opens the one Add sheet to replace thing {@code id}. */
         void openAddReplacing(@NonNull String id);
 
+        /** Opens the Add sheet on {@code id}'s things (the Dock's), adding rather than replacing. */
+        default void openAddFor(@NonNull String id) { }
+
         /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
         @Nullable
         default String readings() {
@@ -159,7 +162,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The id of the item at {@code spot}. */
     @NonNull
     public static String itemId(@NonNull DockEdit.Spot spot) {
-        return ThingIds.DOCK_ITEM_PREFIX + spot.row + "." + spot.page + "." + spot.first;
+        String id = ThingIds.DOCK_ITEM_PREFIX + spot.row + "." + spot.page + "." + spot.first;
+        // An item below a band's first line carries its line; ids of one-line rows stay as they were.
+        return spot.line == 0 ? id : id + "." + spot.line;
     }
 
     /** The id of row {@code row}. */
@@ -173,9 +178,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public static DockEdit.Spot spotOf(@Nullable String id) {
         if (id == null || !id.startsWith(ThingIds.DOCK_ITEM_PREFIX) || id.startsWith(ROW_PREFIX)) return null;
         String[] parts = id.substring(ThingIds.DOCK_ITEM_PREFIX.length()).split("\\.");
-        if (parts.length != 3) return null;
+        if (parts.length != 3 && parts.length != 4) return null;
         try {
-            return DockEdit.Spot.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+            return DockEdit.Spot.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
+                parts.length == 4 ? Integer.parseInt(parts[3]) : 0);
         } catch (NumberFormatException e) {
             return null;
         }
@@ -257,6 +263,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         });
         DockEditorController controller = new DockEditorController(host);
         controller.setStatusPlaceSource(host::statusPlace);
+        // A tap on an empty cell, and the Dock card's Add, open the one Add sheet on the Dock.
+        controller.setAddOpener(() -> mEditMode.openAddFor(ThingIds.DOCK));
         mController = controller;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;
@@ -895,6 +903,31 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (old == null || controller.isReserved(old)) return false;
         if (button != null) return true;
         return block != null && spot.page == 0 && old.width() >= block.minCells();
+    }
+
+    @Override
+    public void sheetClosed() {
+        DockEditorController controller = mController;
+        if (controller != null) controller.endAdd();
+    }
+
+    @Override
+    public boolean handedOn() {
+        DockEditorController controller = mController;
+        return controller != null && controller.addInForm();
+    }
+
+    /**
+     * The Dock's entries for the one Add sheet: the catalogue of the layout this visit is editing
+     * (never the page in front, which a visit need not follow), with the status row where it stands;
+     * null with no visit under way.
+     */
+    @Nullable
+    public List<AddItem> addItems(@NonNull Context context) {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        if (controller == null || host == null || !controller.isOpen()) return null;
+        return DockAddEntries.items(context, controller.kind(), host.statusPlace());
     }
 
     @Nullable

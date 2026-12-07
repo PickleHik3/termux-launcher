@@ -37,6 +37,8 @@ public final class AppDeckArtCache {
     @NonNull private final LruCache<String, AppDeckArt> cache;
     /** Bumped by {@link #invalidateAll}; a render begun before it is dropped, not stored. */
     private volatile int epoch;
+    /** The density kept since {@link #invalidateAll(float)}; art at another density is rendered but not held. 0 = any. */
+    private volatile float liveDensity;
     @Nullable private volatile Shadow shadow;
     @Nullable private volatile Bead bead;
 
@@ -114,7 +116,7 @@ public final class AppDeckArtCache {
         if (held != null) return held;
         LauncherIconStore.Artwork artwork = source.rawArtworkDetailed(entry);
         AppDeckArt built = AppDeckArtRenderer.render(resources, artwork.drawable, density);
-        if (built != null && !artwork.provisional && startEpoch == epoch
+        if (built != null && !artwork.provisional && startEpoch == epoch && densityLive(density)
             && identity.equals(source.iconPackIdentity())) {
             cache.put(key, built);
         }
@@ -130,7 +132,7 @@ public final class AppDeckArtCache {
         Shadow held = shadow;
         if (held != null && held.density == density) return held.bitmap;
         Shadow fresh = new Shadow(density, AppDeckArtRenderer.renderShadow(density));
-        shadow = fresh;
+        if (densityLive(density)) shadow = fresh;
         return fresh.bitmap;
     }
 
@@ -143,8 +145,19 @@ public final class AppDeckArtCache {
         Bead held = bead;
         if (held != null && held.accent == accentArgb && held.density == density) return held.art;
         AppDeckBead art = AppDeckBead.render(accentArgb, density);
-        bead = art == null ? null : new Bead(accentArgb, density, art);
+        if (densityLive(density)) bead = art == null ? null : new Bead(accentArgb, density, art);
         return art;
+    }
+
+    private boolean densityLive(float density) {
+        float live = liveDensity;
+        return live == 0f || live == density;
+    }
+
+    /** {@link #invalidateAll()}, and only art at {@code density} is held from now on: a render of an older size that is still running lands nowhere. */
+    public void invalidateAll(float density) {
+        liveDensity = density;
+        invalidateAll();
     }
 
     /** Drops every rendered icon; the next bind re-renders. */

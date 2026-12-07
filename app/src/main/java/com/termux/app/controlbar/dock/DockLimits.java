@@ -15,8 +15,9 @@ import java.util.Set;
 /**
  * What a Dock layout may be (spec "Rows, the grid and pages"): the cells and row height ranges, at
  * most {@link #MAX_ROWS_KEYBOARD_DOWN} counted rows with the keyboard down and
- * {@link #MAX_ROWS_TYPING} while typing (a row marked always counts in both; the A-Z strip is not
- * counted), every item inside the cells, no two items on one cell, a pill's items touching in one
+ * {@link #MAX_ROWS_TYPING} while typing (rows are lines: a band of two lines counts as two, a row
+ * marked always counts in both, and the A-Z strip is not counted), every item inside the cells and
+ * lines of its row, only buttons and the Pinned apps more than one line tall, no two items on one cell, a pill's items touching in one
  * row, and every button something a line can say. The editor calls {@link #check} to refuse a
  * change; {@link #all} lists every problem. Neither throws.
  */
@@ -44,8 +45,12 @@ public final class DockLimits {
         TOO_MANY_ROWS_KEYBOARD_DOWN,
         /** A row past {@link #MAX_ROWS_TYPING} shows while typing. */
         TOO_MANY_ROWS_TYPING,
-        /** An item is less than one cell wide. */
+        /** An item is less than one cell wide or one line tall. */
         BAD_WIDTH,
+        /** A row is less than one line tall. */
+        BAD_LINES,
+        /** A block that is one line tall (the place chip, the marks, the readings, the A-Z strip) spans more. */
+        ONE_LINE,
         /** An item reaches before the first cell or past the last. */
         ITEM_OUTSIDE_CELLS,
         /** Two items share a cell. */
@@ -165,6 +170,10 @@ public final class DockLimits {
                 }
                 case ITEM_OUTSIDE_CELLS:
                     return "It does not fit inside the cells of the row.";
+                case BAD_LINES:
+                    return "A row is at least one line tall.";
+                case ONE_LINE:
+                    return "The " + blockTitle(mName) + " is one row tall.";
                 case ITEMS_OVERLAP:
                     return "Two things share a cell.";
                 case PILL_NOT_NEIGHBOURS:
@@ -318,9 +327,10 @@ public final class DockLimits {
             if (row.holds(DockBlock.AZ) && !row.isAzStrip()) {
                 out.add(new Problem(kind, Reason.AZ_NOT_ALONE, r, NONE, NONE, null));
             }
+            if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
             if (!row.isAzStrip()) {
-                if (row.shows(false)) down++;
-                if (row.shows(true)) typing++;
+                if (row.shows(false)) down += Math.max(1, row.lines());
+                if (row.shows(true)) typing += Math.max(1, row.lines());
                 if (down > MAX_ROWS_KEYBOARD_DOWN && !downReported) {
                     downReported = true;
                     out.add(new Problem(kind, Reason.TOO_MANY_ROWS_KEYBOARD_DOWN, r, NONE, NONE, null));
@@ -334,7 +344,7 @@ public final class DockLimits {
                 out.add(new Problem(kind, Reason.AZ_NEEDS_APPS, r, NONE, NONE, null));
             }
             for (int p = 0; p < row.pages().size(); p++) {
-                collectPage(layout.cells(), row.pages().get(p), kind, r, p, out);
+                collectPage(layout.cells(), row.lines(), row.pages().get(p), kind, r, p, out);
             }
         }
         collectBlocksTwice(layout, kind, out);
@@ -414,21 +424,35 @@ public final class DockLimits {
         return true;
     }
 
-    /** One page: items are sorted by first cell ({@link DockRow}), so neighbours are list neighbours. */
-    private static void collectPage(int cells, @NonNull List<DockItem> items, @Nullable DockLayoutKind kind,
-                                    int row, int page, @NonNull List<Problem> out) {
+    /**
+     * One page: items are sorted by line, then first cell ({@link DockRow}), so neighbours in a
+     * line are list neighbours. A pill stays in one line, its items as tall as each other.
+     */
+    private static void collectPage(int cells, int lines, @NonNull List<DockItem> items,
+                                    @Nullable DockLayoutKind kind, int row, int page, @NonNull List<Problem> out) {
         int previousEnd = Integer.MIN_VALUE;
         int openPill = DockItem.NO_PILL;
+        int line = Integer.MIN_VALUE;
+        int pillHeight = 0;
         Set<Integer> closedPills = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
             DockItem item = items.get(i);
+            if (item.line() != line) {
+                // A new line: the pill open on the line above is closed, and nothing touches yet.
+                line = item.line();
+                previousEnd = Integer.MIN_VALUE;
+                if (openPill != DockItem.NO_PILL) closedPills.add(openPill);
+                openPill = DockItem.NO_PILL;
+            }
             DockBlock narrow = item.block();
-            if (item.width() < 1) {
+            if (item.width() < 1 || item.height() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
             } else if (narrow != null && item.width() < narrow.minCells()) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
-            } else if (item.first() < 0 || item.end() > cells) {
+            } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
+            } else if (narrow != null && item.height() > 1 && !mayBeTall(narrow)) {
+                out.add(new Problem(kind, Reason.ONE_LINE, row, page, i, narrow.id()));
             }
             DockButton button = item.button();
             if (button != null) {
@@ -438,17 +462,30 @@ public final class DockLimits {
                 }
             }
             boolean touching = item.first() == previousEnd;
-            if (item.first() < previousEnd) out.add(new Problem(kind, Reason.ITEMS_OVERLAP, row, page, i, null));
+            if (overlapsEarlier(items, i)) out.add(new Problem(kind, Reason.ITEMS_OVERLAP, row, page, i, null));
             if (item.pill() != openPill) {
                 if (openPill != DockItem.NO_PILL) closedPills.add(openPill);
                 openPill = item.pill();
+                pillHeight = item.height();
                 if (openPill != DockItem.NO_PILL && closedPills.contains(openPill)) {
                     out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
                 }
-            } else if (openPill != DockItem.NO_PILL && !touching) {
+            } else if (openPill != DockItem.NO_PILL && (!touching || item.height() != pillHeight)) {
                 out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
             }
             previousEnd = Math.max(previousEnd, item.end());
         }
+    }
+
+    /** Whether item {@code i} shares a cell with an item before it on the page: a tall one above reaches down. */
+    private static boolean overlapsEarlier(@NonNull List<DockItem> items, int i) {
+        DockItem item = items.get(i);
+        for (int k = 0; k < i; k++) if (items.get(k).overlaps(item)) return true;
+        return false;
+    }
+
+    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band. */
+    public static boolean mayBeTall(@NonNull DockBlock block) {
+        return block == DockBlock.PINNED_APPS;
     }
 }

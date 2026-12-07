@@ -229,6 +229,67 @@ bar.button.gs           = type "git status" enter, up: type "git stash" enter, l
 `.` is an empty cell, `*n` a width in cells, parentheses a pill, `follow` the reserved word of
 ADR 0041.
 
+## Rows × columns and tall items (2026-12-06)
+
+The developer: a tap on an empty cell in edit mode offered nothing, Add hid behind a two-arrow
+glyph on a selected item, and an item could not reach down into the next row ("the idea behind
+verticality is that users can give 2 rows height to the pinned app icons so the icons will be
+bigger"). What is built:
+
+- **What the user sees is a grid of rows × columns.** Columns are the cells across (6–12). Rows
+  are **lines**: the Dock card has a Rows stepper beside Cells. Adding a row appends an empty
+  one-line row at the bottom (shown always when both keyboard states have room, else with the
+  keyboard down); removing one takes only an empty bottom row and refuses otherwise. The row
+  limits count lines: four with the keyboard down, three while typing; the A–Z strip still counts
+  in neither.
+- **In the model a row is a band of lines.** `DockRow` has a height in lines (at least 1); a
+  `DockItem` has its line inside its row and its height in lines (at least 1). Show, every page
+  and the pages stay on the row, so a tall item never straddles rows that show or turn
+  differently. Buttons and the Pinned apps may be tall; the place chip, the marks, the readings
+  and the A–Z strip are one line tall.
+- **Stretching down joins rows; shrinking splits them.** In edit mode an item stretched past its
+  row's bottom joins that row and the next into one band, only when their Show and every page
+  match; otherwise the editor refuses with a plain message. Shrinking it back (or removing it)
+  splits the band wherever no item on any page crosses between two lines.
+- **Heights.** A line is the layout's row height. A band of n lines is n·line + (n−1)·gap and
+  never less than its tallest block's own height, so a one-line row holding a block keeps exactly
+  today's height. Inside a band the lines share its height evenly, as cells share a row's width
+  (a second `DockGrid` across the row; once the rail places the layout it transposes both, so a two-line band is two
+  columns wide there). One pure policy, `DockBands`, answers band heights and the Pinned apps'
+  icon scale; the measure pass, the placing pass and the editor's stage all read it.
+- **The Pinned apps grow with their band.** The deck's targets and icons scale with the band's
+  height against a one-line apps row (never smaller than today); apps per page follow from the
+  width at that target, still owned by `AppDeckLayout`, and the Most-used page keeps its place.
+- **Adding.** A tap on an empty cell in edit mode opens the Add sheet aimed at that cell (row,
+  line and column); the item lands there one cell wide, or a block at its minimum width when that
+  fits, else the editor refuses. The Dock card has an Add entry that opens the same sheet and
+  places the item in the first free cell. Replace on a selected item uses a find-and-replace
+  glyph (`ic_ms_find_replace`), not the two arrows.
+- **Stored lines.** A row's line is its first line on page 1, as before. Lines below it are
+  `bar.<layout>.row.<n>.line.<l>` (and `.page.<p>.line.<l>` for later pages), numbered from 2
+  without gaps; a row's height in lines is the highest line any page has. An item more than one
+  line tall is written `name*WxH` (`apps*4x2`); a cell under an item from a line above is `.`.
+  An old line reads as a one-line row of one-line items, and shipped layouts are unchanged.
+
+Decided while building (2026-12-06, phase 2):
+
+- **Bigger icons.** A Pinned apps block more than one line tall scales by its band against a
+  one-line apps row (`DockBands.appsScale(lines, span)`, exactly 1 at one line). The art is
+  rendered at that size through the deck's art cache and its budget; a new size drops the old.
+- **The rail.** The rail places no layout rows yet (the Dock's layout shows only when the bar is
+  not a rail), so there is nothing to transpose; a two-line band becomes two columns wide when the
+  rail first places the layout.
+- **Dragging a tall item** keeps its height: the line it was held by lands on the line under the
+  finger, and a place where its lines would run past the row's last line refuses ("Too tall to
+  stand there").
+- **One status row.** Home's badge, a Workspace's chip, the marks and the readings stay separate
+  blocks (each can be moved, sized or removed), but both bars lay them out by one rule
+  (`StatusRun`): each stands by its content and an item whose span starts where the one before
+  ends starts one gap after what that one drew; anything else between keeps its room.
+- **Even inner padding** is not built: the grid's rows must keep the fixed rows' thickness (one
+  owner of the rows' heights), so the status row's height has to change in the fixed rows'
+  owner (`ControlBarPlacement.topRowDp`, the same in every place today) and the grid together.
+
 ## Moving over from extra keys
 
 - Nothing is imported on its own.

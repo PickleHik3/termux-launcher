@@ -6,8 +6,9 @@ import androidx.annotation.Nullable;
 import java.util.Objects;
 
 /**
- * A button or a block, placed in a row: its first cell (0-based), its width in cells (at least 1)
- * and its pill number. Items that share a pill number are drawn over one pill, and a pill is
+ * A button or a block, placed in a row: its first cell (0-based), its width in cells (at least 1),
+ * its line inside the row (0-based; a row is a band of {@link DockRow#lines()}), its height in
+ * lines (at least 1) and its pill number. Items that share a pill number are drawn over one pill, and a pill is
  * visual only; 0 is no pill. Immutable; whether it lies inside the row is {@link DockLimits}'s
  * answer.
  */
@@ -21,19 +22,24 @@ public final class DockItem {
     private final int mFirst;
     private final int mWidth;
     private final int mPill;
+    private final int mLine;
+    private final int mHeight;
 
     private DockItem(@Nullable DockButton button, @Nullable DockBlock block, int first, int width,
-                     int pill) {
+                     int pill, int line, int height) {
         mButton = button;
         mBlock = block;
         mFirst = first;
         mWidth = width;
         mPill = pill;
+        mLine = line;
+        mHeight = height;
     }
 
+    /** A new button, one line tall on its row's first line; {@link #withButton} changes a placed one. */
     @NonNull
     public static DockItem button(@NonNull DockButton button, int first, int width, int pill) {
-        return new DockItem(button, null, first, width, pill);
+        return new DockItem(button, null, first, width, pill, 0, 1);
     }
 
     /** A button one cell wide under no pill. */
@@ -44,7 +50,7 @@ public final class DockItem {
 
     @NonNull
     public static DockItem block(@NonNull DockBlock block, int first, int width, int pill) {
-        return new DockItem(null, block, first, width, pill);
+        return new DockItem(null, block, first, width, pill, 0, 1);
     }
 
     /** A block under no pill. */
@@ -90,19 +96,62 @@ public final class DockItem {
         return mPill;
     }
 
+    /** The line inside its row the item starts on, 0-based. */
+    public int line() {
+        return mLine;
+    }
+
+    /** The height in lines; 1 for an item one row tall. */
+    public int height() {
+        return mHeight;
+    }
+
+    /** The line after the item's last: {@code line() + height()}, capped like {@link #end()}. */
+    public int lineEnd() {
+        return (int) Math.min(Integer.MAX_VALUE, (long) mLine + mHeight);
+    }
+
+    /** Whether the item covers {@code cell} on {@code line}. */
+    public boolean covers(int line, int cell) {
+        return line >= mLine && line < lineEnd() && cell >= mFirst && cell < end();
+    }
+
+    /** Whether the item and {@code other} share a cell on some line. */
+    public boolean overlaps(@NonNull DockItem other) {
+        return mFirst < other.end() && other.mFirst < end() && mLine < other.lineEnd() && other.mLine < lineEnd();
+    }
+
+    /** This button doing what {@code button} does, in the same cells, lines and pill. */
+    @NonNull
+    public DockItem withButton(@NonNull DockButton button) {
+        return new DockItem(button, null, mFirst, mWidth, mPill, mLine, mHeight);
+    }
+
     @NonNull
     public DockItem withFirst(int first) {
-        return new DockItem(mButton, mBlock, first, mWidth, mPill);
+        return new DockItem(mButton, mBlock, first, mWidth, mPill, mLine, mHeight);
     }
 
     @NonNull
     public DockItem withWidth(int width) {
-        return new DockItem(mButton, mBlock, mFirst, width, mPill);
+        return new DockItem(mButton, mBlock, mFirst, width, mPill, mLine, mHeight);
     }
 
     @NonNull
     public DockItem withPill(int pill) {
-        return new DockItem(mButton, mBlock, mFirst, mWidth, pill);
+        return new DockItem(mButton, mBlock, mFirst, mWidth, pill, mLine, mHeight);
+    }
+
+    /** This item starting on {@code line} of its row. */
+    @NonNull
+    public DockItem withLine(int line) {
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, line, mHeight);
+    }
+
+    /** This item {@code height} lines tall. */
+    @NonNull
+    public DockItem withHeight(int height) {
+        return new DockItem(mButton, mBlock, mFirst, mWidth, mPill, mLine, height);
     }
 
     @Override
@@ -110,17 +159,19 @@ public final class DockItem {
         if (!(other instanceof DockItem)) return false;
         DockItem that = (DockItem) other;
         return mFirst == that.mFirst && mWidth == that.mWidth && mPill == that.mPill
+            && mLine == that.mLine && mHeight == that.mHeight
             && mBlock == that.mBlock && Objects.equals(mButton, that.mButton);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mButton, mBlock, mFirst, mWidth, mPill);
+        return Objects.hash(mButton, mBlock, mFirst, mWidth, mPill, mLine, mHeight);
     }
 
     @Override
     public String toString() {
         return "DockItem{" + (mBlock != null ? mBlock : mButton) + " at " + mFirst + "*" + mWidth
+            + (mLine == 0 && mHeight == 1 ? "" : " line " + mLine + "x" + mHeight)
             + (mPill == NO_PILL ? "" : " pill " + mPill) + "}";
     }
 }

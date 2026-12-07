@@ -236,13 +236,21 @@ public class DockThingsIntegrationTest {
     private com.termux.app.editmode.add.AddSheetController addSheet(
             @NonNull java.util.function.Supplier<List<ThingProvider>> providers,
             @NonNull java.util.function.Consumer<String> select) {
+        return addSheet(providers, select, Arrays.asList(TAB, ESC));
+    }
+
+    /** The one Add sheet as the activity makes it, over the editor layer, offering {@code offered}. */
+    @NonNull
+    private com.termux.app.editmode.add.AddSheetController addSheet(
+            @NonNull java.util.function.Supplier<List<ThingProvider>> providers,
+            @NonNull java.util.function.Consumer<String> select, @NonNull List<AddItem> offered) {
         return new com.termux.app.editmode.add.AddSheetController(
             new com.termux.app.editmode.add.AddSheetController.Host() {
                 @NonNull @Override public android.content.Context context() { return activity; }
                 @Nullable @Override public ViewGroup layer() { return editorLayer; }
                 @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass glass() { return null; }
                 @Nullable @Override public com.termux.app.launcher.widget.WidgetAddSource widgets() { return null; }
-                @NonNull @Override public List<AddItem> dockItems() { return Arrays.asList(TAB, ESC); }
+                @NonNull @Override public List<AddItem> dockItems() { return offered; }
                 @NonNull @Override public List<AddItem> apps() { return Collections.emptyList(); }
                 @Nullable @Override public android.graphics.drawable.Drawable iconOf(@NonNull AddItem item) { return null; }
                 @NonNull @Override public List<ThingProvider> providers() { return providers.get(); }
@@ -339,6 +347,114 @@ public class DockThingsIntegrationTest {
         bar.undoButton().performClick();
         assertEquals("one Undo puts b back", DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 1).button());
         edit.leave();
+    }
+
+    /** The Dock's Add entry {@code id} for {@code kind}, as the one Add sheet offers it. */
+    @Nullable
+    private AddItem dockEntry(@NonNull List<AddItem> items, @NonNull String id) {
+        for (AddItem item : items) if (item.key.equals(id)) return item;
+        return null;
+    }
+
+    @Test
+    public void customTextFromEmptyCellKeepsItsAim() {
+        // Terminal: a band of two lines, a tall a at cell 0 crossing them and b on line 1.
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("a")), 0).withHeight(2),
+            DockItem.button(DockButton.of(DockAct.key("b")), 1))), DockRow.Show.ALWAYS, false, 2);
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(band))));
+        openAsStored();
+        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
+        AddItem text = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_TEXT);
+        assertNotNull(text);
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), id -> { }, offered);
+        controller().setAddOpener(() -> sheet.open(thing(DockThings.rowId(0)), null));
+
+        // The tap on the empty second-line cell 3, then Text: the sheet steps aside for the form.
+        DockEdit.Spot aimed = DockEdit.Spot.of(0, 0, 3, 1);
+        controller().openAddAt(aimed);
+        assertTrue(sheet.isOpen());
+        tapTarget(text.label).performClick();
+        assertFalse("the sheet is out of the form's way", sheet.isOpen());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(DockEditorController.Card.TEXT, controller().card());
+        assertEquals("the form keeps the aim", aimed, controller().addAim());
+        // The form's button lands on the tapped cell.
+        assertTrue(controller().placeButton(DockButton.of(DockAct.key("tab"))));
+        DockItem landed = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0)
+            .itemAt(0, 1, 3);
+        assertNotNull("on the second line, cell 3", landed);
+        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
+        assertNull(controller().addAim());
+
+        // Put away without placing: Back closes the form and its aim goes with it.
+        controller().openAddAt(DockEdit.Spot.of(0, 0, 5, 1));
+        tapTarget(text.label).performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(DockEditorController.Card.TEXT, controller().card());
+        assertTrue(things.onBack());
+        assertNull("cancelling the form clears the aim", controller().addAim());
+    }
+
+    @Test
+    public void formClosedQuietlyEndsItsAdd() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("a")), 0),
+            DockItem.button(DockButton.of(DockAct.key("b")), 1))), DockRow.Show.ALWAYS, false, 1);
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(band))));
+        openAsStored();
+        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
+        AddItem text = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_TEXT);
+        assertNotNull(text);
+        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
+            () -> Collections.singletonList(things), id -> { }, offered);
+        controller().setAddOpener(() -> sheet.open(thing(DockThings.rowId(0)), null));
+
+        controller().openAddAt(DockEdit.Spot.of(0, 0, 4, 0));
+        tapTarget(text.label).performClick();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(controller().addInForm());
+        // The sheet opens over the form: the form is put away quietly, and its Add ends with it.
+        controller().openSheet();
+        assertFalse(controller().addInForm());
+        assertNull("no old cell is left to reuse", controller().addAim());
+    }
+
+    @Test
+    public void addCatalogueFollowsStagedLayout() {
+        // Terminal in front, Terminal edited: no Home status entries.
+        open();
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
+        // Home edited while Terminal stays in front: Home's marks and readings are offered.
+        controller().chooseKind(DockLayoutKind.HOME);
+        assertEquals(DockLayoutKind.TERMINAL, front);
+        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertTrue(hasBlock(things.addItems(activity), DockBlock.READINGS));
+        things.attach(null);
+        // Home in front, Terminal edited: Terminal's catalogue again, though Home is in front.
+        front = DockLayoutKind.HOME;
+        openAsStored();
+        assertEquals(DockLayoutKind.HOME, controller().kind());
+        assertTrue(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertEquals(DockLayoutKind.HOME, front);
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
+        assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
+    }
+
+    private static boolean hasBlock(@Nullable List<AddItem> items, @NonNull DockBlock block) {
+        assertNotNull(items);
+        for (AddItem item : items) {
+            if (item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry
+                && ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).block == block) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test

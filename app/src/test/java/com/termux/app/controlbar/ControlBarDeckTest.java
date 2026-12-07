@@ -217,6 +217,52 @@ public class ControlBarDeckTest {
         assertEquals(Arrays.asList("tool " + ControlBarTool.DRAWER, "app 2"), heard);
     }
 
+    /** The Most-used page moves while a swipe to it settles: the drawing, taps and TalkBack all land on it. */
+    @Test public void mostUsedCapacityChangeDuringSettle() {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 6; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
+        for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
+        view.setPinnedApps(apps);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        int mostUsed = view.appPageCount() - 1;
+        assertEquals("five a page: two pages of pins, then the Most-used page", 2, mostUsed);
+        view.setAppPage(mostUsed, true);
+        assertTrue("the page settles over time", view.pageSettling());
+        // Mid-settle the deck holds fewer a page: the pins take three pages, the Most-used page is the fourth.
+        view.setAppsPerPage(2);
+        assertEquals(3, view.appPage());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        assertFalse(view.pageSettling());
+        assertEquals("the drawing settles on the page in front", 3f, view.drawnAppPage(), 1e-3f);
+        assertEquals("App page 4 of 4", view.labelOf(ControlBarView.DECK_NODE).toString());
+        assertTrue(view.labelOf(ControlBarView.APP_BASE).toString().startsWith("Used 0"));
+        tap(iconX(0), deck().iconCentreY);
+        assertEquals("a tap opens the first Most-used app", Arrays.asList("app 6"), heard);
+    }
+
+    @Test public void followedPageIsAnnouncedAfterLayoutNotInIt() {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 6; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
+        for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
+        view.setPinnedApps(apps);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        view.setAppPage(view.appPageCount() - 1, false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse(view.followAnnouncePending());
+        view.setAppsPerPage(2);
+        assertTrue("the page followed: the announcement waits for after the pass", view.followAnnouncePending());
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse(view.followAnnouncePending());
+        // Placed again with nothing moved: nothing to announce.
+        view.layout(0, 0, WIDTH, HEIGHT);
+        assertFalse(view.followAnnouncePending());
+    }
+
     @Test public void theDecksCornerFollowsTheCardsBottomCornerAndSquaresWhenFlush() {
         view.setCornerRadiusPx(26f);
         assertEquals(20f, deck().radiusPx, 1e-3f);

@@ -106,14 +106,16 @@ public class ControlBarGridBlocksTest {
 
     /** Shows {@code rows} as the layout over {@code shipped}, for {@code front}, laid out at its room. */
     private void show(@NonNull List<DockRow> rows, @NonNull DockLayout shipped, @NonNull ControlBarFront front) {
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), shipped));
-        view.setRows(ControlBarRows.of(front));
+        ControlBarRows bar = ControlBarRows.of(front);
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), shipped,
+            ControlBarPlacement.Place.of(bar.home)));
+        view.setRows(bar);
         lay();
     }
 
     private void lay() {
         float dp = view.layoutDp(false);
-        int height = Float.isNaN(dp) ? 120 : Math.round(dp);
+        int height = Float.isNaN(dp) ? Math.round(ControlBarPlacement.HOME_HEIGHT_DP) : Math.round(dp);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, height);
@@ -149,7 +151,7 @@ public class ControlBarGridBlocksTest {
         // In its two cells at the row's end, on the status row's centre line.
         assertEquals(cellFrom(8), chip.left, 0.5f);
         assertTrue(chip.right <= cellFrom(10) + 0.5f);
-        assertEquals(4f + 22f, chip.centerY(), 0.5f);
+        assertEquals(4f + 18f, chip.centerY(), 0.5f);
         assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(chip.centerX(), chip.centerY()));
         // The readings at their span's end, the marks between them.
         RectF reading = view.zoneBounds(ControlBarRows.Zone.READING);
@@ -186,11 +188,11 @@ public class ControlBarGridBlocksTest {
         assertTrue(shown > 0);
         // Nine pins do not fit five cells: they page.
         assertTrue(view.appPageCount() > 1);
-        // The keys stand beside the deck, in the deck's row (68 dp under the 44 dp status row).
+        // The keys stand beside the deck, in the deck's row (68 dp under the 36 dp status row).
         RectF esc = view.mButtonCells.get(0);
         assertEquals(cellFrom(5), esc.left, 0.5f);
-        assertEquals(4f + 44f, esc.top, 0.5f);
-        assertEquals(4f + 44f + 68f, esc.bottom, 0.5f);
+        assertEquals(4f + 36f, esc.top, 0.5f);
+        assertEquals(4f + 36f + 68f, esc.bottom, 0.5f);
         tap(first.centerX(), first.centerY());
         assertEquals(Collections.singletonList("app 0"), heard);
     }
@@ -290,7 +292,7 @@ public class ControlBarGridBlocksTest {
         show(rows, shipped, ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         // The same thickness: one owner of the rows' heights.
-        assertEquals(120f, view.layoutDp(false), 0f);
+        assertEquals(ControlBarPlacement.HOME_HEIGHT_DP, view.layoutDp(false), 0f);
         RectF[] grid = parts();
         float worst = 0f;
         String[] names = {"chip", "reading", "first mark", "first pin", "navigation", "search"};
@@ -304,6 +306,34 @@ public class ControlBarGridBlocksTest {
         }
         System.out.println("grid vs fixed rows:\n" + report + "worst " + worst);
         assertTrue(report.toString(), worst <= GRID_TOLERANCE_PX);
+    }
+
+    /**
+     * Home's Dock is as deep above the status pill as under the app deck, on the fixed rows and on
+     * the grid, square (Docked) or not (Floating): the top row is the pill and the deck's inset.
+     */
+    @Test public void homesStatusPillAndAppDeckKeepEvenPadding() {
+        pins(4);
+        DockLayout shipped = DockLayoutDefaults.home(true, false, false);
+        List<DockRow> grid = new ArrayList<>();
+        DockRow status = shipped.rows().get(0);
+        grid.add(DockRow.of(status.show(), false, status.itemsOf(0)));
+        grid.add(shipped.rows().get(1));
+        for (boolean flush : new boolean[] {true, false}) {
+            view.setFlush(flush);
+            for (boolean onGrid : new boolean[] {false, true}) {
+                show(onGrid ? grid : new ArrayList<>(shipped.rows()), shipped, ControlBarFront.home(3, 0));
+                assertEquals(onGrid ? DockPlacement.Case.CHANGED : DockPlacement.Case.UNCHANGED, view.placement());
+                RectF pill = view.zoneBounds(ControlBarRows.Zone.PLACE);
+                float above = pill.top;
+                float under = view.getHeight() - view.deckGeometry().deckBottom;
+                String where = (flush ? "docked" : "floating") + (onGrid ? " grid" : " fixed rows")
+                    + ": above " + above + " under " + under;
+                System.out.println("even padding " + where);
+                assertEquals(where, ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
+                assertEquals(where, under, above, 0.01f);
+            }
+        }
     }
 
     @Test public void workspacePipsStayInCapsuleInEitherRowOrder() {
