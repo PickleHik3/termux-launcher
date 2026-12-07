@@ -240,6 +240,58 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void aRemovalOffersUndoThatTakesBackThatOneStep() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 1))));
+        controller.removeSelected();
+        assertEquals(1, screen.removals.size());
+        assertEquals(2, screen.removals.get(0).size());
+        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        screen.undos.get(0).run();
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+    }
+
+    @Test
+    public void anUndoOfferGoesStaleOnceAnotherStepFollowed() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.removeSelected();
+        int after = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        controller.picked(entry("key:esc"));
+        int latest = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        assertTrue(latest > after);
+        screen.undos.get(0).run();
+        assertEquals("the offer undoes only its own step", latest,
+            stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+    }
+
+    @Test
+    public void aCarriedItemDroppedOnTheBinIsRemovedAsOneStepWithItsOffer() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.NONE);
+        int before = controller.changes();
+        int items = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        controller.removeCarried(DockEdit.Spot.of(0, 0, 0));
+        assertEquals(items - 1, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        assertEquals(before + 1, controller.changes());
+        assertEquals(1, screen.removals.size());
+    }
+
+    @Test
+    public void aCarriedItemInASelectionTakesTheWholeSelection() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 1))));
+        int before = controller.changes();
+        controller.removeCarried(DockEdit.Spot.of(0, 0, 1));
+        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        assertEquals(before + 1, controller.changes());
+    }
+
+    @Test
     public void groupsThenUngroups() {
         controller.open();
         controller.picked(entry("key:tab"));
@@ -1539,6 +1591,14 @@ public class DockEditorControllerTest {
         @Override public void refresh() { }
         @Override public void notice(@NonNull String message) { notices.add(message); }
         @Override public void say(@NonNull Say what) { said.add(what); }
+        /** The removals offered, and the Undo each carries. */
+        final List<List<com.termux.app.controlbar.dock.DockItem>> removals = new ArrayList<>();
+        final List<Runnable> undos = new ArrayList<>();
+        @Override public void removed(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                      @NonNull Runnable undo) {
+            removals.add(items);
+            undos.add(undo);
+        }
         @Override public void showCard(@NonNull Card card) { }
         /** What the card's field does when the card goes: a label committed on focus loss. */
         Runnable onCloseCard;

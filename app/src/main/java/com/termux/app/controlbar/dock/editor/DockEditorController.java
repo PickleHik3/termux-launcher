@@ -77,6 +77,11 @@ public final class DockEditorController {
         void notice(@NonNull String message);
         /** Shows one of the editor's own sentences. */
         void say(@NonNull Say what);
+        /**
+         * Items were removed (one step): shows that they were, offering {@code undo}, which takes
+         * that step back and does nothing once another step has followed it.
+         */
+        default void removed(@NonNull List<DockItem> items, @NonNull Runnable undo) { }
         /** Opens {@code card} over the strip, replacing any card open. */
         void showCard(@NonNull Card card);
         void closeCard();
@@ -620,6 +625,45 @@ public final class DockEditorController {
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
+    /** Whether the kind of the item at {@code spot} may be more than one line tall: the corner handle then sets height too. */
+    public boolean canBeTall(@NonNull DockEdit.Spot spot) {
+        DockItem item = itemAt(spot);
+        return item != null && !isReserved(item)
+            && (!item.isBlock() || com.termux.app.controlbar.dock.DockLimits.mayBeTall(item.block()));
+    }
+
+    /**
+     * What the corner handle's {@code size} would give the item at {@code spot}: the width, then the
+     * height, from one answer (the model's words when either is refused).
+     */
+    @NonNull
+    public DockEdit.Result trialSize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
+        DockItem item = itemAt(spot);
+        if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
+        boolean cells = item.first() != size.first || item.width() != size.width;
+        boolean lines = item.height() != size.height;
+        DockLayouts base = layouts();
+        DockEdit.Spot at = spot;
+        if (cells || !lines) {
+            DockEdit.Result result = DockEdit.resize(base, mKind, spot, size.first, size.width);
+            if (!result.isOk() || !lines) return result;
+            base = result.layouts();
+            at = result.spot() != null ? result.spot() : spot;
+        }
+        return DockEdit.setHeight(base, mKind, at, size.height);
+    }
+
+    /** Gives the item at {@code spot} the cells and lines of {@code size}: width and height as one Undo step. */
+    public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
+        DockItem item = itemAt(spot);
+        if (item != null && item.first() == size.first && item.width() == size.width
+            && item.height() == size.height) {
+            return true;
+        }
+        DockEdit.Result result = trialSize(spot, size);
+        return step(result, result.spot());
+    }
+
     /** Gives the item at {@code spot} the cells of {@code span}. */
     public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Span span) {
         DockItem item = itemAt(spot);
@@ -695,9 +739,38 @@ public final class DockEditorController {
         }
         if (mSelection.items.isEmpty()) return;
         // One change: every item is found before any goes, so a band that splits moves none still to come.
+        List<DockItem> gone = new ArrayList<>();
+        for (DockEdit.Spot spot : mSelection.items) {
+            DockItem item = itemAt(spot);
+            if (item != null) gone.add(item);
+        }
         DockEdit.Result result = DockEdit.removeAll(layouts(), mKind, mSelection.items);
         closeCardQuietly();
-        if (step(result, null)) select(Selection.NONE);
+        if (step(result, null)) {
+            select(Selection.NONE);
+            offerUndo(gone);
+        }
+    }
+
+    /**
+     * What a carried item dropped on the bin removes: the selection when the item is in it, else the
+     * item alone. One step, whichever.
+     */
+    public void removeCarried(@NonNull DockEdit.Spot spot) {
+        if (!mSelection.contains(spot)) {
+            select(Selection.item(spot));
+            if (!mSelection.contains(spot)) return;
+        }
+        removeSelected();
+    }
+
+    /** Says what was removed and offers to take that step back while it is still the last one. */
+    private void offerUndo(@NonNull List<DockItem> gone) {
+        if (mScreen == null || mSession == null || gone.isEmpty()) return;
+        int position = mSession.position();
+        mScreen.removed(gone, () -> {
+            if (mSession != null && mSession.position() == position) undo();
+        });
     }
 
     /** Groups the selected items under one pill, or ungroups the one pill selected. */

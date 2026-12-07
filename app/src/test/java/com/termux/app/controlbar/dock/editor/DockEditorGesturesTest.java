@@ -107,15 +107,17 @@ public class DockEditorGesturesTest {
     }
 
     @Test
-    public void onlyASelectedItemMoves() {
+    public void anItemIsCarriedOnlyOnceHeldWhateverTheSelection() {
         Geometry g = geometry();
         Target esc = gestures.hit(g, Selection.NONE, 45, 130);
-        assertEquals(Drag.NONE, DockEditorGestures.dragOf(Selection.NONE, esc));
+        // Without the hold a drag on an item, selected or not, moves nothing.
+        assertEquals(Drag.NONE, DockEditorGestures.dragOf(esc, false));
         Selection one = Selection.item(DockEdit.Spot.of(0, 0, 0));
-        assertEquals(Drag.MOVE, DockEditorGestures.dragOf(one, esc));
-        assertEquals(Drag.MOVE_ROW, DockEditorGestures.dragOf(Selection.NONE, gestures.hit(g, Selection.NONE, 8, 130)));
+        assertEquals(Drag.NONE, DockEditorGestures.dragOf(gestures.hit(g, one, 45, 130), false));
+        assertEquals(Drag.MOVE, DockEditorGestures.dragOf(esc, true));
+        assertEquals(Drag.MOVE_ROW, DockEditorGestures.dragOf(gestures.hit(g, Selection.NONE, 8, 130), false));
         Selection wide = Selection.item(DockEdit.Spot.of(0, 0, 3));
-        assertEquals(Drag.RESIZE_RIGHT, DockEditorGestures.dragOf(wide, gestures.hit(g, wide, 215, 130)));
+        assertEquals(Drag.RESIZE_RIGHT, DockEditorGestures.dragOf(gestures.hit(g, wide, 215, 130), false));
     }
 
     @Test

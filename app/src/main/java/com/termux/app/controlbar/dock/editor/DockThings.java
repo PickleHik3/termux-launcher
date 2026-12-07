@@ -57,6 +57,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public static final String KIND_ITEM = "dock-item";
     /** The kind of a row of the Dock. */
     public static final String KIND_ROW = "dock-row";
+    /** The corner handle's name in a {@link Handle}: width and, where the kind may be tall, height. */
+    static final String HANDLE_CORNER = "corner";
     private static final String ROW_PREFIX = ThingIds.DOCK_ITEM_PREFIX + "row:";
 
     /** What the Dock's things need from edit mode. */
@@ -292,8 +294,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     private void makeViews(@NonNull LauncherDockEditorHost host, @NonNull DockEditorController controller) {
         Context context = host.activity();
         float density = context.getResources().getDisplayMetrics().density;
-        mGestures = new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * density,
-            DockEditorOverlay.ROW_HANDLE_DP * density);
+        mGestures = DockEditorOverlay.gesturesFor(context);
         DockEditorOverlay overlay = new DockEditorOverlay(context, controller, host.dockInk());
         overlay.setTouchOwnedElsewhere(true);
         overlay.setRowSwipe(new DockEditorOverlay.RowSwipe() {
@@ -540,7 +541,20 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         Target target = gestures.hit(geometry(), controller.selection(), x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.HANDLE_LEFT) return new Handle(itemId(single), "left");
         if (target.kind == Kind.HANDLE_RIGHT) return new Handle(itemId(single), "right");
+        if (target.kind == Kind.HANDLE_CORNER) return new Handle(itemId(single), HANDLE_CORNER);
         return null;
+    }
+
+    /** The Dock's things are carried only after a hold: a swipe or a slip over a key moves nothing. */
+    @Override
+    public boolean carriesOnHold(@NonNull Thing thing) {
+        return spotOf(thing.id) != null;
+    }
+
+    /** The hold fired on a key: a tick, so the finger knows it is picked up. */
+    @Override
+    public void held(@NonNull Thing thing) {
+        if (mOverlay != null && spotOf(thing.id) != null) mOverlay.tick();
     }
 
     @Override
@@ -585,8 +599,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         Context context = context();
         DockItem item = mController == null ? null : mController.itemAt(spot);
         if (context == null || item == null) return "";
-        return item.isBlock() ? DockEditorCards.blockName(context, item.block())
-            : DockEditorCards.buttonName(context, item.button());
+        return nameOf(context, item);
     }
 
     @Nullable
@@ -702,6 +715,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         Item item = spot == null ? null : geometry().item(spot);
         if (overlay == null || item == null || mController == null || mController.isReserved(spot)) return false;
         origin();
+        if (HANDLE_CORNER.equals(handle.handle)) {
+            return overlay.beginDriven(new Target(Kind.HANDLE_CORNER, spot.row, spot.first, item),
+                Drag.RESIZE_CORNER, x - mAt[0], y - mAt[1]);
+        }
         boolean left = "left".equals(handle.handle);
         return overlay.beginDriven(new Target(left ? Kind.HANDLE_LEFT : Kind.HANDLE_RIGHT, spot.row, spot.first, item),
             left ? Drag.RESIZE_LEFT : Drag.RESIZE_RIGHT, x - mAt[0], y - mAt[1]);
@@ -780,6 +797,24 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mNotices++;
         if (mDropping && mOverlay != null) mOverlay.sayAtDrop(words);
         else com.termux.app.notice.AppNotice.show(context, words);
+    }
+
+    /** Items were removed: the notice names them and its tap puts them back (the step is taken back through Undo). */
+    @Override
+    public void removed(@NonNull List<DockItem> items, @NonNull Runnable undo) {
+        Context context = context();
+        if (context == null || items.isEmpty()) return;
+        String words = items.size() == 1
+            ? context.getString(R.string.dock_editor_removed, nameOf(context, items.get(0)))
+            : context.getString(R.string.dock_editor_removed_many, items.size());
+        com.termux.app.notice.AppNotice.undoable(context, words, context.getString(R.string.home_item_removed_undo_hint),
+            undo, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+    }
+
+    @NonNull
+    private static String nameOf(@NonNull Context context, @NonNull DockItem item) {
+        return item.isBlock() ? DockEditorCards.blockName(context, item.block())
+            : DockEditorCards.buttonName(context, item.button());
     }
 
     @Override
