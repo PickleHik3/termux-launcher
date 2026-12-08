@@ -229,4 +229,28 @@ public class DockGroupsTest {
         assertEquals(DockEdit.NO_DIVIDER_THERE, refused(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME,
             DockEdit.Spot.of(top, 0, 3))));
     }
+
+    /** An item widened across a divider takes the divider away; the edit is not refused. */
+    @Test
+    public void anItemGrownOverADividerRemovesIt() {
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 5)));
+        divided = ok(DockEdit.toggleDivider(divided, T, DockEdit.Spot.of(0, 0, 7)));
+        DockLayouts grown = ok(DockEdit.resize(divided, T, DockEdit.Spot.of(0, 0, 2), 2, 4));
+        assertEquals("the one before Down stays", Collections.singletonList(
+            new com.termux.app.controlbar.dock.DockDivider(0, 7)), grown.of(T).rows().get(0).trim(0).dividers());
+    }
+
+    /** A page removed takes its own groups with it; the pages after keep theirs. */
+    @Test
+    public void aRemovedPageTakesItsOwnGroups() {
+        DockRow row = base().of(T).rows().get(0);
+        DockRow paged = row.withPages(Arrays.asList(row.itemsOf(0), Collections.singletonList(key("f1", 0)),
+            Arrays.asList(key("f2", 0), key("f3", 1))));
+        paged = paged.withTrim(2, com.termux.app.controlbar.dock.DockTrim.NONE.withGroups(
+            Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2))));
+        DockRow left = paged.withoutPage(1);
+        assertEquals(2, left.pages().size());
+        assertTrue(left.trim(0).isEmpty());
+        assertEquals(1, left.trim(1).groups().size());
+    }
 }

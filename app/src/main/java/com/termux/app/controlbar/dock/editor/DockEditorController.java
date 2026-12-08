@@ -161,6 +161,7 @@ public final class DockEditorController {
         if (isOpen()) return;
         mSession = new DockEditSession(mHost.layouts(), mHost.shipped(), mHost.sink());
         mSession.setJournalSteps(mJournalSteps);
+        mTool = Tool.NONE;
         mKind = mHost.frontKind();
         mTyping = mHost.typing();
         mPage = 0;
@@ -441,6 +442,16 @@ public final class DockEditorController {
         return DockEdit.groupAt(layout(), spot);
     }
 
+    /** An empty {@code row} one line shorter, without the groups and dividers that stood on the line that goes. */
+    @NonNull
+    private DockRow shorter(@NonNull DockRow row) {
+        DockRow next = row;
+        for (int page = 0; page < row.pages().size(); page++) {
+            next = next.withTrim(page, row.trim(page).fitting(row.lines() - 1, layout().cells()));
+        }
+        return next.withLines(row.lines() - 1);
+    }
+
     /** The first cell of the group selected, or of the one the single selected item stands in; null for none. */
     @Nullable
     public DockEdit.Spot groupSpot() {
@@ -491,8 +502,9 @@ public final class DockEditorController {
         if (!isOpen() || kind == mKind) return;
         cancelPick();
         closeCardQuietly();
-        // An Add aimed into the layout left behind ends with it.
+        // An Add aimed into the layout left behind ends with it, and so does a tool.
         mAdd = null;
+        mTool = Tool.NONE;
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
@@ -1530,7 +1542,7 @@ public final class DockEditorController {
             if (!row.shows(mTyping) || row.isAzStrip()) continue;
             if (!empty(row)) break;
             if (row.lines() > 1) {
-                step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, row.withLines(row.lines() - 1))))), null);
+                step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, shorter(row))))), null);
             } else {
                 step(DockEdit.removeRow(layouts(), mKind, i), null, removedRow(i));
             }

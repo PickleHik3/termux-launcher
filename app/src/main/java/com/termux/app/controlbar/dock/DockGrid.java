@@ -96,19 +96,4 @@ public final class DockGrid {
     public Span span(@NonNull DockItem item) {
         return span(item.first(), item.width());
     }
-
-    /**
-     * One run per group of {@code trim} that covers {@code line}: from its first cell's start to
-     * its last cell's end, in order along the axis.
-     */
-    @NonNull
-    public List<Span> groups(@NonNull DockTrim trim, int line) {
-        List<Span> runs = null;
-        for (DockGroup group : trim.groups()) {
-            if (line < group.line() || line >= group.bottom() || group.first() < 0) continue;
-            if (runs == null) runs = new ArrayList<>();
-            runs.add(new Span(from(group.first()), to(group.first(), group.width())));
-        }
-        return runs == null ? Collections.<Span>emptyList() : runs;
-    }
 }

@@ -344,6 +344,17 @@ public final class DockRow {
         return new DockRow(pages, mTrims.subList(0, Math.min(mTrims.size(), pages.size())), mShow, mEveryPage, mLines);
     }
 
+    /** This row without page {@code page}, each page left keeping its own groups and dividers. */
+    @NonNull
+    public DockRow withoutPage(int page) {
+        if (page < 0 || page >= mPages.size()) return this;
+        List<List<DockItem>> pages = new ArrayList<>(mPages);
+        pages.remove(page);
+        List<DockTrim> trims = new ArrayList<>(mTrims);
+        if (page < trims.size()) trims.remove(page);
+        return new DockRow(pages, trims, mShow, mEveryPage, mLines);
+    }
+
     /** This row {@code lines} lines tall. */
     @NonNull
     public DockRow withLines(int lines) {

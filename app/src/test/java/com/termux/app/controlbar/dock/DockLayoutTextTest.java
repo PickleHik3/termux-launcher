@@ -723,4 +723,24 @@ public class DockLayoutTextTest {
         assertFalse(result.ok());
         for (DockLayoutText.Problem problem : result.problems()) assertEquals("bar.home.top", problem.id());
     }
+
+    /** A divider after the last item is written with the cell it stands before, and comes back. */
+    @Test
+    public void aDividerAfterTheLastItemIsKept() {
+        DockLayouts layouts = parsed(lines("bar.terminal.row.1", "esc divider ."));
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(Collections.singletonList(new DockDivider(0, 1)), row.trim(0).dividers());
+        assertEquals("esc divider .", DockLayoutText.format(layouts).get("bar.terminal.row.1"));
+    }
+
+    /** A button a user named divider keeps the word: the row still holds the button. */
+    @Test
+    public void aButtonNamedDividerIsStillAButton() {
+        DockLayouts layouts = parsed(lines("bar.terminal.row.1", "esc divider tab",
+            "bar.button.divider", "type \"---\", label \"Divider\""));
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(3, row.itemsOf(0).size());
+        assertTrue(row.trim(0).dividers().isEmpty());
+        assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
+    }
 }

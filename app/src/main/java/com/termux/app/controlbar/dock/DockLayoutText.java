@@ -265,7 +265,7 @@ public final class DockLayoutText {
         int last = 0;
         for (DockItem item : items) if (item.line() == line) last = Math.max(last, item.end());
         for (DockGroup group : trim.groups()) if (group.line() == line) last = Math.max(last, group.end());
-        for (DockDivider divider : trim.dividers()) if (divider.line() == line) last = Math.max(last, divider.cell());
+        for (DockDivider divider : trim.dividers()) if (divider.line() == line) last = Math.max(last, divider.cell() + 1);
         DockGroup open = null;
         int cell = 0;
         while (cell < last) {
@@ -372,7 +372,8 @@ public final class DockLayoutText {
     private static boolean resolvesBeforeKey(@NonNull String token) {
         return DockBlock.ofId(token) != null || DockAct.isModifier(token) || DockAct.isToolAction(token)
             || SHORT_TO_ACTION.containsKey(token) || token.startsWith(APP_PREFIX)
-            || token.startsWith(ACTION_PREFIX) || token.startsWith(KEY_PREFIX) || FIELD.equals(token);
+            || token.startsWith(ACTION_PREFIX) || token.startsWith(KEY_PREFIX) || FIELD.equals(token)
+            || DIVIDER.equals(token);
     }
 
     @NonNull
@@ -659,7 +660,8 @@ public final class DockLayoutText {
                         ok = false;
                     }
                     cell++;
-                } else if (DIVIDER.equals(token.toLowerCase(Locale.ROOT))) {
+                } else if (DIVIDER.equals(token.toLowerCase(Locale.ROOT)) && !mDefined.containsKey(DIVIDER)) {
+                    // A button a user named "divider" before the word meant one keeps the word.
                     dividers.add(new DockDivider(line, cell));
                 } else {
                     DockItem item = readItem(key, token, cell, DockItem.NO_PILL);

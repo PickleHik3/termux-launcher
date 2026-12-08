@@ -63,13 +63,13 @@ public final class DockEdit {
     private static final String NO_ROOM_WIDTH = "There is no room to make it that wide.";
     /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
     public static final int KEEP_LINE = -1;
-    /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
     /** Why rows that show or turn apart take no group across them. */
     public static final String GROUP_ROWS_APART = "A group's rows must show together.";
     public static final String GROUP_NOT_THERE = "That row takes no group.";
     public static final String GROUPS_OVERLAP = "Groups cannot overlap.";
     public static final String GROUP_TOO_SMALL = "Drag across two cells or more to make a group.";
     public static final String NOT_GROUPED = "That is not in a group.";
+    /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
     public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
     public static final String TOP_ROW_STAYS = "The top row stays at the top.";
 
@@ -432,8 +432,8 @@ public final class DockEdit {
 
     /**
      * Moves the item to {@code toFirst} of another place: onto free cells (its own cells count as
-     * free), or onto an item of the same width, which swaps places with it. A pill is kept only
-     * for a move inside one page, and only while its items still touch.
+     * free), or onto an item of the same width, which swaps places with it. It belongs to
+     * the group whose cells it lands in, and leaves the one it moved off.
      */
     @NonNull
     public static Result move(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
@@ -972,9 +972,7 @@ public final class DockEdit {
         if (found == null) return Result.refused(NO_ROW);
         if (page < 0 || page >= found.pages().size()) return Result.refused(NO_PAGE);
         if (found.pages().size() < 2) return Result.refused("A row keeps at least one page.");
-        List<List<DockItem>> pages = new ArrayList<>(found.pages());
-        pages.remove(page);
-        return finish(layouts, kind, setRow(layout, row, found.withPages(pages)), null);
+        return finish(layouts, kind, setRow(layout, row, found.withoutPage(page)), null);
     }
 
     // ----------------------------------------------------------------------------------------
@@ -1159,10 +1157,17 @@ public final class DockEdit {
      * leave the row or run into another group). Growing an item past its plate's edge widens the plate.
      */
     @NonNull
-    static DockRow healed(@NonNull DockRow row, int page, int cells) {
+    public static DockRow healed(@NonNull DockRow row, int page, int cells) {
+        List<DockItem> items = row.pages().get(page);
+        // A divider an item now covers goes: the line it stood on is inside the item.
+        List<DockDivider> dividers = new ArrayList<>();
+        for (DockDivider divider : row.trim(page).dividers()) {
+            DockItem left = DockCells.at(items, divider.line(), divider.cell() - 1);
+            if (left == null || left != DockCells.at(items, divider.line(), divider.cell())) dividers.add(divider);
+        }
+        if (dividers.size() != row.trim(page).dividers().size()) row = row.withTrim(page, row.trim(page).withDividers(dividers));
         DockTrim trim = row.trim(page);
         if (trim.groups().isEmpty()) return row;
-        List<DockItem> items = row.pages().get(page);
         List<DockGroup> groups = new ArrayList<>(trim.groups());
         boolean changed = false;
         for (int g = 0; g < groups.size(); g++) {
