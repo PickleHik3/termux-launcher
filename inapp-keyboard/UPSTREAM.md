@@ -346,7 +346,9 @@ fails when the catalogue has gone stale.
   sends that key with it, both by upstream's own rules. Its hold is the one difference:
   `Pointers.handleLongPress` neither locks it nor latches it on release, and reports
   `IPointerEventHandler.onLeaderHeld(true)` instead; `onTouchUp`, `reset` and a pointer
-  `onTouchCancelCommit` drops report `onLeaderHeld(false)` when a held one goes. A key held under
+  `onTouchCancelCommit` drops report `onLeaderHeld(false)` when a held one goes. A held one is also
+  gesture-locked (`FLAG_P_GESTURE_LOCKED`), so a thumb that drifts back to Ctrl or across it stays
+  the Terl key and its release still ends the hold (2026-12-08). A key held under
   the Terl key does not key-repeat (`handleLongPress`): its chord is one binding. `Keyboard2View.onLeaderHeld` forwards it to
   `Config.IKeyEventHandler.leader_held`. Both interface methods are defaults, so upstream's
   handlers compile unchanged. The cap draws U+F0633 from the symbols face unless the host's
