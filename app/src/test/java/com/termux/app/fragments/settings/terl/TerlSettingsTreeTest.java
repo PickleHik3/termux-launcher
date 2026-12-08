@@ -192,8 +192,9 @@ public class TerlSettingsTreeTest {
         assertTrue(search > workspace.indexOf(PAGES + "X11DisplayTroubleshootingPreferencesFragment"));
         assertEquals(Arrays.asList(com.termux.app.settings.SearchPrefixSettingAdapter.ID,
             SettingDeclarations.OPEN_ONLY_MATCH.id,
+            SettingDeclarations.PALETTE_GLANCE.id,
             "terl_heading_" + com.termux.R.string.terl_settings_heading_cutout),
-            workspace.subList(search + 1, search + 4));
+            workspace.subList(search + 1, search + 5));
     }
 
     private static List<String> keys(TerlSettingsTree.Group group) {

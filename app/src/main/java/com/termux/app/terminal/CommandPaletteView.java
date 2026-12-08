@@ -34,6 +34,7 @@ import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.chrome.GlassTokens;
 import com.termux.app.FocusOutlineRenderer;
+import com.termux.app.launcher.widget.builtin.GlanceReading;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
 
 import java.util.ArrayList;
@@ -74,6 +75,18 @@ public final class CommandPaletteView extends View {
 
         /** A tap landed outside the palette. */
         void onOutsideTapped();
+
+        /**
+         * A tap landed on the Glance line: on its item ({@code item}), or on the date and the
+         * weather.
+         */
+        default void onGlanceTapped(boolean item) {}
+
+        /** A long press landed on the Glance line. */
+        default void onGlanceLongPressed() {}
+
+        /** A tap landed on the offer the Glance line shows after a long press. */
+        default void onGlanceHideTapped() {}
     }
 
     /**
@@ -187,6 +200,17 @@ public final class CommandPaletteView extends View {
      */
     private static final float FILTER_ROW_H = 48f;
     private static final float ARG_ROW_H = 30f;
+    /**
+     * The Glance line under the filter row: the date and the weather now at its start, the one
+     * item at its end, on one line.
+     */
+    private static final float GLANCE_H = 36f;
+    /** From the date to the weather, and the least room left between the weather and the item. */
+    private static final float GLANCE_GAP = 10f;
+    /** From a Glance glyph to its words. */
+    private static final float GLANCE_GLYPH_GAP = 5f;
+    /** The least width worth giving the item's words before it is left out. */
+    private static final float GLANCE_ITEM_MIN = 48f;
     private static final float ROW_PAD_V = 6f;
     private static final float ROW_PAD_LEFT = 14f;
     private static final float CATEGORY_PAD_LEFT = 12f;
@@ -329,6 +353,17 @@ public final class CommandPaletteView extends View {
     private float mProgress;
 
     private List<Row> mRows = new ArrayList<>();
+    /** The Glance line under the filter row, or null for none. */
+    @Nullable private GlanceReading.Line mGlance;
+    /** Whether the Glance line shows its offer to hide it in place of its item. */
+    private boolean mGlanceOffer;
+    private String mGlanceHideLabel = "";
+    /** Where the item, or the offer, was last drawn; empty when the line has neither. */
+    private final RectF mGlanceEndRect = new RectF();
+    /** The Nerd Font the Glance glyphs are in, read on first use; null where it is missing. */
+    @Nullable private Typeface mNerd;
+    private boolean mNerdRead;
+    private int mWarm;
     private int mFocusIndex = -1;
     private String mMetaText = "";
     private String mCrumb = "";
@@ -453,6 +488,9 @@ public final class CommandPaletteView extends View {
         mTileFocusFill = ColorUtils.setAlphaComponent(mPrimary, 46);
         mTileFocusBorder = ColorUtils.setAlphaComponent(mPrimary, 200);
         mChipTint = ColorUtils.setAlphaComponent(mOnSurface, 20);
+        // The sun and a caution wear the widgets' warm accent, checked like the other inks.
+        mWarm = InAppKeyboardPaletteFactory.ensureContrast(
+            ContextCompat.getColor(context, R.color.termux_place_display), overGlass);
         invalidate();
     }
 
@@ -595,8 +633,39 @@ public final class CommandPaletteView extends View {
      * The filter row: what the palette is with no rows under it, and so the floor the height
      * spring collapses to when the query is empty.
      */
+    /** The palette's own rows over the list: the filter row, and the Glance line while shown. */
     public float chromeHeight() {
-        return dp(FILTER_ROW_H);
+        return dp(FILTER_ROW_H) + (mGlance != null ? dp(GLANCE_H) : 0f);
+    }
+
+    /**
+     * Shows {@code line} under the filter row, or takes the line away with null. {@code offer}
+     * swaps its item for {@code hideLabel}, the offer a long press on the line asks for.
+     */
+    public void setGlance(@Nullable GlanceReading.Line line, boolean offer,
+                          @NonNull String hideLabel) {
+        boolean same = line == null ? mGlance == null : line.sameAs(mGlance);
+        if (same && offer == mGlanceOffer && hideLabel.equals(mGlanceHideLabel)) return;
+        mGlance = line;
+        mGlanceOffer = offer;
+        mGlanceHideLabel = hideLabel;
+        mGlanceEndRect.setEmpty();
+        mAccessibility.invalidateRoot();
+        invalidate();
+    }
+
+    /** Whether the Glance line is shown. */
+    public boolean showsGlance() {
+        return mGlance != null;
+    }
+
+    /** The Glance line's band in view coordinates; empty when it is not shown. */
+    @NonNull
+    RectF glanceBand() {
+        RectF band = new RectF();
+        if (mGlance != null)
+            band.set(mFrame.left, mFrame.top + dp(FILTER_ROW_H), mFrame.right, listTop());
+        return band;
     }
 
     private float listContentHeight() {
@@ -854,8 +923,9 @@ public final class CommandPaletteView extends View {
             : queryStart + Math.min(measureToCursor(t, mQuery), queryEnd - queryStart),
             promptBaseline, t, alpha);
 
+        if (mGlance != null) drawGlance(canvas, mGlance, filterBottom, alpha);
         float listBottom = listBottom();
-        drawList(canvas, filterBottom, listBottom, alpha);
+        drawList(canvas, listTop(), listBottom, alpha);
         if (mArgumentMode) drawArgumentRow(canvas, listBottom, alpha);
         canvas.restoreToCount(save);
     }
@@ -886,7 +956,110 @@ public final class CommandPaletteView extends View {
     }
 
     private float listTop() {
-        return mFrame.top + dp(FILTER_ROW_H);
+        return mFrame.top + chromeHeight();
+    }
+
+    /**
+     * The Glance line: the date, then the sky's glyph and the temperature, at the start; the one
+     * item with its glyph at the end, or the offer to hide the line. The date and the weather
+     * keep their room and the item's words give way.
+     */
+    private void drawGlance(@NonNull Canvas canvas, @NonNull GlanceReading.Line line, float top,
+                            int alpha) {
+        TextPaint t = mSans;
+        float height = dp(GLANCE_H);
+        t.setLetterSpacing(0f);
+        t.setTextSize(sp(SIZE_ROW));
+        float baseline = baseline(top, height, t);
+        float x = mFrame.left + dp(ROW_PAD_LEFT);
+        t.setColor(withBodyAlpha(mOnSurface, alpha));
+        canvas.drawText(line.date, x, baseline, t);
+        x += t.measureText(line.date);
+        if (line.hasWeather()) {
+            x += dp(GLANCE_GAP);
+            int sky = line.sky == GlanceReading.Sky.SUN ? mWarm
+                : line.sky == GlanceReading.Sky.MOON ? mPrimary : mOnSurfaceVariant;
+            x += drawGlanceGlyph(canvas, line.weatherGlyph, x, baseline, sp(SIZE_ROW),
+                withBodyAlpha(sky, alpha));
+            t.setTextSize(sp(SIZE_ROW));
+            t.setColor(withBodyAlpha(mOnSurface, alpha));
+            canvas.drawText(line.temp, x, baseline, t);
+            x += t.measureText(line.temp);
+        }
+        float right = mFrame.right - dp(ROW_PAD_RIGHT);
+        float room = right - x - dp(GLANCE_GAP);
+        mGlanceEndRect.setEmpty();
+        if (mGlanceOffer) {
+            // The offer is a chip, so it reads as the one thing on the line to press.
+            t.setTextSize(sp(SIZE_META));
+            float pad = dp(10f);
+            float chipH = lineHeightOf(t) + dp(10f);
+            String label = ellipsize(t, mGlanceHideLabel, Math.max(0f, room - 2f * pad));
+            float width = t.measureText(label) + 2f * pad;
+            float mid = top + height / 2f;
+            mGlanceEndRect.set(right - width, mid - chipH / 2f, right, mid + chipH / 2f);
+            mFill.setShader(null);
+            mFill.setColor(withBodyAlpha(mTileFocusFill, alpha));
+            canvas.drawRoundRect(mGlanceEndRect, chipH / 2f, chipH / 2f, mFill);
+            t.setColor(withBodyAlpha(mPrimary, alpha));
+            canvas.drawText(label, mGlanceEndRect.left + pad, baseline(top, height, t), t);
+            return;
+        }
+        if (!line.hasItem()) return;
+        float size = sp(SIZE_META + 2f);
+        float glyphWidth = measureGlanceGlyph(line.itemGlyph, size);
+        float wordsRoom = room - glyphWidth;
+        if (wordsRoom < dp(GLANCE_ITEM_MIN)) return;
+        t.setTextSize(size);
+        String words = ellipsize(t, line.item, wordsRoom);
+        float wordsWidth = t.measureText(words);
+        int ink = withBodyAlpha(line.itemCaution ? mWarm : mOnSurfaceVariant, alpha);
+        float start = right - wordsWidth - glyphWidth;
+        float itemBaseline = baseline(top, height, t);
+        drawGlanceGlyph(canvas, line.itemGlyph, start, itemBaseline, size, ink);
+        t.setTextSize(size);
+        t.setColor(ink);
+        canvas.drawText(words, right - wordsWidth, itemBaseline, t);
+        mGlanceEndRect.set(start, top, right, top + height);
+    }
+
+    /** The Nerd Font, read once: null where the font is missing, and then no glyph is drawn. */
+    @Nullable
+    private Typeface nerd() {
+        if (!mNerdRead) {
+            mNerd = com.termux.shared.termux.font.NerdFontSpans.typeface(getContext());
+            mNerdRead = true;
+        }
+        return mNerd;
+    }
+
+    /** The width a Glance glyph and the gap after it take; 0 with no glyph or no font for it. */
+    private float measureGlanceGlyph(@NonNull String glyph, float size) {
+        Typeface nerd = nerd();
+        if (glyph.isEmpty() || nerd == null) return 0f;
+        Typeface previous = mMono.getTypeface();
+        mMono.setTypeface(nerd);
+        mMono.setTextSize(size);
+        mMono.setLetterSpacing(0f);
+        float width = mMono.measureText(glyph) + dp(GLANCE_GLYPH_GAP);
+        mMono.setTypeface(previous);
+        return width;
+    }
+
+    /** Draws a Glance glyph at {@code x} and returns the width it and its gap took. */
+    private float drawGlanceGlyph(@NonNull Canvas canvas, @NonNull String glyph, float x,
+                                  float baseline, float size, @ColorInt int color) {
+        Typeface nerd = nerd();
+        if (glyph.isEmpty() || nerd == null) return 0f;
+        Typeface previous = mMono.getTypeface();
+        mMono.setTypeface(nerd);
+        mMono.setTextSize(size);
+        mMono.setLetterSpacing(0f);
+        mMono.setColor(color);
+        canvas.drawText(glyph, x, baseline, mMono);
+        float width = mMono.measureText(glyph) + dp(GLANCE_GLYPH_GAP);
+        mMono.setTypeface(previous);
+        return width;
     }
 
     private float listBottom() {
@@ -1214,6 +1387,15 @@ public final class CommandPaletteView extends View {
      */
     private void scheduleLongPress(float x, float y) {
         cancelPendingLongPress();
+        if (inGlance(x, y)) {
+            mLongPress = () -> {
+                mLongPress = null;
+                mLongPressFired = true;
+                if (mCallbacks != null) mCallbacks.onGlanceLongPressed();
+            };
+            postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+            return;
+        }
         if (!inList(x, y)) return;
         final int index = rowIndexAt(x, y);
         if (index < 0 || !mRows.get(index).isSelectable()) return;
@@ -1247,8 +1429,25 @@ public final class CommandPaletteView extends View {
         return mFrame.contains(x, y) && y >= listTop() && y <= listBottom();
     }
 
+    private boolean inGlance(float x, float y) {
+        return mGlance != null && mFrame.contains(x, y) && y >= mFrame.top + dp(FILTER_ROW_H)
+            && y < listTop();
+    }
+
     private void handleTap(float x, float y) {
         if (mCallbacks == null) return;
+        if (inGlance(x, y)) {
+            // The item's own rect, widened to the band's height by how it is drawn; the offer's
+            // chip takes the same reach, since a chip alone is small for a thumb.
+            boolean onEnd = !mGlanceEndRect.isEmpty() && x >= mGlanceEndRect.left - dp(GLANCE_GAP);
+            if (mGlanceOffer) {
+                if (onEnd) mCallbacks.onGlanceHideTapped();
+                else mCallbacks.onGlanceTapped(false);
+            } else {
+                mCallbacks.onGlanceTapped(onEnd);
+            }
+            return;
+        }
         // A chip owns its own tap before the row it sits on: the call
         // button opens the dialer, the row opens the contact.
         int chipRow = actionRowAt(x, y);
@@ -1449,6 +1648,7 @@ public final class CommandPaletteView extends View {
 
     private static final int A11Y_FIELD = 0;
     private static final int A11Y_ARGUMENT = 1;
+    private static final int A11Y_GLANCE = 2;
     private static final int A11Y_ROW_BASE = 1000;
     private static final int A11Y_CHIP_BASE = 1_000_000;
 
@@ -1496,6 +1696,7 @@ public final class CommandPaletteView extends View {
         protected int getVirtualViewAt(float x, float y) {
             if (!a11yOpen()) return HOST_ID;
             if (!mFrame.contains(x, y)) return HOST_ID;
+            if (inGlance(x, y)) return A11Y_GLANCE;
             if (y < listTop()) return A11Y_FIELD;
             if (mArgumentMode && y > listBottom()) return A11Y_ARGUMENT;
             int row = rowIndexAt(x, y);
@@ -1511,6 +1712,7 @@ public final class CommandPaletteView extends View {
         protected void getVisibleVirtualViews(List<Integer> ids) {
             if (!a11yOpen()) return;
             ids.add(A11Y_FIELD);
+            if (mGlance != null) ids.add(A11Y_GLANCE);
             if (mArgumentMode) ids.add(A11Y_ARGUMENT);
             for (int i = 0; i < mRows.size(); i++) {
                 ids.add(A11Y_ROW_BASE + i);
@@ -1522,8 +1724,18 @@ public final class CommandPaletteView extends View {
         protected void onPopulateNodeForVirtualView(int id,
                                                     @NonNull AccessibilityNodeInfoCompat node) {
             Rect bounds = new Rect();
-            if (id == A11Y_FIELD) {
-                mTemp.set(mFrame.left, mFrame.top, mFrame.right, listTop());
+            if (id == A11Y_GLANCE) {
+                GlanceReading.Line line = mGlance;
+                mTemp.set(glanceBand());
+                roundOut(mTemp, bounds);
+                node.setClassName("android.widget.Button");
+                node.setContentDescription(mGlanceOffer || line == null ? mGlanceHideLabel
+                    : line.spoken);
+                node.setFocusable(true);
+                node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+                if (!mGlanceOffer) node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+            } else if (id == A11Y_FIELD) {
+                mTemp.set(mFrame.left, mFrame.top, mFrame.right, mFrame.top + dp(FILTER_ROW_H));
                 roundOut(mTemp, bounds);
                 node.setClassName("android.widget.EditText");
                 node.setEditable(false);
@@ -1587,6 +1799,20 @@ public final class CommandPaletteView extends View {
         protected boolean onPerformActionForVirtualView(int id, int action,
                                                         @Nullable Bundle args) {
             if (mCallbacks == null) return false;
+            if (id == A11Y_GLANCE) {
+                GlanceReading.Line line = mGlance;
+                if (line == null) return false;
+                if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) {
+                    if (mGlanceOffer) mCallbacks.onGlanceHideTapped();
+                    else mCallbacks.onGlanceTapped(line.hasItem());
+                    return true;
+                }
+                if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && !mGlanceOffer) {
+                    mCallbacks.onGlanceLongPressed();
+                    return true;
+                }
+                return false;
+            }
             if (id >= A11Y_CHIP_BASE) {
                 if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
                 mCallbacks.onRowActionTapped(id - A11Y_CHIP_BASE);

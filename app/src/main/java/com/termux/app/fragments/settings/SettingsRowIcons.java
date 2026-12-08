@@ -182,6 +182,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_search, "app_launcher_sub_search");
         key(R.drawable.ic_ms_tag, "app_launcher_input_char");
         key(R.drawable.ic_ms_rocket_launch, "app_launcher_drawer_open_only_match");
+        key(R.drawable.ic_ms_search, "app_launcher_palette_glance");
         key(R.drawable.ic_ms_leaderboard, "app_launcher_reset_usage_ranking");
 
         // Notifications

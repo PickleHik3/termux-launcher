@@ -122,6 +122,7 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.MOST_USED_PAGE.id, Fate.CARRY);
         // App search's two rows (Workspace › Search) kept their v1 keys.
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
+        m.put(SettingDeclarations.PALETTE_GLANCE.id, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.ID, Fate.CARRY);
         m.put(UseAsAdapter.ID, Fate.CARRY);
         m.put(StartInAdapter.ID, Fate.CARRY);

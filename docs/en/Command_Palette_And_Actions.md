@@ -36,7 +36,11 @@ hold it. Without it, the palette stands on its own glass above the dock and the 
 - **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
   and **Down** the row below; **Left** and **Right** move the caret in what you typed. **Esc**
   closes.
-- With nothing typed, the palette shows the rows you use most, **All apps** among them.
+- With nothing typed, the palette shows the rows you use most, **All apps** among them. Over them
+  stands the Glance line: the date and the weather now, and the one thing that matters most, such
+  as your next event. Tap the event to open it, or the date to open the calendar. The line leaves
+  when you start typing. To hide it, hold it and tap **Hide Glance**; **Settings › Search › Glance
+  in search** brings it back.
 - If nothing matches, **Enter** runs what you typed in the shell.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.

@@ -24,6 +24,7 @@ home.quick_reply_swipe	Quick reply swipe. Swipe up on an app icon that has a not
 drawer.search_on_open	Auto-open keyboard. Automatically show the keyboard when opening the app drawer. People say: the keyboard pops up by itself when I open the drawer; I want to search as soon as the drawer opens
 drawer.most_used_page	Frequent apps in dock. Adds a page to the dock with the apps you open most. People say: I want my most used apps first; add a page of my favourite apps
 drawer.open_only_match	Open the only match. Opens the app by itself when a search finds just one. People say: I have to press enter to open the app I searched for; open the app when only one matches
+search.glance	Glance in search. Shows the date, the weather and what is next when search opens. People say: I do not want the date and weather in search; show my next event when I open search
 terminal.core	Terminal core. Which engine new terminals run on. People say: the terminal is slow; use ghostty; switch the terminal engine; the terminal draws some glyphs wrong
 terminal.scrollback	Scrollback. How many lines a terminal keeps for scrolling back. People say: I can't scroll back far enough; keep more history in the terminal; the terminal forgets old output
 terminal.bell	Bell. What a terminal does when a program rings its bell. People say: the phone vibrates when I press tab; stop the terminal beeping; turn off the bell
