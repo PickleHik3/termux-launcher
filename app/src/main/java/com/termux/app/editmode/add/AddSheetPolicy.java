@@ -72,7 +72,8 @@ public final class AddSheetPolicy {
 
     /**
      * The sections the sheet offers. In replace mode only the replaced thing's own section (and
-     * Apps for a Dock button, which an app can stand in for); otherwise every one. Widgets stays
+     * Apps for a Dock button, which an app can stand in for); otherwise every one but the Dock's,
+     * whose items are added from the Dock card's Layout tab. Widgets stays
      * listed where no Home pane is there to take them: the sheet shows an unavailable note in it.
      */
     @NonNull
@@ -80,7 +81,6 @@ public final class AddSheetPolicy {
         List<Section> out = new ArrayList<>(4);
         if (replacing == null) {
             out.add(Section.WIDGETS);
-            out.add(Section.DOCK);
             out.add(Section.APPS);
             out.add(Section.PAGES);
             return out;

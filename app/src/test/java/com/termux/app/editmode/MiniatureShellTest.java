@@ -425,27 +425,25 @@ public class MiniatureShellTest {
     }
 
     /**
-     * Arrange has its own head (prototype 4): the preview column goes, a round keyboard button in
-     * the theme's colours stands beside the Home | Terminal switch; back on the stage the column returns.
+     * The Layout tab has its own head over the board (the Home | Terminal switch, no keyboard
+     * preview): the preview column goes; on the Appearance tab the column returns.
      */
-    @Test public void arrangeTradesThePreviewColumnForItsHeadsKeyboardButton() {
+    @Test public void theLayoutTabTradesThePreviewColumnForItsHead() {
         openAndLayOut();
-        EditGlyphButton keyboardButton = (EditGlyphButton) controller.previewKeyboardButton();
-        assertNotNull(keyboardButton);
-        assertTrue("on the stage the faces are rounded squares", keyboardButton.isSquare());
-        int stageInk = keyboardButton.faceColor();
+        assertNotNull(controller.previewKeyboardButton());
         controller.leave();
         arrange();
-        assertFalse("no preview column in Arrange", controller.previewColumn().isShown());
-        EditGlyphButton typing = (EditGlyphButton) controller.arrangeTypingButton();
-        assertNotNull(typing);
-        assertTrue("the head's keyboard button shows", typing.isShown());
-        assertFalse("round", typing.isSquare());
-        assertTrue("in the theme's colours, not the stage's", typing.faceColor() != stageInk);
-        assertTrue(controller.onBack());
+        assertFalse("no preview column on the Layout tab", controller.previewColumn().isShown());
+        View head = controller.layoutHead();
+        assertNotNull(head);
+        assertTrue("the head shows", head.isShown());
+        assertTrue("the strip of cards stays", controller.thingStrip().isShown());
+        controller.setDockTab(0);
         ShadowLooper.idleMainLooper();
+        assertFalse("Appearance leaves the board", controller.isArranging());
         assertTrue("back on the stage the column returns", controller.previewColumn().isShown());
-        assertFalse(typing.isShown());
+        assertFalse(head.isShown());
+        assertEquals("the Dock card stays", ThingIds.DOCK, controller.selectedThing());
     }
 
     // ---- round 3: the selection is never empty, Back's order, the previews, the rings
@@ -566,7 +564,6 @@ public class MiniatureShellTest {
     private final class FakeBoard implements ThingProvider, DockBoard {
         boolean arranging;
         boolean typing;
-        @Nullable Runnable opener;
         final Thing dock = new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock",
             () -> new Thing.Box(0, shellBottom() - 200, shell.getWidth(), shellBottom()));
         final Thing key = new Thing("dock:0.0.0", "dock-item", ThingIds.DOCK, "Esc",
@@ -586,7 +583,6 @@ public class MiniatureShellTest {
             out.add(dock);
             out.add(key);
         }
-        @Override public void setArrangeOpener(@Nullable Runnable open) { opener = open; }
         boolean form;
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
@@ -630,8 +626,7 @@ public class MiniatureShellTest {
         FakeBoard board = new FakeBoard();
         controller.registerProvider(board);
         openAndLayOut();
-        assertNotNull("the Dock card's row can open Arrange", board.opener);
-        board.opener.run();
+        controller.openDockLayout();
         ShadowLooper.idleMainLooper();
         assertTrue(controller.isArranging());
         assertTrue(board.arranging);
@@ -649,30 +644,47 @@ public class MiniatureShellTest {
         assertFalse(board.arranging);
         assertFalse(controller.isArranging());
 
-        board.opener.run();
+        controller.openDockLayout();
         ShadowLooper.idleMainLooper();
         assertTrue(controller.isArranging());
         controller.leaveForRebuild();
         assertFalse("a rebuild puts the shell back", shell.hasContentTransform());
         assertFalse(board.arranging);
 
-        board.opener.run();
+        controller.openDockLayout();
         ShadowLooper.idleMainLooper();
         layer.removeAllViews();
         assertFalse("a detach puts the shell back", shell.hasContentTransform());
         controller.leave();
     }
 
-    @Test public void backOutOfArrangeReturnsToTheDockCardAndThenLeaves() {
+    @Test public void backOnTheLayoutTabLetsGoOfAnItemAndThenLeaves() {
         FakeBoard board = arrange();
-        assertEquals("the shelf: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
-        assertEquals("23 of 30 cells used", String.valueOf(controller.boardMeter().getText()));
+        assertEquals("the table: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
+        assertNotNull(controller.gridSummary());
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
         assertTrue(controller.onBack());
-        assertFalse("Back leaves Arrange", controller.isArranging());
+        assertEquals("Back lets go of the item", ThingIds.DOCK, controller.selectedThing());
+        assertTrue("the Layout tab stays", controller.isArranging());
+        assertTrue(controller.onBack());
+        assertFalse("with nothing selected Back leaves edit mode", controller.isOpen());
         assertFalse(board.arranging);
-        assertEquals(ThingIds.DOCK, controller.selectedThing());
-        assertTrue("edit mode stays open", controller.isOpen());
-        assertFalse("the miniature again", controller.pose().board());
+    }
+
+    /** Every door into Dock editing is the Dock card on its Layout tab; a Dock item picked in the miniature too. */
+    @Test public void aDockItemPickedOnTheAppearanceTabOpensTheLayoutTab() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.select(ThingIds.DOCK);
+        assertFalse("the Dock card opens on Appearance", controller.isArranging());
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertEquals(1, controller.dockTab());
+        controller.leave();
     }
 
     /** Whether a visible view in the layer says {@code words}. */
@@ -724,15 +736,15 @@ public class MiniatureShellTest {
     }
 
     /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
-    @Test public void arrangeKeepsItsPathWhenSelectionChanges() {
+    @Test public void theLayoutTabKeepsItsPathWhenSelectionChanges() {
         FakeBoard board = arrange();
-        assertTrue("the Dock", says(layer, "Arrange"));
+        assertTrue("the Dock", says(layer, "Layout"));
         controller.select(board.key.id);
         ShadowLooper.idleMainLooper();
-        assertTrue("an item selected", says(layer, "Arrange"));
+        assertTrue("an item selected", says(layer, "Layout"));
         controller.select(ThingIds.DOCK);
         ShadowLooper.idleMainLooper();
-        assertTrue("the Dock again", says(layer, "Arrange"));
+        assertTrue("the Dock again", says(layer, "Layout"));
     }
 
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {

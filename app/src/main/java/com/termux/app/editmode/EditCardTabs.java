@@ -48,15 +48,30 @@ public final class EditCardTabs {
     @NonNull private final TextView[] mChips;
     @NonNull private final View[] mGroups;
     @Nullable private final Listener mListener;
+    /** The stage's colours for a switch that stands on the dark ground, not on a sheet; null on a sheet. */
+    @Nullable private final EditSurfaceLook.StageLook mStage;
     private int mSelected;
     private boolean mDressed;
 
     private EditCardTabs(@NonNull LinearLayout row, @NonNull TextView[] chips, @NonNull View[] groups,
-                         @Nullable Listener listener) {
+                         @Nullable Listener listener, @Nullable EditSurfaceLook.StageLook stage) {
         mRow = row;
         mChips = chips;
         mGroups = groups;
         mListener = listener;
+        mStage = stage;
+    }
+
+    /**
+     * A switch of {@code labels} that stands on the stage's dark ground (the Layout tab's Home |
+     * Terminal): the same row in the stage's colours, with no groups to show or hide.
+     */
+    @NonNull
+    public static EditCardTabs buildOnStage(@NonNull Context context, @NonNull CharSequence[] labels,
+                                            int selected, @Nullable Listener listener) {
+        View[] groups = new View[labels.length];
+        for (int i = 0; i < groups.length; i++) groups[i] = new View(context);
+        return build(context, labels, groups, selected, listener, EditSurfaceLook.stageLook(context));
     }
 
     /**
@@ -66,21 +81,30 @@ public final class EditCardTabs {
     @NonNull
     public static EditCardTabs build(@NonNull Context context, @NonNull CharSequence[] labels,
                                      @NonNull View[] groups, int selected, @Nullable Listener listener) {
+        return build(context, labels, groups, selected, listener, null);
+    }
+
+    @NonNull
+    private static EditCardTabs build(@NonNull Context context, @NonNull CharSequence[] labels,
+                                      @NonNull View[] groups, int selected, @Nullable Listener listener,
+                                      @Nullable EditSurfaceLook.StageLook stage) {
         if (labels.length != groups.length) throw new IllegalArgumentException("one group per tab");
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBaselineAligned(false);
         TextView[] chips = new TextView[labels.length];
-        EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener);
+        EditCardTabs tabs = new EditCardTabs(row, chips, groups, listener, stage);
         float density = context.getResources().getDisplayMetrics().density;
         // One rounded track with the segments standing in it, equal widths.
         int inset = Math.round(TRACK_GAP_DP * density);
         // The track is drawn TRACK_DRAWN_DP tall inside the touch-tall row; the segments are touch-tall.
         row.setBackground(new android.graphics.drawable.InsetDrawable(
-            EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density), 0, trackInset(density), 0, trackInset(density)));
+            stage != null ? EditSurfaceLook.stagePill(stage.ink, TRACK_RADIUS_DP * density)
+                : EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density),
+            0, trackInset(density), 0, trackInset(density)));
         // After the background: a drawable with insets replaces the view's padding when it is set.
         row.setPadding(inset, 0, inset, 0);
-        for (View group : groups) dressPanel(group, density);
+        if (stage == null) for (View group : groups) dressPanel(group, density);
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
             TextView chip = new TextView(context);
@@ -147,10 +171,14 @@ public final class EditCardTabs {
             TextView chip = mChips[i];
             if (!mDressed || chip.isSelected() != chosen) {
                 chip.setSelected(chosen);
+                EditSurfaceLook.StageLook stage = mStage;
                 chip.setBackground(chosen ? new android.graphics.drawable.InsetDrawable(
-                    EditSurfaceLook.segmentChosen(context, radius), 0, segmentInset(density), 0, segmentInset(density)) : null);
+                    stage != null ? EditSurfaceLook.stageChosen(stage.accent, radius)
+                        : EditSurfaceLook.segmentChosen(context, radius),
+                    0, segmentInset(density), 0, segmentInset(density)) : null);
                 chip.setTypeface(null, chosen ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-                chip.setTextColor(chosen ? EditSurfaceLook.segmentChosenInk(context) : EditSurfaceLook.ink(context));
+                if (stage != null) chip.setTextColor(chosen ? stage.onAccent : stage.ink);
+                else chip.setTextColor(chosen ? EditSurfaceLook.segmentChosenInk(context) : EditSurfaceLook.ink(context));
             }
             ViewCompat.setStateDescription(chip, chosen ? selectedWord : null);
             int wanted = chosen ? View.VISIBLE : View.GONE;

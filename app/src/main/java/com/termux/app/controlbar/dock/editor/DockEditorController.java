@@ -325,12 +325,10 @@ public final class DockEditorController {
         return lines;
     }
 
-    /** Opens the one Add sheet on the Dock (edit mode's); set by the edit mode that hosts the editor. */
-    @Nullable private Runnable mAddOpener;
     /**
-     * The Add under way, from the Add sheet opening on the Dock (or a form picked from edit mode's
-     * own Add, aimed at the first free cell) until something is placed, the sheet closes with
-     * nothing taking it on, or the form it handed on to is put away; null when none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
+     * The Add under way, from a tap on an empty cell of the board (or a form picked from the
+     * table, aimed at the first free cell) until something is placed or the form it handed on to
+     * is put away; null when none is. The one owner of where an Add lands: edit mode's sheet and the Dock's forms both
      * read it here.
      */
     @Nullable private AddVisit mAdd;
@@ -345,57 +343,8 @@ public final class DockEditorController {
         }
     }
 
-    public void setAddOpener(@Nullable Runnable opener) {
-        mAddOpener = opener;
-    }
-
-    /** Opens quick add's menu at a point on the screen; set by the Dock's things in edit mode. */
-    public interface MenuOpener {
-        /** Shows the menu anchored at ({@code rawX}, {@code rawY}), screen pixels. */
-        void open(float rawX, float rawY);
-    }
-
-    @Nullable private MenuOpener mMenuOpener;
-
-    public void setMenuOpener(@Nullable MenuOpener opener) {
-        mMenuOpener = opener;
-    }
-
     /**
-     * Opens quick add's menu at ({@code rawX}, {@code rawY}), aimed at {@code at} (a hold on an
-     * empty cell), or at the first free cell for null (the Dock card's Add). The menu shares the
-     * Add's one owner, {@link AddVisit}: what it places lands where the sheet's pick would.
-     */
-    public void openMenuAt(@Nullable DockEdit.Spot at, float rawX, float rawY) {
-        if (!isOpen() || railed() || mMenuOpener == null) return;
-        mAdd = new AddVisit(at);
-        mMenuOpener.open(rawX, rawY);
-    }
-
-    /** A hold on the Dock at {@code target}: on an empty cell, quick add's menu opens there. */
-    public void holdEmpty(@NonNull DockEditorGestures.Target target, float rawX, float rawY) {
-        if (target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0 || railed()) return;
-        openMenuAt(DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line), rawX, rawY);
-    }
-
-    /** Quick add's entries, every page, for the layout being arranged ({@link DockPickerCatalogue#quick}). */
-    @NonNull
-    public List<DockPickerCatalogue.Entry> quickEntries() {
-        return DockPickerCatalogue.quick(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
-    }
-
-    /**
-     * Opens the Add sheet aimed at {@code at} (a tap on an empty cell), or at the first free cell
-     * for null (the Dock card's Add).
-     */
-    public void openAddAt(@Nullable DockEdit.Spot at) {
-        if (!isOpen() || mAddOpener == null) return;
-        mAdd = new AddVisit(at);
-        mAddOpener.run();
-    }
-
-    /**
-     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there and selects the
+     * The Layout tab's board: a tap on the empty cell {@code target} aims the table there and selects the
      * cell's row, so the sheet's strip shows that row's settings; the next tile placed lands at that
      * cell, or is refused with the usual words; no sheet opens. Selecting anything else, or Arrange
      * ending, drops it.
@@ -601,14 +550,14 @@ public final class DockEditorController {
     }
 
     /**
-     * A tap on the Dock at {@code target}. An empty cell, with nothing selected, opens the Add
-     * sheet aimed at it (its row, line and cell on the page in front); with a selection the tap
-     * clears it first, as before.
+     * A tap on the Dock at {@code target}. An empty cell, with nothing selected, aims the table
+     * at it (its row, line and cell on the page in front); with a selection the tap clears it
+     * first, as before.
      */
     public void tap(@NonNull DockEditorGestures.Target target) {
         if (target.kind == DockEditorGestures.Kind.EMPTY_CELL && mSelection.equals(Selection.NONE)
             && target.row >= 0 && !railed()) {
-            openAddAt(DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line));
+            aimAt(target);
             return;
         }
         select(DockEditorGestures.tap(mSelection, target));

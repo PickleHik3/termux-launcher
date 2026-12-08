@@ -41,6 +41,13 @@ Unchanged from ADR 0052: every change applies at once into one journal; Done and
 the wallpaper is set on the phone on Done; one Add sheet; the doors; looks through
 `surfaces/EditSurfaceLook`.
 
+Amended 2026-12-08 (spec `dock-editor-polish-2026-12-08.md`): §4's Arrange is no longer a pose
+with a door of its own. The board is the Dock card's **Layout tab**: choosing the tab stands the
+board in the miniature's place, the strip of §2 stays under it, and every door into Dock editing
+opens that tab. The word Arrange, its "Arrange items" row, the grid glyph, the quick add menu on
+a held empty cell, the Add sheet's Dock section and the Dock card's own Cells, Rows and Row height
+rows are gone; the Grid row on the tab is the one place the grid is set.
+
 ## Considered
 
 - **Full-size editing with the card over the screen, kept** (ADR 0052). The card hides its own

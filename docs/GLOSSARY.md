@@ -459,8 +459,8 @@ action kind only), tile, macro (say a Text button)
 **Dock editor** (retired 2026-12-05, ADR 0052):
 No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
 Dock, the way widgets are. The layout edited is the one of the page in front; the Terminal to Linux
-apps link and the keyboard up or down switch are glyphs on the Dock's **card**. Settings > Arrange
-the Dock opens edit mode on the Dock, and that is still the way back for anything a user removed.
+apps link stands in the head of the Dock card's **Layout tab**. Settings > Dock layout opens the
+Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor, Layout editor (a different thing)
 
 **Status row** (ADR 0052):
@@ -1331,7 +1331,7 @@ Look pick, a page move and a newly picked wallpaper picture. A setting changed f
 (terl.conf, launcherctl, the Assistant) after the session last changed it stays as the outside set
 it: Undo and Revert leave it alone. A card whose thing is hidden brings it up while the card is open.
 Doors, each opening on the thing it came from: holding empty Home (Edit, Wallpaper | New terminal,
-Settings), a widget long press, Settings > Arrange the Dock, the Edit button in **Overview**, and
+Settings), a widget long press, Settings > Dock layout, the Edit button in **Overview**, and
 search. (The leader+comma door once named here has no binding in the code.)
 Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Keyboard (#482,
 2026-12-01) stay. The Workspace card holds Opacity, Blur, Gap, Rim colour (an override of the
@@ -1401,18 +1401,21 @@ The status row's one Dock item: the place chip (Home's mark), the marks and the 
 piece its card turns on or off (the place chip's piece reads Workspaces, after the **Workspaces reel**).
 _Avoid_: status blocks (the old separate chip, marks and readings)
 
-**Arrange** (edit mode, decided 2026-12-07, spec `edit-mode-miniature-2026-12-07.md`):
-The state of **edit mode** where the **Dock**'s items are worked on at full size: the **board** takes
-the **miniature**'s place under the bar, the **shelf** or the selected item's card stands in the
-sheet. Opened by Dock › Layout › Arrange items, Settings › Arrange the Dock, or picking a Dock row or
-item in the list; Back returns to the Dock card. While an item is carried a bin stands in the bar's
-place.
-_Avoid_: Dock editor (retired), inventory screen
+**Layout tab** (edit mode, decided 2026-12-08, spec `dock-editor-polish-2026-12-08.md`):
+The second tab of the **Dock**'s card (Appearance | Layout), and the one place the Dock is laid out:
+the **board** takes the **miniature**'s place with the **strip** still under it, a head on the dark
+ground over it switches Home | Terminal (and links Terminal's layout to Linux apps'), and the sheet
+holds the folded Grid row (Cells, Rows, Row height) and the **table**, or the selected item's form.
+Every door into Dock editing opens it: Settings › Dock layout, the setup wizard, the "extra keys
+moved" card, the Home pill's Edit keys, `extrakeys.edit`, and a tap on a Dock item. Back lets go of
+a selected item; with nothing selected it leaves edit mode. While an item is carried a bin stands in
+the bar's place.
+_Avoid_: Arrange (retired 2026-12-08: the pose and its word), Dock editor (retired), inventory screen
 
 **Board** (edit mode, decided 2026-12-07):
-The live **Dock** in **Arrange**, at its real size: one smooth surface with a dot in each free cell,
-row numbers at its left edge (a tap selects the row), and a line under it that says how many cells
-are free. Items are tapped to select, held then dragged to carry, sized by the corner handle.
+The live **Dock** on the **Layout tab**, at its real size: one smooth surface with a dot in each free
+cell and row numbers at its left edge (a tap selects the row). Items are tapped to select, held then
+dragged to carry, sized by the corner handle; a tap on a free cell aims the **table** at it.
 _Avoid_: grid, dashed rows
 
 **Miniature** (edit mode, decided 2026-12-07):
@@ -1420,15 +1423,16 @@ The whole live desktop drawn small at the top of **edit mode**, under the bar, w
 the shell under a view transform, never a picture. A tap selects the surface under the finger.
 _Avoid_: preview, thumbnail, snapshot
 
-**Shelf** (edit mode, decided 2026-12-07):
-The sheet in **Arrange** while nothing on the **board** is selected: the **Add sheet**'s Dock entries
-as tiles. A tap adds to the first free place, a hold then drag carries a new item onto the board.
-_Avoid_: palette, add menu
+**Table** (edit mode, decided 2026-12-08; the shelf of 2026-12-07):
+The sheet of the **Layout tab** while nothing on the **board** is selected: everything the Dock can
+hold, as tiles. A tap adds to the aimed cell or the first free place, a hold then drag carries a new
+item onto the board. The one place Dock items are added: the **Add sheet** has no Dock section.
+_Avoid_: shelf, palette, add menu, quick add
 
 **Strip** (edit mode, decided 2026-12-07):
 The one row under the **miniature** naming the seven things edit mode changes: Global, Wallpaper,
 Home, Workspace, Dock, Status, Keyboard. A tap selects that thing; it scrolls sideways where it does
-not fit. Hidden in **Arrange**.
+not fit. It stays on the Dock's **Layout tab**.
 _Avoid_: tabs (a card's own tab row), chips bar
 
 **Workspaces reel** (Dock item, decided 2026-12-07):

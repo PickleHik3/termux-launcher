@@ -121,7 +121,7 @@ public final class MiniatureGeometry {
         public final int paneLeft;
         /** The handle's height: 0 where the sheet has one height only (a wide window). */
         public final int handleHeight;
-        /** Arrange's meter line under the board panel ({@link #board}), or -1 in the miniature's pose. */
+        /** The board panel's bottom in the Layout tab's pose ({@link #board}), or -1 in the miniature's pose. */
         public final int lineTop;
 
         Pose(float scale, float pivotX, float pivotY, float translationX, float translationY, int left,
@@ -160,7 +160,7 @@ public final class MiniatureGeometry {
             this.lineTop = lineTop;
         }
 
-        /** Whether this is Arrange's pose: the Dock at full size as the board. */
+        /** Whether this is the Layout tab's pose: the Dock at full size as the board. */
         public boolean board() {
             return lineTop >= 0;
         }
@@ -264,25 +264,25 @@ public final class MiniatureGeometry {
     public static final int BOARD_MARGIN_DP = 11;
 
     /**
-     * Arrange's pose (spec "Arrange: the Dock as a board", prototype 4): the sheet fills the screen
-     * under the bar. Down it: the head row ({@code headHeight} px: the title, the Home | Terminal
-     * switch, the keyboard button), the board panel ({@link #BOARD_MARGIN_DP} in from the sheet's
-     * sides, {@link #CORNER_DP} corners, the Dock inside it {@link #BOARD_MARGIN_DP} from its edges),
-     * the meter line ({@code lineHeight} px), then the strip and the shelf to the bottom. The live
-     * shell is translated so the Dock's own rect ({@code dockLeft}..{@code dockBottom}, the shell's
-     * own px) stands centred in the panel, scaled down only to fit its width, or its height where the
-     * shelf would keep less than {@link #MIN_CARD_DP}. A wide window stands the head, the panel and
-     * the line in a column on the left and the strip and shelf beside it.
+     * The pose of the Dock card's Layout tab (spec dock-editor-polish-2026-12-08, "Flow"): the board
+     * stands where the miniature stands on other tabs. Down the screen under the bar: the head row
+     * on the stage ({@code headHeight} px: the Home | Terminal switch), the board panel
+     * ({@link #BOARD_MARGIN_DP} in from the sides, {@link #CORNER_DP} corners, the Dock inside it
+     * {@link #BOARD_MARGIN_DP} from its edges), the strip of surfaces, then the sheet to the bottom.
+     * The live shell is translated so the Dock's own rect ({@code dockLeft}..{@code dockBottom}, the
+     * shell's own px) stands centred in the panel, scaled down only to fit its width, or its height
+     * where the sheet would keep less than {@link #MIN_CARD_DP}. A wide window stands the head and
+     * the panel in a column on the left and the strip and the sheet beside it.
      *
      * <p>In the pose: {@code left..bottom} is the panel (the hole the board shows through),
-     * {@code columnLeft}/{@code columnTop} the head's start and the sheet's top under the bar,
-     * {@code lineTop} the meter line's top, {@code sheetTop} the strip's top and {@code paneLeft}
-     * its start. The pivot is the miniature's (the shell's top centre), so the glide between the
-     * two poses moves every point in a straight line. No strip of surfaces, no handle.
+     * {@code columnLeft}/{@code columnTop} the head's start and top, {@code stripTop} the strip's
+     * and {@code sheetTop} the sheet's, {@code paneLeft} their start. The pivot is the miniature's
+     * (the shell's top centre), so the glide between the two poses moves every point in a straight
+     * line. One sheet height, so no handle.
      */
     @NonNull
     public static Pose board(@NonNull Room room, int dockLeft, int dockTop, int dockRight, int dockBottom,
-                             int headHeight, int lineHeight) {
+                             int headHeight) {
         int gap = room.dp(GAP_DP);
         int margin = room.dp(BOARD_MARGIN_DP);
         int barTop = room.topInset + gap / 2;
@@ -295,9 +295,10 @@ public final class MiniatureGeometry {
         int columnRight = wide ? Math.round(room.width * (1f - SIDE_SHEET_SHARE)) : room.width - margin;
         int panelTop = groundTop + Math.max(0, headHeight);
         float roomWidth = columnRight - columnLeft - 2f * margin;
-        // Under the panel: the line, then (in a tall window) at least the least card for the shelf.
+        // Under the panel (in a tall window): the strip of surfaces, then at least the least card.
+        int under = wide ? 0 : gap + room.stripHeight + gap;
         float roomHeight = (wide ? usableBottom : usableBottom - room.dp(MIN_CARD_DP)) - panelTop - 2f * margin
-            - Math.max(0, lineHeight);
+            - under;
         float scale = Math.min(1f, Math.min(roomWidth / dockWidth, roomHeight / dockHeight));
         scale = Math.max(HIDDEN_SCALE, scale);
         int width = Math.round(dockWidth * scale);
@@ -308,12 +309,12 @@ public final class MiniatureGeometry {
         float translationX = boardLeft - room.shellLeft - pivotX - (dockLeft - pivotX) * scale;
         float translationY = boardTop - room.shellTop - dockTop * scale;
         int bottom = boardTop + height + margin;
-        int lineTop = bottom;
-        int contentTop = wide ? groundTop : lineTop + Math.max(0, lineHeight);
-        int paneLeft = wide ? columnRight + margin : margin;
+        int stripTop = wide ? groundTop : bottom + gap;
+        int sheetTop = stripTop + room.stripHeight + gap;
+        int paneLeft = wide ? columnRight + margin : gap;
         return new Pose(scale, pivotX, 0f, translationX, translationY, columnLeft, panelTop, columnRight, bottom,
-            room.dp(CORNER_DP), barTop, columnLeft, groundTop, contentTop, contentTop, contentTop,
-            Math.max(contentTop, room.height), room.bottomInset, paneLeft, 0, lineTop);
+            room.dp(CORNER_DP), barTop, columnLeft, groundTop, stripTop, sheetTop, sheetTop,
+            Math.max(sheetTop, room.height), room.bottomInset, paneLeft, 0, bottom);
     }
 
     /**

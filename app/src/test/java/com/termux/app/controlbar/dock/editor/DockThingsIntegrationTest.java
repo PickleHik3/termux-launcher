@@ -308,7 +308,7 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void addAndReplaceDockFromBarButtons() {
+    public void replaceADockButtonFromItsCard() {
         front = DockLayoutKind.TERMINAL;
         storeWideB();
         com.termux.app.editmode.EditModeController[] mode = new com.termux.app.editmode.EditModeController[1];
@@ -327,22 +327,8 @@ public class DockThingsIntegrationTest {
         assertTrue(things.isOpen());
         stage.land();
 
-        // Add with a Dock row selected: the sheet opens on the Dock's entries; a tap adds one, one step.
-        edit.select(DockThings.rowId(0));
-        layout();
         com.termux.app.editmode.WidgetEditBar bar = first(editorLayer, com.termux.app.editmode.WidgetEditBar.class);
         assertNotNull(bar);
-        bar.addChip().performClick();
-        tapTarget("Tab").performClick();
-        DockItem added = at(DockLayoutKind.TERMINAL, 3);
-        assertNotNull("Tab went into the first free cell", added);
-        assertEquals(DockButton.of(DockAct.key("tab")), added.button());
-        stage.land();
-        layout();
-        assertTrue(bar.canUndo());
-        bar.undoButton().performClick();
-        assertNull("one Undo takes it off", at(DockLayoutKind.TERMINAL, 3));
-        stage.land();
 
         // The replace glyph on b's card: the sheet in replace mode; Esc keeps b's row, cell and width.
         edit.select(id(0, 0, 1));
@@ -365,269 +351,6 @@ public class DockThingsIntegrationTest {
     private AddItem dockEntry(@NonNull List<AddItem> items, @NonNull String id) {
         for (AddItem item : items) if (item.key.equals(id)) return item;
         return null;
-    }
-
-    @Test
-    public void customTextFromEmptyCellKeepsItsAim() {
-        // Terminal: a band of two lines, a tall a at cell 0 crossing them and b on line 1.
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.key("a")), 0).withHeight(2),
-            DockItem.button(DockButton.of(DockAct.key("b")), 1))), DockRow.Show.ALWAYS, false, 2);
-        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(band))));
-        openAsStored();
-        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
-        AddItem text = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_TEXT);
-        assertNotNull(text);
-        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
-            () -> Collections.singletonList(things), id -> { }, offered);
-        controller().setAddOpener(() -> sheet.open(thing(DockThings.rowId(0)), null));
-
-        // The tap on the empty second-line cell 3, then Text: the sheet steps aside for the form.
-        DockEdit.Spot aimed = DockEdit.Spot.of(0, 0, 3, 1);
-        controller().openAddAt(aimed);
-        assertTrue(sheet.isOpen());
-        tapTarget(text.label).performClick();
-        assertFalse("the sheet is out of the form's way", sheet.isOpen());
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertEquals(DockEditorController.Card.TEXT, controller().card());
-        assertEquals("the form keeps the aim", aimed, controller().addAim());
-        // The form's button lands on the tapped cell.
-        assertTrue(controller().placeButton(DockButton.of(DockAct.key("tab"))));
-        DockItem landed = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0)
-            .itemAt(0, 1, 3);
-        assertNotNull("on the second line, cell 3", landed);
-        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
-        assertNull(controller().addAim());
-
-        // Put away without placing: Back closes the form and its aim goes with it.
-        controller().openAddAt(DockEdit.Spot.of(0, 0, 5, 1));
-        tapTarget(text.label).performClick();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertEquals(DockEditorController.Card.TEXT, controller().card());
-        assertTrue(things.onBack());
-        assertNull("cancelling the form clears the aim", controller().addAim());
-    }
-
-    @Test
-    public void formFromEditModesOwnAddSheetStepsTheSheetAside() {
-        open();
-        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
-        AddItem macro = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_MACRO);
-        assertNotNull(macro);
-        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
-            () -> Collections.singletonList(things), id -> { }, offered);
-        // Edit mode's own Add: no cell was aimed through the controller.
-        sheet.open(thing(DockThings.rowId(0)), null);
-        assertTrue(sheet.isOpen());
-        tapTarget(macro.label).performClick();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertFalse("the sheet is out of the form's way", sheet.isOpen());
-        assertEquals(DockEditorController.Card.COMBINATION, controller().card());
-        assertTrue(controller().placeButton(DockButton.of(DockAct.key("tab"))));
-        boolean landed = false;
-        for (DockItem item : DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).itemsOf(0, 0)) {
-            if (DockButton.of(DockAct.key("tab")).equals(item.button())) landed = true;
-        }
-        assertTrue("the form's button landed", landed);
-    }
-
-    /** The row of quick add's menu that reads {@code words}. */
-    @NonNull
-    private android.widget.TextView menuRow(@NonNull String words) {
-        DockQuickMenuView menu = things.menu();
-        assertNotNull(menu);
-        android.widget.TextView[] found = new android.widget.TextView[1];
-        collectRow(menu, words, found);
-        assertNotNull("no menu row reads " + words, found[0]);
-        return found[0];
-    }
-
-    private static void collectRow(@NonNull View view, @NonNull String words, @NonNull android.widget.TextView[] found) {
-        if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) {
-            found[0] = (android.widget.TextView) view;
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) collectRow(group.getChildAt(i), words, found);
-        }
-    }
-
-    @Test
-    public void quickMenuPickFromExtraKeysIsSelected() {
-        open();
-        layout();
-        editMode.select(DockThings.rowId(0));
-        layout();
-        // The hold on the empty cell 2 of row 0 opens the menu; Esc is behind Extra keys.
-        controller().openMenuAt(DockEdit.Spot.of(0, 0, 2, 0), 300f, 300f);
-        assertNotNull(things.menu());
-        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
-        layout();
-        // Extra keys is a table of caps now: the face reads Esc, its cap takes the tap.
-        View cap = menuRow("Esc");
-        while (!cap.isClickable()) cap = (View) cap.getParent();
-        cap.performClick();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        DockItem placed = at(DockLayoutKind.TERMINAL, 2);
-        assertNotNull("Esc landed in the held cell", placed);
-        assertEquals(DockButton.of(DockAct.key("esc")), placed.button());
-        stage.land();
-        assertEquals("what landed is selected", Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
-        assertEquals(DockEdit.Spot.of(0, 0, 2), controller().selection().single());
-    }
-
-    /** Opens quick add's menu on Extra keys, the search field in hand. */
-    @NonNull
-    private android.widget.EditText openKeysSearch() {
-        controller().openMenuAt(null, 300f, 1900f);
-        layout();
-        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
-        layout();
-        return things.menu().searchField();
-    }
-
-    @Test
-    public void quickSearchYieldsAndRestoresEmbeddedKeyboard() {
-        open();
-        layout();
-        // Back hands it back.
-        android.widget.EditText search = openKeysSearch();
-        search.performClick();
-        assertEquals(Collections.singletonList(true), searchFocus);
-        search.performClick();
-        assertEquals("a second tap does not ask twice", 1, searchFocus.size());
-        menuRow(activity.getString(R.string.dock_quick_back)).performClick();
-        assertEquals(Arrays.asList(true, false), searchFocus);
-        // A pick hands it back.
-        search = openKeysSearch();
-        search.performClick();
-        search.setText("pgup");
-        layout();
-        View cap = things.menu().table().getChildAt(1);
-        while (!cap.isClickable()) cap = (View) cap.getParent();
-        cap.performClick();
-        assertEquals(Arrays.asList(true, false, true, false), searchFocus);
-        // An outside tap hands it back.
-        controller().endAdd();
-        search = openKeysSearch();
-        search.performClick();
-        assertTrue(things.menu().dismiss());
-        assertEquals(Arrays.asList(true, false, true, false, true, false), searchFocus);
-    }
-
-    @Test
-    public void dismissUntouchedQuickMenuKeepsExistingIme() {
-        open();
-        layout();
-        openKeysSearch();
-        assertTrue(things.menu().dismiss());
-        controller().openMenuAt(null, 300f, 300f);
-        layout();
-        menuRow(activity.getString(R.string.dock_quick_extra_keys)).performClick();
-        menuRow(activity.getString(R.string.dock_quick_back)).performClick();
-        assertTrue(things.menu().dismiss());
-        assertTrue("an untouched search never asked for the keyboard, and gives nothing back", searchFocus.isEmpty());
-    }
-
-    @Test
-    public void quickKeysClearsImeWithoutHostResize() {
-        open();
-        layout();
-        openKeysSearch();
-        DockQuickMenuView menu = things.menu();
-        View card = menu.getChildAt(0);
-        int hostWidth = editorLayer.getWidth();
-        int hostHeight = editorLayer.getHeight();
-        int anchoredBottom = card.getTop() + card.getHeight();
-        int ime = 1400;
-        things.onImeMoved(ime);
-        layout();
-        int[] atWindow = new int[2];
-        editorLayer.getLocationInWindow(atWindow);
-        int overlap = com.termux.app.editmode.EditModePlacement.imeOverlapPx(true, ime,
-            editorLayer.getRootView().getHeight(), atWindow[1] + hostHeight);
-        assertTrue("the keyboard covers where the card stood", anchoredBottom > hostHeight - overlap);
-        assertTrue("the card stands above the keyboard", card.getTop() + card.getHeight() <= hostHeight - overlap);
-        assertEquals(hostWidth, editorLayer.getWidth());
-        assertEquals(hostHeight, editorLayer.getHeight());
-        things.onImeMoved(0);
-        layout();
-        assertEquals("back at its anchor", anchoredBottom, card.getTop() + card.getHeight());
-        assertEquals(hostHeight, editorLayer.getHeight());
-    }
-
-    @Test
-    public void inheritedImeDoesNotMoveQuickMenu() {
-        open();
-        layout();
-        openKeysSearch();
-        View card = things.menu().getChildAt(0);
-        int bottom = card.getTop() + card.getHeight();
-        int top = card.getTop();
-        things.onImeMoved(com.termux.app.editmode.EditModePlacement.ownedImeBottomPx(false, 1400));
-        layout();
-        assertEquals("an unowned keyboard leaves the card", bottom, card.getTop() + card.getHeight());
-        assertEquals(top, card.getTop());
-        things.onImeMoved(com.termux.app.editmode.EditModePlacement.ownedImeBottomPx(true, 1400));
-        layout();
-        assertTrue("the same inset, owned, lifts it", card.getTop() + card.getHeight() < bottom);
-    }
-
-    @Test
-    public void imeBackRestoresKeyboardAndAllowsSearchAgain() {
-        open();
-        layout();
-        android.widget.EditText search = openKeysSearch();
-        search.performClick();
-        things.onImeMoved(1400);
-        layout();
-        assertEquals(Collections.singletonList(true), searchFocus);
-        // Android took Back for the keyboard: focus unchanged, the inset goes.
-        things.onImeMoved(0);
-        layout();
-        assertEquals("the embedded keyboard is given back", Arrays.asList(true, false), searchFocus);
-        search.performClick();
-        assertEquals("the next activation asks again", Arrays.asList(true, false, true), searchFocus);
-    }
-
-    @Test
-    public void quickMenuStandsInFrontOfTheEditorsOverlayAndCards() {
-        open();
-        layout();
-        controller().openMenuAt(null, 300f, 300f);
-        DockQuickMenuView menu = things.menu();
-        assertNotNull(menu);
-        assertEquals("in the editor layer's own host", editorLayer, menu.getParent());
-        int menuAt = editorLayer.indexOfChild(menu);
-        for (int i = 0; i < editorLayer.getChildCount(); i++) {
-            if (editorLayer.getChildAt(i) != menu) assertTrue("drawn after child " + i, menuAt > i);
-        }
-    }
-
-    @Test
-    public void formClosedQuietlyEndsItsAdd() {
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockRow band = new DockRow(Collections.singletonList(Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.key("a")), 0),
-            DockItem.button(DockButton.of(DockAct.key("b")), 1))), DockRow.Show.ALWAYS, false, 1);
-        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(band))));
-        openAsStored();
-        List<AddItem> offered = DockAddEntries.items(activity, DockLayoutKind.TERMINAL, null);
-        AddItem text = dockEntry(offered, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_TEXT);
-        assertNotNull(text);
-        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
-            () -> Collections.singletonList(things), id -> { }, offered);
-        controller().setAddOpener(() -> sheet.open(thing(DockThings.rowId(0)), null));
-
-        controller().openAddAt(DockEdit.Spot.of(0, 0, 4, 0));
-        tapTarget(text.label).performClick();
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        assertTrue(controller().addInForm());
-        // The sheet opens over the form: the form is put away quietly, and its Add ends with it.
-        controller().openSheet();
-        assertFalse(controller().addInForm());
-        assertNull("no old cell is left to reuse", controller().addAim());
     }
 
     @Test
@@ -746,73 +469,6 @@ public class DockThingsIntegrationTest {
             }
         }
         return false;
-    }
-
-    @Test
-    public void holdDockEntryDropsAtDockLanding() {
-        open();
-        List<String> selected = new ArrayList<>();
-        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
-            () -> Collections.singletonList(things), selected::add);
-        sheet.open(thing(DockThings.rowId(0)), null);
-        // Cell 2 is free in "a b _ c": the entry is carried there from the sheet's row.
-        View row = tapTarget("Tab");
-        int[] at = new int[2];
-        row.getLocationOnScreen(at);
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5, 0);
-        row.dispatchTouchEvent(down);
-        down.recycle();
-        assertTrue(row.performLongClick());
-        View sheetView = (View) row.getParent();
-        while (!(sheetView instanceof com.termux.app.launcher.widget.WidgetPickerSheetView)) {
-            sheetView = (View) sheetView.getParent();
-        }
-        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), rowY());
-        assertNotNull("the overlay shows where it lands", things.overlay());
-        send(sheetView, android.view.MotionEvent.ACTION_UP, cellX(2), rowY());
-        DockItem landed = at(DockLayoutKind.TERMINAL, 2);
-        assertNotNull("dropped where the indicator showed", landed);
-        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
-        assertEquals(Collections.singletonList(id(0, 0, 2)), selected);
-        assertEquals("one step", 1, journal.size());
-        assertTrue(journal.undo());
-        assertNull(at(DockLayoutKind.TERMINAL, 2));
-    }
-
-    @Test
-    public void holdDockEntryReleasedInsideAfterMoveOutside() {
-        open();
-        List<String> selected = new ArrayList<>();
-        com.termux.app.editmode.add.AddSheetController sheet = addSheet(
-            () -> Collections.singletonList(things), selected::add);
-        sheet.open(thing(DockThings.rowId(0)), null);
-        // Cell 2 is free in "a b _ c": the entry is carried there from the sheet's row.
-        View row = tapTarget("Tab");
-        int[] at = new int[2];
-        row.getLocationOnScreen(at);
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
-            android.view.MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5, 0);
-        row.dispatchTouchEvent(down);
-        down.recycle();
-        assertTrue(row.performLongClick());
-        View sheetView = (View) row.getParent();
-        while (!(sheetView instanceof com.termux.app.launcher.widget.WidgetPickerSheetView)) {
-            sheetView = (View) sheetView.getParent();
-        }
-        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), rowY());
-        // The last move is away from the Dock; the finger lifts over a free cell.
-        send(sheetView, android.view.MotionEvent.ACTION_MOVE, cellX(2), -2000f);
-        send(sheetView, android.view.MotionEvent.ACTION_UP, cellX(2), rowY());
-        DockItem landed = at(DockLayoutKind.TERMINAL, 2);
-        assertNotNull("dropped where the finger lifted", landed);
-        assertEquals(DockButton.of(DockAct.key("tab")), landed.button());
-        assertEquals(Collections.singletonList(id(0, 0, 2)), selected);
-        assertEquals("one step", 1, journal.size());
-        assertTrue(journal.undo());
-        assertNull(at(DockLayoutKind.TERMINAL, 2));
     }
 
     private static void send(@NonNull View view, int action, float x, float y) {
@@ -1264,32 +920,7 @@ public class DockThingsIntegrationTest {
         assertNull(labelled(view, activity.getString(R.string.edit_mode_status_top)));
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_typing)));
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_down)));
-        assertNotNull("the Add glyph stays", describedBy(view, activity.getString(R.string.dock_things_add)));
-    }
-
-    /**
-     * The Dock card's head carries the grid glyph right after +, and it opens Arrange: the same
-     * opener as the Layout tab's "Arrange items" row (the design: "Dock › the grid button beside +").
-     */
-    @Test
-    public void theDockCardsHeadHasTheGridGlyphBesideAddThatOpensArrange() {
-        open();
-        int[] opened = {0};
-        things.setArrangeOpener(() -> opened[0]++);
-        ThingCard section = things.dockSection();
-        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
-        View view = section.build(activity, dock);
-        section.shown(dock);
-        View add = describedBy(view, activity.getString(R.string.dock_things_add));
-        View grid = describedBy(view, activity.getString(R.string.dock_board_arrange));
-        assertNotNull("the head has a grid glyph", grid);
-        assertTrue("the grid is a glyph", grid instanceof android.widget.ImageButton);
-        ViewGroup line = (ViewGroup) add.getParent();
-        assertSame("beside +", line, grid.getParent());
-        assertEquals("+ then the grid, at the end", line.indexOfChild(add) + 1, line.indexOfChild(grid));
-        assertEquals(line.getChildCount() - 1, line.indexOfChild(grid));
-        grid.performClick();
-        assertEquals(1, opened[0]);
+        assertNull("no Add glyph: the table adds", describedBy(view, activity.getString(R.string.dock_things_add)));
     }
 
     /** Appearance (Opacity and Blur, Form, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
@@ -1306,34 +937,25 @@ public class DockThingsIntegrationTest {
         assertNotNull(layout);
         assertTrue("Appearance stands first", appearance.isSelected());
         assertTrue("Form is on Appearance", shownUnder(labelled(view, activity.getString(R.string.dock_things_form))));
-        assertFalse("the grid is on the Layout tab", shownUnder(labelled(view,
-            activity.getString(R.string.dock_editor_cells_across))));
+        assertNull("the grid is the Layout tab's Grid row, not the card's",
+            labelled(view, activity.getString(R.string.dock_editor_cells_across)));
         layout.performClick();
-        assertTrue(layout.isSelected());
-        assertEquals("the tab is edit mode's, kept for a rebuild", 1, editMode.tab);
-        assertTrue("Cells across shows on Layout", shownUnder(labelled(view,
-            activity.getString(R.string.dock_editor_cells_across))));
-        assertFalse("Form leaves with Appearance", shownUnder(labelled(view,
-            activity.getString(R.string.dock_things_form))));
+        assertEquals("Layout is edit mode's: it stands the board", 1, editMode.tab);
     }
 
-    /** The Dock card's Layout tab is one panel; its rows stand apart by spacing, with no line between them. */
+    /** The Dock card's Appearance rows stand apart by spacing, with no line between them. */
     @Test
-    public void dockLayoutTabIsOnePanelWithNoRowLines() {
+    public void dockAppearanceTabHasNoRowLines() {
         open();
         ThingCard section = things.dockSection();
         Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
         View view = section.build(activity, dock);
         section.shown(dock);
-        ViewGroup layout = (ViewGroup) labelled(view,
-            activity.getString(R.string.dock_editor_cells_across)).getParent().getParent();
-        assertTrue("the Layout tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(layout));
-        for (int i = 0; i < layout.getChildCount(); i++) {
-            assertNull("Layout row " + i + " draws no line", layout.getChildAt(i).getForeground());
-        }
         TextView form = labelled(view, activity.getString(R.string.dock_things_form));
         assertNotNull(form);
         assertNull("Form draws no line", form.getForeground());
+        ViewGroup appearance = (ViewGroup) form.getParent();
+        assertTrue("the Appearance tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(appearance));
     }
 
     private static boolean shownUnder(@Nullable View view) {

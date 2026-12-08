@@ -43,8 +43,40 @@ public interface DockBoard {
         }
     }
 
-    /** What the Dock card's Arrange items row runs; null takes it away. */
-    void setArrangeOpener(@Nullable Runnable open);
+    /** {@link #linkState}: the layout in front has no link (Home), follows Terminal's, or stands on its own. */
+    int LINK_NONE = -1;
+    int LINK_OFF = 0;
+    int LINK_ON = 1;
+
+    /** Whether Linux apps' layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home. */
+    default int linkState() {
+        return LINK_NONE;
+    }
+
+    /** A tap on the head's link: unlinks at once, or asks before linking. */
+    default void tapLink() {
+    }
+
+    /** The rows' height in the layout in front, dp, for the Grid row. */
+    default int rowHeightDp() {
+        return 0;
+    }
+
+    /** Whether the Row height stepper can step by {@code by}. */
+    default boolean canStepRowHeight(int by) {
+        return false;
+    }
+
+    /** One step of the Row height stepper. */
+    default void stepRowHeight(int by) { }
+
+    /**
+     * Fills {@code holder} with the rows that end the Layout tab (the extra keys card while it is
+     * offered, then Reset this layout and Copy as terl.conf). Called on every refresh: it builds
+     * again only when what it shows changed.
+     */
+    default void layoutFooter(@NonNull android.view.ViewGroup holder) {
+    }
 
     /** The Dock's rect in the desktop's screen px (left, top, right, bottom) into {@code out}; false with no Dock laid out. */
     boolean dockRect(@NonNull int[] out);

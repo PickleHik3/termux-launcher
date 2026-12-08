@@ -124,7 +124,6 @@ public class DockCardsSweepTest extends SweepBase {
                 new DockThings.EditMode() {
                     @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
                     @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
-                    @Override public void openAddFor(@NonNull String id) { controller.openAddFor(id); }
                     @Nullable @Override public String readings() { return controller.barReadings(); }
                     @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
                     @Nullable @Override public String form() {
@@ -204,7 +203,6 @@ public class DockCardsSweepTest extends SweepBase {
             m.put("dock.buttons", String.valueOf(DockLayoutStore.shared(activity).current().buttons()));
             m.put("ui.clipboard", clip == null || clip.getItemCount() == 0 ? "-" : String.valueOf(clip.getItemAt(0).getText()));
             m.put("ui.dock.card", editor == null ? "-" : String.valueOf(editor.card()));
-            m.put("ui.dock.menu", String.valueOf(things.menuOpens()));
             m.put("ui.dock.notices", String.valueOf(things.noticesSaid()));
             m.put("ui.dock.sheet", editor == null ? "-" : String.valueOf(editor.sheetOpen()));
             m.put("ui.dock.picking", editor == null ? "-" : String.valueOf(editor.picking()));

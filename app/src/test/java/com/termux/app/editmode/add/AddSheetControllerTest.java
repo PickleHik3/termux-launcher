@@ -58,26 +58,22 @@ public class AddSheetControllerTest {
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", null);
     private static final AddItem APP = new AddItem(AddItem.KIND_APP, "pkg/Main", "Mail", null);
 
-    @Test public void dockEntriesPlaceAndReplaceButtons() {
+    @Test public void dockEntriesReplaceButtonsAndAreNotOfferedWhenAdding() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         f.providers.add(dock);
 
         f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
         WidgetPickerSheetView view = f.view();
-        assertEquals("a Dock selected opens on its entries", 2, view.list().getAdapter().getItemCount());
-
-        f.sheet.pickForTest(ESC);
-        assertEquals(1, dock.placed.size());
-        assertNull("a tap adds", dock.replacing.get(0));
-        assertEquals(ThingIds.DOCK_ITEM_PREFIX + "key:esc", f.selected.get(0));
+        assertEquals("adding, the sheet has no Dock section: the Layout tab's table adds", 3,
+            view.sectionBar().getChildCount());
 
         String old = ThingIds.DOCK_ITEM_PREFIX + "old";
         f.sheet.open(null, old);
         assertEquals("replace mode lists the Dock's entries too", 2,
             view.list().getAdapter().getItemCount());
         f.sheet.pickForTest(TAB);
-        assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(1));
+        assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(0));
     }
 
     /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */
@@ -128,18 +124,18 @@ public class AddSheetControllerTest {
         f.sheet.open(null, null);
         WidgetPickerSheetView view = f.view();
         ViewGroup chips = view.sectionBar();
-        assertEquals(4, chips.getChildCount());
+        assertEquals(3, chips.getChildCount());
         String[] hints = {f.activity.getString(R.string.add_search_widgets),
-            f.activity.getString(R.string.add_search_dock), f.activity.getString(R.string.add_search_apps)};
+            f.activity.getString(R.string.add_search_apps)};
         for (int i = 0; i < hints.length; i++) {
             chips.getChildAt(i).performClick();
             assertEquals(hints[i], view.searchField().getHint().toString());
             assertEquals(hints[i], view.searchField().getContentDescription().toString());
             assertEquals(View.VISIBLE, ((View) view.searchField().getParent().getParent()).getVisibility());
         }
-        chips.getChildAt(3).performClick();
-        assertEquals(View.GONE, ((View) view.searchField().getParent().getParent()).getVisibility());
         chips.getChildAt(2).performClick();
+        assertEquals(View.GONE, ((View) view.searchField().getParent().getParent()).getVisibility());
+        chips.getChildAt(1).performClick();
         assertEquals(View.VISIBLE, ((View) view.searchField().getParent().getParent()).getVisibility());
     }
 
@@ -175,42 +171,6 @@ public class AddSheetControllerTest {
         assertEquals("moves reuse the hold's order", asked, f.providerCalls);
         f.touch(MotionEvent.ACTION_UP, 70f, 70f);
         assertEquals(1, dock.dropped);
-    }
-
-    /** A long press on a cap of the Dock table starts the same carry a list row's hold does, from where the finger went down. */
-    @Test public void aHoldOnADockTableCapStartsTheCarryAtTheFinger() {
-        Fixture f = new Fixture();
-        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
-        dock.reach = 10_000f;
-        f.providers.add(dock);
-        f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
-        androidx.recyclerview.widget.RecyclerView list = f.view().list();
-        int width = 1000;
-        int height = 1600;
-        list.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-        list.layout(0, 0, width, height);
-        View cap = null;
-        for (int i = 0; i < list.getChildCount(); i++) {
-            View child = list.getChildAt(i);
-            if ("Esc".contentEquals(String.valueOf(child.getContentDescription()))) cap = child;
-        }
-        assertNotNull("the Esc cap is in the table", cap);
-        long now = SystemClock.uptimeMillis();
-        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 40f, 30f, 0);
-        cap.dispatchTouchEvent(down);
-        down.recycle();
-        assertTrue("a long press on the cap is handled", cap.performLongClick());
-        assertEquals("the carry holds the cap's entry", ESC, f.sheet.carriedForTest());
-        assertTrue("the Dock is offered the carry", dock.lastX >= 0f);
-        assertTrue("from where the finger went down, not from nowhere", dock.lastX > 0f || dock.lastY > 0f);
-    }
-
-    @Test public void dockSectionIsEmptyWithoutATargetThatTakesIt() {
-        Fixture f = new Fixture();
-        f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
-        assertEquals(0, f.view().list().getAdapter().getItemCount());
-        assertEquals(f.activity.getString(R.string.add_nothing_fits), f.view().noticeForTest().toString());
     }
 
     @Test public void holdCarriesAnEntryToTheTargetUnderTheFinger() {

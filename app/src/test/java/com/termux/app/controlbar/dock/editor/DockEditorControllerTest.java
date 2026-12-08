@@ -1477,9 +1477,8 @@ public class DockEditorControllerTest {
     @Test
     public void aRefusedAimedPickKeepsTheAimForTheNextPick() {
         storeTerminalBand(key("esc", 0), key("tab", 3));
-        controller.setAddOpener(() -> { });
         controller.open();
-        controller.openAddAt(DockEdit.Spot.of(0, 0, 2, 0));
+        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 0, 2, null, 0));
         // The Marks need more cells than cell 2 has before tab: refused, the aim stays.
         assertFalse(controller.placeBlock(com.termux.app.controlbar.dock.DockBlock.MARKS));
         assertTrue(controller.placeButton(DockButton.of(DockAct.key("up"))));
@@ -1490,9 +1489,8 @@ public class DockEditorControllerTest {
     @Test
     public void closingAnAimedSheetDropsItsAim() {
         storeTerminalBand(key("esc", 0));
-        controller.setAddOpener(() -> { });
         controller.open();
-        controller.openAddAt(DockEdit.Spot.of(0, 0, 6, 1));
+        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 0, 6, null, 1));
         controller.endAdd();
         assertTrue(controller.placeButton(DockButton.of(DockAct.key("up"))));
         DockItem up = terminalItem(0, 0, "up");
@@ -1507,11 +1505,10 @@ public class DockEditorControllerTest {
         List<List<DockItem>> two = Arrays.asList(Collections.singletonList(key("x", 0)),
             Collections.singletonList(key("y", 0)));
         storeTerminal(new DockRow(three, DockRow.Show.ALWAYS, false), new DockRow(two, DockRow.Show.ALWAYS, false));
-        controller.setAddOpener(() -> { });
         controller.open();
         controller.turnTo(2);
         int before = controller.changes();
-        controller.openAddAt(DockEdit.Spot.of(1, controller.pageOf(1), 4, 0));
+        controller.aimAt(new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, 1, 4, null, 0));
         assertTrue(controller.placeButton(DockButton.of(DockAct.key("tab"))));
         assertEquals(before + 1, controller.changes());
         DockRow row = stored.of(DockLayoutKind.TERMINAL).rows().get(1);

@@ -551,7 +551,6 @@ public final class EditModeController {
     /** The Readings row's switches, one per reading, each holding its reading's stored word. */
     @NonNull private final List<Chip> mReadingChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
-    @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
@@ -691,7 +690,10 @@ public final class EditModeController {
         Card tabCard = EditModeDoor.cardOfThing(thing);
         if (tabCard != null) mCardTab[tabCard.ordinal()] = header.tab;
         // Arrange carried over: the board stands again, its selection (or its shelf) with it.
-        if (header.arranging) beginArrange();
+        if (header.arranging) {
+            mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
+            beginArrange();
+        }
         if (thing != null) selectThing(thing, false, false);
         if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
         if (tabCard != null) restoreTab(tabCard, header.tab);
@@ -867,12 +869,14 @@ public final class EditModeController {
             if (dockBoard != null && dockBoard.dockBack()) return true;
         }
         if (mAddSheet != null && mAddSheet.back()) return true;
-        if (closeCard()) return true;
-        if (mArranging) {
-            // Back out of Arrange returns to the Dock card, on its Layout tab.
-            leaveArrange();
+        if (mArranging && !ThingIds.DOCK.equals(mSelection.primary())) {
+            // A selected item or row on the board: Back lets go of it, and the table comes back.
+            selectThing(ThingIds.DOCK, false, false);
+            refresh();
+            place();
             return true;
         }
+        if (closeCard()) return true;
         if (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown()) {
             // A palette in the miniature is a preview: Back puts it fully down, and its button with it.
             ((MiniatureHost) mHost).showPalette(false);
@@ -986,18 +990,23 @@ public final class EditModeController {
         mStage = null;
         mNavBand = null;
         mThingStrip = null;
-        mBoardMeter = null;
-        mArrangeGround = null;
         mArrangeHead = null;
         mLayoutSwitch = null;
-        mTypingButton = null;
-        mBoardLine = null;
+        mLinkGlyph = null;
+        mLayoutTabs = null;
+        mGridSummary = null;
+        mGridBody = null;
+        mGridPanel = null;
+        mLayoutFooter = null;
         mCellsValue = null;
         mRowsValue = null;
+        mRowHeightValue = null;
         mFewerCells = null;
         mMoreCells = null;
         mFewerRows = null;
         mMoreRows = null;
+        mShorterRows = null;
+        mTallerRows = null;
         mArrangeStrip = null;
         mArrangeHint = null;
         mShelfHeading = null;
@@ -1027,7 +1036,7 @@ public final class EditModeController {
         mBarCard = null;
         mDockLookRows = null;
         mDockAppearanceRows = null;
-        mDockLayoutRows = null;
+        mDockAppsRows = null;
         mDockTitle = null;
         mDockColumn = null;
         mReadingsLabel = null;
@@ -1068,7 +1077,6 @@ public final class EditModeController {
         mDetailChips.clear();
         mStyleChips.clear();
         mReadingChips.clear();
-        mToolRows.clear();
         mAzChips.clear();
         mThemeChips.clear();
         mDriftSwitch = null;
@@ -1319,18 +1327,11 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         mThingStrip = new EditThingStrip(context, this::stripTap);
         overlay.addView(mThingStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        // Arrange's sheet under the bar, its head and its meter line (the strip and shelf are a card).
-        // The head and the line stay laid out while hidden, so the board's pose knows their heights.
-        mArrangeGround = new ArrangeGround(context);
-        overlay.addView(mArrangeGround, topParams(ViewGroup.LayoutParams.MATCH_PARENT));
-        look().track(mArrangeGround, dp(CARD_RADIUS_DP), true);
-        setVisible(mArrangeGround, false);
+        // The Layout tab's head on the stage over the board. It stays laid out while hidden, so the
+        // board's pose knows its height.
         mArrangeHead = buildArrangeHead(context);
         overlay.addView(mArrangeHead, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
         mArrangeHead.setVisibility(View.INVISIBLE);
-        mBoardLine = buildBoardLine(context);
-        overlay.addView(mBoardLine, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        mBoardLine.setVisibility(View.INVISIBLE);
         mHandle = buildHandle(context);
         overlay.addView(mHandle, topParams(dp(MiniatureGeometry.HANDLE_DP)));
         mCard = buildKeyboardCard(context);
@@ -2761,11 +2762,7 @@ public final class EditModeController {
      */
     public void registerProvider(@NonNull ThingProvider provider) {
         mThings.register(provider);
-        // The Dock card's Arrange items row opens the board.
-        if (provider instanceof DockBoard) {
-            ((DockBoard) provider).setArrangeOpener(this::openArrange);
-            ((DockBoard) provider).setFormListener(this::arrangeFormChanged);
-        }
+        if (provider instanceof DockBoard) ((DockBoard) provider).setFormListener(this::arrangeFormChanged);
         if (isOpen()) {
             provider.attach(mJournal);
             provider.listen(mThingsChanged);
@@ -2970,10 +2967,17 @@ public final class EditModeController {
         if (id == null && !mTearingDown) id = placeThing();
         Thing chosen = mThings.find(id);
         if (id != null && chosen == null) return;
-        // A Dock row or item is worked on in Arrange, at full size; anything but the Dock leaves it.
+        // A Dock row or item is worked on on the Layout tab's board, at full size; the Dock itself
+        // stands there while its card is on that tab; anything else leaves the board.
         boolean dockThing = chosen != null && ThingIds.DOCK.equals(chosen.parentId);
-        if (dockThing && !mArranging) beginArrange();
-        else if (mArranging && !dockThing && !ThingIds.DOCK.equals(id)) endArrange();
+        boolean onLayout = board() != null && (dockThing
+            || (ThingIds.DOCK.equals(id) && mCardTab[Card.BAR.ordinal()] == DOCK_LAYOUT_TAB));
+        if (onLayout) {
+            mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
+            beginArrange();
+        } else {
+            endArrange();
+        }
         if (id == null) mSelection.clear();
         else if (add) mSelection.add(id);
         else mSelection.select(id);
@@ -3042,16 +3046,6 @@ public final class EditModeController {
         mAddSheet.open(mThings.find(thingId), thingId);
     }
 
-    /**
-     * Opens the Add sheet on {@code thingId}'s things, adding: the Dock's empty-cell tap and its
-     * card's Add. Does nothing until the one Add sheet registers.
-     */
-    public void openAddFor(@NonNull String thingId) {
-        if (mAddSheet == null) return;
-        Thing found = mThings.find(thingId);
-        mAddSheet.open(found != null ? found : new Thing(thingId, thingId, null, thingId, null), null);
-    }
-
     // ---------------------------------------------------------------- Arrange: the Dock as a board
 
     /** Whether Arrange stands: the Dock at full size under the bar as the board, the shelf or a Dock thing's card. */
@@ -3062,14 +3056,24 @@ public final class EditModeController {
      * Cells and Rows steppers), and the column under it (the strip, the shelf's heading and the
      * shelf); the bin stands in the bar's place while carrying.
      */
-    @Nullable private ArrangeGround mArrangeGround;
     @Nullable private LinearLayout mArrangeHead;
     @Nullable private EditCardTabs mLayoutSwitch;
-    @Nullable private EditGlyphButton mTypingButton;
-    @Nullable private ViewGroup mBoardLine;
-    @Nullable private TextView mBoardMeter;
+    /** The head's link between Terminal's layout and Linux apps'; shown on those layouts only. */
+    @Nullable private EditGlyphButton mLinkGlyph;
+    /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
+    @Nullable private EditCardTabs mLayoutTabs;
+    /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
+    @Nullable private TextView mGridSummary;
+    @Nullable private LinearLayout mGridBody;
+    @Nullable private View mGridPanel;
+    /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
+    @Nullable private FrameLayout mLayoutFooter;
+    private boolean mGridOpen;
     @Nullable private TextView mCellsValue;
     @Nullable private TextView mRowsValue;
+    @Nullable private TextView mRowHeightValue;
+    @Nullable private TextView mShorterRows;
+    @Nullable private TextView mTallerRows;
     @Nullable private TextView mFewerCells;
     @Nullable private TextView mMoreCells;
     @Nullable private TextView mFewerRows;
@@ -3084,7 +3088,6 @@ public final class EditModeController {
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
     /** The head's title (prototype 4's 17 px) and the Home | Terminal switch's width (170 px), sp and dp. */
-    private static final int ARRANGE_TITLE_SP = 19;
     private static final int LAYOUT_SWITCH_DP = 189;
     /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
     private static final int BOARD_LINE_SP = 12;
@@ -3114,18 +3117,14 @@ public final class EditModeController {
     }
 
     /**
-     * Opens Arrange (Dock › Layout › Arrange items, Settings › Arrange the Dock): edit mode opens if
-     * it is not up, the board takes the miniature's place, the shelf stands in the sheet.
+     * Opens the Dock card on its Layout tab, the one place the Dock is laid out (every door into
+     * Dock editing comes here): edit mode opens if it is not up, the board takes the miniature's
+     * place and the table stands in the sheet.
      */
-    public void openArrange() {
+    public void openDockLayout() {
         if (!isOpen() && !build(null)) return;
-        if (board() == null) {
-            // No Dock to arrange: its card, as before.
-            selectThing(ThingIds.DOCK, false, true);
-            return;
-        }
-        beginArrange();
-        selectThing(ThingIds.DOCK, false, false);
+        mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
+        selectThing(ThingIds.DOCK, false, true);
         refresh();
         place();
     }
@@ -3141,7 +3140,7 @@ public final class EditModeController {
         board.arrange(true, mBin);
     }
 
-    /** Arrange ends (another thing picked, Back, leaving): the board goes, the miniature comes back. */
+    /** The Layout tab is left (another thing picked, the Appearance tab, leaving): the board goes, the miniature comes back. */
     private void endArrange() {
         if (!mArranging) return;
         mArranging = false;
@@ -3150,16 +3149,6 @@ public final class EditModeController {
         DockBoard board = board();
         if (board != null) board.arrange(false, null);
         if (mShelfCard != null) setVisible(mShelfCard, false);
-    }
-
-    /** Back out of Arrange: the Dock card, on its Layout tab, the Dock chip lit. */
-    private void leaveArrange() {
-        endArrange();
-        mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
-        selectThing(ThingIds.DOCK, false, false);
-        restoreTab(Card.BAR, DOCK_LAYOUT_TAB);
-        refresh();
-        place();
     }
 
     /** The Dock card's Layout tab. */
@@ -3173,7 +3162,7 @@ public final class EditModeController {
         // The shell's own px: the Dock's rect on screen at full size, from the shell's unscaled corner.
         return MiniatureGeometry.board(room, mDockRect[0] - mShellAt[0], mDockRect[1] - mShellAt[1],
             mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1],
-            mArrangeHead == null ? 0 : mArrangeHead.getHeight(), mBoardLine == null ? 0 : mBoardLine.getHeight());
+            mArrangeHead == null ? 0 : mArrangeHead.getHeight());
     }
 
     /** The Dock editor's form card, built once for Arrange; its view is kept with the thing cards'. */
@@ -3266,6 +3255,7 @@ public final class EditModeController {
         if (open == mItemFormShown) return;
         mItemFormShown = open;
         if (mShelfHeading != null) mShelfHeading.setVisibility(open ? View.GONE : View.VISIBLE);
+        if (mGridPanel != null) mGridPanel.setVisibility(open ? View.GONE : View.VISIBLE);
         if (mShelfScroll != null) mShelfScroll.setVisibility(open ? View.GONE : View.VISIBLE);
         if (mShelfCard != null) mShelfCard.requestLayout();
     }
@@ -3288,6 +3278,21 @@ public final class EditModeController {
         int gap = dp(GAP_DP);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
+        // The sheet of the Layout tab: solid, as every card; the tab row first, where the Dock
+        // card's own stands, so Appearance is one tap away.
+        look().track(column, dp(CARD_RADIUS_DP));
+        column.setClickable(true);
+        column.setPadding(dp(16), dp(16), dp(16), 0);
+        EditCardTabs tabs = EditCardTabs.build(context, new CharSequence[] {
+            context.getString(R.string.edit_mode_tab_appearance), context.getString(R.string.edit_mode_tab_layout)},
+            new View[] {new View(context), new View(context)}, DOCK_LAYOUT_TAB, index -> {
+                if (index == DOCK_LAYOUT_TAB) return;
+                // This row always reads Layout: it is seen only while the tab stands.
+                if (mLayoutTabs != null) mLayoutTabs.select(DOCK_LAYOUT_TAB);
+                setDockTab(index);
+            });
+        column.addView(tabs.row());
+        mLayoutTabs = tabs;
         // The strip takes at most its share of the column; a taller card scrolls inside it.
         ScrollView stripScroll = new ScrollView(context) {
             @Override
@@ -3313,6 +3318,8 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         column.addView(stripScroll);
         EditCardTabs.dressPanel(stripScroll, density);
+        mGridPanel = buildGridRow(context);
+        column.addView(mGridPanel);
         TextView heading = text(context, R.string.dock_shelf_heading, SHELF_HEADING_SP,
             com.google.android.material.R.attr.colorOnSurfaceVariant);
         heading.setAllCaps(true);
@@ -3323,12 +3330,22 @@ public final class EditModeController {
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // The table, then what ends the tab: the Dock's own last rows (Reset, Copy as terl.conf).
+        LinearLayout table = new LinearLayout(context);
+        table.setOrientation(LinearLayout.VERTICAL);
         View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
         if (shelf != null) {
-            shelf.setPadding(gap, gap / 2, gap, 3 * gap);
-            shelfScroll.addView(shelf, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            shelf.setPadding(gap, gap / 2, gap, gap);
+            table.addView(shelf, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
+        FrameLayout footer = new FrameLayout(context);
+        footer.setPadding(gap, 0, gap, 3 * gap);
+        table.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mLayoutFooter = footer;
+        shelfScroll.addView(table, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         column.addView(shelfScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         mShelfScroll = shelfScroll;
         overlay.addView(column, overlay.indexOfChild(mMeter), cardParams());
@@ -3339,54 +3356,45 @@ public final class EditModeController {
     }
 
     /**
-     * The head's switch and keyboard button, the meter line's words and steppers, the strip's hint,
-     * and the shelf's tiles when the Dock they were made for changed. Each is set only when it changed.
+     * The head's switch and link, the Grid row's summary and steppers, the strip's hint, and the
+     * table's tiles when the Dock they were made for changed. Each is set only when it changed.
      */
-    private void refreshBoardMeter(@NonNull Context context) {
+    private void refreshBoard(@NonNull Context context) {
         DockBoard board = mArranging ? board() : null;
         if (board == null) return;
         int free = board.freeCells();
         int total = board.totalCells();
-        TextView meter = mBoardMeter;
-        if (meter != null) {
-            CharSequence words = meterWords(context, Math.max(0, total - free), total);
-            if (!words.toString().contentEquals(meter.getText())) meter.setText(words);
-        }
-        setTextIfChanged(mCellsValue, String.valueOf(board.cellsAcross()));
-        setTextIfChanged(mRowsValue, String.valueOf(board.rowsShown()));
+        int cells = board.cellsAcross();
+        int rows = board.rowsShown();
+        int rowHeight = board.rowHeightDp();
+        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight));
+        setTextIfChanged(mCellsValue, String.valueOf(cells));
+        setTextIfChanged(mRowsValue, String.valueOf(rows));
+        setTextIfChanged(mRowHeightValue, context.getString(R.string.dock_editor_dp, rowHeight));
         dimStep(mFewerCells, board.canStepCells(-1));
         dimStep(mMoreCells, board.canStepCells(1));
         dimStep(mFewerRows, board.canStepRows(-1));
         dimStep(mMoreRows, board.canStepRows(1));
+        dimStep(mShorterRows, board.canStepRowHeight(-1));
+        dimStep(mTallerRows, board.canStepRowHeight(1));
         int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
         EditCardTabs layouts = mLayoutSwitch;
         int layout = front == EditPlaces.HOME ? 0 : 1;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
-        if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
+        EditGlyphButton link = mLinkGlyph;
+        if (link != null) {
+            int state = board.linkState();
+            setVisible(link, state != DockBoard.LINK_NONE);
+            lightPreview(link, state == DockBoard.LINK_ON);
+        }
         refreshStripHint();
+        if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
         int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
         if (mShelfCard != null && mShelfCard.getVisibility() == View.VISIBLE && shelfFor != mShelfFor
             && mAddSheet != null) {
             mShelfFor = shelfFor;
             mAddSheet.refreshShelf();
         }
-    }
-
-    /** "22 of 40 cells used": the two numbers in the ink and strong, the rest in the line's muted ink. */
-    @NonNull
-    private static CharSequence meterWords(@NonNull Context context, int used, int total) {
-        String template = context.getResources().getQuantityString(R.plurals.dock_board_used, total);
-        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(context);
-        return android.text.TextUtils.expandTemplate(template, strong(String.valueOf(used), ink),
-            strong(String.valueOf(total), ink));
-    }
-
-    @NonNull
-    private static CharSequence strong(@NonNull String words, int ink) {
-        android.text.SpannableString out = new android.text.SpannableString(words);
-        out.setSpan(new android.text.style.ForegroundColorSpan(ink), 0, words.length(), 0);
-        out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, words.length(), 0);
-        return out;
     }
 
     private static void setTextIfChanged(@Nullable TextView view, @NonNull String words) {
@@ -3399,7 +3407,7 @@ public final class EditModeController {
         if (button != null && button.getAlpha() != alpha) button.setAlpha(alpha);
     }
 
-    /** One step of Arrange's Cells or Rows stepper; a refused one is said by the Dock in its own words. */
+    /** One step of the Grid row's Cells or Rows stepper; a refused one is said by the Dock in its own words. */
     private void stepBoard(boolean cells, int by) {
         DockBoard board = mArranging ? board() : null;
         if (board == null) return;
@@ -3409,10 +3417,17 @@ public final class EditModeController {
         place();
     }
 
+    private void stepRowHeight(int by) {
+        DockBoard board = mArranging ? board() : null;
+        if (board == null || !board.canStepRowHeight(by)) return;
+        board.stepRowHeight(by);
+        refresh();
+        place();
+    }
+
     /**
-     * Arrange's head: "Dock" at the start; at the end the Home | Terminal switch (the cards' tab
-     * row: its track and chosen segment) and the keyboard button that shows the rows that appear
-     * only while typing.
+     * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal switch
+     * and, on Terminal's and Linux apps' layouts, the link between the two.
      */
     @NonNull
     private LinearLayout buildArrangeHead(@NonNull Context context) {
@@ -3420,16 +3435,12 @@ public final class EditModeController {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         int gap = dp(GAP_DP);
-        head.setPadding(gap, gap / 2, 0, gap / 2);
-        TextView title = text(context, R.string.dock_board_dock, ARRANGE_TITLE_SP,
-            com.google.android.material.R.attr.colorOnSurface);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.setPadding(0, 0, 0, gap / 2);
+        head.setMinimumHeight(dp(TOUCH_DP) + gap / 2);
         if (mHost instanceof PlaceHost) {
             CharSequence[] labels = {context.getString(R.string.dock_board_home),
                 context.getString(R.string.dock_board_terminal)};
-            View[] groups = {new View(context), new View(context)};
-            EditCardTabs layouts = EditCardTabs.build(context, labels, groups, 0, index -> {
+            EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, 0, index -> {
                 if (index == 0) showPlace(EditPlaces.HOME);
                 else showWorkspace();
             });
@@ -3437,59 +3448,104 @@ public final class EditModeController {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             mLayoutSwitch = layouts;
         }
-        EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard,
-            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF),
-            MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4),
-            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
-        typing.dim(true);
-        typing.say(context.getString(R.string.edit_mode_preview_keyboard));
-        typing.setOnClickListener(view -> toggleKeyboardPreview());
-        head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
+            com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
+        EditGlyphButton link = new EditGlyphButton(context, R.drawable.ic_ms_link, stage.ink, stage.accent,
+            stage.onAccent);
+        link.dim(true);
+        link.say(context.getString(R.string.dock_board_link));
+        link.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.tapLink();
+        });
+        head.addView(link, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        mTypingButton = typing;
+        setVisible(link, false);
+        mLinkGlyph = link;
         return head;
     }
 
-    /** Arrange's meter line: "22 of 40 cells used" at the start, the Cells and Rows steppers at the end. */
+    /**
+     * The Grid row, one folded row at the top of the Layout tab's sheet: its summary ("Grid · 10 ×
+     * 4 · 44 dp"), which a tap unfolds to the Cells, Rows and Row height steppers.
+     */
     @NonNull
-    private ViewGroup buildBoardLine(@NonNull Context context) {
-        mBoardMeter = buildBoardMeter(context);
-        LinearLayout cells = new LinearLayout(context);
-        cells.setGravity(Gravity.CENTER_VERTICAL);
-        cells.addView(boardLabel(context, R.string.dock_board_cells));
+    private LinearLayout buildGridRow(@NonNull Context context) {
+        LinearLayout panel = new LinearLayout(context);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        TextView summary = blank(context);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        summary.setMinHeight(dp(TOUCH_DP + 8));
+        summary.setBackgroundResource(selectableBorderless(context));
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+        summary.setOnClickListener(view -> {
+            mGridOpen = !mGridOpen;
+            setVisible(body, mGridOpen);
+            ViewCompat.setStateDescription(summary, context.getString(
+                mGridOpen ? R.string.dock_board_grid_open : R.string.dock_board_grid_folded));
+        });
+        ViewCompat.setStateDescription(summary, context.getString(
+            mGridOpen ? R.string.dock_board_grid_open : R.string.dock_board_grid_folded));
+        panel.addView(summary);
         mFewerCells = boardStep(context, "\u2212", R.string.dock_board_fewer_cells, view -> stepBoard(true, -1));
-        cells.addView(mFewerCells);
-        mCellsValue = boardLabel(context, 0);
-        cells.addView(mCellsValue);
+        mCellsValue = boardValue(context);
         mMoreCells = boardStep(context, "+", R.string.dock_board_more_cells, view -> stepBoard(true, 1));
-        cells.addView(mMoreCells);
-        LinearLayout rows = new LinearLayout(context);
-        rows.setGravity(Gravity.CENTER_VERTICAL);
-        rows.addView(boardLabel(context, R.string.dock_board_rows));
+        body.addView(gridLine(context, R.string.dock_board_cells, mFewerCells, mCellsValue, mMoreCells));
         mFewerRows = boardStep(context, "\u2212", R.string.dock_board_fewer_rows, view -> stepBoard(false, -1));
-        rows.addView(mFewerRows);
-        mRowsValue = boardLabel(context, 0);
-        rows.addView(mRowsValue);
+        mRowsValue = boardValue(context);
         mMoreRows = boardStep(context, "+", R.string.dock_board_more_rows, view -> stepBoard(false, 1));
-        rows.addView(mMoreRows);
-        BoardLine line = new BoardLine(context, mBoardMeter, cells, rows, dp(GAP_DP) / 2,
-            dp(MiniatureGeometry.MIN_TARGET_DP));
-        line.setPadding(dp(GAP_DP), 0, 0, 0);
+        body.addView(gridLine(context, R.string.dock_board_rows, mFewerRows, mRowsValue, mMoreRows));
+        mShorterRows = boardStep(context, "\u2212", R.string.dock_board_shorter_rows, view -> stepRowHeight(-1));
+        mRowHeightValue = boardValue(context);
+        mTallerRows = boardStep(context, "+", R.string.dock_board_taller_rows, view -> stepRowHeight(1));
+        body.addView(gridLine(context, R.string.dock_editor_row_height, mShorterRows, mRowHeightValue, mTallerRows));
+        setVisible(body, mGridOpen);
+        panel.addView(body);
+        EditCardTabs.dressPanel(panel, context.getResources().getDisplayMetrics().density);
+        mGridSummary = summary;
+        mGridBody = body;
+        return panel;
+    }
+
+    /** One line of the Grid row: its name at the start, then "−", the value and "+" at the end. */
+    @NonNull
+    private LinearLayout gridLine(@NonNull Context context, int label, @NonNull View less, @NonNull View value,
+                                  @NonNull View more) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(dp(TOUCH_DP + 8));
+        line.addView(text(context, label, 15, com.google.android.material.R.attr.colorOnSurface),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(less);
+        line.addView(value);
+        line.addView(more);
         return line;
     }
 
-    /** A word or number of the meter line, in its muted ink; {@code res} 0 for one set later. */
+    /** A stepper's value: the number between its two buttons. */
     @NonNull
-    private TextView boardLabel(@NonNull Context context, int res) {
-        TextView label = new TextView(context);
-        if (res != 0) label.setText(res);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP);
-        label.setTextColor(MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
-        label.setSingleLine(true);
-        label.setGravity(Gravity.CENTER);
-        return label;
+    private TextView boardValue(@NonNull Context context) {
+        TextView value = blank(context);
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(dp(GRID_VALUE_DP));
+        return value;
     }
+
+    /** A row's words in the ink, set later. */
+    @NonNull
+    private TextView blank(@NonNull Context context) {
+        TextView view = new TextView(context);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        view.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+        view.setSingleLine(true);
+        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return view;
+    }
+
+    /** The room a stepper's value keeps, so its buttons do not move as the number changes, dp. */
+    private static final int GRID_VALUE_DP = 56;
 
     /** A stepper's round button: a disc of the track's wash, a target's touch box round it. */
     @NonNull
@@ -3508,16 +3564,6 @@ public final class EditModeController {
         button.setOnClickListener(click);
         button.setLayoutParams(new LinearLayout.LayoutParams(touch, touch));
         return button;
-    }
-
-    @NonNull
-    private TextView buildBoardMeter(@NonNull Context context) {
-        TextView meter = new TextView(context);
-        meter.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP);
-        meter.setTextColor(MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
-        meter.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        return meter;
     }
 
     /** The bin: one glyph button across the bar's place, in the error role, filled while the finger is over it. */
@@ -3737,11 +3783,18 @@ public final class EditModeController {
         return mBin;
     }
 
-    /** The meter line, for a test. */
+    /** The Grid row's summary, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
-    TextView boardMeter() {
-        return mBoardMeter;
+    TextView gridSummary() {
+        return mGridSummary;
+    }
+
+    /** The Appearance | Layout row of the Layout tab's sheet, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    EditCardTabs layoutTabs() {
+        return mLayoutTabs;
     }
 
     // ---------------------------------------------------------------- the Status card's Dock rows
@@ -4416,25 +4469,23 @@ public final class EditModeController {
             Thing thing = mThings.find(selected);
             mThingStrip.setLit(stripThingOf(selected, thing == null ? null : thing.parentId));
         }
-        // Arrange has its own shelf: no Add in the bar.
-        bar.setAddShown(!mArranging);
         if (mArranging) {
             // The board stands whatever of the Dock is selected: the path reads the whole way,
-            // Home > Dock > Arrange (or Terminal > ...).
+            // Home > Dock > Layout (or Terminal > ...).
             Thing dock = mThings.find(ThingIds.DOCK);
             boolean onHome = !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
             List<BarPath.Segment> path = new java.util.ArrayList<>(3);
             path.add(new BarPath.Segment(onHome ? ThingIds.HOME : ThingIds.WORKSPACE,
                 context.getString(onHome ? R.string.dock_board_home : R.string.dock_board_terminal), false));
             path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
-            path.add(new BarPath.Segment(null, context.getString(R.string.dock_board_title), true));
+            path.add(new BarPath.Segment(null, context.getString(R.string.edit_mode_tab_layout), true));
             bar.setPath(path);
         } else {
             bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
                 context.getString(R.string.edit_mode_title),
                 count -> context.getString(R.string.edit_mode_several, count)));
         }
-        refreshBoardMeter(context);
+        refreshBoard(context);
     }
 
     /**
@@ -4665,18 +4716,12 @@ public final class EditModeController {
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mBinView != null) setFrame(mBinView, gap, pose.barTop, gap, Math.max(1, room.barHeight));
         if (mPreviewColumn != null) {
-            // Arrange has its own head (the switch and the keyboard button): the column goes.
+            // The Layout tab has its own head (the Home | Terminal switch): the column goes.
             setFrame(mPreviewColumn, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT);
             setVisible(mPreviewColumn, pose.shown() && !pose.board());
         }
         boolean board = pose.board();
-        if (mArrangeGround != null) {
-            setVisible(mArrangeGround, board);
-            if (board) {
-                setFrame(mArrangeGround, 0, pose.columnTop, 0, Math.max(1, overlay.getHeight() - pose.columnTop));
-            }
-        }
-        // Hidden, the head and the line keep their frames: their heights stand ready for the next pose.
+        // Hidden, the head keeps its frame: its height stands ready for the next pose.
         if (mArrangeHead != null) {
             if (board) {
                 setFrame(mArrangeHead, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -4684,17 +4729,8 @@ public final class EditModeController {
             }
             showOrKeep(mArrangeHead, board);
         }
-        if (mBoardLine != null) {
-            if (board) {
-                setFrame(mBoardLine, pose.left, pose.lineTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    pose.right - pose.left);
-            }
-            showOrKeep(mBoardLine, board);
-        }
         if (mThingStrip != null) {
             setFrame(mThingStrip, pose.paneLeft, pose.stripTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
-            // Arrange names where it stands in the bar's path; the strip goes while it stands.
-            setVisible(mThingStrip, !pose.board());
         }
         if (mHandle != null) {
             // A wide window has one sheet height: no handle.
@@ -4764,10 +4800,6 @@ public final class EditModeController {
                 mStage.setBacking(null, 0f, 0f, 0f, 0f, false);
             }
         }
-        if (mArrangeGround != null && to.board()) {
-            // The sheet's hole is the board panel, in the sheet's own px (it stands at the pose's columnTop).
-            mArrangeGround.setHole(left, top - to.columnTop, right, bottom - to.columnTop, to.radiusPx);
-        }
         if (mThingStrip != null) mThingStrip.setTranslationY(lerp(from.stripTop, to.stripTop, t) - to.stripTop);
         if (mHandle != null) mHandle.setTranslationY(lerp(from.handleTop, to.handleTop, t) - to.handleTop);
         if (mPreviewColumn != null) {
@@ -4789,8 +4821,7 @@ public final class EditModeController {
         int height = Math.max(0, cardBottom - frameTop);
         int padding = to.cardBottomPadding(room, ime) + (toTop - frameTop);
         float shift = lerp(fromTop, toTop, t) - toTop;
-        // Arrange's column keeps the board panel's margins; every other card the gap.
-        int paneRight = to.board() ? dp(MiniatureGeometry.BOARD_MARGIN_DP) : dp(GAP_DP);
+        int paneRight = dp(GAP_DP);
         for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard, mList,
             mShelfCard}) {
             if (card != null) standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
@@ -4934,11 +4965,11 @@ public final class EditModeController {
         return mShowKeyboard;
     }
 
-    /** Arrange's head keyboard button (the typing rows), for a test. */
+    /** The Layout tab's head, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
-    View arrangeTypingButton() {
-        return mTypingButton;
+    View layoutHead() {
+        return mArrangeHead;
     }
 
     /** The preview buttons' column, for a test. */
@@ -5225,30 +5256,11 @@ public final class EditModeController {
         mDockTitle = title;
         mDockColumn = card;
 
-        // Appearance ends with Reflection; Layout carries Apps per page, Frequent apps, Rail side and the
-        // Tools. Both are kept here and stood by the Dock section in each rebuild of it (after Form, and
-        // after Row height), or by this card under its own tab row while there is no section.
+        // Appearance goes on after Form with Rail side, then Reflection. Apps per page and Frequent
+        // apps are the Pinned apps item's: its form stands them. All are kept here and moved into
+        // each rebuild of the Dock's cards.
         LinearLayout appearanceExtras = tabGroup(context);
-        mRows.add(addSliderRow(context, appearanceExtras, EditSession.Setting.BAR_REFLECTION, null, null,
-            EditSession.Bar.REFLECTION_MIN, EditSession.Bar.REFLECTION_MAX, 5, R.string.edit_mode_percent,
-            R.string.edit_mode_reflection, bar::reflection));
-        mDockAppearanceRows = appearanceExtras;
-
-        LinearLayout layoutExtras = tabGroup(context);
-        mAppsStepper = addStepperRow(context, layoutExtras, R.string.edit_mode_apps_per_page,
-            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
-            EditSession.Setting.BAR_APPS);
-        EditSession.Keyed dockKeyed = windowSettings();
-        if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
-            mFrequentAppsSwitch = addSwitchRow(context, layoutExtras, R.string.edit_mode_frequent_apps, on -> {
-                if (mSession == null) return;
-                mSession.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE,
-                    on ? EditSession.ON : EditSession.OFF);
-                refresh();
-            });
-        }
-
-        layoutExtras.addView(rowLabel(context, R.string.edit_mode_rail_side));
+        appearanceExtras.addView(rowLabel(context, R.string.edit_mode_rail_side));
         LinearLayout rail = new LinearLayout(context);
         rail.setOrientation(LinearLayout.HORIZONTAL);
         String[] sides = {EditSession.Bar.RAIL_RIGHT, EditSession.Bar.RAIL_LEFT};
@@ -5262,27 +5274,26 @@ public final class EditModeController {
                     refresh();
                 })));
         }
-        layoutExtras.addView(rail);
+        appearanceExtras.addView(rail);
+        mRows.add(addSliderRow(context, appearanceExtras, EditSession.Setting.BAR_REFLECTION, null, null,
+            EditSession.Bar.REFLECTION_MIN, EditSession.Bar.REFLECTION_MAX, 5, R.string.edit_mode_percent,
+            R.string.edit_mode_reflection, bar::reflection));
+        mDockAppearanceRows = appearanceExtras;
 
-        String[] places = {EditSession.Bar.PLACE_HOME, EditSession.Bar.PLACE_TERMINAL,
-            EditSession.Bar.PLACE_LINUX};
-        int[] placeNames = {R.string.edit_mode_tools_home, R.string.edit_mode_tools_terminal,
-            R.string.edit_mode_tools_linux};
-        for (int i = 0; i < places.length; i++) {
-            String place = places[i];
-            layoutExtras.addView(rowLabel(context, placeNames[i]));
-            ToolRow row = new ToolRow(context, toolStyle(), on -> {
+        LinearLayout appsRows = tabGroup(context);
+        mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
+            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
+            EditSession.Setting.BAR_APPS);
+        EditSession.Keyed dockKeyed = windowSettings();
+        if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
+            mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
                 if (mSession == null) return;
-                EditSession.Bar now = barSettings();
-                // App drawer and Search are not switches (quick add adds them); the stored list keeps them.
-                mSession.setBarTools(place, DockToolSwitches.written(now == null ? null : now.tools(place), on));
+                mSession.setKeyedChoice(EditSession.Keyed.MOST_USED_PAGE,
+                    on ? EditSession.ON : EditSession.OFF);
                 refresh();
             });
-            mToolRows.put(place, row);
-            layoutExtras.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-        mDockLayoutRows = layoutExtras;
+        mDockAppsRows = appsRows;
 
         Thing dockThing = mThings.find(ThingIds.DOCK);
         if (mDockSection != null && dockThing != null) {
@@ -5314,7 +5325,7 @@ public final class EditModeController {
         View title = mDockTitle;
         LinearLayout column = mDockColumn;
         LinearLayout appearanceExtras = mDockAppearanceRows;
-        LinearLayout layoutExtras = mDockLayoutRows;
+        LinearLayout layoutExtras = mDockAppsRows;
         if (look == null || title == null || column == null || appearanceExtras == null
             || layoutExtras == null || look.getParent() != null) return;
         title.setVisibility(View.VISIBLE);
@@ -5336,13 +5347,13 @@ public final class EditModeController {
         return mDockLookRows;
     }
 
-    /** The Dock card's Reflection row and its Layout rows (Apps per page to the Tools), kept for the section to stand. */
+    /** The Dock card's Rail side and Reflection rows, and the Pinned apps item's rows (Apps per page, Frequent apps), kept for the Dock's cards to stand. */
     @Nullable public View dockAppearanceRows() {
         return mDockAppearanceRows;
     }
 
-    @Nullable public View dockLayoutRows() {
-        return mDockLayoutRows;
+    @Nullable public View dockAppsRows() {
+        return mDockAppsRows;
     }
 
     /** The Dock card's tab: 0 Appearance, 1 Layout. */
@@ -5354,13 +5365,18 @@ public final class EditModeController {
     public void setDockTab(int tab) {
         if (mCardTab[Card.BAR.ordinal()] == tab) return;
         mCardTab[Card.BAR.ordinal()] = tab;
+        if (isOpen() && board() != null) {
+            // Layout is the board in the miniature's place; Appearance brings the miniature back.
+            selectThing(ThingIds.DOCK, false, false);
+            restoreTab(Card.BAR, tab);
+        }
         refresh();
         place();
     }
 
     @Nullable private LinearLayout mDockLookRows;
     @Nullable private LinearLayout mDockAppearanceRows;
-    @Nullable private LinearLayout mDockLayoutRows;
+    @Nullable private LinearLayout mDockAppsRows;
     @Nullable private View mDockTitle;
     @Nullable private LinearLayout mDockColumn;
 
@@ -5538,63 +5554,7 @@ public final class EditModeController {
         }
     }
 
-    @NonNull
-    private ToolRow.Style toolStyle() {
-        return new ToolRow.Style() {
-            @NonNull @Override public TextView chip(@NonNull Context context, @NonNull CharSequence label) {
-                TextView chip = new TextView(context);
-                chip.setText(label);
-                chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                chip.setTextColor(MaterialColors.getColor(context,
-                    com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-                chip.setSingleLine(true);
-                chip.setGravity(Gravity.CENTER);
-                chip.setMinHeight(dp(TOUCH_DP));
-                chip.setPadding(dp(14), 0, dp(14), 0);
-                return chip;
-            }
-
-            @Override public void paint(@NonNull TextView chip, boolean on) {
-                int accent = MaterialColors.getColor(chip.getContext(),
-                    androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
-                chip.setSelected(false);
-                chip.setBackground(null);
-                showChip(chip, on, accent);
-                chip.setAlpha(on ? 1f : 0.6f);
-            }
-
-            @NonNull @Override public CharSequence label(@NonNull String tool) {
-                return mHost.context().getString(toolName(tool));
-            }
-
-            @NonNull @Override public CharSequence spokenState(@NonNull String tool, boolean on) {
-                return mHost.context().getString(on ? R.string.edit_mode_tool_on
-                    : R.string.edit_mode_tool_off, label(tool));
-            }
-
-            @NonNull @Override public CharSequence earlier() {
-                return mHost.context().getString(R.string.edit_mode_tool_earlier);
-            }
-
-            @NonNull @Override public CharSequence later() {
-                return mHost.context().getString(R.string.edit_mode_tool_later);
-            }
-        };
-    }
-
-    private static int toolName(@NonNull String tool) {
-        switch (tool) {
-            case "drawer": return R.string.edit_mode_tool_drawer;
-            case "pinned_apps": return R.string.edit_mode_tool_pinned_apps;
-            case "keyboard": return R.string.edit_mode_tool_keyboard;
-            case "split": return R.string.edit_mode_tool_split;
-            case "new_terminal": return R.string.edit_mode_tool_new_terminal;
-            case "window_menu": return R.string.edit_mode_tool_window_menu;
-            default: return R.string.edit_mode_tool_mouse_mode;
-        }
-    }
-
-    /** The Dock card as the settings hold it: the rail's side, the apps per page, the tools. */
+    /** The Dock card as the settings hold it: the rail's side and the apps per page. */
     private void refreshBar(int accent) {
         EditSession.Bar bar = barSettings();
         if (bar == null || mOpenCard != Card.BAR) return;
@@ -5610,14 +5570,6 @@ public final class EditModeController {
             } finally {
                 mSettingSwitch = false;
             }
-        }
-        for (java.util.Map.Entry<String, ToolRow> entry : mToolRows.entrySet()) {
-            String stored = bar.tools(entry.getKey());
-            List<String> on = new ArrayList<>();
-            if (!"-".equals(stored) && !stored.isEmpty()) {
-                for (String tool : stored.split(",")) if (!tool.isEmpty()) on.add(tool);
-            }
-            entry.getValue().show(DockToolSwitches.shown(bar.toolOptions(entry.getKey())), on);
         }
     }
 

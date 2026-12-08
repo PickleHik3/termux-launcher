@@ -40,8 +40,8 @@ public class MiniatureRetargetTest {
         Miniature miniature = new Miniature(shell, (from, to, t) -> last[0] = to);
         MiniatureGeometry.Pose rest = MiniatureGeometry.pose(room(), false);
         // Arrange's pose for the Dock before it grew, then for the taller Dock it reports a frame later.
-        MiniatureGeometry.Pose raised = MiniatureGeometry.board(room(), 40, 1900, 1040, 2200, 120, 80);
-        MiniatureGeometry.Pose board = MiniatureGeometry.board(room(), 40, 1700, 1040, 2200, 120, 80);
+        MiniatureGeometry.Pose raised = MiniatureGeometry.board(room(), 40, 1900, 1040, 2200, 120);
+        MiniatureGeometry.Pose board = MiniatureGeometry.board(room(), 40, 1700, 1040, 2200, 120);
         org.junit.Assert.assertFalse(rest.sameAs(raised));
         org.junit.Assert.assertFalse(raised.sameAs(board));
         miniature.show(rest, 0f, 63f, false);
