@@ -105,6 +105,37 @@ public final class DockAddEntries {
     @Nullable
     public static android.graphics.drawable.Drawable glyphOf(@NonNull Context context, @NonNull AddItem item) {
         return item.payload instanceof DockPickerCatalogue.Entry
-            ? DockQuickMenuView.glyphOf(context, (DockPickerCatalogue.Entry) item.payload) : null;
+            ? glyphOf(context, (DockPickerCatalogue.Entry) item.payload) : null;
+    }
+
+    /** An entry's glyph in the surface's ink; null for a key, which reads by its words. */
+    @androidx.annotation.Nullable
+    static android.graphics.drawable.Drawable glyphOf(@androidx.annotation.NonNull android.content.Context context,
+                                                      @androidx.annotation.NonNull DockPickerCatalogue.Entry entry) {
+        switch (entry.id) {
+            case DockPickerCatalogue.PAGE_KEYS: return glyph(context, com.termux.R.drawable.ic_ms_keyboard);
+            case DockPickerCatalogue.PAGE_CUSTOM: return glyph(context, com.termux.R.drawable.ic_rl_edit);
+            case DockPickerCatalogue.FORM_MACRO: return glyph(context, com.termux.R.drawable.ic_ms_keyboard_command_key);
+            case DockPickerCatalogue.FORM_TEXT: return glyph(context, com.termux.R.drawable.ic_ms_text_fields);
+            case DockPickerCatalogue.FORM_APP: return glyph(context, com.termux.R.drawable.ic_ms_apps);
+            default: break;
+        }
+        if (entry.block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+            return glyph(context, com.termux.R.drawable.ic_rl_apps);
+        }
+        if (entry.block != null) return glyph(context, com.termux.R.drawable.ic_rl_home);
+        if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            android.graphics.drawable.Drawable tool =
+                com.termux.app.controlbar.ControlBar.toolGlyph(context, entry.button.tap());
+            return tool == null ? null : tool.mutate();
+        }
+        return null;
+    }
+
+    @androidx.annotation.Nullable
+    private static android.graphics.drawable.Drawable glyph(@androidx.annotation.NonNull android.content.Context context,
+                                                            int id) {
+        android.graphics.drawable.Drawable drawable = androidx.core.content.ContextCompat.getDrawable(context, id);
+        return drawable == null ? null : drawable.mutate();
     }
 }

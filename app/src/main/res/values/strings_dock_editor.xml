@@ -151,7 +151,7 @@
 
     <!-- The doors to the Dock editor. -->
     <string name="terl_settings_heading_dock">Dock</string>
-    <string name="terl_settings_arrange_dock_title">Arrange the Dock</string>
+    <string name="terl_settings_arrange_dock_title">Dock layout</string>
     <string name="terl_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
 
     <!-- The one-time notice that the extra-keys strip moved into the Dock. -->
@@ -248,18 +248,17 @@
     <string name="dock_editor_taller">Make taller</string>
     <string name="dock_editor_shorter">Make shorter</string>
     <!-- Arrange: the Dock's board in edit mode. -->
-    <string name="dock_board_arrange">Arrange items</string>
-    <string name="dock_board_title">Arrange</string>
     <string name="dock_board_drop_bin">Drop here to remove</string>
     <!-- The sheet's head: the layout being arranged. -->
-    <string name="dock_board_dock">Dock</string>
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <!-- The meter line under the board: ^1 cells used of ^2. -->
-    <plurals name="dock_board_used">
-        <item quantity="one">^1 of ^2 cell used</item>
-        <item quantity="other">^1 of ^2 cells used</item>
-    </plurals>
+    <string name="dock_board_grid">Grid · %1$d × %2$d · %3$d dp</string>
+    <string name="dock_board_grid_open">Open</string>
+    <string name="dock_board_grid_folded">Folded</string>
+    <string name="dock_board_shorter_rows">Shorter rows</string>
+    <string name="dock_board_taller_rows">Taller rows</string>
+    <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
     <string name="dock_board_cells">Cells</string>
     <string name="dock_board_rows">Rows</string>
     <string name="dock_board_fewer_cells">Fewer cells across</string>

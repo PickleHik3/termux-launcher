@@ -70,9 +70,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Opens the one Add sheet to replace thing {@code id}. */
         void openAddReplacing(@NonNull String id);
 
-        /** Opens the Add sheet on {@code id}'s things (the Dock's), adding rather than replacing. */
-        default void openAddFor(@NonNull String id) { }
-
         /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
         @Nullable
         default String readings() {
@@ -113,7 +110,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         /**
-         * The Dock card's rows that edit mode keeps and the Appearance tab ends with (Reflection),
+         * The Dock card's rows that edit mode keeps and the Appearance tab ends with (Rail side, Reflection),
          * or null. One view, moved into each rebuild of the card, like {@link #lookRows}.
          */
         @Nullable
@@ -122,12 +119,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         /**
-         * The Dock card's rows that edit mode keeps and the Layout tab stands after Row height
-         * (Apps per page, Frequent apps, Rail side, the Tools rows), or null. One view, moved into
-         * each rebuild of the card.
+         * The Pinned apps item's rows that edit mode keeps (Apps per page, Frequent apps), or null.
+         * One view, moved into each rebuild of the item's form.
          */
         @Nullable
-        default android.view.View layoutRows() {
+        default android.view.View appsRows() {
             return null;
         }
 
@@ -298,9 +294,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = new DockEditorController(host);
         controller.setStatusPlaceSource(host::statusPlace);
         // A tap on an empty cell, and the Dock card's Add, open the one Add sheet on the Dock.
-        controller.setAddOpener(() -> mEditMode.openAddFor(ThingIds.DOCK));
         // A hold on an empty cell, and the Dock card's Add, open quick add's menu.
-        controller.setMenuOpener(this::openMenu);
         mController = controller;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;
@@ -391,99 +385,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
-    private int mImeBottomPx;
 
-    /**
-     * The system keyboard moved: the activity's one inset dispatch tells it, as it tells edit mode's
-     * cards (the editor layer stands beside the root, which consumes the insets). Quick add's card
-     * stands above the keyboard, and back at its anchor when it goes.
-     */
+    /** The system keyboard moved. Nothing of the Dock's stands over it now; kept for the activity's one inset dispatch. */
     public void onImeMoved(int imeBottomPx) {
-        mImeBottomPx = Math.max(0, imeBottomPx);
-        DockQuickMenuView menu = mMenu;
-        if (menu != null) menu.onImeMoved(mImeBottomPx);
     }
 
-    /** Quick add's menu while it is up. */
-    @Nullable private DockQuickMenuView mMenu;
-
-    /** Opens quick add's menu at ({@code rawX}, {@code rawY}) for the Add the controller just aimed. */
-    private void openMenu(float rawX, float rawY) {
-        mMenuOpens++;
-        DockEditorController controller = mController;
-        LauncherDockEditorHost host = mHost;
-        if (controller == null) return;
-        if (host == null) {
-            controller.endAdd();
-            return;
-        }
-        closeMenu();
-        Context context = host.activity();
-        float corner = (com.termux.app.chrome.surface.PhysicalSurface.Menu.ROW_CORNER_DP
-            + com.termux.app.chrome.surface.PhysicalSurface.Menu.PAD_DP)
-            * context.getResources().getDisplayMetrics().density;
-        DockQuickMenuView menu = new DockQuickMenuView(context, controller.quickEntries(), corner,
-            new DockQuickMenuView.Listener() {
-                @Override public void onPick(@NonNull DockPickerCatalogue.Entry entry) {
-                    mMenu = null;
-                    pickFromMenu(entry);
-                }
-
-                @Override public void onSystemImeRequested() {
-                    LauncherDockEditorHost now = mHost;
-                    if (now != null) now.onSystemImeRequested();
-                }
-
-                @Override public void onSearchFocus(@Nullable android.view.View editor) {
-                    LauncherDockEditorHost now = mHost;
-                    if (now != null) now.searchFocus(editor);
-                }
-
-                @Override public void onDismiss() {
-                    mMenu = null;
-                    DockEditorController now = mController;
-                    if (now != null) now.endAdd();
-                }
-            });
-        menu.onImeMoved(mImeBottomPx);
-        // The overlay sits in the editor layer: its root view finds the editor layer, no decor needed.
-        DockEditorOverlay anchor = mOverlay;
-        if (anchor == null || !menu.show(anchor, rawX, rawY)) {
-            controller.endAdd();
-            return;
-        }
-        mMenu = menu;
-    }
-
-    /** What quick add's menu picked: placed where its Add aims, or a form takes the Add on. */
-    private void pickFromMenu(@NonNull DockPickerCatalogue.Entry entry) {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return;
-        int before = controller.changes();
-        controller.picked(entry);
-        // A form holds the Add until it is put away; anything else ends it, placed or refused.
-        if (entry.opensForm() && controller.addInForm()) return;
-        controller.endAdd();
-        DockEdit.Spot placed = controller.selection().single();
-        // Told to edit mode only once the Dock has laid the item out: an id it does not know yet would
-        // clear the selection instead (a row selected before), and the next refresh pushes it then.
-        if (placed != null && controller.changes() != before) {
-            List<String> ids = Collections.singletonList(itemId(placed));
-            if (landed(ids, geometry())) {
-                mPushed = ids;
-                mEditMode.selectThings(ids);
-            }
-        }
-    }
-
-    /** Takes quick add's menu away with nothing picked; false when it was not up. */
-    private boolean closeMenu() {
-        DockQuickMenuView menu = mMenu;
-        mMenu = null;
-        return menu != null && menu.dismiss();
-    }
-
-    private int mMenuOpens;
     private int mNotices;
 
     /** How many notices the editor said, for a test (a refusal a tap meets is a notice, not a change). */
@@ -492,22 +398,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return mNotices;
     }
 
-    /** How many times quick add's menu was asked for, for a test (a window-less rig cannot show it). */
-    @VisibleForTesting
-    int menuOpens() {
-        return mMenuOpens;
-    }
-
-    /** Quick add's menu, for a test. */
-    @VisibleForTesting
-    @Nullable
-    DockQuickMenuView menu() {
-        return mMenu;
-    }
-
     /** Whether Back is the Dock's now: its picking sheet, or a form or question on its card, is up. */
     public boolean holdsBack() {
-        if (mMenu != null && mMenu.isOpen()) return true;
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return false;
         Card card = controller.card();
@@ -537,7 +429,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** Back: the picking sheet goes, else the form or question; false when Back is not the Dock's. */
     public boolean onBack() {
         if (!holdsBack()) return false;
-        if (closeMenu()) return true;
         DockEditorController controller = mController;
         if (controller == null) return false;
         Card card = controller.card();
@@ -1003,7 +894,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void dispose() {
-        closeMenu();
         DockEditorOverlay overlay = mOverlay;
         DockEditorSheet sheet = mSheet;
         mOverlay = null;
@@ -1021,20 +911,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     // ------------------------------------------------------------------------------ Arrange's board
 
-    @Nullable private Runnable mArrangeOpener;
     /** Whether edit mode stands the Dock as Arrange's board: the overlay draws it then, and only then. */
     private boolean mArranging;
     /** Whether the board shows the typing rows because Arrange's Keyboard preview asked (not the keyboard). */
     private boolean mTypingPreview;
     @Nullable private DockEditorOverlay.CarryHost mCarryHost;
-
-    @Override
-    public void setArrangeOpener(@Nullable Runnable open) {
-        if (mArrangeOpener == open) return;
-        mArrangeOpener = open;
-        mHolderShows = null;
-        render();
-    }
 
     @Override
     public boolean dockRect(@NonNull int[] out) {
@@ -1282,6 +1163,46 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public int linkState() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;
+        return controller.linked() ? LINK_ON : LINK_OFF;
+    }
+
+    @Override
+    public void tapLink() {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.tapLink();
+    }
+
+    @Override
+    public int rowHeightDp() {
+        DockEditorController controller = mController;
+        return controller == null || !controller.isOpen() ? 0 : controller.layout().rowHeightDp();
+    }
+
+    @Override
+    public boolean canStepRowHeight(int by) {
+        int next = rowHeightDp() + by * DockEditorController.ROW_HEIGHT_STEP_DP;
+        return mController != null && mController.isOpen()
+            && next >= com.termux.app.controlbar.dock.DockLayout.MIN_ROW_HEIGHT_DP
+            && next <= com.termux.app.controlbar.dock.DockLayout.MAX_ROW_HEIGHT_DP;
+    }
+
+    @Override
+    public void stepRowHeight(int by) {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.stepRowHeight(by);
+    }
+
+    @Override
+    public void layoutFooter(@NonNull ViewGroup holder) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        DockThingCards.layoutFooter(holder, controller);
+    }
+
+    @Override
     public void stepRows(int by) {
         DockEditorController controller = mController;
         if (controller != null && controller.isOpen()) controller.stepRows(by);
@@ -1462,7 +1383,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
             DockEditorCards.build(card, holder, controller, host);
         } else if (dock) {
-            DockThingCards.dock(holder, controller, mEditMode, mArrangeOpener);
+            DockThingCards.dock(holder, controller, mEditMode);
         } else {
             DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode, mArranging, mStripOpen,
                 this::toggleItemForm);

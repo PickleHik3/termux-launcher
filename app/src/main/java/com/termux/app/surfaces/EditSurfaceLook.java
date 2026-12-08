@@ -319,6 +319,15 @@ public final class EditSurfaceLook {
         return pill;
     }
 
+    /** A pill filled with {@code fill} at {@code radiusPx}: the chosen segment of a switch on the stage. */
+    @NonNull
+    public static Drawable stageChosen(@ColorInt int fill, float radiusPx) {
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(radiusPx);
+        pill.setColor(fill);
+        return pill;
+    }
+
     /** A filled disc of {@code fill}, {@code sizePx} across: an entry's circle on the stage. */
     @NonNull
     public static Drawable disc(@ColorInt int fill, int sizePx) {

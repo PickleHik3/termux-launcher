@@ -267,11 +267,8 @@ final class DockEditorOverlay extends View {
         Target target = mLongPressTarget;
         mLongPressTarget = null;
         if (target == null || mDragging) return;
-        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) {
-            mLongPressed = true;
-            mController.holdEmpty(target, mDownRawX, mDownRawY);
-            return;
-        }
+        // A hold on an empty cell does nothing: a tap aims the table at it.
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) return;
         // An item: the hold fires, the finger ticks; a release now adds it, travel carries it.
         mHold = DockEditorGestures.holdFired(mHold);
         tick();

@@ -17167,7 +17167,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     void openDockEditor() {
         if (mControlBar == null) return;
-        mEditMode.openArrange();
+        mEditMode.openDockLayout();
     }
 
     /**
@@ -17323,9 +17323,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void openAddReplacing(@NonNull String id) {
                         mEditMode.openAddReplacing(id);
                     }
-                    @Override public void openAddFor(@NonNull String id) {
-                        mEditMode.openAddFor(id);
-                    }
                     @Nullable @Override public String statusPlace() {
                         return mEditMode.barStatusPlace();
                     }
@@ -17350,8 +17347,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Nullable @Override public View appearanceRows() {
                         return mEditMode.dockAppearanceRows();
                     }
-                    @Nullable @Override public View layoutRows() {
-                        return mEditMode.dockLayoutRows();
+                    @Nullable @Override public View appsRows() {
+                        return mEditMode.dockAppsRows();
                     }
                     @Override public int dockTab() {
                         return mEditMode.dockTab();
@@ -28894,10 +28891,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The picker's Look and Icon pack shortcuts: under Terl edit mode's Global card, which holds
-     * both, the picker put down; else the Appearance editor.
+     * both (edit mode opens for it when it is not up); else the Appearance editor.
      */
     private void openLookFromPicker() {
-        if (isTerlDesktopOn() && mEditMode.isOpen()) {
+        if (isTerlDesktopOn()) {
             mEditMode.open(com.termux.app.editmode.EditModeController.Card.GLOBAL);
             return;
         }

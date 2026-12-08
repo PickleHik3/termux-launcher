@@ -533,12 +533,12 @@ a Linux app.
   Workspace) / 760 Command palette; the strip's chips (Global … Keyboard) at y≈1600 at rest, 1316
   raised; the sheet's handle at y≈1705 at rest, 1421 raised (tap or drag it). A tap on the miniature
   selects the surface under it; Dock rows and items are not targets there.
-- Arrange (the Dock as a board): Dock chip › Layout tab › "Arrange items" (first row), Settings ›
-  Arrange the Dock, or a Dock row or item picked in the path's list. The strip hides, the Dock stands
-  under the bar at full size with row numbers at its left, a meter line under it ("N cells free")
-  with Home, Workspace and Keyboard buttons in a row at its right (Keyboard shows the typing rows,
-  Home too); the sheet shows the shelf (tiles) or the selected item's card. Hold a key then drag:
-  the bar turns into the bin; drop there to remove. Back returns to the Dock card. Coordinates not
+- The Dock's Layout tab (the Dock as a board): Dock chip › Layout, Settings › Dock layout, or a tap
+  on a Dock item. The Dock stands under the bar at full size with row numbers at its left and a
+  Home | Terminal switch over it; the strip of cards stays under the board; the sheet shows the
+  Appearance | Layout row, the Grid row (a tap unfolds Cells, Rows, Row height) and the table
+  (tiles), or the selected item's form. Hold a key then drag: the bar turns into the bin; drop
+  there to remove. Back lets go of a selected item, then leaves edit mode. Coordinates not
   measured yet.
 - A window opens from the Dock's Drawer → Terminal; the Dock's "+" opens a new tiled window, not a
   tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the

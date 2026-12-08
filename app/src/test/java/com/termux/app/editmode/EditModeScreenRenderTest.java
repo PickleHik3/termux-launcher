@@ -225,7 +225,6 @@ public class EditModeScreenRenderTest extends SweepBase {
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) { controller.selectThings(ids); }
                     @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
-                    @Override public void openAddFor(@NonNull String id) { controller.openAddFor(id); }
                     @Nullable @Override public String readings() { return controller.barReadings(); }
                     @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
                     @Nullable @Override public String form() { return controller.keyedChoice(EditSession.Keyed.DOCK_FORM); }
@@ -279,7 +278,7 @@ public class EditModeScreenRenderTest extends SweepBase {
 
         /** Opens Arrange and lets the Dock's stand-in lay out under it. */
         void arrange() {
-            controller.openArrange();
+            controller.openDockLayout();
             for (int i = 0; i < 3; i++) {
                 stage.land(activity);
                 settle();
@@ -312,24 +311,11 @@ public class EditModeScreenRenderTest extends SweepBase {
         assertTrue("Arrange stands", rig.controller.isArranging());
         Bitmap shot = rig.shot();
         write(prefix + "-arrange", shot);
-        // The count is never cut and every stepper stands inside the line, whatever the width and font scale.
-        android.widget.TextView meter = rig.controller.boardMeter();
-        assertNotNull(meter);
-        assertNotNull(meter.getLayout());
-        org.junit.Assert.assertEquals("the count is not ellipsized", 0, meter.getLayout().getEllipsisCount(0));
-        ViewGroup line = (ViewGroup) meter.getParent();
-        int fit = 0;
-        for (View step : steppers(line)) {
-            int[] at = new int[2];
-            int[] lineAt = new int[2];
-            step.getLocationOnScreen(at);
-            line.getLocationOnScreen(lineAt);
-            assertTrue("a stepper stands inside the line", at[0] >= lineAt[0] && at[0] + step.getWidth() <= lineAt[0] + line.getWidth());
-            assertTrue("a stepper keeps its 44dp target",
-                step.getWidth() >= 44 * rig.activity.getResources().getDisplayMetrics().density - 1);
-            fit++;
-        }
-        org.junit.Assert.assertEquals("all four steppers", 4, fit);
+        // The Grid row's summary is never cut, whatever the width and font scale.
+        android.widget.TextView grid = rig.controller.gridSummary();
+        assertNotNull(grid);
+        assertNotNull(grid.getLayout());
+        org.junit.Assert.assertEquals("the summary is not ellipsized", 0, grid.getLayout().getEllipsisCount(0));
         rig.controller.leave();
     }
 

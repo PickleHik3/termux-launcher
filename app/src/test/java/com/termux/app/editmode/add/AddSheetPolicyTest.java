@@ -25,8 +25,9 @@ public class AddSheetPolicyTest {
             AddSheetPolicy.opening(null, null));
     }
 
-    @Test public void everySectionWithoutAReplacedThing() {
-        assertEquals(Arrays.asList(AddSheetPolicy.Section.values()), AddSheetPolicy.sections(null));
+    @Test public void everySectionButTheDocksWithoutAReplacedThing() {
+        assertEquals("the Dock's items are added on its Layout tab", Arrays.asList(AddSheetPolicy.Section.WIDGETS,
+            AddSheetPolicy.Section.APPS, AddSheetPolicy.Section.PAGES), AddSheetPolicy.sections(null));
     }
 
     @Test public void replaceModeKeepsToTheReplacedThingsSection() {

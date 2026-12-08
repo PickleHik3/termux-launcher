@@ -115,6 +115,11 @@ does today (`buildAsk`).
 
 ## Arrange: the Dock as a board
 
+_Changed 2026-12-08 (`dock-editor-polish-2026-12-08.md`): Arrange is the Dock card's Layout tab; the
+strip stays, the meter line is gone (the head keeps a typing rows button until the board shows every
+row at once), and what this section calls the shelf
+is the table._
+
 Opened by Dock › Layout › Arrange items, by Settings › Arrange the Dock, and by picking a Dock item
 or row in the list. It belongs to the same family as the rest of edit mode: the same bar, the same
 sheet glass, type, chips, steppers and glyph buttons (`EditSurfaceLook`); it is a state of edit

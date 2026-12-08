@@ -162,6 +162,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mSections = AddSheetPolicy.sections(replacing);
         mSection = replacing != null ? mSections.get(0)
             : AddSheetPolicy.opening(selected == null ? null : selected.id, selected == null ? null : selected.kind);
+        // A section the sheet does not offer here (the Dock's, while adding): the first one.
+        if (!mSections.contains(mSection)) mSection = mSections.get(0);
         view.setAddMode(true);
         buildChips(view);
         view.setSheetGlass(mHost.glass());
