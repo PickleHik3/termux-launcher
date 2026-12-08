@@ -36,7 +36,7 @@ public final class DockExtraKeysImport {
     /** The Dock's action for the old KEYBOARD key (shows or hides the keyboard). */
     private static final String KEYBOARD_ACTION = "keyboard";
     /** The old DRAWER key opened Overview, which is this tool. */
-    private static final String DRAWER_ACTION = "session.browser";
+    private static final String DRAWER_ACTION = com.termux.launcherctl.LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE;
 
     /** What an import did. Immutable. */
     public static final class Result {
@@ -302,7 +302,9 @@ public final class DockExtraKeysImport {
             default: break;
         }
         if (key.startsWith(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX)) {
-            String id = key.substring(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX.length());
+            // A key stored with a retired id imports as its successor (ToolAliases).
+            String id = com.termux.shared.termux.tools.ToolAliases.canonicalSpec(key)
+                .substring(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX.length());
             // A tool with arguments (tool:name:arg=value) is more than an action id says.
             if (id.indexOf(':') >= 0 || !ExtraKeyEligibility.classifies(id)) return null;
             DockAct action = DockAct.action(id);

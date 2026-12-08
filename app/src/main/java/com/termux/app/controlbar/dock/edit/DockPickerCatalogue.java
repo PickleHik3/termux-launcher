@@ -13,6 +13,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -159,9 +160,7 @@ public final class DockPickerCatalogue {
         if (launcherActions != null) {
             for (String action : launcherActions) {
                 if (action == null || DockAct.isToolAction(action) || !DockAct.isWord(action)) continue;
-                if (LauncherToolRegistry.isPaletteOnly(action)) continue;
-                // A tool the table in force retires is not offered, as in the palette and Settings.
-                if (LauncherToolRegistry.retiredNow(action)) continue;
+                if (LauncherToolRegistry.isPaletteOnly(action) || ToolAliases.isRetired(action)) continue;
                 String id = "action:" + action;
                 boolean seen = false;
                 for (Entry e : out) if (e.id.equals(id)) { seen = true; break; }

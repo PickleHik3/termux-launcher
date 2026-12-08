@@ -44,33 +44,32 @@ public class TerminalBindingMoveTest {
     @Test
     public void aDefaultActionMovesToTheNewKey() {
         TerminalKeyBindingResolver before = load(Collections.<String>emptyList());
-        assertEquals("pane.split_vertical",
-            before.holdersByStoredStroke().get("ctrl+alt+v").toolName);
+        assertEquals("pane.split",
+            before.holdersByStoredStroke().get("ctrl+alt+enter").toolName);
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.move(
-            Collections.<String>emptyList(), "ctrl+alt+q", "pane.split_vertical",
-            Collections.singletonList("ctrl+alt+v"));
+            Collections.<String>emptyList(), "ctrl+alt+q", "pane.split",
+            Collections.singletonList("ctrl+alt+enter"));
         assertTrue(edit.error, edit.ok());
         TerminalKeyBindingResolver after = load(edit.lines);
-        assertEquals("pane.split_vertical",
+        assertEquals("pane.split",
             after.holdersByStoredStroke().get("ctrl+alt+q").toolName);
-        assertNull(after.holdersByStoredStroke().get("ctrl+alt+v"));
+        assertNull(after.holdersByStoredStroke().get("ctrl+alt+enter"));
     }
 
     @Test
     public void aTypedClashIsTakenOffSoTheNewKeyFires() {
-        // A plain binding of ctrl+shift+x, which a Ctrl+Shift leader types for leader+X. (Not a
-        // pane split: under Terl those do not resolve, ADR 0037.)
+        // A plain binding of ctrl+shift+x, which a Ctrl+Shift leader types for leader+X.
         List<String> file = Arrays.asList("map ctrl+shift+x terminal.reset");
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.move(file,
-            "ctrl+alt+x", "session.new", Collections.singletonList("ctrl+shift+x"));
+            "ctrl+alt+x", "pane.new", Collections.singletonList("ctrl+shift+x"));
         assertTrue(edit.error, edit.ok());
         assertFalse(edit.lines.contains("map ctrl+shift+x terminal.reset"));
         load(edit.lines);
         TerminalKeyBindingResolver.setLeader(
             Leader.of("custom", "ctrl+shift"), true);
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
-        assertEquals("session.new", resolver.holdersByTypedStroke().get("ctrl+shift+x").toolName);
+        assertEquals("pane.new", resolver.holdersByTypedStroke().get("ctrl+shift+x").toolName);
     }
 
     @Test

@@ -322,13 +322,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     boolean focusPaneDirection(int keyCode);
 
-    boolean resizeActivePane(int keyCode);
-
     boolean killFocusedPane();
-
-    boolean applyPaneLayout(@NonNull String layout);
-
-    boolean cyclePaneLayout();
 
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
@@ -338,12 +332,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** The retained automatic layout, or null when the window is manually managed. */
     @Nullable String activePaneLayoutPolicy();
-
-    boolean equalizePaneLayout();
-
-    boolean rotatePaneLayout(boolean clockwise);
-
-    boolean moveFocusedPaneToEdge(@NonNull String edge);
 
     // --- Panes opened through the local API ---
 
@@ -500,17 +488,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The window's last pane closed, so drop the window from its session. */
     void onWindowEmptied(TerminalPaneController.Window window);
 
-    void closeCurrentSession();
-
-    boolean cloneCurrentBrowserSession();
-
     boolean resetCurrentSession();
 
-    void showSessionBrowser();
-
-    void toggleSessionsPanel();
-
-    boolean isSessionsPanelShowing();
+    void toggleOverview();
 
     boolean renameCurrentSessionTo(@Nullable String name);
 
@@ -565,8 +545,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean cycleSessionInPlace(boolean forward) { return false; }
 
-    void closeCurrentWindow();
-
     void switchWindow(boolean forward);
 
     /**
@@ -615,8 +593,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean isDisplayWindowInFront() { return false; }
 
-    boolean promptCurrentWindowRename();
-
     boolean renameCurrentWindowTo(@Nullable String name);
 
     @Nullable String currentWindowName();
@@ -636,10 +612,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         throws TerminalWorkspace.WorkspaceException;
 
     void deleteWorkspace(@NonNull String name) throws TerminalWorkspace.WorkspaceException;
-
-    void showWorkspacePicker();
-
-    void promptSaveWorkspace();
 
     // --- Appearance ---
 

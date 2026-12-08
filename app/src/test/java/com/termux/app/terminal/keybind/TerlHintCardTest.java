@@ -96,26 +96,25 @@ public class TerlHintCardTest {
             TerlHintCard.Group.MOVE, TerlHintCard.Group.RESIZE_SPLIT, TerlHintCard.Group.WORKSPACES,
             TerlHintCard.Group.LAYOUT, TerlHintCard.Group.TOOLS), groups);
 
-        assertEquals("↵", row(card, TerlHintCard.Family.TERMINAL).capsText());
-        assertEquals("⇧ ↵", row(card, TerlHintCard.Family.NEW_BAY).capsText());
+        assertEquals("↵", row(card, TerlHintCard.Family.NEW_PANE).capsText());
+        assertEquals("⇧ ↵", row(card, TerlHintCard.Family.NEW_WINDOW).capsText());
         assertEquals("W", row(card, TerlHintCard.Family.CLOSE).capsText());
         assertEquals("O", row(card, TerlHintCard.Family.POP_OUT).capsText());
         assertEquals("← ↑ ↓ →", row(card, TerlHintCard.Family.FOCUS).capsText());
         assertEquals("Home End", row(card, TerlHintCard.Family.FOCUS_ENDS).capsText());
-        assertEquals("C", row(card, TerlHintCard.Family.CENTRE).capsText());
+        assertEquals("[ ]", row(card, TerlHintCard.Family.WINDOW_STEP).capsText());
         assertEquals("⇧ ← ↑ ↓ →", row(card, TerlHintCard.Family.MOVE).capsText());
-        assertEquals("[ ]", row(card, TerlHintCard.Family.CONSUME).capsText());
         assertEquals("J", row(card, TerlHintCard.Family.SPLIT).capsText());
         assertEquals("⇧ J", row(card, TerlHintCard.Family.SPLIT_OTHER).capsText());
-        assertEquals("R", row(card, TerlHintCard.Family.WIDTH_NEXT).capsText());
-        assertEquals("⇧ R", row(card, TerlHintCard.Family.WIDTH_PREVIOUS).capsText());
-        assertEquals("- =", row(card, TerlHintCard.Family.WIDTH_NUDGE).capsText());
-        assertEquals("⇧ - =", row(card, TerlHintCard.Family.HEIGHT_NUDGE).capsText());
-        assertEquals("⇧ F", row(card, TerlHintCard.Family.FULL_WIDTH).capsText());
-        // ADR 0050: leader+N Workspace N, leader+Shift+N sends there; window N has no default chord.
+        assertEquals("R", row(card, TerlHintCard.Family.SIZE_NEXT).capsText());
+        assertEquals("⇧ R", row(card, TerlHintCard.Family.SIZE_PREVIOUS).capsText());
+        assertEquals("- =", row(card, TerlHintCard.Family.WIDTH).capsText());
+        assertEquals("⇧ - =", row(card, TerlHintCard.Family.HEIGHT).capsText());
+        assertEquals("⇧ F", row(card, TerlHintCard.Family.MAXIMISE).capsText());
+        // ADR 0050: leader+N Workspace N, leader+Shift+N sends there; pane N has no default chord.
         assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
         assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.SEND).capsText());
-        assertNull("window.go.N has no hint row", TerlHintCard.familyOf("window.go.3"));
+        assertNull("pane.go.N has no hint row", TerlHintCard.familyOf("pane.go.3"));
         assertEquals("PgUp PgDn", row(card, TerlHintCard.Family.WORKSPACE_STEP).capsText());
         assertEquals("V", row(card, TerlHintCard.Family.FLOAT).capsText());
         assertEquals("F", row(card, TerlHintCard.Family.FULL_SCREEN).capsText());
@@ -149,12 +148,10 @@ public class TerlHintCardTest {
     }
 
     @Test
-    public void aStoredSplitLineDoesNotReachTheCard() {
-        List<TerlHintCard.Section> card = card(terl("map ctrl+alt+enter pane.split\n"));
-        assertEquals("↵", row(card, TerlHintCard.Family.TERMINAL).capsText());
-        for (TerlHintCard.Section section : card)
-            for (TerlHintCard.Row row : section.rows)
-                assertFalse(String.valueOf(row.label), "pane.split".equals(row.label));
+    public void aStoredLineWithAnOldIdShowsAsItsSuccessorsRow() {
+        List<TerlHintCard.Section> card = card(terl("map ctrl+alt+k window.split\n"));
+        assertEquals("J K", row(card, TerlHintCard.Family.SPLIT).capsText());
+        assertEquals(TerlHintCard.Family.WIDTH, TerlHintCard.familyOf("window.wider"));
     }
 
     @Test
@@ -403,9 +400,10 @@ public class TerlHintCardTest {
         assertTrue(rows.toString(), rows.contains("OPEN & CLOSE"));
         assertTrue(rows.toString(), rows.contains("RESIZE & SPLIT"));
         assertTrue(rows.toString(), rows.contains("J Split"));
-        assertTrue(rows.toString(), rows.contains("↵ New window"));
+        assertTrue(rows.toString(), rows.contains("↵ New pane"));
+        assertTrue(rows.toString(), rows.contains("⇧ ↵ New window"));
         assertTrue(rows.toString(), rows.contains("⇧ ← ↑ ↓ → Move"));
-        assertEquals("Enter, New window", String.valueOf(view.capDescription("↵")));
+        assertEquals("Enter, New pane", String.valueOf(view.capDescription("↵")));
         assertEquals("Left arrow, Focus", String.valueOf(view.capDescription("←")));
         assertEquals("⇧ says nothing of its own", null, view.capDescription("⇧"));
         assertEquals("W, Close", String.valueOf(view.capDescription("W")));

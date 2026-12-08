@@ -400,22 +400,21 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     @StringRes
     static int familyWords(@NonNull TerlHintCard.Family family) {
         switch (family) {
-            case TERMINAL: return R.string.terl_hints_terminal;
-            case NEW_BAY: return R.string.terl_hints_new_bay;
+            case NEW_PANE: return R.string.terl_hints_new_pane;
+            case NEW_WINDOW: return R.string.terl_hints_new_window;
             case CLOSE: return R.string.terl_hints_close;
             case POP_OUT: return R.string.terl_hints_pop_out;
             case FOCUS: return R.string.terl_hints_focus;
             case FOCUS_ENDS: return R.string.terl_hints_focus_ends;
-            case CENTRE: return R.string.terl_hints_centre;
+            case WINDOW_STEP: return R.string.terl_hints_window_step;
             case MOVE: return R.string.terl_hints_move;
-            case CONSUME: return R.string.terl_hints_consume;
             case SPLIT: return R.string.terl_hints_split;
             case SPLIT_OTHER: return R.string.terl_hints_split_other;
-            case WIDTH_NEXT: return R.string.terl_hints_width_next;
-            case WIDTH_PREVIOUS: return R.string.terl_hints_width_previous;
-            case WIDTH_NUDGE: return R.string.terl_hints_width_nudge;
-            case HEIGHT_NUDGE: return R.string.terl_hints_height_nudge;
-            case FULL_WIDTH: return R.string.terl_hints_full_width;
+            case SIZE_NEXT: return R.string.terl_hints_size_next;
+            case SIZE_PREVIOUS: return R.string.terl_hints_size_previous;
+            case WIDTH: return R.string.terl_hints_width;
+            case HEIGHT: return R.string.terl_hints_height;
+            case MAXIMISE: return R.string.terl_hints_maximise;
             case GO: return R.string.terl_hints_go;
             case SEND: return R.string.terl_hints_send;
             case WORKSPACE_STEP: return R.string.terl_hints_workspace_step;

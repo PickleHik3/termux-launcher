@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeyIcons;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
@@ -29,7 +30,8 @@ public final class ExtraKeyActionLabels {
         if (key.macro) {
             return context.getString(R.string.settings_extra_keys_action_macro_title, key.key);
         }
-        String spec = key.key;
+        // A retired id reads as its successor (ToolAliases).
+        String spec = ToolAliases.canonicalSpec(key.key);
         if (spec.startsWith(TOOL_PREFIX)) {
             String rest = spec.substring(TOOL_PREFIX.length());
             int argumentStart = rest.indexOf(':');
@@ -169,7 +171,7 @@ public final class ExtraKeyActionLabels {
      */
     @Nullable
     public static String defaultCapGlyph(@NonNull String toolName) {
-        switch (toolName) {
+        switch (ToolAliases.canonical(toolName)) {
             case LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_TOOLBAR: return icon(ExtraKeyIcons.DOCK);
             case LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_INCREASE: return icon(ExtraKeyIcons.ZOOM_IN);
             case LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_DECREASE: return icon(ExtraKeyIcons.ZOOM_OUT);
@@ -184,41 +186,33 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_TERMINAL_RESET: return icon(ExtraKeyIcons.RESET);
             case LauncherToolRegistry.TOOL_EXTRA_KEYS_EDIT: return icon(ExtraKeyIcons.EDIT);
             case LauncherToolRegistry.TOOL_WINDOW_RENAME: return icon(ExtraKeyIcons.EDIT);
-            case LauncherToolRegistry.TOOL_WINDOW_RENAME_PROMPT: return icon(ExtraKeyIcons.EDIT);
             case LauncherToolRegistry.TOOL_SESSION_RENAME: return icon(ExtraKeyIcons.EDIT);
             case LauncherToolRegistry.TOOL_SESSION_RENAME_AT_INDEX: return icon(ExtraKeyIcons.EDIT);
-            case LauncherToolRegistry.TOOL_SESSION_RENAME_PROMPT: return icon(ExtraKeyIcons.EDIT);
             case LauncherToolRegistry.TOOL_PANE_RENAME: return icon(ExtraKeyIcons.EDIT);
             case LauncherToolRegistry.TOOL_PANE_RENAME_PROMPT: return icon(ExtraKeyIcons.EDIT);
-            case LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SCRATCHPAD: return icon(ExtraKeyIcons.FLOAT_WINDOW);
-            case LauncherToolRegistry.TOOL_PANE_TOGGLE_FLOAT: return icon(ExtraKeyIcons.FLOAT_WINDOW);
             case LauncherToolRegistry.TOOL_TERMINAL_ACTION_SHEET: return icon(ExtraKeyIcons.MENU);
-            case LauncherToolRegistry.TOOL_SESSION_NEW: return icon(ExtraKeyIcons.ADD);
-            case LauncherToolRegistry.TOOL_SESSION_CLONE_CURRENT: return icon(ExtraKeyIcons.CLONE);
-            case LauncherToolRegistry.TOOL_SESSION_NEXT: return icon(ExtraKeyIcons.NEXT);
             case LauncherToolRegistry.TOOL_WINDOW_NEXT: return icon(ExtraKeyIcons.NEXT);
-            case LauncherToolRegistry.TOOL_SESSION_PREVIOUS: return icon(ExtraKeyIcons.PREVIOUS);
             case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS: return icon(ExtraKeyIcons.PREVIOUS);
-            case LauncherToolRegistry.TOOL_SESSION_CLOSE_CURRENT: return icon(ExtraKeyIcons.CLOSE);
-            case LauncherToolRegistry.TOOL_PANE_KILL_FOCUSED: return icon(ExtraKeyIcons.CLOSE);
+            case LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED: return icon(ExtraKeyIcons.CLOSE);
+            case LauncherToolRegistry.TOOL_PANE_NEW: return icon(ExtraKeyIcons.ADD);
+            case LauncherToolRegistry.TOOL_PANE_FLOAT: return icon(ExtraKeyIcons.FLOAT_WINDOW);
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT: return icon(ExtraKeyIcons.PANE_FOCUS_LEFT);
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT: return icon(ExtraKeyIcons.PANE_FOCUS_RIGHT);
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_UP: return icon(ExtraKeyIcons.PANE_FOCUS_UP);
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_DOWN: return icon(ExtraKeyIcons.PANE_FOCUS_DOWN);
+            case LauncherToolRegistry.TOOL_PANE_MOVE_UP: return icon(ExtraKeyIcons.PANE_MOVE_EDGE_UP);
+            case LauncherToolRegistry.TOOL_PANE_MOVE_DOWN: return icon(ExtraKeyIcons.PANE_MOVE_EDGE_DOWN);
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE: return icon(ExtraKeyIcons.PANE_RESIZE_LEFT);
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_INCREASE: return icon(ExtraKeyIcons.PANE_RESIZE_RIGHT);
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_DECREASE: return icon(ExtraKeyIcons.PANE_RESIZE_UP);
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE: return icon(ExtraKeyIcons.PANE_RESIZE_DOWN);
             case LauncherToolRegistry.TOOL_WINDOW_SELECT: return icon(ExtraKeyIcons.SWITCH_INDEX);
             case LauncherToolRegistry.TOOL_SESSION_ACTIVATE_BY_INDEX: return icon(ExtraKeyIcons.SWITCH_INDEX);
-            case LauncherToolRegistry.TOOL_WORKSPACE_PICKER: return icon(ExtraKeyIcons.LOAD);
             case LauncherToolRegistry.TOOL_WORKSPACE_LOAD: return icon(ExtraKeyIcons.LOAD);
-            case LauncherToolRegistry.TOOL_WORKSPACE_SAVE_PROMPT: return icon(ExtraKeyIcons.SAVE);
             case LauncherToolRegistry.TOOL_WORKSPACE_SAVE: return icon(ExtraKeyIcons.SAVE);
-            case LauncherToolRegistry.TOOL_PANE_LAYOUT: return icon(ExtraKeyIcons.LAYOUT);
-            case LauncherToolRegistry.TOOL_PANE_NEXT_LAYOUT: return icon(ExtraKeyIcons.LAYOUT);
-            case LauncherToolRegistry.TOOL_PANE_ROTATE: return icon(ExtraKeyIcons.ROTATE);
-            case LauncherToolRegistry.TOOL_PANE_EQUALIZE: return icon(ExtraKeyIcons.EQUALIZE);
-            case LauncherToolRegistry.TOOL_PANE_CONSUME: return icon(ExtraKeyIcons.CONSUME);
-            case LauncherToolRegistry.TOOL_PANE_EXPEL: return icon(ExtraKeyIcons.EXPEL);
             case LauncherToolRegistry.TOOL_PANE_SPLIT: return icon(ExtraKeyIcons.SPLIT);
-            case LauncherToolRegistry.TOOL_PANE_SPLIT_VERTICAL: return icon(ExtraKeyIcons.SPLIT);
-            case LauncherToolRegistry.TOOL_PANE_SPLIT_HORIZONTAL: return icon(ExtraKeyIcons.SPLIT);
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE: return icon(ExtraKeyIcons.MOVE_WINDOW);
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT: return icon(ExtraKeyIcons.MOVE_WINDOW);
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT: return icon(ExtraKeyIcons.MOVE_WINDOW);
+            case LauncherToolRegistry.TOOL_PANE_MOVE_LEFT: return icon(ExtraKeyIcons.PANE_MOVE_EDGE_LEFT);
+            case LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT: return icon(ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT);
             case LauncherToolRegistry.TOOL_KEYBOARD_CLIPBOARD: return icon(ExtraKeyIcons.CLIPBOARD);
             case LauncherToolRegistry.TOOL_CLIPBOARD_COPY_SELECTED: return icon(ExtraKeyIcons.COPY);
             case LauncherToolRegistry.TOOL_APPEARANCE_SET_WALLPAPER: return icon(ExtraKeyIcons.WALLPAPER);
@@ -236,15 +230,9 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_WALL_GO: return icon(ExtraKeyIcons.GO_PAGE);
             case LauncherToolRegistry.TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT: return icon(ExtraKeyIcons.PROMPT_PREVIOUS);
             case LauncherToolRegistry.TOOL_TERMINAL_JUMP_NEXT_PROMPT: return icon(ExtraKeyIcons.PROMPT_NEXT);
-            case LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION: return icon(ExtraKeyIcons.PANE_FOCUS);
-            case LauncherToolRegistry.TOOL_PANE_RESIZE: return icon(ExtraKeyIcons.PANE_RESIZE);
-            case LauncherToolRegistry.TOOL_PANE_MOVE_TO_EDGE: return icon(ExtraKeyIcons.PANE_MOVE_EDGE);
             case LauncherToolRegistry.TOOL_APP_LAUNCH: return icon(ExtraKeyIcons.APPS);
             case LauncherToolRegistry.TOOL_APP_OPEN_APP_DRAWER: return icon(ExtraKeyIcons.APPS);
-            case LauncherToolRegistry.TOOL_APP_OPEN_DRAWER: return icon(ExtraKeyIcons.SESSIONS);
-            case LauncherToolRegistry.TOOL_APP_CLOSE_DRAWER: return icon(ExtraKeyIcons.SESSIONS);
-            case LauncherToolRegistry.TOOL_SESSION_PANEL: return icon(ExtraKeyIcons.SESSIONS);
-            case LauncherToolRegistry.TOOL_SESSION_BROWSER: return icon(ExtraKeyIcons.SESSIONS);
+            case LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE: return icon(ExtraKeyIcons.SESSIONS);
             case LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD: return icon(ExtraKeyIcons.KEYBOARD);
             case LauncherToolRegistry.TOOL_KEYBOARD_SHOW: return icon(ExtraKeyIcons.KEYBOARD);
             case LauncherToolRegistry.TOOL_KEYBOARD_HIDE: return icon(ExtraKeyIcons.KEYBOARD);
@@ -260,7 +248,6 @@ public final class ExtraKeyActionLabels {
             case LauncherToolRegistry.TOOL_VOICE_DICTATE: return icon(ExtraKeyIcons.MIC);
             case LauncherToolRegistry.TOOL_CLIPBOARD_PASTE: return icon(ExtraKeyIcons.PASTE);
             case LauncherToolRegistry.TOOL_WINDOW_NEW: return icon(ExtraKeyIcons.WINDOW_ADD);
-            case LauncherToolRegistry.TOOL_WINDOW_CLOSE: return icon(ExtraKeyIcons.WINDOW_CLOSE);
             case LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE: return icon(ExtraKeyIcons.COMMAND);
             case LauncherToolRegistry.TOOL_WALL_ASSISTANT: return ASSISTANT_ICON;
             case LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER: return PAGE_SWITCHER_ICON;
@@ -270,29 +257,18 @@ public final class ExtraKeyActionLabels {
 
     /**
      * The cap for a row that picks one value of a fixed set. The value is what tells these rows
-     * apart, so they keep their text, except the wall's three places and the directions of focus, resize
-     * and move-to-edge, which wear their own icon.
+     * apart, so they keep their text, except the wall's three places, which wear their own icon,
+     * and a stored key of a retired directional tool, which wears its direction's action's icon.
      *
      * @param choice the picked value, or null for a row that fixes no value
      */
     @Nullable
     public static String defaultCapGlyph(@NonNull String toolName, @Nullable String choice) {
         if (choice == null) return defaultCapGlyph(toolName);
-        int kind = LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION.equals(toolName) ? 0
-            : LauncherToolRegistry.TOOL_PANE_RESIZE.equals(toolName) ? 1
-            : LauncherToolRegistry.TOOL_PANE_MOVE_TO_EDGE.equals(toolName) ? 2 : -1;
-        if (kind >= 0) {
-            int[] left = {ExtraKeyIcons.PANE_FOCUS_LEFT, ExtraKeyIcons.PANE_RESIZE_LEFT, ExtraKeyIcons.PANE_MOVE_EDGE_LEFT};
-            int[] right = {ExtraKeyIcons.PANE_FOCUS_RIGHT, ExtraKeyIcons.PANE_RESIZE_RIGHT, ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT};
-            int[] up = {ExtraKeyIcons.PANE_FOCUS_UP, ExtraKeyIcons.PANE_RESIZE_UP, ExtraKeyIcons.PANE_MOVE_EDGE_UP};
-            int[] down = {ExtraKeyIcons.PANE_FOCUS_DOWN, ExtraKeyIcons.PANE_RESIZE_DOWN, ExtraKeyIcons.PANE_MOVE_EDGE_DOWN};
-            switch (choice) {
-                case "left": return icon(left[kind]);
-                case "right": return icon(right[kind]);
-                case "up": return icon(up[kind]);
-                case "down": return icon(down[kind]);
-                default: return null;
-            }
+        // A retired directional key (focus, resize, move to edge) wears its direction's action.
+        if (ToolAliases.directionArgument(toolName) != null) {
+            String now = ToolAliases.canonical(toolName, choice);
+            return now.equals(toolName) ? null : defaultCapGlyph(now);
         }
         if (!LauncherToolRegistry.TOOL_WALL_GO.equals(toolName)) return null;
         switch (choice) {

@@ -65,7 +65,7 @@ public final class TerlKeyBindingsFragment extends PreferenceFragmentCompat {
             JSONArray required = tool.schema.optJSONArray("required");
             if (required != null && required.length() > 0) continue;
             actions.add(new ActionBindings.Action(tool.name,
-                context.getString(LauncherToolRegistry.titleRes(tool))));
+                context.getString(tool.titleRes)));
         }
         return actions;
     }
@@ -237,7 +237,7 @@ public final class TerlKeyBindingsFragment extends PreferenceFragmentCompat {
         if (holder.label != null) return holder.label;
         LauncherToolRegistry.ToolMetadata tool = LauncherToolRegistry.getInstance().getTool(holder.toolName);
         return tool != null && tool.titleRes != 0
-            ? context.getString(LauncherToolRegistry.titleRes(tool)) : holder.toolName;
+            ? context.getString(tool.titleRes) : holder.toolName;
     }
 
     private static int dp(@NonNull Context context, int dp) {

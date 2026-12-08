@@ -544,7 +544,7 @@ public final class TerminalCommandPalette {
     @NonNull
     static String categoryLabel(@NonNull Context context, @NonNull String category) {
         switch (category) {
-            case LauncherToolRegistry.CATEGORY_SESSION: return context.getString(R.string.palette_category_session);
+            case LauncherToolRegistry.CATEGORY_WORKSPACE: return context.getString(R.string.palette_category_workspace);
             case LauncherToolRegistry.CATEGORY_WINDOW: return context.getString(R.string.palette_category_window);
             case LauncherToolRegistry.CATEGORY_PANE: return context.getString(R.string.palette_category_pane);
             case LauncherToolRegistry.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_terminal);

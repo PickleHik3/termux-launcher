@@ -1295,16 +1295,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * Leader+[ and ] (K3, {@link TilingStack#consumeOrExpel}): the stack's groups change; the bays
-     * keep each window where it stands.
+     * Next and Previous window (leader+] and [): the window right or left of the focused pane's,
+     * as the row swipe goes ({@link #stepBay}); from a Float or nothing focused, nothing.
      */
-    private void consumeOrExpelFront(int step) {
+    private void stepFrontWindow(int step) {
         long id = mStack.focusedWindowId();
-        if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW) return;
-        if (mView.isResizingGap()) endDragOnChange();
-        if (mStack.consumeOrExpel(id, step)) focusChanged();
+        if (id != TilingStack.NO_WINDOW) stepBay(id, step);
     }
-
 
     /** The share of a bay a resize key moves an edge by. */
     static final float NUDGE = 0.1f;
@@ -1312,9 +1309,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private static final float[] SIZE_STEPS = {1f / 3f, 0.5f, 2f / 3f};
 
     /**
-     * The keys' resizes (K1, K8): narrower, wider, shorter and taller push the focused window's own
-     * edge by a tenth of the bay ({@link Bays#nudge}); the width keys step its Window size; full
-     * width maximises it and back.
+     * The pane size actions: Increase and Decrease width and height push the focused pane's own
+     * edge by a tenth of its window ({@link Bays#nudge}); Next and Previous pane size step it
+     * through {@link #SIZE_STEPS}; Maximise fills its window and back.
      */
     private void resizeFront(@NonNull TilingInput.Command command) {
         long id = mStack.focusedWindowId();
@@ -1322,7 +1319,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
         if (workspace == null || window == null || window.isFloat()) return;
         if (mView.isResizingGap()) endDragOnChange();
-        if (command == TilingInput.Command.FULL_WIDTH) {
+        if (command == TilingInput.Command.MAXIMISE) {
             toggleWindowMaximised(id);
             return;
         }
@@ -1333,13 +1330,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         float down = NUDGE * metrics.height;
         Bays.State next;
         switch (command) {
-            case NARROWER: next = Bays.nudge(state, id, true, -across, metrics); break;
-            case WIDER: next = Bays.nudge(state, id, true, across, metrics); break;
-            case SHORTER: next = Bays.nudge(state, id, false, -down, metrics); break;
-            case TALLER: next = Bays.nudge(state, id, false, down, metrics); break;
-            case WIDTH_NEXT:
-            case WIDTH_PREVIOUS: {
-                int step = command == TilingInput.Command.WIDTH_NEXT ? 1 : -1;
+            case WIDTH_DECREASE: next = Bays.nudge(state, id, true, -across, metrics); break;
+            case WIDTH_INCREASE: next = Bays.nudge(state, id, true, across, metrics); break;
+            case HEIGHT_DECREASE: next = Bays.nudge(state, id, false, -down, metrics); break;
+            case HEIGHT_INCREASE: next = Bays.nudge(state, id, false, down, metrics); break;
+            case SIZE_NEXT:
+            case SIZE_PREVIOUS: {
+                int step = command == TilingInput.Command.SIZE_NEXT ? 1 : -1;
                 int at = Math.floorMod(mSizeStep.getOrDefault(id, 1) + step, SIZE_STEPS.length);
                 mSizeStep.put(id, at);
                 next = Bays.withSize(state, id, SIZE_STEPS[at], metrics);
@@ -2202,14 +2199,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         int send = TilingInput.workspaceToSendTo(tool);
         if (send != 0) return sendFrontWindowTo(send);
-        // Window N of the row in mark order, a hidden tab shown (2026-11-29); past the last, nothing.
-        int window = TilingInput.windowToGo(tool);
-        if (window != 0) {
+        // Pane N of the row in mark order, a hidden tab shown (2026-11-29); past the last, nothing.
+        int pane = TilingInput.paneToGo(tool);
+        if (pane != 0) {
             long id = isWorkspaceInFront()
-                ? TilingInput.windowNumbered(mStack.workspace(currentLevel()), window) : TilingStack.NO_WINDOW;
+                ? TilingInput.windowNumbered(mStack.workspace(currentLevel()), pane) : TilingStack.NO_WINDOW;
             return id != TilingStack.NO_WINDOW && focusWindow(id);
         }
-        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront(), mAxis);
+        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
         if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
@@ -2265,15 +2262,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             case DOWN:
                 moveFocus(Bays.DOWN);
                 return true;
-            case PLACE_NEXT:
-                // Below, the step down is a focus move (a bay's own rows first); Beside it is the place.
-                if (mAxis.sideways()) stepPlace(1);
-                else moveFocus(Bays.DOWN);
-                return true;
-            case PLACE_PREVIOUS:
-                if (mAxis.sideways()) stepPlace(-1);
-                else moveFocus(Bays.UP);
-                return true;
             case WORKSPACE_UP:
                 stepPlace(-1);
                 return true;
@@ -2283,23 +2271,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             case SPLIT_OTHER:
                 split(true);
                 return true;
-            case CONSUME_LEFT:
-                consumeOrExpelFront(-1);
-                return true;
-            case CONSUME_RIGHT:
-                consumeOrExpelFront(1);
-                return true;
-            case WIDTH_NEXT:
-            case WIDTH_PREVIOUS:
-            case NARROWER:
-            case WIDER:
-            case SHORTER:
-            case TALLER:
-            case FULL_WIDTH:
+            case WIDTH_INCREASE:
+            case WIDTH_DECREASE:
+            case HEIGHT_INCREASE:
+            case HEIGHT_DECREASE:
+            case SIZE_NEXT:
+            case SIZE_PREVIOUS:
+            case MAXIMISE:
                 resizeFront(command);
-                return true;
-            case CENTRE:
-                // The view rests on whole bays: there is nothing to centre.
                 return true;
             case FOCUS_FIRST:
             case FOCUS_LAST:
@@ -2308,11 +2287,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             case POP_OUT:
                 popOutFront();
                 return true;
-            case NEW_TERMINAL:
+            case NEW_PANE:
                 openTerminal();
                 return true;
-            case NEW_TERMINAL_BAY:
+            case NEW_WINDOW:
                 openTerminalBay();
+                return true;
+            case WINDOW_NEXT:
+                stepFrontWindow(1);
+                return true;
+            case WINDOW_PREVIOUS:
+                stepFrontWindow(-1);
                 return true;
             case AUTO_TILE:
                 toggleAutoTile();

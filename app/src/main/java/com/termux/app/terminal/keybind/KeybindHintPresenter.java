@@ -937,7 +937,7 @@ public final class KeybindHintPresenter {
         LauncherToolRegistry.ToolMetadata tool =
             LauncherToolRegistry.getInstance().getTool(toolName);
         if (tool != null && tool.titleRes != 0)
-            return context.getString(LauncherToolRegistry.titleRes(tool));
+            return context.getString(tool.titleRes);
         return toolName;
     }
 

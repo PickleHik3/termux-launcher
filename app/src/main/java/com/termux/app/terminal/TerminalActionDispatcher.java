@@ -3,7 +3,6 @@ package com.termux.app.terminal;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,6 +15,7 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalRenderMetrics;
@@ -31,6 +31,8 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import static com.termux.launcherctl.LauncherToolRegistry.*;
 
 /**
  * Executes registry-registered terminal hierarchy actions against the live
@@ -67,43 +69,6 @@ public final class TerminalActionDispatcher {
     /** Minimum fuzzy score for {@code app.launch}, matching the suggestion bar. */
     private static final int APP_MATCH_TOLERANCE = 70;
 
-    public static final String TOOL_TERMINAL_STATE = "terminal.state";
-    public static final String TOOL_WORKSPACE_SAVE = "workspace.save";
-    public static final String TOOL_WORKSPACE_LOAD = "workspace.load";
-    public static final String TOOL_WORKSPACE_LIST = "workspace.list";
-    public static final String TOOL_WORKSPACE_DELETE = "workspace.delete";
-    public static final String TOOL_WORKSPACE_PICKER = "workspace.picker";
-    public static final String TOOL_WORKSPACE_SAVE_PROMPT = "workspace.save_prompt";
-    public static final String TOOL_TERMINAL_TOGGLE_SCRATCHPAD = "terminal.toggle_scratchpad";
-    public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
-    public static final String TOOL_PANE_SPLIT_VERTICAL = "pane.split_vertical";
-    public static final String TOOL_PANE_SPLIT_HORIZONTAL = "pane.split_horizontal";
-    public static final String TOOL_PANE_FOCUS_DIRECTION = "pane.focus_direction";
-    public static final String TOOL_PANE_RESIZE = "pane.resize";
-    public static final String TOOL_PANE_KILL_FOCUSED = "pane.kill_focused";
-    public static final String TOOL_PANE_LAYOUT = "pane.layout";
-    public static final String TOOL_PANE_EQUALIZE = "pane.equalize";
-    public static final String TOOL_PANE_ROTATE = "pane.rotate";
-    public static final String TOOL_PANE_MOVE_TO_EDGE = "pane.move_to_edge";
-    public static final String TOOL_PANE_NEXT_LAYOUT = "pane.next_layout";
-    public static final String TOOL_WALL_GO = "wall.go";
-    public static final String TOOL_WALL_WIDGETS = "wall.widgets";
-    public static final String TOOL_WALL_TERMINAL = "wall.terminal";
-    public static final String TOOL_WALL_DISPLAY = "wall.display";
-    public static final String TOOL_WALL_ASSISTANT = "wall.assistant";
-    public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
-    public static final String TOOL_PANE_SPLIT = "pane.split";
-    /** Panes opened and driven through the local API (agents, scripts); see AgentPaneRegistry. */
-    public static final String TOOL_PANE_OPEN = "pane.open";
-    public static final String TOOL_PANE_ROOT_SHELL = "pane.root_shell";
-    public static final String TOOL_DEVICE_RESTART = "device.restart";
-    public static final String TOOL_DEVICE_RESTART_RECOVERY = "device.restart_recovery";
-    public static final String TOOL_DEVICE_RESTART_BOOTLOADER = "device.restart_bootloader";
-    public static final String TOOL_PANE_LIST = "pane.list";
-    public static final String TOOL_PANE_FOCUS = "pane.focus";
-    public static final String TOOL_PANE_CLOSE = "pane.close";
-    public static final String TOOL_PANE_WRITE = "pane.write";
-    public static final String TOOL_PANE_READ = "pane.read";
     /**
      * A whole new window (not a split) opened and driven through the local API, the same way
      * {@link #TOOL_PANE_OPEN} opens a pane; ownership is the same {@link AgentPaneRegistry}. Not
@@ -160,80 +125,6 @@ public final class TerminalActionDispatcher {
     static final int PANE_READ_DEFAULT_LINES = 60;
     /** Most bytes one pane.write may type; a paste, not a file transfer. */
     static final int PANE_WRITE_MAX_BYTES = 16 * 1024;
-    public static final String TOOL_PANE_TOGGLE_FLOAT = "pane.toggle_float";
-    public static final String TOOL_WINDOW_NEW = "window.new";
-    public static final String TOOL_WINDOW_CLOSE = "window.close";
-    public static final String TOOL_WINDOW_NEXT = "window.next";
-    public static final String TOOL_WINDOW_PREVIOUS = "window.previous";
-    public static final String TOOL_SESSION_NEW = "session.new";
-    public static final String TOOL_SESSION_BROWSER = "session.browser";
-    public static final String TOOL_SESSION_PANEL = "session.panel";
-    public static final String TOOL_SESSION_CLONE_CURRENT = "session.clone_current";
-    public static final String TOOL_SESSION_NEXT = "session.next";
-    public static final String TOOL_SESSION_PREVIOUS = "session.previous";
-    public static final String TOOL_SESSION_CLOSE_CURRENT = "session.close_current";
-    public static final String TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD = "terminal.toggle_soft_keyboard";
-    public static final String TOOL_TERMINAL_TOGGLE_TOOLBAR = "terminal.toggle_toolbar";
-    public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
-    public static final String TOOL_TERMINAL_FONT_SIZE_DECREASE = "terminal.font_size_decrease";
-    public static final String TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT = "terminal.font_size_toggle_compact";
-    public static final String TOOL_TERMINAL_SELECT_URL = "terminal.select_url";
-    public static final String TOOL_TERMINAL_SELECT_AT_CURSOR = "terminal.select_at_cursor";
-    public static final String TOOL_TERMINAL_SELECT_ALL = "terminal.select_all";
-    public static final String TOOL_TERMINAL_HINTS = "terminal.hints";
-    public static final String TOOL_TERMINAL_SEARCH_SCROLLBACK = "terminal.search_scrollback";
-    public static final String TOOL_TERMINAL_SHARE_TRANSCRIPT = "terminal.share_transcript";
-    public static final String TOOL_CLIPBOARD_PASTE = "clipboard.paste";
-    public static final String TOOL_WINDOW_SELECT = "window.select";
-    public static final String TOOL_WINDOW_MOVE = LauncherToolRegistry.TOOL_WINDOW_MOVE;
-    public static final String TOOL_WINDOW_MOVE_LEFT = LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT;
-    public static final String TOOL_WINDOW_MOVE_RIGHT = LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT;
-    public static final String TOOL_PANE_CONSUME = LauncherToolRegistry.TOOL_PANE_CONSUME;
-    public static final String TOOL_PANE_EXPEL = LauncherToolRegistry.TOOL_PANE_EXPEL;
-    public static final String TOOL_WINDOW_RENAME = "window.rename";
-    public static final String TOOL_SESSION_RENAME = "session.rename";
-    public static final String TOOL_SESSION_RENAME_AT_INDEX = "session.rename_at_index";
-    public static final String TOOL_PANE_RENAME = "pane.rename";
-    public static final String TOOL_TERMINAL_RESET = "terminal.reset";
-    public static final String TOOL_KEYBOARD_CYCLE_LAYOUT = "keyboard.cycle_layout";
-    public static final String TOOL_KEYBOARD_SELECT_LAYOUT = "keyboard.select_layout";
-    public static final String TOOL_KEYBOARD_CYCLE_FORM = "keyboard.cycle_form";
-    public static final String TOOL_KEYBOARD_SET_FORM = "keyboard.set_form";
-    public static final String TOOL_KEYBOARD_SHOW = "keyboard.show";
-    public static final String TOOL_KEYBOARD_HIDE = "keyboard.hide";
-    public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
-    public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
-    public static final String TOOL_VOICE_DICTATE = "voice.dictate";
-    public static final String TOOL_MINIMAL_TOGGLE = "minimal.toggle";
-    public static final String TOOL_APPEARANCE_SET_WALLPAPER = "appearance.set_wallpaper";
-    public static final String TOOL_APPEARANCE_TOGGLE_WALLPAPER = "appearance.toggle_wallpaper";
-    public static final String TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT = "terminal.jump_previous_prompt";
-    public static final String TOOL_TERMINAL_JUMP_NEXT_PROMPT = "terminal.jump_next_prompt";
-    public static final String TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL = "appearance.toggle_cursor_trail";
-    public static final String TOOL_APPEARANCE_SURFACE_EDITOR = "appearance.surface_editor";
-    /** Legacy alias from when the surface editor was called the glass lab; scripts may still call it. */
-    public static final String TOOL_APPEARANCE_GLASS_LAB_LEGACY = "appearance.glass_lab";
-    public static final String TOOL_APP_OPEN_SETTINGS = "app.open_settings";
-    public static final String TOOL_APP_OPEN_HELP = "app.open_help";
-    public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
-    public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
-    public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
-    public static final String TOOL_APP_PAGE_SWITCHER = "app.page_switcher";
-    public static final String TOOL_APP_LAUNCH = "app.launch";
-    public static final String TOOL_CONTACT_OPEN = "contact.open";
-    public static final String TOOL_APP_KEY_INSPECTOR = "app.key_inspector";
-    public static final String TOOL_APP_OPEN_DRAWER = "app.open_drawer";
-    public static final String TOOL_APP_OPEN_APP_DRAWER = "app.open_app_drawer";
-    public static final String TOOL_APP_CLOSE_DRAWER = "app.close_drawer";
-    public static final String TOOL_TERMINAL_ACTION_SHEET = "terminal.action_sheet";
-    public static final String TOOL_SESSION_ACTIVATE_BY_INDEX = "session.activate_by_index";
-    public static final String TOOL_WINDOW_RENAME_PROMPT = "window.rename_prompt";
-    public static final String TOOL_SESSION_RENAME_PROMPT = "session.rename_prompt";
-    public static final String TOOL_PANE_RENAME_PROMPT = "pane.rename_prompt";
-    public static final String TOOL_TERMINAL_SHARE_SELECTED = "terminal.share_selected";
-    public static final String TOOL_CLIPBOARD_COPY_SELECTED = "clipboard.copy_selected";
-    public static final String TOOL_FONTS_PICK = "fonts.pick";
-    public static final String TOOL_FONTS_INSTALL = "fonts.install";
 
     private static final TerminalActionDispatcher INSTANCE = new TerminalActionDispatcher();
 
@@ -342,43 +233,36 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    /** Whether {@code toolName} is a terminal action handled by this dispatcher. */
+    /** Whether {@code toolName} is a terminal action handled by this dispatcher; a retired id as its successor. */
     public static boolean handles(@Nullable String toolName) {
+        // A retired directional tool is handled: execute reads its direction (ToolAliases).
+        if (ToolAliases.directionArgument(toolName) != null) return true;
+        toolName = ToolAliases.canonical(toolName);
         if (toolName == null) return false;
-        // The tools only the Terl desktop runs (#439) all arrive here and go to it first.
+        // The actions only the Terl desktop runs all arrive here and go to it first.
         if (LauncherToolRegistry.isTerlOnlyTool(toolName)) return true;
         switch (toolName) {
-            // The tiling desktop's own (#420, #421): it answers them before the switch below.
-            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
-            case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
-            case LauncherToolRegistry.TOOL_WINDOW_PIN:
             case TOOL_TERMINAL_STATE:
             case TOOL_WORKSPACE_SAVE:
             case TOOL_WORKSPACE_LOAD:
             case TOOL_WORKSPACE_LIST:
             case TOOL_WORKSPACE_DELETE:
-            case TOOL_WORKSPACE_PICKER:
-            case TOOL_WORKSPACE_SAVE_PROMPT:
-            case TOOL_TERMINAL_TOGGLE_SCRATCHPAD:
-            case TOOL_EXTRA_KEYS_EDIT:
-            case TOOL_PANE_SPLIT_VERTICAL:
-            case TOOL_PANE_SPLIT_HORIZONTAL:
+            case TOOL_WORKSPACE_NEXT:
+            case TOOL_WORKSPACE_PREVIOUS:
+            case TOOL_OVERVIEW_TOGGLE:
+            case TOOL_WINDOW_NEW:
+            case TOOL_WINDOW_NEXT:
+            case TOOL_WINDOW_PREVIOUS:
+            case TOOL_PANE_NEW:
             case TOOL_PANE_SPLIT:
-            case TOOL_PANE_FOCUS_DIRECTION:
-            case TOOL_PANE_RESIZE:
-            case TOOL_PANE_KILL_FOCUSED:
-            case TOOL_PANE_LAYOUT:
-            case TOOL_PANE_EQUALIZE:
-            case TOOL_PANE_ROTATE:
-            case TOOL_PANE_MOVE_TO_EDGE:
-            case TOOL_PANE_NEXT_LAYOUT:
-            case TOOL_WALL_GO:
-            case TOOL_WALL_WIDGETS:
-            case TOOL_WALL_TERMINAL:
-            case TOOL_WALL_DISPLAY:
-            case TOOL_WALL_ASSISTANT:
-            case TOOL_MOUSE_TOGGLE:
-            case TOOL_PANE_TOGGLE_FLOAT:
+            case TOOL_PANE_CLOSE_FOCUSED:
+            case TOOL_PANE_FOCUS_LEFT:
+            case TOOL_PANE_FOCUS_RIGHT:
+            case TOOL_PANE_FOCUS_UP:
+            case TOOL_PANE_FOCUS_DOWN:
+            case TOOL_PANE_RENAME:
+            case TOOL_PANE_RENAME_PROMPT:
+            case TOOL_PANE_ROOT_SHELL:
             case TOOL_PANE_OPEN:
             case TOOL_PANE_LIST:
             case TOOL_PANE_FOCUS:
@@ -393,17 +277,19 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_INFO:
             case TOOL_AGENT_STATUS:
             case TOOL_AGENT_SESSION:
-            case TOOL_WINDOW_NEW:
-            case TOOL_WINDOW_CLOSE:
-            case TOOL_WINDOW_NEXT:
-            case TOOL_WINDOW_PREVIOUS:
-            case TOOL_SESSION_NEW:
-            case TOOL_SESSION_BROWSER:
-            case TOOL_SESSION_PANEL:
-            case TOOL_SESSION_CLONE_CURRENT:
-            case TOOL_SESSION_NEXT:
-            case TOOL_SESSION_PREVIOUS:
-            case TOOL_SESSION_CLOSE_CURRENT:
+            // Classic plumbing (the classic palette's rows, scripts).
+            case TOOL_WINDOW_SELECT:
+            case TOOL_WINDOW_RENAME:
+            case TOOL_SESSION_RENAME:
+            case TOOL_SESSION_RENAME_AT_INDEX:
+            case TOOL_SESSION_ACTIVATE_BY_INDEX:
+            case TOOL_EXTRA_KEYS_EDIT:
+            case TOOL_WALL_GO:
+            case TOOL_WALL_WIDGETS:
+            case TOOL_WALL_TERMINAL:
+            case TOOL_WALL_DISPLAY:
+            case TOOL_WALL_ASSISTANT:
+            case TOOL_MOUSE_TOGGLE:
             case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
             case TOOL_KEYBOARD_CYCLE_LAYOUT:
             case TOOL_KEYBOARD_SELECT_LAYOUT:
@@ -426,16 +312,6 @@ public final class TerminalActionDispatcher {
             case TOOL_TERMINAL_SEARCH_SCROLLBACK:
             case TOOL_TERMINAL_SHARE_TRANSCRIPT:
             case TOOL_CLIPBOARD_PASTE:
-            case TOOL_WINDOW_SELECT:
-            case TOOL_WINDOW_MOVE:
-            case TOOL_WINDOW_MOVE_LEFT:
-            case TOOL_WINDOW_MOVE_RIGHT:
-            case TOOL_PANE_CONSUME:
-            case TOOL_PANE_EXPEL:
-            case TOOL_WINDOW_RENAME:
-            case TOOL_SESSION_RENAME:
-            case TOOL_PANE_RENAME:
-            case TOOL_SESSION_RENAME_AT_INDEX:
             case TOOL_TERMINAL_RESET:
             case TOOL_APPEARANCE_SET_WALLPAPER:
             case TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT:
@@ -443,7 +319,6 @@ public final class TerminalActionDispatcher {
             case TOOL_APPEARANCE_TOGGLE_WALLPAPER:
             case TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL:
             case TOOL_APPEARANCE_SURFACE_EDITOR:
-            case TOOL_APPEARANCE_GLASS_LAB_LEGACY:
             case TOOL_APP_OPEN_SETTINGS:
             case TOOL_APP_OPEN_HELP:
             case TOOL_APP_OPEN_LOOK_AND_FEEL:
@@ -454,13 +329,7 @@ public final class TerminalActionDispatcher {
             case TOOL_CONTACT_OPEN:
             case TOOL_APP_KEY_INSPECTOR:
             case TOOL_APP_OPEN_APP_DRAWER:
-            case TOOL_APP_OPEN_DRAWER:
-            case TOOL_APP_CLOSE_DRAWER:
             case TOOL_TERMINAL_ACTION_SHEET:
-            case TOOL_SESSION_ACTIVATE_BY_INDEX:
-            case TOOL_WINDOW_RENAME_PROMPT:
-            case TOOL_SESSION_RENAME_PROMPT:
-            case TOOL_PANE_RENAME_PROMPT:
             case TOOL_TERMINAL_SHARE_SELECTED:
             case TOOL_CLIPBOARD_COPY_SELECTED:
             case TOOL_FONTS_PICK:
@@ -469,7 +338,6 @@ public final class TerminalActionDispatcher {
             case TOOL_SHELL_PROGRESS:
             case TOOL_CLIPBOARD_WRITE:
             case TOOL_CLIPBOARD_READ:
-            case TOOL_PANE_ROOT_SHELL:
             case TOOL_DEVICE_RESTART:
             case TOOL_DEVICE_RESTART_RECOVERY:
             case TOOL_DEVICE_RESTART_BOOTLOADER:
@@ -558,9 +426,18 @@ public final class TerminalActionDispatcher {
      * missing Activity; both come back as error envelopes.
      */
     @NonNull
-    public JSONObject execute(@NonNull String toolName, @NonNull JSONObject arguments) {
+    public JSONObject execute(@NonNull String requestedName, @NonNull JSONObject arguments) {
+        // A retired id runs as its successor (ToolAliases): every switch below sees only today's ids.
+        // A retired directional tool (pane.focus_direction left) runs as that direction's action.
+        String directionArgument = ToolAliases.directionArgument(requestedName);
+        final String toolName = ToolAliases.canonical(requestedName,
+            directionArgument == null ? null : arguments.optString(directionArgument, null));
         if (!handles(toolName)) {
             return error(501, "not_implemented", "Not a terminal action: " + toolName);
+        }
+        if (directionArgument != null && toolName.equals(requestedName)) {
+            return error(400, "bad_request", requestedName + " needs " + directionArgument
+                + ": left, right, up or down");
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return executeOnMainThread(toolName, arguments);
@@ -629,11 +506,6 @@ public final class TerminalActionDispatcher {
         }
         // With the tiling desktop on, its windows answer the window and session tools (#418).
         if (host.tilingDesktopRunsTool(toolName)) return ok();
-        // Under the Terl desktop a window move that the desktop declined (Home in front) is not
-        // v1's: say so rather than moving a v1 window nobody sees.
-        if (host.isTerlDesktopOn() && (LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT.equals(toolName)
-            || LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT.equals(toolName)))
-            return error(409, "not_applicable", "Nothing to move: no tiled window is focused on a Workspace");
 
         try {
             switch (toolName) {
@@ -681,41 +553,24 @@ public final class TerminalActionDispatcher {
                     host.deleteWorkspace(deletedName);
                     return ok().put("name", deletedName).put("deleted", true);
 
-                case TOOL_PANE_SPLIT_VERTICAL:
-                    return doSplit(host, LinearLayout.HORIZONTAL, "vertical");
-                case TOOL_PANE_SPLIT_HORIZONTAL:
-                    return doSplit(host, LinearLayout.VERTICAL, "horizontal");
                 case TOOL_PANE_SPLIT: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.splitCurrentPaneAuto();
                     return ok().put("split", "auto");
                 }
 
-                case TOOL_PANE_FOCUS_DIRECTION: {
-                    Integer keyCode = directionToKeyCode(arguments.optString("direction", ""));
-                    if (keyCode == null) return badDirection();
-                    return ok().put("handled", host.focusPaneDirection(keyCode));
-                }
-                case TOOL_PANE_RESIZE: {
-                    Integer keyCode = directionToKeyCode(arguments.optString("direction", ""));
-                    if (keyCode == null) return badDirection();
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    return ok().put("handled", host.resizeActivePane(keyCode));
-                }
-                case TOOL_PANE_KILL_FOCUSED:
+                // A classic pane with nothing that way answers false and the stroke goes on to the shell.
+                case TOOL_PANE_FOCUS_LEFT:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_LEFT));
+                case TOOL_PANE_FOCUS_RIGHT:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_RIGHT));
+                case TOOL_PANE_FOCUS_UP:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_UP));
+                case TOOL_PANE_FOCUS_DOWN:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_DOWN));
+                case TOOL_PANE_CLOSE_FOCUSED:
                     return ok().put("killed", host.killFocusedPane());
 
-                case TOOL_PANE_LAYOUT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!arguments.has("layout")) return error(400, "bad_request", "Missing 'layout'");
-                    String layout = arguments.optString("layout", "");
-                    if (!isPaneLayout(layout)) {
-                        return error(400, "bad_request",
-                            "Invalid 'layout'; expected stack, grid, dwindle, tall, fat, horizontal, or vertical");
-                    }
-                    if (!host.applyPaneLayout(layout)) return noSession(toolName);
-                    return ok().put("layout", layout);
-                }
                 case TOOL_WALL_GO: {
                     if (!arguments.has("page")) return error(400, "bad_request", "Missing 'page'");
                     String page = arguments.optString("page", "");
@@ -740,12 +595,6 @@ public final class TerminalActionDispatcher {
                 }
                 case TOOL_MOUSE_TOGGLE:
                     return ok().put("mouseMode", host.toggleMouseMode());
-                case TOOL_PANE_NEXT_LAYOUT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.cyclePaneLayout()) return noSession(toolName);
-                    return ok().put("layout", host.activePaneLayoutPolicy());
-                }
-
                 case TOOL_PANE_OPEN: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     List<String> command = new java.util.ArrayList<>();
@@ -1224,80 +1073,12 @@ public final class TerminalActionDispatcher {
                     String text = client.signals().clipboardRead();
                     return ok().put("text", text == null ? "" : text);
                 }
-                case TOOL_PANE_EQUALIZE:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.equalizePaneLayout()) return noSession(toolName);
-                    return ok().put("equalized", true);
-                case TOOL_PANE_ROTATE: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    String direction = arguments.optString("direction", "clockwise");
-                    if (!"clockwise".equals(direction) && !"counterclockwise".equals(direction)) {
-                        return error(400, "bad_request",
-                            "Invalid 'direction'; expected clockwise or counterclockwise");
-                    }
-                    if (!host.rotatePaneLayout("clockwise".equals(direction))) return noSession(toolName);
-                    return ok().put("direction", direction);
-                }
-                case TOOL_PANE_TOGGLE_FLOAT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
-                    if (controller == null) return noSession(toolName);
-                    switch (controller.toggleFloatActivePane()) {
-                        case TerminalPaneController.FLOAT_TOGGLE_FLOATED:
-                            return ok().put("floating", true);
-                        case TerminalPaneController.FLOAT_TOGGLE_DOCKED:
-                            return ok().put("floating", false);
-                        case TerminalPaneController.FLOAT_TOGGLE_SINGLE_PANE:
-                            return error(409, "single_pane",
-                                "Floating requires at least two panes in the window");
-                        default:
-                            return noSession(toolName);
-                    }
-                }
-                case TOOL_TERMINAL_TOGGLE_SCRATCHPAD: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
-                    if (controller == null) return noSession(toolName);
-                    switch (controller.toggleScratchpad()) {
-                        case TerminalPaneController.SCRATCHPAD_TOGGLE_SHOWN:
-                            return ok().put("shown", true);
-                        case TerminalPaneController.SCRATCHPAD_TOGGLE_HIDDEN:
-                            return ok().put("shown", false);
-                        default:
-                            return noSession(toolName);
-                    }
-                }
                 case TOOL_EXTRA_KEYS_EDIT:
                     host.showExtraKeysRowEditor();
                     return ok();
-                case TOOL_WORKSPACE_PICKER:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.showWorkspacePicker();
-                    return ok();
-                case TOOL_WORKSPACE_SAVE_PROMPT:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.promptSaveWorkspace();
-                    return ok();
-                case TOOL_PANE_MOVE_TO_EDGE: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!arguments.has("edge")) return error(400, "bad_request", "Missing 'edge'");
-                    String edge = arguments.optString("edge", "");
-                    if (!isPaneEdge(edge)) {
-                        return error(400, "bad_request", "Invalid 'edge'; expected left, right, up, or down");
-                    }
-                    if (!host.moveFocusedPaneToEdge(edge)) {
-                        return error(409, "single_pane", "Moving to an edge requires at least two panes");
-                    }
-                    return ok().put("edge", edge);
-                }
-
                 case TOOL_WINDOW_NEW:
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.createNewWindow();
-                    return ok();
-                case TOOL_WINDOW_CLOSE:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.closeCurrentWindow();
                     return ok();
                 case TOOL_WINDOW_NEXT:
                     host.switchWindow(true);
@@ -1306,38 +1087,30 @@ public final class TerminalActionDispatcher {
                     host.switchWindow(false);
                     return ok();
 
-                case TOOL_SESSION_NEW: {
-                    TermuxTerminalSessionActivityClient client = host.sessionClient();
-                    if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    String name = arguments.optString("name", "").trim();
-                    boolean failsafe = arguments.optBoolean("failsafe", false);
-                    // From Home, a Home float; a failsafe shell always gets its own session.
-                    if (!failsafe && host.openNewTerminalOnHome(name.isEmpty() ? null : name))
+                case TOOL_PANE_NEW: {
+                    // From Home, a Home float; with split panes, a split; else a new shell of the
+                    // Workspace on screen (#357), the one way to a fresh shell with splits off.
+                    if (host.openNewTerminalOnHome(null)) return ok();
+                    if (host.isSplitPanesEnabled()) {
+                        host.splitCurrentPaneAuto();
                         return ok();
-                    // A new session of the Workspace on screen (#357).
-                    client.addNewSessionInPlace(failsafe, name.isEmpty() ? null : name);
-                    return ok();
-                }
-                case TOOL_SESSION_BROWSER:
-                    host.showSessionBrowser();
-                    return ok().put("browserOpen", true);
-                case TOOL_SESSION_PANEL:
-                    host.toggleSessionsPanel();
-                    return ok().put("panelOpen", host.isSessionsPanelShowing());
-                case TOOL_SESSION_CLONE_CURRENT:
-                    if (!host.cloneCurrentBrowserSession()) return noSession(toolName);
-                    return ok().put("cloned", true);
-                case TOOL_SESSION_NEXT:
-                case TOOL_SESSION_PREVIOUS: {
+                    }
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
                     if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    client.switchToSession(TOOL_SESSION_NEXT.equals(toolName));
+                    client.addNewSessionInPlace(false, null);
                     return ok();
                 }
-                case TOOL_SESSION_CLOSE_CURRENT:
-                    host.closeCurrentSession();
+                case TOOL_OVERVIEW_TOGGLE:
+                    host.toggleOverview();
                     return ok();
-
+                // Classic's Workspace steps through its sessions.
+                case TOOL_WORKSPACE_NEXT:
+                case TOOL_WORKSPACE_PREVIOUS: {
+                    TermuxTerminalSessionActivityClient client = host.sessionClient();
+                    if (client == null) return error(503, "unavailable", "Session client is not ready");
+                    client.switchToSession(TOOL_WORKSPACE_NEXT.equals(toolName));
+                    return ok();
+                }
                 case TOOL_TERMINAL_TOGGLE_TOOLBAR:
                     host.toggleTerminalToolbar();
                     return ok();
@@ -1367,7 +1140,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL:
                     return ok().put("cursorTrailEnabled", host.toggleCursorTrail());
                 case TOOL_APPEARANCE_SURFACE_EDITOR:
-                case TOOL_APPEARANCE_GLASS_LAB_LEGACY:
                     host.openSurfaceEditor();
                     return ok();
                 case TOOL_APP_OPEN_SETTINGS:
@@ -1469,12 +1241,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_APP_OPEN_APP_DRAWER:
                     host.openAppDrawer();
                     return ok();
-                case TOOL_APP_OPEN_DRAWER:
-                    host.showSessionBrowser();
-                    return ok();
-                case TOOL_APP_CLOSE_DRAWER:
-                    host.sheetController().dismiss();
-                    return ok();
                 case TOOL_TERMINAL_ACTION_SHEET:
                     return host.showTerminalActionSheet(null) ? ok() : noSession(toolName);
 
@@ -1491,11 +1257,6 @@ public final class TerminalActionDispatcher {
                     return ok().put("index", sessionIndex);
                 }
 
-                case TOOL_WINDOW_RENAME_PROMPT:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.promptCurrentWindowRename())
-                        return error(409, "no_window", "There is no window to rename");
-                    return ok();
                 case TOOL_TERMINAL_SHARE_SELECTED:
                 case TOOL_CLIPBOARD_COPY_SELECTED: {
                     com.termux.view.TerminalView view = host.focusedView();
@@ -1513,13 +1274,6 @@ public final class TerminalActionDispatcher {
                         ClipboardHistory.copy(host.context(), selected);
                     }
                     return ok().put("characters", selected.length());
-                }
-
-                case TOOL_SESSION_RENAME_PROMPT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.promptCurrentSessionRename())
-                        return error(409, "no_session", "There is no session to rename");
-                    return ok();
                 }
 
                 case TOOL_PANE_RENAME_PROMPT: {
@@ -1543,75 +1297,6 @@ public final class TerminalActionDispatcher {
                             + "; the current session has " + host.currentWindowCount());
                     }
                     return ok().put("index", index);
-                }
-
-                case TOOL_WINDOW_MOVE:
-                case TOOL_WINDOW_MOVE_LEFT:
-                case TOOL_WINDOW_MOVE_RIGHT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    String to = TOOL_WINDOW_MOVE_LEFT.equals(toolName) ? "left"
-                        : TOOL_WINDOW_MOVE_RIGHT.equals(toolName) ? "right"
-                        : arguments.has("to") ? arguments.optString("to", "") : null;
-                    if (to == null) return error(400, "bad_request", "Missing 'to'");
-                    int count = host.currentWindowCount();
-                    int from = host.currentWindowIndex();
-                    if (count <= 0 || from < 0 || from >= count) {
-                        return error(409, "no_window", "There is no window to move");
-                    }
-                    int target = WindowReorderPolicy.targetIndex(to, from, count);
-                    if (target == WindowReorderPolicy.INVALID) {
-                        return error(400, "bad_request", "Invalid 'to'; expected left, right, or a"
-                            + " place from 1 to " + count);
-                    }
-                    if (!host.moveWindow(from, target)) {
-                        return error(409, "no_window", "There is no window to move");
-                    }
-                    // Places counted from 1, as 'to' takes them.
-                    return ok().put("from", from + 1).put("to", target + 1);
-                }
-
-                case TOOL_PANE_CONSUME: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    int side = ColumnPolicy.side(
-                        arguments.has("from") ? arguments.optString("from", "") : null);
-                    if (side == ColumnPolicy.INVALID) {
-                        return error(400, "bad_request", "Invalid 'from'; expected left or right");
-                    }
-                    boolean fromLeft = side == ColumnPolicy.LEFT;
-                    String named = fromLeft ? "left" : "right";
-                    int source = ColumnPolicy.consumeSource(host.currentWindowIndex(),
-                        host.currentWindowCount(), fromLeft);
-                    if (source == ColumnPolicy.INVALID || !host.consumeWindow(fromLeft)) {
-                        return error(409, "no_window",
-                            "There is no window to the " + named + " to consume");
-                    }
-                    // Places counted from 1, as window.move counts them.
-                    return ok().put("from", named).put("consumed", source + 1)
-                        .put("window", host.currentWindowIndex() + 1);
-                }
-
-                case TOOL_PANE_EXPEL: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    int side = ColumnPolicy.side(
-                        arguments.has("to") ? arguments.optString("to", "") : null);
-                    if (side == ColumnPolicy.INVALID) {
-                        return error(400, "bad_request", "Invalid 'to'; expected left or right");
-                    }
-                    boolean toLeft = side == ColumnPolicy.LEFT;
-                    if (host.isDisplayWindowInFront()) {
-                        return error(409, "display_window",
-                            "The display window is in front; it has no pane to expel");
-                    }
-                    if (ColumnPolicy.expelTarget(host.currentWindowIndex(),
-                            host.currentWindowCount(), toLeft) == ColumnPolicy.INVALID) {
-                        return error(409, "no_window", "There is no window to expel a pane from");
-                    }
-                    if (!host.expelPane(toLeft)) {
-                        return error(409, "single_pane",
-                            "Expelling requires a window with more than one pane");
-                    }
-                    return ok().put("to", toLeft ? "left" : "right")
-                        .put("window", host.currentWindowIndex() + 1);
                 }
 
                 case TOOL_WINDOW_RENAME: {
@@ -1825,13 +1510,13 @@ public final class TerminalActionDispatcher {
                     return ok();
                 }
 
-                case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
+                case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
                     return error(409, "not_applicable", "Only a Workspace of the tiling desktop has Auto tile");
                 // The tiling desktop runs these two (#421); here it changed nothing, or is off.
-                case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
+                case LauncherToolRegistry.TOOL_PANE_FLOAT:
                     return error(409, "not_applicable",
                         "Nothing to float: no tiled or floating window is focused on a Workspace");
-                case LauncherToolRegistry.TOOL_WINDOW_PIN:
+                case LauncherToolRegistry.TOOL_PANE_PIN:
                     return error(409, "not_applicable", "Nothing to pin: the focused window is not floating");
                 default:
                     // The desktop declined it (Home in front, no such Workspace, nothing to move):
@@ -1849,16 +1534,6 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    @NonNull
-    private JSONObject doSplit(@NonNull TerminalHost host, int orientation, @NonNull String label) {
-        if (!host.isSplitPanesEnabled()) return splitsDisabled();
-        host.splitCurrentPane(orientation);
-        try {
-            return ok().put("split", label);
-        } catch (JSONException e) {
-            return ok();
-        }
-    }
 
     /**
      * Read-only snapshot, so a caller can tell what the split/window state is
@@ -1959,33 +1634,8 @@ public final class TerminalActionDispatcher {
         return Math.round((nanos / 1_000_000d) * 1000d) / 1000d;
     }
 
-    @Nullable
-    private static Integer directionToKeyCode(@NonNull String direction) {
-        switch (direction.toLowerCase(Locale.US)) {
-            case "left": return KeyEvent.KEYCODE_DPAD_LEFT;
-            case "right": return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case "up": return KeyEvent.KEYCODE_DPAD_UP;
-            case "down": return KeyEvent.KEYCODE_DPAD_DOWN;
-            default: return null;
-        }
-    }
 
-    private static boolean isPaneLayout(@NonNull String layout) {
-        return TerminalPaneController.LAYOUT_STACK.equals(layout)
-            || TerminalPaneController.LAYOUT_GRID.equals(layout)
-            || TerminalPaneController.LAYOUT_DWINDLE.equals(layout)
-            || TerminalPaneController.LAYOUT_TALL.equals(layout)
-            || TerminalPaneController.LAYOUT_FAT.equals(layout)
-            || TerminalPaneController.LAYOUT_HORIZONTAL.equals(layout)
-            || TerminalPaneController.LAYOUT_VERTICAL.equals(layout);
-    }
 
-    private static boolean isPaneEdge(@NonNull String edge) {
-        return TerminalPaneController.EDGE_LEFT.equals(edge)
-            || TerminalPaneController.EDGE_RIGHT.equals(edge)
-            || TerminalPaneController.EDGE_UP.equals(edge)
-            || TerminalPaneController.EDGE_DOWN.equals(edge);
-    }
 
     @NonNull
     private static JSONObject badDirection() {

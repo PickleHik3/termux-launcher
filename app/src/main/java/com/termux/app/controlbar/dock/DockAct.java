@@ -116,9 +116,10 @@ public final class DockAct {
         return new DockAct(Kind.TEXT, text, enter);
     }
 
+    /** Runs action {@code id}; a retired id is stored and read as its successor (ToolAliases). */
     @NonNull
     public static DockAct action(@NonNull String id) {
-        return new DockAct(Kind.ACTION, id, false);
+        return new DockAct(Kind.ACTION, com.termux.shared.termux.tools.ToolAliases.canonical(id), false);
     }
 
     /** Opens an app: {@code spec} is a package, or {@code package/activity}. */

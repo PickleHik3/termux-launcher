@@ -144,6 +144,9 @@ fails when the catalogue has gone stale.
   own `hashCode`/`equals`: `KeyValue.hashCode` delegates to the payload, and
   tool keys are freshly built on every `getKeyByName`, so without them a tool
   key could not be looked up in the key maps `addExtraKeys` uses.
+  The bundled space bar's four diagonal swipes (`bottom_row.xml`,
+  `termux_launcher_qwerty.xml`) move pane focus left, right, up and down
+  (`pane.focus_*`, 2026-12-08); they named the retired window and session steps.
 - Split keyboard type (local addition): the new file `SplitLayout.java`, the
   `LayoutModifier.gapUnits`/`LayoutModifier.split` delegates in front of it,
   `Keyboard2View.setSplitGapUnits`/`getSplitGapUnits`/`getSplitGapBounds`, and

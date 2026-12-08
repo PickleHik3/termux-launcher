@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,12 +35,12 @@ public final class TerlHintCard {
 
     /** The actions the card names in its own words; a tool outside them wears its registry title. */
     public enum Family {
-        TERMINAL(Group.OPEN_CLOSE), NEW_BAY(Group.OPEN_CLOSE), CLOSE(Group.OPEN_CLOSE), POP_OUT(Group.OPEN_CLOSE),
-        FOCUS(Group.FOCUS), FOCUS_ENDS(Group.FOCUS), CENTRE(Group.FOCUS),
-        MOVE(Group.MOVE), CONSUME(Group.MOVE),
-        SPLIT(Group.RESIZE_SPLIT), SPLIT_OTHER(Group.RESIZE_SPLIT), WIDTH_NEXT(Group.RESIZE_SPLIT),
-        WIDTH_PREVIOUS(Group.RESIZE_SPLIT), WIDTH_NUDGE(Group.RESIZE_SPLIT), HEIGHT_NUDGE(Group.RESIZE_SPLIT),
-        FULL_WIDTH(Group.RESIZE_SPLIT),
+        NEW_PANE(Group.OPEN_CLOSE), NEW_WINDOW(Group.OPEN_CLOSE), CLOSE(Group.OPEN_CLOSE), POP_OUT(Group.OPEN_CLOSE),
+        FOCUS(Group.FOCUS), FOCUS_ENDS(Group.FOCUS), WINDOW_STEP(Group.FOCUS),
+        MOVE(Group.MOVE),
+        SPLIT(Group.RESIZE_SPLIT), SPLIT_OTHER(Group.RESIZE_SPLIT), SIZE_NEXT(Group.RESIZE_SPLIT),
+        SIZE_PREVIOUS(Group.RESIZE_SPLIT), WIDTH(Group.RESIZE_SPLIT), HEIGHT(Group.RESIZE_SPLIT),
+        MAXIMISE(Group.RESIZE_SPLIT),
         GO(Group.WORKSPACES), SEND(Group.WORKSPACES), WORKSPACE_STEP(Group.WORKSPACES),
         FLOAT(Group.LAYOUT), FULL_SCREEN(Group.LAYOUT), TAB(Group.LAYOUT), AUTO_TILE(Group.LAYOUT),
         OVERVIEW(Group.TOOLS), SEARCH(Group.TOOLS), EDIT_MODE(Group.TOOLS);
@@ -144,55 +145,53 @@ public final class TerlHintCard {
     /** The family {@code toolName} belongs to, or null for a tool the card names by its title. */
     @Nullable
     public static Family familyOf(@NonNull String toolName) {
-        switch (toolName) {
-            case LauncherToolRegistry.TOOL_WINDOW_NEW: return Family.TERMINAL;
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY: return Family.NEW_BAY;
-            case LauncherToolRegistry.TOOL_WINDOW_CLOSE: return Family.CLOSE;
-            case LauncherToolRegistry.TOOL_WINDOW_POP_OUT: return Family.POP_OUT;
+        switch (ToolAliases.canonical(toolName)) {
+            case LauncherToolRegistry.TOOL_PANE_NEW: return Family.NEW_PANE;
+            case LauncherToolRegistry.TOOL_WINDOW_NEW: return Family.NEW_WINDOW;
+            case LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED: return Family.CLOSE;
+            case LauncherToolRegistry.TOOL_PANE_POP_OUT: return Family.POP_OUT;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT:
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT:
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_UP:
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_DOWN:
+                return Family.FOCUS;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_FIRST:
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_LAST:
+                return Family.FOCUS_ENDS;
             case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:
             case LauncherToolRegistry.TOOL_WINDOW_NEXT:
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_UP:
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_DOWN:
-            case LauncherToolRegistry.TOOL_SESSION_PREVIOUS:
-            case LauncherToolRegistry.TOOL_SESSION_NEXT:
-                return Family.FOCUS;
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_FIRST:
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_LAST:
-                return Family.FOCUS_ENDS;
-            case LauncherToolRegistry.TOOL_WINDOW_CENTRE: return Family.CENTRE;
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT:
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT:
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_UP:
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_DOWN:
+                return Family.WINDOW_STEP;
+            case LauncherToolRegistry.TOOL_PANE_MOVE_LEFT:
+            case LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT:
+            case LauncherToolRegistry.TOOL_PANE_MOVE_UP:
+            case LauncherToolRegistry.TOOL_PANE_MOVE_DOWN:
                 return Family.MOVE;
-            case LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT:
-            case LauncherToolRegistry.TOOL_WINDOW_CONSUME_RIGHT:
-                return Family.CONSUME;
-            case LauncherToolRegistry.TOOL_WINDOW_SPLIT: return Family.SPLIT;
-            case LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER: return Family.SPLIT_OTHER;
-            case LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT: return Family.WIDTH_NEXT;
-            case LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS: return Family.WIDTH_PREVIOUS;
-            case LauncherToolRegistry.TOOL_WINDOW_NARROWER:
-            case LauncherToolRegistry.TOOL_WINDOW_WIDER:
-                return Family.WIDTH_NUDGE;
-            case LauncherToolRegistry.TOOL_WINDOW_SHORTER:
-            case LauncherToolRegistry.TOOL_WINDOW_TALLER:
-                return Family.HEIGHT_NUDGE;
-            case LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH: return Family.FULL_WIDTH;
+            case LauncherToolRegistry.TOOL_PANE_SPLIT: return Family.SPLIT;
+            case LauncherToolRegistry.TOOL_PANE_SPLIT_OTHER: return Family.SPLIT_OTHER;
+            case LauncherToolRegistry.TOOL_PANE_SIZE_NEXT: return Family.SIZE_NEXT;
+            case LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS: return Family.SIZE_PREVIOUS;
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE:
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_INCREASE:
+                return Family.WIDTH;
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_DECREASE:
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE:
+                return Family.HEIGHT;
+            case LauncherToolRegistry.TOOL_PANE_MAXIMISE: return Family.MAXIMISE;
             case LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS:
             case LauncherToolRegistry.TOOL_WORKSPACE_NEXT:
                 return Family.WORKSPACE_STEP;
-            case LauncherToolRegistry.TOOL_WINDOW_FLOAT: return Family.FLOAT;
-            case LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN: return Family.FULL_SCREEN;
-            case LauncherToolRegistry.TOOL_WINDOW_TAB: return Family.TAB;
-            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE: return Family.AUTO_TILE;
-            case LauncherToolRegistry.TOOL_SESSION_BROWSER: return Family.OVERVIEW;
+            case LauncherToolRegistry.TOOL_PANE_FLOAT: return Family.FLOAT;
+            case LauncherToolRegistry.TOOL_PANE_FULLSCREEN: return Family.FULL_SCREEN;
+            case LauncherToolRegistry.TOOL_PANE_TAB: return Family.TAB;
+            case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE: return Family.AUTO_TILE;
+            case LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE: return Family.OVERVIEW;
             case LauncherToolRegistry.TOOL_BAR_SEARCH: return Family.SEARCH;
             case LauncherToolRegistry.TOOL_EDIT_MODE_OPEN: return Family.EDIT_MODE;
             default:
-                // window.go.N has no default chord, so no card row (the tools stay).
-                if (toolName.startsWith(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX)) return Family.GO;
-                if (toolName.startsWith(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX)) return Family.SEND;
+                // pane.go.N has no default chord, so no card row (the tools stay).
+                String canonical = ToolAliases.canonical(toolName);
+                if (canonical.startsWith(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX)) return Family.GO;
+                if (canonical.startsWith(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX)) return Family.SEND;
                 return null;
         }
     }

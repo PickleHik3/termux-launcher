@@ -201,9 +201,9 @@ public class TilingDesktopTest {
     @Test public void aNewTerminalSplitsTheFocusedWindowAlongItsLongerSide() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.run(TilingInput.Command.UP);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         assertEquals(3, desktop.stack().workspace(1).groups().size());
@@ -227,9 +227,9 @@ public class TilingDesktopTest {
     @Test public void theFourthWindowOpensANewBayToTheRightAndTheViewMovesToIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         int[] first = bounds(frame(desktop, 1));
@@ -243,10 +243,10 @@ public class TilingDesktopTest {
     @Test public void leaderShiftEnterOpensAFullScreenWindowRightOfTheOneInFront() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW_BAY));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW));
         idle();
 
         assertEquals(3, desktop.stack().focusedWindowId());
@@ -262,9 +262,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         idle();
         assertTrue(desktop.isAutoTile(1));
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE));
         assertFalse(desktop.isAutoTile(1));
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         int[] first = bounds(frame(desktop, 1));
@@ -485,7 +485,7 @@ public class TilingDesktopTest {
     @NonNull private TilingDesktop twoRows() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         return desktop;
     }
@@ -613,7 +613,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         view.setLook(glassLook(true));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
         for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
@@ -676,7 +676,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         view.setLook(glassLook(true));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
         for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
@@ -767,7 +767,7 @@ public class TilingDesktopTest {
                 overWallpaper(tile), tile.mTabBar.barBox(), atBottom);
 
             desktop.run(TilingInput.Command.DOWN);
-            desktop.run(TilingInput.Command.NEW_TERMINAL);
+            desktop.run(TilingInput.Command.NEW_PANE);
             desktop.toggleFrontFloat();
             desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 400f, 400f));
             idle();
@@ -782,7 +782,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         view.setLook(solidLook(0, false));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame focused = null;
         for (TilingWindow window : desktop.stack().workspace(1).windows()) {
@@ -835,7 +835,7 @@ public class TilingDesktopTest {
         List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
         for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
@@ -862,7 +862,7 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         view.setLook(glassLook(true));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame focused = null;
         for (TilingWindow window : desktop.stack().workspace(1).windows()) {
@@ -901,7 +901,7 @@ public class TilingDesktopTest {
         List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame focused = null;
         for (TilingWindow window : desktop.stack().workspace(1).windows()) {
@@ -948,7 +948,7 @@ public class TilingDesktopTest {
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
         });
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame tile = view.frameOf(desktop.stack().workspace(1).windows().get(0).id());
         com.termux.app.chrome.SharedFrameDrawable glass = (com.termux.app.chrome.SharedFrameDrawable) tile.getBackground();
@@ -973,7 +973,7 @@ public class TilingDesktopTest {
         List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame focused = null;
         for (TilingWindow window : desktop.stack().workspace(1).windows()) {
@@ -1158,7 +1158,7 @@ public class TilingDesktopTest {
     @Test public void aSidewaysSwipeOnATerminalMovesTheRowAtOnceAndStepsOnReleaseThoughTheFrameMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         desktop.focusWindow(1);
         idle();
@@ -1179,7 +1179,7 @@ public class TilingDesktopTest {
     @Test public void aSecondFingerAnywhereCancelsAHeldRowSwipeAndTheLiftStepsNothing() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         desktop.focusWindow(1);
         idle();
@@ -1243,7 +1243,7 @@ public class TilingDesktopTest {
     @Test public void theRowFoldingUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         desktop.focusWindow(1);
         idle();
@@ -1314,41 +1314,20 @@ public class TilingDesktopTest {
         idle();
         int half = bounds(frame(desktop, 1))[3];
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SIZE_NEXT));
         idle();
         assertTrue("two thirds", bounds(frame(desktop, 1))[3] > half);
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS));
         idle();
         assertEquals("back to a half", half, bounds(frame(desktop, 1))[3], 2);
 
         int width = bounds(frame(desktop, 1))[2];
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NARROWER));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE));
         idle();
         assertEquals("no edge beside it: nothing moves", width, bounds(frame(desktop, 1))[2]);
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_TALLER));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE));
         idle();
         assertTrue("its own edge pushed down", bounds(frame(desktop, 1))[3] > half);
-    }
-
-    @Test public void leaderBracketJoinsTheNeighboursColumnAtItsWidth() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.focusWindow(1);
-        // Two thirds, then back to a half.
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT));
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS));
-        desktop.focusWindow(2);
-        idle();
-        int half = bounds(frame(desktop, 1))[2];
-
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT));
-        idle();
-
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals(1, one.groups().size());
-        assertEquals(half, bounds(frame(desktop, 2))[2]);
-        assertTrue("under it", bounds(frame(desktop, 2))[1] > bounds(frame(desktop, 1))[1]);
     }
 
     @Test public void pageDownFromHomeGoesToWorkspaceOneAndPageUpBack() {
@@ -1364,10 +1343,10 @@ public class TilingDesktopTest {
     @Test public void leaderOPopsTheWindowOutFloatingAndPinned() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_POP_OUT));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_POP_OUT));
         idle();
 
         assertTrue(desktop.stack().window(2).isFloat());
@@ -1377,12 +1356,12 @@ public class TilingDesktopTest {
     @Test public void leaderHomeAndEndFocusTheFirstAndLastColumn() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FOCUS_FIRST));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS_FIRST));
         assertEquals(1, desktop.stack().focusedWindowId());
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FOCUS_LAST));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS_LAST));
         assertEquals(3, desktop.stack().focusedWindowId());
     }
 
@@ -1390,12 +1369,12 @@ public class TilingDesktopTest {
         TilingDesktop desktop = twoRows();
         int[] before = bounds(frame(desktop, 2));
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_MAXIMISE));
         idle();
         assertTrue("it takes the whole view", bounds(frame(desktop, 2))[3] > before[3]);
         assertFalse("not full screen", desktop.frontFullScreen());
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_MAXIMISE));
         idle();
         assertArrayEquals("back where it was", before, bounds(frame(desktop, 2)));
     }
@@ -1406,7 +1385,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SPLIT_OTHER));
         idle();
 
         assertEquals("portrait's other way is side by side", 2, desktop.stack().workspace(1).groups().size());
@@ -1528,7 +1507,7 @@ public class TilingDesktopTest {
     @Test public void theSnapshotIsACopyWithTheDesktopsIds() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         com.termux.app.tiling.TilingStack copy = desktop.snapshot();
@@ -1542,7 +1521,7 @@ public class TilingDesktopTest {
     @Test public void aWindowMovedToTheWaitingWorkspaceStartsANewOneAndTheFrontStays() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         int[] told = {0};
         desktop.setFrontListener(() -> told[0]++);
@@ -1571,7 +1550,7 @@ public class TilingDesktopTest {
     @Test public void aWindowJoinsAnotherAsATabAndGoToChangesThePlace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         assertTrue(desktop.joinTab(2, 1));
@@ -1596,7 +1575,7 @@ public class TilingDesktopTest {
         assertEquals(TilingStack.NO_WINDOW, desktop.frontFocusedWindowId());
 
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         assertTrue(told[0] >= 2);
@@ -1610,7 +1589,7 @@ public class TilingDesktopTest {
     @Test public void focusingAWindowByItsMarkGoesToItsPlace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
 
         assertTrue(desktop.focusWindow(1));
         assertEquals(1, desktop.frontFocusedWindowId());
@@ -1634,9 +1613,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000));
         assertTrue("the move down came to rest", rests[0] > 0);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000));
         int before = rests[0];
         // From the second bay into the first: the row slides a bay.
@@ -1653,7 +1632,7 @@ public class TilingDesktopTest {
     @Test public void upAndDownMoveBetweenTheRowsOfABay() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
 
         desktop.run(TilingInput.Command.UP);
         assertEquals(1, desktop.stack().focusedWindowId());
@@ -1668,7 +1647,7 @@ public class TilingDesktopTest {
     @Test public void fromHomeANewTerminalOpensTheWaitingWorkspace() {
         TilingDesktop desktop = start();
 
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
         assertEquals(Place.workspace(2), desktop.stack().current());
@@ -1678,7 +1657,7 @@ public class TilingDesktopTest {
     @Test public void aShellThatEndsClosesItsWindow() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
 
         assertFalse("a widget's id is not the desktop's", desktop.onHostedShellEnded(42));
         assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
@@ -1795,7 +1774,7 @@ public class TilingDesktopTest {
         long a = first.stack().focusedWindowId();
         first.linuxWindowOpened(70, "firefox", null, false);
         long linux = first.windowOfLinux(70);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
         long c = first.stack().focusedWindowId();
         first.onPause();
         restartActivity(first);
@@ -1818,9 +1797,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         assertTrue(desktop.setAutoTile(1, false));
         long a = desktop.stack().focusedWindowId();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         long b = desktop.stack().focusedWindowId();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         long c = desktop.stack().focusedWindowId();
         assertTrue(desktop.stack().stack(b, a));
         idle();
@@ -1842,7 +1821,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         assertTrue(desktop.setAutoTile(1, false));
         desktop.linuxWindowOpened(70, "firefox", null, false);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long linux = desktop.windowOfLinux(70);
         desktop.focusWindow(linux);
@@ -1864,7 +1843,7 @@ public class TilingDesktopTest {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
         first.linuxWindowOpened(70, "firefox", null, false);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
         assertTrue(first.onTool("window.send.2"));
         first.closeShellWindowNow(first.stack().workspace(1).windows().get(0).id());
         assertTrue(first.goTo(Place.workspace(1)));
@@ -1920,7 +1899,7 @@ public class TilingDesktopTest {
         // whether or not its shell has a process yet.
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         TerminalSession shell = host.live.get(desktop.handleOf(2));
         host.busy.add(shell);
 
@@ -1937,7 +1916,7 @@ public class TilingDesktopTest {
     @Test public void closeAsksWhileAProgramRunsAndClosesAnIdleShellAtOnce() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         TerminalSession running = host.live.get(desktop.handleOf(2));
         host.busy.add(running);
 
@@ -1964,8 +1943,8 @@ public class TilingDesktopTest {
     @Test public void aPillsCloseKeepsTheKeyboardEvenWhenTheLastWindowGoes() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.focusWindow(2));
         idle();
@@ -2030,7 +2009,7 @@ public class TilingDesktopTest {
     @Test public void exitInTheFocusedShellKeepsTheKeyboardForItsNeighbour() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.focusWindow(2));
         idle();
@@ -2059,7 +2038,7 @@ public class TilingDesktopTest {
     @Test public void focusMovingBetweenWindowsKeepsTheKeyboard() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.focusWindow(1));
         idle();
@@ -2102,7 +2081,7 @@ public class TilingDesktopTest {
     @Test public void aRestartBringsBackWorkspacesColumnsAndFocusAndReattachesTheShells() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
         first.run(TilingInput.Command.UP);
         TerminalSession focusedShell = host.created.get(0);
         first.onPause();
@@ -2123,7 +2102,7 @@ public class TilingDesktopTest {
     @Test public void aFreshStartNeverComesBackFullScreenButARecreateDoes() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
         idle();
         first.setFrontFullScreen(true);
         first.onPause();
@@ -2235,9 +2214,9 @@ public class TilingDesktopTest {
     @Test public void aMinimisedTabGroupComesBackWholeAndMinimisesNothingElse() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.joinTab(2, 1));
         assertTrue(desktop.joinTab(3, 2));
@@ -2375,7 +2354,7 @@ public class TilingDesktopTest {
     @Test public void aLinuxAppOpensAsAWindowAfterTheFocusedOneAndTakesTheKeyboard() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.run(TilingInput.Command.UP);
 
         desktop.linuxWindowOpened(70, "firefox", "Firefox", false);
@@ -2497,7 +2476,7 @@ public class TilingDesktopTest {
         desktop.openDisplay();
         assertEquals(WindowKind.DISPLAY, desktop.frontKind());
         assertTrue(host.display.attached);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertFalse(host.display.focusedNow);
         desktop.run(TilingInput.Command.LEFT);
         desktop.run(TilingInput.Command.LEFT);
@@ -2592,7 +2571,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.linuxWindowOpened(70, "firefox", null, false);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         startWorkspace(desktop);
         startWorkspace(desktop);
         startWorkspace(desktop);
@@ -2614,7 +2593,7 @@ public class TilingDesktopTest {
         first.run(TilingInput.Command.DOWN);
         first.linuxWindowOpened(70, "firefox", null, false);
         first.linuxWindowOpened(71, "gimp", null, false);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
         long firefox = first.windowOfLinux(70);
         long gimp = first.windowOfLinux(71);
         first.onPause();
@@ -2689,7 +2668,7 @@ public class TilingDesktopTest {
         idle();
         long first = desktop.frontFocusedWindowId();
         desktop.stack().setWorkingDirectory(first, "/proj");
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long second = desktop.frontFocusedWindowId();
         desktop.stack().setWorkingDirectory(second, "/proj/sub");
@@ -3135,9 +3114,9 @@ public class TilingDesktopTest {
             @NonNull @Override public String appIdOf(long linuxId) { return ""; }
         });
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
@@ -3225,7 +3204,7 @@ public class TilingDesktopTest {
     @Test public void aSlideSidewaysSettlesOnTheNearestWindowAndStaysInTheMode() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertEquals(2, desktop.frontFocusedWindowId());
 
@@ -3296,7 +3275,7 @@ public class TilingDesktopTest {
     @Test public void aWindowCarriedOntoAnothersCentreJoinsItAsATab() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] from = centreOf(frame(desktop, 2));
         float[] one = centreOf(frame(desktop, 1));
@@ -3312,7 +3291,7 @@ public class TilingDesktopTest {
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] from = centreOf(frame(desktop, 2));
         float[] one = centreOf(frame(desktop, 1));
@@ -3330,8 +3309,8 @@ public class TilingDesktopTest {
     @Test public void aDropBeforeTheFirstBayOrIntoAnEmptyWorkspaceMovesTheWindowThere() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] span = {0f, 0f, 1000f, 2000f};
         List<com.termux.app.tiling.navigation.NavigationDrop.Tile> columns = Arrays.asList(
@@ -3355,8 +3334,8 @@ public class TilingDesktopTest {
     @Test public void aTabCarriedOutBesideAnotherWindowLeavesItsGroupAndALoneWindowStopsBeingOne() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         float[] span = {0f, 0f, 2020f, 2000f};
@@ -3385,9 +3364,9 @@ public class TilingDesktopTest {
     @Test public void aTabCarriedOntoAnotherWindowsCentreJoinsItsGroupAndTheOldGroupKeepsItsOthers() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         assertTrue(desktop.joinTab(3, 1));
         idle();
@@ -3418,7 +3397,7 @@ public class TilingDesktopTest {
     @Test public void aTabCarriedIntoEmptySpaceBecomesAWindowOfItsOwnThere() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
 
@@ -3435,7 +3414,7 @@ public class TilingDesktopTest {
     @Test public void aWholeStackCarriedIntoEmptySpaceStaysWhereItWas() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
 
@@ -3448,7 +3427,7 @@ public class TilingDesktopTest {
     @Test public void aHoldOnATabTurnsNavigationOnAndTheEndOfItsCarryTurnsItOff() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         assertFalse(desktop.isNavigating());
@@ -3484,8 +3463,8 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         desktop.stack().focusWindow(shownFirst ? 1 : 2);
         desktop.onRoomChanged();
@@ -3601,7 +3580,7 @@ public class TilingDesktopTest {
     @Test public void tabTearHandsOffThroughDrop() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
@@ -3636,7 +3615,7 @@ public class TilingDesktopTest {
     @Test public void aTornTabCarryRunsOnTheCarrysEdgeTickerAsAWindowDoes() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
@@ -3661,7 +3640,7 @@ public class TilingDesktopTest {
     @Test public void aTabTornAndReleasedAtOnceEndsTheCarry() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
@@ -3688,7 +3667,7 @@ public class TilingDesktopTest {
     @Test public void aPillLiftedAndReleasedAtOnceEndsTheCarry() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
         TitleBar.Box pill = top.mTabBar.pillBox();
@@ -3711,7 +3690,7 @@ public class TilingDesktopTest {
     @Test public void tilePillFirstMoveToEdgeStartsDwell() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
         TitleBar.Box pill = top.mTabBar.pillBox();
@@ -3735,7 +3714,7 @@ public class TilingDesktopTest {
     @Test public void shownTabCanTearPastItsOwnLastBay() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.joinTab(2, 1));
         idle();
         TilingDesktopView.WindowFrame top = frame(desktop, 2);
@@ -3785,7 +3764,7 @@ public class TilingDesktopTest {
     @Test public void endBayDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         int[] before = bounds(frame(desktop, 1));
         float[] from = centreOf(frame(desktop, 1));
@@ -3810,7 +3789,7 @@ public class TilingDesktopTest {
     @Test public void floatPillReleaseAfterHoldTimeoutOpensControls() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -3832,7 +3811,7 @@ public class TilingDesktopTest {
     @Test public void aWindowDroppedOnAnotherWindowsTopHalfStandsAboveIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] span = {0f, 0f, 1000f, 2000f};
         List<com.termux.app.tiling.navigation.NavigationDrop.Tile> columns = Arrays.asList(
@@ -3853,8 +3832,8 @@ public class TilingDesktopTest {
     @Test public void theTopOfAStackCarriedIntoTheGapBesideItGetsAColumnOfItsOwn() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         assertTrue(desktop.stack().stack(2, 1));
         idle();
         assertEquals(2, desktop.stack().workspace(1).groups().size());
@@ -3877,7 +3856,7 @@ public class TilingDesktopTest {
     @Test public void aWindowHeldAtTheBottomEdgeIsCarriedDownToTheNextWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] from = centreOf(frame(desktop, 2));
 
@@ -3930,7 +3909,7 @@ public class TilingDesktopTest {
         // Right: held at the row's end, no bay beyond, the drop makes a bay past the end.
         TilingDesktop right = start();
         right.run(TilingInput.Command.DOWN);
-        right.run(TilingInput.Command.NEW_TERMINAL);
+        right.run(TilingInput.Command.NEW_PANE);
         idle();
         assertEquals(Place.workspace(1), right.stack().placeOf(1));
         carryAndHold(right, 1, view(right).getWidth() - 2f, 600f, 9000L, () -> {
@@ -3947,7 +3926,7 @@ public class TilingDesktopTest {
     @Test public void aCarryHeldAtTheBottomMakesAWorkspaceBelowAndNeverReachesHome() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] from = centreOf(frame(desktop, 2));
         desktop.toggleNavigation();
@@ -3995,9 +3974,9 @@ public class TilingDesktopTest {
     @Test public void aLongPressOnAFloatPicksNothingUpAndATapTakesTheFloat() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusWindow(1);
         idle();
         float[] onFloat = centreOf(floatFrame(desktop, 2));
@@ -4025,12 +4004,12 @@ public class TilingDesktopTest {
     @Test public void overlappingFloatsGiveTheTapToTheOneDrawnOnTop() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusWindow(1);
         idle();
         TilingDesktopView.FloatFrame a = floatFrame(desktop, 2);
@@ -4079,7 +4058,7 @@ public class TilingDesktopTest {
     @Test public void aWindowPickedUpInTheEdgeBandPansWithoutMoving() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] mid = centreOf(frame(desktop, 2));
         float x = mid[0];
@@ -4171,7 +4150,7 @@ public class TilingDesktopTest {
     @Test public void aFullScreenWindowTakesTheWholeRoomAndTheOthersWait() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         View view = desktop.view();
         long focused = desktop.stack().focusedWindowId();
@@ -4200,7 +4179,7 @@ public class TilingDesktopTest {
     @Test public void aFloatInFullScreenFillsTheRoomWithoutAFloatFrameAndComesBack() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         idle();
         long id = desktop.stack().focusedWindowId();
@@ -4233,7 +4212,7 @@ public class TilingDesktopTest {
         // stood. The grown room is rendered after that pass and laid out in the next one.
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long focused = desktop.stack().focusedWindowId();
         View view = desktop.view();
@@ -4307,14 +4286,14 @@ public class TilingDesktopTest {
 
     @Test public void theFullScreenToolTogglesAndHomeHasNone() {
         TilingDesktop desktop = start();
-        assertFalse(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN));
+        assertFalse(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertFalse(desktop.setFrontFullScreen(true));
         desktop.run(TilingInput.Command.DOWN);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertTrue(desktop.frontFullScreen());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FULLSCREEN));
         assertFalse(desktop.frontFullScreen());
     }
 
@@ -4340,7 +4319,7 @@ public class TilingDesktopTest {
     @Test public void fullScreenIsSavedAndComesBackAfterARestart() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         desktop.setFrontFullScreen(true);
         desktop.onPause();
@@ -4352,7 +4331,7 @@ public class TilingDesktopTest {
     @Test public void everyPageStandsInItsOwnRoomAcrossAFullScreenAndATiledWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         startWorkspace(desktop);
         desktop.run(TilingInput.Command.UP);
         idle();
@@ -4403,10 +4382,10 @@ public class TilingDesktopTest {
     @Test public void floatingTheFocusedWindowLiftsItAboveItsWorkspacesTilesAndKeepsTheKeyboard() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
 
         assertTrue(desktop.stack().window(2).isFloat());
@@ -4432,7 +4411,7 @@ public class TilingDesktopTest {
     @Test public void aFloatReturnsToItsFirstBayAfterRendering() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         int[] first = bounds(frame(desktop, 1));
         int[] second = bounds(frame(desktop, 2));
@@ -4450,9 +4429,9 @@ public class TilingDesktopTest {
     @Test public void pinShowsTheFloatOnEveryWorkspaceAndUnpinReturnsItToItsOwn() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_PIN));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_PIN));
         idle();
         assertTrue(desktop.stack().window(2).isPinned());
         assertSame("one frame, over every page", view(desktop).pinnedLayer(), floatFrame(desktop, 2).getParent());
@@ -4486,7 +4465,7 @@ public class TilingDesktopTest {
     @Test public void onHomeThePinnedFloatsLeaveWithTheWorkspaces() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
 
@@ -4500,7 +4479,7 @@ public class TilingDesktopTest {
     @Test public void aPressOnAPinnedFloatOfAnotherWorkspaceBringsItIntoThisOne() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
         startWorkspace(desktop);
@@ -4519,8 +4498,8 @@ public class TilingDesktopTest {
     @Test public void floatsTheirBoxesAndPinsSurviveARestart() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
-        first.run(TilingInput.Command.NEW_TERMINAL);
-        first.run(TilingInput.Command.NEW_TERMINAL);
+        first.run(TilingInput.Command.NEW_PANE);
+        first.run(TilingInput.Command.NEW_PANE);
         first.toggleFrontFloat();
         first.toggleFrontPin();
         first.focusWindow(2);
@@ -4548,7 +4527,7 @@ public class TilingDesktopTest {
     @Test public void aDragOnTheNameStripMovesTheFloatAndACornerDragSizesIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -4643,7 +4622,7 @@ public class TilingDesktopTest {
     @Test public void aDragOnAFloatsSideOrBottomEdgeMovesItToo() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -4664,7 +4643,7 @@ public class TilingDesktopTest {
     @Test public void aPressOnAFloatsBodyNeverReachesTheTileBeneath() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -4685,7 +4664,7 @@ public class TilingDesktopTest {
     @Test public void aFloatRisesWholeOverTheKeyboardNameStripAndAll() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         idle();
 
@@ -4696,8 +4675,8 @@ public class TilingDesktopTest {
 
     @Test public void floatAndPinSayWhenTheyChangedNothing() {
         TilingDesktop desktop = start();
-        String float_ = com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT;
-        String pin = com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_PIN;
+        String float_ = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT;
+        String pin = com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_PIN;
 
         assertFalse("Home has nothing to float", desktop.onTool(float_));
         desktop.run(TilingInput.Command.DOWN);
@@ -4710,7 +4689,7 @@ public class TilingDesktopTest {
         host.motion = true;
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
@@ -5141,7 +5120,7 @@ public class TilingDesktopTest {
      * Workspace, is sent down to the waiting one (which then holds a window), and the view follows.
      */
     private void startWorkspace(@NonNull TilingDesktop desktop) {
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         int waiting = desktop.workspaceCount();
         assertTrue(desktop.onTool("window.send." + waiting));
         assertTrue(desktop.goTo(Place.workspace(waiting)));
@@ -5167,7 +5146,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.onTool("workspace.go.1");
         idle();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long window = desktop.stack().focusedWindowId();
         assertTrue(desktop.onTool("window.send.2"));
@@ -5180,7 +5159,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.onTool("workspace.go.1");
         idle();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long window = desktop.stack().focusedWindowId();
         assertTrue(desktop.onTool("window.move_down"));
@@ -5194,8 +5173,8 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.onTool("workspace.go.1");
         idle();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         long moved = desktop.stack().focusedWindowId();
         long left = moved - 1;
@@ -5212,7 +5191,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = start();
         desktop.onTool("workspace.go.1");
         idle();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         int groups = desktop.stack().workspace(1).groups().size();
         assertTrue(desktop.onTool("window.tab"));
@@ -5227,7 +5206,7 @@ public class TilingDesktopTest {
     @Test public void aFloatsGlassRecordsTheTileBeneathIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         idle();
         assertTrue(desktop.stack().window(2).isFloat());
@@ -5238,7 +5217,7 @@ public class TilingDesktopTest {
     @Test public void aPinnedFloatsGlassRecordsTheWorkspaceBeneathIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.toggleFrontPin();
         idle();
@@ -5261,7 +5240,7 @@ public class TilingDesktopTest {
     private TilingDesktop floatOnWorkspaceOne(com.termux.app.glass.GlassService service) {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         service.register(new com.termux.app.glass.GlassEntry(
@@ -5421,9 +5400,9 @@ public class TilingDesktopTest {
     @Test public void theCursorMovesAFloatByItsStripWithTheScreensTravelWhileTheFloatMovesUnderIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusWindow(1);
         idle();
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -5458,9 +5437,9 @@ public class TilingDesktopTest {
     @Test public void theCursorSizesAFloatByItsCorner() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         desktop.stack().focusWindow(1);
         idle();
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -5632,7 +5611,7 @@ public class TilingDesktopTest {
     @Test public void floatPillCarriesToNextWorkspace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -5697,7 +5676,7 @@ public class TilingDesktopTest {
     @Test public void floatPillHoldOpensControlsBeforeRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         desktop.toggleFrontFloat();
         desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
         idle();
@@ -5739,7 +5718,7 @@ public class TilingDesktopTest {
     @Test public void armedEndBayStopsEdgeTicks() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         float[] from = centreOf(frame(desktop, 1));
         desktop.toggleNavigation();
@@ -5824,9 +5803,9 @@ public class TilingDesktopTest {
     @Test public void aSidewaysScrollOverTheChromePansTheColumns() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView view = view(desktop);
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -5869,9 +5848,9 @@ public class TilingDesktopTest {
     @Test public void aSidewaysSwipeOnATerminalsTextStepsTheRowOneBay() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000));
         assertEquals("the fourth window, alone in the second bay, has focus", 4, desktop.frontFocusedWindowId());
         TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(4)));
@@ -6040,7 +6019,7 @@ public class TilingDesktopTest {
     private TilingDesktop besideWithTwoWorkspaces() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.onTool("window.send.2"));
         idle();
@@ -6052,28 +6031,28 @@ public class TilingDesktopTest {
         return desktop;
     }
 
-    @Test public void besideSessionToolsStepPlaces() {
+    @Test public void besideWorkspaceStepsStepPlacesAndTheOldSessionIdsStillDo() {
         TilingDesktop desktop = besideWithTwoWorkspaces();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_NEXT));
+        assertTrue(desktop.onTool("session.next"));
         idle();
         assertEquals(Place.workspace(2), desktop.stack().current());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_SESSION_PREVIOUS));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS));
         idle();
         assertFalse("Home is the place before Workspace 1", desktop.isWorkspaceInFront());
         // From Home, Next goes on to Workspace 1 (the Terminal gesture's command).
-        desktop.run(TilingInput.Command.PLACE_NEXT);
+        desktop.run(TilingInput.Command.WORKSPACE_DOWN);
         idle();
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
     @Test public void besideEdgeStepFromLastFloat() {
         TilingDesktop desktop = besideWithTwoWorkspaces();
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
         desktop.run(TilingInput.Command.RIGHT);
@@ -6086,7 +6065,7 @@ public class TilingDesktopTest {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         // A new full-screen bay to the right: the focused window is the strip's last (Workspace 1
         // keeps another, so it does not close up and renumber).
-        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         assertEquals(2, desktop.stack().workspace(1).windows().size());
         desktop.run(TilingInput.Command.MOVE_DOWN);
@@ -6127,7 +6106,7 @@ public class TilingDesktopTest {
     @Test public void axisChangeDuringPanKeepsCommittedPlace() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.onTool("window.send.2"));
         idle();
@@ -6157,9 +6136,9 @@ public class TilingDesktopTest {
     @Test public void axisChangeDuringTrackpadPanIgnoresRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         TilingDesktopView view = view(desktop);
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
@@ -6188,9 +6167,9 @@ public class TilingDesktopTest {
     @Test public void moveWorkspaceDuringPanDoesNotReuseDestinationOffset() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.run(TilingInput.Command.NEW_PANE);
         idle();
         assertTrue(desktop.onTool("window.send.2"));
         idle();

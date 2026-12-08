@@ -165,12 +165,11 @@ public class DockExtraKeysImportTest {
             info("[[KEYBOARD, DRAWER, PASTE, SCROLL, 'tool:pane.split', 'tool:nothing.here',"
                 + " 'tool:pane.move_to_edge:edge=left', {key: 'tool:mouse.toggle', display: 'M'}]]"), null);
         List<DockItem> items = page(terminal(result), 1, 0);
-        assertEquals(Arrays.asList("ACTION:keyboard", "ACTION:session.browser", "KEY:paste", "KEY:scroll",
-            "ACTION:pane.split", "ACTION:mouse.toggle"), acts(items));
-        assertEquals(2, result.leftOut().size());
-        assertEquals(Arrays.asList("tool:nothing.here", "tool:pane.move_to_edge:edge=left"), result.leftOut());
-        assertEquals(6, result.added());
-        assertEquals("M", items.get(5).button().label());
+        assertEquals(Arrays.asList("ACTION:keyboard", "ACTION:overview.toggle", "KEY:paste", "KEY:scroll",
+            "ACTION:pane.split", "ACTION:pane.move_left", "ACTION:mouse.toggle"), acts(items));
+        assertEquals(Arrays.asList("tool:nothing.here"), result.leftOut());
+        assertEquals(7, result.added());
+        assertEquals("M", items.get(6).button().label());
         assertSound(result.layouts());
     }
 

@@ -1,5 +1,7 @@
 package com.termux.app.terminal;
 
+import com.termux.launcherctl.LauncherToolRegistry;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -39,9 +41,9 @@ public class CommandPaletteShapeTest {
 
     @Test public void openingTheAppDrawerDropsThePaletteInPlace() {
         assertTrue(CommandPaletteShape.dismissesInPlace(
-            TerminalActionDispatcher.TOOL_APP_OPEN_APP_DRAWER));
+            LauncherToolRegistry.TOOL_APP_OPEN_APP_DRAWER));
         assertFalse(CommandPaletteShape.dismissesInPlace(
-            TerminalActionDispatcher.TOOL_APP_OPEN_DRAWER));
+            LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE));
         assertFalse(CommandPaletteShape.dismissesInPlace(null));
     }
 }

@@ -25,19 +25,28 @@ import java.util.Map;
 public class ExtraKeyEligibilityTest {
 
     @Test
-    public void thePickerListsNoToolTheTerlTableRetires() {
-        LauncherToolRegistry.setTerlDesktop(true);
-        try {
-            for (List<LauncherToolRegistry.ToolMetadata> group
-                : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
-                for (LauncherToolRegistry.ToolMetadata tool : group) {
-                    assertFalse(tool.name + " is retired", LauncherToolRegistry.retiredNow(tool.name));
-                    assertFalse(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool.name));
+    public void thePickerListsNoRetiredId() {
+        for (boolean terl : new boolean[] {true, false}) {
+            LauncherToolRegistry.setTerlDesktop(terl);
+            try {
+                for (List<LauncherToolRegistry.ToolMetadata> group
+                    : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+                    for (LauncherToolRegistry.ToolMetadata tool : group)
+                        assertFalse(tool.name + " is retired",
+                            com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
                 }
+            } finally {
+                LauncherToolRegistry.setTerlDesktop(false);
             }
-        } finally {
-            LauncherToolRegistry.setTerlDesktop(false);
         }
+    }
+
+    @Test
+    public void aStoredKeyWithARetiredIdFallsInItsSuccessorsBand() {
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.split_vertical", PageKind.DISPLAY));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.focus_direction:left", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.move_to_edge:edge=up", PageKind.HOME));
+        assertTrue(ExtraKeyEligibility.isUsable("tool:window.float", PageKind.TERMINAL));
     }
 
     // ----------------------------------------------------------------------------- the table
@@ -150,13 +159,11 @@ public class ExtraKeyEligibilityTest {
         assertFalse(ExtraKeyEligibility.isUsable(
             key(LauncherToolRegistry.TOOL_PANE_SPLIT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_KILL_FOCUSED), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_BROWSER), PageKind.DISPLAY));
-        assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_PANEL), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE), PageKind.DISPLAY));
         // But its own pointer, its app switching and every launcher screen stay.
         assertTrue(ExtraKeyEligibility.isUsable(
             key(LauncherToolRegistry.TOOL_MOUSE_TOGGLE), PageKind.DISPLAY));
@@ -289,8 +296,6 @@ public class ExtraKeyEligibilityTest {
             field.setAccessible(true);
             String tool = (String) field.get(null);
             declared++;
-            // Retired alias (ADR 0050): no list offers it, so it has no band; a stored key still runs.
-            if (LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool)) continue;
             if (!ExtraKeyEligibility.classifies(tool))
                 unclassified.add(field.getName() + " (\"" + tool + "\")");
         }
@@ -324,8 +329,8 @@ public class ExtraKeyEligibilityTest {
         assertTrue(declared > 0);
         assertEquals(Integer.valueOf(0), counts.get(Band.TERMINAL_INPUT));
         for (String tool : new String[] {
-                LauncherToolRegistry.TOOL_WINDOW_SPLIT, LauncherToolRegistry.TOOL_WINDOW_NEW,
-                LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE}) {
+                LauncherToolRegistry.TOOL_PANE_SPLIT, LauncherToolRegistry.TOOL_WINDOW_NEW,
+                LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE}) {
             assertEquals(tool, Band.MULTIPLEX, ExtraKeyEligibility.bandOfTool(tool));
         }
         for (Band band : new Band[] {Band.LAUNCHER, Band.SESSION_OVERLAY, Band.MULTIPLEX,

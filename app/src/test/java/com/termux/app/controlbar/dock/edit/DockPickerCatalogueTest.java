@@ -244,18 +244,10 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
-    public void aToolTheTableInForceRetiresIsNotOffered() {
-        List<String> tools = java.util.Arrays.asList("window.new_left", "window.new_bay");
-        com.termux.launcherctl.LauncherToolRegistry.setTerlDesktop(true);
-        try {
-            List<DockPickerCatalogue.Entry> entries =
-                DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME, null);
-            assertTrue(has(entries, "action:window.new_bay"));
-            assertFalse("retired under Terl", has(entries, "action:window.new_left"));
-        } finally {
-            com.termux.launcherctl.LauncherToolRegistry.setTerlDesktop(false);
-        }
-        assertTrue("listed off Terl",
-            has(DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME, null), "action:window.new_left"));
+    public void anOldActionIdIsNotOfferedBesideItsSuccessor() {
+        List<String> tools = java.util.Arrays.asList("window.new_left", "window.new");
+        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME, null);
+        assertTrue(has(entries, "action:window.new"));
+        assertFalse(has(entries, "action:window.new_left"));
     }
 }
