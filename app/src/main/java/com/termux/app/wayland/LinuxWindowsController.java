@@ -359,6 +359,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull private LinuxPaneHost paneHost = new LinuxPaneHost() {};
     @NonNull private final LinuxWindowPageView page;
     /** Promote at rest: the one settled window on its own layer, behind a debug switch. */
+    /**
+     * Keeps every Linux window drawn in its own view while {@code held} (edit mode's miniature: a
+     * window on its own surface would not scale with the desktop); released, they may be promoted again.
+     */
+    public void holdInViews(boolean held) {
+        layer.hold(held);
+    }
+
     @NonNull private final LinuxLayerSwap layer;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** The compositor's process id (onAttached), 0 before it said. */

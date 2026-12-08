@@ -77,6 +77,11 @@ public final class DockEditorController {
         void notice(@NonNull String message);
         /** Shows one of the editor's own sentences. */
         void say(@NonNull Say what);
+        /**
+         * Items were removed (one step): shows that they were, offering {@code undo}, which takes
+         * that step back and does nothing once another step has followed it.
+         */
+        default void removed(@NonNull List<DockItem> items, @NonNull Runnable undo) { }
         /** Opens {@code card} over the strip, replacing any card open. */
         void showCard(@NonNull Card card);
         void closeCard();
@@ -389,10 +394,39 @@ public final class DockEditorController {
         mAddOpener.run();
     }
 
+    /**
+     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there and selects the
+     * cell's row, so the sheet's strip shows that row's settings; the next tile placed lands at that
+     * cell, or is refused with the usual words; no sheet opens. Selecting anything else, or Arrange
+     * ending, drops it.
+     */
+    public void aimAt(@NonNull DockEditorGestures.Target target) {
+        if (!isOpen() || railed() || target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0) return;
+        DockEdit.Spot at = DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line);
+        // The row first: selecting lets an older aim go, then this one is taken.
+        select(Selection.row(target.row));
+        mAdd = new AddVisit(at);
+        refresh();
+    }
+
+    /** Arrange's board stands: with no aim, the shelf adds at the first free cell, not in the selection's row. */
+    private boolean mBoard;
+
+    /** Arrange begins or ends: whether the shelf, with no aimed cell, takes the first free place. */
+    public void setBoard(boolean board) {
+        mBoard = board;
+    }
+
+    /** Drops the shelf's aim (Arrange ended); a form that took the Add on keeps it. */
+    public void clearAim() {
+        if (mAdd == null || mAdd.inForm) return;
+        mAdd = null;
+        refresh();
+    }
+
     /** The cell the Add under way aims at; null for none, or for the first free cell. */
-    @androidx.annotation.VisibleForTesting
     @Nullable
-    DockEdit.Spot addAim() {
+    public DockEdit.Spot addAim() {
         return mAdd == null ? null : mAdd.at;
     }
 
@@ -531,7 +565,11 @@ public final class DockEditorController {
             return;
         }
         int pages = selected.pageCount();
-        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) turnTo(pages);
+        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) {
+            turnTo(pages);
+            // The row now shows its new page: an aim on the page left behind is no longer in front.
+            dropStaleAim(row -> row);
+        }
     }
 
     /** The row a new page goes to, or -1 when every row in front stays on every page. */
@@ -556,6 +594,8 @@ public final class DockEditorController {
         // The card closes first: a label typed for the old selection is committed on the way out.
         closeSelectionCard();
         cancelPick();
+        // Something selected: a cell the board aimed the shelf at is let go.
+        if (!selection.equals(Selection.NONE) && mAdd != null && !mAdd.inForm) mAdd = null;
         mSelection = selection;
         refresh();
     }
@@ -618,6 +658,55 @@ public final class DockEditorController {
             return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
         }
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
+    }
+
+    /** Whether the kind of the item at {@code spot} may be more than one line tall: the corner handle then sets height too. */
+    public boolean canBeTall(@NonNull DockEdit.Spot spot) {
+        DockItem item = itemAt(spot);
+        return item != null && !isReserved(item)
+            && (!item.isBlock() || com.termux.app.controlbar.dock.DockLimits.mayBeTall(item.block()));
+    }
+
+    /**
+     * What the corner handle's {@code size} would give the item at {@code spot}: the width, then the
+     * height, from one answer (the model's words when either is refused).
+     */
+    @NonNull
+    public DockEdit.Result trialSize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
+        DockItem item = itemAt(spot);
+        if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
+        boolean cells = item.first() != size.first || item.width() != size.width;
+        boolean lines = item.height() != size.height;
+        DockLayouts base = layouts();
+        DockEdit.Spot at = spot;
+        // The side that shrinks goes first, so the step in between is inside both the old footprint
+        // and the new one: the answer is about the final footprint, not a width on the old height.
+        boolean linesFirst = lines && size.height < item.height();
+        if (linesFirst) {
+            DockEdit.Result result = DockEdit.setHeight(base, mKind, at, size.height);
+            if (!result.isOk() || !cells) return result;
+            base = result.layouts();
+            at = result.spot() != null ? result.spot() : spot;
+            return DockEdit.resize(base, mKind, at, size.first, size.width);
+        }
+        if (cells || !lines) {
+            DockEdit.Result result = DockEdit.resize(base, mKind, spot, size.first, size.width);
+            if (!result.isOk() || !lines) return result;
+            base = result.layouts();
+            at = result.spot() != null ? result.spot() : spot;
+        }
+        return DockEdit.setHeight(base, mKind, at, size.height);
+    }
+
+    /** Gives the item at {@code spot} the cells and lines of {@code size}: width and height as one Undo step. */
+    public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
+        DockItem item = itemAt(spot);
+        if (item != null && item.first() == size.first && item.width() == size.width
+            && item.height() == size.height) {
+            return true;
+        }
+        DockEdit.Result result = trialSize(spot, size);
+        return step(result, result.spot());
     }
 
     /** Gives the item at {@code spot} the cells of {@code span}. */
@@ -689,15 +778,66 @@ public final class DockEditorController {
     public void removeSelected() {
         if (mSelection.row >= 0) {
             int row = mSelection.row;
+            // The row's items are read before it goes: the notice names them and Undo puts them back.
+            List<DockItem> gone = new ArrayList<>();
+            DockLayouts before = layouts();
+            for (int page = 0; page < Math.max(1, layout().pageCount()); page++) {
+                gone.addAll(layout().itemsOf(row, page));
+            }
             closeCardQuietly();
-            step(DockEdit.removeRow(layouts(), mKind, row), null, removedRow(row));
+            if (step(DockEdit.removeRow(before, mKind, row), null, removedRow(row))) offerUndo(gone, before, true);
             return;
         }
         if (mSelection.items.isEmpty()) return;
         // One change: every item is found before any goes, so a band that splits moves none still to come.
-        DockEdit.Result result = DockEdit.removeAll(layouts(), mKind, mSelection.items);
+        List<DockItem> gone = new ArrayList<>();
+        for (DockEdit.Spot spot : mSelection.items) {
+            DockItem item = itemAt(spot);
+            if (item != null) gone.add(item);
+        }
+        DockLayouts before = layouts();
+        DockEdit.Result result = DockEdit.removeAll(before, mKind, mSelection.items);
         closeCardQuietly();
-        if (step(result, null)) select(Selection.NONE);
+        if (step(result, null)) {
+            select(Selection.NONE);
+            offerUndo(gone, before);
+        }
+    }
+
+    /**
+     * What a carried item dropped on the bin removes: the selection when the item is in it, else the
+     * item alone. One step, whichever.
+     */
+    public void removeCarried(@NonNull DockEdit.Spot spot) {
+        if (!mSelection.contains(spot)) {
+            select(Selection.item(spot));
+            if (!mSelection.contains(spot)) return;
+        }
+        removeSelected();
+    }
+
+    /** Says what was removed and offers to take that step back while it is still the last one. */
+    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before) {
+        offerUndo(gone, before, false);
+    }
+
+    /** {@code even}: offered with nothing in it too (a removed empty row is a change as well). */
+    private void offerUndo(@NonNull List<DockItem> gone, @NonNull DockLayouts before, boolean even) {
+        if (mScreen == null || mSession == null || (gone.isEmpty() && !even)) return;
+        // Bound to the step itself: after an Undo and another edit the depth repeats, the token does not.
+        DockEditSession session = mSession;
+        long step = session.lastStepToken();
+        DockLayouts after = layouts();
+        DockEditSession.Sink sink = mHost.sink();
+        mScreen.removed(gone, () -> {
+            if (mSession == session) {
+                if (session.isNewestStep(step)) undo();
+                return;
+            }
+            // Edit mode closed while the notice stood: the action still puts the items back, as long
+            // as nothing has changed the Dock since the removal.
+            if (mSession == null && after.equals(sink.live())) sink.save(before);
+        });
     }
 
     /** Groups the selected items under one pill, or ungroups the one pill selected. */
@@ -1139,7 +1279,11 @@ public final class DockEditorController {
         Grown grown = grow(layouts(), aim.row, aim.page);
         DockEdit.Result result = grown.failed != null ? grown.failed : addingAt.at(grown.base, aim);
         boolean done = step(result, result.isOk() ? result.spot() : null);
-        if (done) mAdd = null;
+        if (done) {
+            mAdd = null;
+            // The aim is spent: the board's mark on it goes.
+            refresh();
+        }
         return done;
     }
 
@@ -1163,7 +1307,7 @@ public final class DockEditorController {
      */
     private boolean place(@NonNull Adding adding) {
         List<DockRow> all = layout().rows();
-        int preferred = mSelection.row >= 0 ? mSelection.row
+        int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
         if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
@@ -1355,6 +1499,11 @@ public final class DockEditorController {
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
     }
 
+    /** Whether the "Cells" stepper can step by {@code delta}: the cells across stay in range and every item still fits. */
+    public boolean canStepCells(int delta) {
+        return isOpen() && DockEdit.setCells(layouts(), mKind, layout().cells() + delta).isOk();
+    }
+
     /** The Grid card's "Cells across" stepper. */
     public void stepCells(int delta) {
         step(DockEdit.setCells(layouts(), mKind, layout().cells() + delta), null);
@@ -1510,8 +1659,27 @@ public final class DockEditorController {
         if (select != null) mSelection = Selection.item(select);
         else mSelection = stillStanding(followRows(mSelection, rowMap));
         clampPage();
+        dropStaleAim(rowMap);
         refresh();
         return true;
+    }
+
+    /**
+     * Arrange's aim goes when the step took its cell away (a column or the row gone), moved its row
+     * (the index then names another band) or stopped its row showing on the board in front (hidden,
+     * or showing another page now), so the
+     * next tile falls back to the first free place; an aim that still stands is kept.
+     */
+    private void dropStaleAim(@NonNull IntUnaryOperator rowMap) {
+        AddVisit add = mAdd;
+        if (add == null || add.inForm || add.at == null) return;
+        DockEdit.Spot at = add.at;
+        List<DockRow> rows = layout().rows();
+        if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
+            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping) && pageOf(at.row) == at.page) {
+            return;
+        }
+        mAdd = null;
     }
 
     /** Row {@code removed} went: later rows moved up one. */

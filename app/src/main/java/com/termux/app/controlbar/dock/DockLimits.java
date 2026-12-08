@@ -491,8 +491,16 @@ public final class DockLimits {
         return false;
     }
 
-    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band. */
+    /**
+     * The most lines an item may stand tall: a button ({@code block} null) or a block that
+     * {@link #mayBeTall} as many as the rows that can show with the keyboard down, any other block one.
+     */
+    public static int mostLines(@Nullable DockBlock block) {
+        return block == null || mayBeTall(block) ? MAX_ROWS_KEYBOARD_DOWN : 1;
+    }
+
+    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band, the place chip's Workspaces reel stands two lines tall. */
     public static boolean mayBeTall(@NonNull DockBlock block) {
-        return block == DockBlock.PINNED_APPS;
+        return block == DockBlock.PINNED_APPS || block == DockBlock.PLACE;
     }
 }

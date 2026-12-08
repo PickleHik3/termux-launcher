@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The edit-mode strip's seven entries, in strip order, so a device script can find one. -->
+    <item name="edit_strip_global" type="id" />
+    <item name="edit_strip_wallpaper" type="id" />
+    <item name="edit_strip_home" type="id" />
+    <item name="edit_strip_workspace" type="id" />
+    <item name="edit_strip_dock" type="id" />
+    <item name="edit_strip_status" type="id" />
+    <item name="edit_strip_keyboard" type="id" />
+</resources>

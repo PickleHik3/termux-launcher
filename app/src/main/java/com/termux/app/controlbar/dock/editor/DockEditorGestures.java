@@ -97,6 +97,8 @@ public final class DockEditorGestures {
         HANDLE_LEFT,
         /** The right bar handle of the one selected item. */
         HANDLE_RIGHT,
+        /** The corner handle of the one selected item: its bottom-right (bottom-left in RTL). */
+        HANDLE_CORNER,
         /** A row's handle at its left edge. */
         ROW_HANDLE
     }
@@ -205,14 +207,59 @@ public final class DockEditorGestures {
     private final float mHandleHitPx;
     /** The row handle's width at the row's left edge, px. */
     private final float mRowHandlePx;
+    /** The corner handle's touch box (a square, centred on the corner), px; 0 gives the item no corner handle. */
+    private final float mCornerHitPx;
+    /** Whether the corner stands bottom-left (right-to-left layouts). */
+    private final boolean mRtl;
+    /** Whether the selected item has bar handles at its sides; Arrange's board has only the corner. */
+    private final boolean mEdges;
 
     /**
      * @param handleHitPx how wide a bar handle's touch target is (centred on the item's edge)
      * @param rowHandlePx how far into a row from its left edge its handle takes the touch
      */
     public DockEditorGestures(float handleHitPx, float rowHandlePx) {
+        this(handleHitPx, rowHandlePx, 0f, false);
+    }
+
+    /**
+     * @param cornerHitPx the corner handle's touch box, a square centred on the selected item's
+     *                    bottom corner (it wins over the bar handles and the item where they meet)
+     * @param rtl         the corner is the bottom-left one
+     */
+    public DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl) {
+        this(handleHitPx, rowHandlePx, cornerHitPx, rtl, true);
+    }
+
+    private DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl, boolean edges) {
+        mEdges = edges;
         mHandleHitPx = handleHitPx;
         mRowHandlePx = rowHandlePx;
+        mCornerHitPx = cornerHitPx;
+        mRtl = rtl;
+    }
+
+    /**
+     * The same policy with no row grip inside the card: Arrange's board, where a row is reached
+     * through a tap on one of its free cells, so cell 0 is all the item's.
+     */
+    @NonNull
+    public DockEditorGestures withoutRowGrips() {
+        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl, mEdges);
+    }
+
+    /**
+     * The same policy with no bar handles at the selected item's sides: Arrange's board resizes by
+     * the corner alone, so the item's whole width is its body.
+     */
+    @NonNull
+    public DockEditorGestures withoutEdgeHandles() {
+        return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, false);
+    }
+
+    /** Whether the corner handle stands at the bottom-left. */
+    public boolean rtl() {
+        return mRtl;
     }
 
     /**
@@ -227,9 +274,28 @@ public final class DockEditorGestures {
         if (selected != null) {
             float half = mHandleHitPx / 2f;
             Box b = selected.bounds;
-            if (y >= b.top && y < b.bottom) {
-                if (Math.abs(x - b.left) <= half) return new Target(Kind.HANDLE_LEFT, single.row, single.first, selected);
-                if (Math.abs(x - b.right) <= half) return new Target(Kind.HANDLE_RIGHT, single.row, single.first, selected);
+            if (mCornerHitPx > 0f) {
+                float corner = mCornerHitPx / 2f;
+                float cx = mRtl ? b.left : b.right;
+                // Out from the corner the box is full size; in over the item it reaches a third of the
+                // item's own size, so a small item keeps its body.
+                float outX = mRtl ? cx - x : x - cx;
+                float outY = y - b.bottom;
+                if (outX <= corner && outX >= -Math.min(corner, b.width() / 3f)
+                    && outY <= corner && outY >= -Math.min(corner, b.height() / 3f)) {
+                    return new Target(Kind.HANDLE_CORNER, single.row, single.first, selected);
+                }
+            }
+            if (mEdges && y >= b.top && y < b.bottom) {
+                // A box reaches its full size outside the item but only a third of the item's width in:
+                // a narrow item keeps a body between its edges, which a hold carries.
+                float inside = Math.min(half, b.width() / 3f);
+                if (x >= b.left - half && x <= b.left + inside) {
+                    return new Target(Kind.HANDLE_LEFT, single.row, single.first, selected);
+                }
+                if (x >= b.right - inside && x <= b.right + half) {
+                    return new Target(Kind.HANDLE_RIGHT, single.row, single.first, selected);
+                }
             }
         }
         if (!geometry.card.contains(x, y)) return new Target(Kind.OUTSIDE, -1, -1, null);
@@ -256,7 +322,8 @@ public final class DockEditorGestures {
         switch (target.kind) {
             case ITEM:
             case HANDLE_LEFT:
-            case HANDLE_RIGHT: {
+            case HANDLE_RIGHT:
+            case HANDLE_CORNER: {
                 if (target.item == null) return Selection.NONE;
                 DockEdit.Spot spot = target.item.spot;
                 // The item alone, as in widget editing; the one already alone goes off.
@@ -279,7 +346,8 @@ public final class DockEditorGestures {
     @NonNull
     public static Selection addTo(@NonNull Selection selection, @NonNull Target target) {
         if (selection.items.isEmpty() || target.item == null) return selection;
-        if (target.kind != Kind.ITEM && target.kind != Kind.HANDLE_LEFT && target.kind != Kind.HANDLE_RIGHT) {
+        if (target.kind != Kind.ITEM && target.kind != Kind.HANDLE_LEFT && target.kind != Kind.HANDLE_RIGHT
+            && target.kind != Kind.HANDLE_CORNER) {
             return selection;
         }
         DockEdit.Spot spot = target.item.spot;
@@ -290,20 +358,184 @@ public final class DockEditorGestures {
     }
 
     /** What a drag that starts on {@code target} does. */
-    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, MOVE_ROW }
+    public enum Drag { NONE, MOVE, RESIZE_LEFT, RESIZE_RIGHT, RESIZE_CORNER, MOVE_ROW }
 
-    /** A drag moves a selected item, stretches the one selected item, or moves a row by its handle. */
+    /**
+     * A drag carries an item (selected or not) only after its hold has fired ({@code held}), stretches
+     * the one selected item by a handle, or moves a row by its handle. A drag on an item before the
+     * hold moves nothing.
+     */
     @NonNull
-    public static Drag dragOf(@NonNull Selection selection, @NonNull Target target) {
+    public static Drag dragOf(@NonNull Target target, boolean held) {
         switch (target.kind) {
             case HANDLE_LEFT: return Drag.RESIZE_LEFT;
             case HANDLE_RIGHT: return Drag.RESIZE_RIGHT;
+            case HANDLE_CORNER: return Drag.RESIZE_CORNER;
             case ROW_HANDLE: return Drag.MOVE_ROW;
             case ITEM:
-                return target.item != null && selection.contains(target.item.spot) ? Drag.MOVE : Drag.NONE;
+                return held && target.item != null ? Drag.MOVE : Drag.NONE;
             default:
                 return Drag.NONE;
         }
+    }
+
+    /** Where a press on an item stands between its first touch and a carry. */
+    public enum Hold {
+        /** Down, the hold not fired, no travel yet. */
+        PRESSED,
+        /** The hold fired with the finger still: a release adds to the selection, travel carries. */
+        HELD,
+        /** Held, then travelled past slop: the item is carried. */
+        CARRYING,
+        /** Travelled before the hold: a swipe or a slip, it carries nothing for the rest of the touch. */
+        SPENT
+    }
+
+    /** The hold timeout passed. */
+    @NonNull
+    public static Hold holdFired(@NonNull Hold hold) {
+        return hold == Hold.PRESSED ? Hold.HELD : hold;
+    }
+
+    /** The finger moved; {@code pastSlop}: it is further than touch slop from where it came down. */
+    @NonNull
+    public static Hold holdMoved(@NonNull Hold hold, boolean pastSlop) {
+        if (!pastSlop) return hold;
+        if (hold == Hold.PRESSED) return Hold.SPENT;
+        if (hold == Hold.HELD) return Hold.CARRYING;
+        return hold;
+    }
+
+    /** Whether lifting in {@code hold} is a hold released with no movement: the item joins the selection. */
+    public static boolean releaseAdds(@NonNull Hold hold) {
+        return hold == Hold.HELD;
+    }
+
+    /** The cells an item covers after the corner handle is dragged: first cell, width, lines. */
+    public static final class Size {
+        public final int first;
+        public final int width;
+        public final int height;
+
+        Size(int first, int width, int height) {
+            this.first = first;
+            this.width = width;
+            this.height = height;
+        }
+
+        /** Whether this is the size {@code f} + {@code w} × {@code h}. */
+        public boolean is(int f, int w, int h) {
+            return first == f && width == w && height == h;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Size)) return false;
+            Size o = (Size) other;
+            return first == o.first && width == o.width && height == o.height;
+        }
+
+        @Override
+        public int hashCode() {
+            return (first * 31 + width) * 31 + height;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            return "Size{" + first + "+" + width + "x" + height + "}";
+        }
+    }
+
+    /**
+     * What the corner handle gives {@code item} with the finger at ({@code x}, {@code y}): the width
+     * by the cell boundary under the finger (the side edge the corner stands on moves, as that edge's
+     * bar handle does), the height by the line under it, in whole lines, counting on through the rows
+     * below. {@code tall} false (a kind one line tall) keeps the height. At least one cell and one
+     * line; the model judges the answer.
+     */
+    @NonNull
+    public static Size corner(@NonNull Geometry geometry, @NonNull Item item, boolean left, boolean tall,
+                              float x, float y) {
+        return new Size(spanFirst(geometry, item, left, x), spanWidth(geometry, item, left, x),
+            cornerHeight(geometry, item, tall, y));
+    }
+
+    /** The height {@link #corner} gives, without allocating. */
+    public static int cornerHeight(@NonNull Geometry geometry, @NonNull Item item, boolean tall, float y) {
+        return tall ? heightAt(geometry, item, y) : item.height;
+    }
+
+    /**
+     * The lift of a carried item, px: the part of it below the grab point plus {@code gapPx}, so its
+     * bottom edge rides {@code gapPx} above the finger and never over the outline it reveals.
+     */
+    public static float carryLift(float itemHeightPx, float grabYPx, float gapPx) {
+        return Math.max(0f, itemHeightPx - grabYPx) + gapPx;
+    }
+
+    /** How many lines tall {@code item} is when its bottom reaches the line under {@code y}; at least one. */
+    public static int heightAt(@NonNull Geometry geometry, @NonNull Item item, float y) {
+        Row first = geometry.row(item.spot.row);
+        if (first == null) return item.height;
+        if (y < first.bounds.bottom) return Math.max(1, first.lineAt(y) - item.spot.line + 1);
+        int height = first.lines - item.spot.line;
+        for (int i = geometry.rows.indexOf(first) + 1; i < geometry.rows.size(); i++) {
+            Row row = geometry.rows.get(i);
+            if (y < row.bounds.bottom) {
+                if (y >= row.bounds.top) height += row.lineAt(y) + 1;
+                return Math.max(1, height);
+            }
+            height += row.lines;
+        }
+        return Math.max(1, height);
+    }
+
+    /** The screen y where {@code item}, {@code height} lines tall, ends: through the rows below when it passes its own. */
+    public static float bottomOf(@NonNull Geometry geometry, @NonNull Item item, int height) {
+        Row row = geometry.row(item.spot.row);
+        if (row == null) return item.bounds.bottom;
+        int remaining = item.spot.line + Math.max(1, height);
+        int index = geometry.rows.indexOf(row);
+        while (true) {
+            if (remaining <= row.lines || index + 1 >= geometry.rows.size()) {
+                int lines = Math.min(row.lines, remaining);
+                return row.bounds.top + (float) row.bounds.height() * lines / row.lines;
+            }
+            remaining -= row.lines;
+            row = geometry.rows.get(++index);
+        }
+    }
+
+    /**
+     * Where the bin stands while something is carried: centred over the Dock's card, {@code gapPx}
+     * above it, kept inside a view that starts at y = 0 (below the card when there is no room above),
+     * and inside the view's width.
+     */
+    @NonNull
+    public static Box binBox(@NonNull Geometry geometry, int widthPx, int heightPx, int gapPx, int viewWidthPx) {
+        Box card = geometry.card;
+        int left = Math.round(card.centerX() - widthPx / 2f);
+        left = Math.max(0, Math.min(Math.max(0, viewWidthPx - widthPx), left));
+        int top = card.top - gapPx - heightPx;
+        if (top < 0) top = card.bottom + gapPx;
+        return new Box(left, top, left + widthPx, top + heightPx);
+    }
+
+    /** Whether a carried item let go at ({@code x}, {@code y}) is dropped on {@code bin}. */
+    public static boolean overBin(@Nullable Box bin, float x, float y) {
+        return bin != null && bin.contains(x, y);
+    }
+
+    /**
+     * Where a carried item let go at ({@code x}, {@code y}) lands: as {@link #drop} while the finger is
+     * on the Dock's card, null off it (a refused drop: the item goes back, nothing is removed).
+     */
+    @Nullable
+    public static Drop carryDrop(@NonNull Geometry geometry, @NonNull Item item, int grabCell, int grabLine,
+                                 float x, float y) {
+        if (geometry.isEmpty() || !geometry.card.contains(x, y)) return null;
+        return drop(geometry, item, grabCell, grabLine, x, y);
     }
 
     /**
@@ -358,17 +590,26 @@ public final class DockEditorGestures {
      */
     @NonNull
     public static Span resize(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
+        return new Span(spanFirst(geometry, item, left, x), spanWidth(geometry, item, left, x));
+    }
+
+    /** The first cell {@link #resize} gives, without allocating. */
+    public static int spanFirst(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
+        Row row = geometry.row(item.spot.row);
+        int first = item.spot.first;
+        if (row == null || row.cells.isEmpty() || !left) return first;
+        return Math.max(0, Math.min(first + item.width - 1, boundaryAt(row, x)));
+    }
+
+    /** The width {@link #resize} gives, without allocating. */
+    public static int spanWidth(@NonNull Geometry geometry, @NonNull Item item, boolean left, float x) {
         Row row = geometry.row(item.spot.row);
         int first = item.spot.first;
         int end = first + item.width;
-        if (row == null || row.cells.isEmpty()) return new Span(first, item.width);
-        if (left) {
-            int to = Math.min(end - 1, boundaryAt(row, x));
-            return new Span(Math.max(0, to), end - Math.max(0, to));
-        }
-        int to = Math.max(first + 1, boundaryAt(row, x));
-        to = Math.min(row.cells.size(), to);
-        return new Span(first, to - first);
+        if (row == null || row.cells.isEmpty()) return item.width;
+        if (left) return end - spanFirst(geometry, item, true, x);
+        int to = Math.min(row.cells.size(), Math.max(first + 1, boundaryAt(row, x)));
+        return to - first;
     }
 
     /** The model index of the shown row a dragged row handle is over: the nearest row. */

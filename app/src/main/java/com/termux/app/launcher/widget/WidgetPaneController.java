@@ -5246,6 +5246,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             BuiltinWidgetKind kind = BuiltinWidgetKind.fromId(record.builtinKind);
             return kind == null ? record.builtinKind : res.getString(kind.label);
         }
+        // An app icon, a shortcut or a folder is named for what it opens, not "Widget".
+        String own = record.isFolder() ? record.folderName() : record.isApp() || record.isShortcut()
+            ? record.sizeOptions().getString(LauncherWidgetRecord.APP_LABEL, "") : "";
+        if (own != null && !own.isEmpty()) return own;
         String known = widgetLabels.get(record.appWidgetId);
         if (known != null) return known;
         AppWidgetProviderInfo info = record.hasPlatformId() ? widgets.providerInfo(record.appWidgetId) : null;
@@ -5266,7 +5270,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     @NonNull
     private com.termux.app.things.Thing widgetThingUnread(@NonNull LauncherWidgetRecord record) {
         int id = record.appWidgetId;
-        String label = record.isBuiltin() ? widgetLabel(record) : widgetLabels.get(id);
+        String label = record.isBuiltin() || record.isApp() || record.isShortcut() || record.isFolder()
+            ? widgetLabel(record) : widgetLabels.get(id);
         if (label == null) label = pane.getResources().getString(R.string.edit_mode_widget_thing);
         return new com.termux.app.things.Thing(com.termux.app.things.ThingIds.widget(id),
             com.termux.app.things.ThingIds.WIDGET, com.termux.app.things.ThingIds.HOME, label,
@@ -5444,6 +5449,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (!selectForThing(newest)) return;
             // Every other selected widget wears the ring too; the newest has the handles.
             pane.widgetEditOverlay().setAlsoSelected(others);
+        }
+
+        /** A widget is carried only after a hold: a swipe or a slip across it moves nothing. */
+        @Override public boolean carriesOnHold(@NonNull com.termux.app.things.Thing thing) {
+            return thingWidgetId(thing.id) != NO_THING_WIDGET;
         }
 
         @Override public boolean beginMove(@NonNull com.termux.app.things.Thing thing, float x, float y) {

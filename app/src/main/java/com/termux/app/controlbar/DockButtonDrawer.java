@@ -133,6 +133,58 @@ final class DockButtonDrawer {
         out.set(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
     }
 
+    /**
+     * A cap's shape: {@link #capRect} into {@code out}; returns its corner, {@code cornerPx} at most,
+     * half its height at most. The one rule the cap is drawn by and the editor's ring is framed by.
+     */
+    static float capShape(@NonNull RectF cell, float plateHeightPx, float insetPx, float cornerPx, @NonNull RectF out) {
+        capRect(cell, plateHeightPx, insetPx, out);
+        return Math.min(cornerPx, out.height() / 2f);
+    }
+
+    /** A pill's capsule: the plate's height centred in {@code pill} into {@code out}; returns its corner (half its height). */
+    static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
+        float half = Math.min(plateHeightPx, pill.height()) / 2f;
+        out.set(pill.left, pill.centerY() - half, pill.right, pill.centerY() + half);
+        return half;
+    }
+
+    /**
+     * The shape button {@code i} (over {@code cell}) is drawn as at rest, into {@code out}, and its corner:
+     * inside a pill, its cells' part of the pill's capsule (the capsule's corner); else its cap as
+     * {@link #draw} draws it. The Dock editor's ring takes exactly this.
+     */
+    float restShape(int i, @NonNull RectF cell, @NonNull List<RectF> pills, @NonNull DockItem item,
+                    @NonNull DockButtonArt appArt, @NonNull RectF out) {
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        float part = pillPart(cell, pills, plateHeight, out);
+        if (part >= 0f) return part;
+        DockButton button = item.button();
+        DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
+        boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && button != null
+            && appArt.icon(button.tap()) == null && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
+        return capShape(cell, plateHeight, cap ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
+            dp(DockButtonLook.PLATE_CORNER_DP), out);
+    }
+
+    /**
+     * {@code cell}'s part of the pill it stands in, into {@code out}: the pill's capsule
+     * ({@link #pillShape}) across the cell's span; returns the capsule's corner, or -1 when the
+     * cell stands in no pill. What {@link #drawPills} draws behind a key or a tool in a pill.
+     */
+    static float pillPart(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                          @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (!pill.contains(cell.centerX(), cell.centerY())) continue;
+            float radius = pillShape(pill, plateHeightPx, out);
+            out.left = Math.max(pill.left, cell.left);
+            out.right = Math.min(pill.right, cell.right);
+            return radius;
+        }
+        return -1f;
+    }
+
     /** Where the swipe-up marks start: {@code upTopPx} below the cap's top, or the cell's when there is no cap. */
     static float markTopPx(@NonNull RectF cell, @NonNull RectF cap, boolean capped, float upTopPx) {
         return (capped ? cap.top : cell.top) + upTopPx;
@@ -242,8 +294,7 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
-            float half = Math.min(plateHeight, pill.height()) / 2f;
-            mPlate.set(pill.left, pill.centerY() - half, pill.right, pill.centerY() + half);
+            float half = pillShape(pill, plateHeight, mPlate);
             mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
         }
     }
@@ -278,13 +329,12 @@ final class DockButtonDrawer {
                 && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
             float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
             float inset = capInsetPx(face);
-            capRect(cell, plateHeight, cap ? gapHalf : 0f, mPlate);
+            float corner = capShape(cell, plateHeight, cap ? gapHalf : 0f, dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
             if (cap) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
-                float corner = Math.min(dp(DockButtonLook.PLATE_CORNER_DP), mPlate.height() / 2f);
                 canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);

@@ -6,5 +6,6 @@
     <!-- The label over the one preview card, where "Home screen" and "Lock screen" stand otherwise. -->
     <string name="wallpaper_picker_slot_launcher">Termux Launcher</string>
     <string name="wallpaper_picker_also_set_phone">Also set as phone wallpaper</string>
+    <string name="wallpaper_picker_also_set_phone_line">Sets the lock screen and home screen wallpaper.</string>
     <string name="wallpaper_picker_also_set_phone_hint">Your home and lock screens keep their own wallpaper unless this is ticked.</string>
 </resources>

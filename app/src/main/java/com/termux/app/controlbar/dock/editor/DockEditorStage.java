@@ -64,6 +64,15 @@ public interface DockEditorStage {
     @NonNull
     Geometry geometry();
 
+    /**
+     * Draws the part of the Dock inside {@code box} (the geometry's coordinates) into {@code canvas},
+     * the box's corner at the canvas's origin, as the Dock draws it now: an item's own picture for the
+     * carried ghost. False where the Dock cannot.
+     */
+    default boolean drawPart(@NonNull Box box, @NonNull android.graphics.Canvas canvas) {
+        return false;
+    }
+
     /** The one listener, or null to stop listening. */
     void setListener(@Nullable Listener listener);
 
@@ -152,11 +161,26 @@ public interface DockEditorStage {
             this(spot, bounds, width, 1);
         }
 
+        /**
+         * The shape the Dock draws for it at rest (its cap, or its pill's part), the rect the selection
+         * ring takes; its cells' rect where the Dock names none.
+         */
+        @NonNull public final Box drawn;
+        /** That shape's corner radius, px; -1 where the Dock names none. */
+        public final float drawnRadius;
+
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height) {
+            this(spot, bounds, width, height, bounds, -1f);
+        }
+
+        public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
+                    float drawnRadius) {
             this.spot = spot;
             this.bounds = bounds;
             this.width = width;
             this.height = height;
+            this.drawn = drawn;
+            this.drawnRadius = drawnRadius;
         }
 
         /** Whether it covers cell {@code cell} on its first line. */

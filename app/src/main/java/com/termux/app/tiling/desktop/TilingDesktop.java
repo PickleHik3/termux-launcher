@@ -1245,6 +1245,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     // ---- the chord table's moves (round 3, K1-K10) -----------------------------------------------
 
+    /** The first level the places list (Home is 0), or 1 when there is no Home. */
+    public int firstLevel() {
+        return mHasHome ? 0 : 1;
+    }
+
+    /** The last level to go to: the last Workspace that exists, the empty one waiting after it not counted. */
+    public int lastLevel() {
+        return mStack.reachableCount();
+    }
+
+    /** Goes to {@code level}: Home is 0, else a Workspace by its number; false when there is no such place. */
+    public boolean goToLevel(int level) {
+        if (mDestroyed || level < firstLevel() || level > lastLevel()) return false;
+        if (level == 0) return goTo(Place.home(level < currentLevel() ? homePageEntered() : mStack.homePage()));
+        return goTo(Place.workspace(level));
+    }
+
     /** Whether there is a place {@code step} (-1 up, 1 down) from the one in front, Home at the top. */
     public boolean canStepPlace(int step) {
         int target = currentLevel() + step;

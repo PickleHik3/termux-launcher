@@ -53,7 +53,7 @@
     </plurals>
     <string name="edit_mode_card_global">Global</string>
     <string name="edit_mode_look">Look</string>
-    <string name="edit_mode_corners">Corners</string>
+    <string name="edit_mode_corners">Corner radius</string>
     <string name="edit_mode_tint">Tint colour</string>
     <string name="edit_mode_icon_pack">Icon pack</string>
     <string name="edit_mode_icon_pack_system">System icons</string>
@@ -62,14 +62,12 @@
     <string name="edit_mode_tint_secondary">Wallpaper colour 2</string>
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
     <string name="edit_mode_section_custom">Custom look</string>
-    <string name="edit_mode_section_shape">Shape</string>
     <string name="edit_mode_section_refraction">Refraction</string>
-    <string name="edit_mode_section_reading">Reading</string>
     <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
     <string name="edit_mode_shine">Shine</string>
     <string name="edit_mode_all_settings">All settings</string>
-    <string name="edit_mode_text_size">Text size</string>
+    <string name="edit_mode_text_size">Display scaling</string>
     <string name="edit_mode_pick_ask">Use %1$s everywhere? The own Opacity and Blur of %2$s go back to the Look.</string>
     <string name="edit_mode_pick_cancel">Cancel</string>
     <string name="edit_mode_pick_use">Use everywhere</string>
@@ -84,8 +82,8 @@
     <string name="edit_mode_picture">Picture</string>
     <string name="edit_mode_picture_change">Change</string>
     <string name="edit_mode_picture_note">A new picture can\'t be undone.</string>
-    <string name="edit_mode_dim">Dim behind windows</string>
-    <string name="edit_mode_drift">Drift</string>
+    <string name="edit_mode_dim">Wallpaper tint</string>
+    <string name="edit_mode_drift">Parallax</string>
     <string name="edit_mode_theme">Theme</string>
     <string name="edit_mode_theme_black">Black</string>
     <string name="edit_mode_colours_from_wallpaper">Colours from wallpaper</string>
@@ -102,7 +100,7 @@
     <string name="edit_mode_columns_more">More columns</string>
     <string name="edit_mode_rows_fewer">Fewer rows</string>
     <string name="edit_mode_rows_more">More rows</string>
-    <string name="edit_mode_labels">Labels</string>
+    <string name="edit_mode_labels">Show app labels</string>
     <string name="edit_mode_icon_size">Icon size</string>
     <string name="edit_mode_icon_size_s">S</string>
     <string name="edit_mode_icon_size_m">M</string>
@@ -121,9 +119,9 @@
     <string name="edit_mode_bar_blur">Dock blur</string>
     <string name="edit_mode_card_control_bar">Dock</string>
     <string name="edit_mode_bar_chip">Dock</string>
-    <string name="edit_mode_margin">Margin</string>
+    <string name="edit_mode_margin">Padding</string>
     <string name="edit_mode_status">Status</string>
-    <string name="edit_mode_status_stands">Stands</string>
+    <string name="edit_mode_status_stands">Position</string>
     <string name="edit_mode_card_status">Status bar</string>
     <string name="edit_mode_status_dock">In the dock</string>
     <string name="edit_mode_status_top">Top</string>
@@ -131,13 +129,13 @@
     <string name="edit_mode_status_style">Status style</string>
     <string name="edit_mode_status_style_calm">Calm</string>
     <string name="edit_mode_status_style_expressive">Expressive</string>
-    <string name="edit_mode_readings">Readings</string>
-    <string name="edit_mode_reading_processor">Processor</string>
+    <string name="edit_mode_readings">Shows</string>
+    <string name="edit_mode_reading_processor">CPU</string>
     <string name="edit_mode_reading_memory">Memory</string>
     <string name="edit_mode_reading_battery">Battery</string>
     <string name="edit_mode_reading_weather">Weather</string>
     <string name="edit_mode_reading_media">Now playing</string>
-    <string name="edit_mode_indicators">Indicators</string>
+    <string name="edit_mode_indicators">Readings look</string>
     <string name="edit_mode_indicators_glyphs">Glyphs</string>
     <string name="edit_mode_indicators_values">Values</string>
     <string name="edit_mode_apps_per_page">Apps per page</string>
@@ -169,28 +167,42 @@
     <string name="edit_mode_windows_opacity">Workspace opacity</string>
     <string name="edit_mode_windows_blur">Workspace blur</string>
     <string name="edit_mode_tab_window">Window</string>
-    <string name="edit_mode_tab_text">Text</string>
+    <string name="edit_mode_tab_look">Look</string>
+    <string name="edit_mode_tab_shape">Shape</string>
+    <string name="edit_mode_tab_colour">Colour</string>
+    <string name="edit_mode_tab_reading">Reading</string>
+    <string name="edit_mode_tab_layout">Layout</string>
+    <string name="edit_mode_tab_icons">Icons</string>
+    <string name="edit_mode_tab_appearance">Appearance</string>
+    <string name="edit_mode_tab_selected">Selected</string>
+    <string name="edit_mode_tab_text">Terminal</string>
     <string name="edit_mode_rim_colour">Rim colour</string>
-    <string name="edit_mode_gap">Gap</string>
-    <string name="edit_mode_title_bar">Title bar</string>
+    <string name="edit_mode_rim_primary">Primary</string>
+    <string name="edit_mode_rim_secondary">Secondary</string>
+    <string name="edit_mode_rim_tertiary">Tertiary</string>
+    <string name="edit_mode_rim_custom">Custom colour</string>
+    <string name="edit_mode_rim_field_hint">#RRGGBB or #RRGGBBAA</string>
+    <string name="edit_mode_rim_field_error">Use #RRGGBB or #RRGGBBAA</string>
+    <string name="edit_mode_rim_apply">Apply</string>
+    <string name="edit_mode_font_default">Default</string>
+    <string name="edit_mode_gap">Padding</string>
+    <string name="edit_mode_title_bar">Title bar position</string>
     <string name="edit_mode_title_bar_top">Top</string>
     <string name="edit_mode_title_bar_bottom">Bottom</string>
     <string name="edit_mode_unfocused_dim">Unfocused dim</string>
     <string name="edit_mode_font">Font</string>
-    <string name="edit_mode_font_more">More fonts</string>
     <string name="edit_mode_contrast">Contrast</string>
     <string name="edit_mode_cursor_trail">Cursor trail</string>
     <string name="edit_mode_effect">Screen effect</string>
-    <string name="edit_mode_rim">Rim</string>
-    <string name="edit_mode_font_size">Font size</string>
-    <string name="edit_mode_colour_scheme">Colours</string>
+    <string name="edit_mode_font_size">Terminal font size</string>
+    <string name="edit_mode_colour_scheme">Terminal colours</string>
     <string name="edit_mode_scheme_wallpaper">Wallpaper colours</string>
     <string name="edit_mode_scheme_own">Your own</string>
     <string name="edit_mode_cursor">Cursor</string>
     <string name="edit_mode_cursor_block">Block</string>
     <string name="edit_mode_cursor_bar">Bar</string>
     <string name="edit_mode_cursor_underline">Underline</string>
-    <string name="edit_mode_cursor_blink">Blink</string>
+    <string name="edit_mode_cursor_blink">Blinking cursor</string>
     <string name="edit_mode_effects">Effects</string>
     <string name="edit_mode_effects_show">Show effects</string>
     <string name="edit_mode_effects_hide">Hide effects</string>
@@ -225,4 +237,16 @@
         <item>green</item>
         <item>blue</item>
     </string-array>
+
+    <!-- The miniature screen: the strip's names, the preview buttons, Back and the sheet's handle. -->
+    <string name="edit_mode_strip_global">Global</string>
+    <string name="edit_mode_strip_status">Status</string>
+    <string name="edit_mode_preview_home">Show Home</string>
+    <string name="edit_mode_preview_workspace">Show a Workspace</string>
+    <string name="edit_mode_preview_keyboard">Show the keyboard</string>
+    <string name="edit_mode_preview_palette">Show the command palette</string>
+    <string name="edit_mode_back">Back</string>
+    <string name="edit_mode_sheet_handle">Raise or lower the controls</string>
+    <string name="edit_mode_status_width">Width</string>
+    <string name="edit_mode_status_pieces">Shows in the Dock</string>
 </resources>

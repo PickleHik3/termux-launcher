@@ -62,6 +62,28 @@ public class DockEditorGesturesTest {
     }
 
     @Test
+    public void aNarrowSelectedItemsBodyStaysItsOwnBetweenItsEdgeBoxes() {
+        // Boxes of 48 px reach 24 px each side of an edge: on a 40 px item they would cover the body.
+        DockEditorGestures wide = new DockEditorGestures(48f, 16f);
+        Geometry g = geometry();
+        Selection esc = Selection.item(DockEdit.Spot.of(0, 0, 0));
+        assertEquals("the middle is the body: a hold there carries", Kind.ITEM, wide.hit(g, esc, 40, 130).kind);
+        assertEquals(Kind.HANDLE_LEFT, wide.hit(g, esc, 24, 130).kind);
+        assertEquals(Kind.HANDLE_RIGHT, wide.hit(g, esc, 56, 130).kind);
+        assertEquals("outside the item the box still reaches", Kind.HANDLE_LEFT, wide.hit(g, esc, 5, 130).kind);
+    }
+
+    @Test
+    public void aSmallSelectedItemsBodyWinsTheCentreOverTheCornerBox() {
+        DockEditorGestures full = new DockEditorGestures(48f, 16f, 44f, false);
+        Geometry g = geometry();
+        Selection esc = Selection.item(DockEdit.Spot.of(0, 0, 0));
+        assertEquals("a press on the body low in the item carries", Kind.ITEM, full.hit(g, esc, 40, 150).kind);
+        assertEquals("the corner itself resizes", Kind.HANDLE_CORNER, full.hit(g, esc, 58, 158).kind);
+        assertEquals("out past the corner still does", Kind.HANDLE_CORNER, full.hit(g, esc, 75, 175).kind);
+    }
+
+    @Test
     public void theSelectedItemsHandlesComeFirst() {
         Geometry g = geometry();
         Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
@@ -107,15 +129,17 @@ public class DockEditorGesturesTest {
     }
 
     @Test
-    public void onlyASelectedItemMoves() {
+    public void anItemIsCarriedOnlyOnceHeldWhateverTheSelection() {
         Geometry g = geometry();
         Target esc = gestures.hit(g, Selection.NONE, 45, 130);
-        assertEquals(Drag.NONE, DockEditorGestures.dragOf(Selection.NONE, esc));
+        // Without the hold a drag on an item, selected or not, moves nothing.
+        assertEquals(Drag.NONE, DockEditorGestures.dragOf(esc, false));
         Selection one = Selection.item(DockEdit.Spot.of(0, 0, 0));
-        assertEquals(Drag.MOVE, DockEditorGestures.dragOf(one, esc));
-        assertEquals(Drag.MOVE_ROW, DockEditorGestures.dragOf(Selection.NONE, gestures.hit(g, Selection.NONE, 8, 130)));
+        assertEquals(Drag.NONE, DockEditorGestures.dragOf(gestures.hit(g, one, 45, 130), false));
+        assertEquals(Drag.MOVE, DockEditorGestures.dragOf(esc, true));
+        assertEquals(Drag.MOVE_ROW, DockEditorGestures.dragOf(gestures.hit(g, Selection.NONE, 8, 130), false));
         Selection wide = Selection.item(DockEdit.Spot.of(0, 0, 3));
-        assertEquals(Drag.RESIZE_RIGHT, DockEditorGestures.dragOf(wide, gestures.hit(g, wide, 215, 130)));
+        assertEquals(Drag.RESIZE_RIGHT, DockEditorGestures.dragOf(gestures.hit(g, wide, 215, 130), false));
     }
 
     @Test

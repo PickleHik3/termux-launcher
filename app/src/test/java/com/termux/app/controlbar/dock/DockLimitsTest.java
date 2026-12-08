@@ -344,8 +344,10 @@ public class DockLimitsTest {
         DockLimits.Problem problem = check(layout(always(block(DockBlock.PINNED_APPS, 0, 2))));
         assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
         assertEquals("The Pinned apps must be at least 3 cells wide.", problem.message());
-        assertEquals("The place chip must be at least 2 cells wide.",
-            check(layout(always(block(DockBlock.PLACE, 0, 1)))).message());
+        // The place chip alone is the Workspaces reel: one cell is enough.
+        assertFalse(check(layout(always(block(DockBlock.PLACE, 0, 1)))).isProblem());
+        assertEquals("The Pinned apps must be at least 3 cells wide.",
+            check(layout(always(block(DockBlock.PINNED_APPS, 0, 1)))).message());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
         assertEquals(1, DockBlock.AZ.minCells());
         for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);

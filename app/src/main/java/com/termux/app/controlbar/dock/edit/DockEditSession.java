@@ -262,6 +262,16 @@ public final class DockEditSession {
         return mPosition;
     }
 
+    /** The identity of the newest step (0 with none): it names that step for as long as it is in the history, never another. */
+    public long lastStepToken() {
+        return mUndo.lastToken();
+    }
+
+    /** Whether the step named by {@code token} is the newest one Undo holds. */
+    public boolean isNewestStep(long token) {
+        return token != 0L && mUndo.lastToken() == token;
+    }
+
     /** Takes back the last step: null when done, else why not (nothing to undo, or the store refused). */
     @Nullable
     public String undo() {

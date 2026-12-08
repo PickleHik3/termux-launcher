@@ -4237,8 +4237,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFocused) applyRim();
         }
 
+        /** The rim's colour without its alpha: the alpha is its opacity ({@link #focusRimOpacity}). */
         private int focusRimColour() {
-            return WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
+            return RimColour.resolve(getContext(), mLook.rimColour()) | 0xFF000000;
+        }
+
+        /** The rim's opacity, 0 to 1: what the cue, the light under the glass and the halo are scaled by; 0 draws nothing. */
+        private float focusRimOpacity() {
+            return RimColour.opacity(RimColour.resolve(getContext(), mLook.rimColour()));
         }
         /** A Float's content has no rim of its own (the Float wears it); this is its focus, for the dim. */
         private boolean mDimFocus;
@@ -4390,14 +4396,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         private void applyRim() {
             int colour = focusRimColour();
+            float opacity = focusRimOpacity();
             // A Linux app that is opaque covers the glass: the lamp could not be seen through it.
             int covers = mGround == GROUND_LINUX ? mLinuxOpacity : 0;
             float light = mInFloat ? 0f
-                : FocusRim.underLight(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers);
+                : FocusRim.underLight(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers) * opacity;
             boolean draws = com.termux.app.chrome.UnderLight.apply(getBackground(), colour, light) && !mInFloat;
-            float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers, draws);
+            float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers, draws)
+                * opacity;
             mRimLaid = true;
-            float halo = FocusHalo.strength(mInFloat, mFocused, mCrowded, mLook.rimOn());
+            float halo = FocusHalo.strength(mInFloat, mFocused, mCrowded, mLook.rimOn()) * opacity;
             if (halo != mHalo || (halo > 0f && colour != mHaloColour)) {
                 mHalo = halo;
                 mHaloColour = colour;
@@ -5570,8 +5578,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyFloatRim() {
-            int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
-            float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
+            int colour = RimColour.resolve(getContext(), mLook.rimColour());
+            float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn()) * RimColour.opacity(colour);
+            colour |= 0xFF000000;
             // Its content's glass is not lit from beneath (WindowFrame#applyRim): a Float's Live
             // glass does not run the program yet, so the drawn rim is its cue on either route.
             mRim.setCue(colour, cue);

@@ -16,6 +16,10 @@ final class FakeProvider implements ThingProvider {
     boolean refuseMove;
     /** Reads sideways travel as its own swipe. */
     boolean swipesSideways;
+    /** Carries a thing only after a hold (the Dock). */
+    boolean carriesOnHold;
+    /** The things a hold fired on. */
+    final List<String> holds = new ArrayList<>();
 
     FakeProvider add(@NonNull String id, @Nullable String parent, @NonNull String label,
                      @Nullable Thing.Box box) {
@@ -55,6 +59,14 @@ final class FakeProvider implements ThingProvider {
         calls.add("selection " + selection.ids());
     }
 
+    @Override public boolean carriesOnHold(@NonNull Thing thing) {
+        return carriesOnHold;
+    }
+
+    @Override public void held(@NonNull Thing thing) {
+        holds.add(thing.id);
+    }
+
     @Override public boolean beginSwipe(@NonNull Thing thing, float downX, float downY, float x, float y) {
         if (!swipesSideways || Math.abs(x - downX) <= Math.abs(y - downY)) return false;
         calls.add("beginSwipe " + thing.id);
@@ -76,6 +88,10 @@ final class FakeProvider implements ThingProvider {
 
     @Override public void move(float x, float y) {
         calls.add("move " + (int) x + "," + (int) y);
+    }
+
+    @Override public void releasedAt(float x, float y) {
+        calls.add("releasedAt " + (int) x + "," + (int) y);
     }
 
     @Override public void endMove(boolean canceled) {

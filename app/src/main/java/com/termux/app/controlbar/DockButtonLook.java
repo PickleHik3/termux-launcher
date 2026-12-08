@@ -17,11 +17,11 @@ import java.util.Locale;
  * at which size, and how each state paints its plate and legend. {@link DockButtonDrawer} turns the
  * answers into pixels with the Dock's own ink and accent, so every theme and the scheme follow.
  */
-final class DockButtonLook {
+public final class DockButtonLook {
 
     /** The plate's height inside a row, dp, and its corners. */
-    static final float PLATE_DP = 38f;
-    static final float PLATE_CORNER_DP = 12f;
+    public static final float PLATE_DP = 38f;
+    public static final float PLATE_CORNER_DP = 12f;
     /** One character or a symbol, sp. */
     static final float SYMBOL_SP = BarType.LABEL_SP;
     /** A word of two letters or more (Esc, Ctrl, Home, PgUp), sp. */

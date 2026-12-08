@@ -49,6 +49,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
          * list of everything. Only on a bar made {@link #forEditMode}.
          */
         default void onPathSegment(@NonNull com.termux.app.things.BarPath.Segment segment) { }
+        /** The bar's Back glyph: what the system's Back does. Only on a bar made {@link #forEditMode}. */
+        default void onBack() { }
     }
 
     /**
@@ -58,26 +60,29 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @NonNull
     public static WidgetEditBar forEditMode(@NonNull Context context, @NonNull Actions actions,
                                             @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
-        WidgetEditBar bar = new WidgetEditBar(context, actions, glass);
+        com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
+            com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
+        WidgetEditBar bar = new WidgetEditBar(context, actions, glass, stage);
         bar.mActions = actions;
         bar.mGridChip.setVisibility(GONE);
         bar.mHelp.setVisibility(GONE);
         bar.mAddChip.setText(R.string.edit_mode_add_chip);
         bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
         float density = context.getResources().getDisplayMetrics().density;
+        // Back first, at the bar's start: it does what the system's Back does.
+        EditGlyphButton back = new EditGlyphButton(context, R.drawable.ic_category_back_arrow, stage.ink,
+            stage.accent, stage.onAccent);
+        back.dim(true);
+        back.say(context.getString(R.string.edit_mode_back));
+        back.setOnClickListener(view -> actions.onBack());
+        bar.mStrip.addView(back, 0);
+        bar.mBack = back;
         PathRow path = new PathRow(context);
         path.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         path.setGravity(Gravity.CENTER_VERTICAL);
         path.setMinimumHeight(dp(density, EditModeController.TOUCH_DP + 8));
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, true,
-            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
-        int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
-            - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
-        int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
-        path.setBackground(com.termux.app.surfaces.EditSurfaceLook.chipBackground(pill,
-            (ink & 0x00FFFFFF) | (0x33 << 24), gap, vertical));
-        int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
+        // Plain text on the stage, no pill: the parents fainter, the last name strong.
+        int pad = dp(density, EditModeController.STRIP_PATH_PAD_DP);
         path.setPadding(pad, 0, pad, 0);
         bar.mStrip.addView(path, bar.mStrip.indexOfChild(bar.mAddChip) + 1);
         bar.mPath = path;
@@ -86,9 +91,32 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     @Nullable private Actions mActions;
+    /** The stage's colours when the bar stands on edit mode's stage; null on the widget editor's glass bar. */
+    @Nullable private final com.termux.app.surfaces.EditSurfaceLook.StageLook mStage;
+    /** Edit mode's Back glyph, at the bar's start; null on the widget editor's bar. */
+    @Nullable private EditGlyphButton mBack;
+
+    /** Edit mode's Back glyph, for a test; null on the widget editor's bar. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View backButton() {
+        return mBack;
+    }
     @Nullable private PathRow mPath;
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
+
+    /** Shows or hides the Add chip (Arrange has its own shelf); compares first. */
+    public void setAddShown(boolean shown) {
+        int wanted = shown ? VISIBLE : GONE;
+        if (mAddChip.getVisibility() != wanted) mAddChip.setVisibility(wanted);
+    }
+
+    /** Whether the Add chip shows, for a test. */
+    @androidx.annotation.VisibleForTesting
+    public boolean addShown() {
+        return mAddChip.getVisibility() == VISIBLE;
+    }
 
     /**
      * Shows the selection's path ({@code Home › Clock}); each name is a button. Set only when it
@@ -104,8 +132,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         if (key.equals(mPathShown) && path.getChildCount() > 0) return;
         mPathShown = key;
         path.removeAllViews();
-        // The path sits on the lit (accent) pill: names take its on-colour, parents at a lower emphasis.
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        // The path stands on the stage: names take its ink, parents at a lower emphasis.
+        int ink = mStage != null ? mStage.ink
+            : MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
         int faint = parentInk(ink);
         // The mark that stands for parents the row had no room for; the row measures it to nothing
         // while every name fits.
@@ -135,6 +164,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             name.setTextColor(segment.last ? ink : faint);
+            if (segment.last) name.setTypeface(null, android.graphics.Typeface.BOLD);
             name.setMinHeight(dp(context.getResources().getDisplayMetrics().density, EditModeController.TOUCH_DP));
             name.setGravity(Gravity.CENTER_VERTICAL);
             name.setContentDescription(segment.last
@@ -251,25 +281,41 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** {@code glass}: the sheets' glass the strip wears; null wears the solid sheet fill. */
     public WidgetEditBar(@NonNull Context context, @NonNull Actions actions,
                          @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
+        this(context, actions, glass, null);
+    }
+
+    /**
+     * {@code stage}: the colours of edit mode's stage when the bar stands on it, bare, with no
+     * glass; null for the glass sheet the widget editor's bar wears.
+     */
+    private WidgetEditBar(@NonNull Context context, @NonNull Actions actions,
+                          @Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass,
+                          @Nullable com.termux.app.surfaces.EditSurfaceLook.StageLook stage) {
         super(context);
+        mStage = stage;
         float density = context.getResources().getDisplayMetrics().density;
         mStrip = new EditStripLayout(context);
-        mStrip.setPadding(dp(density, 16), dp(density, 4), dp(density, 4), dp(density, 4));
+        mStrip.setPadding(dp(density, stage != null ? 4 : 16), dp(density, 4), dp(density, 4), dp(density, 4));
         mLook = new com.termux.app.surfaces.EditSurfaceLook.Dresser(glass);
-        mLook.track(mStrip, dp(density, EditModeController.TOUCH_DP));
-        mLook.sync(mStrip);
+        if (stage == null) {
+            mLook.track(mStrip, dp(density, EditModeController.TOUCH_DP));
+            mLook.sync(mStrip);
+        }
         mStrip.setClickable(true);
         addView(mStrip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
-        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        int ink = stage != null ? stage.ink
+            : MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int accent = stage != null ? stage.accent
+            : MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
+        int onAccent = stage != null ? stage.onAccent
+            : MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
 
-        mAddChip = chip(context, R.drawable.ic_rl_add, ink, density);
+        mAddChip = chip(context, R.drawable.ic_rl_add, ink, density, stage != null);
         mAddChip.setText(R.string.widget_edit_add_chip);
         mAddChip.setContentDescription(context.getString(R.string.widget_add));
         mAddChip.setOnClickListener(view -> actions.onAddWidget());
         mStrip.addView(mAddChip);
-        mGridChip = chip(context, R.drawable.ic_rl_grid, ink, density);
+        mGridChip = chip(context, R.drawable.ic_rl_grid, ink, density, stage != null);
         mGridChip.setOnClickListener(view -> actions.onGridSize(view));
         mStrip.addView(mGridChip);
 
@@ -389,7 +435,9 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mRevert.dim(canRevert);
         mRevert.say(canRevert ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
             : res.getString(R.string.edit_mode_revert_label_none));
-        if (any) mDone.fill(); else mDone.ring(false);
+        // Nothing to keep: on edit mode's stage Done rests as a soft disc like Back, the accent kept
+        // for when there is something; the widget editor's bar keeps its ring.
+        if (any) mDone.fill(); else if (mStage != null) mDone.dim(true); else mDone.ring(false);
         mDone.badge(changes);
         mDone.say(any ? res.getQuantityString(R.plurals.edit_mode_done_label, changes, changes)
             : res.getString(R.string.edit_mode_done_label_none));
@@ -413,7 +461,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** A plain strip chip, as edit mode's own: a glyph and a word in a pill of the ink's faint fill. */
     @NonNull
     private static TextView chip(@NonNull Context context, @DrawableRes int glyph, int ink,
-                                 float density) {
+                                 float density, boolean onStage) {
         TextView chip = new TextView(context);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         chip.setTextColor(ink);
@@ -429,8 +477,10 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
             chip.setCompoundDrawablesRelative(icon, null, null, null);
             chip.setCompoundDrawablePadding(dp(density, 6));
         }
-        Drawable pill = com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
-            dp(density, EditModeController.STRIP_PILL_DP) / 2f);
+        float pillRadius = dp(density, EditModeController.STRIP_PILL_DP) / 2f;
+        Drawable pill = onStage
+            ? com.termux.app.surfaces.EditSurfaceLook.stagePill(ink, pillRadius)
+            : com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, pillRadius);
         int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
             - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
         int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);

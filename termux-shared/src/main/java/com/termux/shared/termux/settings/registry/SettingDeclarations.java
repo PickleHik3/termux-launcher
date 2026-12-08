@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -780,16 +781,44 @@ public final class SettingDeclarations {
         "A line round the window that has the keys.").saidAs("I can't tell which window is focused")
         .notOffered();
 
-    /** The rim's colour (#423): the accent, or one named colour. */
+    /**
+     * The rim's colour (#423): the primary, secondary or tertiary colour of the theme. Edit mode
+     * also stores a custom colour here ({@code #RRGGBBAA}, its last pair the opacity), which is not
+     * one of the names; no name is offered for it.
+     */
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM_COLOUR = SettingDeclaration.choice(
         "windows.rim_colour", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
-        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
-        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
-        "accent", false, SettingRefresh.RESTYLE).described("Rim colour",
-        "The colour of the focused window's rim. Accent follows the Tint.")
+        Arrays.asList("primary", "secondary", "tertiary"),
+        Arrays.asList("primary", "secondary", "tertiary"),
+        "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
+        .described("Rim colour",
+        "The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
+
+    private static final String[] LEGACY_RIM_NAMES = {"white", "red", "orange", "green", "blue"};
+    private static final String[] LEGACY_RIM_HEX = {"#FFFFFFFF", "#EF5350FF", "#FFA726FF", "#66BB6AFF", "#42A5F5FF"};
+
+    /**
+     * The rim colour a text stands for, as stored: {@code #RRGGBB} or {@code #RRGGBBAA} (upper
+     * case, opaque when no alpha is given), the earlier format's {@code accent} as {@code primary}
+     * and its five named colours as their hex; null for anything else.
+     */
+    @Nullable
+    static String rimColourStored(@NonNull String text) {
+        String name = text.trim().toLowerCase(Locale.ROOT);
+        if (name.equals("accent")) return "primary";
+        for (int i = 0; i < LEGACY_RIM_NAMES.length; i++) {
+            if (LEGACY_RIM_NAMES[i].equals(name)) return LEGACY_RIM_HEX[i];
+        }
+        String hex = name.startsWith("#") ? name.substring(1) : name;
+        if (hex.length() != 6 && hex.length() != 8) return null;
+        for (int i = 0; i < hex.length(); i++) {
+            if (Character.digit(hex.charAt(i), 16) < 0) return null;
+        }
+        return "#" + hex.toUpperCase(Locale.ROOT) + (hex.length() == 6 ? "FF" : "");
+    }
 
     /** The gap between windows in dp: desktop tiles, apart from the Margin the dock keeps. */
     @NonNull

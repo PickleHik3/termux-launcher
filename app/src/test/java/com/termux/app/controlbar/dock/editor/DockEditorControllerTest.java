@@ -171,6 +171,68 @@ public class DockEditorControllerTest {
         assertTrue(controller.selection().isEmpty());
     }
 
+    /** A grid step that takes the aimed cell away drops the aim; an aim that still stands is kept. */
+    @Test
+    public void gridStepClearsAnAimThatNoLongerExists() {
+        controller.open();
+        int cells = stored.of(DockLayoutKind.TERMINAL).cells();
+        controller.aimAt(emptyCell(0, 1));
+        assertNotNull(controller.addAim());
+        controller.stepCells(-1);
+        assertEquals(cells - 1, stored.of(DockLayoutKind.TERMINAL).cells());
+        assertNotNull("an aim on a cell that stays survives", controller.addAim());
+        controller.aimAt(emptyCell(0, cells - 2));
+        controller.stepCells(-1);
+        assertEquals(cells - 2, stored.of(DockLayoutKind.TERMINAL).cells());
+        assertNull("the aimed cell went with the column", controller.addAim());
+    }
+
+    /** A row that stops showing, or goes, takes the shelf's aim with it: the next pick lands in a visible row. */
+    @Test
+    public void hidingOrRemovingTheAimedRowClearsTheAim() {
+        controller.open();
+        controller.stepRows(1);
+        controller.aimAt(emptyCell(1, 0));
+        assertNotNull(controller.addAim());
+        // Typing is off: a row that shows only while typing is not on the board in front.
+        controller.setShow(DockRow.Show.TYPING);
+        assertNull("the aimed row no longer shows", controller.addAim());
+        controller.setShow(DockRow.Show.ALWAYS);
+        controller.aimAt(emptyCell(1, 0));
+        assertNotNull(controller.addAim());
+        controller.stepRows(-1);
+        assertNull("the aimed row is gone", controller.addAim());
+    }
+
+    /** A row turned to every page shows its first page: an aim on its page 2 goes, and the next add lands in view. */
+    @Test
+    public void arrangeAimClearsWhenRowStartsShowingFirstPage() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.turnTo(1);
+        controller.aimAt(emptyCell(0, 1));
+        assertEquals("the aim is on page 2", 1, controller.addAim().page);
+        controller.setEveryPage(true);
+        assertNull("the row shows page 1 now, the aim on the hidden page goes", controller.addAim());
+    }
+
+    /** Add page turns the row to its new page: an aim on the page left behind goes with it. */
+    @Test
+    public void addPageClearsShelfAim() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.aimAt(emptyCell(0, 1));
+        assertEquals("the aim is on page 1", 0, controller.addAim().page);
+        controller.addPageToRow();
+        assertNull("the row shows its new page, the aim on the page behind goes", controller.addAim());
+    }
+
+    private static DockEditorGestures.Target emptyCell(int row, int cell) {
+        return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell, null, 0);
+    }
+
     @Test
     public void aRefusedStepSaysTheModelsWordsAndLeavesTheStoreAlone() {
         controller.open();
@@ -237,6 +299,123 @@ public class DockEditorControllerTest {
         assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
         assertEquals(before + 1, controller.changes());
         assertTrue(controller.selection().isEmpty());
+    }
+
+    @Test
+    public void aRemovalOffersUndoThatTakesBackThatOneStep() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 1))));
+        controller.removeSelected();
+        assertEquals(1, screen.removals.size());
+        assertEquals(2, screen.removals.get(0).size());
+        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        screen.undos.get(0).run();
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+    }
+
+    @Test
+    public void removingARowOffersTheSameUndoAsRemovingItems() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.addRow();
+        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
+        assertTrue(rows >= 2);
+        controller.select(Selection.row(0));
+        controller.removeSelected();
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals("the removal is offered", 1, screen.removals.size());
+        screen.undos.get(0).run();
+        assertEquals(rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
+    }
+
+    @Test
+    public void removingAnEmptyRowOffersUndo() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.addRow();
+        DockLayouts before = stored;
+        int rows = before.of(DockLayoutKind.TERMINAL).rows().size();
+        assertTrue(rows >= 2);
+        // The row the addRow made is empty.
+        controller.select(Selection.row(rows - 1));
+        controller.removeSelected();
+        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals("an empty row's removal is offered too", 1, screen.removals.size());
+        screen.undos.get(0).run();
+        assertEquals("Undo restores the exact layout", before, stored);
+    }
+
+    @Test
+    public void anUndoOfferGoesStaleOnceAnotherStepFollowed() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.removeSelected();
+        int after = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        controller.picked(entry("key:esc"));
+        int latest = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        assertTrue(latest > after);
+        screen.undos.get(0).run();
+        assertEquals("the offer undoes only its own step", latest,
+            stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+    }
+
+    @Test
+    public void anOfferIsBoundToItsStepNotToTheHistoryDepth() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.removeSelected();
+        controller.undo();
+        controller.picked(entry("key:esc"));
+        DockLayouts replaced = stored;
+        screen.undos.get(0).run();
+        assertEquals("the replacement edit stays", replaced, stored);
+    }
+
+    @Test
+    public void aCornerDragToTwoByOneIsJudgedOnItsFinalFootprint() {
+        storeTerminalBand(key("esc", 0).withHeight(2), key("tab", 1).withLine(1));
+        controller.open();
+        DockLayouts before = stored;
+        DockEdit.Spot spot = DockEdit.Spot.at(0, 0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0));
+        DockEditorGestures.Size size = new DockEditorGestures.Size(0, 2, 1);
+        assertTrue("the final footprint is clear", controller.trialSize(spot, size).isOk());
+        int steps = controller.changes();
+        assertTrue(controller.resize(spot, size));
+        assertEquals("one step", steps + 1, controller.changes());
+        DockItem esc = terminalItem(0, 0, "esc");
+        assertEquals(2, esc.width());
+        assertEquals(1, esc.height());
+        // The band split once nothing crossed its second line: the neighbour is intact, a row below.
+        assertNotNull("the neighbour is intact", terminalItem(1, 0, "tab"));
+        controller.undo();
+        assertEquals(before, stored);
+    }
+
+    @Test
+    public void aCarriedItemDroppedOnTheBinIsRemovedAsOneStepWithItsOffer() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.NONE);
+        int before = controller.changes();
+        int items = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size();
+        controller.removeCarried(DockEdit.Spot.of(0, 0, 0));
+        assertEquals(items - 1, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        assertEquals(before + 1, controller.changes());
+        assertEquals(1, screen.removals.size());
+    }
+
+    @Test
+    public void aCarriedItemInASelectionTakesTheWholeSelection() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 1))));
+        int before = controller.changes();
+        controller.removeCarried(DockEdit.Spot.of(0, 0, 1));
+        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
+        assertEquals(before + 1, controller.changes());
     }
 
     @Test
@@ -1539,6 +1718,14 @@ public class DockEditorControllerTest {
         @Override public void refresh() { }
         @Override public void notice(@NonNull String message) { notices.add(message); }
         @Override public void say(@NonNull Say what) { said.add(what); }
+        /** The removals offered, and the Undo each carries. */
+        final List<List<com.termux.app.controlbar.dock.DockItem>> removals = new ArrayList<>();
+        final List<Runnable> undos = new ArrayList<>();
+        @Override public void removed(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                      @NonNull Runnable undo) {
+            removals.add(items);
+            undos.add(undo);
+        }
         @Override public void showCard(@NonNull Card card) { }
         /** What the card's field does when the card goes: a label committed on focus loss. */
         Runnable onCloseCard;

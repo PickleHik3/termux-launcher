@@ -91,6 +91,11 @@ public final class SettingDeclaration {
      * spellings; null reads the stored text as it is.
      */
     @Nullable private final UnaryOperator<String> storedReader;
+    /**
+     * For a choice that also takes a value outside its names (the rim's custom colour): the text
+     * as stored, or null when it is none. Applied to any text that names no choice.
+     */
+    @Nullable private final UnaryOperator<String> freeform;
     /** Whether the Assistant may offer to change it; false after {@link #notOffered}. */
     public final boolean mayOffer;
 
@@ -102,7 +107,7 @@ public final class SettingDeclaration {
                                @NonNull ResetGroup resetGroup) {
         this(id, kind, store, key, refresh, min, max, step, defaultInt, choices, storedChoices,
             defaultChoice, ordered, exported, resetGroup, "", "", "", "",
-            Collections.emptyList(), true, null);
+            Collections.emptyList(), true, null, null);
     }
 
     private SettingDeclaration(@NonNull String id, @NonNull Kind kind, @NonNull Store store,
@@ -114,8 +119,10 @@ public final class SettingDeclaration {
                                @NonNull String summary, @NonNull String rangeNote,
                                @NonNull String defaultNote, @NonNull List<String> phrases,
                                boolean mayOffer,
-                               @Nullable UnaryOperator<String> storedReader) {
+                               @Nullable UnaryOperator<String> storedReader,
+                               @Nullable UnaryOperator<String> freeform) {
         this.storedReader = storedReader;
+        this.freeform = freeform;
         this.title = title;
         this.summary = summary;
         this.rangeNote = rangeNote;
@@ -144,7 +151,7 @@ public final class SettingDeclaration {
     public SettingDeclaration resetBy(@NonNull ResetGroup group) {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, group, title, summary,
-            rangeNote, defaultNote, phrases, mayOffer, storedReader);
+            rangeNote, defaultNote, phrases, mayOffer, storedReader, freeform);
     }
 
     /** This declaration with the name and sentence the settings reference page shows. */
@@ -152,7 +159,7 @@ public final class SettingDeclaration {
     public SettingDeclaration described(@NonNull String title, @NonNull String summary) {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
-            rangeNote, defaultNote, phrases, mayOffer, storedReader);
+            rangeNote, defaultNote, phrases, mayOffer, storedReader, freeform);
     }
 
     /** This declaration with the range and default the reference page words in place of numbers. */
@@ -160,7 +167,7 @@ public final class SettingDeclaration {
     public SettingDeclaration shownAs(@NonNull String range, @NonNull String defaultText) {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
-            range, defaultText, phrases, mayOffer, storedReader);
+            range, defaultText, phrases, mayOffer, storedReader, freeform);
     }
 
     /** This declaration kept out of a settings file's export and apply. */
@@ -168,7 +175,7 @@ public final class SettingDeclaration {
     public SettingDeclaration notExported() {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, false, resetGroup, title, summary,
-            rangeNote, defaultNote, phrases, mayOffer, storedReader);
+            rangeNote, defaultNote, phrases, mayOffer, storedReader, freeform);
     }
 
     /** This choice reading what its store holds through {@code reader} (the launcher's own mapping). */
@@ -176,7 +183,18 @@ public final class SettingDeclaration {
     public SettingDeclaration readingStoredAs(@NonNull UnaryOperator<String> reader) {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
-            rangeNote, defaultNote, phrases, mayOffer, reader);
+            rangeNote, defaultNote, phrases, mayOffer, reader, freeform);
+    }
+
+    /**
+     * This choice also taking text {@code reader} turns into the stored value (null for text it
+     * refuses): a custom colour beside the named roles.
+     */
+    @NonNull
+    public SettingDeclaration orFreeform(@NonNull UnaryOperator<String> reader) {
+        return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
+            choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
+            rangeNote, defaultNote, phrases, mayOffer, storedReader, reader);
     }
 
     /**
@@ -188,7 +206,7 @@ public final class SettingDeclaration {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
             rangeNote, defaultNote, Collections.unmodifiableList(Arrays.asList(complaints.clone())), mayOffer,
-            storedReader);
+            storedReader, freeform);
     }
 
     /**
@@ -200,7 +218,7 @@ public final class SettingDeclaration {
     public SettingDeclaration notOffered() {
         return new SettingDeclaration(id, kind, store, key, refresh, min, max, step, defaultInt,
             choices, storedChoices, mDefaultChoice, ordered, exported, resetGroup, title, summary,
-            rangeNote, defaultNote, phrases, false, storedReader);
+            rangeNote, defaultNote, phrases, false, storedReader, freeform);
     }
 
     /** A whole number from {@code min} to {@code max}, stepped by {@code step}. */
@@ -275,7 +293,9 @@ public final class SettingDeclaration {
         if (stored == null) return defaultStoredChoice();
         if (storedReader != null) stored = storedReader.apply(stored);
         String value = stored.trim().toLowerCase(Locale.ROOT);
-        return storedChoices.contains(value) ? value : defaultStoredChoice();
+        if (storedChoices.contains(value)) return value;
+        String other = freeform == null ? null : freeform.apply(stored.trim());
+        return other != null ? other : defaultStoredChoice();
     }
 
     /**
@@ -291,7 +311,8 @@ public final class SettingDeclaration {
                 return stored instanceof Boolean;
             case CHOICE:
                 return stored instanceof String
-                    && storedChoices.contains(((String) stored).trim().toLowerCase(Locale.ROOT));
+                    && (storedChoices.contains(((String) stored).trim().toLowerCase(Locale.ROOT))
+                    || (freeform != null && freeform.apply(((String) stored).trim()) != null));
             default:
                 return true;
         }
@@ -313,7 +334,9 @@ public final class SettingDeclaration {
     /** The name of the choice the store holds as {@code stored}, clamped to the default. */
     @NonNull
     String choiceForStored(@Nullable String stored) {
-        return choices.get(storedChoices.indexOf(storedChoiceOrDefault(stored)));
+        String value = storedChoiceOrDefault(stored);
+        int index = storedChoices.indexOf(value);
+        return index < 0 ? value : choices.get(index);
     }
 
     /** {@code text} as one of this choice's names (any case, trimmed), or null for none. */
@@ -321,6 +344,8 @@ public final class SettingDeclaration {
     String parseChoice(@NonNull String text) {
         String name = text.trim().toLowerCase(Locale.ROOT);
         if (choices.contains(name)) return name;
+        String other = freeform == null ? null : freeform.apply(text.trim());
+        if (other != null) return other;
         String retired = SettingDeclarations.retiredChoice(id, name);
         return retired != null && choices.contains(retired) ? retired : null;
     }

@@ -73,6 +73,17 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
         /** A line in the sheet's own words (a pick that could not be placed). */
         default void notice(@NonNull String message) { }
+
+        /**
+         * A screen point carried over edit mode's miniature as the desktop's own point, into
+         * {@code out}; false where it is off the picture (a release there places nothing). The
+         * identity where the desktop is drawn at full size.
+         */
+        default boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+            out[0] = rawX;
+            out[1] = rawY;
+            return true;
+        }
     }
 
     private final Host mHost;
@@ -499,9 +510,28 @@ public final class AddSheetController implements EditModeController.AddSheet {
             pick(widgetItem(item));
             return;
         }
-        if (!widgets.beginCarry(item, card, rawX, rawY)) return;
-        view.forwardCarryTo(widgets.carryTarget());
+        float[] point = mPoint;
+        if (!mHost.toDesktop(rawX, rawY, point)) point = new float[] {rawX, rawY};
+        if (!widgets.beginCarry(item, card, point[0], point[1])) return;
+        View pane = widgets.carryTarget();
+        // The pane reads the finger in the desktop's own coordinates: each event is carried
+        // through the miniature, and a release off the picture is a cancel (it places nothing).
+        view.forwardCarryTo(event -> {
+            float[] at = mPoint;
+            boolean in = mHost.toDesktop(event.getRawX(), event.getRawY(), at);
+            int action = event.getActionMasked();
+            if (!in && action == MotionEvent.ACTION_UP) action = MotionEvent.ACTION_CANCEL;
+            MotionEvent mapped = MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action,
+                at[0], at[1], event.getMetaState());
+            pane.getLocationOnScreen(mPaneAt);
+            mapped.offsetLocation(-mPaneAt[0], -mPaneAt[1]);
+            pane.dispatchTouchEvent(mapped);
+            mapped.recycle();
+        });
     }
+
+    @NonNull private final float[] mPoint = new float[2];
+    @NonNull private final int[] mPaneAt = new int[2];
 
     // ---------------------------------------------------------------- carrying an entry
 
@@ -555,10 +585,14 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddItem item = mCarried;
         if (item == null) return;
         AddTarget over = null;
+        // Targets measure the desktop: the finger is carried through edit mode's miniature, and off
+        // the picture no target is under it.
+        float[] at = mPoint;
+        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
         // The order is the hold's; whether each still takes the entry is asked live.
-        for (int i = 0; i < mCarryOrder.size(); i++) {
+        for (int i = 0; onPicture && i < mCarryOrder.size(); i++) {
             AddTarget target = mCarryOrder.get(i);
-            if (target.canPlace(item, null) && target.carryOver(item, rawX, rawY)) {
+            if (target.canPlace(item, null) && target.carryOver(item, at[0], at[1])) {
                 over = target;
                 break;
             }
@@ -581,7 +615,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddItem item = mCarried;
         AddTarget target = mCarryTarget;
         mCarryTarget = null;
-        String placed = item == null || target == null ? null : target.dropAt(item, rawX, rawY);
+        float[] at = mPoint;
+        boolean onPicture = mHost.toDesktop(rawX, rawY, at);
+        String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
         if (placed != null) mHost.select(placed);
     }
@@ -628,6 +664,186 @@ public final class AddSheetController implements EditModeController.AddSheet {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         ghost.setVisibility(View.INVISIBLE);
         return ghost;
+    }
+
+    // ---------------------------------------------------------------- Arrange's shelf
+
+    /** The page the shelf's doors turned to (null: the short list). */
+    @Nullable private String mShelfPage;
+
+    /**
+     * The Dock's target: the provider that owns the Dock when it takes picks, else the one provider
+     * that takes a Dock entry ({@code entries}, the Add sheet's Dock part). The thing named Dock is
+     * edit mode's own, so its owner is never the Dock editor that places the entries.
+     */
+    @Nullable
+    private AddTarget dockTarget(@NonNull List<AddItem> entries) {
+        ThingProvider owner = mHost.providerOf(com.termux.app.things.ThingIds.DOCK);
+        if (owner instanceof AddTarget) return (AddTarget) owner;
+        for (ThingProvider provider : mHost.providers()) {
+            if (!(provider instanceof AddTarget)) continue;
+            for (int i = 0; i < entries.size(); i++) {
+                if (AddItem.KIND_DOCK.equals(entries.get(i).kind)
+                    && ((AddTarget) provider).canPlace(entries.get(i), null)) {
+                    return (AddTarget) provider;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private AddTarget dockTarget() {
+        return dockTarget(mHost.dockItems());
+    }
+
+    /**
+     * Arrange's shelf (prototype 4): one tile per kind the Dock can hold, drawn at its default size,
+     * flowing in rows that wrap ({@link DockShelfFlow}). A tap adds to the aimed cell or the first
+     * free place and selects it; a hold then drag carries the entry onto the board; a swipe scrolls
+     * the sheet and adds nothing. A kind that stands once and stands already is dimmed and does
+     * neither. The caller puts the returned frame in a scroll.
+     */
+    @NonNull
+    @Override
+    public View shelf(@NonNull Context context) {
+        DockShelf.Frame frame = new DockShelf.Frame(context);
+        DockShelfFlow flow = new DockShelfFlow(context);
+        frame.addView(flow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mShelfFrame = frame;
+        mShelfFlow = flow;
+        mShelfPage = null;
+        refreshShelf();
+        return frame;
+    }
+
+    @Nullable private DockShelf.Frame mShelfFrame;
+    @Nullable private DockShelfFlow mShelfFlow;
+    /** Where the finger went down on a tile, screen px: a hold carries from there. */
+    private float mShelfDownX;
+    private float mShelfDownY;
+    private boolean mShelfMoved;
+    @NonNull private final int[] mShelfSizes = new int[6];
+
+    /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview, a change). */
+    @Override
+    public void refreshShelf() {
+        DockShelfFlow flow = mShelfFlow;
+        DockShelf.Frame frame = mShelfFrame;
+        if (flow == null || frame == null) return;
+        Context context = mHost.context();
+        List<AddItem> offered = mHost.dockItems();
+        AddTarget target = dockTarget(offered);
+        List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
+        if (items == null) items = offered;
+        List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null && target.canPlace(item, null),
+            mShelfPage, context.getString(R.string.dock_quick_back));
+        flow.removeAllViews();
+        String sizeFormat = context.getString(R.string.dock_shelf_size);
+        String rangeFormat = context.getString(R.string.dock_shelf_range);
+        for (DockTable.Cell cell : cells) {
+            AddItem item = cell.item;
+            if (item == null) {
+                flow.addView(DockShelfFlow.heading(context, DockTableAdapter.groupName(context, cell.group)));
+                continue;
+            }
+            boolean sized = target != null && target.sizes(item, mShelfSizes);
+            int columns = sized ? mShelfSizes[0] : 1;
+            int rows = sized ? mShelfSizes[1] : 1;
+            Drawable glyph = mHost.iconOf(item);
+            if (glyph == null) glyph = com.termux.app.controlbar.dock.editor.DockAddEntries.glyphOf(context, item);
+            if (glyph != null && AddItem.KIND_DOCK.equals(item.kind)) {
+                glyph = glyph.mutate();
+                glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+            }
+            View tile = DockShelfFlow.tile(context, glyph, item.label,
+                sized ? DockShelf.sizeWords(mShelfSizes, sizeFormat, rangeFormat) : null, columns, rows);
+            boolean stands = target != null && target.stands(item);
+            if (stands) {
+                tile.setAlpha(DockShelfFlow.STANDS_ALPHA);
+                tile.setClickable(false);
+                tile.setContentDescription(context.getString(R.string.dock_shelf_stands, item.label));
+            } else {
+                tile.setContentDescription(item.label);
+                tile.setOnTouchListener((view, event) -> {
+                    int action = event.getActionMasked();
+                    if (action == android.view.MotionEvent.ACTION_DOWN) {
+                        mShelfDownX = event.getRawX();
+                        mShelfDownY = event.getRawY();
+                        mShelfMoved = false;
+                        return false;
+                    }
+                    if (action == android.view.MotionEvent.ACTION_MOVE && !mShelfMoved) {
+                        float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+                        if (Math.hypot(event.getRawX() - mShelfDownX, event.getRawY() - mShelfDownY) > slop) {
+                            // A swipe, not a hold: the tile neither adds nor carries.
+                            mShelfMoved = true;
+                            view.cancelLongPress();
+                            view.setPressed(false);
+                        }
+                    }
+                    // The rest of a swipe is not the tile's: no click when the finger lifts.
+                    return mShelfMoved;
+                });
+                tile.setOnClickListener(view -> shelfPick(item));
+                tile.setOnLongClickListener(view -> {
+                    shelfHold(frame, item, mShelfDownX, mShelfDownY);
+                    return true;
+                });
+            }
+            flow.addView(tile);
+        }
+    }
+
+    /** The shelf's tile views now, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    ViewGroup shelfFlowForTest() {
+        return mShelfFlow;
+    }
+
+    private void shelfPick(@NonNull AddItem item) {
+        if (AddItem.KIND_DOCK.equals(item.kind)) {
+            String page = DockTable.pageOpenedBy(item.key);
+            if (page != null || DockTable.BACK_KEY.equals(item.key)) {
+                mShelfPage = page;
+                refreshShelf();
+                return;
+            }
+        }
+        AddTarget target = dockTarget();
+        if (target == null || !target.canPlace(item, null)) {
+            mNotices.accept(mHost.context().getString(R.string.add_nothing_fits));
+            return;
+        }
+        String placed = target.place(item, null);
+        if (placed != null) mHost.select(placed);
+    }
+
+    private void shelfHold(@NonNull DockShelf.Frame frame, @NonNull AddItem item, float rawX, float rawY) {
+        AddTarget target = dockTarget();
+        if (target == null || isDoor(item) || !target.canPlace(item, null)) {
+            shelfPick(item);
+            return;
+        }
+        endCarry();
+        mCarried = item;
+        mCarryOrder.clear();
+        mCarryOrder.add(target);
+        // No picture of the shelf's own: over the board the Dock shows the entry where it would land.
+        frame.forwardCarryTo(this::carryEvent);
+        carryMove(rawX, rawY);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    void shelfHoldForTest(@NonNull View shelf, @NonNull AddItem item, float rawX, float rawY) {
+        shelfHold((DockShelf.Frame) shelf, item, rawX, rawY);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    void shelfPickForTest(@NonNull AddItem item) {
+        shelfPick(item);
     }
 
     @androidx.annotation.VisibleForTesting

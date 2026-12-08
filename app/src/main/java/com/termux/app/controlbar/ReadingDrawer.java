@@ -267,14 +267,19 @@ final class ReadingDrawer {
      * in every form (round 5: the one row and the rail cut "100%" to "100"). The rail stacks the
      * reading under the icon, made smaller where the rail is narrower than it.
      */
+    /** The reading pill's corner as it is drawn over {@code pill}: the bar's corner, half its smaller side at most. */
+    float pillCornerPx(@NonNull RectF pill) {
+        float half = Math.min(pill.height(), pill.width()) / 2f;
+        return mCornerPx < 0f ? half : Math.min(mCornerPx, half);
+    }
+
     void drawReading(@NonNull Canvas canvas, @Nullable ReadingValue readingValue,
                      @Nullable ReadingGlyphs glyphs, float weatherTextPx, @NonNull RectF pill,
                      float spreadT) {
         mPill = pill;
         mSpreadT = spreadT;
         if (mPill.isEmpty()) return;
-        float half = Math.min(mPill.height(), mPill.width()) / 2f;
-        float radius = mCornerPx < 0f ? half : Math.min(mCornerPx, half);
+        float radius = pillCornerPx(mPill);
         // Its own backing, away from the ink: the reading stays legible at the bar's end, where
         // the wallpaper may be unlike the face the ink was chosen on (round 6).
         mKit.capsule.draw(canvas, mPill, radius, ReadingPill.backingColor(mKit.ink), mKit.ink,

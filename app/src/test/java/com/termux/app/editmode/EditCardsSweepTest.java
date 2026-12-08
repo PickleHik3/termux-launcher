@@ -97,7 +97,7 @@ public class EditCardsSweepTest extends SweepBase {
         tapCase("tap the Dock", 1, r -> r.barTap, ThingIds.DOCK, EditModeController.Card.BAR);
         tapCase("tap empty air, nothing selected", 1, r -> r.wallpaperTap, ThingIds.WALLPAPER,
             EditModeController.Card.WALLPAPER);
-        // With a window selected, empty air clears it.
+        // With a window selected, bare wallpaper selects the Wallpaper in one tap (miniature spec).
         Rig rig = newRig(1);
         rig.controller.openOn(ThingIds.WORKSPACE);
         rig.idle();
@@ -106,13 +106,13 @@ public class EditCardsSweepTest extends SweepBase {
         if (air != null) {
             air.run();
             rig.idle();
-            cleared = rig.controller.selectedThing() == null && rig.controller.openCard() == null;
+            cleared = ThingIds.WALLPAPER.equals(rig.controller.selectedThing());
         }
         TABLE.add(new String[] {"Workspace taps", "tap empty air, Workspace selected", "tap",
             "selection -> " + rig.controller.selectedThing(), "card " + rig.controller.openCard(), "-",
             cleared ? "ok" : "RED"});
         if (!cleared) {
-            String line = "Workspace taps / tap empty air with the Workspace selected did not clear the selection";
+            String line = "Workspace taps / tap empty air with the Workspace selected did not select the Wallpaper";
             RED.add(line);
             collector.addError(new AssertionError(line));
         }
@@ -224,5 +224,59 @@ public class EditCardsSweepTest extends SweepBase {
         rig.idle();
         org.junit.Assert.assertEquals("the card goes back down with the keyboard", restMargin,
             ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin);
+    }
+
+    /** The registered Wallpaper card (the real one) brings Home forward from a Workspace, as the built-in one does. */
+    @Test public void theRegisteredWallpaperCardBringsHomeForward() {
+        Rig rig = newRig(1);
+        rig.controller.registerCard(ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @Override public View build(android.content.Context context, com.termux.app.things.Thing thing) {
+                return new View(context);
+            }
+        });
+        rig.open(ThingIds.WALLPAPER);
+        org.junit.Assert.assertEquals("Home is in front", 0, rig.front);
+    }
+
+    /** The cards without tabs keep their rows in one inset panel, a hairline between them, the title above it. */
+    @Test public void untabbedCardsHaveOneInsetPanel() {
+        for (String thing : new String[] {ThingIds.WALLPAPER, ThingIds.STATUS}) {
+            Rig rig = newRig(0);
+            rig.open(thing);
+            List<View> panels = new ArrayList<>();
+            panelsIn(rig.layer, panels);
+            org.junit.Assert.assertEquals(thing + ": one panel", 1, panels.size());
+            ViewGroup panel = (ViewGroup) panels.get(0);
+            org.junit.Assert.assertTrue(thing + ": its rows", panel.getChildCount() >= 2);
+            int ruled = 0;
+            for (int i = 1; i < panel.getChildCount(); i++) {
+                if (panel.getChildAt(i).getVisibility() == View.GONE) continue;
+                if (com.termux.app.surfaces.EditSurfaceLook.hasRule(panel.getChildAt(i))) ruled++;
+            }
+            org.junit.Assert.assertTrue(thing + ": rows are separated", ruled >= 1);
+        }
+    }
+
+    private static void panelsIn(@NonNull View view, @NonNull List<View> out) {
+        if (view.getVisibility() == View.GONE) return;
+        if (com.termux.app.surfaces.EditSurfaceLook.isPanel(view)) out.add(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) panelsIn(group.getChildAt(i), out);
+        }
+    }
+
+    /** The Status card lists the readings it Shows whether the status row stands in the Dock or on top. */
+    @Test public void theStatusCardShowsItsReadingsInTheDockAndOnTop() throws Exception {
+        java.lang.reflect.Field label = EditModeController.class.getDeclaredField("mReadingsLabel");
+        label.setAccessible(true);
+        for (String place : new String[] {"dock", "top"}) {
+            Rig rig = newRig(0);
+            rig.statusPlace = place;
+            rig.open(ThingIds.STATUS);
+            View shows = (View) label.get(rig.controller);
+            org.junit.Assert.assertNotNull(place + ": the row is built", shows);
+            org.junit.Assert.assertEquals(place + ": the Shows row is visible", View.VISIBLE, shows.getVisibility());
+        }
     }
 }

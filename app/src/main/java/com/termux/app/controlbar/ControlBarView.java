@@ -310,6 +310,24 @@ public final class ControlBarView extends View {
             return false;
         }
 
+        /**
+         * The first place the Workspaces reel lists as a level: 0 is Home, a Workspace's number is
+         * its own; 1 when there is no Home.
+         */
+        default int placeFirst() {
+            return 0;
+        }
+
+        /** The last level the reel lists: the last Workspace there is to go to. */
+        default int placeLast() {
+            return 0;
+        }
+
+        /** The reel chose {@code level} (Home is 0, else a Workspace's number): go there; false when there is no such place. */
+        default boolean onPlaceLevel(int level) {
+            return false;
+        }
+
         /** Steps the place in front {@code step} through the places; the place it landed on as spoken, or null when it did not move. */
         @Nullable
         default String onStepPlace(int step) {
@@ -419,8 +437,10 @@ public final class ControlBarView extends View {
     @NonNull private final MarkDrawer mMarks;
     /** A Workspace's window pips (#486). */
     @NonNull private final WindowPipDrawer mPips;
-    @NonNull private final PlaceDrawer mPlace;
-    @NonNull private final ReadingDrawer mReadingDrawer;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final PlaceDrawer mPlace;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final ReadingDrawer mReadingDrawer;
     /** The reading pill's text for the form and width, which the drawer draws and layout measures. */
     @NonNull private final ReadingDrawer.Text mReadingText = new ReadingDrawer.Text() {
         @NonNull @Override public String shown() {
@@ -570,8 +590,10 @@ public final class ControlBarView extends View {
     @Nullable private Runnable mEditTap;
 
     // Placed by place(): the cells in view coordinates.
-    @NonNull private final RectF mBadge = new RectF();
-    @NonNull private final RectF mReading = new RectF();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final RectF mBadge = new RectF();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final RectF mReading = new RectF();
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
@@ -594,7 +616,8 @@ public final class ControlBarView extends View {
     private float mStripBandTo;
     /** Whether the strip runs down the rail (a Workspace's window pips in landscape) rather than along a row. */
     private boolean mStripRail;
-    @NonNull private final List<RectF> mToolCells = new ArrayList<>();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
     @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
@@ -603,7 +626,8 @@ public final class ControlBarView extends View {
     @NonNull private final Runnable mHold = this::fireHold;
 
     // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
-    @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    @androidx.annotation.VisibleForTesting
+    @NonNull final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
     /** The status row's items laid by content in the grid, as the top bar lays them. */
     @NonNull private final StatusRun mStatusRun = new StatusRun();
     /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
@@ -740,6 +764,27 @@ public final class ControlBarView extends View {
     private static final int TOUCH_BADGE = 5;
     /** The press began on the place badge. */
     private boolean mDownOnBadge;
+
+    // ---- the Workspaces reel: the place block alone in the Dock (WorkspaceReelGeometry) ----------
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull final WorkspaceReelDrawer mReelDrawer;
+    @NonNull private final WorkspaceReelMotion mReel = new WorkspaceReelMotion();
+    /** Whether the Place block was placed as the reel this pass; the badge's rectangle is then its rectangle. */
+    private boolean mReelOn;
+    /** Whether the last pass placed it too: a reel that has just appeared stands at its place, no travel. */
+    private boolean mReelSeen;
+    /** The level the reel last followed the launcher to. */
+    private int mReelFrontLevel;
+    /** The press that began on the reel, the finger's first position, and the station it went down on. */
+    private boolean mReelTouch;
+    private boolean mReelDragged;
+    private float mReelDownX;
+    private float mReelDownY;
+    private int mReelDownStation = -1;
+    /** The time of the settle's last drawn frame (-1 before the first): the draw advances the reel by it. */
+    private long mReelLastMs = -1L;
+    @NonNull private final RectF mReelBlock = new RectF();
     /** The bar's free room: a tap does nothing, a hold opens Overview. */
     private static final int TOUCH_BAR = 6;
     /**
@@ -818,6 +863,7 @@ public final class ControlBarView extends View {
             if (mFoldPillsMoved != null) mFoldPillsMoved.run();
         });
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
+        mReelDrawer = new WorkspaceReelDrawer(mKit);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
@@ -1181,6 +1227,35 @@ public final class ControlBarView extends View {
         return mStatusInDock;
     }
 
+    /**
+     * The status row's pieces (the place badge, the marks, the readings) as one box in this view's
+     * own px, into {@code out}; false when status is not in the Dock or nothing of it is drawn.
+     * Edit mode rings and targets it.
+     */
+    boolean statusBounds(@NonNull RectF out) {
+        if (!mStatusInDock) return false;
+        boolean any = false;
+        if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
+        if (!mReading.isEmpty()) any = grow(out, mReading, any);
+        // The marks (pips, page segments) are status too: a Marks-only status is only these.
+        if (mStrip.count() > 0 && mStripBandTo > mStripBandFrom) {
+            float end = mStripStart + mStrip.packedLength();
+            if (mStripRail) mStatusMarks.set(mStripBandFrom, mStripStart, mStripBandTo, end);
+            else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
+            any = grow(out, mStatusMarks, any);
+        }
+        return any;
+    }
+
+    /** The marks' box as {@link #statusBounds} measures it; reused. */
+    @NonNull private final RectF mStatusMarks = new RectF();
+
+    private static boolean grow(@NonNull RectF out, @NonNull RectF box, boolean has) {
+        if (has) out.union(box);
+        else out.set(box);
+        return true;
+    }
+
     // ---- the Dock layout's button rows (ADR 0051) -----------------------------------------------
 
     /** The button rows of the layout in front; none until a layout holds some. */
@@ -1483,6 +1558,8 @@ public final class ControlBarView extends View {
         }
         float dx = mStageAt[0];
         float dy = mStageAt[1] + contentTopPx();
+        mStageViewX = mStageAt[0];
+        mStageViewY = mStageAt[1];
         int cells = mButtonRows.cells();
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
@@ -1507,10 +1584,15 @@ public final class ControlBarView extends View {
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
                 if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box bounds = stageBox(span.from,
+                    linesGrid.from(item.line()), span.to, linesGrid.to(item.line(), item.height()), dx, dy);
+                // What the Dock draws for it at rest: the ring the editor puts on it is exactly that.
+                float radius = drawnShape(item, span.from, span.to, mStageShape);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = radius < 0f ? bounds
+                    : stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
                     com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
-                    stageBox(span.from, linesGrid.from(item.line()), span.to,
-                        linesGrid.to(item.line(), item.height()), dx, dy), item.width(), item.height()));
+                    bounds, item.width(), item.height(), drawn, radius));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
                 stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items,
@@ -1518,6 +1600,128 @@ public final class ControlBarView extends View {
         }
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
             stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
+    }
+
+    /** Scratch for an item's drawn shape while the editor's geometry is built. */
+    private final RectF mStageShape = new RectF();
+    /** Scratch for one piece of a Status item's drawn shape. */
+    private final RectF mStagePiece = new RectF();
+
+    /**
+     * The shape the Dock draws {@code item} as at rest (it spans {@code from} to {@code to} along its
+     * row), into {@code out}, from the very rects and corners the drawing reads; returns its corner,
+     * or -1 when nothing of it is drawn here (the ring then takes its cells). A key: its cap or its
+     * part of a pill; a tool: its part of a pill, else the disc it is lit in; a block: what its drawer
+     * draws (the deck's plane, the place badge, reel or capsule, the reading pill, Home's pages
+     * track); Status: its drawn pieces together, at the smallest of their corners.
+     */
+    private float drawnShape(@NonNull com.termux.app.controlbar.dock.DockItem item, float from, float to,
+                             @NonNull RectF out) {
+        if (item.isBlock()) return blockShape(item, out);
+        int drawnAt = mButtonItems.indexOf(item);
+        if (drawnAt >= 0 && drawnAt < mButtonCells.size()) {
+            return mButtonDrawer.restShape(drawnAt, mButtonCells.get(drawnAt), mButtonPills, item, mButtonArt, out);
+        }
+        // A tool's button was taken into the tool cells (takeToolButtons): the cell in its span.
+        for (int i = 0; i < mToolCells.size(); i++) {
+            RectF cell = mToolCells.get(i);
+            if (cell.centerX() <= from || cell.centerX() >= to) continue;
+            com.termux.app.controlbar.dock.DockButton button = item.button();
+            if (button == null || DockButtonLook.toolOf(button.tap()) != mToolOrder.get(i)) continue;
+            float part = DockButtonDrawer.pillPart(cell, mButtonPills, dp(DockButtonLook.PLATE_DP), out);
+            return part >= 0f ? part : mTools.litShape(cell, out);
+        }
+        return -1f;
+    }
+
+    /** {@link #drawnShape} for a block. */
+    private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
+        com.termux.app.controlbar.dock.DockBlock block = item.block();
+        if (block.isStatus() && mStatusReserved) return -1f;
+        if (block != com.termux.app.controlbar.dock.DockBlock.STATUS) {
+            return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
+        }
+        float corner = -1f;
+        for (com.termux.app.controlbar.dock.DockItem piece : com.termux.app.controlbar.dock.StatusPieces.expand(item)) {
+            float r = pieceShape(piece.block(), false, mStagePiece);
+            if (r < 0f) continue;
+            if (corner < 0f) {
+                out.set(mStagePiece);
+                corner = r;
+            } else {
+                out.union(mStagePiece);
+                corner = Math.min(corner, r);
+            }
+        }
+        return corner;
+    }
+
+    /** One block's drawn shape as placed ({@code own}: a Place block of its own, the reel); -1 when it draws nothing. */
+    private float pieceShape(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean own, @NonNull RectF out) {
+        ControlBarRows rows = placedRows();
+        boolean home = rows != null && rows.home;
+        float corner = -1f;
+        switch (block) {
+            case PINNED_APPS:
+                if (!mDeckShown) break;
+                out.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+                corner = mDeck.radiusPx;
+                break;
+            case PLACE:
+                if (own && mReelOn) {
+                    out.set(mReelDrawer.rect());
+                    corner = mReelDrawer.cornerPx();
+                } else if (home) {
+                    out.set(mBadge);
+                    corner = mPlace.badgeCornerPx();
+                } else if (mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            case READINGS:
+                out.set(mReading);
+                corner = mReadingDrawer.pillCornerPx(mReading);
+                break;
+            case MARKS:
+                if (home && mStrip.count() > 0) {
+                    // Home's pages track, as PagePill draws it.
+                    float height = PageSegments.heightPx(mStripBandTo - mStripBandFrom, mKit.density);
+                    float top = PageSegments.top((mStripBandFrom + mStripBandTo) / 2f, height);
+                    PageSegments.track(mStripStart + mStrip.cellStart(0), mStripStart + mStrip.cellEnd(mStrip.count() - 1),
+                        top, height, mStageEdges);
+                    out.set(mStageEdges[0], mStageEdges[1], mStageEdges[2], mStageEdges[3]);
+                    corner = height / 2f;
+                } else if (!home && mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            default:
+                break;
+        }
+        return corner >= 0f && !out.isEmpty() ? corner : -1f;
+    }
+
+    /** Scratch for Home's pages track while the editor's geometry is built. */
+    private final float[] mStageEdges = new float[4];
+    /** Where this view stood in the editor's coordinates when its geometry was last built. */
+    private int mStageViewX;
+    private int mStageViewY;
+
+    /**
+     * Draws this Dock as it stands now into {@code canvas} with the editor's point ({@code left},
+     * {@code top}) at the canvas's origin: the carried item's picture, drawn once per carry. Only the
+     * parts the Dock stands on its ground are drawn, not the ground (its glass and tint): the picture
+     * carries nothing behind it.
+     */
+    boolean drawStagedPart(int left, int top, @NonNull android.graphics.Canvas canvas) {
+        if (!mStaged || getWidth() <= 0 || mRows == null) return false;
+        int saved = canvas.save();
+        canvas.translate(mStageViewX - left, mStageViewY - top + contentTopPx());
+        drawContent(canvas);
+        canvas.restoreToCount(saved);
+        return true;
     }
 
     @NonNull
@@ -1543,7 +1747,8 @@ public final class ControlBarView extends View {
             for (int k = 0; k < x.items.size(); k++) {
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
                 com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
-                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width) return false;
+                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width
+                    || !p.drawn.equals(q.drawn) || p.drawnRadius != q.drawnRadius) return false;
             }
         }
         return true;
@@ -1595,7 +1800,9 @@ public final class ControlBarView extends View {
         com.termux.app.controlbar.dock.DockGrid cellsGrid =
             new com.termux.app.controlbar.dock.DockGrid(left, right, gap, mButtonRows.cells());
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
-        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE);
+        // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
+        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+            && !gridHoldsOwnPlace(grid);
         float y = cardPad;
         boolean staged = mButtonRows.staged();
         for (int i = 0; i < grid.size(); i++) {
@@ -1615,8 +1822,9 @@ public final class ControlBarView extends View {
             mStatusRun.reset();
             // A Status item is drawn as its pieces in its cells (the stage keeps it one item); a list
             // is made only for a row holding one, once per placing.
+            List<com.termux.app.controlbar.dock.DockItem> own = row.itemsOf(0);
             for (com.termux.app.controlbar.dock.DockItem item
-                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(row.itemsOf(0))) {
+                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(own)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
                     || item.lineEnd() > row.lines()) {
                     continue;
@@ -1640,8 +1848,16 @@ public final class ControlBarView extends View {
                 float from = packs
                     ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
                     : span.from;
-                placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
-                    capsule, scale);
+                // Only a Place block of its own is the reel: a Status's chip piece keeps its pill (the
+                // pieces come back from expandAll as new items, the rest as the very items of the row).
+                boolean reel = item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE
+                    && containsItem(own, item);
+                if (reel) {
+                    placeReel(rows, item, from, span.to, blockTop, blockBottom);
+                } else {
+                    placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
+                        capsule, scale);
+                }
                 if (item.block().isStatus()) {
                     mStatusRun.drew(item.line(), item.first(), item.end(),
                         statusDrawnEnd(item.block(), capsule));
@@ -1786,6 +2002,169 @@ public final class ControlBarView extends View {
     }
 
     /** Whether one of {@code grid}'s rows holds {@code block} on its first page. */
+    /** Whether a row of {@code grid} holds a Place block of its own, which the bar draws as the Workspaces reel. */
+    private static boolean gridHoldsOwnPlace(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid) {
+        for (com.termux.app.controlbar.dock.DockRow row : grid) {
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsItem(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                        @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        for (int i = 0; i < items.size(); i++) if (items.get(i) == item) return true;
+        return false;
+    }
+
+    /**
+     * Places the Place block as the Workspaces reel: in the block's rectangle at the design's
+     * proportion for its cells and lines (one cell, a long span, two lines), standing in
+     * {@link #mBadge} so the badge's touch, hold and screen-reader node are the reel's. The reel
+     * lists the stations the launcher reports and rests at the place in front; it travels there
+     * when the place changed since the last pass, and stands there at once when it has just
+     * appeared or animations are off.
+     */
+    private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
+                           float from, float to, float top, float bottom) {
+        mReelBlock.set(from, top, Math.max(from, to), bottom);
+        mReelDrawer.place(mReelBlock, item.width(), item.height(), mKit.form.isRail(),
+            getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        mBadge.set(mReelDrawer.rect());
+        mPlace.unfitBadge();
+        int first = mListener.placeFirst();
+        int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
+        mReelDrawer.setStations(first, count);
+        mReel.setCount(count);
+        int level = rows.home ? 0 : rows.workspaceNumber;
+        // The reel follows the launcher only when its place changed: a pass in between (a layout
+        // while the launcher is still going where the finger chose) leaves the reel's target alone.
+        if (!mReelSeen || level != mReelFrontLevel) {
+            mReel.front(Math.max(0, Math.min(count - 1, level - first)), !mReelSeen || !reelMayTravel());
+            mReelFrontLevel = level;
+        }
+        mReelOn = true;
+        if (mReel.moving() && !mReel.dragging()) invalidateReel();
+    }
+
+    /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
+    private boolean reelMayTravel() {
+        Context context = getContext();
+        return isAttachedToWindow() && getHeight() > 0 && ValueAnimator.areAnimatorsEnabled()
+            && !com.termux.app.AnimationSpeed.isOff(context) && !ReducedMotion.isEnabled(context);
+    }
+
+    /**
+     * Draws the reel one frame on. While it travels (and no finger holds it) the draw advances it
+     * by the frame's real length, so the settle takes the same time at any refresh rate, and asks
+     * for the next frame over its own rectangle; once it has settled nothing is asked.
+     */
+    private void drawReel(@NonNull Canvas canvas) {
+        boolean travelling = mReel.moving() && !mReel.dragging();
+        if (travelling) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            float dt = mReelLastMs < 0L ? WorkspaceReelGeometry.FRAME_MS : Math.min(64L, now - mReelLastMs);
+            mReelLastMs = now;
+            mReel.settle(dt);
+        } else {
+            mReelLastMs = -1L;
+        }
+        mReelDrawer.draw(canvas, mReel, mPlaceBacking);
+        if (travelling && mReel.moving()) invalidateReel(true);
+    }
+
+    /** Repaints the reel's own rectangle (the border's stroke included) and nothing else. */
+    private void invalidateReel() {
+        invalidateReel(false);
+    }
+
+    private void invalidateReel(boolean onAnimation) {
+        RectF reel = mReelDrawer.rect();
+        if (reel.isEmpty()) return;
+        int pad = Math.round(dp(2f));
+        int top = Math.round(contentTopPx());
+        int left = (int) reel.left - pad;
+        int upper = (int) reel.top + top - pad;
+        int right = (int) Math.ceil(reel.right) + pad;
+        int lower = (int) Math.ceil(reel.bottom) + top + pad;
+        if (onAnimation) postInvalidateOnAnimation(left, upper, right, lower);
+        else invalidate(left, upper, right, lower);
+    }
+
+    /** The finger went down on the reel: nothing moves until it has travelled past the slop. */
+    private void reelDown(float x, float y) {
+        mReelTouch = true;
+        mReelDragged = false;
+        mReelDownX = x;
+        mReelDownY = y;
+        mReelDownStation = mReelDrawer.stationAt(x, y, mReel);
+    }
+
+    /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
+    private void reelMove(float x, float y) {
+        float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
+        if (!mReelDragged) {
+            if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
+            mReelDragged = true;
+            removeCallbacks(mHold);
+            mReel.dragStart();
+        }
+        mReel.dragTo(along / mReelDrawer.unit(), mReelDrawer.dir());
+        invalidateReel();
+    }
+
+    /**
+     * The finger came up. After a drag the reel snaps to the nearest station and the launcher goes
+     * there; a tap on a visible neighbour goes there; any other tap is false, left to the badge's.
+     */
+    private boolean reelUp() {
+        boolean dragged = mReelDragged;
+        int station = mReelDownStation;
+        mReelTouch = false;
+        mReelDragged = false;
+        if (dragged) {
+            int landed = mReel.release();
+            goToStation(landed);
+            return true;
+        }
+        if (station >= 0 && station != Math.round(mReel.position())) {
+            mReel.front(station, false);
+            goToStation(station);
+            return true;
+        }
+        return false;
+    }
+
+    /** The finger's stream ended with no choice: the reel returns to the place in front. */
+    private void reelCancel() {
+        if (!mReelTouch) return;
+        boolean dragged = mReelDragged;
+        mReelTouch = false;
+        mReelDragged = false;
+        if (!dragged) return;
+        mReel.cancel(reelFrontStation());
+        invalidateReel();
+    }
+
+    /** The station of the place in front: Home's level is 0, a Workspace's its number, less the first level. */
+    private int reelFrontStation() {
+        ControlBarRows rows = mRows;
+        int level = rows == null || rows.home ? 0 : rows.workspaceNumber;
+        return Math.max(0, Math.min(mReel.count() - 1, level - mListener.placeFirst()));
+    }
+
+    /** Goes to {@code station} through the launcher; the reel returns to the front when it says no. */
+    private void goToStation(int station) {
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (station != reelFrontStation() && !mListener.onPlaceLevel(mListener.placeFirst() + station)) {
+            mReel.cancel(reelFrontStation());
+        }
+        if (!reelMayTravel()) mReel.snap();
+        if (mReel.moving()) invalidateReel();
+        invalidateReel();
+    }
+
     private static boolean gridHolds(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid,
                                      @NonNull com.termux.app.controlbar.dock.DockBlock block) {
         for (com.termux.app.controlbar.dock.DockRow row : grid) if (holdsBlock(row, block)) return true;
@@ -3176,6 +3555,9 @@ public final class ControlBarView extends View {
         mRunMore.setEmpty();
         mRunPages = 1;
         mPlace.clearBadge();
+        mReelSeen = mReelOn;
+        mReelOn = false;
+        mReelDrawer.rect().setEmpty();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
@@ -4077,7 +4459,8 @@ public final class ControlBarView extends View {
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
     private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        if (mReelOn) drawReel(canvas);
+        else if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
         else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (rows.home) {
@@ -4281,6 +4664,7 @@ public final class ControlBarView extends View {
                 mDownRawX = event.getRawX();
                 mDownOnSearch = false;
                 mDownOnBadge = false;
+                mReelTouch = false;
                 mDownOnNav = false;
                 stopJoystick();
                 mSearchHeld = false;
@@ -4339,9 +4723,12 @@ public final class ControlBarView extends View {
                         ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
-                    // Home's badge too: its tap opens the Workspace list (review of round 3).
+                    // Home's badge too: its tap opens the Workspace list (review of round 3). The
+                    // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
+                    // own, its hold and its tap on the front station are the badge's.
                     mTouch = TOUCH_BADGE;
                     mDownOnBadge = true;
+                    if (mReelOn) reelDown(x, y);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else {
                     mTouch = TOUCH_BAR;
@@ -4391,6 +4778,11 @@ public final class ControlBarView extends View {
                 }
                 if (mPaging) {
                     trackPages(x);
+                    return true;
+                }
+                // A finger on the Workspaces reel is the reel's alone: its drag is not a swipe between places.
+                if (mReelTouch && mTouch == TOUCH_BADGE) {
+                    reelMove(x, y);
                     return true;
                 }
                 // The first movement past the slop says which it is: up from Search raises the A–Z
@@ -4556,6 +4948,8 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onReading(mReadingGlyph);
+                } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
+                    // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
                     // A tap on the Workspace chip opens the Workspace list, which stays for a tap.
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -4643,6 +5037,7 @@ public final class ControlBarView extends View {
         }
         mSlide.cancel();
         mTouch = TOUCH_NONE;
+        reelCancel();
         pressOut();
         if (mPaging) {
             // A cancelled swipe goes back to the page it left.
@@ -4726,6 +5121,7 @@ public final class ControlBarView extends View {
         }
         if (mTouch == TOUCH_BADGE) {
             mTouch = TOUCH_NONE;
+            mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             // Home's badge has no menu: its hold is the bar's, Overview.
             if (badgeHoldable()) mListener.onPlaceHeld();
@@ -4838,7 +5234,7 @@ public final class ControlBarView extends View {
     /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
     /** Whether a tap on the badge opens the Workspace list: on Home and on a Workspace alike. */
     private boolean badgeTappable() {
-        return mRows != null && !mBadge.isEmpty() && mListEnabled;
+        return mRows != null && !mBadge.isEmpty() && (mListEnabled || mReelOn);
     }
 
     private boolean badgeHoldable() {
@@ -4878,6 +5274,7 @@ public final class ControlBarView extends View {
     protected void onDetachedFromWindow() {
         landMorph();
         removeCallbacks(mHold);
+        mReel.snap();
         cancelButton();
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
             mListener.onPinnedAppCarryEnd(0f, 0f, true);
@@ -5687,6 +6084,11 @@ public final class ControlBarView extends View {
     String placeSpoken(@NonNull android.content.Context context) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home) return context.getString(R.string.workspace_list_home);
+        // The reel says where the Workspace stands among those there are.
+        if (mReelOn) {
+            return context.getString(R.string.control_bar_reel_workspace, rows.workspaceNumber,
+                Math.max(rows.workspaceNumber, mListener.placeLast()));
+        }
         if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName;
         return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
     }
@@ -6080,7 +6482,7 @@ public final class ControlBarView extends View {
                         AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                         getContext().getString(R.string.control_bar_workspace_menu)));
                 }
-                if (badgeTappable()) {
+                if (badgeTappable() && mListEnabled) {
                     node.setClickable(true);
                     node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_CLICK,

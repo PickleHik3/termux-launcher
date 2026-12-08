@@ -50,6 +50,12 @@ public class EditModeControlsTest {
             EditModeControls.of(EditSession.Setting.COLUMNS).card);
         assertEquals(EditModeController.Card.WALLPAPER,
             EditModeControls.of(EditSession.Setting.DIM).card);
+        assertEquals("Theme moved to Global's Colour tab", EditModeController.Card.GLOBAL,
+            EditModeControls.of(EditSession.Setting.THEME).card);
+        assertEquals("Colours from wallpaper moved to Global's Colour tab", EditModeController.Card.GLOBAL,
+            EditModeControls.of(EditSession.Setting.COLOURS).card);
+        assertEquals("Icon pack moved to Home's Icons tab", EditModeController.Card.HOME,
+            EditModeControls.of(EditSession.Setting.ICON_PACK).card);
         assertNull(EditModeControls.cardOf("look.sheets.opacity"));
     }
 
@@ -117,16 +123,19 @@ public class EditModeControlsTest {
     public void theRoundTwoRowsLiveOnTheirCards() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;
         EditModeController.Card kb = EditModeController.Card.KEYBOARD;
-        assertEquals(win, EditModeControls.cardOf("windows.rim"));
-        assertEquals(win, EditModeControls.cardOf(com.termux.app.settings.TerminalColoursAdapter.ID));
+        assertEquals(win, EditModeControls.cardOf("windows.rim_colour"));
+        assertEquals("the terminals' colours moved to Global's Colour tab", EditModeController.Card.GLOBAL,
+            EditModeControls.cardOf(com.termux.app.settings.TerminalColoursAdapter.ID));
         assertEquals(win, EditModeControls.cardOf("terminal.cursor_style"));
         assertEquals(win, EditModeControls.cardOf("terminal.cursor_blink"));
         assertEquals(win, EditModeControls.cardOf(
             com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE));
         for (String effect : new String[] {"terminal.screen_events", "terminal.effect_composite",
-            "motion.idle_animations", "motion.idle_tear_rate", "terminal.adaptive_legibility"}) {
+            "motion.idle_animations", "motion.idle_tear_rate"}) {
             assertEquals(effect, win, EditModeControls.cardOf(effect));
         }
+        assertEquals("Adaptive legibility moved to Global's Reading tab", EditModeController.Card.GLOBAL,
+            EditModeControls.cardOf("terminal.adaptive_legibility"));
         assertNull("the strip's switch is no longer offered", EditModeControls.cardOf("terl.extra_keys"));
         assertEquals(kb, EditModeControls.cardOf(com.termux.app.settings.KeySpacingAdapter.ID));
         assertEquals(kb, EditModeControls.of(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT)).card);
@@ -145,6 +154,32 @@ public class EditModeControlsTest {
             if (control.id == null || control.id.equals("look") || control.id.startsWith("look.")) continue;
             assertTrue(control.id, ids.contains(control.id));
         }
+    }
+
+    /** Rows the cards no longer hold have no control, so search never offers them; their stored values still read. */
+    @Test
+    public void theRemovedRowsHaveNoControlButTheirSettingsStillRead() throws Exception {
+        assertNull("the Rim switch is gone: the rim is always drawn", EditModeControls.cardOf("windows.rim"));
+        assertNull(EditModeControls.of(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM)));
+        assertNull("Widget numerals is gone", EditModeControls.cardOf("home.numerals"));
+        assertNull(EditModeControls.of(EditSession.Setting.NUMERALS));
+        // The settings and their readers stay: Home's widgets read the numerals, the registry the rim.
+        assertNotNull(EditSession.Home.class.getMethod("numerals"));
+        assertNotNull(EditSession.Keyed.RIM);
+        assertNotNull(com.termux.shared.termux.settings.registry.SettingDeclarations.WINDOWS_RIM);
+        assertNotNull(com.termux.shared.termux.settings.registry.SettingDeclarations.HOME_NUMERALS);
+        String source = source();
+        for (String gone : new String[] {"edit_mode_rim,", "edit_mode_numerals,", "edit_mode_font_more",
+            "mFontChips", "mNumeralsChips", "showWindowsTab", "mTextTabShown"}) {
+            assertTrue(gone + " is gone from the card builders", !source.contains(gone));
+        }
+        assertTrue("Text size has one row, Global's", countOf(source, "EditSession.Setting.TEXT_SIZE, null") == 1);
+    }
+
+    private static int countOf(String text, String part) {
+        int n = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) n++;
+        return n;
     }
 
     @org.junit.Test public void aRowsTitleNamesItsControlsRegistryId() {

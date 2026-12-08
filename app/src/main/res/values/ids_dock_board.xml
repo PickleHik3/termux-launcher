@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The selected Dock item's size steps for TalkBack (the corner handle is drawn, not a view). -->
+    <item name="dock_editor_action_wider" type="id" />
+    <item name="dock_editor_action_narrower" type="id" />
+    <item name="dock_editor_action_taller" type="id" />
+    <item name="dock_editor_action_shorter" type="id" />
+</resources>

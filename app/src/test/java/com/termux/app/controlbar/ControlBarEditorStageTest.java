@@ -513,6 +513,122 @@ public class ControlBarEditorStageTest {
             geometry.card.height(), 1f);
     }
 
+    /**
+     * A tool on the board is ringed by the shape the Dock draws for it: in a pill (Move and Search,
+     * two items in one capsule), its own half of the pill's capsule with the capsule's corner; on its
+     * own, the disc it is lit in (on Home, its whole tool cell, half its smaller side for the corner).
+     */
+    @Test
+    public void everyToolCarriesTheShapeTheDockDrawsForIt() {
+        DockLayout home = DockLayoutDefaults.home(true, true, false);
+        front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float dx = geometry.card.left;
+        float dy = geometry.card.top;
+        float plate = DockButtonLook.PLATE_DP * activity.getResources().getDisplayMetrics().density;
+        int checked = 0;
+        for (DockItem item : home.rows().get(1).itemsOf(0)) {
+            if (item.isBlock()) continue;
+            DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(1, 0, item.first()));
+            String what = item.button().tap().value();
+            assertNotNull(what, shown);
+            RectF cell = null;
+            for (RectF c : view.mToolCells) {
+                if (c.centerX() + dx > shown.bounds.left && c.centerX() + dx < shown.bounds.right) cell = c;
+            }
+            assertNotNull(what + " is drawn as a tool", cell);
+            RectF pill = null;
+            for (RectF p : view.mButtonPills) if (p.contains(cell.centerX(), cell.centerY())) pill = p;
+            RectF want;
+            float corner;
+            if (item.pill() != DockItem.NO_PILL) {
+                assertNotNull(what + " stands in its pill", pill);
+                float half = Math.min(plate, pill.height()) / 2f;
+                want = new RectF(Math.max(pill.left, cell.left), pill.centerY() - half,
+                    Math.min(pill.right, cell.right), pill.centerY() + half);
+                corner = half;
+            } else {
+                assertNull(what + " stands in no pill", pill);
+                want = new RectF(cell);
+                corner = Math.min(cell.width(), cell.height()) / 2f;
+            }
+            want.offset(dx, dy);
+            assertShape(what, want, corner, shown);
+            checked++;
+        }
+        assertEquals("the drawer, Move and Search", 3, checked);
+    }
+
+    /**
+     * Home's blocks on the board are ringed by what the Dock draws: the pinned apps by the deck's
+     * plane and its corner; Status (one item) by its drawn pieces together, the place badge to the
+     * reading pill, at the smaller of their corners.
+     */
+    @Test
+    public void everyHomeBlockCarriesTheShapeTheDockDrawsForIt() {
+        DockLayout home = DockLayoutDefaults.home(true, false, false);
+        front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float dx = geometry.card.left;
+        float dy = geometry.card.top;
+        DockItem apps = home.rows().get(1).itemsOf(0).get(0);
+        assertEquals(DockBlock.PINNED_APPS, apps.block());
+        RectF deck = new RectF(view.mDeck.plateLeft, view.mDeck.deckTop, view.mDeck.deckRight, view.mDeck.deckBottom);
+        assertFalse(deck.isEmpty());
+        deck.offset(dx, dy);
+        assertShape("pinned apps", deck, view.mDeck.radiusPx, geometry.item(DockEdit.Spot.of(1, 0, apps.first())));
+
+        DockItem status = home.rows().get(0).itemsOf(0).get(0);
+        assertEquals(DockBlock.STATUS, status.block());
+        assertFalse("the badge is drawn", view.mBadge.isEmpty());
+        assertFalse("the readings are drawn", view.mReading.isEmpty());
+        RectF both = new RectF(view.mBadge);
+        both.union(view.mReading);
+        both.offset(dx, dy);
+        float corner = Math.min(view.mPlace.badgeCornerPx(), view.mReadingDrawer.pillCornerPx(view.mReading));
+        assertShape("status", both, corner, geometry.item(DockEdit.Spot.of(0, 0, status.first())));
+    }
+
+    /** A Workspaces block of its own is ringed by the reel's rect and corner; Readings on their own by their pill. */
+    @Test
+    public void theWorkspacesReelAndTheReadingsCarryTheShapesTheDockDraws() {
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(false, false, false).rows());
+        List<DockItem> blocks = new ArrayList<>();
+        blocks.add(DockItem.block(DockBlock.PLACE, 0, 2));
+        blocks.add(DockItem.block(DockBlock.READINGS, 4, 3));
+        rows.add(0, DockRow.of(DockRow.Show.ALWAYS, true, blocks));
+        DockLayout home = DockLayoutDefaults.home(false, false, false).withRows(rows);
+        front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float dx = geometry.card.left;
+        float dy = geometry.card.top;
+        RectF reel = new RectF(view.mReelDrawer.rect());
+        assertFalse("the reel is drawn", reel.isEmpty());
+        reel.offset(dx, dy);
+        assertShape("workspaces", reel, view.mReelDrawer.cornerPx(), geometry.item(DockEdit.Spot.of(0, 0, 0)));
+        RectF reading = new RectF(view.mReading);
+        assertFalse("the readings are drawn", reading.isEmpty());
+        reading.offset(dx, dy);
+        assertShape("readings", reading, view.mReadingDrawer.pillCornerPx(view.mReading),
+            geometry.item(DockEdit.Spot.of(0, 0, 4)));
+    }
+
+    private static void assertShape(@NonNull String what, @NonNull RectF want, float corner,
+                                    @Nullable DockEditorStage.Item shown) {
+        assertNotNull(what, shown);
+        assertEquals(what + " left", want.left, shown.drawn.left, 1f);
+        assertEquals(what + " top", want.top, shown.drawn.top, 1f);
+        assertEquals(what + " right", want.right, shown.drawn.right, 1f);
+        assertEquals(what + " bottom", want.bottom, shown.drawn.bottom, 1f);
+        assertEquals(what + " corner", corner, shown.drawnRadius, 0.5f);
+    }
+
     @Test
     public void aToolsGlyphIsTheOneTheDockDraws() {
         int drawn = 0;
@@ -567,5 +683,66 @@ public class ControlBarEditorStageTest {
         @Override public float cornerRadiusPx() { return 0f; }
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
+    }
+
+    /**
+     * The ring's source: every button the editor is given carries the shape the Dock draws for it at
+     * rest. A key on its own: its cap (38 dp at most, centred, half the chips' gap in from each side,
+     * 12 dp corners at most). A key in a pill: its part of the pill's capsule (the capsule's height,
+     * half of it for the corner). Worked out here from the Dock's own cells and pills, not the editor.
+     */
+    @Test
+    public void everyButtonCarriesTheShapeTheDockDrawsForIt() {
+        List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
+        List<DockItem> keys = new ArrayList<>();
+        keys.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), 1, 1, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2, 1, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4, 2, 0));
+        rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, keys));
+        DockLayouts layouts = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+        front(Place.home(0), layouts);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        float density = activity.getResources().getDisplayMetrics().density;
+        float plate = DockButtonLook.PLATE_DP * density;
+        int checked = 0;
+        for (int k = 0; k < keys.size(); k++) {
+            DockItem key = keys.get(k);
+            DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(1, 0, key.first()));
+            assertNotNull(key.button().tap().value(), shown);
+            int at = view.mButtonItems.indexOf(view.mButtonItems.stream().filter(
+                d -> d.first() == key.first() && d.button() != null && d.button().equals(key.button())).findFirst().orElse(null));
+            assertTrue(key.button().tap().value() + " is drawn", at >= 0);
+            RectF cell = view.mButtonCells.get(at);
+            // The Dock's cell to the editor's coordinates: the item's bounds are that cell, moved.
+            float dx = shown.bounds.left - cell.left;
+            float dy = shown.bounds.top - cell.top;
+            RectF pill = null;
+            for (RectF p : view.mButtonPills) if (p.contains(cell.centerX(), cell.centerY())) pill = p;
+            RectF want;
+            float corner;
+            if (key.pill() > 0) {
+                assertNotNull("a pilled key stands in its pill", pill);
+                float half = Math.min(plate, pill.height()) / 2f;
+                want = new RectF(cell.left, pill.centerY() - half, cell.right, pill.centerY() + half);
+                corner = half;
+            } else {
+                float half = Math.min(plate, cell.height()) / 2f;
+                float in = ControlBarView.INNER_GAP_DP * density / 2f;
+                want = new RectF(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
+                corner = Math.min(DockButtonLook.PLATE_CORNER_DP * density, half);
+            }
+            want.offset(dx, dy);
+            String what = key.button().tap().value();
+            assertEquals(what + " left", want.left, shown.drawn.left, 1f);
+            assertEquals(what + " top", want.top, shown.drawn.top, 1f);
+            assertEquals(what + " right", want.right, shown.drawn.right, 1f);
+            assertEquals(what + " bottom", want.bottom, shown.drawn.bottom, 1f);
+            assertEquals(what + " corner", corner, shown.drawnRadius, 0.01f);
+            checked++;
+        }
+        assertEquals(4, checked);
     }
 }

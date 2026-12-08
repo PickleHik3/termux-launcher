@@ -2682,7 +2682,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.registerProvider(mDepthEffects);
         // The Wallpaper card (it replaces edit mode's own) hosts the picker; Done commits its video or shader.
         mWallpaperCard = new com.termux.app.chrome.wallpaper.WallpaperCard(this, new WallpaperCardHost(),
-            mEditWallpaper, mEditMode::wallpaperLooks, mEditMode::wallpaperTheme);
+            mEditWallpaper, mEditMode::wallpaperLooks);
         mEditMode.registerProvider(mWallpaperCard);
         mEditMode.registerCard(com.termux.app.things.ThingIds.WALLPAPER, mWallpaperCard);
         // A draft an Appearance editor session left open is dropped before anything reads the
@@ -3207,6 +3207,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onStart() {
         super.onStart();
+        mEditSettingsTrip = false;
         com.termux.app.terminal.TouchDownHint.attach(this);
         if (mScene != null) mScene.attach();
         if (mScene != null && mPreferences != null) {
@@ -17167,7 +17168,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     void openDockEditor() {
         if (mControlBar == null) return;
-        mEditMode.openOn(com.termux.app.things.ThingIds.DOCK);
+        mEditMode.openArrange();
     }
 
     /**
@@ -17347,6 +17348,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Nullable @Override public View lookRows() {
                         return mEditMode.dockLookRows();
                     }
+                    @Nullable @Override public View appearanceRows() {
+                        return mEditMode.dockAppearanceRows();
+                    }
+                    @Nullable @Override public View layoutRows() {
+                        return mEditMode.dockLayoutRows();
+                    }
+                    @Override public int dockTab() {
+                        return mEditMode.dockTab();
+                    }
+                    @Override public void setDockTab(int tab) {
+                        mEditMode.setDockTab(tab);
+                    }
                 });
         mEditMode.registerProvider(things);
         mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
@@ -17436,7 +17449,41 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.editmode.EditModeController.PlaceHost,
             com.termux.app.editmode.EditModeController.PickerHost,
             com.termux.app.editmode.EditModeController.GlassHost,
-            com.termux.app.editmode.EditModeController.ThingHost {
+            com.termux.app.editmode.EditModeController.ThingHost,
+            com.termux.app.editmode.EditModeController.MiniatureHost {
+        // The miniature draws the shell's container scaled; the palette lives in its sheets layer,
+        // so it shows inside the miniature when the preview brings it up.
+        @Nullable @Override public com.termux.app.place.BottomInsetFrameLayout shell() {
+            return findViewById(R.id.terminal_root_container);
+        }
+
+        @Override public boolean paletteShown() {
+            com.termux.app.terminal.TerminalCommandPaletteController palette = getCommandPaletteController();
+            return palette != null && palette.isOpen();
+        }
+
+        @Override public void showPalette(boolean show) {
+            com.termux.app.terminal.TerminalCommandPaletteController palette = getCommandPaletteController();
+            if (palette == null || show == palette.isOpen()) return;
+            if (show) palette.open();
+            else palette.dismissImmediately();
+        }
+
+        @Override public void holdDesktop(boolean held) {
+            // A Linux window promoted to its own surface would not scale with the miniature.
+            if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+        }
+
+        @Override public void previewKeyboard(boolean shown) {
+            if (shown) {
+                raiseKeyboardForEditor();
+            } else if (mInAppKeyboard != null) {
+                // Put down whoever raised it: the preview shows the place without a keyboard.
+                mInAppKeyboard.hide(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+            }
+        }
+
         // The list's search takes the system keyboard through the one seam every field uses.
         @Override public void onSystemImeRequested() {
             TermuxActivity.this.onSystemImeRequested();
@@ -17499,7 +17546,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment.class,
                     R.string.keyboard_theme_title));
             } catch (RuntimeException e) {
-                // No Settings to open (a stripped build): the card stays as it is.
+                // No Settings to open (a stripped build): the card stays as it is, and no trip is out.
+                mEditSettingsTrip = false;
             }
         }
 
@@ -17525,7 +17573,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openSettings() {
-            openSettingsHome();
+            // A trip is out only when Settings really opened: a failed launch brings no start to clear it.
+            mEditSettingsTrip = ActivityUtils.startActivity(TermuxActivity.this,
+                com.termux.app.activities.SettingsDoor.plain(TermuxActivity.this)) == null;
         }
 
         // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
@@ -17589,12 +17639,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openFonts() {
+            mEditSettingsTrip = true;
             try {
                 startActivity(SettingsActivity.createFragmentIntent(TermuxActivity.this,
                     com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment.class,
                     R.string.appearance_row_font));
             } catch (RuntimeException e) {
-                // No Settings to open (a stripped build): the card stays as it is.
+                // No Settings to open (a stripped build): the card stays as it is, and no trip is out.
+                mEditSettingsTrip = false;
             }
         }
 
@@ -17610,6 +17662,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar == null ? null : mControlBar.topBarView();
         }
 
+        @Override public boolean statusInDock(@NonNull int[] out) {
+            return mControlBar != null && mControlBar.statusOnScreen(out);
+        }
+
         @Override public boolean raiseBar() {
             return mControlBar != null && mControlBar.raise();
         }
@@ -17623,20 +17679,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         // Home's A–Z letters as they stand (a column on the left or right keeps the cards clear).
-        @Nullable @Override public View azLetters() {
-            return mAzScrubRowView;
-        }
-
-        @Override public void liftBar(int px) {
-            // The layout owns the lift: the bar's translation and the Workspaces' end above it.
-            if (mControlBarLayout != null) mControlBarLayout.setEditLift(px);
-            else if (mControlBar != null) mControlBar.setEditLift(px);
-        }
-
-        @Override public float barRideTyPx() {
-            return mControlBar == null ? 0f : mControlBar.rideTyPx();
-        }
-
         @Override public void onBarDrawnMoved(@Nullable Runnable moved) {
             if (mControlBar != null) mControlBar.setDrawnListener(moved);
         }
@@ -24100,6 +24142,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 R.string.settings_section_dock_drawer));
     }
 
+    /**
+     * Edit mode opened a Settings page (Font, All settings): the stop that follows keeps edit mode
+     * open on its card, so Back from Settings lands where it left. Cleared when the window starts again.
+     */
+    private boolean mEditSettingsTrip;
+
     private void openSettingsHome() {
         ActivityUtils.startActivity(this, com.termux.app.activities.SettingsDoor.plain(this));
     }
@@ -24966,6 +25014,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * app drawer as it opens and so outranks it; and the surface editor is conceptually behind
      * everything else.
      */
+    /** Edit mode took a Back press from the open palette: its release is swallowed. */
+    private boolean mEditBackKeyUp;
+
     private com.termux.app.chrome.OverlayRegistry createOverlayRegistry() {
         com.termux.app.chrome.OverlayRegistry registry = new com.termux.app.chrome.OverlayRegistry();
         // terl-back: KEYBOARD
@@ -25046,6 +25097,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean onBack() {
                 com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
                 if (palette == null) return false;
+                // A palette shown as edit mode's preview is put fully down by edit mode (and its
+                // button unlit), not half-collapsed here.
+                if (mEditMode.isOpen()) return mEditMode.onBack();
                 palette.collapse();
                 return true;
             }
@@ -25053,12 +25107,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mSheets.isCommandPaletteOpen();
             }
             @Override public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_BACK && mEditMode.isOpen() && mSheets.isCommandPaletteOpen()) {
+                    // The key route's Back too: one owner while edit mode is up.
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        mEditBackKeyUp = true;
+                        mEditMode.onBack();
+                    }
+                    return true;
+                }
                 return mSheets.handleCommandPaletteKey(keyCode, event);
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
                 return mSheets.handleCommandPaletteCodePoint(codePoint, ctrlDown);
             }
             @Override public boolean swallowsKeyUp() {
+                // The release of a Back that edit mode took from the open palette.
+                if (mEditBackKeyUp) {
+                    mEditBackKeyUp = false;
+                    return true;
+                }
                 return mSheets.isCommandPaletteOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
@@ -25099,6 +25166,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 // A photo, a video or a shader's picture is out at a pick or framing step: edit
                 // mode and its picker wait for the answer.
+                if (com.termux.app.editmode.EditModeCarry.staysThroughStop(reason, mEditSettingsTrip)) return;
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.STOP
                     && com.termux.app.chrome.wallpaper.WallpaperCard.staysThroughStop(
                         mWallpaperCard != null && mWallpaperCard.page() != null,
@@ -39251,6 +39319,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final class AddSheetHost implements com.termux.app.editmode.add.AddSheetController.Host {
+        // Carries over edit mode's miniature land where they are released on the picture.
+        @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+            return mEditMode.toDesktop(rawX, rawY, out);
+        }
+
         @Nullable private Runnable mLookChanged;
         private final com.termux.app.look.TerlLookStore.Listener mLook = () -> {
             if (mLookChanged != null) mLookChanged.run();

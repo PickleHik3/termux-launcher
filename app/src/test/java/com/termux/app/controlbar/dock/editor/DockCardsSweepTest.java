@@ -323,26 +323,28 @@ public class DockCardsSweepTest extends SweepBase {
                 + describe(diff(s0, s1)).substring(0, Math.min(120, describe(diff(s0, s1)).length()))
                 + "); Undo restored in " + undos, ok && undos >= 0);
         });
-        scenario(section, "grow a key by its right handle (drag)", 1, rig -> {
+        scenario(section, "grow a key by its corner (drag)", 1, rig -> {
             Map<String, String> s0 = rig.snapshot();
             rig.controller.select(DockThings.itemId(DockEdit.Spot.of(0, 0, 3)));
             rig.idle();
             rig.stage.land(rig.activity);
             DockEditorStage.Box c = cell(rig, 0, 3);
             DockEditorStage.Box next = cell(rig, 0, 4);
+            // The board resizes by its bottom corner alone.
             float x = c.right - 2;
-            com.termux.app.things.ThingProvider.Handle handle = rig.things.handleAt(x, c.centerY(), rig.controller.selection());
-            if (handle == null) throw new AssertionError("no handle at the key's right edge");
-            if (!rig.things.beginSize(handle, x, c.centerY())) throw new AssertionError("beginSize refused");
-            rig.things.size(c.right + 4, c.centerY());
-            rig.things.size(next.centerX(), c.centerY());
-            rig.things.size(next.centerX() + 2, c.centerY());
+            float y = c.bottom - 2;
+            com.termux.app.things.ThingProvider.Handle handle = rig.things.handleAt(x, y, rig.controller.selection());
+            if (handle == null) throw new AssertionError("no handle at the key's corner");
+            if (!rig.things.beginSize(handle, x, y)) throw new AssertionError("beginSize refused");
+            rig.things.size(c.right + 4, y);
+            rig.things.size(next.centerX(), y);
+            rig.things.size(next.centerX() + 2, y);
             rig.things.endSize(false);
             rig.stage.land(rig.activity);
             DockItem grown = itemAt(rig, 0, 3);
             boolean ok = grown != null && grown.width() == 2;
             int undos = undoTo(rig, s0);
-            gesture(section, "grow a key by its right handle (drag)", "c width " + (grown == null ? null : grown.width())
+            gesture(section, "grow a key by its corner (drag)", "c width " + (grown == null ? null : grown.width())
                 + "; Undo restored in " + undos, ok && undos >= 0);
         });
         scenario(section, "move a row by its handle (drag)", 1, rig -> {
@@ -362,26 +364,6 @@ public class DockCardsSweepTest extends SweepBase {
             int undos = undoTo(rig, s0);
             gesture(section, "move a row by its handle (drag)", "row 0 now second: " + ok + "; Undo restored in "
                 + undos, ok && undos >= 0);
-        });
-        scenario(section, "+ Add row (tap)", 1, rig -> {
-            Map<String, String> s0 = rig.snapshot();
-            rig.controller.select(DockThings.rowId(0));
-            rig.idle();
-            rig.stage.land(rig.activity);
-            DockEditorOverlay overlay = rig.things.overlay();
-            if (overlay == null) throw new AssertionError("no overlay");
-            overlay.layout(0, 0, 1000, 2000);
-            overlay.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10,
-                android.graphics.Bitmap.Config.ARGB_8888)));
-            android.graphics.RectF rect = overlay.addRowRect();
-            if (rect.isEmpty()) throw new AssertionError("the overlay has no + Add row rect (not drawn here)");
-            int before = rig.things.controller().layout().rows().size();
-            sendTo(overlay, android.view.MotionEvent.ACTION_DOWN, rect.centerX(), rect.centerY());
-            sendTo(overlay, android.view.MotionEvent.ACTION_UP, rect.centerX(), rect.centerY());
-            int after = rig.things.controller().layout().rows().size();
-            int undos = undoTo(rig, s0);
-            gesture(section, "+ Add row (tap)", "rows " + before + " -> " + after + "; Undo restored in " + undos,
-                after == before + 1 && undos >= 0);
         });
         scenario(section, "add a page to a row, turn to it (controller)", 1, rig -> {
             Map<String, String> s0 = rig.snapshot();
@@ -423,7 +405,7 @@ public class DockCardsSweepTest extends SweepBase {
     /** The card's Label field, or null when no card holds one. */
     @Nullable
     private static android.widget.EditText labelField(@NonNull android.view.View view) {
-        if (view instanceof android.widget.EditText && view.isAttachedToWindow()) return (android.widget.EditText) view;
+        if (view instanceof android.widget.EditText && view.isAttachedToWindow() && view.isShown()) return (android.widget.EditText) view;
         if (!(view instanceof android.view.ViewGroup)) return null;
         android.view.ViewGroup group = (android.view.ViewGroup) view;
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -450,6 +432,11 @@ public class DockCardsSweepTest extends SweepBase {
     /** Types {@code text} into the card's Label field one character at a time, as the keyboard does. */
     @NonNull
     private static android.widget.EditText typeLabel(@NonNull DockRig rig, @NonNull String text) {
+        // In Arrange the selected key is a strip until a tap on it opens its form.
+        if (rig.things.arranging() && !rig.things.itemFormOpen()) {
+            rig.things.toggleItemFormForTest();
+            rig.idle();
+        }
         android.widget.EditText field = labelField(rig.layer);
         if (field == null) throw new AssertionError("no Label field on the key's card");
         field.requestFocus();
@@ -637,10 +624,10 @@ public class DockCardsSweepTest extends SweepBase {
         }
     }
 
-    /** The Wallpaper card's Theme chip named {@code label}, as the card shows it. */
+    /** The Theme chip named {@code label}, on the Global card's Colour tab (built with the card, its tab hidden). */
     @NonNull
     private static android.view.View themeChip(@NonNull DockRig rig, @NonNull String label) {
-        android.view.View chip = withText(rig.controller.wallpaperTheme(rig.activity), label);
+        android.view.View chip = withText(rig.layer, label);
         if (chip == null) throw new AssertionError("no Theme chip " + label);
         return chip;
     }

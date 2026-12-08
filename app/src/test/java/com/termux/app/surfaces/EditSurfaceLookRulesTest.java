@@ -36,7 +36,8 @@ public class EditSurfaceLookRulesTest {
         // theme's roles): a glyph, not a surface.
         ALLOWED.put("app/editmode/EditGlyphButton.java", 4);
         // A colour swatch's dot and a row marker: their fill is the data (the colour they show).
-        ALLOWED.put("app/editmode/EditModeController.java", 4);
+        // The carried Dock item's ghost: its fill is the item's own picture, not a surface.
+        ALLOWED.put("app/editmode/EditModeController.java", 5);
         // The Dock editor's glyph button takes the theme's borderless ripple (interaction only),
         // resolved inline from the attribute.
         ALLOWED.put("app/controlbar/dock/editor/DockEditorLook.java", 1);

@@ -548,8 +548,9 @@ _Tiling desktop (decided 2026-11-27, not built): the word retires; every shell i
 
 **Parallax**:
 The wallpaper panning by a fraction of the distance while the pages slide sideways, with the
-glass on every surface staying aligned to the wallpaper behind it.
-_Avoid_: wallpaper scroll, wall motion
+glass on every surface staying aligned to the wallpaper behind it. Edit mode's Wallpaper card
+labels its switch "Parallax".
+_Avoid_: wallpaper scroll, wall motion, Drift
 
 **Home view**:
 The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
@@ -1022,9 +1023,9 @@ _Avoid_: wall ground (the retired single colour), unified background dim
 **Wallpaper dim**:
 A black dim over the wallpaper behind the Terminal's pages, set on the Terminal card. It darkens
 everything around the panes, the chrome's glass included; the panes' own darkness is their
-Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Dim behind
-windows"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
-_Avoid_: background dim, wallpaper opacity
+Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Wallpaper
+tint"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
+_Avoid_: background dim, wallpaper opacity, Dim behind windows
 _ADR 0031 (accepted, not yet built): as built the Home card sets a dim for Home's pages, the Terminal's pages read a wall-wide one that no card sets, and chrome glass does not show it._
 
 **Cell**:
@@ -1175,12 +1176,12 @@ the glass samples, never into the bare wallpaper. 1.0x in every Look.
 _Avoid_: saturation of the wallpaper
 
 **Text size**:
-A **Global** slider, 80% to 150%: one size for the type the launcher draws itself,
+Edit mode's Global card (Reading tab) labels it "Display scaling". A **Global** slider, 80% to 150%: one size for the type the launcher draws itself,
 the terminal font, the keyboard's key legends and the chrome labels (status bar figures, window
 chips, the dock strip's titles, Home's app labels). Each is drawn at its own size times it, so a
 surface's own size stays an offset: pane zoom and the terminal font setting, Home's label size.
 100% is every install's sizes as they were (`text_size_percent`, unset until moved).
-_Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch)
+_Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch), Text size (in edit mode)
 _ADR 0031 (accepted, not yet built): as built the slider sits on the Terminal card under the name Font size._
 
 **Frame pipeline**:
@@ -1337,8 +1338,8 @@ the extra-keys row; the launcher keyboard has one docked form (floating and spli
 window's card has two tabs: Window (its glass) and Text (font, size, colours, cursor and effects,
 for every terminal).
 The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
-picker, a crop glyph for framing on the live screen), Dim, Drift, the **Depth effects** switch, the
-theme and Colours from wallpaper. The live screen is the preview. A picked photo, video or shader,
+picker, a crop glyph for framing on the live screen), Wallpaper tint, Parallax and the **Depth effects**
+switch (the theme and Colours from wallpaper are on the Global card's Colour tab). The live screen is the preview. A picked photo, video or shader,
 and the Depth effects layers, show in the launcher at once and are kept only on Done (a tried video
 plays from a staging copy until then); Back leaves and puts the old wallpaper back. Every other
 change stays as soon as it is made.
@@ -1394,8 +1395,44 @@ _Avoid_: popup menu, add menu, key wall
 
 **Status** (Dock item, decided 2026-12-07):
 The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
-piece its card turns on or off.
+piece its card turns on or off (the place chip's piece reads Workspaces, after the **Workspaces reel**).
 _Avoid_: status blocks (the old separate chip, marks and readings)
+
+**Arrange** (edit mode, decided 2026-12-07, spec `edit-mode-miniature-2026-12-07.md`):
+The state of **edit mode** where the **Dock**'s items are worked on at full size: the **board** takes
+the **miniature**'s place under the bar, the **shelf** or the selected item's card stands in the
+sheet. Opened by Dock › Layout › Arrange items, Settings › Arrange the Dock, or picking a Dock row or
+item in the list; Back returns to the Dock card. While an item is carried a bin stands in the bar's
+place.
+_Avoid_: Dock editor (retired), inventory screen
+
+**Board** (edit mode, decided 2026-12-07):
+The live **Dock** in **Arrange**, at its real size: one smooth surface with a dot in each free cell,
+row numbers at its left edge (a tap selects the row), and a line under it that says how many cells
+are free. Items are tapped to select, held then dragged to carry, sized by the corner handle.
+_Avoid_: grid, dashed rows
+
+**Miniature** (edit mode, decided 2026-12-07):
+The whole live desktop drawn small at the top of **edit mode**, under the bar, with rounded corners:
+the shell under a view transform, never a picture. A tap selects the surface under the finger.
+_Avoid_: preview, thumbnail, snapshot
+
+**Shelf** (edit mode, decided 2026-12-07):
+The sheet in **Arrange** while nothing on the **board** is selected: the **Add sheet**'s Dock entries
+as tiles. A tap adds to the first free place, a hold then drag carries a new item onto the board.
+_Avoid_: palette, add menu
+
+**Strip** (edit mode, decided 2026-12-07):
+The one row under the **miniature** naming the seven things edit mode changes: Global, Wallpaper,
+Home, Workspace, Dock, Status, Keyboard. A tap selects that thing; it scrolls sideways where it does
+not fit. Hidden in **Arrange**.
+_Avoid_: tabs (a card's own tab row), chips bar
+
+**Workspaces reel** (Dock item, decided 2026-12-07):
+The **Dock**'s Workspaces item (the model's Place block): the places as stations on a reel, the one
+in front lit; drag along it to go to another Workspace. Sizes 1 × 1, 1 × 2, 2 × 1. Named Workspaces
+on its card, its shelf tile and the Status pieces.
+_Avoid_: place chip (its old drawing), Place (as a name users see)
 
 **Pages view** (edit mode, ADR 0052):
 What pinching in shows inside **edit mode**: the stack of Home pages and **Workspaces** over its one

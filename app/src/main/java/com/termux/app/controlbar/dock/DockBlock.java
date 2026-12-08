@@ -13,8 +13,8 @@ public enum DockBlock {
     PINNED_APPS("apps", 3),
     /** The A-Z strip; a row holding only this is not counted toward the row limit. */
     AZ("az", 1),
-    /** The place chip: the Workspace number with its window dots; on Home, the Home mark. */
-    PLACE("chip", 2),
+    /** The place chip: the Workspace number with its window dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
+    PLACE("chip", 1),
     /** The window marks (a dot per Home page on Home). */
     MARKS("marks", 2),
     /** The readings. */
@@ -28,6 +28,8 @@ public enum DockBlock {
 
     /** The width a newly added Status takes: room for the chip, the marks and the readings. */
     static final int STATUS_ADD_CELLS = 6;
+    /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
+    static final int PLACE_ADD_CELLS = 2;
 
     private final String mId;
     private final int mMinCells;
@@ -47,7 +49,7 @@ public enum DockBlock {
 
     /** The width the block takes when it is added: its least, but Status gets room for every piece. */
     public int addCells() {
-        return this == STATUS ? STATUS_ADD_CELLS : mMinCells;
+        return this == STATUS ? STATUS_ADD_CELLS : this == PLACE ? PLACE_ADD_CELLS : mMinCells;
     }
 
     /**

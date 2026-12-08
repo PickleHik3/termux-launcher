@@ -80,6 +80,48 @@ public class AddSheetControllerTest {
         assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(1));
     }
 
+    /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */
+    @Test public void theShelfOffersTheDockEntriesWhenEditModeOwnsTheDockThing() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        assertTrue("the shelf has tiles", flow.getChildCount() > 0);
+    }
+
+    /** A finger that moves past touch slop before the hold fires neither adds nor carries; a tap still adds. */
+    @Test public void shelfSwipeBeforeHoldDoesNotAddOrCarry() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(1000, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        flow.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        flow.layout(0, 0, 1000, flow.getMeasuredHeight());
+        View tile = flow.getChildAt(0);
+        long t = android.os.SystemClock.uptimeMillis();
+        float x = tile.getWidth() / 2f;
+        float y = tile.getHeight() / 2f;
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        // Sideways inside a wide tile, past slop, then the hold's time passes.
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE,
+            x + 0.4f * tile.getWidth(), y, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 2100, android.view.MotionEvent.ACTION_UP,
+            x + 0.4f * tile.getWidth(), y, 0));
+        assertEquals("a swipe adds nothing", 0, dock.placed.size());
+        assertEquals("a swipe carries nothing", 0, dock.left + dock.dropped);
+        // A plain tap still adds.
+        long u = android.os.SystemClock.uptimeMillis();
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(u, u, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(u, u + 30, android.view.MotionEvent.ACTION_UP, x, y, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("a tap adds", 1, dock.placed.size());
+    }
+
     /** Each tab names what it searches; Pages has nothing to search and hides the field. */
     @Test public void eachTabHasItsOwnSearchHintAndPagesHasNone() {
         Fixture f = new Fixture();
@@ -196,6 +238,30 @@ public class AddSheetControllerTest {
         assertEquals(ThingIds.WIDGET_PREFIX + "pkg/Main", f.selected.get(0));
         assertNull(f.sheet.carriedForTest());
         assertTrue("dock taps placed nothing", dock.placed.isEmpty());
+    }
+
+    @Test public void carriesLandWhereTheyAreReleasedOnTheMiniature() {
+        Fixture f = new Fixture();
+        f.miniature = 0.5f;
+        f.pictureBottom = 800f;
+        FakeTarget home = new FakeTarget(ThingIds.WIDGET_PREFIX, AddItem.KIND_APP);
+        home.behindOthers = true;
+        home.reach = 10_000f;
+        f.providers.add(home);
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(APP, 50f, 60f);
+        assertEquals("the target hears the desktop's point under the picture's", 100f, home.lastX, 0f);
+        f.touch(MotionEvent.ACTION_MOVE, 300f, 400f);
+        assertEquals(600f, home.lastX, 0f);
+        f.touch(MotionEvent.ACTION_UP, 300f, 400f);
+        assertEquals("dropped where it was released on the picture", 1, home.dropped);
+
+        // Released off the picture: nothing is placed.
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(APP, 50f, 60f);
+        f.touch(MotionEvent.ACTION_MOVE, 300f, 900f);
+        f.touch(MotionEvent.ACTION_UP, 300f, 900f);
+        assertEquals("a release off the picture places nothing", 1, home.dropped);
     }
 
     @Test public void closingDuringCarryCancelsHomeDrag() {
@@ -391,6 +457,9 @@ public class AddSheetControllerTest {
         final List<String> selected = new ArrayList<>();
         @Nullable WidgetAddSource widgets;
         final AddSheetController sheet;
+        /** Edit mode's miniature as the host maps it: a scale about the origin, and its bottom on screen. */
+        float miniature = 1f;
+        float pictureBottom = Float.MAX_VALUE;
 
         Fixture() {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
@@ -423,6 +492,11 @@ public class AddSheetControllerTest {
                 @Override public void select(@NonNull String thingId) { selected.add(thingId); }
                 @Override public void searchFocus(@Nullable View editor) { }
                 @Override public void listenLook(@Nullable Runnable changed) { }
+                @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {
+                    out[0] = rawX / miniature;
+                    out[1] = rawY / miniature;
+                    return rawY < pictureBottom;
+                }
             });
         }
 

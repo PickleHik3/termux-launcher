@@ -37,18 +37,23 @@ final class CardExpectations {
     static {
         Map<String, String[]> global = card("Global");
         global.put("Global", new String[] {"look.look", "look.global.", "look.depth", "look.shine"});
-        global.put("Corners", new String[] {"look.corners"});
-        global.put("Margin", keyed("margin"));
+        global.put("Corner radius", new String[] {"look.corners"});
+        global.put("Padding", keyed("margin"));
         global.put("Depth", new String[] {"look.depth"});
         global.put("Shine", new String[] {"look.shine"});
         global.put("Contrast", keyed("contrast"));
         global.put("Tint colour", new String[] {"look.tint"});
-        global.put("Text size", new String[] {"launcher.textSize"});
-        global.put("Icon pack", new String[] {"launcher.iconPack"});
+        global.put("Display scaling", new String[] {"launcher.textSize"});
+        // Colour: Theme and Colours from wallpaper (moved from the Wallpaper card), the terminals' scheme.
+        global.put("Theme", new String[] {"wallpaper.theme"});
+        global.put("Colours from wallpaper", new String[] {"wallpaper.colours"});
+        global.put("Terminal colours", new String[] {"colours.", "keyedView.scheme"});
+        // Reading: Adaptive legibility moved here from the Workspace card.
+        global.put("Adaptive legibility", keyed("adaptive_legibility"));
         global.put("Opacity", new String[] {"look.custom.OPACITY", "look.global.OPACITY"});
         global.put("Blur", new String[] {"look.custom.BLUR", "look.global.BLUR"});
         global.put("Tint", new String[] {"look.customTint"});
-        global.put("Text size > All settings", NONE);
+        global.put("All settings", NONE);
 
         Map<String, String[]> keyboard = card("Keyboard");
         // The rig's Dock is Docked: there the card's Opacity and Blur are the Control bar's (one sheet).
@@ -67,17 +72,15 @@ final class CardExpectations {
         Map<String, String[]> home = card("Home");
         home.put("Columns", new String[] {"home.columns"});
         home.put("Rows", new String[] {"home.rows"});
-        home.put("Labels", keyed("labels_shown"));
+        home.put("Show app labels", keyed("labels_shown"));
         home.put("Icon size", keyed("icon_size"));
         home.put("Monochrome icons", keyed("monochrome"));
-        home.put("Widget numerals", new String[] {"home.numerals"});
+        home.put("Icon pack", new String[] {"launcher.iconPack"});
         home.put("A–Z letters", new String[] {"home.azEdge"});
 
         Map<String, String[]> wall = card("Wallpaper (built-in)");
-        wall.put("Dim behind windows", new String[] {"wallpaper.dim"});
-        wall.put("Drift", new String[] {"wallpaper.drift"});
-        wall.put("Theme", new String[] {"wallpaper.theme"});
-        wall.put("Colours from wallpaper", new String[] {"wallpaper.colours"});
+        wall.put("Wallpaper tint", new String[] {"wallpaper.dim"});
+        wall.put("Parallax", new String[] {"wallpaper.drift"});
 
         Map<String, String[]> dock = card("Dock card");
         dock.put("Opacity", new String[] {"look.own.CONTROL_BAR.OPACITY"});
@@ -91,33 +94,30 @@ final class CardExpectations {
         dock.put("Form", keyed("dock_form"));
 
         Map<String, String[]> status = card("Status bar");
-        status.put("Stands", new String[] {"bar.statusPlace"});
+        status.put("Position", new String[] {"bar.statusPlace"});
         status.put("Status style", new String[] {"bar.style"});
-        status.put("Indicators", new String[] {"bar.detail"});
-        status.put("Readings", new String[] {"bar.readings"});
+        status.put("Readings look", new String[] {"bar.detail"});
+        status.put("Shows", new String[] {"bar.readings"});
 
         Map<String, String[]> ws = card("Workspace");
         ws.put("Opacity", new String[] {"look.own.WINDOWS.OPACITY"});
         ws.put("Blur", new String[] {"look.own.WINDOWS.BLUR"});
-        ws.put("Rim", keyed("rim"));
         ws.put("Rim colour", keyed("rim_colour"));
-        ws.put("Corners", keyed("window_corners"));
-        ws.put("Gap", keyed("tile_gap"));
-        ws.put("Title bar", keyed("title_bar"));
+        ws.put("Corner radius", keyed("window_corners"));
+        ws.put("Padding", keyed("tile_gap"));
+        ws.put("Title bar position", keyed("title_bar"));
         ws.put("Unfocused dim", keyed("unfocused_dim"));
-        ws.put("Text size", new String[] {"launcher.textSize"});
-        ws.put("Font size", keyed("font_size"));
-        ws.put("Font", keyed("font"));
-        ws.put("Colours", new String[] {"colours.", "keyedView.scheme"});
+        ws.put("Terminal font size", keyed("font_size"));
+        // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.
+        ws.put("Font", NONE);
         ws.put("Cursor", new String[] {"keyedView.cursor_style"});
-        ws.put("Blink", new String[] {"keyedView.cursor_blink"});
+        ws.put("Blinking cursor", new String[] {"keyedView.cursor_blink"});
         ws.put("Cursor trail", keyed("cursor_trail"));
         ws.put("Screen effect", keyed("effect"));
         ws.put("Screen events", keyed("screen_events"));
         ws.put("Composite signal", keyed("composite"));
         ws.put("Idle animations", keyed("idle_animations"));
         ws.put("Idle glitch rate", keyed("idle_tear_rate"));
-        ws.put("Adaptive legibility", keyed("adaptive_legibility"));
     }
 
     /** The card's family: "WS: Dock card" and "Dock card" share one entry list. */

@@ -245,6 +245,197 @@ public final class EditSurfaceLook {
         return fill;
     }
 
+    /** What edit mode's screen shows round the miniature: a dark ground in every theme. */
+    @ColorInt
+    public static int stage(@NonNull Context context) {
+        return stageLook(context).ground;
+    }
+
+    /**
+     * The ground round the miniature and what is drawn on it (the bar, the preview buttons, the
+     * strip): always dark, as the settled prototype has it, so a light theme still reads as a dark
+     * stage with a light sheet below. A dark theme's own surface and primary; a light theme's
+     * inverse roles, which Material defines as that theme's dark counterpart.
+     */
+    public static final class StageLook {
+        @ColorInt public final int ground;
+        @ColorInt public final int ink;
+        @ColorInt public final int accent;
+        @ColorInt public final int onAccent;
+
+        StageLook(int ground, int ink, int accent, int onAccent) {
+            this.ground = ground;
+            this.ink = ink;
+            this.accent = accent;
+            this.onAccent = onAccent;
+        }
+    }
+
+    /** Pure: the stage's colours from a theme's roles. */
+    @NonNull
+    static StageLook stageLook(boolean dark, @ColorInt int background, @ColorInt int onSurface,
+                               @ColorInt int primary, @ColorInt int onPrimary, @ColorInt int surfaceInverse,
+                               @ColorInt int onSurfaceInverse, @ColorInt int primaryInverse) {
+        return dark ? new StageLook(background, onSurface, primary, onPrimary)
+            : new StageLook(surfaceInverse, onSurfaceInverse, primaryInverse, surfaceInverse);
+    }
+
+    /** The stage's colours in {@code context}'s theme. */
+    @NonNull
+    public static StageLook stageLook(@NonNull Context context) {
+        return stageLook(EditorSheetFill.dark(context),
+            MaterialColors.getColor(context, android.R.attr.colorBackground, 0xFF000000),
+            ink(context), accent(context),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceInverse, 0xFF15171D),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceInverse, 0xFFEFF1F8),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorPrimaryInverse, 0xFFB8C8E8));
+    }
+
+    /** A button's resting face on the stage: a faint wash of its ink. */
+    public static final int STAGE_FACE_ALPHA = 0x24;
+
+    /** A pill of {@code ink}'s faint wash at {@code radiusPx}: a chip's face on the stage. */
+    @NonNull
+    public static Drawable stagePill(@ColorInt int ink, float radiusPx) {
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(radiusPx);
+        pill.setColor(withAlpha(ink, STAGE_FACE_ALPHA));
+        return pill;
+    }
+
+    /** A filled disc of {@code fill}, {@code sizePx} across: an entry's circle on the stage. */
+    @NonNull
+    public static Drawable disc(@ColorInt int fill, int sizePx) {
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(fill);
+        disc.setSize(sizePx, sizePx);
+        return disc;
+    }
+
+    // ---- SEGMENTS, PANEL ----
+
+    /** The share of a hairline's ink and of a panel's, and a track's and a chosen segment's, as alphas. */
+    public static final int HAIRLINE_ALPHA = 0x26;
+    public static final int PANEL_ALPHA = 0x14;
+    public static final int TRACK_ALPHA = 0x1F;
+
+    /** The segmented control's track: one rounded wash the segments stand in. */
+    @NonNull
+    public static Drawable segmentTrack(@NonNull Context context, float radiusPx) {
+        GradientDrawable track = new GradientDrawable();
+        track.setCornerRadius(radiusPx);
+        track.setColor(withAlpha(ink(context), TRACK_ALPHA));
+        return track;
+    }
+
+    /** How much of the accent the chosen segment's fill carries over the surface, and of the ink its label. */
+    private static final float SEGMENT_ACCENT = 0.30f;
+    private static final float SEGMENT_INK = 0.45f;
+
+    /** The chosen segment, raised inside the track: the surface tinted with the accent, lighter than the track. */
+    @NonNull
+    public static Drawable segmentChosen(@NonNull Context context, float radiusPx) {
+        GradientDrawable segment = new GradientDrawable();
+        segment.setCornerRadius(radiusPx);
+        int surface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, 0xFFFFFFFF);
+        segment.setColor(androidx.core.graphics.ColorUtils.blendARGB(surface, accent(context), SEGMENT_ACCENT));
+        return segment;
+    }
+
+    /** The chosen segment's label: the accent deepened toward the ink, so it reads on {@link #segmentChosen}. */
+    @ColorInt
+    public static int segmentChosenInk(@NonNull Context context) {
+        return androidx.core.graphics.ColorUtils.blendARGB(accent(context), ink(context), SEGMENT_INK);
+    }
+
+    /** The one inset panel a card's rows stand in: a faint wash of the ink on the sheet. */
+    @NonNull
+    public static Drawable panel(@NonNull Context context, float radiusPx) {
+        GradientDrawable panel = new PanelDrawable();
+        panel.setCornerRadius(radiusPx);
+        panel.setColor(withAlpha(ink(context), PANEL_ALPHA));
+        return panel;
+    }
+
+    /** Marks the view that wears it as a panel: a row's rule looks no higher than that. */
+    private static final class PanelDrawable extends GradientDrawable { }
+
+    /** Whether {@code view} stands as an inset panel (its background is {@link #panel}'s). */
+    public static boolean isPanel(@NonNull View view) {
+        return view.getBackground() instanceof PanelDrawable;
+    }
+
+    /** Whether {@code row} wears a panel's hairline (it draws none while it is the panel's first row). */
+    public static boolean hasRule(@NonNull View row) {
+        return row.getForeground() instanceof RowRule;
+    }
+
+    /**
+     * Puts a hairline over the top of {@code row}, the line between two rows of a panel; the row
+     * that is the first one showing in its parent draws none.
+     */
+    public static void ruleAbove(@NonNull View row) {
+        row.setForeground(new RowRule(row));
+    }
+
+    private static final class RowRule extends Drawable {
+        @NonNull private final View mRow;
+        @NonNull private final android.graphics.Paint mPaint = new android.graphics.Paint();
+
+        RowRule(@NonNull View row) {
+            mRow = row;
+            mPaint.setColor(withAlpha(ink(row.getContext()), HAIRLINE_ALPHA));
+        }
+
+        @Override
+        public void draw(@NonNull android.graphics.Canvas canvas) {
+            if (first()) return;
+            canvas.drawRect(0f, 0f, getBounds().width(),
+                Math.max(1f, mRow.getResources().getDisplayMetrics().density), mPaint);
+        }
+
+        private boolean inPanel() {
+            for (android.view.ViewParent p = mRow.getParent(); p instanceof View; p = p.getParent()) {
+                if (((View) p).getBackground() instanceof PanelDrawable) return true;
+            }
+            return false;
+        }
+
+        /** Whether no row shows above this one up to the panel (or the top) holding it. */
+        private boolean first() {
+            View view = mRow;
+            if (!inPanel()) return true;
+            while (view.getParent() instanceof android.view.ViewGroup) {
+                android.view.ViewGroup parent = (android.view.ViewGroup) view.getParent();
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View child = parent.getChildAt(i);
+                    if (child == view) break;
+                    if (child.getVisibility() != View.GONE) return false;
+                }
+                if (parent.getBackground() instanceof PanelDrawable) return true;
+                view = parent;
+            }
+            return true;
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    /**
+     * Where something carried fits: the landing outline on the Dock's board ("green where it fits,
+     * red where it does not"; red is the theme's error). Material has no success role, so this is
+     * the project's one done colour, {@code termux_chip_done}: a dark green on light, a light green
+     * in values-night.
+     */
+    @ColorInt
+    public static int fits(@NonNull Context context) {
+        return androidx.core.content.ContextCompat.getColor(context, com.termux.R.color.termux_chip_done);
+    }
+
     /** The dimming behind a modal sheet. */
     @ColorInt
     public static int scrim(@NonNull Context context) {

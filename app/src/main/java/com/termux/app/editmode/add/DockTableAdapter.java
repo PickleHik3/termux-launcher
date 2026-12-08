@@ -239,7 +239,7 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
     }
 
     /** The header's words for a catalogue group's name (KEYS, MODIFIERS...). */
-    private static String groupName(@NonNull Context context, String group) {
+    static String groupName(@NonNull Context context, String group) {
         if (group == null) return "";
         switch (group) {
             case "MODIFIERS": return context.getString(R.string.add_dock_group_modifiers);

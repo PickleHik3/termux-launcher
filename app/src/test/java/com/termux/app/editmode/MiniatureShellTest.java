@@ -1,0 +1,835 @@
+package com.termux.app.editmode;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.Context;
+import android.graphics.RectF;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.TerlLookStore;
+import com.termux.app.place.BottomInsetFrameLayout;
+import com.termux.app.things.Thing;
+import com.termux.app.things.ThingIds;
+import com.termux.app.things.ThingProvider;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The miniature on a live shell: open draws the shell scaled, every way out puts it back at full
+ * size, and a press on the miniature reaches the thing standing under it on the desktop.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
+public class MiniatureShellTest {
+
+    private EditModeController controller;
+    private BottomInsetFrameLayout shell;
+    private FrameLayout layer;
+    private boolean palette;
+    private boolean keyboard;
+    @Nullable private View keyboardBar;
+    private boolean held;
+    private boolean clockHere = true;
+    private int keyboardLowered;
+
+    @Before public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        FrameLayout root = new FrameLayout(activity);
+        shell = new BottomInsetFrameLayout(activity);
+        root.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        layer = new FrameLayout(activity);
+        root.addView(layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        activity.setContentView(root);
+        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        controller = new EditModeController(new Host() {
+            @NonNull @Override public Context context() { return activity; }
+            @Nullable @Override public ViewGroup editorLayer() { return layer; }
+            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @Nullable @Override public View keyboardView() { return keyboardBar; }
+            @Override public boolean isKeyboardShown() { return keyboard; }
+            @Override public boolean showKeyboard() {
+                keyboard = true;
+                return true;
+            }
+            // The editor's claim ends; a keyboard the user had stays (as on the device).
+            @Override public void hideKeyboard() {
+                keyboardLowered++;
+                keyboard = false;
+            }
+            @Override public void previewKeyboard(boolean shown) { keyboard = shown; }
+            @Override public void holdDesktop(boolean hold) { held = hold; }
+            @Nullable @Override public EditSession.Launcher launcher() { return null; }
+            @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
+                return Collections.emptyList();
+            }
+            @Override public void warmIconPack(@NonNull String pack) { }
+            @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
+            @Nullable @Override public EditSession.Home home() { return null; }
+            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
+            @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
+            @Override public void onLeft() { }
+            @Nullable @Override public BottomInsetFrameLayout shell() { return shell; }
+            @Override public boolean paletteShown() { return palette; }
+            @Override public void showPalette(boolean show) { palette = show; }
+        });
+        // A widget on the desktop, in desktop coordinates (where it stands at full size).
+        Thing clock = new Thing("widget:7", ThingIds.WIDGET, ThingIds.HOME, "Clock",
+            () -> new Thing.Box(100, 300, 300, 500));
+        controller.registerProvider(new ThingProvider() {
+            @Nullable @Override public Thing hitTest(float x, float y) {
+                Thing.Box box = clock.onScreen();
+                return box != null && box.contains(x, y) ? clock : null;
+            }
+            @Override public void things(@NonNull List<Thing> out) { if (clockHere) out.add(clock); }
+        });
+    }
+
+    private interface Host extends EditModeController.MiniatureHost { }
+
+    private void openAndLayOut() {
+        controller.open(null);
+        ShadowLooper.idleMainLooper();
+    }
+
+    @Test public void openDrawsTheShellAsAMiniatureAndLeaveRestoresIt() {
+        openAndLayOut();
+        assertTrue("the shell is drawn scaled", shell.hasContentTransform());
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        assertTrue(pose.scale < 1f);
+        controller.leave();
+        assertFalse("leave puts the shell back at full size", shell.hasContentTransform());
+    }
+
+    @Test public void leaveForRebuildAndADetachRestoreTheShellToo() {
+        openAndLayOut();
+        controller.leaveForRebuild();
+        assertFalse(shell.hasContentTransform());
+        openAndLayOut();
+        assertTrue(shell.hasContentTransform());
+        // The overlay taken out of the window by anyone: the shell comes back all the same.
+        layer.removeAllViews();
+        assertFalse(shell.hasContentTransform());
+        controller.leave();
+        ShadowLooper.idleMainLooper();
+        assertFalse("nothing on the way out stands the miniature up again", shell.hasContentTransform());
+    }
+
+    @Test public void sheetHeightChangeKeepsDrawAndHitGeometryAligned() {
+        openAndLayOut();
+        MiniatureGeometry.Pose rest = controller.pose();
+        View handle = controller.handle();
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(rest);
+        assertNotNull(handle);
+        assertNotNull(strip);
+        handle.performClick();
+        // The layout the new height asks for runs; the glide is under way.
+        ShadowLooper.idleMainLooper(60, TimeUnit.MILLISECONDS);
+        MiniatureGeometry.Pose raised = controller.pose();
+        assertNotNull(raised);
+        assertTrue(raised.sheetTop < rest.sheetTop);
+        int gap = Math.round(MiniatureGeometry.GAP_DP
+            * strip.getResources().getDisplayMetrics().density);
+        RectF drawn = controller.drawnMiniature();
+        assertDrawnWhereHit(strip, drawn.bottom + gap, "the strip mid-glide");
+        assertDrawnWhereHit(handle, drawn.bottom + gap + strip.getHeight(), "the handle mid-glide");
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        assertEquals("the picture's bottom is the hit area's", drawn.bottom,
+            controller.mapper().toScreenY(at[1] + shell.getHeight()), 1.5f);
+        // At rest: every view at its pose with no shift, and the glide kept to its end.
+        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        assertEquals(raised.stripTop, strip.getTop());
+        assertEquals(0f, strip.getTranslationY(), 0f);
+        assertEquals(raised.handleTop, handle.getTop());
+        assertEquals(0f, handle.getTranslationY(), 0f);
+        assertEquals(raised.bottom, controller.drawnMiniature().bottom, 0.5f);
+        // A press where the strip is drawn reaches its chip.
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        View global = row.getChildAt(0);
+        float x = global.getLeft() + global.getWidth() / 2f;
+        float y = global.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        strip.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        strip.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        // And down again.
+        handle.performClick();
+        ShadowLooper.idleMainLooper(Miniature.MOVE_MS + 100, TimeUnit.MILLISECONDS);
+        assertEquals(rest.stripTop, strip.getTop());
+        assertEquals(0f, strip.getTranslationY(), 0f);
+        controller.leave();
+    }
+
+    private static void assertDrawnWhereHit(@NonNull View view, float drawnTop, @NonNull String what) {
+        // Drawn and hit are the same box: the layout's top shifted by the view's own translation.
+        assertEquals(what, drawnTop, view.getTop() + view.getTranslationY(), 1.5f);
+    }
+
+    @Test public void promotedLinuxWindowsStayInTheirViewsUntilExit() {
+        openAndLayOut();
+        assertTrue("the host keeps every window drawable by the transform", held);
+        controller.leave();
+        assertFalse("and lets go on leaving", held);
+        openAndLayOut();
+        assertTrue(held);
+        layer.removeAllViews();
+        assertFalse("a detach lets go too", held);
+        controller.leave();
+        assertFalse(held);
+    }
+
+    @Test public void accessiblePreviewNodesFollowThePicture() {
+        int before = shell.getImportantForAccessibility();
+        openAndLayOut();
+        assertEquals("the scaled desktop's own views are hidden from TalkBack",
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, shell.getImportantForAccessibility());
+        MiniatureTargetsView targets = controller.targetsView();
+        assertNotNull(targets);
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        int index = -1;
+        List<MiniatureTargetsView.Target> list = targets.targets();
+        for (int i = 0; i < list.size(); i++) if ("widget:7".equals(list.get(i).id)) index = i;
+        assertTrue("the widget is a node", index >= 0);
+        RectF box = list.get(index).box;
+        int[] at = new int[2];
+        targets.getLocationOnScreen(at);
+        MiniatureMapper map = controller.mapper();
+        assertEquals(map.toScreenX(100) - at[0], box.left, 1f);
+        assertEquals(map.toScreenY(300) - at[1], box.top, 1f);
+        assertEquals(map.toScreenX(300) - at[0], box.right, 1f);
+        assertTrue("its click selects it", targets.clickTarget(index));
+        assertEquals("widget:7", controller.selectedThing());
+        controller.leave();
+        assertEquals("restored on leaving", before, shell.getImportantForAccessibility());
+    }
+
+    @Test public void openingWithNothingAskedShowsThePlacesCard() {
+        openAndLayOut();
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(strip);
+        assertEquals(ThingIds.HOME, strip.lit());
+        controller.leave();
+    }
+
+    @Test public void emptyAreasSelectTheirOwnSurface() {
+        openAndLayOut();
+        controller.tapEmpty(false);
+        assertEquals(ThingIds.WALLPAPER, controller.selectedThing());
+        controller.tapEmpty(true);
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        controller.select(ThingIds.GLOBAL);
+        controller.tapEmpty(false);
+        assertEquals("one tap, whatever was selected", ThingIds.WALLPAPER, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void previewCanHideAndRestoreUserOwnedKeyboard() {
+        keyboard = true;
+        openAndLayOut();
+        View button = controller.previewKeyboardButton();
+        assertNotNull(button);
+        assertTrue("lit: the keyboard shows", button.isSelected());
+        button.performClick();
+        assertFalse("the preview puts the user's keyboard down", keyboard);
+        ShadowLooper.idleMainLooper();
+        assertFalse(button.isSelected());
+        button.performClick();
+        assertTrue("and brings it back", keyboard);
+        button.performClick();
+        assertFalse(keyboard);
+        controller.leave();
+        assertTrue("leaving gives the user's keyboard back", keyboard);
+    }
+
+    @Test public void heightOnlyResizeAtScaleFloorUpdatesBounds() {
+        View child = new View(shell.getContext());
+        child.setClickable(true);
+        shell.addView(child, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        setShellHeight(1400);
+        openAndLayOut();
+        MiniatureGeometry.Pose before = controller.pose();
+        assertNotNull(before);
+        assumeTrue("the floor holds at this height", before.scale == MiniatureGeometry.MIN_SCALE);
+        setShellHeight(1450);
+        ShadowLooper.idleMainLooper();
+        MiniatureGeometry.Pose after = controller.pose();
+        assertNotNull(after);
+        assumeTrue(after.scale == before.scale && after.translationY == before.translationY);
+        // Just inside the taller shell's drawn bottom, past the old one: the shell takes the press.
+        float y = before.translationY + 1440 * MiniatureGeometry.MIN_SCALE;
+        float x = shell.getWidth() / 2f;
+        long t = SystemClock.uptimeMillis();
+        assertTrue("the clip and touch bounds follow the resized shell",
+            shell.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)));
+        shell.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, x, y, 0));
+        controller.leave();
+    }
+
+    private void setShellHeight(int height) {
+        ViewGroup.LayoutParams params = shell.getLayoutParams();
+        params.height = height;
+        shell.setLayoutParams(params);
+        ShadowLooper.idleMainLooper();
+    }
+
+    @Test public void aPressOnTheMiniatureSelectsTheThingUnderItOnTheDesktop() {
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        View touch = controller.touchView();
+        assertNotNull(touch);
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        // The widget's centre (200, 400 desktop) as the miniature draws it.
+        float x = at[0] + pose.pivotX + (200 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (400 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        long t = SystemClock.uptimeMillis();
+        touch.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        touch.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+        assertEquals("widget:7", controller.selectedThing());
+        // A press below the miniature (on the sheet's ground) is no thing's, wherever the desktop
+        // would have something at full size.
+        controller.closeCard();
+        float below = at[1] + pose.bottom + 4f;
+        assertFalse(controller.touchTarget().hit(at[0] + 200f, below) != null);
+    }
+
+    @Test public void aSlimKeyboardTargetReachesPastTheMiniaturesEdge() {
+        openAndLayOut();
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        // A slim target at the desktop's top, so its grown box reaches above the miniature's top edge
+        // (below it stands the strip, which keeps its own touches).
+        float edge = at[1] + pose.top;
+        keyboardBar = new View(shell.getContext());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(400, 20);
+        params.leftMargin = 0;
+        params.topMargin = 0;
+        shell.addView(keyboardBar, params);
+        keyboardBar.layout(0, 0, 400, 20);
+        keyboard = true;
+        controller.select(ThingIds.GLOBAL);
+        ShadowLooper.idleMainLooper();
+        float x = at[0] + pose.left + 20f;
+        float just = edge - 6f;
+        assertNotNull("inside the edge it is the keyboard's", controller.touchTarget().hit(x, edge + 8f));
+        int[] bar = new int[2];
+        keyboardBar.getLocationOnScreen(bar);
+        assertNotNull("the keyboard's target is not cut at the edge: shell " + shell.getWidth() + "x"
+            + shell.getHeight() + " bar at " + bar[0] + "," + bar[1] + " shown " + keyboardBar.isShown()
+            + " pose " + pose.left + "," + pose.top + "," + pose.right + "," + pose.bottom + " scale "
+            + pose.scale + " at " + at[1] + " probe " + x + "," + just,
+            controller.touchTarget().hit(x, just));
+        assertEquals(ThingIds.KEYBOARD, controller.touchTarget().hit(x, just).thing.id);
+    }
+
+    @Test public void theHandleRaisesTheSheetAndShrinksTheMiniature() {
+        openAndLayOut();
+        MiniatureGeometry.Pose rest = controller.pose();
+        View handle = controller.handle();
+        assertNotNull(rest);
+        assertNotNull(handle);
+        handle.performClick();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.sheetRaised());
+        MiniatureGeometry.Pose raised = controller.pose();
+        assertNotNull(raised);
+        assertTrue(raised.scale <= rest.scale);
+        assertTrue(raised.sheetTop < rest.sheetTop);
+        // The carry keeps the height over a rebuild.
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.sheetRaised());
+        controller.leave();
+    }
+
+    @Test public void theStripSelectsAThingAndLightsItsChip() {
+        openAndLayOut();
+        EditThingStrip strip = controller.thingStrip();
+        assertNotNull(strip);
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        assertEquals(EditThingStrip.THINGS.length, row.getChildCount());
+        // Global is the first chip.
+        row.getChildAt(0).performClick();
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        assertEquals(ThingIds.GLOBAL, strip.lit());
+        controller.leave();
+    }
+
+    @Test public void theStripEntriesHaveTheirOwnIdsInOrder() {
+        openAndLayOut();
+        LinearLayout row = (LinearLayout) controller.thingStrip().getChildAt(0);
+        int[] ids = {com.termux.R.id.edit_strip_global, com.termux.R.id.edit_strip_wallpaper,
+            com.termux.R.id.edit_strip_home, com.termux.R.id.edit_strip_workspace,
+            com.termux.R.id.edit_strip_dock, com.termux.R.id.edit_strip_status,
+            com.termux.R.id.edit_strip_keyboard};
+        assertEquals(ids.length, row.getChildCount());
+        for (int i = 0; i < ids.length; i++) assertEquals("entry " + i, ids[i], row.getChildAt(i).getId());
+        controller.leave();
+    }
+
+    @Test public void stripRevealsTheWholeBoldSelection() {
+        openAndLayOut();
+        EditThingStrip strip = controller.thingStrip();
+        LinearLayout row = (LinearLayout) strip.getChildAt(0);
+        assertTrue("the strip scrolls here", row.getWidth() > strip.getWidth());
+        for (String thing : new String[] {ThingIds.KEYBOARD, ThingIds.WORKSPACE, ThingIds.STATUS}) {
+            strip.setLit(thing);
+            ShadowLooper.idleMainLooper();
+            View chip = row.getChildAt(java.util.Arrays.asList(EditThingStrip.THINGS).indexOf(thing));
+            assertTrue(thing + ": its whole entry stands in sight", chip.getLeft() >= strip.getScrollX()
+                && chip.getRight() <= strip.getScrollX() + strip.getWidth());
+        }
+        controller.leave();
+    }
+
+    /**
+     * Arrange has its own head (prototype 4): the preview column goes, a round keyboard button in
+     * the theme's colours stands beside the Home | Terminal switch; back on the stage the column returns.
+     */
+    @Test public void arrangeTradesThePreviewColumnForItsHeadsKeyboardButton() {
+        openAndLayOut();
+        EditGlyphButton keyboardButton = (EditGlyphButton) controller.previewKeyboardButton();
+        assertNotNull(keyboardButton);
+        assertTrue("on the stage the faces are rounded squares", keyboardButton.isSquare());
+        int stageInk = keyboardButton.faceColor();
+        controller.leave();
+        arrange();
+        assertFalse("no preview column in Arrange", controller.previewColumn().isShown());
+        EditGlyphButton typing = (EditGlyphButton) controller.arrangeTypingButton();
+        assertNotNull(typing);
+        assertTrue("the head's keyboard button shows", typing.isShown());
+        assertFalse("round", typing.isSquare());
+        assertTrue("in the theme's colours, not the stage's", typing.faceColor() != stageInk);
+        assertTrue(controller.onBack());
+        ShadowLooper.idleMainLooper();
+        assertTrue("back on the stage the column returns", controller.previewColumn().isShown());
+        assertFalse(typing.isShown());
+    }
+
+    // ---- round 3: the selection is never empty, Back's order, the previews, the rings
+
+    @Test public void backFromACardLeavesEditModeNeverABlankSheet() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        assertNotNull("a card stands in the sheet", controller.openCard());
+        assertTrue(controller.onBack());
+        assertFalse("Back from a card leaves; it never closes the card", controller.isOpen());
+    }
+
+    @Test public void clearingTheSelectionFallsBackToThePlacesCard() {
+        openAndLayOut();
+        controller.select("widget:7");
+        controller.selectThings(Collections.emptyList());
+        assertEquals("something is always selected", ThingIds.HOME, controller.selectedThing());
+        assertEquals(ThingIds.HOME, controller.thingStrip().lit());
+        assertFalse("the list is the only layer closeCard puts down", controller.closeCard());
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void aSelectedThingThatGoesLeavesThePlacesCardNotABlankSheet() {
+        openAndLayOut();
+        controller.select("widget:7");
+        assertEquals("widget:7", controller.selectedThing());
+        clockHere = false;
+        controller.refreshNow();
+        assertEquals(ThingIds.HOME, controller.selectedThing());
+        assertEquals("its chip is lit", ThingIds.HOME, controller.thingStrip().lit());
+        controller.leave();
+    }
+
+    @Test public void backPutsAPreviewedPaletteFullyDownAndUnlightsItsButton() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        View button = controller.previewPaletteButton();
+        assertNotNull(button);
+        button.performClick();
+        assertTrue(palette);
+        assertTrue("lit while it shows", button.isSelected());
+        assertTrue(controller.onBack());
+        assertFalse("fully down", palette);
+        assertFalse("its button is unlit", button.isSelected());
+        assertTrue("Back took the palette, not edit mode", controller.isOpen());
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
+        controller.leave();
+    }
+
+    @Test public void backLowersAPreviewKeyboardBeforeLeaving() {
+        openAndLayOut();
+        controller.select(ThingIds.GLOBAL);
+        View button = controller.previewKeyboardButton();
+        assertNotNull(button);
+        assertFalse(keyboard);
+        button.performClick();
+        assertTrue(keyboard);
+        assertTrue(controller.onBack());
+        assertFalse(keyboard);
+        assertTrue(controller.isOpen());
+        assertTrue(controller.onBack());
+        assertFalse(controller.isOpen());
+    }
+
+    @Test public void selectingAThingNeverChangesWhatThePreviewButtonsShow() {
+        openAndLayOut();
+        controller.select(ThingIds.KEYBOARD);
+        assertTrue("the Keyboard card raises the keyboard", keyboard);
+        int lowered = keyboardLowered;
+        controller.select(ThingIds.GLOBAL);
+        assertTrue("Global stays on whatever is shown", keyboard);
+        assertEquals(lowered, keyboardLowered);
+        assertTrue("its button stays lit", controller.previewKeyboardButton().isSelected());
+        controller.leave();
+        assertFalse("leaving lowers what the card raised", keyboard);
+    }
+
+    @Test public void aPalettePreviewHidesTheRingAndTakesNoPresses() {
+        openAndLayOut();
+        controller.select("widget:7");
+        EditOutlinesView ring = controller.ringView();
+        assertNotNull(ring);
+        assertEquals(View.VISIBLE, ring.getVisibility());
+        MiniatureGeometry.Pose pose = controller.pose();
+        int[] at = new int[2];
+        shell.getLocationOnScreen(at);
+        float x = at[0] + pose.pivotX + (200 - at[0] - pose.pivotX) * pose.scale + pose.translationX;
+        float y = at[1] + pose.pivotY + (400 - at[1] - pose.pivotY) * pose.scale + pose.translationY;
+        assertNotNull(controller.touchTarget().hit(x, y));
+        controller.previewPaletteButton().performClick();
+        assertEquals("no ring over the palette", View.INVISIBLE, ring.getVisibility());
+        assertEquals("a press goes nowhere", null, controller.touchTarget().hit(x, y));
+        controller.onBack();
+        assertEquals("the ring returns with the desktop", View.VISIBLE, ring.getVisibility());
+        assertNotNull(controller.touchTarget().hit(x, y));
+        controller.leave();
+    }
+
+    @Test public void everyRingStandsInsideTheMiniatureAndHomesIsThePageArea() {
+        openAndLayOut();
+        controller.select(ThingIds.WALLPAPER);
+        EditOutlinesView ring = controller.ringView();
+        assertNotNull(ring);
+        RectF drawn = controller.drawnMiniature();
+        for (EditOutlines.Outline outline : ring.outlines()) {
+            assertTrue(outline.box.left > drawn.left && outline.box.top > drawn.top
+                && outline.box.right < drawn.right && outline.box.bottom < drawn.bottom);
+        }
+        assertFalse(ring.outlines().isEmpty());
+        controller.leave();
+    }
+
+    // ---------------------------------------------------------------- Arrange's board
+
+    /** A Dock of one row at the shell's bottom, as the board: its rect and its one key. */
+    private final class FakeBoard implements ThingProvider, DockBoard {
+        boolean arranging;
+        boolean typing;
+        @Nullable Runnable opener;
+        final Thing dock = new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock",
+            () -> new Thing.Box(0, shellBottom() - 200, shell.getWidth(), shellBottom()));
+        final Thing key = new Thing("dock:0.0.0", "dock-item", ThingIds.DOCK, "Esc",
+            () -> new Thing.Box(40, shellBottom() - 150, 140, shellBottom() - 50));
+
+        private int shellBottom() {
+            int[] at = new int[2];
+            shell.getLocationOnScreen(at);
+            return at[1] + shell.getHeight();
+        }
+
+        @Nullable @Override public Thing hitTest(float x, float y) {
+            Thing.Box box = key.onScreen();
+            return box != null && box.contains(x, y) ? key : null;
+        }
+        @Override public void things(@NonNull List<Thing> out) {
+            out.add(dock);
+            out.add(key);
+        }
+        @Override public void setArrangeOpener(@Nullable Runnable open) { opener = open; }
+        boolean form;
+        @Nullable Runnable formChanged;
+        @Override public boolean formOpen() { return form; }
+        @Override public boolean dockBack() {
+            if (!form) return false;
+            form = false;
+            if (formChanged != null) formChanged.run();
+            return true;
+        }
+        @Override public void setFormListener(@Nullable Runnable changed) { formChanged = changed; }
+        @Nullable @Override public com.termux.app.things.ThingCard formCard() {
+            return (context, thing) -> {
+                android.widget.TextView words = new android.widget.TextView(context);
+                words.setText("FORM");
+                return words;
+            };
+        }
+        @Override public boolean dockRect(@NonNull int[] out) {
+            Thing.Box box = dock.onScreen();
+            if (box == null) return false;
+            out[0] = Math.round(box.left);
+            out[1] = Math.round(box.top);
+            out[2] = Math.round(box.right);
+            out[3] = Math.round(box.bottom);
+            return true;
+        }
+        @Override public void arrange(boolean on, @Nullable DockBoard.Bin bin) { arranging = on; }
+        @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
+        @Override public boolean typingShown() { return typing; }
+        @Override public void showTyping(boolean shown) { typing = shown; }
+        @Override public int freeCells() { return 7; }
+        @Override public int totalCells() { return 30; }
+        @Override public int statusWidth() { return -1; }
+        @Override public void setStatusWidth(int cells) { }
+        @Override public int statusPieces() { return -1; }
+        @Override public void setStatusPieces(int pieces) { }
+    }
+
+    @NonNull
+    private FakeBoard arrange() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        assertNotNull("the Dock card's row can open Arrange", board.opener);
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertTrue(board.arranging);
+        MiniatureGeometry.Pose pose = controller.pose();
+        assertNotNull(pose);
+        assertTrue("the board pose stands", pose.board());
+        assertTrue(shell.hasContentTransform());
+        return board;
+    }
+
+    @Test public void everyLeavePathRestoresTheShellFromTheBoardPose() {
+        FakeBoard board = arrange();
+        controller.leave();
+        assertFalse("Done puts the shell back at full size", shell.hasContentTransform());
+        assertFalse(board.arranging);
+        assertFalse(controller.isArranging());
+
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        controller.leaveForRebuild();
+        assertFalse("a rebuild puts the shell back", shell.hasContentTransform());
+        assertFalse(board.arranging);
+
+        board.opener.run();
+        ShadowLooper.idleMainLooper();
+        layer.removeAllViews();
+        assertFalse("a detach puts the shell back", shell.hasContentTransform());
+        controller.leave();
+    }
+
+    @Test public void backOutOfArrangeReturnsToTheDockCardAndThenLeaves() {
+        FakeBoard board = arrange();
+        assertEquals("the shelf: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
+        assertEquals("23 of 30 cells used", String.valueOf(controller.boardMeter().getText()));
+        assertTrue(controller.onBack());
+        assertFalse("Back leaves Arrange", controller.isArranging());
+        assertFalse(board.arranging);
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertTrue("edit mode stays open", controller.isOpen());
+        assertFalse("the miniature again", controller.pose().board());
+    }
+
+    /** Whether a visible view in the layer says {@code words}. */
+    private boolean says(@NonNull View view, @NonNull String words) {
+        if (!view.isShown()) return false;
+        if (view instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) view).getText())) {
+            return true;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) if (says(group.getChildAt(i), words)) return true;
+        }
+        return false;
+    }
+
+    @Test public void arrangeShowsCustomAddForm() {
+        FakeBoard board = arrange();
+        assertNotNull("edit mode listens for the form", board.formChanged);
+        assertFalse(says(layer, "FORM"));
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the form replaces the shelf", says(layer, "FORM"));
+        assertTrue("still Arrange", controller.isArranging());
+        board.form = false;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertFalse("Back returns to the shelf", says(layer, "FORM"));
+        assertTrue(controller.isArranging());
+    }
+
+    /** A free-cell tap selects a row: Macro or App then open the full form over the shelf, and Back restores the row. */
+    @Test public void arrangeOpensTheFullFormFromASelectedItemAndBackRestoresIt() {
+        FakeBoard board = arrange();
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
+        assertFalse(says(layer, "FORM"));
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the form replaces the strip and the shelf", says(layer, "FORM"));
+        board.form = false;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertFalse("Back takes the form away", says(layer, "FORM"));
+        assertEquals("the selected item stays selected", board.key.id, controller.selectedThing());
+        assertTrue(controller.isArranging());
+    }
+
+    /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
+    @Test public void arrangeKeepsItsPathWhenSelectionChanges() {
+        FakeBoard board = arrange();
+        assertTrue("the Dock", says(layer, "Arrange"));
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertTrue("an item selected", says(layer, "Arrange"));
+        controller.select(ThingIds.DOCK);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the Dock again", says(layer, "Arrange"));
+    }
+
+    @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
+        FakeBoard board = arrange();
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue(says(layer, "FORM"));
+        WidgetEditBar bar = barIn(layer);
+        assertNotNull(bar);
+        bar.backButton().performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the form is away", says(layer, "FORM"));
+        assertTrue("still Arrange: the shelf is back", controller.isArranging());
+        assertTrue(board.arranging);
+        bar.backButton().performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the next Back leaves Arrange", controller.isArranging());
+    }
+
+    @Nullable private static WidgetEditBar barIn(@NonNull View view) {
+        if (view instanceof WidgetEditBar) return (WidgetEditBar) view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            WidgetEditBar found = barIn(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test public void pickingADockItemEntersArrangeAndAnotherThingLeavesIt() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.select("dock:0.0.0");
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.isArranging());
+        assertEquals("dock:0.0.0", controller.selectedThing());
+        controller.select("widget:7");
+        ShadowLooper.idleMainLooper();
+        assertFalse(controller.isArranging());
+        assertFalse(board.arranging);
+    }
+
+    @Test public void theBinTakesTheBarsPlaceWhileCarryingAndTheControlsReturn() {
+        arrange();
+        View bin = controller.binView();
+        assertNotNull(bin);
+        assertEquals(View.GONE == bin.getVisibility() || View.INVISIBLE == bin.getVisibility(), true);
+        controller.bin().onCarry(true);
+        assertEquals(View.VISIBLE, bin.getVisibility());
+        assertNotNull("the bar's rect in the desktop's px", controller.bin().binRect());
+        controller.bin().onCarry(false);
+        assertTrue(bin.getVisibility() != View.VISIBLE);
+    }
+
+    /** The ghost is the carried item's own picture from the Dock, not its name; it lets go of it at the end. */
+    @Test public void aCarriedGhostIsTheItemsOwnPicture() {
+        arrange();
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888);
+        controller.bin().onCarry(true);
+        controller.bin().onGhostPicture(picture);
+        controller.bin().onGhost(new RectF(100f, 80f, 220f, 140f), "Drawer", false);
+        android.widget.TextView ghost = (android.widget.TextView) controller.ghostView();
+        assertNotNull(ghost);
+        assertEquals("no name over the picture", "", ghost.getText().toString());
+        assertTrue(ghost.getBackground() instanceof android.graphics.drawable.BitmapDrawable);
+        assertTrue("the item's own picture", ((android.graphics.drawable.BitmapDrawable) ghost.getBackground()).getBitmap() == picture);
+        assertEquals("at the item's size", 120, ghost.getLayoutParams().width);
+        controller.bin().onGhostPicture(null);
+        assertTrue("let go before its owner recycles it",
+            !(ghost.getBackground() instanceof android.graphics.drawable.BitmapDrawable));
+        controller.bin().onCarry(false);
+    }
+
+    @Test public void aCarriedGhostIsDrawnAboveTheStageUpToTheBin() {
+        arrange();
+        org.junit.Assert.assertNull("no ghost before a carry", controller.ghostView());
+        controller.bin().onCarry(true);
+        controller.bin().onGhost(new RectF(100f, 80f, 220f, 140f), "Esc", false);
+        View ghost = controller.ghostView();
+        assertNotNull(ghost);
+        assertEquals(View.VISIBLE, ghost.getVisibility());
+        android.view.ViewGroup ground = (android.view.ViewGroup) controller.stageView().getParent();
+        assertTrue("above the stage in Z", ground.indexOfChild(ghost) > ground.indexOfChild(controller.stageView()));
+        controller.bin().onCarry(false);
+        assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
+    }
+
+    @Test public void theKeyboardPreviewShowsTheTypingRowsOnTheBoard() {
+        FakeBoard board = arrange();
+        View keyboardButton = controller.previewKeyboardButton();
+        assertNotNull(keyboardButton);
+        assertEquals("offered in Arrange, Home too", View.VISIBLE, keyboardButton.getVisibility());
+        keyboardButton.performClick();
+        assertTrue(board.typing);
+        assertFalse("no keyboard rises", keyboard);
+    }
+}

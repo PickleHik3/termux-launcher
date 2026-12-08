@@ -159,7 +159,7 @@ public abstract class SweepBase {
         @Nullable Runnable windowTap;
         @Nullable Runnable barTap;
         @Nullable Runnable wallpaperTap;
-        final Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
+        Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
         public final List<String> opened = new ArrayList<>();
         final Map<String, Object> keyedOthers = new HashMap<>();
         final Map<String, String> properties = new HashMap<>();
@@ -634,6 +634,13 @@ public abstract class SweepBase {
         if (text != null && parent instanceof android.widget.LinearLayout
                 && ((android.widget.LinearLayout) parent).getOrientation() == android.widget.LinearLayout.HORIZONTAL) {
             return text;
+        }
+        // A stacked row: a box of the head (label, value) over the slider's line.
+        if (parent.getParent() instanceof android.widget.FrameLayout) {
+            ViewGroup box = (ViewGroup) parent.getParent();
+            View head = box.getChildAt(0);
+            String headText = head instanceof ViewGroup ? lastPlainText((ViewGroup) head, bar) : null;
+            if (headText != null) return headText;
         }
         int index = parent.indexOfChild(bar);
         if (index > 0) {

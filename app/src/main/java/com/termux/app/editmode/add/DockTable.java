@@ -96,6 +96,12 @@ public final class DockTable {
         return cells(shown, searching ? query : null);
     }
 
+    /** The cap for {@code item}, with no header. */
+    @NonNull
+    static Cell cellOf(@NonNull AddItem item) {
+        return new Cell(item.group, item);
+    }
+
     /** One cell: a group's header ({@link #item} null) or a cap. */
     public static final class Cell {
         @Nullable public final String group;

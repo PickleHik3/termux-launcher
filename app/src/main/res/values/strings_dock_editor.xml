@@ -39,9 +39,19 @@
 
     <!-- The page line under the rows. -->
     <string name="dock_editor_page">Page %1$d of %2$d</string>
-    <string name="dock_editor_add_row">+ Add row</string>
     <string name="dock_editor_add_page">Add page</string>
     <string name="dock_editor_go_to_page">Go to page %1$d</string>
+
+    <!-- Carrying an item over the Dock, its size and the notice after a removal. -->
+    <string name="dock_editor_bin">Remove from the Dock</string>
+    <string name="dock_editor_corner_handle">Resize</string>
+    <!-- Columns × rows, in that order. -->
+    <string name="dock_board_form_open">Show settings</string>
+    <string name="dock_board_form_close">Hide settings</string>
+    <string name="dock_editor_size_tag">%1$d × %2$d</string>
+    <string name="dock_editor_removed">%1$s removed</string>
+    <string name="dock_editor_removed_many">%1$d items removed</string>
+    <string name="dock_editor_removed_row">Row removed</string>
 
     <!-- The Button card. -->
     <string name="dock_editor_card_button">Button</string>
@@ -103,7 +113,7 @@
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Pinned apps</string>
     <string name="dock_editor_block_az">A–Z</string>
-    <string name="dock_editor_block_place">Place</string>
+    <string name="dock_editor_block_place">Workspaces</string>
     <string name="dock_editor_block_marks">Marks</string>
     <string name="dock_editor_block_readings">Readings</string>
     <string name="dock_editor_block_search">Search field</string>
@@ -228,8 +238,42 @@
     <string name="dock_quick_text">Text</string>
     <string name="dock_quick_app">App shortcut</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
-    <string name="dock_status_place">Place</string>
+    <string name="dock_status_place">Workspaces</string>
     <string name="dock_status_marks">Marks</string>
     <string name="dock_status_readings">Readings</string>
     <string name="dock_apps_az">A–Z strip</string>
+    <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
+    <string name="dock_editor_wider">Make wider</string>
+    <string name="dock_editor_narrower">Make narrower</string>
+    <string name="dock_editor_taller">Make taller</string>
+    <string name="dock_editor_shorter">Make shorter</string>
+    <!-- Arrange: the Dock's board in edit mode. -->
+    <string name="dock_board_arrange">Arrange items</string>
+    <string name="dock_board_title">Arrange</string>
+    <string name="dock_board_drop_bin">Drop here to remove</string>
+    <!-- The sheet's head: the layout being arranged. -->
+    <string name="dock_board_dock">Dock</string>
+    <string name="dock_board_home">Home</string>
+    <string name="dock_board_terminal">Terminal</string>
+    <!-- The meter line under the board: ^1 cells used of ^2. -->
+    <plurals name="dock_board_used">
+        <item quantity="one">^1 of ^2 cell used</item>
+        <item quantity="other">^1 of ^2 cells used</item>
+    </plurals>
+    <string name="dock_board_cells">Cells</string>
+    <string name="dock_board_rows">Rows</string>
+    <string name="dock_board_fewer_cells">Fewer cells across</string>
+    <string name="dock_board_more_cells">More cells across</string>
+    <string name="dock_board_fewer_rows">Fewer rows</string>
+    <string name="dock_board_more_rows">More rows</string>
+    <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
+    <!-- The shelf under the board: every kind the Dock can hold. -->
+    <string name="dock_shelf_heading">Items · tap or hold and drag onto the Dock</string>
+    <string name="dock_shelf_extra_keys">Extra keys</string>
+    <string name="dock_shelf_macro">Macro</string>
+    <string name="dock_shelf_app">App</string>
+    <string name="dock_shelf_custom">Custom</string>
+    <string name="dock_shelf_size">%1$d × %2$d</string>
+    <string name="dock_shelf_range">%1$s to %2$s</string>
+    <string name="dock_shelf_stands">%1$s is on the Dock</string>
 </resources>

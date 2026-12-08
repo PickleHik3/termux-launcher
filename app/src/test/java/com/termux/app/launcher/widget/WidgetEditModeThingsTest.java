@@ -82,6 +82,15 @@ public class WidgetEditModeThingsTest {
         assertEquals("two steps in the one Undo", 2, journal.size());
     }
 
+    @Test public void aWidgetIsCarriedOnlyAfterAHold() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        fixture.open();
+        assertTrue("early travel moves nothing", fixture.provider().carriesOnHold(
+            fixture.provider().find(ThingIds.widget(1))));
+    }
+
     @Test public void sharedEditorHonorsLayoutLock() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));

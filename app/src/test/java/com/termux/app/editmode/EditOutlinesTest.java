@@ -40,10 +40,10 @@ public class EditOutlinesTest {
     public void onHomeTheFrameHomeAndTheBarAreLabelled() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(home(null), LABELS, null);
         assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock", surfaces(outlines));
-        // The prototype's insets: the frame 3dp in, Home 10/12/10/18 in from its page.
+        // The frame 3dp in; Home's ring is its page's own area (the frame keeps it inside, insideOf).
         assertEquals(new EditOutlines.Box(3, 3, 397, 797), outlines.get(0).box);
         assertEquals(EditOutlines.LabelAt.CHIP, outlines.get(0).labelAt);
-        assertEquals(new EditOutlines.Box(10, 12, 390, 672), outlines.get(1).box);
+        assertEquals(new EditOutlines.Box(0, 0, 400, 690), outlines.get(1).box);
         assertEquals(EditOutlines.LabelAt.INSIDE, outlines.get(1).labelAt);
         assertEquals(EditOutlines.LabelAt.ON_EDGE, outlines.get(2).labelAt);
         for (EditOutlines.Outline outline : outlines) assertFalse("at rest nothing is lit", outline.lit);
@@ -78,6 +78,9 @@ public class EditOutlinesTest {
             EditModeController.Card.WINDOWS);
         assertTrue(windows.get(1).lit);
         assertFalse(windows.get(0).lit);
+        // The lit window's own rim is what its card edits: the view draws no ring over it.
+        assertTrue(EditOutlinesView.hidesItsRim(windows.get(1)));
+        assertFalse(EditOutlinesView.hidesItsRim(windows.get(0)));
         // Global's card is every surface's look: no one outline is lit.
         for (EditOutlines.Outline outline : EditOutlines.of(home(null), LABELS, EditModeController.Card.GLOBAL))
             assertFalse(outline.lit);
@@ -391,5 +394,47 @@ public class EditOutlinesTest {
         assertEquals(400f, boxes[2], 0f);
         assertEquals(440f, boxes[4], 0f);
         assertEquals(200f, boxes[7], 0f);
+    }
+
+    @Test
+    public void everyRingIsKeptWhollyInsideTheMiniaturesRoundedRect() {
+        EditOutlines.Box room = new EditOutlines.Box(100, 50, 500, 850);
+        List<EditOutlines.Outline> rings = EditOutlines.insideOf(Arrays.asList(
+            new EditOutlines.Outline(EditOutlines.Surface.KEYBOARD, new EditOutlines.Box(90, 600, 510, 860),
+                30f, "", EditOutlines.LabelAt.ON_EDGE, true),
+            new EditOutlines.Outline(EditOutlines.Surface.WALLPAPER, new EditOutlines.Box(103, 53, 497, 847),
+                100f, "", EditOutlines.LabelAt.CHIP, true),
+            new EditOutlines.Outline(EditOutlines.Surface.WINDOW, new EditOutlines.Box(-50, -50, 40, 40),
+                10f, "", EditOutlines.LabelAt.INSIDE, true)), room, 4f, 20f);
+        assertEquals("a ring wholly outside is dropped", 2, rings.size());
+        assertEquals(new EditOutlines.Box(104, 600, 496, 846), rings.get(0).box);
+        assertEquals("the wallpaper's ring follows the room's corner inside the edge", 16f,
+            rings.get(1).radiusPx, 0f);
+        for (EditOutlines.Outline ring : rings) {
+            assertTrue(ring.box.left >= 104 && ring.box.top >= 54 && ring.box.right <= 496 && ring.box.bottom <= 846);
+        }
+    }
+
+    @Test
+    public void aFlushDocksRingKeepsItsGapOutsideTheScreenWhileAFloatingOneStaysInside() {
+        EditOutlines.Box room = new EditOutlines.Box(100, 50, 500, 850);
+        // Docked: the Dock spans the screen's width; its ring is the Dock grown by 4 on every side.
+        EditOutlines.Box flush = new EditOutlines.Box(96, 780, 504, 854);
+        // Floating: a card standing 12 in from the sides, its ring grown the same.
+        EditOutlines.Box floating = new EditOutlines.Box(108, 780, 492, 840);
+        List<EditOutlines.Outline> rings = EditOutlines.insideOf(Arrays.asList(
+            new EditOutlines.Outline(EditOutlines.Surface.BAR, flush, 30f, "", EditOutlines.LabelAt.ON_EDGE, true)),
+            room, 4f, 20f, 4f);
+        assertEquals("the flush ring's sides stand outside the screen, clear of the Dock", flush.left,
+            rings.get(0).box.left, 0f);
+        assertEquals(flush.right, rings.get(0).box.right, 0f);
+        rings = EditOutlines.insideOf(Arrays.asList(
+            new EditOutlines.Outline(EditOutlines.Surface.BAR, floating, 30f, "", EditOutlines.LabelAt.ON_EDGE, true)),
+            room, 4f, 20f, 4f);
+        assertEquals("a floating Dock's ring is untouched", floating, rings.get(0).box);
+        rings = EditOutlines.insideOf(Arrays.asList(
+            new EditOutlines.Outline(EditOutlines.Surface.KEYBOARD, flush, 30f, "", EditOutlines.LabelAt.ON_EDGE, true)),
+            room, 4f, 20f, 4f);
+        assertEquals("the keyboard's ring keeps to the inside", 104f, rings.get(0).box.left, 0f);
     }
 }

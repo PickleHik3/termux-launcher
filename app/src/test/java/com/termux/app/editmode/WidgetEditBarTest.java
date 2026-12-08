@@ -83,11 +83,38 @@ public class WidgetEditBarTest {
         assertEquals(bar.revertButton().getTop(), done.getTop());
     }
 
-    @Test public void pathNamesTakeTheAccentPillsOnColour() {
+    @Test public void editModeDoneUsesARestingFaceUntilDirty() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
-        int onPrimary = com.google.android.material.color.MaterialColors.getColor(activity,
-            com.google.android.material.R.attr.colorOnPrimary, 0);
+        WidgetEditBar bar = bar(activity);
+        EditGlyphButton done = (EditGlyphButton) bar.doneButton();
+        assertEquals("clean: the soft disc like Back, not a ring", done.faceColor(), done.shownFill());
+        bar.setChanges(2);
+        assertEquals("changed: the accent", done.accentColor(), done.shownFill());
+        bar.setChanges(0);
+        assertEquals("reverted: the soft disc again", done.faceColor(), done.shownFill());
+    }
+
+    @Test public void theWholePathShowsWheneverItFits() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        int width = Math.round(411 * activity.getResources().getDisplayMetrics().density);
+        WidgetEditBar bar = bar(activity);
+        bar.setPath(path("Home", "Dock"));
+        measuredHeight(bar, width);
+        ViewGroup row = bar.pathView();
+        assertEquals("the mark for dropped parents takes no room", 0, row.getChildAt(0).getWidth());
+        assertTrue("Home stays", row.getChildAt(1).getWidth() > 0);
+        bar.setPath(path("Workspace", "Dock"));
+        measuredHeight(bar, width);
+        assertEquals("Workspace > Dock fits a 411 dp bar whole", 0, row.getChildAt(0).getWidth());
+        assertTrue(row.getChildAt(1).getWidth() > 0);
+    }
+
+    @Test public void pathNamesTakeTheStagesInk() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        int onPrimary = com.termux.app.surfaces.EditSurfaceLook.stageLook(activity).ink;
         WidgetEditBar bar = bar(activity);
         bar.setPath(path("Home", "Dock", "Row 3"));
         ViewGroup row = bar.pathView();

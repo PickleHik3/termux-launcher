@@ -67,7 +67,7 @@ windows.tile_gap	Gap. The air between windows, in dp. People say: windows are to
 windows.corners	Corners. How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. People say: make the windows square; the windows are too round
 windows.title_bar	Title bar. Whether each window's title bar sits at its top or its bottom edge. People say: put the window title bar at the bottom; move the window title bars
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
-windows.rim_colour	Rim colour. The colour of the focused window's rim. Accent follows the Tint. People say: change the window border colour; the focused window outline colour
+windows.rim_colour	Rim colour. The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour
 windows.unfocused_dim	Unfocused dim. How much the windows without the keys are darkened, in percent. People say: dim the windows I'm not typing in
 windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home

@@ -15,6 +15,10 @@ import androidx.annotation.Nullable;
  * swipe of its own ({@link ThingProvider#beginSwipe}: the Dock's pages turn); <b>hold</b> and let
  * go adds it to what is selected (selects it when nothing is); hold and travel selects it and moves
  * it.</li>
+ * <li>A provider that {@link ThingProvider#carriesOnHold carries on hold} (the Dock) is read
+ * differently: a press on one of its things, selected or not, never moves it at once; travel before
+ * the hold is a swipe or nothing at all, and only hold then travel carries it (the selection kept
+ * when the thing is in it).</li>
  * <li>A second finger before the gesture moved anything watches for a <b>pinch in</b> (the fingers
  * closing to {@link #PINCH_IN_RATIO} of their start apart), the pages view's door.</li>
  * <li>A press on no thing is not claimed ({@link #down} false): it belongs to the screen under edit
@@ -57,6 +61,24 @@ public final class TouchDispatch {
         /** A press on {@code hit} travelled before the hold: true when its provider swipes instead. */
         default boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float downX, float downY, float x, float y) {
             return hit.provider.beginSwipe(hit.thing, downX, downY, x, y);
+        }
+
+        /**
+         * Whether {@code hit}'s provider carries a thing only after a hold ({@link
+         * ThingProvider#carriesOnHold}): a press that travels first moves nothing.
+         */
+        default boolean carriesOnHold(@NonNull ThingRegistry.Hit hit) {
+            return hit.provider.carriesOnHold(hit.thing);
+        }
+
+        /** The hold fired on {@code hit}: its provider ticks the finger. */
+        default void held(@NonNull ThingRegistry.Hit hit) {
+            hit.provider.held(hit.thing);
+        }
+
+        /** The finger lifted at ({@code x}, {@code y}) on screen mid-move: the target maps it as it maps a move. */
+        default void releasedAt(@NonNull ThingRegistry.Hit hit, float x, float y) {
+            hit.provider.releasedAt(x, y);
         }
 
         default void swipe(@NonNull ThingRegistry.Hit hit, float x, float y) {
@@ -107,7 +129,7 @@ public final class TouchDispatch {
         mDownY = y;
         if (hit.handle != null) {
             mState = mTarget.beginSize(hit, x, y) ? State.SIZING : State.SPENT;
-        } else if (mTarget.isSelected(hit.thing.id)) {
+        } else if (mTarget.isSelected(hit.thing.id) && !mTarget.carriesOnHold(hit)) {
             mState = mTarget.beginMove(hit, x, y) ? State.MOVING : State.PRESSED;
         } else {
             mState = State.PRESSED;
@@ -128,8 +150,14 @@ public final class TouchDispatch {
                     mState = State.SWIPING;
                     return;
                 }
-                // Travel on a thing: it is selected alone and the same finger moves it.
-                mTarget.select(hit);
+                // Travel before the hold, on a thing that is carried only after one: nothing moves.
+                if (mState == State.PRESSED && mTarget.carriesOnHold(hit)) {
+                    mState = State.SPENT;
+                    return;
+                }
+                // Travel on a thing: it is selected alone and the same finger moves it (a held
+                // thing already selected keeps the selection it is part of).
+                if (!(mState == State.HELD && mTarget.isSelected(hit.thing.id))) mTarget.select(hit);
                 mState = mTarget.beginMove(hit, mDownX, mDownY) ? State.MOVING : State.SPENT;
                 if (mState == State.MOVING) mTarget.move(hit, x, y);
                 return;
@@ -148,7 +176,9 @@ public final class TouchDispatch {
 
     /** The hold timeout passed with the finger still down and still. */
     public void hold() {
-        if (mState == State.PRESSED) mState = State.HELD;
+        if (mState != State.PRESSED) return;
+        mState = State.HELD;
+        if (mHit != null) mTarget.held(mHit);
     }
 
     /** A second finger came down {@code spanPx} from the first. */
@@ -177,6 +207,9 @@ public final class TouchDispatch {
     public void up(float x, float y) {
         ThingRegistry.Hit hit = mHit;
         if (mState == State.SWIPING && hit != null) mTarget.swipe(hit, x, y);
+        if (mState == State.MOVING && hit != null) mTarget.releasedAt(hit, x, y);
+        // A handle settles at the size under the finger as it lifts, not the last move's.
+        if (mState == State.SIZING && hit != null) mTarget.size(hit, x, y);
         finish(false);
     }
 
@@ -198,7 +231,9 @@ public final class TouchDispatch {
                 return;
             case HELD:
                 if (canceled) return;
-                if (mTarget.hasSelection() && !mTarget.isSelected(hit.thing.id)) mTarget.add(hit);
+                // A still hold adds the thing; one already selected keeps the selection it is part of.
+                if (mTarget.isSelected(hit.thing.id)) return;
+                if (mTarget.hasSelection()) mTarget.add(hit);
                 else mTarget.select(hit);
                 return;
             case MOVING:

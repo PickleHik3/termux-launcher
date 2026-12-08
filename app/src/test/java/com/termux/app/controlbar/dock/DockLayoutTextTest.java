@@ -160,6 +160,22 @@ public class DockLayoutTextTest {
     }
 
     @Test
+    public void thePlaceReelRoundTripsAtEverySize() {
+        // One cell one line (square), two cells (wide, as a stored chip stays) and two lines tall.
+        DockRow ones = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 1), DockTestKit.key("esc", 1)));
+        DockRow wide = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.block(DockBlock.PLACE, 0, 2)));
+        DockRow tall = new DockRow(Collections.singletonList(Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 1).withHeight(2), DockTestKit.key("esc", 1))),
+            DockRow.Show.ALWAYS, false, 2);
+        for (DockRow row : Arrays.asList(ones, wide, tall)) {
+            DockLayout home = new DockLayout(12, 40, Collections.singletonList(row));
+            assertRoundTrip(new DockLayouts(home, home, home, Collections.<String, DockButton>emptyMap()));
+        }
+    }
+
+    @Test
     public void aLinkedAndASplitLayoutRoundTrip() {
         DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         assertRoundTrip(shipped);

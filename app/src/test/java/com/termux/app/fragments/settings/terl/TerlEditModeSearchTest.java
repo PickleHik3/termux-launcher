@@ -56,8 +56,8 @@ public class TerlEditModeSearchTest {
 
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
-        assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
-        assertEquals("WALLPAPER", editModeHit("dim", "Dim behind windows").card);
+        assertEquals("GLOBAL", editModeHit("padding", "Padding").card);
+        assertEquals("WALLPAPER", editModeHit("wallpaper tint", "Wallpaper tint").card);
         assertEquals("HOME", editModeHit("columns", "Columns").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);
@@ -78,7 +78,7 @@ public class TerlEditModeSearchTest {
         assertEquals("HOME", columns.card);
         assertTrue(columns.breadcrumb, columns.breadcrumb.endsWith("Home is off"));
         // The other cards carry no note.
-        assertTrue(editModeHit("margin", "Margin").breadcrumb, !editModeHit("margin", "Margin").breadcrumb.contains("Home is off"));
+        assertTrue(editModeHit("padding", "Padding").breadcrumb, !editModeHit("padding", "Padding").breadcrumb.contains("Home is off"));
     }
 
     @Test
