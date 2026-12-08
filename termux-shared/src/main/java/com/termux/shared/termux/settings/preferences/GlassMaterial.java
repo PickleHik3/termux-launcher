@@ -42,6 +42,18 @@ public final class GlassMaterial {
     /** The light's top multiple at Shine 100. */
     static final float SHINE_TOP = 2.5f;
 
+    /**
+     * Edge width: the lens zone's share of a surface's short side, percent. 25 is what the glass
+     * shipped with on small pieces; a large surface was held at 32 dp before and is not now.
+     */
+    public static final int EDGE_WIDTH_MIN = 10;
+    public static final int EDGE_WIDTH_MAX = 50;
+    public static final int EDGE_WIDTH_DEFAULT = 25;
+
+    public static int clampEdgeWidth(int percent) {
+        return clamp(percent, EDGE_WIDTH_MIN, EDGE_WIDTH_MAX);
+    }
+
     // ---------------------------------------------------------------------------------- Depth
 
     /** The thickness, dp, a Depth position writes: 0 to 27 up to the default, then 27 to 45. */

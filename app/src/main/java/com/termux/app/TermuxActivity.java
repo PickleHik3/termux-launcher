@@ -6909,7 +6909,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float radius = cut[com.termux.app.chrome.RoundCut.RADIUS];
         float reach = com.termux.app.chrome.GlassRefraction.seamReachPx(
             com.termux.app.chrome.GlassStack.lookFor(mFancierGlassLook),
-            getResources().getDisplayMetrics().density, radius);
+            getResources().getDisplayMetrics().density, radius, 0f,
+            cut[com.termux.app.chrome.RoundCut.RIGHT] - cut[com.termux.app.chrome.RoundCut.LEFT],
+            cut[com.termux.app.chrome.RoundCut.BOTTOM] - cut[com.termux.app.chrome.RoundCut.TOP],
+            com.termux.app.chrome.ChromeEdgeRule.BOTTOM);
         float[] rect = new float[4];
         com.termux.app.chrome.GlassRefraction.rimRect(rect,
             mGlassOriginLeft + cut[com.termux.app.chrome.RoundCut.LEFT],
@@ -11055,7 +11058,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 surfaceHost.getWidth(), surfaceHost.getHeight(), seamOverscanPx,
                 com.termux.app.chrome.GlassRefraction.seamReachPx(
                     com.termux.app.chrome.GlassStack.lookFor(mFancierGlassLook),
-                    getResources().getDisplayMetrics().density, radiusPx),
+                    getResources().getDisplayMetrics().density, radiusPx, 0f,
+                    surfaceHost.getWidth(), surfaceHost.getHeight() + seamOverscanPx, dockSeams),
                 dockSeams);
             // Where the host's origin sits in the backdrop, before the build: the icon reflection
             // is aimed by it.

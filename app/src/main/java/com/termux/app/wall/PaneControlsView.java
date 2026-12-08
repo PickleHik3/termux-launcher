@@ -941,7 +941,8 @@ public final class PaneControlsView extends View {
                 program.setLocal(mAim.local);
                 GlassRefraction.Look look = mLook;
                 float reach = look == null ? 0f
-                    : GlassRefraction.seamReachPx(look, program.density(), radiusPx);
+                    : GlassRefraction.seamReachPx(look, program.density(), radiusPx, 0f,
+                        mTab.width(), mTab.height(), CornerTabGeometry.refractionSeams(corner()));
                 GlassRefraction.rimRect(mRim, mTab.left, mTab.top, mTab.right, mTab.bottom, reach,
                     CornerTabGeometry.refractionSeams(corner()));
                 program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], radiusPx);

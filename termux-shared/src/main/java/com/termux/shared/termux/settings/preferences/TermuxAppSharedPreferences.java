@@ -1360,6 +1360,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         lookGrid().write(LookGrid.Property.SHINE, null, value);
     }
 
+    /** Edge width, app-wide: the lens zone's share of a surface's short side, percent. */
+    public int getGlassEdgeWidth() {
+        return GlassMaterial.clampEdgeWidth(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_SURFACE_GLASS_EDGE_SHARE, GlassMaterial.EDGE_WIDTH_DEFAULT));
+    }
+
+    public void setGlassEdgeWidth(int percent) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_SURFACE_GLASS_EDGE_SHARE,
+            GlassMaterial.clampEdgeWidth(percent), false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_WIDGETS_ON_GLASS}. */
     public boolean isWidgetsOnGlassEnabled() {
         LookGrid grid = lookGrid();

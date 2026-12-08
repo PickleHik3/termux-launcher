@@ -422,8 +422,9 @@ public final class SharedFrameDrawable extends Drawable
     private void syncRimRect() {
         GlassRefraction.Look look = mLook;
         if (look == null) return;
-        GlassRefraction.rimRect(mRim, getBounds(),
-            GlassRefraction.seamReachPx(look, mLookDensity, mRimRadiusPx), mSeams);
+        Rect bounds = getBounds();
+        GlassRefraction.rimRect(mRim, bounds, GlassRefraction.seamReachPx(look, mLookDensity,
+            mRimRadiusPx, 0f, bounds.width(), bounds.height(), mSeams), mSeams);
     }
 
     @Override
