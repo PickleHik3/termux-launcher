@@ -358,7 +358,13 @@ public class DockThingsIntegrationTest {
             assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
                 "MACRO"), groups);
             assertTrue(where, keys.contains("block:apps"));
-            assertTrue(where, keys.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
+            // Every status item is on the table, none in an older form.
+            for (String key : new String[] {"block:chip", "block:marks", "block:cpu", "block:memory", "block:gpu",
+                "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
+                "block:media"}) {
+                assertTrue(where + " " + key, keys.contains(key));
+            }
+            assertFalse(where, keys.contains("block:status") || keys.contains("block:readings"));
             for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
                 "action:mouse_mode", "action:pane.new", "action:pane.go.1", "action:app.launch", "key:esc",
                 "mod:ctrl", "field"}) {
@@ -884,76 +890,6 @@ public class DockThingsIntegrationTest {
             if (found != null) return found;
         }
         return null;
-    }
-
-    @Test
-    public void reservedStatusCellsStayOccupiedWithoutOutlines() {
-        front = DockLayoutKind.HOME;
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.block(DockBlock.READINGS, 2, 2)))));
-        store(shipped.with(DockLayoutKind.HOME, home));
-        openAsStored();
-        // The activity wires the row's place to the controller; the test's host has none.
-        controller().setStatusPlaceSource(() -> editMode.bar.place);
-        layout();
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        overlay.update();
-        assertEquals("status in the Dock: both items outlined", 2, overlay.cellRects().size());
-        int dots = overlay.dotCount();
-        editMode.setStatusPlace("top");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals("status on top: only the key is outlined", 1, overlay.cellRects().size());
-        assertEquals("the reserved cells stay occupied: no free-cell dots", dots, overlay.dotCount());
-        editMode.setStatusPlace("hidden");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals(1, overlay.cellRects().size());
-        editMode.setStatusPlace("dock");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals("back in the Dock: outlines return", 2, overlay.cellRects().size());
-    }
-
-    @Test
-    public void readingsCardChangesVisibleIndicators() {
-        front = DockLayoutKind.HOME;
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.block(DockBlock.READINGS, 2, 2)))));
-        store(shipped.with(DockLayoutKind.HOME, home));
-        openAsStored();
-        String readings = id(0, 0, 2);
-        editMode.select(readings);
-        ThingCard card = things.itemCard();
-        View view = card.build(activity, thing(readings));
-        card.shown(thing(readings));
-        String memory = activity.getString(R.string.edit_mode_reading_memory);
-        TextView chip = labelled(view, memory);
-        assertNotNull("the Readings block's card offers each reading", chip);
-        assertTrue(chip.isSelected());
-
-        chip.performClick();
-        assertFalse(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
-        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.CPU));
-        card.refresh();
-        assertFalse(labelled(view, memory).isSelected());
-
-        // Undo is edit mode's: the reading comes back and the card shows it on again.
-        editMode.session.undo();
-        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
-        card.refresh();
-        assertTrue(labelled(view, memory).isSelected());
-        // A plain key's card has no readings.
-        editMode.select(id(0, 0, 0));
-        assertNull(labelled(view, memory));
     }
 
     @Test

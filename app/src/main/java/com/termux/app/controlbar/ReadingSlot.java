@@ -211,6 +211,11 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         changed();
     }
 
+    /** Readings stand as items or none does ({@link ReadingGlyphs#setItems}). */
+    public void setItems(boolean items) {
+        mGlyphs.setItems(items);
+    }
+
     /** A tap: the next reading is shown and remembered; one switched off is passed by. */
     public void next() {
         ReadingKind next = mSet.next(mChosen);

@@ -1611,55 +1611,6 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void reservedStatusCellsAreNeitherMovedNorDroppedOn() {
-        front = DockLayoutKind.HOME;
-        stored = DockLayouts.linked(DockLayout.of(Arrays.asList(
-            DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS), row(DockRow.Show.ALWAYS, false, key("esc", 0)))),
-            stored.of(DockLayoutKind.TERMINAL));
-        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.TOP);
-        controller.open();
-        DockLayout home = stored.of(DockLayoutKind.HOME);
-        DockEdit.Spot status = null;
-        for (int r = 0; r < home.rows().size() && status == null; r++) {
-            for (DockItem item : home.itemsOf(r, 0)) {
-                if (item.isBlock() && item.block().isStatus()) {
-                    status = DockEdit.Spot.of(r, 0, item.first());
-                    break;
-                }
-            }
-        }
-        assertTrue(controller.isReserved(status));
-        DockLayouts before = stored;
-        assertFalse(controller.move(status, new DockEditorGestures.Drop(status.row, 0, home.cells() - 1)));
-        assertEquals(before, stored);
-        assertEquals(DockRefusals.STATUS_CELL, screen.notices.get(screen.notices.size() - 1));
-        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.DOCK);
-        assertFalse(controller.isReserved(status));
-    }
-
-    @Test
-    public void moveBelowReservedStatusIsAllowed() {
-        front = DockLayoutKind.HOME;
-        // The status row as a band of two lines: its blocks on line 1, line 2 free under them.
-        DockRow status = DockLayoutDefaults.statusRow(DockLayout.DEFAULT_CELLS).withLines(2);
-        stored = DockLayouts.linked(DockLayout.of(Arrays.asList(status,
-            row(DockRow.Show.KEYBOARD_DOWN, true, key("esc", 0)))), stored.of(DockLayoutKind.TERMINAL));
-        controller.setStatusPlaceSource(() -> com.termux.app.controlbar.StatusPlacement.TOP);
-        controller.open();
-        DockEdit.Spot esc = DockEdit.Spot.of(1, 0, 0);
-        // Onto the reserved chip's own cell: refused.
-        DockLayouts before = stored;
-        assertFalse(controller.move(esc, new DockEditorGestures.Drop(0, 0, 0, 0)));
-        assertEquals(before, stored);
-        assertEquals(DockRefusals.STATUS_CELL, screen.notices.get(screen.notices.size() - 1));
-        // The free cell under it shares no cell with it: the drop is saved.
-        assertTrue(controller.move(esc, new DockEditorGestures.Drop(0, 0, 0, 1)));
-        DockLayout home = stored.of(DockLayoutKind.HOME);
-        assertEquals(DockButton.of(DockAct.key("esc")), home.rows().get(0).itemAt(0, 1, 0).button());
-        assertTrue(home.rows().get(0).itemAt(0, 0, 0).isBlock());
-    }
-
-    @Test
     public void replaceBlockOnSplitLowerLineKeepsItsCell() {
         // A saved band of two lines nothing crosses: esc on line 1, the Marks under it on line 2.
         DockItem esc = DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2, DockItem.NO_PILL);

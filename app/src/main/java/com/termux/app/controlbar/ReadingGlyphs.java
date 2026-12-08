@@ -55,8 +55,7 @@ public final class ReadingGlyphs {
         int batteryStep = stepOf(battery);
         boolean changed = cpuStep != mCpuStep || ramStep != mRamStep || batteryStep != mBatteryStep
             || charging != mCharging || !text.equals(mWeather)
-            // Each item shows its number, so a whole percent that moved is drawn.
-            || cpu != mCpu || ram != mRam || battery != mBattery;
+            || ((mValues || mItems) && (cpu != mCpu || ram != mRam || battery != mBattery));
         if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
         if (ram != mRam) mRamText = ReadingDetail.text(ram);
         if (battery != mBattery) mBatteryText = ReadingDetail.text(battery);
@@ -80,6 +79,14 @@ public final class ReadingGlyphs {
     }
 
     public boolean values() { return mValues; }
+
+    /** Whether a reading stands as an item of its own, which shows its number where it has room. */
+    private boolean mItems;
+
+    /** Readings stand as items or none does: while one does, a whole percent that moved is a change. */
+    public void setItems(boolean items) {
+        mItems = items;
+    }
 
     /** Which readings are switched on (the Dock card's Readings row), and whether something plays. */
     private boolean mCpuOn = true;

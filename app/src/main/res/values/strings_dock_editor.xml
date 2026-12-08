@@ -253,7 +253,7 @@
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <!-- The meter line under the board: ^1 cells used of ^2. -->
-    <string name="dock_board_grid">Grid · %1$d × %2$d · %3$d dp · %4$s</string>
+    <string name="dock_board_grid">Grid · %1$d × %2$d · %3$d dp</string>
     <string name="dock_board_status_look">Status look</string>
     <string name="dock_board_status_classic">Classic</string>
     <string name="dock_board_status_minimal">Minimal</string>

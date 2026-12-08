@@ -743,33 +743,4 @@ public class EditModeStripTest {
         assertTrue(said.contains("detached"));
     }
 
-    @Test
-    public void theStatusRowIsRingedAndATargetWhereverItStands() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(400, 200, android.view.Gravity.BOTTOM));
-        controller.open(null);
-        idle();
-        int[] at = new int[2];
-        layer.getLocationOnScreen(at);
-        // Standing in the Dock: a small box on the Dock's top row.
-        int[] bar = new int[2];
-        barStand.getLocationOnScreen(bar);
-        MiniatureGeometry.Pose pose = controller.pose();
-        assertNotNull(pose);
-        dockStatus = new int[] {at[0] + pose.left + 20, at[1] + pose.top + 20, at[0] + pose.left + 120,
-            at[1] + pose.top + 50};
-        controller.select(ThingIds.STATUS);
-        idle();
-        EditOutlinesView view = outlinesView(layer);
-        EditOutlines.Outline status = outline(view, EditOutlines.Surface.STATUS);
-        assertNotNull("the status row in the Dock wears the ring", status);
-        assertTrue(status.lit);
-        // Hidden: no ring.
-        dockStatus = null;
-        controller.select(ThingIds.GLOBAL);
-        controller.select(ThingIds.STATUS);
-        idle();
-        assertNull(outline(view, EditOutlines.Surface.STATUS));
-    }
 }

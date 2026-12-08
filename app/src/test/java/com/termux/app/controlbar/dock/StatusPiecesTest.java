@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.StatusRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 
 import org.junit.Test;
@@ -22,21 +21,6 @@ public class StatusPiecesTest {
     private static DockLayout home(DockItem... status) {
         return DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Arrays.asList(status))));
-    }
-
-    @Test
-    public void theShippedStatusDrawsAsTheThreeBlocksDidAtEveryCellCount() {
-        for (int cells = DockLayout.MIN_CELLS; cells <= DockLayout.MAX_CELLS; cells++) {
-            DockRow row = DockLayoutDefaults.statusRow(cells);
-            assertEquals(1, row.itemsOf(0).size());
-            List<DockItem> pieces = StatusPieces.expand(row.itemsOf(0).get(0));
-            // The three blocks as the shipped row placed them before Status was one item.
-            int readings = Math.min(3, cells - 2 - DockBlock.MARKS.minCells());
-            assertEquals(Arrays.asList(
-                DockItem.block(DockBlock.PLACE, 0, 2),
-                DockItem.block(DockBlock.MARKS, 2, cells - 2 - readings),
-                DockItem.block(DockBlock.READINGS, cells - readings, readings)), pieces);
-        }
     }
 
     @Test
@@ -127,13 +111,6 @@ public class StatusPiecesTest {
     }
 
     @Test
-    public void theTopBarDrawsAStatusAsItsPieces() {
-        DockLayout home = home(DockItem.block(DockBlock.STATUS, 0, 10).withPieces(StatusPieces.CHIP | StatusPieces.READINGS));
-        List<DockItem> top = StatusRow.topItems(home);
-        assertEquals(Arrays.asList(DockItem.block(DockBlock.PLACE, 0, 2), DockItem.block(DockBlock.READINGS, 2, 8)), top);
-    }
-
-    @Test
     public void theCardsPieceSwitchIsOneStep() {
         DockLayouts layouts = DockLayouts.linked(home(DockItem.block(DockBlock.STATUS, 0, 10)), DockLayoutDefaults.terminal());
         DockEdit.Result result = DockEdit.setStatusPieces(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(0, 0, 0),
@@ -204,22 +181,4 @@ public class StatusPiecesTest {
         assertTrue(refused.message(), refused.message().contains("no room"));
     }
 
-    @Test
-    public void loosePiecesWithNoStatusAreOfferedOneByOne() {
-        // A gap keeps the marks out of the merge: chip and readings stay loose beside each other's gap.
-        DockLayout loose = home(DockItem.block(DockBlock.PLACE, 0, 2), DockItem.block(DockBlock.READINGS, 5, 3));
-        assertEquals(Arrays.asList(DockBlock.MARKS), StatusRow.topAddable(loose));
-        assertEquals(Collections.singletonList(DockBlock.STATUS), StatusRow.topAddable(home()));
-        assertEquals(Collections.<DockBlock>emptyList(),
-            StatusRow.topAddable(home(DockItem.block(DockBlock.STATUS, 0, 6))));
-        boolean marks = false;
-        boolean status = false;
-        for (com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry entry
-            : com.termux.app.controlbar.dock.edit.DockPickerCatalogue.quick(loose, null, DockLayoutKind.HOME, com.termux.app.controlbar.StatusPlacement.DOCK)) {
-            marks |= entry.block == DockBlock.MARKS;
-            status |= entry.block == DockBlock.STATUS;
-        }
-        assertTrue("the missing piece is offered", marks);
-        assertFalse("Status is not offered beside loose pieces", status);
-    }
 }

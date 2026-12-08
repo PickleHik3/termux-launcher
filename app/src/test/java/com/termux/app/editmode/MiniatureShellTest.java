@@ -402,8 +402,7 @@ public class MiniatureShellTest {
         LinearLayout row = (LinearLayout) controller.thingStrip().getChildAt(0);
         int[] ids = {com.termux.R.id.edit_strip_global, com.termux.R.id.edit_strip_wallpaper,
             com.termux.R.id.edit_strip_home, com.termux.R.id.edit_strip_workspace,
-            com.termux.R.id.edit_strip_dock, com.termux.R.id.edit_strip_status,
-            com.termux.R.id.edit_strip_keyboard};
+            com.termux.R.id.edit_strip_dock, com.termux.R.id.edit_strip_keyboard};
         assertEquals(ids.length, row.getChildCount());
         for (int i = 0; i < ids.length; i++) assertEquals("entry " + i, ids[i], row.getChildAt(i).getId());
         controller.leave();
@@ -414,7 +413,7 @@ public class MiniatureShellTest {
         EditThingStrip strip = controller.thingStrip();
         LinearLayout row = (LinearLayout) strip.getChildAt(0);
         assertTrue("the strip scrolls here", row.getWidth() > strip.getWidth());
-        for (String thing : new String[] {ThingIds.KEYBOARD, ThingIds.WORKSPACE, ThingIds.STATUS}) {
+        for (String thing : new String[] {ThingIds.KEYBOARD, ThingIds.WORKSPACE, ThingIds.GLOBAL}) {
             strip.setLit(thing);
             ShadowLooper.idleMainLooper();
             View chip = row.getChildAt(java.util.Arrays.asList(EditThingStrip.THINGS).indexOf(thing));

@@ -264,17 +264,4 @@ public class EditCardsSweepTest extends SweepBase {
         }
     }
 
-    /** The Status card lists the readings it Shows whether the status row stands in the Dock or on top. */
-    @Test public void theStatusCardShowsItsReadingsInTheDockAndOnTop() throws Exception {
-        java.lang.reflect.Field label = EditModeController.class.getDeclaredField("mReadingsLabel");
-        label.setAccessible(true);
-        for (String place : new String[] {"dock", "top"}) {
-            Rig rig = newRig(0);
-            rig.statusPlace = place;
-            rig.open(ThingIds.STATUS);
-            View shows = (View) label.get(rig.controller);
-            org.junit.Assert.assertNotNull(place + ": the row is built", shows);
-            org.junit.Assert.assertEquals(place + ": the Shows row is visible", View.VISIBLE, shows.getVisibility());
-        }
-    }
 }

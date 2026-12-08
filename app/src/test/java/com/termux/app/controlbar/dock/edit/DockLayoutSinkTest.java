@@ -66,11 +66,11 @@ public class DockLayoutSinkTest {
         assertNull(session.apply(DockEdit.setRowHeight(session.current(), DockLayoutKind.TERMINAL, 50)));
         shippedNow = shipped.with(DockLayoutKind.HOME, shipped.of(DockLayoutKind.HOME).withRowHeightDp(52));
         store.refresh();
-        assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
+        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(shippedNow.of(DockLayoutKind.HOME)), sink.live().of(DockLayoutKind.HOME));
         // Undo takes the session's own step back and keeps the Home the setting derived.
         assertNull(session.undo());
         assertEquals(0, session.changes());
-        assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
+        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(shippedNow.of(DockLayoutKind.HOME)), sink.live().of(DockLayoutKind.HOME));
         assertEquals(shipped.of(DockLayoutKind.TERMINAL).rowHeightDp(),
             sink.live().of(DockLayoutKind.TERMINAL).rowHeightDp());
     }

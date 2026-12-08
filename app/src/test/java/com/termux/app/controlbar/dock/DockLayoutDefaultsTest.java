@@ -78,10 +78,16 @@ public class DockLayoutDefaultsTest {
         assertEquals(3, home.rows().size());
         DockRow status = home.rows().get(0);
         assertEquals(DockRow.Show.KEYBOARD_DOWN, status.show());
-        // One Status item across the row, every piece shown.
-        assertEquals(1, status.itemsOf(0).size());
-        assertEquals(DockBlock.STATUS, status.itemsOf(0).get(0).block());
-        assertEquals(home.cells(), status.itemsOf(0).get(0).width());
+        // The place chip, the marks, then four readings a cell each, across the whole row.
+        List<DockBlock> blocks = new java.util.ArrayList<>();
+        int cells = 0;
+        for (DockItem item : status.itemsOf(0)) {
+            blocks.add(item.block());
+            cells += item.width();
+        }
+        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY,
+            DockBlock.WEATHER, DockBlock.BATTERY), blocks);
+        assertEquals(home.cells(), cells);
         DockRow apps = home.rows().get(1);
         assertEquals(DockRow.Show.ALWAYS, apps.show());
         List<DockItem> items = apps.itemsOf(0);

@@ -42215,6 +42215,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
@@ -42463,7 +42464,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
-                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace()),
+                mControlBar == null || mControlBar.statusInDock(),
                 mControlBar == null ? 0f : mControlBar.buttonRowsDp(keyboardUp)) * density));
     }
 
@@ -42676,7 +42677,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setReadingDetail(true);
     }
 
-    /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
+    /** Home's pages start under the top status bar while it stands. */
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
         applyHomeTopInset();
@@ -42686,7 +42687,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mHomeOwnTopInsetPx;
 
     /**
-     * Home's top inset: its own, and in Top down to the top status bar's band (#492), so every
+     * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
      * widget keeps its cell below the bar. Set once per arrangement or place change.
      */
     private void applyHomeTopInset() {
@@ -42695,7 +42696,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int band = 0;
         int pageTop = 0;
         android.view.WindowInsets insets = wall.getRootWindowInsets();
-        if (insets != null && com.termux.app.controlbar.StatusPlacement.TOP.equals(barStatusPlace())) {
+        if (insets != null && mControlBar != null && mControlBar.topHeld()) {
             int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
             // The status bar as it shows, as the top bar itself reads it (TopStatusBarView.follow).

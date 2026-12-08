@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.StatusPlacement;
-import com.termux.app.controlbar.StatusRow;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
@@ -188,9 +187,8 @@ public final class DockPickerCatalogue {
 
     /**
      * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: not the A-Z
-     * strip (an option of the Apps row), Status as one item on Home (its separate pieces never; a
-     * Workspace offers its own chip), each only while the layout holds none of it, and status only
-     * where the bar holding the row offers it.
+     * strip (an option of the Apps row) nor an older form of status, and each only while the layout
+     * holds none of it.
      */
     private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block, @Nullable String statusPlace) {
@@ -199,17 +197,10 @@ public final class DockPickerCatalogue {
         return editing == null || !placed(editing, block);
     }
 
-    /** Whether {@code editing} holds separate status pieces and no Status item. */
-    private static boolean looseOnly(@Nullable DockLayout editing) {
-        if (editing == null || placed(editing, DockBlock.STATUS)) return false;
-        for (DockBlock piece : DockBlock.values()) if (piece.isStatusPiece() && placed(editing, piece)) return true;
-        return false;
-    }
-
     /**
      * Quick add's entries for adding into {@code editing} of {@code kind} while status stands in
      * {@code statusPlace}, every page in one list ({@link Entry#page} says where each stands): first
-     * the short list (Apps row, App drawer, Search, Status, Extra keys, Macro, Custom; a block only
+     * the short list (Apps row, App drawer, Search, Extra keys, Macro, Custom; the Apps row only
      * while it can be added), then Extra keys' Keys, Modifiers and Actions, then Custom's Text and
      * App shortcut.
      */
@@ -222,18 +213,7 @@ public final class DockPickerCatalogue {
         }
         out.add(new Entry(Group.QUICK, "action:" + DRAWER, DockButton.of(DockAct.action(DRAWER)), null));
         out.add(new Entry(Group.QUICK, "action:" + SEARCH, DockButton.of(DockAct.action(SEARCH)), null));
-        DockBlock status = kind == DockLayoutKind.HOME ? DockBlock.STATUS : DockBlock.PLACE;
-        if (addable(editing, kind, status, statusPlace)) {
-            out.add(new Entry(Group.QUICK, "block:" + status.id(), null, status));
-        }
-        if (kind == DockLayoutKind.HOME) {
-            // Loose pieces an older row could not merge are put back one by one.
-            for (DockBlock piece : DockBlock.values()) {
-                if (piece.isStatusPiece() && addable(editing, kind, piece, statusPlace)) {
-                    out.add(new Entry(Group.QUICK, "block:" + piece.id(), null, piece));
-                }
-            }
-        }
+        // The status items are the table's: the short list stays short.
         out.add(new Entry(Group.QUICK, PAGE_KEYS, null, null));
         out.add(new Entry(Group.QUICK, FORM_MACRO, null, null));
         out.add(new Entry(Group.QUICK, PAGE_CUSTOM, null, null));

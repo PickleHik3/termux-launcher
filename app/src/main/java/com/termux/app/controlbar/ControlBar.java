@@ -1387,7 +1387,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
         mDockReadings = dockReadings;
         mTopReadings = topReadings;
-        mTopHeld = !top.isEmpty();
+        boolean topHeld = !top.isEmpty();
+        boolean topMoved = topHeld != mTopHeld;
+        mTopHeld = topHeld;
         mReadingsOff.clear();
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
@@ -1395,9 +1397,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings != null) {
             mReadings.setOff(mReadingsOff);
             mReadings.setGpu(placed.contains(com.termux.app.controlbar.dock.DockBlock.GPU));
+            mReadings.setItems(dockReadings || topReadings);
         }
-        setStatusInDock(homeStatus);
+        // With no layout read, Home's Dock is the shipped one, which holds its status row.
+        setStatusInDock(home == null || homeStatus);
         if (mTopBar != null) mTopBar.setItems(top, home == null ? DockLayout.DEFAULT_CELLS : home.cells());
+        // The top bar came or went: Home's pages start under it.
+        if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
         pushReading();
         syncStatusOnScreen();
         if (!dockReadings && !topReadings) closeReadingCard();
@@ -2538,6 +2544,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setStatusInDock(inDock);
         // A change of thickness, which the layout hears as it hears the letters' row.
         if (mAzRowListener != null) mAzRowListener.run();
+    }
+
+    @Nullable private Runnable mTopHeldListener;
+
+    /** Told when Home's top row starts or stops holding anything ({@link #topHeld}). */
+    public void setTopHeldListener(@Nullable Runnable listener) {
+        mTopHeldListener = listener;
+    }
+
+    /** Whether Home's top row holds anything, so the top status bar stands on Home. */
+    public boolean topHeld() {
+        return mTopHeld;
     }
 
     /** Whether status stands in the dock (#492). */

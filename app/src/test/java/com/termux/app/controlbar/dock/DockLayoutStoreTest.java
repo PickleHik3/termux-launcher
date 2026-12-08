@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import com.termux.app.controlbar.StatusPlacement;
-import com.termux.app.controlbar.StatusRow;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -40,6 +39,11 @@ public class DockLayoutStoreTest {
             () -> DockLayoutDefaults.shipped(statusInDock, false, false), Runnable::run);
         store.addListener(told::add);
         return store;
+    }
+
+    /** The layouts as the store holds them: Home with its top row, empty here, as its last row. */
+    private static DockLayouts held(DockLayouts layouts) {
+        return layouts.with(DockLayoutKind.HOME, StatusItems.withTopRow(layouts.of(DockLayoutKind.HOME)));
     }
 
     private static DockLayout withSecondRow(DockLayout layout) {
@@ -90,8 +94,10 @@ public class DockLayoutStoreTest {
         DockLayoutStore store = storeOverLegacyHome(edited);
         DockLayout home = store.current().of(DockLayoutKind.HOME);
         assertFalse(DockLimits.check(store.current()).isProblem());
-        assertEquals(DockLayoutDefaults.statusRow(6), home.rows().get(0));
-        assertEquals(edited.rows(), home.rows().subList(1, home.rows().size()));
+        // Status stood on top and the oldest lines held no row for it: the shipped items are its top row.
+        assertEquals(DockLayoutDefaults.statusRow(6).itemsOf(0), StatusItems.top(home));
+        assertTrue(home.rows().get(home.rows().size() - 1).isTop());
+        assertEquals(edited.rows(), home.rows().subList(0, home.rows().size() - 1));
         assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
         DockLayout again = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
             .current().of(DockLayoutKind.HOME);
@@ -105,7 +111,9 @@ public class DockLayoutStoreTest {
                 .withCells(cells);
             assertFalse("cells " + cells, DockLimits.check(
                 DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
-            assertEquals(1, DockLayoutDefaults.statusRow(cells).itemsOf(0).size());
+            for (DockItem item : DockLayoutDefaults.statusRow(cells).itemsOf(0)) {
+                assertTrue("cells " + cells + " " + item, item.width() >= item.block().minCells());
+            }
         }
     }
 
@@ -128,67 +136,6 @@ public class DockLayoutStoreTest {
     }
 
     @Test
-    public void unrelatedSavePreservesWaitingStatusRow() {
-        // A legacy Home with every keyboard-down row taken: no room to give the status row back.
-        List<DockRow> rows = new ArrayList<>();
-        for (int i = 0; i < DockLimits.MAX_ROWS_KEYBOARD_DOWN; i++) {
-            rows.add(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0)));
-        }
-        DockLayoutStore store = storeOverLegacyHome(DockLayout.of(rows));
-        assertTrue(store.statusRowWaiting());
-        DockLayout terminal = DockLayout.of(Collections.singletonList(
-            DockTestKit.row(DockRow.Show.ALWAYS, false, DockTestKit.key("tab", 0))));
-        assertNull(store.update(store.current().with(DockLayoutKind.TERMINAL, terminal)));
-        // Still waiting, and unmarked: the next start tries to give the row back again.
-        assertTrue(store.statusRowWaiting());
-        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
-        assertTrue(new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run).statusRowWaiting());
-        // Home taking a status block back ends the wait and marks the lines.
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        List<DockRow> fewer = new ArrayList<>(home.rows().subList(1, home.rows().size()));
-        assertNull(store.update(store.current().with(DockLayoutKind.HOME,
-            DockLayoutDefaults.withStatusRow(home.withRows(fewer)))));
-        assertFalse(store.statusRowWaiting());
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-    }
-
-    @Test
-    public void legacyHomeEditUnderTopKeepsStatusRow() {
-        DockLayout edited = withSecondRow(DockLayoutDefaults.home(false, false, false));
-        DockLayoutStore store = storeOverLegacyHome(edited);
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        // The three status items come back as the first row, at their shipped cells.
-        assertEquals(DockLayoutDefaults.statusRow(home.cells()), home.rows().get(0));
-        assertEquals(StatusRow.topItems(home), com.termux.app.controlbar.dock.StatusPieces.expandAll(home.rows().get(0).itemsOf(0)));
-        assertEquals(3, StatusRow.topItems(home).size());
-        // Every row and button the user had stays, in order.
-        assertEquals(edited.rows(), home.rows().subList(1, home.rows().size()));
-        // Switching to the Dock shows them: the Dock holds the row, nothing is stripped.
-        assertSame(home, StatusRow.forDock(DockLayoutKind.HOME, home, StatusPlacement.DOCK));
-        assertEquals(DockLayoutDefaults.statusRow(home.cells()),
-            StatusRow.forDock(DockLayoutKind.HOME, home, StatusPlacement.DOCK).rows().get(0));
-        // The step is done once: the file carries the format and a new store changes nothing.
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        int before = writes;
-        assertEquals(home, new DockLayoutStore(storage,
-            () -> DockLayoutDefaults.shipped(false, false, false), Runnable::run)
-            .current().of(DockLayoutKind.HOME));
-        assertEquals(before, writes);
-    }
-
-    @Test
-    public void aNewFormatEmptyStatusRowStaysEmpty() {
-        DockLayoutStore store = store();
-        DockLayout apps = DockLayoutDefaults.home(false, false, false);
-        assertNull(store.update(store.current().with(DockLayoutKind.HOME, withSecondRow(apps))));
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        DockLayoutStore again = new DockLayoutStore(storage,
-            () -> DockLayoutDefaults.shipped(true, false, false), Runnable::run);
-        assertFalse(holdsStatus(again.current().of(DockLayoutKind.HOME)));
-        assertEquals(Collections.<DockItem>emptyList(), StatusRow.topItems(again.current().of(DockLayoutKind.HOME)));
-    }
-
-    @Test
     public void nothingStoredWritesNoFormatLine() {
         DockLayoutStore store = store();
         assertNull(store.update(store.current()));
@@ -199,7 +146,7 @@ public class DockLayoutStoreTest {
     @Test
     public void nothingStoredReadsShippedAndIsNotStored() {
         DockLayoutStore store = store();
-        assertEquals(DockLayoutDefaults.shipped(true, false, false), store.current());
+        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)), store.current());
         assertFalse(store.stored());
         assertTrue(store.problems().isEmpty());
         assertTrue(file.isEmpty());
@@ -224,7 +171,7 @@ public class DockLayoutStoreTest {
         // Home keeps deriving from the settings until it is stored itself.
         statusInDock = false;
         store.refresh();
-        assertEquals(DockLayoutDefaults.home(false, false, false), store.current().of(DockLayoutKind.HOME));
+        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(false, false, false)), store.current().of(DockLayoutKind.HOME));
         assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
     }
 
@@ -257,7 +204,7 @@ public class DockLayoutStoreTest {
         assertFalse(refused.isEmpty());
         assertEquals(0, writes);
         assertFalse(store.stored());
-        assertEquals(DockLayoutDefaults.shipped(true, false, false), store.current());
+        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)), store.current());
     }
 
     @Test
@@ -306,7 +253,7 @@ public class DockLayoutStoreTest {
         file.put("bar.terminal.row.1", "chip*2 not-a-thing . . . . . . .");
         file.put("bar.terminal.row.9", "esc");
         DockLayoutStore store = store();
-        assertEquals(DockLayoutDefaults.shipped(true, false, false), store.current());
+        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)), store.current());
         assertFalse(store.problems().isEmpty());
         assertTrue(store.stored());
     }
@@ -317,7 +264,7 @@ public class DockLayoutStoreTest {
         file.put("bar.home.cells", "banana");
         DockLayoutStore store = store();
         assertNotNull(store.current());
-        assertEquals(DockLayoutDefaults.home(true, false, false), store.current().of(DockLayoutKind.HOME));
+        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(true, false, false)), store.current().of(DockLayoutKind.HOME));
         assertFalse(store.problems().isEmpty());
     }
 

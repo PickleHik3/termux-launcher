@@ -81,16 +81,20 @@ public final class DockLayoutDefaults {
 
     /**
      * The shipped status row across {@code cells}: the place chip, the marks, then the processor,
-     * memory, weather and battery, a cell each; shown with the keyboard down.
+     * memory, weather and battery, a cell each; shown with the keyboard down. Where the cells run
+     * short the marks keep their least width and the first readings go, the battery last.
      */
     @NonNull
     public static DockRow statusRow(int cells) {
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
-        int readings = StatusItems.SHIPPED_READINGS.size();
+        List<DockBlock> shipped = StatusItems.SHIPPED_READINGS;
+        int readings = Math.max(0, Math.min(shipped.size(), cells - CHIP_CELLS - DockBlock.MARKS.minCells()));
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - readings));
         int first = cells - readings;
-        for (DockBlock block : StatusItems.SHIPPED_READINGS) items.add(DockItem.block(block, first++, 1));
+        for (DockBlock block : shipped.subList(shipped.size() - readings, shipped.size())) {
+            items.add(DockItem.block(block, first++, 1));
+        }
         return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, items);
     }
 

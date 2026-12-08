@@ -501,11 +501,11 @@ public final class DockEditorController {
         }
     }
 
-    /** The last row that shows in front now, or the last row when none does (-1 with no rows). */
+    /** The last row that shows in front now, or the grid's bottom row when none does (-1 with no rows). */
     private int lastShowingRow() {
         List<DockRow> rows = layout().rows();
         for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).shows(mTyping)) return i;
-        return rows.size() - 1;
+        return gridBottom();
     }
 
     /** The Row card's Add page: a page for the selected row, turned to; a row that stays on every page has none. */
@@ -1526,7 +1526,8 @@ public final class DockEditorController {
     private int gridBottom() {
         List<DockRow> rows = layout().rows();
         int last = rows.size() - 1;
-        while (last >= 0 && rows.get(last).isAzStrip()) last--;
+        // Home's top row is held last and is no row of the grid either.
+        while (last >= 0 && (rows.get(last).isAzStrip() || rows.get(last).isTop())) last--;
         return last;
     }
 

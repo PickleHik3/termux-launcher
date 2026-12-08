@@ -38,14 +38,14 @@ public class DockQuickAddTest {
     public void theFirstListIsShort() {
         DockLayout empty = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
-        assertEquals(Arrays.asList("block:apps", "action:drawer", "action:search", "block:status",
+        assertEquals(Arrays.asList("block:apps", "action:drawer", "action:search",
                 DockPickerCatalogue.PAGE_KEYS, DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
             ids(top(empty, DockLayoutKind.HOME, StatusPlacement.DOCK)));
     }
 
     @Test
     public void whatIsPlacedOrHeldElsewhereIsLeftOut() {
-        // The shipped Home holds the apps row and Status.
+        // The shipped Home holds the apps row.
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         assertEquals(Arrays.asList("action:drawer", "action:search", DockPickerCatalogue.PAGE_KEYS,
             DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
@@ -54,8 +54,8 @@ public class DockQuickAddTest {
         DockLayout bare = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
         assertFalse(ids(top(bare, DockLayoutKind.HOME, StatusPlacement.TOP)).contains("block:status"));
-        // A Workspace's Status is its own chip.
-        assertTrue(ids(top(bare, DockLayoutKind.TERMINAL, StatusPlacement.DOCK)).contains("block:chip"));
+        // No status item stands in the short list: the table holds them, a Workspace's chip too.
+        assertFalse(ids(top(bare, DockLayoutKind.TERMINAL, StatusPlacement.DOCK)).contains("block:chip"));
     }
 
     @Test
@@ -73,7 +73,7 @@ public class DockQuickAddTest {
             ids(DockPickerCatalogue.onPage(all, DockPickerCatalogue.Page.CUSTOM)));
         // No block is offered beyond the short list: the A–Z strip is the Apps row's option.
         for (DockPickerCatalogue.Entry entry : all) {
-            assertTrue(entry.block == null || entry.block == DockBlock.PINNED_APPS || entry.block == DockBlock.STATUS);
+            assertTrue(entry.block == null || entry.block == DockBlock.PINNED_APPS);
         }
     }
 

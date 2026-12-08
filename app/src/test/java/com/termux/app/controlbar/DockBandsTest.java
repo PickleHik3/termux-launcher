@@ -74,24 +74,6 @@ public class DockBandsTest {
             board.layoutDp(false), EPS);
     }
 
-    /** A row holding only status items takes no room in the miniature while status stands at the top. */
-    @Test
-    public void offTheBoardAStatusOnlyRowGoesWhileStatusIsAtTheTop() {
-        DockRow status = band(1, DockItem.block(DockBlock.PLACE, 0, 2));
-        DockRow apps = band(1, DockItem.block(DockBlock.PINNED_APPS, 0, 6));
-        DockLayout layout = DockLayout.of(Arrays.asList(status, apps));
-        DockLayout drawn = StatusRow.forDock(com.termux.app.controlbar.dock.DockLayoutKind.HOME, layout,
-            StatusPlacement.TOP);
-        DockButtonRows miniature = DockButtonRows.stagedInUse(layout, drawn, false, HOME);
-        assertEquals(1, miniature.gridRows(false).size());
-        assertEquals(1, miniature.gridRowIndex(false, 0));
-        assertEquals(DockPlacement.gridDp(drawn, false, HOME), miniature.layoutDp(false), EPS);
-        // While the Dock holds the row, it stands.
-        DockLayout held = StatusRow.forDock(com.termux.app.controlbar.dock.DockLayoutKind.HOME, layout,
-            StatusPlacement.DOCK);
-        assertEquals(2, DockButtonRows.stagedInUse(layout, held, false, HOME).gridRows(false).size());
-    }
-
     @Test
     public void theMeasureAndThePlacingPassAgree() {
         DockRow apps = band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2), key("esc", 6),

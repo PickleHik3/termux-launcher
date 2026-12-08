@@ -3406,8 +3406,7 @@ public final class EditModeController {
         int rowHeight = board.rowHeightDp();
         EditSession.Bar look = barSettings();
         boolean minimal = look != null && EditSession.Bar.STYLE_CALM.equals(look.statusStyle());
-        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight,
-            context.getString(minimal ? R.string.dock_board_status_minimal : R.string.dock_board_status_classic)));
+        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight));
         int lookAccent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
         for (Chip chip : mStatusLookChips) {
             showChip(chip.view, chip.value.equals(minimal ? EditSession.Bar.STYLE_CALM : EditSession.Bar.STYLE_EXPRESSIVE), lookAccent);
