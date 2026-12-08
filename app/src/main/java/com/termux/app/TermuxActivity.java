@@ -17320,9 +17320,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void selectThings(@NonNull java.util.List<String> ids) {
                         mEditMode.selectThings(ids);
                     }
-                    @Override public void openAddReplacing(@NonNull String id) {
-                        mEditMode.openAddReplacing(id);
-                    }
                     @Nullable @Override public String statusPlace() {
                         return mEditMode.barStatusPlace();
                     }

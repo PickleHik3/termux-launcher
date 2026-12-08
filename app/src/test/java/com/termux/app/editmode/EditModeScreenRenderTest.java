@@ -224,7 +224,6 @@ public class EditModeScreenRenderTest extends SweepBase {
                     () -> false, () -> false, job -> false, () -> 0xFFFFFFFF),
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) { controller.selectThings(ids); }
-                    @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
                     @Nullable @Override public String readings() { return controller.barReadings(); }
                     @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
                     @Nullable @Override public String form() { return controller.keyedChoice(EditSession.Keyed.DOCK_FORM); }

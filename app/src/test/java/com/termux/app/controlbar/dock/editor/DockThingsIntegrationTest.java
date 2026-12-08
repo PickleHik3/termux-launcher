@@ -312,52 +312,6 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void replaceADockButtonFromItsCard() {
-        front = DockLayoutKind.TERMINAL;
-        storeWideB();
-        com.termux.app.editmode.EditModeController[] mode = new com.termux.app.editmode.EditModeController[1];
-        things = new DockThings(this::host, new DockThings.EditMode() {
-            @Override public void selectThings(@NonNull List<String> ids) { mode[0].selectThings(ids); }
-            @Override public void openAddReplacing(@NonNull String id) { mode[0].openAddReplacing(id); }
-        });
-        mode[0] = new com.termux.app.editmode.EditModeController(new EditHost());
-        com.termux.app.editmode.EditModeController edit = mode[0];
-        edit.registerProvider(things);
-        edit.registerCard(DockThings.KIND_ITEM, things.itemCard());
-        edit.registerCard(DockThings.KIND_ROW, things.rowCard());
-        edit.setAddSheet(addSheet(edit::providers, edit::select));
-        edit.open(null);
-        layout();
-        assertTrue(things.isOpen());
-        stage.land();
-
-        com.termux.app.editmode.WidgetEditBar bar = first(editorLayer, com.termux.app.editmode.WidgetEditBar.class);
-        assertNotNull(bar);
-
-        // The replace glyph on b's card: the sheet in replace mode; Esc keeps b's row, cell and width.
-        edit.select(id(0, 0, 1));
-        tapTarget(activity.getString(R.string.dock_things_replace)).performClick();
-        tapTarget("Esc").performClick();
-        DockItem replaced = at(DockLayoutKind.TERMINAL, 1);
-        assertNotNull(replaced);
-        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
-        assertEquals("b's width", 2, replaced.width());
-        assertNotNull("c kept its place", at(DockLayoutKind.TERMINAL, 4));
-        stage.land();
-        layout();
-        bar.undoButton().performClick();
-        assertEquals("one Undo puts b back", DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 1).button());
-        edit.leave();
-    }
-
-    /** The Dock's Add entry {@code id} for {@code kind}, as the one Add sheet offers it. */
-    @Nullable
-    private AddItem dockEntry(@NonNull List<AddItem> items, @NonNull String id) {
-        for (AddItem item : items) if (item.key.equals(id)) return item;
-        return null;
-    }
-
-    @Test
     public void addCatalogueFollowsStagedLayout() {
         // Terminal in front, Terminal edited: no Home status entries.
         open();
@@ -1169,23 +1123,6 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void thePickingSheetSearchesAndWearsTheSolidSheet() {
-        open();
-        String a = id(0, 0, 0);
-        editMode.select(a);
-        controller().pickFor(DockEditorController.Slot.TAP);
-        layout();
-        DockEditorSheet sheet = things.sheet();
-        assertNotNull(sheet);
-        assertEquals("in the editor layer", editorLayer, sheet.getParent());
-        assertTrue("the solid edit sheet", sheet.card().getBackground() instanceof android.graphics.drawable.GradientDrawable);
-        // A search that matches only an id still shows its chip.
-        sheet.search().setText("mod:ctrl");
-        layout();
-        assertNotNull(first(sheet, com.google.android.material.chip.Chip.class));
-    }
-
-    @Test
     public void aLabelShowsOnTheDockAsItIsTypedAndIsOneStepForUndo() {
         open();
         String a = id(0, 0, 0);
@@ -1286,7 +1223,6 @@ public class DockThingsIntegrationTest {
     /** Edit mode's selection as the controller keeps it: ids no provider knows are left out. */
     private final class FakeEditMode implements DockThings.EditMode {
         final Selection selection = new Selection();
-        final List<String> replacing = new ArrayList<>();
         final Bar bar = new Bar();
         final Keyed keyed = new Keyed();
         /** Edit mode's own session: a reading or the form is one step of it. */
@@ -1318,9 +1254,6 @@ public class DockThingsIntegrationTest {
             things.selectionChanged(selection);
         }
 
-        @Override public void openAddReplacing(@NonNull String id) {
-            replacing.add(id);
-        }
     }
 
     /** The live Dock: it stands in what was asked, and its geometry lands when {@link #land} says. */
