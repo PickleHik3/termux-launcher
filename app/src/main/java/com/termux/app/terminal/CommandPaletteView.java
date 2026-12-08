@@ -207,8 +207,9 @@ public final class CommandPaletteView extends View {
     private static final float GLANCE_H = 36f;
     /** From the date to the weather, and the least room left between the weather and the item. */
     private static final float GLANCE_GAP = 10f;
-    /** From a Glance glyph to its words. */
-    private static final float GLANCE_GLYPH_GAP = 5f;
+    /** A Glance icon's square, and the gap from it to its words. */
+    private static final float GLANCE_ICON = 16f;
+    private static final float GLANCE_ICON_GAP = 5f;
     /** The least width worth giving the item's words before it is left out. */
     private static final float GLANCE_ITEM_MIN = 48f;
     private static final float ROW_PAD_V = 6f;
@@ -360,9 +361,13 @@ public final class CommandPaletteView extends View {
     private String mGlanceHideLabel = "";
     /** Where the item, or the offer, was last drawn; empty when the line has neither. */
     private final RectF mGlanceEndRect = new RectF();
-    /** The Nerd Font the Glance glyphs are in, read on first use; null where it is missing. */
-    @Nullable private Typeface mNerd;
-    private boolean mNerdRead;
+    /**
+     * The Glance line's two icons, the sky's and the item's, as the Home widget draws them. Made
+     * when the line or the inks change, never in a draw; null for none.
+     */
+    @Nullable private Drawable mGlanceSky;
+    @Nullable private Drawable mGlanceItemIcon;
+    private boolean mGlanceIconsStale = true;
     private int mWarm;
     private int mFocusIndex = -1;
     private String mMetaText = "";
@@ -491,6 +496,7 @@ public final class CommandPaletteView extends View {
         // The sun and a caution wear the widgets' warm accent, checked like the other inks.
         mWarm = InAppKeyboardPaletteFactory.ensureContrast(
             ContextCompat.getColor(context, R.color.termux_place_display), overGlass);
+        mGlanceIconsStale = true;
         invalidate();
     }
 
@@ -650,8 +656,30 @@ public final class CommandPaletteView extends View {
         mGlanceOffer = offer;
         mGlanceHideLabel = hideLabel;
         mGlanceEndRect.setEmpty();
+        mGlanceIconsStale = true;
         mAccessibility.invalidateRoot();
         invalidate();
+    }
+
+    /** Makes the line's icons again after the line or the inks moved. */
+    private void ensureGlanceIcons(@NonNull GlanceReading.Line line) {
+        if (!mGlanceIconsStale) return;
+        mGlanceIconsStale = false;
+        mGlanceSky = null;
+        mGlanceItemIcon = null;
+        com.termux.app.statusbar.WeatherIcons.Icon sky = line.weatherGlyph.isEmpty() ? null
+            : com.termux.app.statusbar.WeatherIcons.forKey(line.weatherGlyph);
+        if (sky != null) {
+            // The widget's quiet sky: the cloud in the line's ink, the sun or moon in its accent.
+            com.termux.app.statusbar.WeatherIconDrawable drawable =
+                new com.termux.app.statusbar.WeatherIconDrawable(getContext());
+            drawable.set(sky, com.termux.app.statusbar.WeatherPalette.of(
+                com.termux.app.statusbar.WeatherPalette.Mode.QUIET, mPrimary, mOnSurfaceVariant,
+                line.sky == GlanceReading.Sky.SUN ? mWarm : mPrimary));
+            mGlanceSky = drawable;
+        }
+        mGlanceItemIcon = com.termux.app.launcher.widget.builtin.WidgetIcons.drawable(getContext(),
+            line.itemGlyph, line.itemCaution ? mWarm : mOnSurface);
     }
 
     /** Whether the Glance line is shown. */
@@ -975,14 +1003,10 @@ public final class CommandPaletteView extends View {
         t.setColor(withBodyAlpha(mOnSurface, alpha));
         canvas.drawText(line.date, x, baseline, t);
         x += t.measureText(line.date);
+        ensureGlanceIcons(line);
         if (line.hasWeather()) {
             x += dp(GLANCE_GAP);
-            int sky = line.sky == GlanceReading.Sky.SUN ? mWarm
-                : line.sky == GlanceReading.Sky.MOON ? mPrimary : mOnSurfaceVariant;
-            x += drawGlanceGlyph(canvas, line.weatherGlyph, x, baseline, sp(SIZE_ROW),
-                withBodyAlpha(sky, alpha));
-            t.setTextSize(sp(SIZE_ROW));
-            t.setColor(withBodyAlpha(mOnSurface, alpha));
+            x += drawGlanceIcon(canvas, mGlanceSky, x, top, height, alpha);
             canvas.drawText(line.temp, x, baseline, t);
             x += t.measureText(line.temp);
         }
@@ -999,67 +1023,42 @@ public final class CommandPaletteView extends View {
             float mid = top + height / 2f;
             mGlanceEndRect.set(right - width, mid - chipH / 2f, right, mid + chipH / 2f);
             mFill.setShader(null);
-            mFill.setColor(withBodyAlpha(mTileFocusFill, alpha));
+            // Material's selected pair, opaque: the one thing on the line to press has to read.
+            mFill.setColor(withBodyAlpha(mSelectedFill, alpha));
             canvas.drawRoundRect(mGlanceEndRect, chipH / 2f, chipH / 2f, mFill);
-            t.setColor(withBodyAlpha(mPrimary, alpha));
+            t.setColor(withBodyAlpha(mSelectedInk, alpha));
             canvas.drawText(label, mGlanceEndRect.left + pad, baseline(top, height, t), t);
             return;
         }
         if (!line.hasItem()) return;
-        float size = sp(SIZE_META + 2f);
-        float glyphWidth = measureGlanceGlyph(line.itemGlyph, size);
-        float wordsRoom = room - glyphWidth;
+        // The item is what the line is for, so it wears the names' ink, a size under them.
+        float iconWidth = mGlanceItemIcon == null ? 0f : dp(GLANCE_ICON + GLANCE_ICON_GAP);
+        float wordsRoom = room - iconWidth;
         if (wordsRoom < dp(GLANCE_ITEM_MIN)) return;
-        t.setTextSize(size);
+        t.setTextSize(sp(SIZE_META + 2f));
         String words = ellipsize(t, line.item, wordsRoom);
         float wordsWidth = t.measureText(words);
-        int ink = withBodyAlpha(line.itemCaution ? mWarm : mOnSurfaceVariant, alpha);
-        float start = right - wordsWidth - glyphWidth;
-        float itemBaseline = baseline(top, height, t);
-        drawGlanceGlyph(canvas, line.itemGlyph, start, itemBaseline, size, ink);
-        t.setTextSize(size);
-        t.setColor(ink);
-        canvas.drawText(words, right - wordsWidth, itemBaseline, t);
+        float start = right - wordsWidth - iconWidth;
+        drawGlanceIcon(canvas, mGlanceItemIcon, start, top, height, alpha);
+        t.setColor(withBodyAlpha(line.itemCaution ? mWarm : mOnSurface, alpha));
+        canvas.drawText(words, right - wordsWidth, baseline(top, height, t), t);
         mGlanceEndRect.set(start, top, right, top + height);
     }
 
-    /** The Nerd Font, read once: null where the font is missing, and then no glyph is drawn. */
-    @Nullable
-    private Typeface nerd() {
-        if (!mNerdRead) {
-            mNerd = com.termux.shared.termux.font.NerdFontSpans.typeface(getContext());
-            mNerdRead = true;
-        }
-        return mNerd;
-    }
-
-    /** The width a Glance glyph and the gap after it take; 0 with no glyph or no font for it. */
-    private float measureGlanceGlyph(@NonNull String glyph, float size) {
-        Typeface nerd = nerd();
-        if (glyph.isEmpty() || nerd == null) return 0f;
-        Typeface previous = mMono.getTypeface();
-        mMono.setTypeface(nerd);
-        mMono.setTextSize(size);
-        mMono.setLetterSpacing(0f);
-        float width = mMono.measureText(glyph) + dp(GLANCE_GLYPH_GAP);
-        mMono.setTypeface(previous);
-        return width;
-    }
-
-    /** Draws a Glance glyph at {@code x} and returns the width it and its gap took. */
-    private float drawGlanceGlyph(@NonNull Canvas canvas, @NonNull String glyph, float x,
-                                  float baseline, float size, @ColorInt int color) {
-        Typeface nerd = nerd();
-        if (glyph.isEmpty() || nerd == null) return 0f;
-        Typeface previous = mMono.getTypeface();
-        mMono.setTypeface(nerd);
-        mMono.setTextSize(size);
-        mMono.setLetterSpacing(0f);
-        mMono.setColor(color);
-        canvas.drawText(glyph, x, baseline, mMono);
-        float width = mMono.measureText(glyph) + dp(GLANCE_GLYPH_GAP);
-        mMono.setTypeface(previous);
-        return width;
+    /**
+     * Draws a Glance icon in its square at {@code x}, centred in the line, and returns the width
+     * it and its gap took; 0 with no icon.
+     */
+    private float drawGlanceIcon(@NonNull Canvas canvas, @Nullable Drawable icon, float x,
+                                 float top, float height, int alpha) {
+        if (icon == null) return 0f;
+        float side = dp(GLANCE_ICON);
+        float iconTop = top + (height - side) / 2f;
+        icon.setBounds(Math.round(x), Math.round(iconTop), Math.round(x + side),
+            Math.round(iconTop + side));
+        icon.setAlpha(alpha);
+        icon.draw(canvas);
+        return side + dp(GLANCE_ICON_GAP);
     }
 
     private float listBottom() {

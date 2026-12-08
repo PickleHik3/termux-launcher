@@ -39,18 +39,18 @@ public final class GlanceReading implements BatterySource.Listener {
     /** The sky's colour family, for whoever draws the weather glyph. */
     public enum Sky { SUN, MOON, CLOUD }
 
-    /** The reading as plain words and glyphs, for a caller outside the widgets. */
+    /** The reading as plain words and icon keys, for a caller outside the widgets. */
     public static final class Line {
         /** "Wed, Oct 21". */
         @NonNull public final String date;
         /** "21°", or empty with no forecast. */
         @NonNull public final String temp;
-        /** The sky's Nerd Font glyph, empty for none. */
+        /** The sky's icon, a {@code WeatherIcons} key; empty for none. */
         @NonNull public final String weatherGlyph;
         @NonNull public final Sky sky;
         /** The one item's words, empty for none. */
         @NonNull public final String item;
-        /** The item's Nerd Font glyph, empty for none. */
+        /** The item's icon, a {@link WidgetIcons} glyph; empty for none. */
         @NonNull public final String itemGlyph;
         /** Whether the item is a warning (a low battery) and wears the caution ink. */
         public final boolean itemCaution;
