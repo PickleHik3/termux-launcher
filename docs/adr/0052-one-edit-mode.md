@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-05
 amends: 0051 (the one door to the Dock editor), 0044 (the name and the place a Layered photo is made)
-amended-by: 0053 (the miniature, the strip of surfaces, the Dock arranged on a board)
+; 2026-12-09 (rule 8: each status item stands in one place)
 ---
 
 # One edit mode
@@ -94,3 +94,16 @@ over any wallpaper and any Look being tried, and the miniature is where the Look
 between them, and the sheet's fill runs under the system navigation bar. In the miniature the Dock
 stands as it does outside the editor (the rows that hold something); every row and the page line
 belong to the board.
+
+## Amended 2026-12-09: each status item stands in one place
+
+Rule 8's first half is replaced. Status is no longer one row that stands in the Dock or at the
+top: each status item (Place chip, Window marks, CPU, Memory, GPU, Battery, Weather,
+Notifications, Text size, Clock, Now playing) is an item of Home's Dock layout and stands once,
+in a cell of the Dock or of the top row. The top row is a row of that layout which holds status
+items only and shows at the top of the screen while it holds anything. The status bar's card, its
+strip entry, its Position, Calm | Expressive, Glyphs | Values and readings switches are gone; one
+choice, Status look (Classic or Minimal), stands in the Layout tab's Grid row. `StatusPlacement`
+is read once more, to bring a saved layout forward: Top moves the row's items to the top row,
+Hidden leaves them on the table. Workspaces Below or Beside Home is unchanged
+(`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").

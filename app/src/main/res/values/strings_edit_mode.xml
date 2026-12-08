@@ -121,23 +121,11 @@
     <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Padding</string>
     <string name="edit_mode_status">Status</string>
-    <string name="edit_mode_status_stands">Position</string>
     <string name="edit_mode_card_status">Status bar</string>
-    <string name="edit_mode_status_dock">In the dock</string>
     <string name="edit_mode_status_top">Top</string>
-    <string name="edit_mode_status_hidden">Hidden</string>
     <string name="edit_mode_status_style">Status style</string>
-    <string name="edit_mode_status_style_calm">Calm</string>
-    <string name="edit_mode_status_style_expressive">Expressive</string>
     <string name="edit_mode_readings">Shows</string>
-    <string name="edit_mode_reading_processor">CPU</string>
-    <string name="edit_mode_reading_memory">Memory</string>
-    <string name="edit_mode_reading_battery">Battery</string>
-    <string name="edit_mode_reading_weather">Weather</string>
-    <string name="edit_mode_reading_media">Now playing</string>
     <string name="edit_mode_indicators">Readings look</string>
-    <string name="edit_mode_indicators_glyphs">Glyphs</string>
-    <string name="edit_mode_indicators_values">Values</string>
     <string name="edit_mode_apps_per_page">Apps per page</string>
     <string name="edit_mode_frequent_apps">Frequent apps in dock</string>
     <string name="edit_mode_apps_per_page_fewer">Fewer apps per page</string>
@@ -240,13 +228,10 @@
 
     <!-- The miniature screen: the strip's names, the preview buttons, Back and the sheet's handle. -->
     <string name="edit_mode_strip_global">Global</string>
-    <string name="edit_mode_strip_status">Status</string>
     <string name="edit_mode_preview_home">Show Home</string>
     <string name="edit_mode_preview_workspace">Show a Workspace</string>
     <string name="edit_mode_preview_keyboard">Show the keyboard</string>
     <string name="edit_mode_preview_palette">Show the command palette</string>
     <string name="edit_mode_back">Back</string>
     <string name="edit_mode_sheet_handle">Raise or lower the controls</string>
-    <string name="edit_mode_status_width">Width</string>
-    <string name="edit_mode_status_pieces">Shows in the Dock</string>
 </resources>

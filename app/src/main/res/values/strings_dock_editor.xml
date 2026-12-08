@@ -238,9 +238,6 @@
     <string name="dock_quick_text">Text</string>
     <string name="dock_quick_app">App shortcut</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
-    <string name="dock_status_place">Workspaces</string>
-    <string name="dock_status_marks">Marks</string>
-    <string name="dock_status_readings">Readings</string>
     <string name="dock_apps_az">A–Z strip</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
     <string name="dock_editor_wider">Make wider</string>
