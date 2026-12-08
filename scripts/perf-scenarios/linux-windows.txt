@@ -24,9 +24,27 @@
 #   anything else                   a gesture, played while the phase records, in
 #                                   scripts/perf-frametime.sh's grammar (thousandths of the screen):
 #                                   swipe, hold, tap, sleep, repeat/end
-# Tokens in CMD: @DIR@ the workload folder (anim.html, big.c), @TMP@ a fresh temporary directory
-# per client (removed at the end: browser profiles go here), @OZONE@ x11 or wl's wayland, and every
-# `var`. '#' starts a comment.
+#   client NAME session PROFILE -- CMD...
+#                                   (route session) starts the client inside the desktop session this
+#                                   phase opened, with the session's own environment (DISPLAY, D-Bus,
+#                                   XDG_*, GL/Mesa/Vulkan and LD_LIBRARY_PATH variables) plus the runner
+#                                   tag, GDK_BACKEND=x11, MOZ_ENABLE_WAYLAND=0, QT_QPA_PLATFORM=xcb and
+#                                   @OZONE@=x11. PROFILE software adds the llvmpipe lines, gpu adds
+#                                   nothing. The phase needs exactly one `session` line; the session
+#                                   opens first and the client starts after session-settle
+#   session-settle SECONDS          the wait between opening the session and starting its client
+#                                   (default 20); with it, the runner also reads the session's DISPLAY
+#                                   and which X server it landed on (window or screen) before recording
+#   xfwm-compositing keep|on|off|flip
+#                                   in a session phase: reads xfwm4's /general/use_compositing with
+#                                   xfconf-query in the session and records it; on/off set it, flip
+#                                   sets the opposite of what was read. It is the developer's own Xfce
+#                                   key: the value read is put back before the session is closed and on
+#                                   any abort. Unreadable (no xfconf-query) fails the phase unless keep
+# Tokens in CMD: @DIR@ the workload folder (anim.html, big.c), @FILES@ the folder the runner copies
+# scripts/perf-scenarios/linux-windows-files/ into at the start (scroll.html), @TMP@ a fresh
+# temporary directory per client (removed at the end: browser profiles go here), @OZONE@ x11 or wl's
+# wayland, and every `var`. '#' starts a comment.
 
 var GL_SCENE jellyfish
 var GL_SIZE 800x600

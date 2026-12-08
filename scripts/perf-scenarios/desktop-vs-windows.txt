@@ -1,0 +1,115 @@
+# What does running the same X11 apps cost in three setups: CPU, power, memory and frames shown.
+#   windows               the app opened directly as a Linux window on the Wayland Display (the shared
+#                         rootless Xwayland): the window-<workload> phases
+#   desktop in a window   an Xfce session whose display choice is Windows (its own rootful Xwayland shown
+#                         as one window), the app started inside it: the desktop-<workload> phases
+#   desktop on Single screen
+#                         the same Xfce session when its per-app "Opens in" is Single screen (the
+#                         launcher's in-app X server), the same desktop-<workload> phases
+# The runner detects which X server a session landed on and records it (clients.txt session_backend);
+# the report picks the desktop column from that, never from the folder name.
+#
+# Run it as two passes, then compare the folders:
+#   1. Xfce "Opens in" = Windows, every phase:
+#        DEVICE=<serial> LABEL=<build> PHASE_SECONDS=60 ROUNDS=2 \
+#          scripts/perf-linux-windows.sh out-windows scripts/perf-scenarios/desktop-vs-windows.txt
+#   2. Xfce "Opens in" = Single screen (flip it by hand in the app), the desktop phases and the floor:
+#        DEVICE=<serial> LABEL=<build> PHASE_SECONDS=60 ROUNDS=2 \
+#          PHASES=idle-none,desktop-idle,desktop-gtk-static,desktop-term-scroll,desktop-firefox-anim,desktop-firefox-scroll,desktop-gl,desktop-gl-software,desktop-idle-flip,desktop-firefox-scroll-flip \
+#          scripts/perf-linux-windows.sh out-screen scripts/perf-scenarios/desktop-vs-windows.txt
+#   python3 scripts/perf-linux-windows-report.py out-windows out-screen
+# Unplug the phone and start above 50 % (the runner warns when it is not; a plugged-in phase reads
+# "charging" instead of power). Leave the screen on and the brightness alone (it is recorded at the
+# start and end of every phase and a change is flagged). The Xfce session is the developer's own: the
+# runner changes nothing in it except xfwm4's compositing key in the two -flip phases, and puts it back.
+#
+# A 20-minute quick pass (four phases, PHASE_SECONDS=60 ROUNDS=2; each phase also waits its settles):
+#   PHASES=idle-none,desktop-idle,window-firefox-scroll,desktop-firefox-scroll
+#
+# The Single screen pass starts the app's own X server (termux-x11), and this runner cannot stop it
+# (the app has no stop route a shell can reach, and a process is never killed by name). It stays up
+# after the pass: the runner records which servers ran at each phase's start, and the report flags every
+# phase that ran beside one. Restart the display from the app before pass 2: its round 1 idle-none is then
+# the only clean floor of that pass (the report leaves out every idle-none that ran beside a server,
+# so round 2's is not used; with no clean idle-none the "above idle" columns read n/a). For more clean
+# floors in pass 2, run it as ROUNDS=1 several times into separate folders, restarting the display each time.
+#
+# Phases are ordered workload by workload (window then desktop) so drift over a long run spreads
+# evenly over the setups. The grammar is in linux-windows.txt's header.
+
+var GL_SCENE jellyfish
+var GL_SIZE 800x600
+# The X11 glmark2: glmark2 (GLX) or glmark2-es2 (EGL on X11), for an Xwayland without GLX visuals.
+var GL_X11 glmark2
+var GL_RUN duration=5
+var TERM_LOOP while :; do cat @DIR@/big.c; done
+var FF_PREFS printf "%s\n" "user_pref(\"browser.aboutwelcome.enabled\", false);" "user_pref(\"browser.shell.checkDefaultBrowser\", false);" "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);" "user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");"
+
+phase idle-none
+# Nothing open: the launcher's own floor, the baseline of every "power above idle".
+
+phase desktop-idle
+# The desktop alone: the idle floor of a session.
+session session:xfce
+session-settle 20
+
+phase window-gtk-static
+client widget-factory x11 gpu -- gtk3-widget-factory
+
+phase desktop-gtk-static
+session session:xfce
+client widget-factory session gpu -- gtk3-widget-factory
+
+phase window-term-scroll
+# vte's demo terminal (GTK 3, software drawing) printing big.c over and over.
+client term x11 gpu -- vte-2.91 -- sh -c "@TERM_LOOP@"
+
+phase desktop-term-scroll
+session session:xfce
+client term session gpu -- vte-2.91 -- sh -c "@TERM_LOOP@"
+
+phase window-firefox-anim
+settle 20
+# --kiosk: the page fills its window in both setups.
+client firefox x11 gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --kiosk --no-remote --profile @TMP@ file://@DIR@/anim.html'
+
+phase desktop-firefox-anim
+settle 20
+session session:xfce
+client firefox session gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --kiosk --no-remote --profile @TMP@ file://@DIR@/anim.html'
+
+phase window-firefox-scroll
+settle 20
+# scroll.html (shipped in linux-windows-files/) scrolls a long text document by itself, down and back.
+client firefox x11 gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --kiosk --no-remote --profile @TMP@ file://@FILES@/scroll.html'
+
+phase desktop-firefox-scroll
+settle 20
+session session:xfce
+client firefox session gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --kiosk --no-remote --profile @TMP@ file://@FILES@/scroll.html'
+
+phase window-gl
+client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase desktop-gl
+session session:xfce
+client gl session gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase window-gl-software
+client gl x11 software -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase desktop-gl-software
+session session:xfce
+client gl session software -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase desktop-idle-flip
+# xfwm4's compositing flipped from what the session had; put back before the session closes.
+session session:xfce
+session-settle 20
+xfwm-compositing flip
+
+phase desktop-firefox-scroll-flip
+settle 20
+session session:xfce
+xfwm-compositing flip
+client firefox session gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --kiosk --no-remote --profile @TMP@ file://@FILES@/scroll.html'
