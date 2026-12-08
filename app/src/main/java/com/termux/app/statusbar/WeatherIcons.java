@@ -328,7 +328,7 @@ public final class WeatherIcons {
     }
 
     /**
-     * The icon for a WMO weather code, one picture per code as the pack's manifest lists them. An
+     * The icon for a WMO weather code, one picture per code, as scripts/weather-icons.py draws them. An
      * unknown code is not "cloudy": it gets the unavailable picture.
      *
      * @param isDay from the provider's own is_day flag, not from the device clock

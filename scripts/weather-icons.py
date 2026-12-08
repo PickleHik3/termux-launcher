@@ -125,7 +125,7 @@ def seg(x0, y0, x1, y1):
 
 BOLT = 'M12.7 14.7L9.3 19.3H11.9L10.7 23.1L15 18H12.3L13.9 14.7Z'
 # What the bolt takes out of a line cloud's base, so the two never touch (drawn against the turn).
-BOLT_HOLE = 'M7.4 20.4L11.9 13.6H15.8L14.2 16.9H17.4L12.6 22.4Z'
+BOLT_HOLE = 'M12.6 22.4L17.4 16.9H14.2L15.8 13.6H11.9L7.4 20.4Z'
 QUESTION = 'M8.2 10.6A2.2 2.2 0 1 1 11.4 12.5C10.6 13 10.4 13.5 10.4 14.2'
 
 

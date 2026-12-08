@@ -42,6 +42,8 @@ public final class WeatherIconDrawable extends Drawable {
     static final double ACCENT_TONE_ON_LIGHT_INK = 80d;
     static final double ACCENT_TONE_ON_DARK_INK = 40d;
     private int mAlpha = 255;
+    /** The ink the neutral parts are drawn in: the palette's, until {@link #setInk} moves it. */
+    private int mInk;
 
     public WeatherIconDrawable(@NonNull Context context) {
         this(loaderFor(context.getApplicationContext() != null ? context.getApplicationContext()
@@ -81,11 +83,27 @@ public final class WeatherIconDrawable extends Drawable {
             }
         }
         if (retint) {
+            mInk = palette.color(WeatherIcons.NEUTRAL);
             for (int role = 0; role < mLayers.length; role++) {
                 if (mLayers[role] != null) mLayers[role].setTint(palette.color(role));
             }
             invalidateSelf();
         }
+    }
+
+    /**
+     * Draws the parts that wear the palette's ink (the cloud, and whatever else the palette left
+     * in it) in {@code ink} instead, keeping every other part's colour. For an ink that moves
+     * frame by frame, as a bar's does across a page change: the palette is not made again.
+     */
+    public void setInk(@ColorInt int ink) {
+        if (mPalette == null || ink == mInk) return;
+        mInk = ink;
+        int neutral = mPalette.color(WeatherIcons.NEUTRAL);
+        for (int role = 0; role < mLayers.length; role++) {
+            if (mLayers[role] != null && mPalette.color(role) == neutral) mLayers[role].setTint(ink);
+        }
+        invalidateSelf();
     }
 
     @Nullable private Drawable layer(@DrawableRes int res) {

@@ -6,7 +6,7 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <group>
-        <clip-path android:pathData="M-2 -2H26V26H-2ZM7.4 20.4L11.9 13.6H15.8L14.2 16.9H17.4L12.6 22.4Z" />
+        <clip-path android:pathData="M-2 -2H26V26H-2ZM12.6 22.4L17.4 16.9H14.2L15.8 13.6H11.9L7.4 20.4Z" />
         <path
             android:pathData="M4.8 16.6A3.3 3.3 0 1 1 5.108 10.014A5 5 0 0 1 14.732 8.417A4.1 4.1 0 1 1 15.1 16.6Z"
             android:strokeColor="#FFFFFFFF"
