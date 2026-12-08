@@ -70,7 +70,9 @@ public class TilingInputTest {
         assertEquals(TilingInput.Command.UP,
             TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_FOCUS_UP, true));
         assertEquals(10, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "10"));
-        assertEquals(0, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "11"));
+        assertEquals(15, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "15"));
+        assertEquals(0, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "16"));
+        assertEquals(0, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "01"));
         assertEquals(0, TilingInput.workspaceToSendTo(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + "0"));
     }
 

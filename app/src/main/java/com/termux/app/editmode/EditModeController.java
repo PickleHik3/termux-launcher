@@ -1013,7 +1013,6 @@ public final class EditModeController {
         mTallerRows = null;
         mArrangeStrip = null;
         mArrangeHint = null;
-        mShelfHeading = null;
         mShelfScroll = null;
         mItemFormShown = false;
         mBinView = null;
@@ -3089,7 +3088,6 @@ public final class EditModeController {
     @Nullable private LinearLayout mShelfCard;
     @Nullable private FrameLayout mArrangeStrip;
     @Nullable private TextView mArrangeHint;
-    @Nullable private TextView mShelfHeading;
     @Nullable private ScrollView mShelfScroll;
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
@@ -3098,9 +3096,6 @@ public final class EditModeController {
     /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
     private static final int BOARD_LINE_SP = 12;
     private static final int BOARD_STEP_DP = 24;
-    /** The shelf's heading (10 px), sp, and its letter spacing (0.6 px), em. */
-    private static final int SHELF_HEADING_SP = 11;
-    private static final float SHELF_HEADING_SPACING = 0.06f;
     /** The most of the column under the board the strip takes; the shelf keeps the rest. */
     private static final float STRIP_MOST_SHARE = 0.5f;
     private final int[] mDockRect = new int[4];
@@ -3261,7 +3256,6 @@ public final class EditModeController {
         boolean open = mArranging && board != null && board.itemFormOpen();
         if (open == mItemFormShown) return;
         mItemFormShown = open;
-        if (mShelfHeading != null) mShelfHeading.setVisibility(open ? View.GONE : View.VISIBLE);
         if (mGridPanel != null) mGridPanel.setVisibility(open ? View.GONE : View.VISIBLE);
         if (mShelfScroll != null) mShelfScroll.setVisibility(open ? View.GONE : View.VISIBLE);
         if (mShelfCard != null) mShelfCard.requestLayout();
@@ -3327,13 +3321,6 @@ public final class EditModeController {
         EditCardTabs.dressPanel(stripScroll, density);
         mGridPanel = buildGridRow(context);
         column.addView(mGridPanel);
-        TextView heading = text(context, R.string.dock_shelf_heading, SHELF_HEADING_SP,
-            com.google.android.material.R.attr.colorOnSurfaceVariant);
-        heading.setAllCaps(true);
-        heading.setLetterSpacing(SHELF_HEADING_SPACING);
-        heading.setPadding(gap, gap / 2, gap, gap / 2);
-        column.addView(heading);
-        mShelfHeading = heading;
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);

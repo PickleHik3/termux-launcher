@@ -994,6 +994,44 @@ final class DockEditorOverlay extends View {
         return new RectF(box.left, box.top, box.right, box.bottom);
     }
 
+    /** How long a placed item's flash lasts, ms, and how strong it starts (of 255). */
+    static final long FLASH_MS = 420L;
+    private static final int FLASH_ALPHA = 0x66;
+    @NonNull private final RectF mFlash = new RectF();
+    @NonNull private final Paint mFlashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @Nullable private android.animation.ValueAnimator mFlashing;
+
+    /**
+     * Flashes the one selected item's place once, fading out: the table placed it there. It
+     * repaints only while it fades, and not at all with animations off.
+     */
+    void flashSelected() {
+        if (!mHasSingle) return;
+        if (mFlashing != null) mFlashing.cancel();
+        mFlash.set(mSingle);
+        mFlashPaint.setColor(mRingPaint.getColor());
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(FLASH_ALPHA, 0);
+        fade.setDuration(FLASH_MS);
+        fade.addUpdateListener(animation -> {
+            mFlashPaint.setAlpha((Integer) animation.getAnimatedValue());
+            invalidate();
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mFlashing == animation) mFlashing = null;
+                invalidate();
+            }
+        });
+        mFlashing = fade;
+        fade.start();
+    }
+
+    /** Whether a placed item's flash is fading now, for a test. */
+    @androidx.annotation.VisibleForTesting
+    boolean flashing() {
+        return mFlashing != null;
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         if (mGeometry.isEmpty()) return;
@@ -1012,6 +1050,7 @@ final class DockEditorOverlay extends View {
             for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
         }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
+        if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);
             // The board has no row grips: a row's settings come with a tap on one of its free cells.
@@ -1521,6 +1560,7 @@ final class DockEditorOverlay extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mFlashing != null) mFlashing.cancel();
         endRowSwipe(true);
         endCarry();
         removeCallbacks(mLongPress);

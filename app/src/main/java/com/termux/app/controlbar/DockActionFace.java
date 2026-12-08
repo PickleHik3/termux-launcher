@@ -25,12 +25,17 @@ final class DockActionFace {
     private DockActionFace() {}
 
     /**
-     * The icon of {@code act} as a drawable resource, 0 for none: a Dock tool's glyph (the Text
-     * field borrows the keyboard's), else the extra-keys editor's icon for the action. Only an
-     * action has an icon of its own.
+     * The icon of {@code act} as a drawable resource, 0 for none: the catalogue's glyph for a button
+     * the table offers, else a Dock tool's glyph (the Text field borrows the keyboard's), else the
+     * extra-keys editor's icon, which a stored button the table no longer offers still wears. Only
+     * an action has an icon of its own.
      */
     @DrawableRes
     static int icon(@NonNull DockAct act) {
+        // The catalogue's glyph first: a button looks the same in the table and on the Dock.
+        com.termux.app.controlbar.dock.DockCatalogue.Button listed = act.kind() == DockAct.Kind.ACTION
+            ? com.termux.app.controlbar.dock.DockCatalogue.ofAction(act.value()) : null;
+        if (listed != null && listed.glyph != 0) return listed.glyph;
         ControlBarTool tool = DockButtonLook.toolOf(act);
         if (tool != null) {
             int glyph = ControlBarView.toolGlyphRes(tool);

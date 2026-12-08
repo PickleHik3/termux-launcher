@@ -267,12 +267,13 @@
     <string name="dock_board_more_rows">More rows</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
-    <string name="dock_shelf_heading">Items · tap or hold and drag onto the Dock</string>
-    <string name="dock_shelf_extra_keys">Extra keys</string>
+    <string name="dock_table_items">Items</string>
+    <string name="dock_table_multiplexer">Multiplexer</string>
+    <string name="dock_table_launcher">Launcher</string>
+    <string name="dock_table_terminal">Terminal</string>
+    <string name="dock_table_extra_keys">Extra keys</string>
+    <string name="dock_table_macro">Macro</string>
     <string name="dock_shelf_macro">Macro</string>
     <string name="dock_shelf_app">App</string>
-    <string name="dock_shelf_custom">Custom</string>
-    <string name="dock_shelf_size">%1$d × %2$d</string>
-    <string name="dock_shelf_range">%1$s to %2$s</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
 </resources>

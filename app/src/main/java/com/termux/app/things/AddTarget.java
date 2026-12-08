@@ -20,6 +20,10 @@ public interface AddTarget {
         return null;
     }
 
+    /** The table placed {@code thingId} with a tap: it flashes once where it landed and is not selected. */
+    default void tablePlaced(@NonNull String thingId) {
+    }
+
     /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
     default boolean stands(@NonNull AddItem item) {
         return false;

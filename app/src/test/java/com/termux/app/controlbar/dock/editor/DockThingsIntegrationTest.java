@@ -276,16 +276,20 @@ public class DockThingsIntegrationTest {
     @NonNull
     private View tapTarget(@NonNull String says) {
         layout();
-        View view = described(editorLayer, says);
+        // An open Add sheet covers the table under it: what it says is the sheet's.
+        com.termux.app.launcher.widget.WidgetPickerSheetView sheet =
+            first(editorLayer, com.termux.app.launcher.widget.WidgetPickerSheetView.class);
+        View root = sheet != null && sheet.isOpen() ? sheet : editorLayer;
+        View view = described(root, says);
         // Quick add keeps keys behind Extra keys and the forms behind Custom: turn to them.
         int[] doors = {R.string.dock_quick_extra_keys, R.string.dock_quick_custom};
         for (int i = 0; i < doors.length && view == null; i++) {
-            View door = described(editorLayer, activity.getString(doors[i]));
+            View door = described(root, activity.getString(doors[i]));
             if (door == null) continue;
             door.performClick();
             layout();
-            view = described(editorLayer, says);
-            View back = view == null ? described(editorLayer, activity.getString(R.string.dock_quick_back)) : null;
+            view = described(root, says);
+            View back = view == null ? described(root, activity.getString(R.string.dock_quick_back)) : null;
             if (back != null) {
                 back.performClick();
                 layout();
@@ -379,33 +383,54 @@ public class DockThingsIntegrationTest {
         assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
     }
 
-    /** Arrange's shelf: every kind the layout can hold stands as its own tile, the doors last; App opens its form. */
+    /** The table: the blocks first, then every catalogue button under its section, each one placeable, none a door. */
     @Test
-    public void arrangeShelfOffersAllKindsForEachLayout() {
+    public void theTableOffersTheBlocksThenTheCatalogueForEachLayout() {
         open();
         for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.HOME}) {
             controller().chooseKind(kind);
             List<AddItem> items = things.shelfItems(activity);
             assertNotNull(items);
-            List<String> top = new java.util.ArrayList<>();
-            for (AddItem item : items) if (com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) top.add(item.key);
-            String where = kind.name() + " shelf " + top;
-            assertTrue(where, top.contains("block:apps"));
-            assertTrue(where, top.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
-            for (com.termux.app.controlbar.ControlBarTool tool : new com.termux.app.controlbar.ControlBarTool[] {
-                com.termux.app.controlbar.ControlBarTool.NAVIGATION, com.termux.app.controlbar.ControlBarTool.NEW_TERMINAL,
-                com.termux.app.controlbar.ControlBarTool.MOUSE_MODE, com.termux.app.controlbar.ControlBarTool.DRAWER,
-                com.termux.app.controlbar.ControlBarTool.SEARCH}) {
-                assertTrue(where + " " + tool, top.contains("action:" + com.termux.app.controlbar.ControlBarToolOrder.id(tool)));
-            }
-            assertEquals(where, java.util.Arrays.asList(com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_KEYS, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_MACRO,
-                com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_APP, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_CUSTOM), top.subList(top.size() - 4, top.size()));
+            List<String> groups = new java.util.ArrayList<>();
+            List<String> keys = new java.util.ArrayList<>();
             for (AddItem item : items) {
-                if (!com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) continue;
-                if (!item.key.startsWith("action:")) assertFalse(item.label, item.label.contains("›") || item.label.contains("…"));
+                if (!groups.contains(item.group)) groups.add(item.group);
+                keys.add(item.key);
+                assertFalse(item.key, item.key.startsWith("page:"));
+                assertFalse(item.key, item.label.isEmpty() || item.label.contains("›"));
                 assertTrue(item.label, things.canPlace(item, null));
             }
+            String where = kind.name() + " table " + keys;
+            assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
+                "MACRO"), groups);
+            assertTrue(where, keys.contains("block:apps"));
+            assertTrue(where, keys.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
+            for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
+                "action:mouse_mode", "action:pane.new", "action:pane.go.1", "action:app.launch", "key:esc",
+                "mod:ctrl", "field"}) {
+                assertTrue(where + " " + key, keys.contains(key));
+            }
+            assertEquals("Macro is last", "form:macro", keys.get(keys.size() - 1));
+            assertFalse("Root shell is not offered", keys.contains("action:pane.root_shell"));
         }
+    }
+
+    /** A number button offers the least number the layout does not hold yet. */
+    @Test
+    public void aNumberTileOffersTheNextFreeNumber() {
+        open();
+        AddItem first = tableItem("action:pane.go.1");
+        assertNotNull(first);
+        assertNotNull(things.place(first, null));
+        assertNull("1 is taken", tableItem("action:pane.go.1"));
+        assertNotNull("2 is next", tableItem("action:pane.go.2"));
+    }
+
+    @Nullable
+    private AddItem tableItem(@NonNull String key) {
+        List<AddItem> items = things.shelfItems(activity);
+        if (items != null) for (AddItem item : items) if (item.key.equals(key)) return item;
+        return null;
     }
 
     /** The board resizes by its corner alone, and a selected key's form opens from its strip and closes with Back. */

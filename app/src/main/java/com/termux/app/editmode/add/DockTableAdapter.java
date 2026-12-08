@@ -242,6 +242,12 @@ public final class DockTableAdapter extends RecyclerView.Adapter<RecyclerView.Vi
     static String groupName(@NonNull Context context, String group) {
         if (group == null) return "";
         switch (group) {
+            case "ITEMS": return context.getString(R.string.dock_table_items);
+            case "MULTIPLEXER": return context.getString(R.string.dock_table_multiplexer);
+            case "LAUNCHER": return context.getString(R.string.dock_table_launcher);
+            case "TERMINAL": return context.getString(R.string.dock_table_terminal);
+            case "EXTRA_KEYS": return context.getString(R.string.dock_table_extra_keys);
+            case "MACRO": return context.getString(R.string.dock_table_macro);
             case "MODIFIERS": return context.getString(R.string.add_dock_group_modifiers);
             case "ACTIONS": return context.getString(R.string.add_dock_group_actions);
             case "BLOCKS": return context.getString(R.string.add_dock_group_blocks);

@@ -424,6 +424,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WORKSPACE_NEXT = "workspace.next";
     public static final String TOOL_WORKSPACE_PREVIOUS = "workspace.previous";
     /** {@code workspace.go.1}…{@code .10}: go to that Workspace (leader+N). */
+    /** The greatest number a numbered action carries: Workspace N, pane N. */
+    public static final int MAX_NUMBERED = 15;
     public static final String TOOL_WORKSPACE_GO_PREFIX = "workspace.go.";
     /** The Workspace in front turns its Auto tile on or off (ADR 0050, leader+T). */
     public static final String TOOL_WORKSPACE_AUTO_TILE = "workspace.auto_tile";
@@ -639,7 +641,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WORKSPACE, R.string.tool_workspace_previous, 0,
             Binding.all("ctrl+alt+p", "ctrl+alt+up"));
-        for (int n = 1; n <= 10; n++) {
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
                 "Go to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -724,7 +726,7 @@ public final class LauncherToolRegistry {
         terlTool(map, TOOL_PANE_FOCUS_LAST, "Focus the last pane of the Workspace.",
             R.string.tool_pane_focus_last, ToolRisk.LOW);
         // Pane N has no default chord: leader+Alt+N cannot be told from leader+N.
-        for (int n = 1; n <= 10; n++) {
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_PANE_GO_PREFIX + n,
                 "Focus pane " + n + " of the Workspace in front.",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -738,7 +740,7 @@ public final class LauncherToolRegistry {
             R.string.tool_pane_move_up, ToolRisk.LOW);
         terlTool(map, TOOL_PANE_MOVE_DOWN, "Move the focused pane to the Workspace below.",
             R.string.tool_pane_move_down, ToolRisk.LOW);
-        for (int n = 1; n <= 10; n++) {
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_PANE_SEND_PREFIX + n,
                 "Send the focused pane to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -1472,17 +1474,20 @@ public final class LauncherToolRegistry {
         R.string.tool_workspace_go_1, R.string.tool_workspace_go_2, R.string.tool_workspace_go_3,
         R.string.tool_workspace_go_4, R.string.tool_workspace_go_5, R.string.tool_workspace_go_6,
         R.string.tool_workspace_go_7, R.string.tool_workspace_go_8, R.string.tool_workspace_go_9,
-        R.string.tool_workspace_go_10};
+        R.string.tool_workspace_go_10, R.string.tool_workspace_go_11, R.string.tool_workspace_go_12,
+        R.string.tool_workspace_go_13, R.string.tool_workspace_go_14, R.string.tool_workspace_go_15};
     private static final int[] PANE_GO_TITLES = {
         R.string.tool_pane_go_1, R.string.tool_pane_go_2, R.string.tool_pane_go_3,
         R.string.tool_pane_go_4, R.string.tool_pane_go_5, R.string.tool_pane_go_6,
         R.string.tool_pane_go_7, R.string.tool_pane_go_8, R.string.tool_pane_go_9,
-        R.string.tool_pane_go_10};
+        R.string.tool_pane_go_10, R.string.tool_pane_go_11, R.string.tool_pane_go_12,
+        R.string.tool_pane_go_13, R.string.tool_pane_go_14, R.string.tool_pane_go_15};
     private static final int[] PANE_SEND_TITLES = {
         R.string.tool_pane_send_1, R.string.tool_pane_send_2, R.string.tool_pane_send_3,
         R.string.tool_pane_send_4, R.string.tool_pane_send_5, R.string.tool_pane_send_6,
         R.string.tool_pane_send_7, R.string.tool_pane_send_8, R.string.tool_pane_send_9,
-        R.string.tool_pane_send_10};
+        R.string.tool_pane_send_10, R.string.tool_pane_send_11, R.string.tool_pane_send_12,
+        R.string.tool_pane_send_13, R.string.tool_pane_send_14, R.string.tool_pane_send_15};
 
     /** Actions only the Terl desktop runs. */
     private static final AvailabilityPredicate REQUIRES_TERL = context ->

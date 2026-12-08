@@ -40,7 +40,7 @@ public final class DockCatalogue {
     }
 
     /** The greatest number a number button carries (a pane or a Workspace). */
-    public static final int MAX_NUMBER = 10;
+    public static final int MAX_NUMBER = com.termux.launcherctl.LauncherToolRegistry.MAX_NUMBERED;
 
     /** One button of the table. */
     public static final class Button {

@@ -1479,14 +1479,23 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (mOverlay != null) mOverlay.clearHold();
     }
 
-    /** Arrange's shelf: the catalogue of the layout being arranged with every block offered, placed ones too. */
+    /** The Layout tab's table: every block, placed ones too, then the catalogue's buttons for the layout edited. */
     @Nullable
     @Override
     public List<AddItem> shelfItems(@NonNull Context context) {
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.shelf(context, null, controller.kind(), host.statusPlace());
+        return DockAddEntries.shelf(context, controller.layout(), controller.kind(), host.statusPlace());
+    }
+
+    @Override
+    public void tablePlaced(@NonNull String thingId) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        // The ring is where it landed: the flash takes its place, then nothing is selected.
+        if (mOverlay != null) mOverlay.flashSelected();
+        controller.select(Selection.NONE);
     }
 
     @Override

@@ -670,8 +670,26 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     // ---------------------------------------------------------------- Arrange's shelf
 
-    /** The page the shelf's doors turned to (null: the short list). */
-    @Nullable private String mShelfPage;
+    /** What the table's search field holds. */
+    @NonNull private String mShelfQuery = "";
+    /** Where the folded sections are kept between visits: one small file of the table's own. */
+    private static final String TABLE_PREFS = "dock_table";
+    private static final String KEY_FOLDED = "folded";
+
+    @NonNull
+    private java.util.Set<String> foldedSections() {
+        return new java.util.HashSet<>(mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_FOLDED, Collections.<String>emptySet()));
+    }
+
+    /** Folds the section {@code group}, or opens it when it is folded; the table is drawn again. */
+    private void toggleFold(@NonNull String group) {
+        java.util.Set<String> folded = foldedSections();
+        if (!folded.remove(group)) folded.add(group);
+        mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet(KEY_FOLDED, folded).apply();
+        refreshShelf();
+    }
 
     /**
      * The Dock's target: the provider that owns the Dock when it takes picks, else the one provider
@@ -700,33 +718,60 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     /**
-     * Arrange's shelf (prototype 4): one tile per kind the Dock can hold, drawn at its default size,
-     * flowing in rows that wrap ({@link DockShelfFlow}). A tap adds to the aimed cell or the first
-     * free place and selects it; a hold then drag carries the entry onto the board; a swipe scrolls
-     * the sheet and adds nothing. A kind that stands once and stands already is dimmed and does
-     * neither. The caller puts the returned frame in a scroll.
+     * The Layout tab's table: a search field, then the Dock's catalogue section by section in one
+     * fixed grid ({@link DockShelfFlow}). A tap on a heading folds its section. A tap on a tile
+     * places it at the aimed cell or the first free place; a hold then drag carries it onto the
+     * board; a swipe scrolls the sheet and places nothing. A kind that stands once and stands
+     * already is dimmed and does neither. The caller puts the returned frame in a scroll.
      */
     @NonNull
     @Override
     public View shelf(@NonNull Context context) {
         DockShelf.Frame frame = new DockShelf.Frame(context);
+        android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+        column.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.EditText search = new android.widget.EditText(context);
+        search.setHint(R.string.edit_mode_list_search);
+        search.setSingleLine(true);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        search.setTextColor(EditSurfaceLook.ink(context));
+        search.setHintTextColor(DockShelfFlow.muted(EditSurfaceLook.ink(context)));
+        // The system keyboard is the host's to hand over, and to take back.
+        search.setOnFocusChangeListener((view, focused) -> mHost.searchFocus(focused ? view : null));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                String query = text.toString();
+                if (query.equals(mShelfQuery)) return;
+                mShelfQuery = query;
+                refreshShelf();
+            }
+        });
+        column.addView(search, new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         DockShelfFlow flow = new DockShelfFlow(context);
-        frame.addView(flow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        column.addView(flow, new android.widget.LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        frame.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mShelfFrame = frame;
         mShelfFlow = flow;
-        mShelfPage = null;
+        mShelfSearch = search;
+        mShelfQuery = "";
         refreshShelf();
         return frame;
     }
 
+    @Nullable private android.widget.EditText mShelfSearch;
     @Nullable private DockShelf.Frame mShelfFrame;
     @Nullable private DockShelfFlow mShelfFlow;
     /** Where the finger went down on a tile, screen px: a hold carries from there. */
     private float mShelfDownX;
     private float mShelfDownY;
     private boolean mShelfMoved;
-    @NonNull private final int[] mShelfSizes = new int[6];
 
     /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview, a change). */
     @Override
@@ -739,28 +784,28 @@ public final class AddSheetController implements EditModeController.AddSheet {
         AddTarget target = dockTarget(offered);
         List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
         if (items == null) items = offered;
+        java.util.Set<String> folded = foldedSections();
         List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null && target.canPlace(item, null),
-            mShelfPage, context.getString(R.string.dock_quick_back));
+            mShelfQuery, folded);
         flow.removeAllViews();
-        String sizeFormat = context.getString(R.string.dock_shelf_size);
-        String rangeFormat = context.getString(R.string.dock_shelf_range);
         for (DockTable.Cell cell : cells) {
             AddItem item = cell.item;
             if (item == null) {
-                flow.addView(DockShelfFlow.heading(context, DockTableAdapter.groupName(context, cell.group)));
+                String group = cell.group == null ? "" : cell.group;
+                boolean shut = folded.contains(group) && mShelfQuery.trim().isEmpty();
+                android.widget.TextView heading = DockShelfFlow.heading(context,
+                    DockTableAdapter.groupName(context, group), shut);
+                heading.setOnClickListener(view -> toggleFold(group));
+                flow.addView(heading);
                 continue;
             }
-            boolean sized = target != null && target.sizes(item, mShelfSizes);
-            int columns = sized ? mShelfSizes[0] : 1;
-            int rows = sized ? mShelfSizes[1] : 1;
             Drawable glyph = mHost.iconOf(item);
             if (glyph == null) glyph = com.termux.app.controlbar.dock.editor.DockAddEntries.glyphOf(context, item);
             if (glyph != null && AddItem.KIND_DOCK.equals(item.kind)) {
                 glyph = glyph.mutate();
                 glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
             }
-            View tile = DockShelfFlow.tile(context, glyph, item.label,
-                sized ? DockShelf.sizeWords(mShelfSizes, sizeFormat, rangeFormat) : null, columns, rows);
+            View tile = DockShelfFlow.tile(context, glyph, item.label);
             boolean stands = target != null && target.stands(item);
             if (stands) {
                 tile.setAlpha(DockShelfFlow.STANDS_ALPHA);
@@ -805,27 +850,22 @@ public final class AddSheetController implements EditModeController.AddSheet {
         return mShelfFlow;
     }
 
+    /** A tap on a tile: it is placed, flashes once where it landed and is not selected. */
     private void shelfPick(@NonNull AddItem item) {
-        if (AddItem.KIND_DOCK.equals(item.kind)) {
-            String page = DockTable.pageOpenedBy(item.key);
-            if (page != null || DockTable.BACK_KEY.equals(item.key)) {
-                mShelfPage = page;
-                refreshShelf();
-                return;
-            }
-        }
         AddTarget target = dockTarget();
         if (target == null || !target.canPlace(item, null)) {
             mNotices.accept(mHost.context().getString(R.string.add_nothing_fits));
             return;
         }
         String placed = target.place(item, null);
-        if (placed != null) mHost.select(placed);
+        if (placed != null) target.tablePlaced(placed);
+        // A number button now offers its next number, a block that stands once is dimmed.
+        refreshShelf();
     }
 
     private void shelfHold(@NonNull DockShelf.Frame frame, @NonNull AddItem item, float rawX, float rawY) {
         AddTarget target = dockTarget();
-        if (target == null || isDoor(item) || !target.canPlace(item, null)) {
+        if (target == null || !target.canPlace(item, null)) {
             shelfPick(item);
             return;
         }

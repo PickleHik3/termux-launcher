@@ -166,7 +166,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE, Band.MULTIPLEX);
         // Go to Workspace 1 to 9 (the prefix is the constant, the names are the tools).
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX, Band.MULTIPLEX);
-        for (int n = 1; n <= 10; n++) tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, Band.MULTIPLEX);
+        for (int n = 1; n <= LauncherToolRegistry.MAX_NUMBERED; n++) tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, Band.MULTIPLEX);
         // Windows.
         tools.put(LauncherToolRegistry.TOOL_WINDOW_NEW, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_SELECT, Band.MULTIPLEX);
@@ -210,9 +210,9 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_PANE_ROOT_SHELL, Band.MULTIPLEX);
         // Go to pane 1 to 10 and send the pane to Workspace 1 to 9.
         tools.put(LauncherToolRegistry.TOOL_PANE_GO_PREFIX, Band.MULTIPLEX);
-        for (int n = 1; n <= 10; n++) tools.put(LauncherToolRegistry.TOOL_PANE_GO_PREFIX + n, Band.MULTIPLEX);
+        for (int n = 1; n <= LauncherToolRegistry.MAX_NUMBERED; n++) tools.put(LauncherToolRegistry.TOOL_PANE_GO_PREFIX + n, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX, Band.MULTIPLEX);
-        for (int n = 1; n <= 10; n++) tools.put(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + n, Band.MULTIPLEX);
+        for (int n = 1; n <= LauncherToolRegistry.MAX_NUMBERED; n++) tools.put(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + n, Band.MULTIPLEX);
         // The classic wall's session plumbing, which its palette rows still run.
         tools.put(LauncherToolRegistry.TOOL_SESSION_RENAME, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_SESSION_RENAME_AT_INDEX, Band.MULTIPLEX);

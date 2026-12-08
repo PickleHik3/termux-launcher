@@ -602,6 +602,10 @@ public final class DockEditorCards {
     /** The sheet's name for an entry. */
     @NonNull
     public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
+        if (entry.section != null && entry.button == null) {
+            return context.getString(com.termux.app.controlbar.dock.DockCatalogue.MACRO.equals(entry.id)
+                ? R.string.dock_shelf_macro : R.string.dock_shelf_app);
+        }
         if (entry.group == DockPickerCatalogue.Group.QUICK || entry.page() == DockPickerCatalogue.Page.CUSTOM) {
             String quick = quickName(context, entry);
             if (quick != null) return quick;

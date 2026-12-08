@@ -1111,9 +1111,9 @@ public final class DockEditorController {
         // A door to another page of quick add's list places nothing; the list turns.
         if (entry.opens() != null) return;
         if (entry.opensForm()) {
-            if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
-            else if (DockPickerCatalogue.FORM_APP.equals(entry.id)) openCard(Card.APP);
-            else if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
+            if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
+            else if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
+            else if (DockPickerCatalogue.FORM_APP.equals(entry.id) || entry.section != null) openCard(Card.APP);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
             // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
             if (mPick == null && isForm(mCard)) {

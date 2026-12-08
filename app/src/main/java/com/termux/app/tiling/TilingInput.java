@@ -122,12 +122,12 @@ public final class TilingInput {
         }
     }
 
-    /** The Workspace number 1…10 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
+    /** The Workspace number 1…15 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
     public static int workspaceToGo(@Nullable String tool) {
         return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);
     }
 
-    /** The pane number 1…10 that {@code tool} ({@code pane.go.N}) focuses in the row, or 0 for another tool. */
+    /** The pane number 1…15 that {@code tool} ({@code pane.go.N}) focuses in the row, or 0 for another tool. */
     public static int paneToGo(@Nullable String tool) {
         return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_PANE_GO_PREFIX);
     }
@@ -143,7 +143,7 @@ public final class TilingInput {
         return number <= windows.size() ? windows.get(number - 1).id() : TilingStack.NO_WINDOW;
     }
 
-    /** The Workspace number 1…10 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
+    /** The Workspace number 1…15 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
     public static int workspaceToSendTo(@Nullable String tool) {
         return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_PANE_SEND_PREFIX);
     }
@@ -151,11 +151,15 @@ public final class TilingInput {
     private static int numbered(@Nullable String tool, @NonNull String prefix) {
         if (tool == null || !tool.startsWith(prefix)) return 0;
         String number = tool.substring(prefix.length());
-        // 1 to 9, and 10 (leader+0, K7).
-        if (number.equals("10")) return 10;
-        if (number.length() != 1) return 0;
-        char digit = number.charAt(0);
-        return digit >= '1' && digit <= '9' ? digit - '0' : 0;
+        // 1 to MAX_NUMBERED, written without a sign or a leading zero.
+        if (number.isEmpty() || number.length() > 2 || number.charAt(0) == '0') return 0;
+        int value = 0;
+        for (int i = 0; i < number.length(); i++) {
+            char digit = number.charAt(i);
+            if (digit < '0' || digit > '9') return 0;
+            value = value * 10 + (digit - '0');
+        }
+        return value <= LauncherToolRegistry.MAX_NUMBERED ? value : 0;
     }
 
     /**
