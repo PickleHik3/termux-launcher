@@ -57,6 +57,23 @@ public class DockBandsTest {
             DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), short36, HOME), EPS);
     }
 
+    /** The board keeps an empty row's cells and the page line; the miniature's Dock is the rows in use. */
+    @Test
+    public void offTheBoardAStagedDockIsTheRowsInUse() {
+        DockRow empty = band(1);
+        DockLayout layout = DockLayout.of(Arrays.asList(band(1, key("esc", 0)), empty, empty))
+            .withRowHeightDp(48);
+        DockButtonRows board = DockButtonRows.staged(layout, false, HOME, true);
+        DockButtonRows miniature = DockButtonRows.staged(layout, false, HOME, false);
+        assertEquals(3, board.gridRows(false).size());
+        assertEquals(1, miniature.gridRows(false).size());
+        assertEquals(0, miniature.gridRowIndex(false, 0));
+        // As thick as the Dock outside the editor, which the board exceeds by its empty rows and line.
+        assertEquals(DockPlacement.gridDp(layout, false, HOME), miniature.layoutDp(false), EPS);
+        assertEquals(miniature.layoutDp(false) + 2 * 48f + DockButtonRows.STAGE_LINE_DP,
+            board.layoutDp(false), EPS);
+    }
+
     @Test
     public void theMeasureAndThePlacingPassAgree() {
         DockRow apps = band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2), key("esc", 6),

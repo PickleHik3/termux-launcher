@@ -238,7 +238,7 @@ public class EditCardsSweepTest extends SweepBase {
         org.junit.Assert.assertEquals("Home is in front", 0, rig.front);
     }
 
-    /** The cards without tabs keep their rows in one inset panel, a hairline between them, the title above it. */
+    /** The cards without tabs keep their rows in one inset panel with no line between them, the title above it. */
     @Test public void untabbedCardsHaveOneInsetPanel() {
         for (String thing : new String[] {ThingIds.WALLPAPER, ThingIds.STATUS}) {
             Rig rig = newRig(0);
@@ -248,12 +248,10 @@ public class EditCardsSweepTest extends SweepBase {
             org.junit.Assert.assertEquals(thing + ": one panel", 1, panels.size());
             ViewGroup panel = (ViewGroup) panels.get(0);
             org.junit.Assert.assertTrue(thing + ": its rows", panel.getChildCount() >= 2);
-            int ruled = 0;
-            for (int i = 1; i < panel.getChildCount(); i++) {
-                if (panel.getChildAt(i).getVisibility() == View.GONE) continue;
-                if (com.termux.app.surfaces.EditSurfaceLook.hasRule(panel.getChildAt(i))) ruled++;
+            for (int i = 0; i < panel.getChildCount(); i++) {
+                org.junit.Assert.assertNull(thing + ": row " + i + " draws no line",
+                    panel.getChildAt(i).getForeground());
             }
-            org.junit.Assert.assertTrue(thing + ": rows are separated", ruled >= 1);
         }
     }
 

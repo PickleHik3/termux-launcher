@@ -350,6 +350,12 @@ public final class EditSurfaceLook {
         return androidx.core.graphics.ColorUtils.blendARGB(accent(context), ink(context), SEGMENT_INK);
     }
 
+    /**
+     * The air above each row of a panel, dp: the one spacing that sets rows apart (no line is drawn
+     * between them). A row whose own touch height already holds that air adds none.
+     */
+    public static final int ROW_GAP_DP = 12;
+
     /** The one inset panel a card's rows stand in: a faint wash of the ink on the sheet. */
     @NonNull
     public static Drawable panel(@NonNull Context context, float radiusPx) {
@@ -359,70 +365,12 @@ public final class EditSurfaceLook {
         return panel;
     }
 
-    /** Marks the view that wears it as a panel: a row's rule looks no higher than that. */
+    /** Marks the view that wears it as a panel. */
     private static final class PanelDrawable extends GradientDrawable { }
 
     /** Whether {@code view} stands as an inset panel (its background is {@link #panel}'s). */
     public static boolean isPanel(@NonNull View view) {
         return view.getBackground() instanceof PanelDrawable;
-    }
-
-    /** Whether {@code row} wears a panel's hairline (it draws none while it is the panel's first row). */
-    public static boolean hasRule(@NonNull View row) {
-        return row.getForeground() instanceof RowRule;
-    }
-
-    /**
-     * Puts a hairline over the top of {@code row}, the line between two rows of a panel; the row
-     * that is the first one showing in its parent draws none.
-     */
-    public static void ruleAbove(@NonNull View row) {
-        row.setForeground(new RowRule(row));
-    }
-
-    private static final class RowRule extends Drawable {
-        @NonNull private final View mRow;
-        @NonNull private final android.graphics.Paint mPaint = new android.graphics.Paint();
-
-        RowRule(@NonNull View row) {
-            mRow = row;
-            mPaint.setColor(withAlpha(ink(row.getContext()), HAIRLINE_ALPHA));
-        }
-
-        @Override
-        public void draw(@NonNull android.graphics.Canvas canvas) {
-            if (first()) return;
-            canvas.drawRect(0f, 0f, getBounds().width(),
-                Math.max(1f, mRow.getResources().getDisplayMetrics().density), mPaint);
-        }
-
-        private boolean inPanel() {
-            for (android.view.ViewParent p = mRow.getParent(); p instanceof View; p = p.getParent()) {
-                if (((View) p).getBackground() instanceof PanelDrawable) return true;
-            }
-            return false;
-        }
-
-        /** Whether no row shows above this one up to the panel (or the top) holding it. */
-        private boolean first() {
-            View view = mRow;
-            if (!inPanel()) return true;
-            while (view.getParent() instanceof android.view.ViewGroup) {
-                android.view.ViewGroup parent = (android.view.ViewGroup) view.getParent();
-                for (int i = 0; i < parent.getChildCount(); i++) {
-                    View child = parent.getChildAt(i);
-                    if (child == view) break;
-                    if (child.getVisibility() != View.GONE) return false;
-                }
-                if (parent.getBackground() instanceof PanelDrawable) return true;
-                view = parent;
-            }
-            return true;
-        }
-
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /**

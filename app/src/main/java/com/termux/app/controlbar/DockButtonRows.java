@@ -72,6 +72,12 @@ public final class DockButtonRows {
     @NonNull private final List<Integer> mGridTypingIndex = new ArrayList<>();
     /** Staged for the Dock editor ({@link #staged}): every shown row on the grid, empty ones too. */
     private final boolean mStaged;
+    /**
+     * Staged as the editor's board: empty rows keep their cells and the card keeps its page line.
+     * Off, a staged layout stands as the Dock does outside the editor: only the rows that hold
+     * something, and no line (edit mode's miniature).
+     */
+    private final boolean mBoard;
 
     /**
      * A layout staged for the Dock editor ({@code DockEditorStage}): placed on its grid in one
@@ -79,8 +85,9 @@ public final class DockButtonRows {
      * (an empty one too, so its cells can take a drop), an empty layout as an empty card.
      */
     private DockButtonRows(@Nullable DockLayout layout, boolean typing,
-                           @NonNull ControlBarPlacement.Place place) {
+                           @NonNull ControlBarPlacement.Place place, boolean board) {
         mStaged = true;
+        mBoard = board;
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
         mAboveTyping = mAboveDown;
@@ -95,7 +102,7 @@ public final class DockButtonRows {
         List<DockRow> rows = layout.rows();
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (!row.shows(typing)) continue;
+            if (!row.shows(typing) || (!board && !DockPlacement.hasItems(row))) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);
@@ -110,6 +117,7 @@ public final class DockButtonRows {
     private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped,
                            @NonNull ControlBarPlacement.Place place) {
         mStaged = false;
+        mBoard = false;
         mAboveDown = new ArrayList<>();
         mBelowDown = new ArrayList<>();
         mAboveTyping = new ArrayList<>();
@@ -182,8 +190,8 @@ public final class DockButtonRows {
                 List<Float> heights = typing ? mGridTypingDp : mGridDownDp;
                 float rows = 0f;
                 for (int i = 0; i < heights.size(); i++) rows += heights.get(i);
-                // Staged for the Dock editor, the card keeps its page line under the rows.
-                return 2 * ControlBarPlacement.PAD_DP + rows + (mStaged ? STAGE_LINE_DP : 0f);
+                // Staged as the editor's board, the card keeps its page line under the rows.
+                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard ? STAGE_LINE_DP : 0f);
             }
             default:
                 return Float.NaN;
@@ -225,7 +233,18 @@ public final class DockButtonRows {
     @NonNull
     public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing,
                                         @NonNull ControlBarPlacement.Place place) {
-        return new DockButtonRows(layout, typing, place);
+        return staged(layout, typing, place, true);
+    }
+
+    /**
+     * {@link #staged(DockLayout, boolean, ControlBarPlacement.Place)} as the editor's board
+     * ({@code board}), or as edit mode's miniature shows the Dock: only the rows that hold
+     * something, with no page line under them.
+     */
+    @NonNull
+    public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing,
+                                        @NonNull ControlBarPlacement.Place place, boolean board) {
+        return new DockButtonRows(layout, typing, place, board);
     }
 
     /**
@@ -427,7 +446,7 @@ public final class DockButtonRows {
         // The rows each state draws, not the layout: the same layout over another derived one may
         // draw other rows.
         DockButtonRows that = (DockButtonRows) other;
-        return mStaged == that.mStaged && mRowDp == that.mRowDp && mCells == that.mCells && mPagesDown == that.mPagesDown && mPagesTyping == that.mPagesTyping && mAboveDown.equals(that.mAboveDown)
+        return mStaged == that.mStaged && mBoard == that.mBoard && mRowDp == that.mRowDp && mCells == that.mCells && mPagesDown == that.mPagesDown && mPagesTyping == that.mPagesTyping && mAboveDown.equals(that.mAboveDown)
             && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
             && mBelowTyping.equals(that.mBelowTyping) && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
@@ -438,7 +457,7 @@ public final class DockButtonRows {
 
     @Override
     public int hashCode() {
-        return Objects.hash(mStaged, mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells,
+        return Objects.hash(mStaged, mBoard, mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells,
             mCaseDown, mCaseTyping, mGridDown, mGridTyping);
     }
 }

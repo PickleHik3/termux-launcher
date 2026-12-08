@@ -120,7 +120,7 @@ public class DockCardsSweepTest extends SweepBase {
         /** The Dock's provider, made and registered as the activity does for each window. */
         private void wire() {
             things = new DockThings(() -> new LauncherDockEditorHost(activity, stage, () -> kind, () -> false,
-                () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, null),
+                () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF),
                 new DockThings.EditMode() {
                     @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
                     @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }

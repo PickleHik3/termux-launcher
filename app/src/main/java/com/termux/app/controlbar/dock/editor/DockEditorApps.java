@@ -27,14 +27,6 @@ public interface DockEditorApps {
         }
     }
 
-    /**
-     * The sheets' glass the editor's bar, cards and Add sheet wear (EditSurfaceLook); null (Terl off)
-     * wears the solid sheet fill.
-     */
-    @Nullable
-    default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
-        return null;
-    }
 
     /** The icon to show for {@code app}, from the launcher's bounded icon store; null when it has none. */
     @Nullable Drawable iconOf(@NonNull App app);

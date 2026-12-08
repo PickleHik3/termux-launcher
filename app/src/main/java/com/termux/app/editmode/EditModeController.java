@@ -382,7 +382,7 @@ public final class EditModeController {
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
-    private static final int CARD_FIRST_CONTROL_GAP_DP = 12;
+    private static final int CARD_FIRST_CONTROL_GAP_DP = com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP;
     static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
@@ -1235,6 +1235,9 @@ public final class EditModeController {
         // desktop under it still moves for everything else.
         overlay.setClickable(false);
         overlay.setFocusable(false);
+        // The sheet's card reaches the screen's bottom edge, under the navigation bar: the padding
+        // below keeps the other views above the bar and must not cut the card's fill off there.
+        overlay.setClipToPadding(false);
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
@@ -1867,7 +1870,6 @@ public final class EditModeController {
         label.setSingleLine(false);
         label.setMaxLines(2);
         copyable(label, EditModeControls.idOfTitle(labelRes));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout controls = new LinearLayout(context);
         controls.setTag(INLINE_CONTROLS);
@@ -2393,7 +2395,6 @@ public final class EditModeController {
         });
         row.addView(endColumn(context, toggle));
         copyable(row, EditModeControls.idOfTitle(labelRes));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         card.addView(row);
         return toggle;
     }
@@ -2493,7 +2494,7 @@ public final class EditModeController {
         return ask;
     }
 
-    /** A slider row: its label and value on one line, the slider under them, a rule above it in a panel. */
+    /** A slider row: its label and value on one line, the slider under them. */
     @NonNull
     private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
                                   @NonNull EditSession.Setting setting,
@@ -2537,9 +2538,11 @@ public final class EditModeController {
         copyable(head, control == null ? null : control.id);
         // The row: the head (label, value) over the slider's line (the slider, then the marker's
         // box). The slider's 44 dp box starts SLIDER_OVERLAP_DP up into the head, where it is only
-        // air above the thumb, and stands over it, so it keeps every touch; one rule above the row.
+        // air above the thumb, and stands over it, so it keeps every touch.
         FrameLayout box = new FrameLayout(context);
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(box);
+        // The row's air above, as a labelled row has: the first row clears the panel's edge and a
+        // slider under a row of pills stands as far from it as from another slider.
+        box.setPadding(0, dp(com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP), 0, 0);
         box.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout line = new LinearLayout(context);
@@ -6273,7 +6276,6 @@ public final class EditModeController {
         TextView label = text(context, res, 15, com.google.android.material.R.attr.colorOnSurface);
         label.setPadding(0, dp(CARD_FIRST_CONTROL_GAP_DP), 0, dp(4));
         copyable(label, EditModeControls.idOfTitle(res));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(label);
         return label;
     }
 

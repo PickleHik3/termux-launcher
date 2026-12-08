@@ -54,8 +54,17 @@ public interface DockEditorStage {
      */
     void show(@NonNull DockLayoutKind kind, boolean typing, int page);
 
-    /** Back to the layout of the window in front and its ordinary touch. */
+    /** Back to the layout of the window in front and its ordinary touch; the next {@link #show} is a board again. */
     void clear();
+
+    /**
+     * Whether the shown Dock stands as the editor's board (the default): every shown row with its
+     * cells and the page line under them. Off, it stands as the Dock does outside the editor, only
+     * the rows that hold something and no line: edit mode's miniature, where nothing is dropped.
+     * Kept from before {@link #show} until {@link #clear}.
+     */
+    default void setBoard(boolean board) {
+    }
 
     /**
      * Where everything stands now, or {@link Geometry#EMPTY} while nothing is shown or the Dock
