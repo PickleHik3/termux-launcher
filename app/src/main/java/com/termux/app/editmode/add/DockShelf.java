@@ -17,53 +17,47 @@ import java.util.function.Predicate;
 /**
  * Arrange's shelf (spec "Arrange: the Dock as a board"): the Dock entries the Add sheet offers,
  * as the same tiles, in the sheet while nothing on the board is selected. One catalogue: the
- * entries are the Add sheet's Dock section, and its doors (Extra keys, Custom) turn the shelf's
- * page as they turn the sheet's.
+ * entries are the Dock's one catalogue, section by section.
  */
 public final class DockShelf {
 
-    /** The group of an item that is a tile of the shelf's own top level; the rest are the doors' pages. */
-    public static final String GROUP = "SHELF";
+    /** How many tiles stand across the table, whatever its width. */
+    public static final int COLUMNS = 4;
 
     private DockShelf() {}
 
     /**
-     * The cells the shelf shows: {@code items} the Dock can place now, laid out as the Add sheet's
-     * Dock section lays them out at {@code page} (null for the short list), with no search.
+     * The table's cells: {@code items} in their order, a header where the group changes, then the
+     * group's tiles that {@code placeable} lets through. A group in {@code folded} shows its header
+     * alone. Under a {@code query} only the tiles whose name or id holds every word are left, a
+     * fold hides nothing, and a group with no tile left has no header.
      */
     @NonNull
     public static List<DockTable.Cell> cells(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
-                                             @Nullable String page, @NonNull String back) {
-        boolean top = false;
-        for (AddItem item : items) if (GROUP.equals(item.group)) top = true;
-        List<AddItem> offered = new ArrayList<>(items.size());
+                                             @Nullable String query, @NonNull java.util.Set<String> folded) {
+        boolean searching = query != null && !query.trim().isEmpty();
+        List<DockTable.Cell> out = new ArrayList<>(items.size() + 6);
+        String headed = null;
         for (AddItem item : items) {
-            if (top && (page == null) != GROUP.equals(item.group)) continue;
-            if (placeable.test(item)) offered.add(item);
+            if (!placeable.test(item)) continue;
+            if (searching && !DockTable.matches(item, query)) continue;
+            // An entry with no section (a host with no catalogue) stands without a heading.
+            if (item.group != null && !item.group.equals(headed)) {
+                out.add(DockTable.headerOf(item.group));
+                headed = item.group;
+            }
+            if (searching || item.group == null || !folded.contains(item.group)) out.add(DockTable.cellOf(item));
         }
-        if (top && page == null) {
-            List<DockTable.Cell> out = new ArrayList<>(offered.size());
-            for (AddItem item : offered) out.add(DockTable.cellOf(item));
-            return out;
-        }
-        return DockTable.quickCells(offered, "", page, back);
+        return out;
+    }
+
+    /** A tile's width when {@link #COLUMNS} of them and the gaps between share {@code width}. */
+    public static int columnWidth(int width, int gap) {
+        return Math.max(0, (width - (COLUMNS - 1) * gap) / COLUMNS);
     }
 
     /**
-     * The size line under a tile ({@code sizes}: columns, rows, most columns, most rows): "1 × 1 to
-     * 4 × 2", or the size alone when the kind cannot grow. {@code size} formats columns and rows,
-     * {@code range} the two sizes.
-     */
-    @NonNull
-    public static String sizeWords(@NonNull int[] sizes, @NonNull String size, @NonNull String range) {
-        String least = String.format(java.util.Locale.ROOT, size, sizes[4], sizes[5]);
-        if (sizes[2] <= sizes[4] && sizes[3] <= sizes[5]) return least;
-        return String.format(java.util.Locale.ROOT, range, least,
-            String.format(java.util.Locale.ROOT, size, sizes[2], sizes[3]));
-    }
-
-    /**
-     * The shelf's flow: tiles left to right in rows that wrap at {@code maxWidth}, {@code hGap}
+     * The table's flow: tiles left to right in rows that wrap at {@code maxWidth}, {@code hGap}
      * between tiles and {@code vGap} between rows; a tile of width {@code -1} (a heading) takes a
      * row of its own, the whole width. Each tile's left and top go into {@code out}, two per tile;
      * returns the height of all rows.

@@ -38,3 +38,14 @@ column, bay) for the same three things.
   One naming a cut id with no successor does nothing, as an unknown id always has.
 - The Terl chrome's own strings (the titlebar's window card and menu, notices) still say window
   for a pane until a string sweep follows.
+
+## Amended 2026-12-08: Root shell is cut
+
+`pane.root_shell` (Root shell) was kept unchanged by this pass. The Dock editor polish
+(`project-docs/active/dock-editor-polish-2026-12-08.md`) cuts it, with its command and strings: it
+has no successor, so a stored key, Dock button or binding line naming it does nothing, as an
+unknown id always has. The root lane's other actions (restart, app stop and freeze, the
+`launcherctl` root routes) stay.
+
+The numbered actions (`workspace.go.N`, `pane.go.N`, `pane.send.N`) run from 1 to 15, up from 10:
+the Dock's number buttons carry any of them. The default chords still reach 1 to 10.

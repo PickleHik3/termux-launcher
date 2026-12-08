@@ -627,6 +627,21 @@ public class DockLayoutTextTest {
         assertEquals(DockAct.action("pane.float"), result.layouts().buttons().get("x").tap());
     }
 
+    /** A cut action with no successor (Root shell, a classic layout step) is refused as any unknown word is. */
+    @Test
+    public void aCutActionWithNoSuccessorIsRefusedLikeAnUnknownWord() {
+        DockLayoutText.Result unknown = DockLayoutText.parse(lines("bar.home.row.1", "x",
+            "bar.button.x", "action no.such_action"), null, DockNames.INSTANCE);
+        assertFalse(unknown.ok());
+        for (String cut : new String[] {"pane.root_shell", "pane.rotate", "window.centre"}) {
+            DockLayoutText.Result result = DockLayoutText.parse(lines("bar.home.row.1", "x",
+                "bar.button.x", "action " + cut), null, DockNames.INSTANCE);
+            assertFalse(cut, result.ok());
+            assertEquals(cut, unknown.problems().get(0).message().replace("no.such_action", cut),
+                result.problems().get(0).message());
+        }
+    }
+
     @Test
     public void oneKeyAfterKeysIsRefusedInPlainWords() {
         DockLayoutText.Result result = DockLayoutText.parse(lines("bar.home.row.1", "x",

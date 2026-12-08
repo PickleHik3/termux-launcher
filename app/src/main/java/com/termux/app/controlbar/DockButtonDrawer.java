@@ -51,6 +51,9 @@ final class DockButtonDrawer {
     /** Each placed button's icon and its second key's icon, beside the cells; null when it has none. */
     @NonNull private final List<Drawable> mFaceIcons = new ArrayList<>();
     @NonNull private final List<Drawable> mUpIcons = new ArrayList<>();
+    /** A number button's number ("3"), drawn at its cap's lower end corner; null for any other button. */
+    @NonNull private final List<String> mNumbers = new ArrayList<>();
+    @NonNull private final TextPaint mNumberPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     /** Each placed button's face, decided when the rows are prepared: draw only reads it. */
     @NonNull private final List<DockButtonLook.Face> mFaces = new ArrayList<>();
     /** The icons of actions that are not Dock tools: one mutated drawable per resource, cleared with the rows. */
@@ -81,11 +84,14 @@ final class DockButtonDrawer {
         mFaceIcons.clear();
         mFaces.clear();
         mUpIcons.clear();
+        mNumbers.clear();
         mActionIcons.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
         mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
         mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
         mUpPaint.setTextSize(mKit.sp(DockButtonLook.UP_SP));
+        mNumberPaint.set(mUpPaint);
+        mNumberPaint.setTextAlign(Paint.Align.RIGHT);
         for (int i = 0; i < items.size(); i++) {
             DockButton button = items.get(i).button();
             RectF cell = cells.get(i);
@@ -105,12 +111,22 @@ final class DockButtonDrawer {
             boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
             mFaces.add(face);
             mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
+            mNumbers.add(iconFace ? numberOf(button.tap()) : null);
             DockAct upAct = button.up();
             mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
             String up = DockButtonLook.upLegend(mContext, button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
+    }
+
+    /** The number a number button's {@code act} carries ("3" for Go to pane 3), or null. */
+    @Nullable
+    static String numberOf(@NonNull DockAct act) {
+        if (act.kind() != DockAct.Kind.ACTION) return null;
+        int number = com.termux.app.controlbar.dock.DockCatalogue.numberOf(
+            com.termux.shared.termux.tools.ToolAliases.canonical(act.value()));
+        return number < 0 ? null : String.valueOf(number);
     }
 
     /** Whether a button with {@code face} sits on a faint cap: every face but an app's icon. */
@@ -193,7 +209,8 @@ final class DockButtonDrawer {
     /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
     @Nullable
     private Drawable iconOf(@NonNull DockAct act) {
-        ControlBarTool tool = DockButtonLook.toolOf(act);
+        // The Text field is drawn as a tool but wears its own glyph, not the keyboard's.
+        ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
         Drawable own = tool == null ? null : mToolIcons.get(tool);
         if (own != null) return own;
         int res = DockActionFace.icon(act);
@@ -344,6 +361,12 @@ final class DockButtonDrawer {
                 case ACTION_ICON:
                     mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
                         dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    String number = i < mNumbers.size() ? mNumbers.get(i) : null;
+                    if (number != null) {
+                        mNumberPaint.setColor(legendInk);
+                        canvas.drawText(number, mPlate.right - dp(DockButtonLook.UP_END_DP),
+                            mPlate.bottom - dp(DockButtonLook.NUMBER_BOTTOM_DP), mNumberPaint);
+                    }
                     break;
                 case APP_ICON: {
                     if (appIcon != null) {

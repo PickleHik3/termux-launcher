@@ -95,6 +95,11 @@ public final class DockButton {
     }
 
     @NonNull
+    public DockButton withTap(@NonNull DockAct tap) {
+        return new DockButton(tap, mUp, mLabel, mName);
+    }
+
+    @NonNull
     public DockButton withUp(@Nullable DockAct up) {
         return new DockButton(mTap, up, mLabel, mName);
     }

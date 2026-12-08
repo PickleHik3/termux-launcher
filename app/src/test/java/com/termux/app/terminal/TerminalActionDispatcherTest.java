@@ -669,6 +669,23 @@ public class TerminalActionDispatcherTest {
 
     // --- Splits ---
 
+    /** With the last shell closed New pane has nothing to split: it goes for a new shell and never says "no session to split". */
+    @Test
+    public void aNewPaneWithNoShellOpensOne() throws Exception {
+        FakeTerminalHost host = attach();
+        host.currentSession = session();
+        dispatcher.execute("pane.new", new JSONObject());
+        assertTrue("a shell to split is split", host.called("splitCurrentPaneAuto"));
+        detach();
+
+        host = attach();
+        host.currentSession = null;
+        JSONObject result = dispatcher.execute("pane.new", new JSONObject());
+        assertFalse("nothing to split", host.called("splitCurrentPaneAuto"));
+        // The rig has no session client: the answer shows the new-shell path was the one taken.
+        assertEquals("unavailable", result.getString("error"));
+    }
+
     @Test
     public void splitIsOneActionWhateverItWasCalled() throws Exception {
         for (String tool : new String[] {"pane.split", "pane.split_vertical", "pane.split_horizontal"}) {

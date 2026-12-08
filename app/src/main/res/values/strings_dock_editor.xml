@@ -95,19 +95,10 @@
     <string name="dock_editor_copy">Copy as terl.conf</string>
 
     <!-- The Add button sheet. -->
-    <string name="dock_editor_sheet_title">Add button</string>
-    <string name="dock_editor_sheet_tap_title">What a tap does</string>
-    <string name="dock_editor_sheet_up_title">What a swipe up does</string>
     <string name="dock_editor_close">Close</string>
     <string name="dock_editor_search">Search keys, actions and apps</string>
-    <string name="dock_editor_sheet_line">Hold one to place it on the Dock, or tap to drop it in the first free cell.</string>
     <string name="dock_editor_nothing_matches">Nothing matches.</string>
-    <string name="dock_editor_group_keys">Keys</string>
-    <string name="dock_editor_group_text">Text</string>
-    <string name="dock_editor_group_actions">Actions</string>
-    <string name="dock_editor_group_apps">Apps and blocks</string>
     <string name="dock_editor_new_text">New text…</string>
-    <string name="dock_editor_combination">Macro…</string>
     <string name="dock_editor_app">App…</string>
     <string name="dock_editor_paste">Paste</string>
     <string name="dock_editor_scroll">Scroll</string>
@@ -267,12 +258,14 @@
     <string name="dock_board_more_rows">More rows</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
-    <string name="dock_shelf_heading">Items · tap or hold and drag onto the Dock</string>
-    <string name="dock_shelf_extra_keys">Extra keys</string>
+    <string name="dock_editor_number">Number</string>
+    <string name="dock_table_items">Items</string>
+    <string name="dock_table_multiplexer">Multiplexer</string>
+    <string name="dock_table_launcher">Launcher</string>
+    <string name="dock_table_terminal">Terminal</string>
+    <string name="dock_table_extra_keys">Extra keys</string>
+    <string name="dock_table_macro">Macro</string>
     <string name="dock_shelf_macro">Macro</string>
     <string name="dock_shelf_app">App</string>
-    <string name="dock_shelf_custom">Custom</string>
-    <string name="dock_shelf_size">%1$d × %2$d</string>
-    <string name="dock_shelf_range">%1$s to %2$s</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
 </resources>

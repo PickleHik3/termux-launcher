@@ -20,6 +20,26 @@ public interface AddTarget {
         return null;
     }
 
+    /**
+     * Whether the table is a sub-page now (Replace, Tap, Swipe up): a tapped tile is this target's
+     * to take ({@link #tablePick}) and places nothing, and only the tiles {@link #tableOffers}
+     * lets through are shown.
+     */
+    default boolean tablePicks() {
+        return false;
+    }
+
+    default boolean tableOffers(@NonNull AddItem item) {
+        return false;
+    }
+
+    default void tablePick(@NonNull AddItem item) {
+    }
+
+    /** The table placed {@code thingId} with a tap: it flashes once where it landed and is not selected. */
+    default void tablePlaced(@NonNull String thingId) {
+    }
+
     /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
     default boolean stands(@NonNull AddItem item) {
         return false;

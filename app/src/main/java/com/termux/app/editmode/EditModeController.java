@@ -1013,8 +1013,12 @@ public final class EditModeController {
         mTallerRows = null;
         mArrangeStrip = null;
         mArrangeHint = null;
-        mShelfHeading = null;
         mShelfScroll = null;
+        mSubHead = null;
+        mSubBack = null;
+        mSubTitle = null;
+        mStripScroll = null;
+        mSubShown = null;
         mItemFormShown = false;
         mBinView = null;
         mGhostView = null;
@@ -3089,7 +3093,6 @@ public final class EditModeController {
     @Nullable private LinearLayout mShelfCard;
     @Nullable private FrameLayout mArrangeStrip;
     @Nullable private TextView mArrangeHint;
-    @Nullable private TextView mShelfHeading;
     @Nullable private ScrollView mShelfScroll;
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
@@ -3098,9 +3101,6 @@ public final class EditModeController {
     /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
     private static final int BOARD_LINE_SP = 12;
     private static final int BOARD_STEP_DP = 24;
-    /** The shelf's heading (10 px), sp, and its letter spacing (0.6 px), em. */
-    private static final int SHELF_HEADING_SP = 11;
-    private static final float SHELF_HEADING_SPACING = 0.06f;
     /** The most of the column under the board the strip takes; the shelf keeps the rest. */
     private static final float STRIP_MOST_SHARE = 0.5f;
     private final int[] mDockRect = new int[4];
@@ -3255,17 +3255,46 @@ public final class EditModeController {
         place();
     }
 
-    /** The shelf gives way to the item's form while its strip is open, and comes back with it closed. */
+    /**
+     * What stands under the board: the table with the strip over it; the item's form alone while
+     * its strip is open; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
+     * arrow, its tiles filling the item's slot. They swap with no motion.
+     */
     private void showItemForm() {
         DockBoard board = board();
         boolean open = mArranging && board != null && board.itemFormOpen();
-        if (open == mItemFormShown) return;
+        String sub = mArranging && board != null ? board.subPage() : null;
+        if (open == mItemFormShown && java.util.Objects.equals(sub, mSubShown)) return;
+        boolean subChanged = !java.util.Objects.equals(sub, mSubShown);
         mItemFormShown = open;
-        if (mShelfHeading != null) mShelfHeading.setVisibility(open ? View.GONE : View.VISIBLE);
-        if (mGridPanel != null) mGridPanel.setVisibility(open ? View.GONE : View.VISIBLE);
-        if (mShelfScroll != null) mShelfScroll.setVisibility(open ? View.GONE : View.VISIBLE);
+        mSubShown = sub;
+        if (mSubHead != null) mSubHead.setVisibility(sub != null ? View.VISIBLE : View.GONE);
+        if (mSubTitle != null && sub != null) mSubTitle.setText(sub);
+        if (mStripScroll != null) mStripScroll.setVisibility(sub != null ? View.GONE : View.VISIBLE);
+        if (mGridPanel != null) mGridPanel.setVisibility(open || sub != null ? View.GONE : View.VISIBLE);
+        if (mShelfScroll != null) mShelfScroll.setVisibility(open && sub == null ? View.GONE : View.VISIBLE);
+        if (mLayoutFooter != null) mLayoutFooter.setVisibility(sub != null ? View.GONE : View.VISIBLE);
+        if (subChanged) {
+            // The table offers the sub-page's tiles, from its top; and its own again afterwards.
+            if (mAddSheet != null) mAddSheet.refreshShelf();
+            if (mShelfScroll != null) mShelfScroll.scrollTo(0, 0);
+        }
         if (mShelfCard != null) mShelfCard.requestLayout();
     }
+
+    /** The sub-page shown now, by its title; null with none. */
+    @Nullable private String mSubShown;
+    @Nullable private LinearLayout mSubHead;
+    @Nullable private View mSubBack;
+
+    /** A sub-page's back arrow, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View subPageBack() {
+        return mSubBack;
+    }
+    @Nullable private TextView mSubTitle;
+    @Nullable private ScrollView mStripScroll;
 
     /** The hint stands in the strip while no card does. */
     private void refreshStripHint() {
@@ -3323,17 +3352,30 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         stripScroll.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
+        // A sub-page's head (Replace, Tap, Swipe up): the editor's back arrow, then its title.
+        LinearLayout subHead = new LinearLayout(context);
+        subHead.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageButton subBack = glyphButton(context, R.drawable.ic_category_back_arrow,
+            R.string.edit_mode_back, view -> {
+                DockBoard open = board();
+                if (open != null) open.closeSubPage();
+            });
+        subBack.setImageTintList(ColorStateList.valueOf(com.termux.app.surfaces.EditSurfaceLook.ink(context)));
+        subHead.addView(subBack);
+        mSubBack = subBack;
+        TextView subTitle = text(context, R.string.edit_mode_back, 17,
+            com.google.android.material.R.attr.colorOnSurface);
+        subTitle.setPadding(gap / 2, 0, gap, 0);
+        subHead.addView(subTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        subHead.setVisibility(View.GONE);
+        column.addView(subHead);
+        mSubHead = subHead;
+        mSubTitle = subTitle;
         column.addView(stripScroll);
+        mStripScroll = stripScroll;
         EditCardTabs.dressPanel(stripScroll, density);
         mGridPanel = buildGridRow(context);
         column.addView(mGridPanel);
-        TextView heading = text(context, R.string.dock_shelf_heading, SHELF_HEADING_SP,
-            com.google.android.material.R.attr.colorOnSurfaceVariant);
-        heading.setAllCaps(true);
-        heading.setLetterSpacing(SHELF_HEADING_SPACING);
-        heading.setPadding(gap, gap / 2, gap, gap / 2);
-        column.addView(heading);
-        mShelfHeading = heading;
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);

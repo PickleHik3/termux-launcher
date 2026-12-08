@@ -270,7 +270,6 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_FOCUS_DOWN:
             case TOOL_PANE_RENAME:
             case TOOL_PANE_RENAME_PROMPT:
-            case TOOL_PANE_ROOT_SHELL:
             case TOOL_PANE_OPEN:
             case TOOL_PANE_LIST:
             case TOOL_PANE_FOCUS:
@@ -646,23 +645,6 @@ public final class TerminalActionDispatcher {
                         : openedIn.layoutPolicyOf(openedIn.windowOf(opened));
                     return ok().put("pane", paneRecord(host, opened))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
-                }
-                case TOOL_PANE_ROOT_SHELL: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!com.termux.privileged.PrivilegedBackendManager.getInstance().isRootActive()) {
-                        return error(409, "root_unavailable",
-                            "Root access is not available, so a root shell cannot be opened");
-                    }
-                    List<String> command = new java.util.ArrayList<>();
-                    command.add("sh");
-                    command.add("-c");
-                    command.add(com.termux.privileged.RootShellCommand.line());
-                    TerminalSession opened = host.openCommandPane(command, null, "root", true, null);
-                    if (opened == null) {
-                        return error(409, "pane_open_failed",
-                            "No pane could be opened: there is no active terminal session, or the terminal limit is reached");
-                    }
-                    return ok().put("pane", paneRecord(host, opened));
                 }
                 case TOOL_DEVICE_RESTART:
                 case TOOL_DEVICE_RESTART_RECOVERY:
@@ -1096,10 +1078,12 @@ public final class TerminalActionDispatcher {
                     return ok();
 
                 case TOOL_PANE_NEW: {
-                    // From Home, a Home float; with split panes, a split; else a new shell of the
-                    // Workspace on screen (#357), the one way to a fresh shell with splits off.
+                    // From Home, a Home float; with split panes and a shell to split, a split; else a
+                    // new shell of the Workspace on screen (#357), the one way to a fresh shell with
+                    // splits off or with the last shell closed.
                     if (host.openNewTerminalOnHome(null)) return ok();
-                    if (host.isSplitPanesEnabled()) {
+                    // With no shell left there is nothing to split: New pane opens the first one.
+                    if (host.isSplitPanesEnabled() && host.currentSession() != null) {
                         host.splitCurrentPaneAuto();
                         return ok();
                     }

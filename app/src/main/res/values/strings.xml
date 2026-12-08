@@ -2768,7 +2768,6 @@
     <string name="tool_pane_new">New pane</string>
     <string name="tool_pane_focus_left">Focus pane left</string>
     <string name="tool_pane_focus_right">Focus pane right</string>
-    <string name="tool_pane_root_shell">Root shell</string>
     <string name="tool_device_restart">Restart phone</string>
     <string name="tool_device_restart_recovery">Restart to recovery</string>
     <string name="tool_device_restart_bootloader">Restart to bootloader</string>
@@ -2911,6 +2910,11 @@
     <string name="tool_pane_go_8">Go to pane 8</string>
     <string name="tool_pane_go_9">Go to pane 9</string>
     <string name="tool_pane_go_10">Go to pane 10</string>
+    <string name="tool_pane_go_11">Go to pane 11</string>
+    <string name="tool_pane_go_12">Go to pane 12</string>
+    <string name="tool_pane_go_13">Go to pane 13</string>
+    <string name="tool_pane_go_14">Go to pane 14</string>
+    <string name="tool_pane_go_15">Go to pane 15</string>
     <string name="tool_workspace_go_1">Go to Workspace 1</string>
     <string name="tool_pane_send_1">Send pane to Workspace 1</string>
     <string name="tool_workspace_go_2">Go to Workspace 2</string>
@@ -2929,8 +2933,18 @@
     <string name="tool_pane_send_8">Send pane to Workspace 8</string>
     <string name="tool_workspace_go_9">Go to Workspace 9</string>
     <string name="tool_workspace_go_10">Go to Workspace 10</string>
+    <string name="tool_workspace_go_11">Go to Workspace 11</string>
+    <string name="tool_workspace_go_12">Go to Workspace 12</string>
+    <string name="tool_workspace_go_13">Go to Workspace 13</string>
+    <string name="tool_workspace_go_14">Go to Workspace 14</string>
+    <string name="tool_workspace_go_15">Go to Workspace 15</string>
     <string name="tool_pane_send_9">Send pane to Workspace 9</string>
     <string name="tool_pane_send_10">Send pane to Workspace 10</string>
+    <string name="tool_pane_send_11">Send pane to Workspace 11</string>
+    <string name="tool_pane_send_12">Send pane to Workspace 12</string>
+    <string name="tool_pane_send_13">Send pane to Workspace 13</string>
+    <string name="tool_pane_send_14">Send pane to Workspace 14</string>
+    <string name="tool_pane_send_15">Send pane to Workspace 15</string>
     <string name="tool_pane_move_left">Move pane left</string>
     <string name="tool_pane_move_right">Move pane right</string>
     <string name="tool_pane_rename">Rename pane</string>
@@ -2954,7 +2968,6 @@
     <!-- Palette subtitles -->
     <string name="tool_desc_pane_split">Split the focused pane in two along its longer side.</string>
     <string name="tool_desc_pane_new">Open a new pane where you are, beside the one in focus.</string>
-    <string name="tool_desc_pane_root_shell">Open a pane with a root shell that keeps your Termux tools.</string>
     <string name="tool_desc_device_restart">Restart the phone now.</string>
     <string name="tool_desc_device_restart_recovery">Restart the phone into recovery mode.</string>
     <string name="tool_desc_device_restart_bootloader">Restart the phone into the bootloader.</string>

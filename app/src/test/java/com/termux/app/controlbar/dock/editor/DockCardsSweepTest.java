@@ -123,7 +123,6 @@ public class DockCardsSweepTest extends SweepBase {
                 () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF),
                 new DockThings.EditMode() {
                     @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
-                    @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
                     @Nullable @Override public String readings() { return controller.barReadings(); }
                     @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
                     @Nullable @Override public String form() {

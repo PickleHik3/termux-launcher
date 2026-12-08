@@ -8,6 +8,8 @@ import com.termux.app.controlbar.StatusRow;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockCatalogue;
+import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockNames;
@@ -71,13 +73,21 @@ public final class DockPickerCatalogue {
         @NonNull public final String id;
         @Nullable public final DockButton button;
         @Nullable public final DockBlock block;
+        /** The table's section it stands in; null for a block (Items) and for an entry of the older lists. */
+        @Nullable public final DockCatalogue.Section section;
 
         private Entry(@NonNull Group group, @NonNull String id, @Nullable DockButton button,
                       @Nullable DockBlock block) {
+            this(group, id, button, block, null);
+        }
+
+        private Entry(@NonNull Group group, @NonNull String id, @Nullable DockButton button,
+                      @Nullable DockBlock block, @Nullable DockCatalogue.Section section) {
             this.group = group;
             this.id = id;
             this.button = button;
             this.block = block;
+            this.section = section;
         }
 
         /** Whether picking it opens a form instead of adding at once. */
@@ -244,6 +254,70 @@ public final class DockPickerCatalogue {
             out.add(entry);
         }
         return out;
+    }
+
+    /**
+     * The Layout tab's table for the layout of {@code kind} while status stands in
+     * {@code statusPlace}: the blocks the Dock can hold (placed ones too: the table dims them), then
+     * every button of {@link DockCatalogue}, section by section. A number button offers the next
+     * number {@code editing} does not hold yet.
+     */
+    @NonNull
+    public static List<Entry> table(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
+                                    @Nullable String statusPlace) {
+        List<Entry> out = new ArrayList<>();
+        for (DockBlock block : DockBlock.values()) {
+            if (addable(null, kind, block, statusPlace)) {
+                out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
+            }
+        }
+        for (DockCatalogue.Button button : DockCatalogue.buttons()) {
+            String action = button.action();
+            if (button.value == DockCatalogue.Value.APP || DockCatalogue.MACRO.equals(button.id)) {
+                out.add(new Entry(Group.CUSTOM, button.id, null, null, button.section));
+            } else if (button.value == DockCatalogue.Value.NUMBER && action != null) {
+                String numbered = action + nextFree(editing, action);
+                out.add(new Entry(Group.ACTIONS, "action:" + numbered, DockButton.of(DockAct.action(numbered)), null,
+                    button.section));
+            } else if (action != null) {
+                out.add(new Entry(Group.ACTIONS, button.id, DockButton.of(DockAct.action(action)), null,
+                    button.section));
+            } else if (button.id.startsWith("key:")) {
+                out.add(new Entry(Group.KEYS, button.id, DockButton.of(DockAct.key(button.id.substring(4))), null,
+                    button.section));
+            } else if (button.id.startsWith("mod:")) {
+                out.add(new Entry(Group.MODIFIERS, button.id,
+                    DockButton.of(DockAct.modifier(button.id.substring(4))), null, button.section));
+            } else if (DockCatalogue.FIELD.equals(button.id)) {
+                out.add(new Entry(Group.ACTIONS, button.id, DockButton.of(DockAct.textField()), null, button.section));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The least number from 1 that no button of {@code layout} carries for the number action
+     * {@code prefix} ({@code pane.go.}), on a tap or a swipe up; the greatest when every one is taken.
+     */
+    public static int nextFree(@Nullable DockLayout layout, @NonNull String prefix) {
+        boolean[] taken = new boolean[DockCatalogue.MAX_NUMBER + 1];
+        if (layout != null) {
+            for (DockRow row : layout.rows()) {
+                for (List<DockItem> page : row.pages()) {
+                    for (DockItem item : page) {
+                        if (item.isBlock()) continue;
+                        for (DockAct act : new DockAct[] {item.button().tap(), item.button().up()}) {
+                            if (act == null || act.kind() != DockAct.Kind.ACTION) continue;
+                            String value = ToolAliases.canonical(act.value());
+                            int number = value.startsWith(prefix) ? DockCatalogue.numberOf(value) : -1;
+                            if (number > 0) taken[number] = true;
+                        }
+                    }
+                }
+            }
+        }
+        for (int n = 1; n <= DockCatalogue.MAX_NUMBER; n++) if (!taken[n]) return n;
+        return DockCatalogue.MAX_NUMBER;
     }
 
     /** The entries of {@code all} standing on {@code page}, in order. */

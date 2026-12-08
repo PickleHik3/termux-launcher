@@ -276,16 +276,20 @@ public class DockThingsIntegrationTest {
     @NonNull
     private View tapTarget(@NonNull String says) {
         layout();
-        View view = described(editorLayer, says);
+        // An open Add sheet covers the table under it: what it says is the sheet's.
+        com.termux.app.launcher.widget.WidgetPickerSheetView sheet =
+            first(editorLayer, com.termux.app.launcher.widget.WidgetPickerSheetView.class);
+        View root = sheet != null && sheet.isOpen() ? sheet : editorLayer;
+        View view = described(root, says);
         // Quick add keeps keys behind Extra keys and the forms behind Custom: turn to them.
         int[] doors = {R.string.dock_quick_extra_keys, R.string.dock_quick_custom};
         for (int i = 0; i < doors.length && view == null; i++) {
-            View door = described(editorLayer, activity.getString(doors[i]));
+            View door = described(root, activity.getString(doors[i]));
             if (door == null) continue;
             door.performClick();
             layout();
-            view = described(editorLayer, says);
-            View back = view == null ? described(editorLayer, activity.getString(R.string.dock_quick_back)) : null;
+            view = described(root, says);
+            View back = view == null ? described(root, activity.getString(R.string.dock_quick_back)) : null;
             if (back != null) {
                 back.performClick();
                 layout();
@@ -304,52 +308,6 @@ public class DockThingsIntegrationTest {
             T found = first(group.getChildAt(i), type);
             if (found != null) return found;
         }
-        return null;
-    }
-
-    @Test
-    public void replaceADockButtonFromItsCard() {
-        front = DockLayoutKind.TERMINAL;
-        storeWideB();
-        com.termux.app.editmode.EditModeController[] mode = new com.termux.app.editmode.EditModeController[1];
-        things = new DockThings(this::host, new DockThings.EditMode() {
-            @Override public void selectThings(@NonNull List<String> ids) { mode[0].selectThings(ids); }
-            @Override public void openAddReplacing(@NonNull String id) { mode[0].openAddReplacing(id); }
-        });
-        mode[0] = new com.termux.app.editmode.EditModeController(new EditHost());
-        com.termux.app.editmode.EditModeController edit = mode[0];
-        edit.registerProvider(things);
-        edit.registerCard(DockThings.KIND_ITEM, things.itemCard());
-        edit.registerCard(DockThings.KIND_ROW, things.rowCard());
-        edit.setAddSheet(addSheet(edit::providers, edit::select));
-        edit.open(null);
-        layout();
-        assertTrue(things.isOpen());
-        stage.land();
-
-        com.termux.app.editmode.WidgetEditBar bar = first(editorLayer, com.termux.app.editmode.WidgetEditBar.class);
-        assertNotNull(bar);
-
-        // The replace glyph on b's card: the sheet in replace mode; Esc keeps b's row, cell and width.
-        edit.select(id(0, 0, 1));
-        tapTarget(activity.getString(R.string.dock_things_replace)).performClick();
-        tapTarget("Esc").performClick();
-        DockItem replaced = at(DockLayoutKind.TERMINAL, 1);
-        assertNotNull(replaced);
-        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
-        assertEquals("b's width", 2, replaced.width());
-        assertNotNull("c kept its place", at(DockLayoutKind.TERMINAL, 4));
-        stage.land();
-        layout();
-        bar.undoButton().performClick();
-        assertEquals("one Undo puts b back", DockButton.of(DockAct.key("b")), at(DockLayoutKind.TERMINAL, 1).button());
-        edit.leave();
-    }
-
-    /** The Dock's Add entry {@code id} for {@code kind}, as the one Add sheet offers it. */
-    @Nullable
-    private AddItem dockEntry(@NonNull List<AddItem> items, @NonNull String id) {
-        for (AddItem item : items) if (item.key.equals(id)) return item;
         return null;
     }
 
@@ -379,33 +337,144 @@ public class DockThingsIntegrationTest {
         assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
     }
 
-    /** Arrange's shelf: every kind the layout can hold stands as its own tile, the doors last; App opens its form. */
+    /** The table: the blocks first, then every catalogue button under its section, each one placeable, none a door. */
     @Test
-    public void arrangeShelfOffersAllKindsForEachLayout() {
+    public void theTableOffersTheBlocksThenTheCatalogueForEachLayout() {
         open();
         for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.HOME}) {
             controller().chooseKind(kind);
             List<AddItem> items = things.shelfItems(activity);
             assertNotNull(items);
-            List<String> top = new java.util.ArrayList<>();
-            for (AddItem item : items) if (com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) top.add(item.key);
-            String where = kind.name() + " shelf " + top;
-            assertTrue(where, top.contains("block:apps"));
-            assertTrue(where, top.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
-            for (com.termux.app.controlbar.ControlBarTool tool : new com.termux.app.controlbar.ControlBarTool[] {
-                com.termux.app.controlbar.ControlBarTool.NAVIGATION, com.termux.app.controlbar.ControlBarTool.NEW_TERMINAL,
-                com.termux.app.controlbar.ControlBarTool.MOUSE_MODE, com.termux.app.controlbar.ControlBarTool.DRAWER,
-                com.termux.app.controlbar.ControlBarTool.SEARCH}) {
-                assertTrue(where + " " + tool, top.contains("action:" + com.termux.app.controlbar.ControlBarToolOrder.id(tool)));
-            }
-            assertEquals(where, java.util.Arrays.asList(com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_KEYS, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_MACRO,
-                com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_APP, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_CUSTOM), top.subList(top.size() - 4, top.size()));
+            List<String> groups = new java.util.ArrayList<>();
+            List<String> keys = new java.util.ArrayList<>();
             for (AddItem item : items) {
-                if (!com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) continue;
-                if (!item.key.startsWith("action:")) assertFalse(item.label, item.label.contains("›") || item.label.contains("…"));
+                if (!groups.contains(item.group)) groups.add(item.group);
+                keys.add(item.key);
+                assertFalse(item.key, item.key.startsWith("page:"));
+                assertFalse(item.key, item.label.isEmpty() || item.label.contains("›"));
                 assertTrue(item.label, things.canPlace(item, null));
             }
+            String where = kind.name() + " table " + keys;
+            assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
+                "MACRO"), groups);
+            assertTrue(where, keys.contains("block:apps"));
+            assertTrue(where, keys.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
+            for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
+                "action:mouse_mode", "action:pane.new", "action:pane.go.1", "action:app.launch", "key:esc",
+                "mod:ctrl", "field"}) {
+                assertTrue(where + " " + key, keys.contains(key));
+            }
+            assertEquals("Macro is last", "form:macro", keys.get(keys.size() - 1));
+            assertFalse("Root shell is not offered", keys.contains("action:pane.root_shell"));
         }
+    }
+
+    /** Replace on the board is a sub-page: the table's tile takes the item's place and width, and the page closes. */
+    @Test
+    public void replaceOnTheBoardIsASubPageOfTheTable() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        int width = controller().itemAt(b).width();
+        assertNull(things.subPage());
+        things.replaceSelectedForTest();
+        assertEquals(activity.getString(R.string.dock_things_replace), things.subPage());
+        assertTrue(things.tablePicks());
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        assertTrue(things.tableOffers(esc));
+        assertFalse("a form cannot stand in an item's place", things.tableOffers(tableItem("form:macro")));
+        things.tablePick(esc);
+        assertNull("the page closes on a pick", things.subPage());
+        assertFalse(things.tablePicks());
+        DockItem replaced = controller().itemAt(b);
+        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
+        assertEquals(width, replaced.width());
+    }
+
+    /** Tap and Swipe up are sub-pages too: a tile fills the slot; Back closes the page and keeps the button. */
+    @Test
+    public void swipeUpOnTheBoardIsASubPageAndBackClosesIt() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        DockButton before = controller().itemAt(b).button();
+        controller().pickFor(DockEditorController.Slot.UP);
+        assertEquals(activity.getString(R.string.dock_editor_swipe_up), things.subPage());
+        assertFalse("no block in a slot", things.tableOffers(tableItem("block:apps")));
+        assertTrue(things.tableOffers(tableItem("action:pane.new")));
+        things.tablePick(tableItem("key:esc"));
+        assertNull(things.subPage());
+        DockButton after = controller().itemAt(b).button();
+        assertEquals(before.tap(), after.tap());
+        assertEquals(DockAct.key("esc"), after.up());
+
+        controller().pickFor(DockEditorController.Slot.TAP);
+        assertEquals(activity.getString(R.string.dock_editor_tap), things.subPage());
+        assertTrue(things.onBack());
+        assertNull(things.subPage());
+        assertNull(controller().picking());
+        assertEquals(after, controller().itemAt(b).button());
+
+        // Selecting something else lets go of a sub-page.
+        things.replaceSelectedForTest();
+        assertNotNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        assertNull(things.subPage());
+    }
+
+    /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
+    @Test
+    public void aTappedTileFlashesWhereItLandsAndIsNotSelected() {
+        open();
+        things.arrange(true, null);
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        String placed = things.place(esc, null);
+        assertNotNull(placed);
+        things.tablePlaced(placed);
+        assertFalse("edit mode is not told of the model's selection", editMode.selection.contains(placed));
+        stage.land();
+        assertTrue("it flashes where it landed", things.overlay().flashing());
+        assertEquals("nothing is selected", DockEditorGestures.Selection.NONE, controller().selection());
+        assertFalse(editMode.selection.contains(placed));
+        assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
+    }
+
+    /** A sub-page let go of by another selection does not come back with its item. */
+    @Test
+    public void aSubPageDoesNotReopenWhenItsItemIsSelectedAgain() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        things.replaceSelectedForTest();
+        assertNotNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(a));
+        assertNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(b));
+        assertNull("it stays closed", things.subPage());
+    }
+
+    /** A number button offers the least number the layout does not hold yet. */
+    @Test
+    public void aNumberTileOffersTheNextFreeNumber() {
+        open();
+        AddItem first = tableItem("action:pane.go.1");
+        assertNotNull(first);
+        assertNotNull(things.place(first, null));
+        assertNull("1 is taken", tableItem("action:pane.go.1"));
+        assertNotNull("2 is next", tableItem("action:pane.go.2"));
+    }
+
+    @Nullable
+    private AddItem tableItem(@NonNull String key) {
+        List<AddItem> items = things.shelfItems(activity);
+        if (items != null) for (AddItem item : items) if (item.key.equals(key)) return item;
+        return null;
     }
 
     /** The board resizes by its corner alone, and a selected key's form opens from its strip and closes with Back. */
@@ -1088,23 +1157,6 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void thePickingSheetSearchesAndWearsTheSolidSheet() {
-        open();
-        String a = id(0, 0, 0);
-        editMode.select(a);
-        controller().pickFor(DockEditorController.Slot.TAP);
-        layout();
-        DockEditorSheet sheet = things.sheet();
-        assertNotNull(sheet);
-        assertEquals("in the editor layer", editorLayer, sheet.getParent());
-        assertTrue("the solid edit sheet", sheet.card().getBackground() instanceof android.graphics.drawable.GradientDrawable);
-        // A search that matches only an id still shows its chip.
-        sheet.search().setText("mod:ctrl");
-        layout();
-        assertNotNull(first(sheet, com.google.android.material.chip.Chip.class));
-    }
-
-    @Test
     public void aLabelShowsOnTheDockAsItIsTypedAndIsOneStepForUndo() {
         open();
         String a = id(0, 0, 0);
@@ -1205,7 +1257,6 @@ public class DockThingsIntegrationTest {
     /** Edit mode's selection as the controller keeps it: ids no provider knows are left out. */
     private final class FakeEditMode implements DockThings.EditMode {
         final Selection selection = new Selection();
-        final List<String> replacing = new ArrayList<>();
         final Bar bar = new Bar();
         final Keyed keyed = new Keyed();
         /** Edit mode's own session: a reading or the form is one step of it. */
@@ -1237,9 +1288,6 @@ public class DockThingsIntegrationTest {
             things.selectionChanged(selection);
         }
 
-        @Override public void openAddReplacing(@NonNull String id) {
-            replacing.add(id);
-        }
     }
 
     /** The live Dock: it stands in what was asked, and its geometry lands when {@link #land} says. */

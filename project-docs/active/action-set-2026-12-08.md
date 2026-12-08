@@ -63,7 +63,7 @@ is a pane. Renaming it is its own change with its own compatibility plan.
 | `pane.pin` | (no row: a binding only) | `window.pin` |
 | `pane.pop_out` | Pop out pane | `window.pop_out` |
 | `pane.tab` | Tab with neighbour | `window.tab` |
-| `pane.rename`, `pane.rename_prompt`, `pane.root_shell` | unchanged | |
+| `pane.rename`, `pane.rename_prompt` | unchanged | |
 
 `pane.new`, `pane.split`, `pane.close_focused` and `pane.focus_*` also run under the classic
 panes (a new pane there is a split). Every other pane action is the Terl desktop's.
@@ -76,9 +76,10 @@ panes (a new pane there is a split). Every other pane action is the Terl desktop
 | `window.consume_left`, `window.consume_right` | The bays give a column's every pane its own place, so joining or leaving a column changes nothing on screen. |
 | `pane.focus_direction`, `pane.resize`, `pane.layout`, `pane.next_layout`, `pane.equalize`, `pane.rotate`, `pane.move_to_edge`, `pane.consume`, `pane.expel` | Classic split-tree layout. Terl's are Auto tile, the pane moves and the size steps. |
 | `terminal.toggle_scratchpad` | Classic's scratchpad pane; Terl's Pop out pane is the same idea. |
-| `window.move`, `window.move_left`, `window.move_right`, `window.rename_prompt` | Classic window row. |
+| `window.move`, `window.rename_prompt` | Classic window row. (`window.move_left` and `window.move_right` are aliases of `pane.move_left` and `pane.move_right`, above.) |
 | `session.clone_current`, `session.close_current`, `session.rename_prompt` | Classic sessions; the word retires. |
 | `app.close_drawer` | Closed the legacy Sessions sidebar; Back closes any sheet. |
+| `pane.root_shell` | Cut with the Dock editor polish (2026-12-08): `su` in any pane is the same shell. The root lane's other actions stay. |
 
 Kept as plumbing, offered by no list, no chord and no picker: `window.select`, `window.rename`,
 `session.rename`, `session.rename_at_index`, `session.activate_by_index`. The palette's rows for

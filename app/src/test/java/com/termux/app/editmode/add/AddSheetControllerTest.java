@@ -82,7 +82,7 @@ public class AddSheetControllerTest {
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         f.providers.add(dock);
         View shelf = f.sheet.shelf(f.activity);
-        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        ViewGroup flow = f.sheet.shelfFlowForTest();
         assertTrue("the shelf has tiles", flow.getChildCount() > 0);
     }
 
@@ -93,7 +93,7 @@ public class AddSheetControllerTest {
         f.providers.add(dock);
         View shelf = f.sheet.shelf(f.activity);
         f.layer.addView(shelf, new FrameLayout.LayoutParams(1000, ViewGroup.LayoutParams.WRAP_CONTENT));
-        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        ViewGroup flow = f.sheet.shelfFlowForTest();
         flow.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         flow.layout(0, 0, 1000, flow.getMeasuredHeight());

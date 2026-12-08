@@ -17320,9 +17320,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void selectThings(@NonNull java.util.List<String> ids) {
                         mEditMode.selectThings(ids);
                     }
-                    @Override public void openAddReplacing(@NonNull String id) {
-                        mEditMode.openAddReplacing(id);
-                    }
                     @Nullable @Override public String statusPlace() {
                         return mEditMode.barStatusPlace();
                     }
@@ -41759,7 +41756,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             desktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
             if (desktop.isWorkspaceInFront()) {
                 // A new terminal on a Workspace joins it; the Workspace is made by sending it on.
-                desktop.onTool("window.send." + desktop.workspaceCount());
+                desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + desktop.workspaceCount());
             }
             // The user stays where they were: the new Workspace shows in the pages view, a tap goes in.
             if (!stay.equals(desktop.snapshot().current())) desktop.goTo(stay);

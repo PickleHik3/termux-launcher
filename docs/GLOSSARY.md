@@ -1390,11 +1390,9 @@ apps and pages. It opens on what fits the selection; a replace keeps the place, 
 it replaces. A tap places an item and a hold carries it to the place under the finger.
 _Avoid_: widget picker (a view it uses), Add widget, picker
 
-**Quick add** (edit mode, decided 2026-12-07):
-The short list for adding to the **Dock**: Apps row, App drawer, Search, Status, Extra keys, Macro
-and Custom. A hold on an empty Dock cell shows it as a menu at the cell; the Dock card's Add and the
-**Add sheet**'s Dock part show the same list. Extra keys and Custom turn the list to their own page.
-_Avoid_: popup menu, add menu, key wall
+**Quick add** (retired 2026-12-08):
+The short list for adding to the **Dock**, with its Extra keys and Custom pages. The **table** took
+its place; nothing shows it any more.
 
 **Status** (Dock item, decided 2026-12-07):
 The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
@@ -1425,9 +1423,30 @@ _Avoid_: preview, thumbnail, snapshot
 
 **Table** (edit mode, decided 2026-12-08; the shelf of 2026-12-07):
 The sheet of the **Layout tab** while nothing on the **board** is selected: everything the Dock can
-hold, as tiles. A tap adds to the aimed cell or the first free place, a hold then drag carries a new
-item onto the board. The one place Dock items are added: the **Add sheet** has no Dock section.
+hold, as tiles in four fixed columns under a search field. Its sections are Items (the blocks),
+Multiplexer, Launcher, Terminal, Extra keys and Macro; a tap on a section's heading folds it, and
+the fold is kept. A tap places a tile at the aimed cell or the first free place, where it flashes
+once and is not selected; a hold then drag carries it onto the board. The one place Dock items are
+added: the **Add sheet** has no Dock section. Its buttons come from the **catalogue**.
 _Avoid_: shelf, palette, add menu, quick add
+
+**Catalogue** (Dock, decided 2026-12-08):
+The one list of the buttons the **table** offers (`DockCatalogue`): each states its id, its glyph,
+its section and the value it carries, once. The table, its search, a placed button's face and its
+form read it. A button the catalogue does not list is not offered; one already stored still runs.
+_Avoid_: picker list, action list, quick add
+
+**Number button** (Dock, decided 2026-12-08):
+Go to pane, Go to Workspace or Send pane to Workspace: one tile in the **table** that offers the
+next number the layout does not hold, 1 to 15. The placed button shows its number, and its form
+steps it.
+_Avoid_: numbered action, index button
+
+**Sub-page** (edit mode, decided 2026-12-08):
+Replace, Tap or Swipe up for the selected Dock item: the **table** in the same sheet under the
+editor's back arrow. A tile fills the item's place or slot and the sub-page closes; the arrow or
+Back closes it and changes nothing.
+_Avoid_: picking sheet, action sheet, replace mode (the Add sheet's, which widgets keep)
 
 **Strip** (edit mode, decided 2026-12-07):
 The one row under the **miniature** naming the seven things edit mode changes: Global, Wallpaper,

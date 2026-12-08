@@ -67,9 +67,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Selects exactly {@code ids} (the newest last); an empty list clears the selection. */
         void selectThings(@NonNull List<String> ids);
 
-        /** Opens the one Add sheet to replace thing {@code id}. */
-        void openAddReplacing(@NonNull String id);
-
         /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
         @Nullable
         default String readings() {
@@ -147,7 +144,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Nullable private LauncherDockEditorHost mHost;
     @Nullable private DockEditorController mController;
     @Nullable private DockEditorOverlay mOverlay;
-    @Nullable private DockEditorSheet mSheet;
     @Nullable private DockEditorGestures mGestures;
     @Nullable private Runnable mChanged;
     private final int[] mAt = new int[2];
@@ -320,7 +316,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mSelectionWaitsOn = null;
     }
 
-    /** The editor's views for the visit: the overlay under edit mode's own, and the picking sheet. */
+    /** The editor's view for the visit: the overlay under edit mode's own. */
     private void makeViews(@NonNull LauncherDockEditorHost host, @NonNull DockEditorController controller) {
         Context context = host.activity();
         float density = context.getResources().getDisplayMetrics().density;
@@ -351,7 +347,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             }
         });
         mOverlay = overlay;
-        mSheet = new DockEditorSheet(context, controller, host, overlay);
         // Under edit mode's own views: its touch owner answers first, its cards and bar stay on top.
         // Only in the editor layer itself: with no editor host the Dock's overlay is not shown at all.
         ViewGroup layer = editorLayer(host.activity());
@@ -403,8 +398,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return false;
         Card card = controller.card();
-        return controller.sheetOpen() || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID)
-            || itemFormOpen();
+        return controller.sheetOpen() || sub() != null
+            || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) || itemFormOpen();
     }
 
     /** Whether Arrange's strip for the selected item is open as its full form. */
@@ -433,8 +428,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null) return false;
         Card card = controller.card();
         boolean question = card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
-        if (controller.sheetOpen()) controller.closeSheet();
-        else if (question) controller.closeCard();
+        // A form a sub-page opened (App, Macro) goes first, then the sub-page, then the item's form.
+        if (question) controller.closeCard();
+        else if (sub() != null) closeSubPage();
+        else if (controller.sheetOpen()) controller.closeSheet();
         else if (itemFormOpen()) toggleItemForm();
         return true;
     }
@@ -727,6 +724,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         // Linking or unlinking with Linux apps in front changes which layout is edited.
         if (controller.isOpen() && controller.linked() != mFollowedLinked && followFront()) return;
         if (mOverlay != null) mOverlay.update();
+        if (flashPlaced(controller)) {
+            render();
+            if (mChanged != null) mChanged.run();
+            return;
+        }
         // The model moved its selection (a step selected what it made or moved): edit mode follows,
         // once the Dock has laid out the place it names (the step's geometry is posted after it).
         List<String> ids = idsOf(controller.selection());
@@ -744,7 +746,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             mSelectionWaitsOn = null;
         }
         render();
-        if (mSheet != null && mSheet.isOpen()) mSheet.refresh();
         if (mChanged != null) mChanged.run();
     }
 
@@ -874,36 +875,31 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The holder Arrange's sheet shows a form in: left blank (not the selection's card) when no form is up. */
     @Nullable private FrameLayout mFormHolder;
 
+    /** Tap and Swipe up pick in a sub-page of the sheet: the table under a back arrow. */
     @Override
     public void showSheet() {
-        DockEditorSheet sheet = mSheet;
-        LauncherDockEditorHost host = mHost;
-        if (sheet == null || host == null) return;
-        if (sheet.getParent() == null) {
-            ViewGroup layer = editorLayer(host.activity());
-            if (layer != null) layer.addView(sheet, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        sheet.open();
+        DockEditorController controller = mController;
+        DockEdit.Spot spot = controller == null ? null : controller.selection().single();
+        if (controller == null || controller.picking() == null || spot == null) return;
+        openSub(controller.picking() == DockEditorController.Slot.TAP ? Sub.TAP : Sub.UP, spot);
     }
 
     @Override
     public void closeSheet() {
-        if (mSheet != null) mSheet.close();
+        if (mSub != Sub.TAP && mSub != Sub.UP) return;
+        mSub = null;
+        mSubSpot = null;
+        if (mFormChanged != null) mFormChanged.run();
     }
 
     @Override
     public void dispose() {
         DockEditorOverlay overlay = mOverlay;
-        DockEditorSheet sheet = mSheet;
         mOverlay = null;
-        mSheet = null;
+        mSub = null;
+        mSubSpot = null;
         mHolder = null;
         mHolderShows = null;
-        if (sheet != null) {
-            sheet.closeImmediate();
-            if (sheet.getParent() instanceof ViewGroup) ((ViewGroup) sheet.getParent()).removeView(sheet);
-        }
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
@@ -1406,11 +1402,104 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return shows ? mEditMode.readings() : null;
     }
 
-    /** The replace glyph: the one Add sheet, replacing the selected item in its place, size and row. */
+    /** The replace glyph: the table opens as the Replace sub-page. */
     private void replaceSelected() {
         DockEditorController controller = mController;
         DockEdit.Spot spot = controller == null ? null : controller.selection().single();
-        if (spot != null) mEditMode.openAddReplacing(itemId(spot));
+        if (spot != null) openSub(Sub.REPLACE, spot);
+    }
+
+    /** The replace glyph's tap, for a test. */
+    @VisibleForTesting
+    void replaceSelectedForTest() {
+        replaceSelected();
+    }
+
+    // ------------------------------------------------------------------------------ sub-pages
+
+    /** The sheet's sub-pages: the table under a back arrow, its tiles filling the selected item's slot. */
+    private enum Sub { REPLACE, TAP, UP }
+
+    @Nullable private Sub mSub;
+    /** The item the sub-page was opened for: it closes when anything else is selected. */
+    @Nullable private DockEdit.Spot mSubSpot;
+
+    private void openSub(@NonNull Sub sub, @NonNull DockEdit.Spot spot) {
+        mSub = sub;
+        mSubSpot = spot;
+        if (mFormChanged != null) mFormChanged.run();
+    }
+
+    /** The sub-page open now, or null: none, or its item is no longer the one selected. */
+    @Nullable
+    private Sub sub() {
+        DockEditorController controller = mController;
+        if (mSub == null || controller == null || !controller.isOpen()) return null;
+        if (mSubSpot == null || !mSubSpot.equals(controller.selection().single())) {
+            // Another selection let go of it for good: coming back to the item does not reopen it.
+            mSub = null;
+            mSubSpot = null;
+            return null;
+        }
+        return mSub;
+    }
+
+    @Nullable
+    @Override
+    public String subPage() {
+        Sub sub = sub();
+        LauncherDockEditorHost host = mHost;
+        if (sub == null || host == null) return null;
+        return host.activity().getString(sub == Sub.REPLACE ? R.string.dock_things_replace
+            : sub == Sub.TAP ? R.string.dock_editor_tap : R.string.dock_editor_swipe_up);
+    }
+
+    @Override
+    public void closeSubPage() {
+        DockEditorController controller = mController;
+        Sub sub = mSub;
+        if (sub == null) return;
+        mSub = null;
+        mSubSpot = null;
+        // Tap and Swipe up are the controller's pick: letting go of it is its to do.
+        if (sub != Sub.REPLACE && controller != null && controller.sheetOpen()) controller.closeSheet();
+        if (mFormChanged != null) mFormChanged.run();
+    }
+
+    @Override
+    public boolean tablePicks() {
+        return sub() != null;
+    }
+
+    /** Replace offers what can stand in the item's place; Tap and Swipe up offer every button, no block. */
+    @Override
+    public boolean tableOffers(@NonNull AddItem item) {
+        Sub sub = sub();
+        DockEdit.Spot spot = mSubSpot;
+        if (sub == null || spot == null) return false;
+        if (sub == Sub.REPLACE) return (buttonOf(item) != null || blockOf(item) != null) && canPlace(item, itemId(spot));
+        return blockOf(item) == null && entryOf(item) != null;
+    }
+
+    @Override
+    public void tablePick(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        Sub sub = sub();
+        DockEdit.Spot spot = mSubSpot;
+        if (controller == null || sub == null || spot == null) return;
+        if (sub == Sub.REPLACE) {
+            if (place(item, itemId(spot)) == null) return;
+            mSub = null;
+            mSubSpot = null;
+            if (mFormChanged != null) mFormChanged.run();
+            return;
+        }
+        // The controller is picking (pickFor): a button fills the slot and ends the pick, an
+        // entry with a form (App, Macro) opens it and the form's answer fills the slot.
+        DockButton button = buttonOf(item);
+        DockPickerCatalogue.Entry entry = entryOf(item);
+        if (button != null) controller.placeButton(button);
+        else if (entry != null) controller.picked(entry);
     }
 
     // ------------------------------------------------------------------------------ Add
@@ -1479,14 +1568,56 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (mOverlay != null) mOverlay.clearHold();
     }
 
-    /** Arrange's shelf: the catalogue of the layout being arranged with every block offered, placed ones too. */
+    /** The Layout tab's table: every block, placed ones too, then the catalogue's buttons for the layout edited. */
     @Nullable
     @Override
     public List<AddItem> shelfItems(@NonNull Context context) {
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.shelf(context, null, controller.kind(), host.statusPlace());
+        return DockAddEntries.shelf(context, controller.layout(), controller.kind(), host.statusPlace());
+    }
+
+    /** The item the table placed with a tap, until the Dock has laid out its place and it has flashed. */
+    @Nullable private DockEdit.Spot mFlashSpot;
+    /** The geometry the flash first waited on: a later one that still lacks the place ends the wait. */
+    @Nullable private Geometry mFlashWaitsOn;
+
+    @Override
+    public void tablePlaced(@NonNull String thingId) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        // The model selected what it placed; the Dock lays its place out in a pass after this
+        // one. Until then edit mode is not told of the selection: the item flashes, never a ring.
+        mFlashSpot = spotOf(thingId);
+        mFlashWaitsOn = null;
+        flashPlaced(controller);
+    }
+
+    /**
+     * The placed item's flash, once its place is laid out: it flashes there and the selection the
+     * step made is let go. True while the selection is the placed item's and so not edit mode's.
+     */
+    private boolean flashPlaced(@NonNull DockEditorController controller) {
+        DockEdit.Spot spot = mFlashSpot;
+        if (spot == null) return false;
+        if (!spot.equals(controller.selection().single())) {
+            mFlashSpot = null;
+            return false;
+        }
+        Geometry now = geometry();
+        boolean landed = landed(Collections.singletonList(itemId(spot)), now);
+        if (!landed && mFlashWaitsOn == null) mFlashWaitsOn = now;
+        if (!landed && now == mFlashWaitsOn) return true;
+        mFlashSpot = null;
+        mFlashWaitsOn = null;
+        if (landed && mOverlay != null) {
+            mOverlay.update();
+            mOverlay.flashSelected();
+        }
+        // This refreshes again, with nothing selected.
+        controller.select(Selection.NONE);
+        return true;
     }
 
     @Override
@@ -1620,13 +1751,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Nullable
     DockEditorController controller() {
         return mController;
-    }
-
-    /** The Tap / Swipe-up picking sheet, for a test. */
-    @VisibleForTesting
-    @Nullable
-    DockEditorSheet sheet() {
-        return mSheet;
     }
 
     /** The overlay, for a test. */

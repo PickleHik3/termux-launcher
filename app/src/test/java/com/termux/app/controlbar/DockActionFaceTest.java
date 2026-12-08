@@ -120,6 +120,22 @@ public class DockActionFaceTest {
                 && !"edit_mode.open".equals(id)) unexpected.add(id);
         }
         assertTrue("actions with no glyph: " + unexpected, unexpected.isEmpty());
-        assertTrue(DockActionFace.icon(DockAct.action("pane.root_shell")) != 0);
+    }
+
+    /** A number button's face carries its number; an old id says its successor's. */
+    @Test
+    public void aNumberButtonSaysItsNumber() {
+        assertEquals("3", DockButtonDrawer.numberOf(DockAct.action("pane.go.3")));
+        assertEquals("12", DockButtonDrawer.numberOf(DockAct.action("workspace.go.12")));
+        assertEquals("4", DockButtonDrawer.numberOf(DockAct.action("window.send.4")));
+        assertNull(DockButtonDrawer.numberOf(DockAct.action("pane.new")));
+        assertNull(DockButtonDrawer.numberOf(DockAct.key("3")));
+    }
+
+    /** The Text field wears its own glyph, not the keyboard's. */
+    @Test
+    public void theTextFieldHasItsOwnGlyph() {
+        assertEquals(com.termux.R.drawable.ic_dk_text_field, DockActionFace.icon(DockAct.textField()));
+        assertTrue(DockActionFace.icon(DockAct.action("keyboard")) != DockActionFace.icon(DockAct.textField()));
     }
 }
