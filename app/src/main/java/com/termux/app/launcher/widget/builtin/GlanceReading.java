@@ -255,7 +255,7 @@ public final class GlanceReading implements BatterySource.Listener {
 
     /** Line two's words, from the app's strings. */
     @NonNull GlanceLayoutPlanner.Words words() {
-                boolean is24 = is24();
+        boolean is24 = is24();
         return new GlanceLayoutPlanner.Words() {
             @NonNull @Override public String time(long epochMs) {
                 ZonedDateTime at = ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMs),

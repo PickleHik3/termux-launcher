@@ -24344,6 +24344,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (widgets == null) return null;
             // The pane can be rebuilt, and its services with it: a reading follows its pane.
             if (mGlanceReading == null || mGlanceReadingFor != widgets) {
+                if (mGlanceReading != null) mGlanceReading.stop();
                 mGlanceReading = new com.termux.app.launcher.widget.builtin.GlanceReading(
                     TermuxActivity.this, widgets.builtins().services());
                 mGlanceReadingFor = widgets;

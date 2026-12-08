@@ -666,6 +666,9 @@ public final class TerminalCommandPaletteController
         mMode = Mode.LIST;
         mCaptureStroke = "";
         mCaptureConflict = null;
+        // Every way shut gives the reading back: a reading left started is held by the battery
+        // source for the life of the process, and holds the activity with it.
+        stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.reset(0f);
@@ -2424,9 +2427,11 @@ public final class TerminalCommandPaletteController
 
     private void setGlanceOffer(boolean offer) {
         mHandler.removeCallbacks(mGlanceOfferEnd);
-        if (mGlanceOffer == offer || !mOpen || mView == null) return;
-        mGlanceOffer = offer;
+        if (!mOpen || mView == null) return;
+        // A second hold on a standing offer starts its time again.
         if (offer) mHandler.postDelayed(mGlanceOfferEnd, GLANCE_OFFER_MS);
+        if (mGlanceOffer == offer) return;
+        mGlanceOffer = offer;
         applyGlance();
     }
 

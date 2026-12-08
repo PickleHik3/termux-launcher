@@ -221,6 +221,40 @@ public class CommandPaletteGlanceTest {
     }
 
     @Test
+    public void dismissImmediatelyGivesTheReadingBack() {
+        FakeCommandPaletteHost host = hostWithViews();
+        host.glance = new GlanceReading(host.context(),
+            new BuiltinWidgetServices(host.context(), WIDGETS));
+        DrawerSettings.setPaletteGlance(host.context(), true);
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+
+        palette.show();
+        assertTrue("started while open", ReflectionHelpers.getField(host.glance, "onChanged") != null);
+        palette.dismissImmediately();
+
+        assertTrue("stopped by the close that does not animate",
+            ReflectionHelpers.getField(host.glance, "onChanged") == null);
+    }
+
+    @Test
+    public void aSecondHoldStillEndsTheOfferInItsTime() {
+        FakeCommandPaletteHost host = hostWithViews();
+        host.glance = new GlanceReading(host.context(),
+            new BuiltinWidgetServices(host.context(), WIDGETS));
+        DrawerSettings.setPaletteGlance(host.context(), true);
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        palette.show();
+
+        palette.onGlanceLongPressed();
+        palette.onGlanceLongPressed();
+        assertTrue(ReflectionHelpers.<Boolean>getField(palette, "mGlanceOffer"));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(4100));
+
+        assertFalse(ReflectionHelpers.<Boolean>getField(palette, "mGlanceOffer"));
+        palette.dismissImmediately();
+    }
+
+    @Test
     public void aHostWithNoWidgetsShowsNoLine() {
         FakeCommandPaletteHost host = hostWithViews();
         DrawerSettings.setPaletteGlance(host.context(), true);

@@ -363,7 +363,7 @@ public final class CommandPaletteView extends View {
     private final RectF mGlanceEndRect = new RectF();
     /**
      * The Glance line's two icons, the sky's and the item's, as the Home widget draws them. Made
-     * when the line or the inks change, never in a draw; null for none.
+     * once after the line or the inks change, at the next draw, and kept; null for none.
      */
     @Nullable private Drawable mGlanceSky;
     @Nullable private Drawable mGlanceItemIcon;
