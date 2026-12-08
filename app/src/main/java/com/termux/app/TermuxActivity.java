@@ -838,6 +838,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final long STATS_LAZY_MULTIPLIER = com.termux.app.chrome.LazyCadence.MULTIPLIER;
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
     @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
+
+    /** The weather card's skies follow the status bar's style: line on Calm, filled on Expressive. */
+    @NonNull private com.termux.app.statusbar.WeatherIcons.Set weatherCardSkySet() {
+        boolean expressive = mPreferences != null
+            && com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle());
+        return expressive ? com.termux.app.statusbar.WeatherIcons.Set.FILLED
+            : com.termux.app.statusbar.WeatherIcons.Set.LINE;
+    }
     /** Fork-native sessions list dropped beneath the status-row session chip. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
         new TerminalFrameMetricsMonitor();
@@ -39478,6 +39487,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         if (mWeatherCardView != null && mStatusCardHost.isShowing()) {
+            mWeatherCardView.setSkySet(weatherCardSkySet());
             mWeatherCardView.bind(weather);
         }
         if (mControlBar != null) mControlBar.onWeather(weather);
@@ -39503,6 +39513,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWeatherCardView = new com.termux.app.statusbar.WeatherCardView(this);
         }
         detachFromParent(mWeatherCardView);
+        mWeatherCardView.setSkySet(weatherCardSkySet());
         mWeatherCardView.bind(ensureWeatherController().cache());
         ensureWeatherController().refreshIfStale();
         setWidgetAccent(anchor, true);
