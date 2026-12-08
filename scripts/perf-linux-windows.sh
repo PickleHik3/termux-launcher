@@ -632,7 +632,7 @@ take_run_lock() {
   if [ "$(runas "mkdir \"$dirq\" 2>/dev/null && echo y" || true)" != y ]; then
     held="$(runas "cat \"$dirq/lock\" 2>/dev/null" | head -1 || true)"
     read -r otag ohost opid <<<"$held"
-    if [ -z "$otag" ] || [ "$ohost" != "$(hostname)" ] || kill -0 "$opid" 2>/dev/null; then
+    if [ -z "$otag" ] || [ "$ohost" != "$(uname -n)" ] || kill -0 "$opid" 2>/dev/null; then
       die "another run holds the device folder $RUN_DIR_NAME (lock: '${held:-none}'; this run is $TAG, pid $$): not starting. If no run is going, remove the folder on the device by hand."
     fi
     left="$(runas "TAG=$otag; $DEV_TAGGED" | head -1 || true)"
@@ -644,7 +644,7 @@ take_run_lock() {
     echo "perf-linux-windows: NOTE: taking over the device folder of a stale run ($otag, host pid $opid gone, no tagged process, no restore owed)" >&2
     runas "rm -rf \"$dirq\"; mkdir \"$dirq\"" >/dev/null 2>&1 || true
   fi
-  runas "printf '%s %s %s\\n' '$TAG' '$(hostname)' '$$' > \"$dirq/lock\"" >/dev/null
+  runas "printf '%s %s %s\\n' '$TAG' '$(uname -n)' '$$' > \"$dirq/lock\"" >/dev/null
   [ "$(runas "cut -d' ' -f1 \"$dirq/lock\"" | head -1)" = "$TAG" ] || die "could not take the lock in the device folder"
   RUN_OWNED=1
 }
