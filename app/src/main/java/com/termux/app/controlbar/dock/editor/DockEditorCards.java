@@ -114,6 +114,13 @@ public final class DockEditorCards {
         LinearLayout column = DockEditorLook.card(context, holder, button == null
             ? context.getString(R.string.dock_editor_card_button) : kindName(context, button.tap().kind()));
         if (button == null) return;
+        int number = controller.selectedNumber();
+        if (number > 0) {
+            // A number button's value: which pane or Workspace it goes to.
+            stepper(context, column, R.string.dock_editor_number, String.valueOf(number), number > 1,
+                number < com.termux.app.controlbar.dock.DockCatalogue.MAX_NUMBER,
+                () -> controller.setNumber(number - 1), () -> controller.setNumber(number + 1));
+        }
         valueRow(context, column, context.getString(R.string.dock_editor_tap), describe(context, button.tap()),
             false, v -> controller.pickFor(Slot.TAP), null);
         valueRow(context, column, context.getString(R.string.dock_editor_swipe_up), button.up() == null

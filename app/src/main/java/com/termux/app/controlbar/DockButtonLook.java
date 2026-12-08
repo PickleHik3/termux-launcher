@@ -35,6 +35,8 @@ public final class DockButtonLook {
     static final float UP_END_DP = 5f;
     /** An action's icon as the second key, dp. */
     static final float UP_GLYPH_DP = 12f;
+    /** A number button's number stands this far above its cap's bottom, at the cap's end. */
+    static final float NUMBER_BOTTOM_DP = 3f;
     /** A button with nothing to act on: its ink. */
     static final float DIM_INK = 0.45f;
     /** The plate's fill pressed (the ink) and armed (the accent). */

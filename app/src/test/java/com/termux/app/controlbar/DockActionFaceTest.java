@@ -121,4 +121,14 @@ public class DockActionFaceTest {
         }
         assertTrue("actions with no glyph: " + unexpected, unexpected.isEmpty());
     }
+
+    /** A number button's face carries its number; an old id says its successor's. */
+    @Test
+    public void aNumberButtonSaysItsNumber() {
+        assertEquals("3", DockButtonDrawer.numberOf(DockAct.action("pane.go.3")));
+        assertEquals("12", DockButtonDrawer.numberOf(DockAct.action("workspace.go.12")));
+        assertEquals("4", DockButtonDrawer.numberOf(DockAct.action("window.send.4")));
+        assertNull(DockButtonDrawer.numberOf(DockAct.action("pane.new")));
+        assertNull(DockButtonDrawer.numberOf(DockAct.key("3")));
+    }
 }

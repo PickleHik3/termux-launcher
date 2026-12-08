@@ -267,6 +267,7 @@
     <string name="dock_board_more_rows">More rows</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
+    <string name="dock_editor_number">Number</string>
     <string name="dock_table_items">Items</string>
     <string name="dock_table_multiplexer">Multiplexer</string>
     <string name="dock_table_launcher">Launcher</string>

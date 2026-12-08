@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
+import com.termux.shared.termux.tools.ToolAliases;
+import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
@@ -1434,6 +1436,25 @@ public final class DockEditorController {
         DockEdit.Spot spot = mSelection.single();
         if (current == null || spot == null || current.up() == null) return;
         step(DockEdit.setButton(layouts(), mKind, spot, current.withUp(null)), spot);
+    }
+
+    /** The number the selected button's tap carries (3 for Go to pane 3), or -1 when it is no number button. */
+    public int selectedNumber() {
+        DockButton current = selectedButton();
+        if (current == null || current.tap().kind() != DockAct.Kind.ACTION) return -1;
+        return DockCatalogue.numberOf(ToolAliases.canonical(current.tap().value()));
+    }
+
+    /** The item form's number row: the selected number button goes to {@code number} instead, 1 to {@link DockCatalogue#MAX_NUMBER}. */
+    public void setNumber(int number) {
+        DockButton current = selectedButton();
+        DockEdit.Spot spot = mSelection.single();
+        int now = selectedNumber();
+        if (current == null || spot == null || now < 0 || number == now) return;
+        if (number < 1 || number > DockCatalogue.MAX_NUMBER) return;
+        String action = ToolAliases.canonical(current.tap().value());
+        String prefix = action.substring(0, action.length() - String.valueOf(now).length());
+        step(DockEdit.setButton(layouts(), mKind, spot, current.withTap(DockAct.action(prefix + number))), spot);
     }
 
     /** The Row card's "Shows". */

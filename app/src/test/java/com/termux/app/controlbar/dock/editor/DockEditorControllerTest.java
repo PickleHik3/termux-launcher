@@ -611,6 +611,28 @@ public class DockEditorControllerTest {
         assertEquals(2, controller.changes());
     }
 
+    /** A number button's form steps its number, 1 to the greatest, keeping its swipe up and label; Undo takes a step back. */
+    @Test
+    public void aNumberButtonsFormStepsItsNumber() {
+        controller.open();
+        assertTrue(controller.placeButton(DockButton.of(DockAct.action("pane.go.2")).withLabel("two")));
+        DockEdit.Spot spot = controller.selection().single();
+        assertNotNull(spot);
+        assertEquals(2, controller.selectedNumber());
+        controller.setNumber(3);
+        DockButton stepped = controller.itemAt(spot).button();
+        assertEquals("pane.go.3", stepped.tap().value());
+        assertEquals("two", stepped.label());
+        controller.setNumber(0);
+        controller.setNumber(com.termux.app.controlbar.dock.DockCatalogue.MAX_NUMBER + 1);
+        assertEquals("out of range changes nothing", 3, controller.selectedNumber());
+        controller.undo();
+        assertEquals("pane.go.2", controller.itemAt(spot).button().tap().value());
+        // Any other button has no number.
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        assertEquals(-1, controller.selectedNumber());
+    }
+
     @Test
     public void aLabelGoesToTheButtonItWasTypedFor() {
         controller.open();
