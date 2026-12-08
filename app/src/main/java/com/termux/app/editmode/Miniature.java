@@ -81,8 +81,10 @@ final class Miniature {
     /**
      * Stands the shell at {@code pose}; {@code shellX} and {@code shellY} are its unscaled top-left
      * on screen. {@code animate} glides from the pose it stands at (a sheet height change);
-     * otherwise it jumps. The pose it already stands or glides at does nothing, unless the shell
-     * changed size (its clip and touch bounds are measured from it).
+     * otherwise it jumps, except while a glide runs and the shell has not moved or changed size:
+     * then the glide keeps running and ends at {@code pose} (the Dock reports the board's rect a
+     * frame after Arrange's glide began). The pose it already stands or glides at does nothing,
+     * unless the shell changed size (its clip and touch bounds are measured from it).
      */
     void show(@NonNull MiniatureGeometry.Pose pose, float shellX, float shellY, boolean animate) {
         BottomInsetFrameLayout shell = mShell;
@@ -94,6 +96,11 @@ final class Miniature {
         mShellWidth = shell.getWidth();
         mShellHeight = shell.getHeight();
         if (mShown && pose.sameAs(mTo) && !resized && !moved) return;
+        if (!animate && gliding() && !resized && !moved && mFrom != null) {
+            mTo = pose;
+            write(mFrom, pose, mT);
+            return;
+        }
         MiniatureGeometry.Pose from = mTo;
         ValueAnimator running = mMove;
         mMove = null;
@@ -113,15 +120,18 @@ final class Miniature {
         move.addUpdateListener(animation -> {
             if (!mShown || mMove != animation) return;
             mT = (float) animation.getAnimatedValue();
-            write(from, pose, mT);
+            // The target as it is now: a glide may be given a new one while it runs.
+            MiniatureGeometry.Pose to = mTo;
+            if (to != null) write(from, to, mT);
         });
         move.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 if (mMove != animation) return;
                 mMove = null;
                 mT = 1f;
-                mFrom = pose;
-                if (mShown) write(pose, pose, 1f);
+                MiniatureGeometry.Pose end = mTo;
+                mFrom = end;
+                if (mShown) write(end, end, 1f);
             }
         });
         mMove = move;
