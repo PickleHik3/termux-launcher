@@ -98,8 +98,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Home Dock row 1 shown | `bar.home.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Home Dock shows. |
 | Home Dock row 2 | `bar.home.row.2` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 2 of the Home Dock, left to right. |
 | Home Dock row 2 shown | `bar.home.row.2.show` | always, keyboard down or typing, then optionally , every page | always | When row 2 of the Home Dock shows. |
-| Home Dock row 3 | `bar.home.row.3` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 3 of the Home Dock, left to right. |
-| Home Dock row 3 shown | `bar.home.row.3.show` | always, keyboard down or typing, then optionally , every page | always | When row 3 of the Home Dock shows. |
 | Terminal Dock cells | `bar.terminal.cells` | 6 to 12 | 10 | How many cells wide the Terminal Dock is. |
 | Terminal Dock row height | `bar.terminal.row_height` | 36 to 56 | 44 | How tall a button row of the Terminal Dock is, in dp. |
 | Terminal Dock row 1 | `bar.terminal.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Terminal Dock, left to right. |
