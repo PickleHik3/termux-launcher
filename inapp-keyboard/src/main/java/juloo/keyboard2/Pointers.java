@@ -596,10 +596,12 @@ public final class Pointers implements Handler.Callback
   {
     ptr.held = true;
     // The Terl key held (local addition, see UPSTREAM.md): the host shows the bindings while it
-    // is down, and letting go ends it instead of latching, since the hold was for reading.
+    // is down, and letting go ends it instead of latching, since the hold was for reading. The
+    // finger stays the Terl key wherever it drifts until it lifts: a thumb rolling back to Ctrl's
+    // centre would otherwise turn it into Ctrl, and its release would never end the hold.
     if (KeyValue.isTerlKey(ptr.value))
     {
-      ptr.flags &= ~FLAG_P_LATCHABLE;
+      ptr.flags = (ptr.flags & ~FLAG_P_LATCHABLE) | FLAG_P_GESTURE_LOCKED;
       _handler.onLeaderHeld(true);
       return;
     }

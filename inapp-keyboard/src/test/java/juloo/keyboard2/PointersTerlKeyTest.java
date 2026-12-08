@@ -121,6 +121,30 @@ public class PointersTerlKeyTest
 
   /** A cancelled stream that drops the held Terl key ends the hold too. */
   @Test
+  public void aHoldThatDriftsAcrossCtrlStillEndsWhenLetGo()
+  {
+    swipeToTerl(0);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(LONG_PRESS_MS + 50));
+    tapLetter(1);
+    // The holding thumb rolls across Ctrl to a side with nothing on it.
+    pointers.onTouchMove(20f, 20f, 0);
+    pointers.onTouchUp(0);
+    assertEquals(Arrays.asList(true, false), handler.held);
+    assertEquals(Arrays.asList("a+terl"), handler.ups);
+  }
+
+  @Test
+  public void aHoldThatDriftsBackToCtrlsCentreLeavesNothingLatched()
+  {
+    swipeToTerl(0);
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(LONG_PRESS_MS + 50));
+    pointers.onTouchMove(52f, 50f, 0);
+    pointers.onTouchUp(0);
+    assertEquals(Arrays.asList(true, false), handler.held);
+    assertEquals(0, pointers.getModifiers().size());
+  }
+
+  @Test
   public void aDroppedHoldEndsAHold()
   {
     swipeToTerl(0);
