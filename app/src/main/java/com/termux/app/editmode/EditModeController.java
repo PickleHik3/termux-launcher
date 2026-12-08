@@ -986,6 +986,19 @@ public final class EditModeController {
         mStage = null;
         mThingStrip = null;
         mBoardMeter = null;
+        mArrangeGround = null;
+        mArrangeHead = null;
+        mLayoutSwitch = null;
+        mTypingButton = null;
+        mBoardLine = null;
+        mCellsValue = null;
+        mRowsValue = null;
+        mFewerCells = null;
+        mMoreCells = null;
+        mFewerRows = null;
+        mMoreRows = null;
+        mArrangeStrip = null;
+        mArrangeHint = null;
         mBinView = null;
         mGhostView = null;
         mBinGlyph = null;
@@ -1292,10 +1305,18 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         mThingStrip = new EditThingStrip(context, this::stripTap);
         overlay.addView(mThingStrip, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        // Arrange's meter line under the board: how many cells are free.
-        mBoardMeter = buildBoardMeter(context);
-        overlay.addView(mBoardMeter, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
-        setVisible(mBoardMeter, false);
+        // Arrange's sheet under the bar, its head and its meter line (the strip and shelf are a card).
+        // The head and the line stay laid out while hidden, so the board's pose knows their heights.
+        mArrangeGround = new ArrangeGround(context);
+        overlay.addView(mArrangeGround, topParams(ViewGroup.LayoutParams.MATCH_PARENT));
+        look().track(mArrangeGround, dp(CARD_RADIUS_DP), true);
+        setVisible(mArrangeGround, false);
+        mArrangeHead = buildArrangeHead(context);
+        overlay.addView(mArrangeHead, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
+        mArrangeHead.setVisibility(View.INVISIBLE);
+        mBoardLine = buildBoardLine(context);
+        overlay.addView(mBoardLine, topParams(ViewGroup.LayoutParams.WRAP_CONTENT));
+        mBoardLine.setVisibility(View.INVISIBLE);
         mHandle = buildHandle(context);
         overlay.addView(mHandle, topParams(dp(MiniatureGeometry.HANDLE_DP)));
         mCard = buildKeyboardCard(context);
@@ -3017,11 +3038,40 @@ public final class EditModeController {
 
     /** Whether Arrange stands: the Dock at full size under the bar as the board, the shelf or a Dock thing's card. */
     private boolean mArranging;
-    /** Arrange's meter line, its bin (in the bar's place while carrying) and its shelf card. */
+    /**
+     * Arrange's sheet (prototype 4): the ground under the bar with the board's hole, its head (the
+     * title, the Home | Terminal switch, the keyboard button), its meter line (the cells used, the
+     * Cells and Rows steppers), and the column under it (the strip, the shelf's heading and the
+     * shelf); the bin stands in the bar's place while carrying.
+     */
+    @Nullable private ArrangeGround mArrangeGround;
+    @Nullable private LinearLayout mArrangeHead;
+    @Nullable private EditCardTabs mLayoutSwitch;
+    @Nullable private EditGlyphButton mTypingButton;
+    @Nullable private LinearLayout mBoardLine;
     @Nullable private TextView mBoardMeter;
+    @Nullable private TextView mCellsValue;
+    @Nullable private TextView mRowsValue;
+    @Nullable private TextView mFewerCells;
+    @Nullable private TextView mMoreCells;
+    @Nullable private TextView mFewerRows;
+    @Nullable private TextView mMoreRows;
     @Nullable private FrameLayout mBinView;
     @Nullable private EditGlyphButton mBinGlyph;
-    @Nullable private ScrollView mShelfCard;
+    @Nullable private LinearLayout mShelfCard;
+    @Nullable private FrameLayout mArrangeStrip;
+    @Nullable private TextView mArrangeHint;
+    /** The head's title (prototype 4's 17 px) and the Home | Terminal switch's width (170 px), sp and dp. */
+    private static final int ARRANGE_TITLE_SP = 19;
+    private static final int LAYOUT_SWITCH_DP = 189;
+    /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
+    private static final int BOARD_LINE_SP = 12;
+    private static final int BOARD_STEP_DP = 24;
+    /** The shelf's heading (10 px), sp, and its letter spacing (0.6 px), em. */
+    private static final int SHELF_HEADING_SP = 11;
+    private static final float SHELF_HEADING_SPACING = 0.06f;
+    /** The most of the column under the board the strip takes; the shelf keeps the rest. */
+    private static final float STRIP_MOST_SHARE = 0.5f;
     private final int[] mDockRect = new int[4];
     @NonNull private final android.graphics.RectF mBinRect = new android.graphics.RectF();
     /** The free cells and the Dock the shelf was last filled for, so it is refilled only on a change. */
@@ -3100,7 +3150,8 @@ public final class EditModeController {
         if (board == null || !board.dockRect(mDockRect)) return null;
         // The shell's own px: the Dock's rect on screen at full size, from the shell's unscaled corner.
         return MiniatureGeometry.board(room, mDockRect[0] - mShellAt[0], mDockRect[1] - mShellAt[1],
-            mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1]);
+            mDockRect[2] - mShellAt[0], mDockRect[3] - mShellAt[1],
+            mArrangeHead == null ? 0 : mArrangeHead.getHeight(), mBoardLine == null ? 0 : mBoardLine.getHeight());
     }
 
     /** The Dock editor's form card, built once for Arrange; its view is kept with the thing cards'. */
@@ -3139,47 +3190,141 @@ public final class EditModeController {
         return true;
     }
 
-    /** The shelf in the sheet: the Add sheet's Dock entries as tiles under a title and one line. */
+    /**
+     * The column under the board: the strip (the hint, or the selected row's or item's card), the
+     * shelf's heading, then the shelf, which scrolls and takes what is left.
+     */
     private void showShelf() {
         hideCards();
-        FrameLayout overlay = mOverlay;
-        if (overlay == null) return;
-        if (showArrangeForm()) return;
-        if (mShelfCard == null) {
-            Context context = mHost.context();
-            ScrollView panel = scrollPanel(context);
-            LinearLayout card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.VERTICAL);
-            int pad = dp(16);
-            card.setPadding(pad, pad, pad, pad / 2);
-            card.addView(text(context, R.string.dock_board_shelf, 18, com.google.android.material.R.attr.colorOnSurface));
-            card.addView(text(context, R.string.dock_board_shelf_line, 13,
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
-            View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
-            if (shelf != null) card.addView(shelf, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            panel.addView(card);
-            overlay.addView(panel, overlay.indexOfChild(mMeter), cardParams());
-            mShelfCard = panel;
-            mShelfFor = Integer.MIN_VALUE;
-        }
-        setVisible(mShelfCard, true);
+        if (mOverlay == null || showArrangeForm()) return;
+        ensureShelfCard();
+        if (mShelfCard != null) setVisible(mShelfCard, true);
+        refreshStripHint();
         refresh();
         place();
     }
 
-    /** The meter line's words, and the shelf's tiles when the Dock they were made for changed. */
+    /** A Dock row's or item's card in Arrange: in the strip's place, the shelf under it. */
+    private void showStripCard(@NonNull ThingCard card, @NonNull Thing thing, @NonNull String key) {
+        hideCards();
+        if (mOverlay == null || showArrangeForm()) return;
+        ensureShelfCard();
+        FrameLayout strip = mArrangeStrip;
+        if (strip == null || mShelfCard == null) return;
+        View view = mThingCardViews.get(key);
+        if (view == null || mThingCardsBuilt.get(key) != card || view.getParent() != strip) {
+            if (view != null) {
+                look().forget(view);
+                if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            }
+            view = card.build(mHost.context(), thing);
+            strip.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            mThingCardViews.put(key, view);
+            mThingCardsBuilt.put(key, card);
+        }
+        setVisible(mShelfCard, true);
+        mThingCardOpen = card;
+        mThingCardView = view;
+        setVisible(view, true);
+        card.shown(thing);
+        refreshStripHint();
+        refresh();
+        place();
+    }
+
+    /** The hint stands in the strip while no card does. */
+    private void refreshStripHint() {
+        TextView hint = mArrangeHint;
+        FrameLayout strip = mArrangeStrip;
+        if (hint == null || strip == null) return;
+        View card = mThingCardView;
+        setVisible(hint, card == null || card.getParent() != strip || card.getVisibility() != View.VISIBLE);
+    }
+
+    /** Builds the column under the board once: the strip in one inset panel, the heading, the shelf. */
+    private void ensureShelfCard() {
+        FrameLayout overlay = mOverlay;
+        if (mShelfCard != null || overlay == null) return;
+        Context context = mHost.context();
+        float density = context.getResources().getDisplayMetrics().density;
+        int gap = dp(GAP_DP);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        // The strip takes at most its share of the column; a taller card scrolls inside it.
+        ScrollView stripScroll = new ScrollView(context) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    heightMeasureSpec = MeasureSpec.makeMeasureSpec(
+                        Math.round(MeasureSpec.getSize(heightMeasureSpec) * STRIP_MOST_SHARE), MeasureSpec.AT_MOST);
+                }
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        };
+        stripScroll.setVerticalScrollBarEnabled(false);
+        FrameLayout strip = new FrameLayout(context);
+        TextView hint = text(context, R.string.dock_board_hint, BOARD_LINE_SP + 1,
+            com.google.android.material.R.attr.colorOnSurfaceVariant);
+        hint.setSingleLine(false);
+        hint.setEllipsize(null);
+        hint.setPadding(0, gap, 0, gap);
+        strip.addView(hint, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        stripScroll.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        column.addView(stripScroll);
+        EditCardTabs.dressPanel(stripScroll, density);
+        TextView heading = text(context, R.string.dock_shelf_heading, SHELF_HEADING_SP,
+            com.google.android.material.R.attr.colorOnSurfaceVariant);
+        heading.setAllCaps(true);
+        heading.setLetterSpacing(SHELF_HEADING_SPACING);
+        heading.setPadding(gap, gap / 2, gap, gap / 2);
+        column.addView(heading);
+        ScrollView shelfScroll = new ScrollView(context);
+        shelfScroll.setVerticalScrollBarEnabled(false);
+        shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        View shelf = mAddSheet == null ? null : mAddSheet.shelf(context);
+        if (shelf != null) {
+            shelf.setPadding(gap, gap / 2, gap, 3 * gap);
+            shelfScroll.addView(shelf, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        column.addView(shelfScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        overlay.addView(column, overlay.indexOfChild(mMeter), cardParams());
+        mShelfCard = column;
+        mArrangeStrip = strip;
+        mArrangeHint = hint;
+        mShelfFor = Integer.MIN_VALUE;
+    }
+
+    /**
+     * The head's switch and keyboard button, the meter line's words and steppers, the strip's hint,
+     * and the shelf's tiles when the Dock they were made for changed. Each is set only when it changed.
+     */
     private void refreshBoardMeter(@NonNull Context context) {
         DockBoard board = mArranging ? board() : null;
         if (board == null) return;
         int free = board.freeCells();
+        int total = board.totalCells();
         TextView meter = mBoardMeter;
         if (meter != null) {
-            String words = context.getResources().getQuantityString(R.plurals.dock_board_free, free, free);
-            if (!words.contentEquals(meter.getText())) meter.setText(words);
+            CharSequence words = meterWords(context, Math.max(0, total - free), total);
+            if (!words.toString().contentEquals(meter.getText())) meter.setText(words);
         }
-        int shelfFor = free * 31 + (board.typingShown() ? 1 : 0)
-            + 2 * (mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : 0);
+        setTextIfChanged(mCellsValue, String.valueOf(board.cellsAcross()));
+        setTextIfChanged(mRowsValue, String.valueOf(board.rowsShown()));
+        dimStep(mFewerCells, board.canStepCells(-1));
+        dimStep(mMoreCells, board.canStepCells(1));
+        dimStep(mFewerRows, board.canStepRows(-1));
+        dimStep(mMoreRows, board.canStepRows(1));
+        int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
+        EditCardTabs layouts = mLayoutSwitch;
+        int layout = front == EditPlaces.HOME ? 0 : 1;
+        if (layouts != null && layouts.selected() != layout) layouts.select(layout);
+        if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
+        refreshStripHint();
+        int shelfFor = (free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front;
         if (mShelfCard != null && mShelfCard.getVisibility() == View.VISIBLE && shelfFor != mShelfFor
             && mAddSheet != null) {
             mShelfFor = shelfFor;
@@ -3187,10 +3332,146 @@ public final class EditModeController {
         }
     }
 
+    /** "22 of 40 cells used": the two numbers in the ink and strong, the rest in the line's muted ink. */
+    @NonNull
+    private static CharSequence meterWords(@NonNull Context context, int used, int total) {
+        String template = context.getResources().getQuantityString(R.plurals.dock_board_used, total);
+        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(context);
+        return android.text.TextUtils.expandTemplate(template, strong(String.valueOf(used), ink),
+            strong(String.valueOf(total), ink));
+    }
+
+    @NonNull
+    private static CharSequence strong(@NonNull String words, int ink) {
+        android.text.SpannableString out = new android.text.SpannableString(words);
+        out.setSpan(new android.text.style.ForegroundColorSpan(ink), 0, words.length(), 0);
+        out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, words.length(), 0);
+        return out;
+    }
+
+    private static void setTextIfChanged(@Nullable TextView view, @NonNull String words) {
+        if (view != null && !words.contentEquals(view.getText())) view.setText(words);
+    }
+
+    /** A stepper button that cannot act is dimmed; a tap on it still says why. */
+    private static void dimStep(@Nullable View button, boolean can) {
+        float alpha = can ? 1f : DISABLED_ALPHA;
+        if (button != null && button.getAlpha() != alpha) button.setAlpha(alpha);
+    }
+
+    /** One step of Arrange's Cells or Rows stepper; a refused one is said by the Dock in its own words. */
+    private void stepBoard(boolean cells, int by) {
+        DockBoard board = mArranging ? board() : null;
+        if (board == null) return;
+        if (cells) board.stepCells(by);
+        else board.stepRows(by);
+        refresh();
+        place();
+    }
+
+    /**
+     * Arrange's head: "Dock" at the start; at the end the Home | Terminal switch (the cards' tab
+     * row: its track and chosen segment) and the keyboard button that shows the rows that appear
+     * only while typing.
+     */
+    @NonNull
+    private LinearLayout buildArrangeHead(@NonNull Context context) {
+        LinearLayout head = new LinearLayout(context);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        int gap = dp(GAP_DP);
+        head.setPadding(gap, gap / 2, 0, gap / 2);
+        TextView title = text(context, R.string.dock_board_dock, ARRANGE_TITLE_SP,
+            com.google.android.material.R.attr.colorOnSurface);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (mHost instanceof PlaceHost) {
+            CharSequence[] labels = {context.getString(R.string.dock_board_home),
+                context.getString(R.string.dock_board_terminal)};
+            View[] groups = {new View(context), new View(context)};
+            EditCardTabs layouts = EditCardTabs.build(context, labels, groups, 0, index -> {
+                if (index == 0) showPlace(EditPlaces.HOME);
+                else showWorkspace();
+            });
+            head.addView(layouts.row(), new LinearLayout.LayoutParams(dp(LAYOUT_SWITCH_DP),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            mLayoutSwitch = layouts;
+        }
+        EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard,
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF),
+            MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
+        typing.dim(true);
+        typing.say(context.getString(R.string.edit_mode_preview_keyboard));
+        typing.setOnClickListener(view -> toggleKeyboardPreview());
+        head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mTypingButton = typing;
+        return head;
+    }
+
+    /** Arrange's meter line: "22 of 40 cells used" at the start, the Cells and Rows steppers at the end. */
+    @NonNull
+    private LinearLayout buildBoardLine(@NonNull Context context) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(dp(GAP_DP), 0, 0, 0);
+        mBoardMeter = buildBoardMeter(context);
+        line.addView(mBoardMeter, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        line.addView(boardLabel(context, R.string.dock_board_cells));
+        mFewerCells = boardStep(context, "\u2212", R.string.dock_board_fewer_cells, view -> stepBoard(true, -1));
+        line.addView(mFewerCells);
+        mCellsValue = boardLabel(context, 0);
+        line.addView(mCellsValue);
+        mMoreCells = boardStep(context, "+", R.string.dock_board_more_cells, view -> stepBoard(true, 1));
+        line.addView(mMoreCells);
+        line.addView(boardLabel(context, R.string.dock_board_rows));
+        mFewerRows = boardStep(context, "\u2212", R.string.dock_board_fewer_rows, view -> stepBoard(false, -1));
+        line.addView(mFewerRows);
+        mRowsValue = boardLabel(context, 0);
+        line.addView(mRowsValue);
+        mMoreRows = boardStep(context, "+", R.string.dock_board_more_rows, view -> stepBoard(false, 1));
+        line.addView(mMoreRows);
+        return line;
+    }
+
+    /** A word or number of the meter line, in its muted ink; {@code res} 0 for one set later. */
+    @NonNull
+    private TextView boardLabel(@NonNull Context context, int res) {
+        TextView label = new TextView(context);
+        if (res != 0) label.setText(res);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP);
+        label.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
+        label.setSingleLine(true);
+        label.setGravity(Gravity.CENTER);
+        return label;
+    }
+
+    /** A stepper's round button: a disc of the track's wash, a target's touch box round it. */
+    @NonNull
+    private TextView boardStep(@NonNull Context context, @NonNull String glyph, int says,
+                               @NonNull View.OnClickListener click) {
+        TextView button = new TextView(context);
+        button.setText(glyph);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP + 3);
+        button.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+        button.setGravity(Gravity.CENTER);
+        int touch = dp(MiniatureGeometry.MIN_TARGET_DP);
+        int inset = (touch - dp(BOARD_STEP_DP)) / 2;
+        button.setBackground(new android.graphics.drawable.InsetDrawable(
+            com.termux.app.surfaces.EditSurfaceLook.segmentTrack(context, dp(BOARD_STEP_DP) / 2f), inset));
+        button.setContentDescription(context.getString(says));
+        button.setOnClickListener(click);
+        button.setLayoutParams(new LinearLayout.LayoutParams(touch, touch));
+        return button;
+    }
+
     @NonNull
     private TextView buildBoardMeter(@NonNull Context context) {
         TextView meter = new TextView(context);
-        meter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        meter.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP);
         meter.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
         meter.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
@@ -3509,6 +3790,12 @@ public final class EditModeController {
             return;
         }
         if (card == null) return;
+        if (mArranging && ThingIds.DOCK.equals(thing.parentId)) {
+            // A Dock row's or item's card stands in Arrange's strip, the shelf under it.
+            showStripCard(card, thing, mThingCards.containsKey(thing.id) ? thing.id
+                : mThingCards.containsKey(thing.kind) ? thing.kind : thing.id);
+            return;
+        }
         hideCards();
         // A registered card for one of edit mode's own things (the Wallpaper's) brings its place forward too.
         Card placeOf = move ? EditModeDoor.cardOfThing(thing.id) : null;
@@ -4086,10 +4373,15 @@ public final class EditModeController {
             Thing thing = mThings.find(selected);
             mThingStrip.setLit(stripThingOf(selected, thing == null ? null : thing.parentId));
         }
+        // Arrange has its own shelf: no Add in the bar.
+        bar.setAddShown(!mArranging);
         if (mArranging && ThingIds.DOCK.equals(mSelection.primary())) {
-            // The shelf: the path reads Dock > Arrange.
+            // The shelf: the path reads the whole way, Home > Dock > Arrange (or Terminal > ...).
             Thing dock = mThings.find(ThingIds.DOCK);
-            List<BarPath.Segment> path = new java.util.ArrayList<>(2);
+            boolean onHome = !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
+            List<BarPath.Segment> path = new java.util.ArrayList<>(3);
+            path.add(new BarPath.Segment(onHome ? ThingIds.HOME : ThingIds.WORKSPACE,
+                context.getString(onHome ? R.string.dock_board_home : R.string.dock_board_terminal), false));
             path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
             path.add(new BarPath.Segment(null, context.getString(R.string.dock_board_title), true));
             bar.setPath(path);
@@ -4321,25 +4613,36 @@ public final class EditModeController {
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mBinView != null) setFrame(mBinView, gap, pose.barTop, gap, Math.max(1, room.barHeight));
         if (mPreviewColumn != null) {
-            // Arrange lays the buttons in a row at the end of the line under the board.
-            int orientation = pose.board() ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL;
-            if (mPreviewColumn.getOrientation() != orientation) mPreviewColumn.setOrientation(orientation);
-            dressPreviews(pose.board());
+            // Arrange has its own head (the switch and the keyboard button): the column goes.
             setFrame(mPreviewColumn, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT);
-            setVisible(mPreviewColumn, pose.shown());
+            setVisible(mPreviewColumn, pose.shown() && !pose.board());
+        }
+        boolean board = pose.board();
+        if (mArrangeGround != null) {
+            setVisible(mArrangeGround, board);
+            if (board) {
+                setFrame(mArrangeGround, 0, pose.columnTop, 0, Math.max(1, overlay.getHeight() - pose.columnTop));
+            }
+        }
+        // Hidden, the head and the line keep their frames: their heights stand ready for the next pose.
+        if (mArrangeHead != null) {
+            if (board) {
+                setFrame(mArrangeHead, pose.columnLeft, pose.columnTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    pose.right - pose.columnLeft);
+            }
+            showOrKeep(mArrangeHead, board);
+        }
+        if (mBoardLine != null) {
+            if (board) {
+                setFrame(mBoardLine, pose.left, pose.lineTop, -1, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    pose.right - pose.left);
+            }
+            showOrKeep(mBoardLine, board);
         }
         if (mThingStrip != null) {
             setFrame(mThingStrip, pose.paneLeft, pose.stripTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
             // Arrange names where it stands in the bar's path; the strip goes while it stands.
             setVisible(mThingStrip, !pose.board());
-        }
-        if (mBoardMeter != null) {
-            setVisible(mBoardMeter, pose.board());
-            if (pose.board()) {
-                int meterLeft = Math.max(gap, pose.left + gap);
-                setFrame(mBoardMeter, meterLeft, pose.lineTop, -1, dp(MiniatureGeometry.COLUMN_DP),
-                    Math.max(0, pose.columnLeft - meterLeft));
-            }
         }
         if (mHandle != null) {
             // A wide window has one sheet height: no handle.
@@ -4397,6 +4700,10 @@ public final class EditModeController {
             board.boardVisible(mHoleAt[0] + left, mHoleAt[1] + top, mHoleAt[0] + right, mHoleAt[1] + bottom);
         }
         if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
+        if (mArrangeGround != null && to.board()) {
+            // The sheet's hole is the board panel, in the sheet's own px (it stands at the pose's columnTop).
+            mArrangeGround.setHole(left, top - to.columnTop, right, bottom - to.columnTop, to.radiusPx);
+        }
         if (mThingStrip != null) mThingStrip.setTranslationY(lerp(from.stripTop, to.stripTop, t) - to.stripTop);
         if (mHandle != null) mHandle.setTranslationY(lerp(from.handleTop, to.handleTop, t) - to.handleTop);
         if (mPreviewColumn != null) {
@@ -4418,11 +4725,18 @@ public final class EditModeController {
         int height = Math.max(0, cardBottom - frameTop);
         int padding = to.cardBottomPadding(room, ime) + (toTop - frameTop);
         float shift = lerp(fromTop, toTop, t) - toTop;
+        // Arrange's column keeps the board panel's margins; every other card the gap.
+        int paneRight = to.board() ? dp(MiniatureGeometry.BOARD_MARGIN_DP) : dp(GAP_DP);
         for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard, mList,
             mShelfCard}) {
-            if (card != null) standCard(card, to.paneLeft, dp(GAP_DP), frameTop, height, padding, shift + (toTop - frameTop));
+            if (card != null) standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
         }
-        for (View card : mThingCardViews.values()) standCard(card, to.paneLeft, dp(GAP_DP), frameTop, height, padding, shift + (toTop - frameTop));
+        for (View card : mThingCardViews.values()) {
+            // A Dock row's or item's card stands inside Arrange's strip, not in the sheet.
+            if (card.getParent() == overlay) {
+                standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
+            }
+        }
         EditOutlinesView outlines = mOutlines;
         if (outlines != null) {
             float alpha = t < 1f ? 0f : 1f;
@@ -4556,6 +4870,20 @@ public final class EditModeController {
         return mShowKeyboard;
     }
 
+    /** Arrange's head keyboard button (the typing rows), for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View arrangeTypingButton() {
+        return mTypingButton;
+    }
+
+    /** The preview buttons' column, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View previewColumn() {
+        return mPreviewColumn;
+    }
+
     /** The Command palette preview button, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
@@ -4626,7 +4954,6 @@ public final class EditModeController {
         int ink = stage.ink;
         int accent = stage.accent;
         int onAccent = stage.onAccent;
-        mPreviewsArranged = false;
         mShowHome = previewButton(context, column, R.drawable.ic_ms_home, R.string.edit_mode_preview_home,
             ink, accent, onAccent, view -> showPlace(EditPlaces.HOME));
         mShowWorkspace = previewButton(context, column, R.drawable.ic_ms_desktop_windows,
@@ -4641,35 +4968,6 @@ public final class EditModeController {
             mShowWorkspace.setVisibility(View.GONE);
         }
         return column;
-    }
-
-    /** Whether the preview buttons wear Arrange's look (round, the theme's colours) now. */
-    private boolean mPreviewsArranged;
-
-    /**
-     * The preview buttons' dress for where they stand: on the stage beside the miniature, square in
-     * the stage's colours; in Arrange's row under the board, as they were before the stage, round in
-     * the theme's colours. Only when it changes; the lit state is set again by {@link #refreshPreview}.
-     */
-    private void dressPreviews(boolean arranged) {
-        if (mPreviewsArranged == arranged) return;
-        mPreviewsArranged = arranged;
-        Context context = mHost.context();
-        com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
-            com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
-        int ink = arranged ? MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF) : stage.ink;
-        int accent = arranged ? MaterialColors.getColor(context,
-            androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4) : stage.accent;
-        int onAccent = arranged ? MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF) : stage.onAccent;
-        EditGlyphButton[] buttons = {mShowHome, mShowWorkspace, mShowKeyboard, mShowPalette};
-        for (EditGlyphButton button : buttons) {
-            if (button == null) continue;
-            button.dress(ink, accent, onAccent, !arranged);
-            button.setTag(null);
-        }
-        refreshPreview();
     }
 
     @NonNull
@@ -6075,6 +6373,12 @@ public final class EditModeController {
     }
 
     /** A view's visibility, and with it the glass a tracked sheet wears (only while VISIBLE). */
+    /** Shows {@code view} or makes it INVISIBLE: hidden, it keeps its layout (and its height). */
+    private static void showOrKeep(@NonNull View view, boolean visible) {
+        int wanted = visible ? View.VISIBLE : View.INVISIBLE;
+        if (view.getVisibility() != wanted) view.setVisibility(wanted);
+    }
+
     private void setVisible(@NonNull View view, boolean visible) {
         int wanted = visible ? View.VISIBLE : View.GONE;
         if (view.getVisibility() != wanted) view.setVisibility(wanted);

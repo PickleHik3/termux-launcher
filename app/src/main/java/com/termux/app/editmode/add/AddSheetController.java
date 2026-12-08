@@ -668,8 +668,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     // ---------------------------------------------------------------- Arrange's shelf
 
-    /** The shelf's tiles and the page its doors turned to (null: the short list). */
-    @Nullable private DockTableAdapter mShelfTable;
+    /** The page the shelf's doors turned to (null: the short list). */
     @Nullable private String mShelfPage;
 
     /**
@@ -699,50 +698,94 @@ public final class AddSheetController implements EditModeController.AddSheet {
     }
 
     /**
-     * Arrange's shelf: the Add sheet's Dock entries as its tiles, for the sheet of edit mode while
-     * nothing on the board is selected. A tap adds to the first free place and selects it; a hold
-     * then drag carries the entry onto the board; a swipe scrolls the card and adds nothing.
+     * Arrange's shelf (prototype 4): one tile per kind the Dock can hold, drawn at its default size,
+     * flowing in rows that wrap ({@link DockShelfFlow}). A tap adds to the aimed cell or the first
+     * free place and selects it; a hold then drag carries the entry onto the board; a swipe scrolls
+     * the sheet and adds nothing. A kind that stands once and stands already is dimmed and does
+     * neither. The caller puts the returned frame in a scroll.
      */
     @NonNull
     @Override
     public View shelf(@NonNull Context context) {
         DockShelf.Frame frame = new DockShelf.Frame(context);
-        androidx.recyclerview.widget.RecyclerView list = new androidx.recyclerview.widget.RecyclerView(context);
-        list.setNestedScrollingEnabled(false);
-        list.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        AddEntryAdapter.Listener listener = new AddEntryAdapter.Listener() {
-            @Override public void onPick(@NonNull AddItem item) {
-                shelfPick(item);
-            }
-
-            @Override public void onHold(@NonNull AddItem item, float rawX, float rawY) {
-                shelfHold(frame, item, rawX, rawY);
-            }
-        };
-        DockTableAdapter table = new DockTableAdapter(listener, mHost::iconOf);
-        DockTableAdapter.Grid grid = new DockTableAdapter.Grid(context);
-        grid.setSpanSizeLookup(table.spans(grid));
-        list.setLayoutManager(grid);
-        list.setAdapter(table);
-        frame.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        DockShelfFlow flow = new DockShelfFlow(context);
+        frame.addView(flow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        mShelfTable = table;
+        mShelfFrame = frame;
+        mShelfFlow = flow;
         mShelfPage = null;
         refreshShelf();
         return frame;
     }
 
-    /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview). */
+    @Nullable private DockShelf.Frame mShelfFrame;
+    @Nullable private DockShelfFlow mShelfFlow;
+    /** Where the finger went down on a tile, screen px: a hold carries from there. */
+    private float mShelfDownX;
+    private float mShelfDownY;
+    @NonNull private final int[] mShelfSizes = new int[4];
+
+    /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview, a change). */
     @Override
     public void refreshShelf() {
-        DockTableAdapter table = mShelfTable;
-        if (table == null) return;
+        DockShelfFlow flow = mShelfFlow;
+        DockShelf.Frame frame = mShelfFrame;
+        if (flow == null || frame == null) return;
         Context context = mHost.context();
-        List<AddItem> items = mHost.dockItems();
-        AddTarget target = dockTarget(items);
-        if (target == null) items = Collections.emptyList();
-        table.submit(DockShelf.cells(items, item -> target != null && target.canPlace(item, null), mShelfPage,
-            context.getString(R.string.dock_quick_back)));
+        List<AddItem> offered = mHost.dockItems();
+        AddTarget target = dockTarget(offered);
+        List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
+        if (items == null) items = offered;
+        List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null && target.canPlace(item, null),
+            mShelfPage, context.getString(R.string.dock_quick_back));
+        flow.removeAllViews();
+        String sizeFormat = context.getString(R.string.dock_shelf_size);
+        String rangeFormat = context.getString(R.string.dock_shelf_range);
+        for (DockTable.Cell cell : cells) {
+            AddItem item = cell.item;
+            if (item == null) {
+                flow.addView(DockShelfFlow.heading(context, DockTableAdapter.groupName(context, cell.group)));
+                continue;
+            }
+            boolean sized = target != null && target.sizes(item, mShelfSizes);
+            int columns = sized ? mShelfSizes[0] : 1;
+            int rows = sized ? mShelfSizes[1] : 1;
+            Drawable glyph = mHost.iconOf(item);
+            if (glyph != null && AddItem.KIND_DOCK.equals(item.kind)) {
+                glyph = glyph.mutate();
+                glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
+            }
+            View tile = DockShelfFlow.tile(context, glyph, item.label,
+                sized ? DockShelf.sizeWords(mShelfSizes, sizeFormat, rangeFormat) : null, columns, rows);
+            boolean stands = target != null && target.stands(item);
+            if (stands) {
+                tile.setAlpha(DockShelfFlow.STANDS_ALPHA);
+                tile.setClickable(false);
+                tile.setContentDescription(context.getString(R.string.dock_shelf_stands, item.label));
+            } else {
+                tile.setContentDescription(item.label);
+                tile.setOnTouchListener((view, event) -> {
+                    if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                        mShelfDownX = event.getRawX();
+                        mShelfDownY = event.getRawY();
+                    }
+                    return false;
+                });
+                tile.setOnClickListener(view -> shelfPick(item));
+                tile.setOnLongClickListener(view -> {
+                    shelfHold(frame, item, mShelfDownX, mShelfDownY);
+                    return true;
+                });
+            }
+            flow.addView(tile);
+        }
+    }
+
+    /** The shelf's tile views now, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    ViewGroup shelfFlowForTest() {
+        return mShelfFlow;
     }
 
     private void shelfPick(@NonNull AddItem item) {

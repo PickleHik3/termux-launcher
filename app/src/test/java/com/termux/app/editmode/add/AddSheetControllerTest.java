@@ -86,9 +86,8 @@ public class AddSheetControllerTest {
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         f.providers.add(dock);
         View shelf = f.sheet.shelf(f.activity);
-        androidx.recyclerview.widget.RecyclerView list =
-            (androidx.recyclerview.widget.RecyclerView) ((ViewGroup) shelf).getChildAt(0);
-        assertTrue("the shelf has tiles", list.getAdapter().getItemCount() > 0);
+        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        assertTrue("the shelf has tiles", flow.getChildCount() > 0);
     }
 
     /** Each tab names what it searches; Pages has nothing to search and hides the field. */

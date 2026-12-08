@@ -562,9 +562,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         origin();
         DockEditorOverlay overlay = mOverlay;
         if (mArranging && overlay != null) {
-            // The board: a row's number in its gutter left of the cells; cell 0 is all the item's.
-            int number = overlay.rowNumberAt(x - mAt[0], y - mAt[1]);
-            if (number >= 0) return rowThing(number);
+            // The board has no row grips: a row is reached through a tap on one of its free cells.
             gestures = gestures.withoutRowGrips();
         }
         Target target = gestures.hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
@@ -1126,6 +1124,50 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public int totalCells() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return 0;
+        return DockBoardMeter.totalCells(controller.layout(), controller.typing());
+    }
+
+    @Override
+    public int cellsAcross() {
+        DockEditorController controller = mController;
+        return controller == null || !controller.isOpen() ? 0 : controller.layout().cells();
+    }
+
+    @Override
+    public int rowsShown() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return 0;
+        return DockBoardMeter.lines(controller.layout(), controller.typing());
+    }
+
+    @Override
+    public boolean canStepCells(int by) {
+        DockEditorController controller = mController;
+        return controller != null && controller.canStepCells(by);
+    }
+
+    @Override
+    public boolean canStepRows(int by) {
+        DockEditorController controller = mController;
+        return controller != null && controller.canStepRows(by);
+    }
+
+    @Override
+    public void stepCells(int by) {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.stepCells(by);
+    }
+
+    @Override
+    public void stepRows(int by) {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.stepRows(by);
+    }
+
+    @Override
     public int freeCells() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return 0;
@@ -1382,6 +1424,37 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mCarried = null;
         if (controller != null) controller.holdCancel();
         if (mOverlay != null) mOverlay.clearHold();
+    }
+
+    /** Arrange's shelf: the catalogue of the layout being arranged with every block offered, placed ones too. */
+    @Nullable
+    @Override
+    public List<AddItem> shelfItems(@NonNull Context context) {
+        DockEditorController controller = mController;
+        LauncherDockEditorHost host = mHost;
+        if (controller == null || host == null || !controller.isOpen()) return null;
+        return DockAddEntries.items(context, null, controller.kind(), host.statusPlace());
+    }
+
+    @Override
+    public boolean stands(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        DockBlock block = blockOf(item);
+        return block != null && controller != null && controller.isOpen()
+            && DockPickerCatalogue.placed(controller.layout(), block);
+    }
+
+    /** A block's added width and least lines from {@link DockBlock}, the most from {@link DockLimits}. */
+    @Override
+    public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
+        DockPickerCatalogue.Entry entry = entryOf(item);
+        if (entry == null || entry.opens() != null) return false;
+        DockBlock block = blockOf(item);
+        out[0] = block == null ? 1 : block.addCells();
+        out[1] = 1;
+        out[2] = com.termux.app.controlbar.dock.DockLayout.MAX_CELLS;
+        out[3] = com.termux.app.controlbar.dock.DockLimits.mostLines(block);
+        return true;
     }
 
     @Override

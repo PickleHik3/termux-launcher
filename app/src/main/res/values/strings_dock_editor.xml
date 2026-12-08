@@ -39,7 +39,6 @@
 
     <!-- The page line under the rows. -->
     <string name="dock_editor_page">Page %1$d of %2$d</string>
-    <string name="dock_editor_add_row">+ Add row</string>
     <string name="dock_editor_add_page">Add page</string>
     <string name="dock_editor_go_to_page">Go to page %1$d</string>
 
@@ -249,11 +248,26 @@
     <!-- Arrange: the Dock's board in edit mode. -->
     <string name="dock_board_arrange">Arrange items</string>
     <string name="dock_board_title">Arrange</string>
-    <string name="dock_board_shelf">Add to the Dock</string>
-    <string name="dock_board_shelf_line">Tap to add, or hold and drag onto the board.</string>
     <string name="dock_board_drop_bin">Drop here to remove</string>
-    <plurals name="dock_board_free">
-        <item quantity="one">%d cell free</item>
-        <item quantity="other">%d cells free</item>
+    <!-- The sheet's head: the layout being arranged. -->
+    <string name="dock_board_dock">Dock</string>
+    <string name="dock_board_home">Home</string>
+    <string name="dock_board_terminal">Terminal</string>
+    <!-- The meter line under the board: ^1 cells used of ^2. -->
+    <plurals name="dock_board_used">
+        <item quantity="one">^1 of ^2 cell used</item>
+        <item quantity="other">^1 of ^2 cells used</item>
     </plurals>
+    <string name="dock_board_cells">Cells</string>
+    <string name="dock_board_rows">Rows</string>
+    <string name="dock_board_fewer_cells">Fewer cells across</string>
+    <string name="dock_board_more_cells">More cells across</string>
+    <string name="dock_board_fewer_rows">Fewer rows</string>
+    <string name="dock_board_more_rows">More rows</string>
+    <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
+    <!-- The shelf under the board: every kind the Dock can hold. -->
+    <string name="dock_shelf_heading">Items · tap or hold and drag onto the Dock</string>
+    <string name="dock_shelf_size">%1$d × %2$d</string>
+    <string name="dock_shelf_range">%1$s to %2$s</string>
+    <string name="dock_shelf_stands">%1$s is on the Dock</string>
 </resources>

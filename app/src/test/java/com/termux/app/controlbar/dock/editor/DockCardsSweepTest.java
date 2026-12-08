@@ -363,26 +363,6 @@ public class DockCardsSweepTest extends SweepBase {
             gesture(section, "move a row by its handle (drag)", "row 0 now second: " + ok + "; Undo restored in "
                 + undos, ok && undos >= 0);
         });
-        scenario(section, "+ Add row (tap)", 1, rig -> {
-            Map<String, String> s0 = rig.snapshot();
-            rig.controller.select(DockThings.rowId(0));
-            rig.idle();
-            rig.stage.land(rig.activity);
-            DockEditorOverlay overlay = rig.things.overlay();
-            if (overlay == null) throw new AssertionError("no overlay");
-            overlay.layout(0, 0, 1000, 2000);
-            overlay.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(10, 10,
-                android.graphics.Bitmap.Config.ARGB_8888)));
-            android.graphics.RectF rect = overlay.addRowRect();
-            if (rect.isEmpty()) throw new AssertionError("the overlay has no + Add row rect (not drawn here)");
-            int before = rig.things.controller().layout().rows().size();
-            sendTo(overlay, android.view.MotionEvent.ACTION_DOWN, rect.centerX(), rect.centerY());
-            sendTo(overlay, android.view.MotionEvent.ACTION_UP, rect.centerX(), rect.centerY());
-            int after = rig.things.controller().layout().rows().size();
-            int undos = undoTo(rig, s0);
-            gesture(section, "+ Add row (tap)", "rows " + before + " -> " + after + "; Undo restored in " + undos,
-                after == before + 1 && undos >= 0);
-        });
         scenario(section, "add a page to a row, turn to it (controller)", 1, rig -> {
             Map<String, String> s0 = rig.snapshot();
             rig.controller.select(DockThings.rowId(0));

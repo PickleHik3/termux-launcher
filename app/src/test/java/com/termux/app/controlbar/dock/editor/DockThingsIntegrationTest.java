@@ -1385,14 +1385,13 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void thePageLineOffersAddRowAndNamesThePages() {
+    public void thePageLineNamesThePages() {
         open();
         layout();
         DockEditorOverlay overlay = things.overlay();
         assertNotNull(overlay);
         assertEquals(1, controller().pageCount());
         assertTrue(overlay.pageLineShown());
-        assertEquals("+ Add row", overlay.addRowText());
         assertNull("one page: nothing to name", overlay.getContentDescription());
         editMode.select(DockThings.rowId(0));
         controller().addPageToRow();
@@ -1890,24 +1889,12 @@ public class DockThingsIntegrationTest {
         assertEquals("where it does not", error, overlay.landingColor(false));
     }
 
-    /** Arrange: "+ Add row" on the board, tapped where it is drawn, adds one row. */
+    /**
+     * Arrange: the board has no row numbers. A tap on a free cell aims the shelf there and selects
+     * that cell's row, so the strip shows the row's settings; the aim stays for the next tile.
+     */
     @Test
-    public void addRowOnTheBoardAddsARow() {
-        open();
-        things.arrange(true, null);
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        things.drawBoard(1f, 0f, 0f, 0f, 300f);
-        overlay.update();
-        int rows = controller().layout().rows().size();
-        android.graphics.RectF add = overlay.addRowRect();
-        tap(overlay, add.centerX(), add.centerY() + 300f);
-        assertEquals("one row more", rows + 1, controller().layout().rows().size());
-    }
-
-    /** Arrange: a row's number stands left of cell 0 and a press on it is the row, not the item. */
-    @Test
-    public void aRowNumberOnTheBoardIsTheRowAndCellZeroIsTheItems() {
+    public void aFreeCellTapOnTheBoardSelectsItsRowAndKeepsTheAim() {
         open();
         things.arrange(true, null);
         DockEditorOverlay overlay = things.overlay();
@@ -1916,31 +1903,16 @@ public class DockThingsIntegrationTest {
         overlay.update();
         int[] at = new int[2];
         overlay.getLocationOnScreen(at);
-        float[] box = overlay.numberBoxForTest(0);
-        float cell0 = cellX(0) - CELL / 2f - at[0];
-        assertTrue("the number's box ends where cell 0 begins", box[2] <= cell0);
-        Thing row = things.hitTest((box[0] + box[2]) / 2f + at[0], (box[1] + box[3]) / 2f + at[1]);
-        assertNotNull("a press on the number", row);
-        assertEquals(DockThings.rowId(0), row.id);
+        // Cell 6 of row 0 is free.
+        tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
+        assertEquals("the tapped cell's row is selected", 0, controller().selection().row);
+        assertNotNull("the aim stays", controller().addAim());
+        assertEquals(6, controller().addAim().first);
         Thing item = things.hitTest(cellX(0) - CELL / 2f + 2f, rowY());
-        assertNotNull("the left edge of cell 0", item);
+        assertNotNull("the left edge of cell 0 is the item's", item);
         assertEquals(id(0, 0, 0), item.id);
     }
 
-    /** The same on the shipped Terminal layout, as a fresh install has it. */
-    @Test
-    public void addRowOnTheShippedBoardAddsARow() {
-        openAsStored();
-        things.arrange(true, null);
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        things.drawBoard(1f, 0f, 0f, 0f, 300f);
-        overlay.update();
-        int rows = controller().layout().rows().size();
-        android.graphics.RectF add = overlay.addRowRect();
-        tap(overlay, add.centerX(), add.centerY() + 300f);
-        assertEquals("one row more", rows + 1, controller().layout().rows().size());
-    }
 
     private static void tap(@NonNull View view, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();

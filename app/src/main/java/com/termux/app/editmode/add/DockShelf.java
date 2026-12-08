@@ -37,6 +37,46 @@ public final class DockShelf {
     }
 
     /**
+     * The size line under a tile ({@code sizes}: columns, rows, most columns, most rows): "1 × 1 to
+     * 4 × 2", or the size alone when the kind cannot grow. {@code size} formats columns and rows,
+     * {@code range} the two sizes.
+     */
+    @NonNull
+    public static String sizeWords(@NonNull int[] sizes, @NonNull String size, @NonNull String range) {
+        String least = String.format(java.util.Locale.ROOT, size, sizes[0], sizes[1]);
+        if (sizes[2] <= sizes[0] && sizes[3] <= sizes[1]) return least;
+        return String.format(java.util.Locale.ROOT, range, least,
+            String.format(java.util.Locale.ROOT, size, sizes[2], sizes[3]));
+    }
+
+    /**
+     * The shelf's flow: tiles left to right in rows that wrap at {@code maxWidth}, {@code hGap}
+     * between tiles and {@code vGap} between rows; a tile of width {@code -1} (a heading) takes a
+     * row of its own, the whole width. Each tile's left and top go into {@code out}, two per tile;
+     * returns the height of all rows.
+     */
+    public static int flow(@NonNull int[] widths, @NonNull int[] heights, int count, int maxWidth, int hGap,
+                           int vGap, @NonNull int[] out) {
+        int x = 0;
+        int y = 0;
+        int rowHeight = 0;
+        for (int i = 0; i < count; i++) {
+            boolean whole = widths[i] < 0;
+            int width = whole ? maxWidth : widths[i];
+            if (x > 0 && (whole || x + width > maxWidth)) {
+                y += rowHeight + vGap;
+                x = 0;
+                rowHeight = 0;
+            }
+            out[2 * i] = x;
+            out[2 * i + 1] = y;
+            rowHeight = Math.max(rowHeight, heights[i]);
+            x = whole ? maxWidth : x + width + hGap;
+        }
+        return count == 0 ? 0 : y + rowHeight;
+    }
+
+    /**
      * The shelf's frame: while a tile is carried onto the board, every event of that finger goes to
      * the carry, not the list (the card's scroll does not take it either).
      */

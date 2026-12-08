@@ -64,6 +64,37 @@ public interface DockBoard {
     /** The board's free cells now (the meter line). */
     int freeCells();
 
+    /** Every cell of the rows shown now: the meter's total ("22 of 40 cells used"). */
+    default int totalCells() {
+        return 0;
+    }
+
+    /** The cells across, for Arrange's Cells stepper. */
+    default int cellsAcross() {
+        return 0;
+    }
+
+    /** The lines of the rows shown now, for Arrange's Rows stepper. */
+    default int rowsShown() {
+        return 0;
+    }
+
+    /** Whether the Cells stepper can step by {@code by}; a step that cannot is refused with its words. */
+    default boolean canStepCells(int by) {
+        return false;
+    }
+
+    /** Whether the Rows stepper can step by {@code by}. */
+    default boolean canStepRows(int by) {
+        return false;
+    }
+
+    /** One step of the Cells stepper: refused with the refusal's words where it cannot. */
+    default void stepCells(int by) { }
+
+    /** One step of the Rows stepper: an empty row at the bottom, or the empty bottom row goes. */
+    default void stepRows(int by) { }
+
     /** The status block's width in the Dock in front, cells; -1 with none. */
     int statusWidth();
 

@@ -12,6 +12,28 @@ import androidx.annotation.Nullable;
 public interface AddTarget {
 
     /**
+     * Arrange's shelf: every kind this target offers, the kinds that stand once and stand already
+     * included ({@link #stands}); null where the host's own list is the shelf's.
+     */
+    @Nullable
+    default java.util.List<AddItem> shelfItems(@NonNull android.content.Context context) {
+        return null;
+    }
+
+    /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
+    default boolean stands(@NonNull AddItem item) {
+        return false;
+    }
+
+    /**
+     * The size a new {@code item} takes and the largest it may grow to, into {@code out}: columns,
+     * rows, most columns, most rows. False where this target has no sizes for it.
+     */
+    default boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
+        return false;
+    }
+
+    /**
      * Whether {@code item} can go in, beside the selection or, when {@code replacing} names one of
      * this target's things, in that thing's place keeping its size and row.
      */

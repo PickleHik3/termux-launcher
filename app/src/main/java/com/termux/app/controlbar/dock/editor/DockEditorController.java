@@ -395,14 +395,16 @@ public final class DockEditorController {
     }
 
     /**
-     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there. The selection
-     * clears (the shelf stands for nothing selected) and the next tile placed lands at that cell, or
-     * is refused with the usual words; no sheet opens. Selecting anything, or Arrange ending, drops it.
+     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there and selects the
+     * cell's row, so the sheet's strip shows that row's settings; the next tile placed lands at that
+     * cell, or is refused with the usual words; no sheet opens. Selecting anything else, or Arrange
+     * ending, drops it.
      */
     public void aimAt(@NonNull DockEditorGestures.Target target) {
         if (!isOpen() || railed() || target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0) return;
         DockEdit.Spot at = DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line);
-        select(Selection.NONE);
+        // The row first: selecting lets an older aim go, then this one is taken.
+        select(Selection.row(target.row));
         mAdd = new AddVisit(at);
         refresh();
     }
@@ -1483,6 +1485,11 @@ public final class DockEditorController {
     public void setEveryPage(boolean everyPage) {
         if (mSelection.row < 0) return;
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
+    }
+
+    /** Whether the "Cells" stepper can step by {@code delta}: the cells across stay in range and every item still fits. */
+    public boolean canStepCells(int delta) {
+        return isOpen() && DockEdit.setCells(layouts(), mKind, layout().cells() + delta).isOk();
     }
 
     /** The Grid card's "Cells across" stepper. */

@@ -233,8 +233,8 @@ public final class DockEditorGestures {
     }
 
     /**
-     * The same policy with no row grip inside the card: Arrange's board, whose row numbers stand in
-     * their own gutter left of the cells ({@link DockBoardMeter#numberBox}), so cell 0 is all the item's.
+     * The same policy with no row grip inside the card: Arrange's board, where a row is reached
+     * through a tap on one of its free cells, so cell 0 is all the item's.
      */
     @NonNull
     public DockEditorGestures withoutRowGrips() {

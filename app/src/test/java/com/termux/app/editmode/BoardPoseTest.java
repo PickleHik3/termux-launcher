@@ -29,32 +29,37 @@ public class BoardPoseTest {
         return 63 + pose.pivotY + (y - pose.pivotY) * pose.scale + pose.translationY;
     }
 
+    private static final int HEAD = dp(56);
+    private static final int LINE = dp(44);
+
     @Test
-    public void aDockedDockStandsUnderTheBarAtItsRealSize() {
+    public void aDockedDockStandsInThePanelScaledToItsWidth() {
         MiniatureGeometry.Room room = phone();
-        // A Docked Dock of three rows, inset by the gap on both sides, at the shell's bottom.
-        int left = dp(8);
-        int right = 1080 - dp(8);
+        // A Docked Dock of three rows, edge to edge, at the shell's bottom.
         int top = 2274 - dp(170);
-        int bottom = 2274 - dp(8);
-        MiniatureGeometry.Pose pose = MiniatureGeometry.board(room, left, top, right, bottom);
+        int bottom = 2274;
+        MiniatureGeometry.Pose pose = MiniatureGeometry.board(room, 0, top, 1080, bottom, HEAD, LINE);
         assertTrue(pose.board());
-        assertEquals("the board is drawn at its real size", 1f, pose.scale, 0.0001f);
-        int gap = dp(MiniatureGeometry.GAP_DP);
-        // The Dock's own rect lands inside the hole, the gap round it, under the bar.
-        assertEquals(pose.left + gap, screenX(room, pose, left), 1f);
-        assertEquals(pose.top + gap, screenY(room, pose, top), 1f);
-        assertEquals(pose.right - gap, screenX(room, pose, right), 1f);
-        assertEquals(pose.bottom - gap, screenY(room, pose, bottom), 1f);
-        assertTrue("under the bar", pose.top >= pose.barTop + dp(56));
-        // The line under the board, then the sheet, which keeps at least its least card.
-        assertTrue(pose.lineTop >= pose.bottom);
-        assertTrue(pose.sheetTop >= pose.lineTop + dp(MiniatureGeometry.COLUMN_DP));
+        int margin = dp(MiniatureGeometry.BOARD_MARGIN_DP);
+        // The panel stands the margin in from the sheet's sides, under the head, under the bar.
+        assertEquals(margin, pose.left);
+        assertEquals(1080 - margin, pose.right);
+        assertEquals("the sheet's top is under the bar", pose.barTop + dp(56) + dp(MiniatureGeometry.GAP_DP),
+            pose.columnTop);
+        assertEquals("the panel under the head", pose.columnTop + HEAD, pose.top);
+        // The Dock fits the panel's inside: the margin round it on both sides, scaled once.
+        assertEquals((1080f - 4 * margin) / 1080f, pose.scale, 0.001f);
+        assertEquals(pose.left + margin, screenX(room, pose, 0), 1f);
+        assertEquals(pose.right - margin, screenX(room, pose, 1080), 1f);
+        assertEquals(pose.top + margin, screenY(room, pose, top), 1f);
+        assertEquals(pose.bottom - margin, screenY(room, pose, bottom), 1f);
+        // The line under the panel, then the strip and shelf, which keep at least the least card.
+        assertEquals(pose.bottom, pose.lineTop);
+        assertEquals(pose.lineTop + LINE, pose.sheetTop);
+        assertEquals(margin, pose.paneLeft);
         assertTrue(pose.sheetBottom - pose.sheetTop >= dp(MiniatureGeometry.MIN_CARD_DP));
         assertEquals("no handle in Arrange", 0, pose.handleHeight);
-        int lineEnd = pose.columnLeft + MiniatureGeometry.BOARD_BUTTONS * dp(MiniatureGeometry.COLUMN_DP);
-        assertEquals("the buttons end at the hole's right, inside the window", Math.min(pose.right, 1080 - gap),
-            lineEnd);
+        assertEquals(dp(MiniatureGeometry.CORNER_DP), pose.radiusPx, 0.5f);
     }
 
     @Test
@@ -62,41 +67,32 @@ public class BoardPoseTest {
         MiniatureGeometry.Room room = phone();
         int left = dp(40);
         int right = 1080 - dp(40);
-        MiniatureGeometry.Pose pose = MiniatureGeometry.board(room, left, 1900, right, 2100);
+        MiniatureGeometry.Pose pose = MiniatureGeometry.board(room, left, 1900, right, 2100, HEAD, LINE);
         assertEquals(1f, pose.scale, 0.0001f);
-        assertEquals("centred", 1080 - pose.right, pose.left);
+        assertEquals("centred in the panel", (pose.left + pose.right) / 2f,
+            (screenX(room, pose, left) + screenX(room, pose, right)) / 2f, 1f);
     }
 
     @Test
-    public void aDockTooTallForTheRoomScalesOnlyAfterTheSheetGaveWay() {
-        MiniatureGeometry.Room room = phone();
-        // Four tall rows in a short window: the sheet first gives way to its least card.
+    public void aDockTooTallForTheRoomScalesSoTheShelfKeepsItsLeastCard() {
+        // Four tall rows in a short window: the board gives way to the shelf's least card.
         MiniatureGeometry.Room shortRoom = new MiniatureGeometry.Room(1080, 1200, 63, 63, 0, 63, 1080, 1074,
             dp(56), dp(64), DENSITY);
-        MiniatureGeometry.Pose pose = MiniatureGeometry.board(shortRoom, 0, 300, 1080, 1074);
+        MiniatureGeometry.Pose pose = MiniatureGeometry.board(shortRoom, 0, 300, 1080, 1074, HEAD, LINE);
         assertTrue("scaled to fit", pose.scale < 1f);
-        assertEquals("the sheet keeps exactly its least card", dp(MiniatureGeometry.MIN_CARD_DP),
+        assertEquals("the shelf keeps exactly its least card", dp(MiniatureGeometry.MIN_CARD_DP),
             shortRoom.height - shortRoom.bottomInset - pose.sheetTop, 2f);
-        // A Dock that fits leaves the sheet everything under the line.
-        MiniatureGeometry.Pose fits = MiniatureGeometry.board(room, 0, 2000, 1080, 2274);
-        assertEquals("an edge-to-edge Dock keeps its real size", 1f, fits.scale, 0.0001f);
-        assertTrue("its line stays in the window", fits.columnLeft
-            + MiniatureGeometry.BOARD_BUTTONS * dp(MiniatureGeometry.COLUMN_DP) <= 1080);
-        assertTrue(room.height - fits.sheetTop > dp(MiniatureGeometry.MIN_CARD_DP));
     }
 
     @Test
-    public void aWideWindowStandsTheBoardBesideTheSheet() {
+    public void aWideWindowStandsTheBoardBesideTheShelf() {
         MiniatureGeometry.Room wide = new MiniatureGeometry.Room(2400, 1080, 63, 0, 0, 63, 2400, 1017,
             dp(56), dp(64), DENSITY);
-        // A rail: the Dock is a column at the right edge.
-        MiniatureGeometry.Pose pose = MiniatureGeometry.board(wide, 2400 - dp(72), 63, 2400, 1017);
+        MiniatureGeometry.Pose pose = MiniatureGeometry.board(wide, 0, 700, 2400, 1017, HEAD, LINE);
         assertTrue(pose.board());
-        assertTrue("the sheet stands right of the line", pose.paneLeft
-            >= pose.columnLeft + MiniatureGeometry.BOARD_BUTTONS * dp(MiniatureGeometry.COLUMN_DP));
-        assertTrue("the board and its line fit the height", pose.lineTop + dp(MiniatureGeometry.COLUMN_DP)
-            <= 1080);
-        assertTrue(pose.columnLeft >= pose.left);
+        assertTrue("the shelf stands right of the panel", pose.paneLeft > pose.right);
+        assertEquals("the shelf from the sheet's top", pose.columnTop, pose.sheetTop);
+        assertTrue("the panel and its line fit the height", pose.lineTop + LINE <= 1080);
         assertFalse(MiniatureGeometry.pose(wide, false).board());
     }
 }
