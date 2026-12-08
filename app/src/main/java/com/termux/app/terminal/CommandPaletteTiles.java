@@ -5,8 +5,10 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.ConcentricCorner;
 
 /**
- * The command palette's tile grid in the control bar's context: how many columns fit, where each
- * tile and divider stands, and how tall the results want to be. Pure, in dp; the view scales.
+ * The command palette's results as one column of rows: where each row and divider stands, how tall
+ * the results want to be, and where an arrow key moves the selection. Row 0, the best match and
+ * the one Enter runs, stands on the bottom edge beside the keyboard, and the rest stack upward
+ * from it. Pure, in dp; the view scales.
  */
 final class CommandPaletteTiles {
 
@@ -30,7 +32,7 @@ final class CommandPaletteTiles {
             + SIDE_PAD_DP * density, tileHeightPx, density);
     }
 
-    /** A category's full-width rule between two runs of tiles. */
+    /** A category's rule over its run of rows. */
     static final float DIVIDER_H_DP = 22f;
     /** The most the results ask for before they scroll inside. */
     static final float RESULTS_CAP_DP = 315f;
@@ -38,70 +40,44 @@ final class CommandPaletteTiles {
     /** Icon inset in a tile, and the gap from the icon to the name. */
     static final float TILE_PAD_DP = 10f;
     static final float ICON_GAP_DP = 8f;
-    /** The shortest name worth a column, at font scale 1. */
-    static final float MIN_NAME_DP = 56f;
-    /** A contact tile's trailing call glyph and the gap before it (the chip's 20 dp plus 5). */
-    static final float TRAIL_DP = 25f;
 
     private CommandPaletteTiles() {}
 
     /**
-     * Two columns when a half-width tile still holds its icon, a useful name at this font
-     * scale and a contact's call glyph, otherwise one, so no tile ever drops its call. An unknown width (0) takes the common two.
+     * Places {@code count} rows from the bottom up: row 0 on the bottom edge, each later row
+     * above the one before. A row that is not an entry is a divider heading the entries after
+     * it, so it stands above them and below the next divider's run. Fills {@code top} and
+     * {@code height} (dp from the list's top) and returns the content's height in dp, 0 with no
+     * rows.
      */
-    static int columnsFor(float widthPx, float fontScale, float density) {
-        if (widthPx <= 0f || density <= 0f) return 2;
-        float widthDp = widthPx / density;
-        float tileDp = (widthDp - 2f * SIDE_PAD_DP - TILE_GAP_DP) / 2f;
-        float scale = Math.max(1f, fontScale);
-        float neededDp = 2f * TILE_PAD_DP + ICON_DP + ICON_GAP_DP + MIN_NAME_DP * scale + TRAIL_DP;
-        return tileDp >= neededDp ? 2 : 1;
-    }
-
-    /**
-     * Places {@code count} rows, an entry as a tile and anything else as a full-width divider; a
-     * divider ends the run of tiles above it. Fills {@code top} and {@code height} (dp from the
-     * list's top) and {@code col}, and returns the content's height in dp, 0 with no rows.
-     */
-    static float layout(@NonNull boolean[] isEntry, int count, int columns, @NonNull float[] top,
-                        @NonNull float[] height, @NonNull int[] col) {
+    static float layout(@NonNull boolean[] isEntry, int count, @NonNull float[] top,
+                        @NonNull float[] height) {
         if (count <= 0) return 0f;
-        int cols = Math.max(1, columns);
-        float y = VERTICAL_PAD_DP;
-        int c = 0;
+        float content = 2f * VERTICAL_PAD_DP - TILE_GAP_DP;
         for (int i = 0; i < count; i++) {
-            if (isEntry[i]) {
-                top[i] = y;
-                height[i] = TILE_H_DP;
-                col[i] = c;
-                if (++c == cols) {
-                    c = 0;
-                    y += TILE_H_DP + TILE_GAP_DP;
-                }
-            } else {
-                if (c > 0) {
-                    c = 0;
-                    y += TILE_H_DP + TILE_GAP_DP;
-                }
-                top[i] = y;
-                height[i] = DIVIDER_H_DP;
-                col[i] = 0;
-                y += DIVIDER_H_DP + TILE_GAP_DP;
-            }
+            height[i] = isEntry[i] ? TILE_H_DP : DIVIDER_H_DP;
+            content += height[i] + TILE_GAP_DP;
         }
-        if (c > 0) y += TILE_H_DP + TILE_GAP_DP;
-        return y - TILE_GAP_DP + VERTICAL_PAD_DP;
-    }
-
-    /**
-     * The height the results want, in dp: {@code results} tiles in {@code columns} columns, up to
-     * {@code capDp}, where they scroll inside. 0 with no results.
-     */
-    static float wantedResultsHeightDp(int results, int columns, float capDp) {
-        if (results <= 0) return 0f;
-        int cols = Math.max(1, columns);
-        int lines = (results + cols - 1) / cols;
-        return capped(2f * VERTICAL_PAD_DP + lines * TILE_H_DP + (lines - 1) * TILE_GAP_DP, capDp);
+        float y = content - VERTICAL_PAD_DP;
+        int i = 0;
+        while (i < count) {
+            // One run: an optional divider, then its entries, which go in first, under it.
+            int divider = isEntry[i] ? -1 : i;
+            int end = divider < 0 ? i : i + 1;
+            while (end < count && isEntry[end]) end++;
+            for (int row = divider < 0 ? i : i + 1; row < end; row++) {
+                y -= height[row];
+                top[row] = y;
+                y -= TILE_GAP_DP;
+            }
+            if (divider >= 0) {
+                y -= height[divider];
+                top[divider] = y;
+                y -= TILE_GAP_DP;
+            }
+            i = end;
+        }
+        return content;
     }
 
     /** {@code contentDp} held to {@code capDp}; the view's own content, dividers included. */
@@ -110,50 +86,24 @@ final class CommandPaletteTiles {
     }
 
     /**
-     * Where arrow keys move the focus among {@code count} rows, {@code selectable} marking the
-     * tiles. Vertical moves one line ({@code columns} rows), horizontal one row; {@code dir} is
-     * -1 or +1. The target clamps to the list, then slides on in {@code dir} to a selectable
-     * row, and back toward {@code current} if none lies that way; no selection (-1) lands on
-     * the first selectable. Returns {@code current} when nothing can move.
+     * Where Up ({@code up}) or Down moves the selection among {@code count} rows,
+     * {@code selectable} marking the entries. Up is the next entry after {@code current}, since
+     * the rows stack upward, and Down the one before; dividers are stepped over. No selection
+     * (-1) lands on the first entry, the one on the bottom edge. Returns {@code current} when
+     * there is no entry that way.
      */
-    static int step(int current, int dir, boolean vertical, int columns,
-                    @NonNull boolean[] selectable, int count) {
-        if (count <= 0) return current;
+    static int step(int current, boolean up, @NonNull boolean[] selectable, int count) {
         if (current < 0) {
             for (int i = 0; i < count; i++) if (selectable[i]) return i;
             return current;
         }
-        int d = dir < 0 ? -1 : 1;
-        int target = current + d * (vertical ? Math.max(1, columns) : 1);
-        target = Math.max(0, Math.min(count - 1, target));
-        for (int i = target; i >= 0 && i < count; i += d) if (selectable[i]) return i == current ? current : i;
-        for (int i = target; i != current; i -= d) if (i >= 0 && i < count && selectable[i]) return i;
+        int d = up ? 1 : -1;
+        for (int i = current + d; i >= 0 && i < count; i += d) if (selectable[i]) return i;
         return current;
     }
 
     /** Whether the count chip reads actions: the query starts with {@code >}. */
     static boolean countsActions(@NonNull String query) {
         return CommandPaletteRanking.Query.parse(query).actionsOnly;
-    }
-
-    /**
-     * Whether Left and Right browse the tiles or move the query's caret: the tiles only after an
-     * Up or Down has moved into them, back to the caret on typing, a caret move, Backspace or a
-     * new query.
-     */
-    static final class Browse {
-        private boolean mBrowsing;
-
-        void verticalStep() {
-            mBrowsing = true;
-        }
-
-        void edited() {
-            mBrowsing = false;
-        }
-
-        boolean horizontalMovesTiles(int columns) {
-            return mBrowsing && columns >= 2;
-        }
     }
 }

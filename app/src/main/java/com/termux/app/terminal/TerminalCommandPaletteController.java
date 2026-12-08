@@ -515,7 +515,6 @@ public final class TerminalCommandPaletteController
         mBarInsetPx = 0f;
         mBarLiftPx = 0f;
         mBarFullPx = 0f;
-        mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners), under Terl.
         mTerlMaterial = mTerlHost.material();
         mEntries.clear();
@@ -1464,8 +1463,10 @@ public final class TerminalCommandPaletteController
                 ? mUiContext.getString(R.string.palette_row_hold_to_bind)
                 : mUiContext.getString(R.string.palette_row_subtitle_hold_to_bind, description);
         }
-        rows.add(CommandPaletteView.Row.entry(entry.title, description,
-            entry.shortcutLabel(), entry.enabled,
+        String shortcut = entry.shortcutLabel();
+        // An app's icon already says it is an app; the word stays for the screen reader.
+        rows.add(CommandPaletteView.Row.entry(entry.title, description, shortcut,
+            entry.isAppRow() && entry.hint == null ? "" : shortcut, entry.enabled,
             entry.iconKey != null ? mRowIcons.get(entry.iconKey)
                 : CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
                     ? windowIcon() : null,
@@ -1519,48 +1520,21 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Arrow keys in the two-column tiles: up and down a line, left and right one
-     * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
+     * Up or Down on the results: Up to the row above, a weaker match, and Down back toward the
+     * best one on the bottom edge ({@link CommandPaletteTiles#step}). Stops at either end.
      */
-    private final CommandPaletteTiles.Browse mBrowse = new CommandPaletteTiles.Browse();
-
-    private boolean moveFocusInTiles(int dir, boolean vertical) {
-        if (mMode != Mode.LIST || mView == null) return false;
-        int columns = mView.tileColumns();
-        if (columns < 2 || mRowEntries.isEmpty()) return false;
-        if (vertical) mBrowse.verticalStep();
-        else if (!mBrowse.horizontalMovesTiles(columns)) return false;
+    private void moveFocus(boolean up) {
+        if (mView == null || mRowEntries.isEmpty()) return;
         int count = mRowEntries.size();
         boolean[] selectable = new boolean[count];
         for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
-        int next = CommandPaletteTiles.step(mFocus, dir, vertical, columns, selectable, count);
-        if (next != mFocus) {
-            mFocus = next;
-            mView.setRows(mRows, mFocus);
-            aimHeight();
-            playTick();
-            kick();
-        }
-        return true;
-    }
-
-    private void moveFocus(int delta) {
-        if (moveFocusInTiles(delta, true)) return;
-        if (mRowEntries.isEmpty()) return;
-        int index = mFocus;
-        for (int step = 0; step < mRowEntries.size(); step++) {
-            index += delta;
-            if (index < 0 || index >= mRowEntries.size()) return; // clamped, not wrapping
-            if (mRowEntries.get(index) != null) {
-                mFocus = index;
-                mView.setRows(mRows, mFocus);
-                // The focused row is the taller one, so moving focus re-targets the height.
-                aimHeight();
-                playTick();
-                kick();
-                return;
-            }
-        }
+        int next = CommandPaletteTiles.step(mFocus, up, selectable, count);
+        if (next == mFocus) return;
+        mFocus = next;
+        mView.setRows(mRows, mFocus);
+        aimHeight();
+        playTick();
+        kick();
     }
 
     /**
@@ -1704,8 +1678,8 @@ public final class TerminalCommandPaletteController
                 return true;
             case Slider:
                 switch (value.getSlider()) {
-                    case Cursor_up: moveFocus(-1); break;
-                    case Cursor_down: moveFocus(1); break;
+                    case Cursor_up: moveFocus(true); break;
+                    case Cursor_down: moveFocus(false); break;
                     // Space-bar slider swipes walk the caret through the query.
                     case Cursor_left: moveQueryCursor(-Math.max(1, value.getSliderRepeat())); break;
                     case Cursor_right: moveQueryCursor(Math.max(1, value.getSliderRepeat())); break;
@@ -1766,14 +1740,10 @@ public final class TerminalCommandPaletteController
 
     private boolean handleKeyCode(int keyCode) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (!moveFocusInTiles(-1, false)) moveQueryCursor(-1);
-                return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (!moveFocusInTiles(1, false)) moveQueryCursor(1);
-                return true;
+            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(true); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(false); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -1813,7 +1783,6 @@ public final class TerminalCommandPaletteController
 
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
-        mBrowse.edited();
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
         if (moved == mQueryCursor) return;
         mQueryCursor = moved;
@@ -1821,7 +1790,6 @@ public final class TerminalCommandPaletteController
     }
 
     private void onQueryChanged() {
-        mBrowse.edited();
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;

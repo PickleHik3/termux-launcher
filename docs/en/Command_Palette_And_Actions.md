@@ -31,8 +31,12 @@ hold it. Without it, the palette stands on its own glass above the dock and the 
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
   the shell.
-- With nothing typed, the palette shows the rows you use most as tiles, **All apps** among them.
-  Arrow keys move, **Enter** runs, **Esc** closes.
+- Results are one column of rows. The best match is the bottom row, beside the keyboard, and
+  the rest stack upward from it.
+- **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
+  and **Down** the row below; **Left** and **Right** move the caret in what you typed. **Esc**
+  closes.
+- With nothing typed, the palette shows the rows you use most, **All apps** among them.
 - If nothing matches, **Enter** runs what you typed in the shell.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.

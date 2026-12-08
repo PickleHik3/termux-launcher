@@ -175,8 +175,9 @@ search already opens the **command palette** (`ControlBar` :899 → `TermuxActiv
 - **Query line**: a `❯` prompt in the scheme accent, then the field, with the hint "Search, or > for
   actions", in the system sans (no monospace). A small count chip at the end ("9 results",
   "4 actions"). A leading `>` keeps only actions (built: `CommandPaletteRanking` :35).
-- **Results**: two columns of icon-and-name tiles, one column when the width or font scale cannot
-  fit a name (decided automatically; no column toggle). Every source stays (Home actions, apps,
+- **Results**: one column of rows (icon, name, a quiet detail at the end), the best match on the
+  bottom edge beside the keyboard and the rest stacked upward; Up and Down select, Left and Right
+  move the caret (superseded 2026-12-08; it was two columns of icon-and-name tiles). Every source stays (Home actions, apps,
   Linux apps, contacts, sessions, jump rows) with today's ranking; only the presentation changes.
   The selected tile takes the accent's tint and outline.
 - **Height**: the palette grows with its results up to a cap of about 315 dp of results, then
