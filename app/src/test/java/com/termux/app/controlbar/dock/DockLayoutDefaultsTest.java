@@ -55,9 +55,9 @@ public class DockLayoutDefaultsTest {
         assertEquals(5, items.size());
         assertEquals(DockBlock.PLACE, items.get(0).block());
         assertEquals(0, items.get(0).first());
-        assertEquals(DockItem.NO_PILL, items.get(0).pill());
-        assertEquals(Arrays.asList(1, 1, 2, 2), Arrays.asList(items.get(1).pill(), items.get(2).pill(),
-            items.get(3).pill(), items.get(4).pill()));
+        // Two groups: New and Mouse, then Navigation and Search at the end.
+        assertEquals(Arrays.asList(new DockGroup(0, 2, 1, 2), new DockGroup(0, 8, 1, 2)),
+            DockLayoutDefaults.terminal().rows().get(0).trim(0).groups());
         assertEquals(DockLayout.DEFAULT_CELLS, items.get(4).end());
         // Today's tools are never dimmed: they act with or without a terminal in front.
         for (int i = 1; i < items.size(); i++) assertFalse(items.get(i).button().needsTerminal());

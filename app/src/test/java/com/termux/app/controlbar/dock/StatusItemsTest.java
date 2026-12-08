@@ -179,4 +179,28 @@ public class StatusItemsTest {
         assertTrue(String.valueOf(read.problems()), read.ok());
         assertEquals(home, read.layouts().of(DockLayoutKind.HOME));
     }
+
+    /** Status in two rows (one per keyboard state) goes up whole, each part once; hidden lets both go. */
+    @Test
+    public void statusInTwoRowsMovesFromBoth() {
+        DockRow down = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 2), DockItem.block(DockBlock.CPU, 9, 1)));
+        DockRow typing = DockRow.of(DockRow.Show.TYPING, false, Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 2), DockItem.block(DockBlock.BATTERY, 8, 1),
+            DockItem.button(DockButton.of(DockAct.key("esc")), 5)));
+        DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
+        DockLayout home = DockLayout.of(Arrays.asList(down, typing, apps));
+        DockLayout top = StatusItems.placed(home, true, false);
+        List<DockBlock> up = new ArrayList<>();
+        for (DockItem item : StatusItems.top(top)) up.add(item.block());
+        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.BATTERY, DockBlock.CPU), up);
+        assertFalse(DockLimits.all(DockLayouts.linked(top, DockLayoutDefaults.terminal())).toString(),
+            DockLimits.check(DockLayouts.linked(top, DockLayoutDefaults.terminal())).isProblem());
+        DockLayout hidden = StatusItems.placed(home, false, true);
+        for (DockRow row : hidden.rows()) {
+            for (DockItem item : row.itemsOf(0)) assertFalse(item.isBlock() && item.block().isStatus());
+        }
+        assertEquals("the typing row keeps its key", 2, hidden.rows().size());
+    }
 }

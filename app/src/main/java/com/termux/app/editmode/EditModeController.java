@@ -993,6 +993,8 @@ public final class EditModeController {
         mLayoutSwitch = null;
         mLinkGlyph = null;
         mTypingButton = null;
+        mToolButtons[0] = null;
+        mToolButtons[1] = null;
         mLayoutTabs = null;
         mGridSummary = null;
         mStatusLookChips.clear();
@@ -3028,6 +3030,8 @@ public final class EditModeController {
     @Nullable private EditGlyphButton mLinkGlyph;
     /** The head's typing rows button (see {@link #buildArrangeHead}); goes when the board shows every row. */
     @Nullable private EditGlyphButton mTypingButton;
+    /** The Layout head's Group and Divider tools, lit while on. */
+    @NonNull private final EditGlyphButton[] mToolButtons = new EditGlyphButton[2];
     /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
     @Nullable private EditCardTabs mLayoutTabs;
     /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
@@ -3403,6 +3407,8 @@ public final class EditModeController {
             lightPreview(link, state == DockBoard.LINK_ON);
         }
         if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
+        if (mToolButtons[0] != null) lightPreview(mToolButtons[0], board.tool() == DockBoard.TOOL_GROUP);
+        if (mToolButtons[1] != null) lightPreview(mToolButtons[1], board.tool() == DockBoard.TOOL_DIVIDER);
         refreshStripHint();
         if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
         int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
@@ -3466,6 +3472,27 @@ public final class EditModeController {
         }
         com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
             com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
+        // The two tools: Group ends with its one drag, Divider stays on until it is tapped again.
+        int[] tools = {DockBoard.TOOL_GROUP, DockBoard.TOOL_DIVIDER};
+        int[] glyphs = {R.drawable.ic_dk_group, R.drawable.ic_dk_divider};
+        int[] names = {R.string.dock_board_group, R.string.dock_board_divider};
+        View space = new View(context);
+        head.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
+        for (int i = 0; i < tools.length; i++) {
+            int tool = tools[i];
+            EditGlyphButton button = new EditGlyphButton(context, glyphs[i], stage.ink, stage.accent, stage.onAccent);
+            button.dim(true);
+            button.say(context.getString(names[i]));
+            button.setOnClickListener(view -> {
+                DockBoard board = mArranging ? board() : null;
+                if (board == null) return;
+                board.setTool(board.tool() == tool ? DockBoard.TOOL_NONE : tool);
+                refresh();
+            });
+            head.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            mToolButtons[i] = button;
+        }
         EditGlyphButton link = new EditGlyphButton(context, R.drawable.ic_ms_link, stage.ink, stage.accent,
             stage.onAccent);
         link.dim(true);

@@ -441,70 +441,7 @@ public class DockEditTest {
 
     // ---- pills ----
 
-    @Test
-    public void groupNeighboursAndUngroupTheWholePill() {
-        DockEdit.Result result = DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1), spot(0, 0, 2)));
-        DockLayouts grouped = ok(result);
-        List<DockItem> row = items(grouped, 0, 0);
-        assertEquals(1, row.get(0).pill());
-        assertEquals(1, row.get(1).pill());
-        assertEquals(1, row.get(2).pill());
-        assertEquals(DockItem.NO_PILL, row.get(3).pill());
-        DockLayouts apart = ok(DockEdit.ungroup(grouped, T, spot(0, 0, 1)));
-        assertEquals(base(), apart);
-    }
-
-    @Test
-    public void groupingJoinsAnExistingPillWhole() {
-        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1))));
-        DockLayouts wider = ok(DockEdit.group(pill, T, Arrays.asList(spot(0, 0, 1), spot(0, 0, 2))));
-        List<DockItem> row = items(wider, 0, 0);
-        assertEquals(row.get(0).pill(), row.get(2).pill());
-        assertTrue(row.get(0).pill() != DockItem.NO_PILL);
-    }
-
-    @Test
-    public void groupingNonNeighboursIsRefused() {
-        assertTrue(refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 2)))).contains("next to each other"));
-        // A gap of free cells between them.
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 2), spot(0, 0, 7))));
-        // Another row or page.
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(1, 0, 0))));
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(1, 0, 0), spot(1, 1, 0))));
-        // Too few, or nothing there.
-        refused(DockEdit.group(base(), T, Collections.singletonList(spot(0, 0, 0))));
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 5))));
-        refused(DockEdit.group(base(), T, null));
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), null)));
-        // The same item twice is one item.
-        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 2), spot(0, 0, 3))));
-    }
-
-    @Test
-    public void ungroupWhatIsNotGroupedIsRefused() {
-        assertTrue(refused(DockEdit.ungroup(base(), T, spot(0, 0, 0))).contains("pill"));
-        refused(DockEdit.ungroup(base(), T, spot(0, 0, 6)));
-    }
-
-    @Test
-    public void movingAnItemOutOfThePillMiddleDissolvesWhatCannotStayTogether() {
-        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1), spot(0, 0, 2))));
-        DockLayouts next = ok(DockEdit.move(pill, T, spot(0, 0, 1), 1, 0, 4));
-        for (DockItem item : items(next, 0, 0)) assertEquals(DockItem.NO_PILL, item.pill());
-    }
-
     // ---- setButton ----
-
-    @Test
-    public void setButtonKeepsPlaceWidthAndPill() {
-        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1))));
-        DockLayouts next = ok(DockEdit.setButton(pill, T, spot(0, 0, 1), DockButton.of(DockAct.key("end"))));
-        DockItem item = items(next, 0, 0).get(1);
-        assertEquals("end", item.button().tap().value());
-        assertEquals(1, item.first());
-        assertEquals(1, item.pill());
-        assertTrue(next.buttons().isEmpty());
-    }
 
     @Test
     public void setButtonCreatesAndReusesANameAndRoundTrips() {

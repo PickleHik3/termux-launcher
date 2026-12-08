@@ -158,10 +158,18 @@ final class DockButtonDrawer {
         return Math.min(cornerPx, out.height() / 2f);
     }
 
-    /** A pill's capsule: the plate's height centred in {@code pill} into {@code out}; returns its corner (half its height). */
+    /**
+     * A group's plate into {@code out}: as tall as a cap ({@code plateHeightPx}) on a one-line
+     * group, and from the first line's cap to the last line's on a taller one ({@link DockPlate});
+     * returns its corner (half a cap's height).
+     */
     static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
-        float half = Math.min(plateHeightPx, pill.height()) / 2f;
-        out.set(pill.left, pill.centerY() - half, pill.right, pill.centerY() + half);
+        int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
+        float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
+        float line = (pill.height() - (lines - 1) * gap) / lines;
+        float half = Math.min(plateHeightPx, line) / 2f;
+        float inset = line / 2f - half;
+        out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
         return half;
     }
 
@@ -196,6 +204,9 @@ final class DockButtonDrawer {
             float radius = pillShape(pill, plateHeightPx, out);
             out.left = Math.max(pill.left, cell.left);
             out.right = Math.min(pill.right, cell.right);
+            // On a plate of several lines the cell's part is its own lines'.
+            out.top = Math.max(out.top, cell.top);
+            out.bottom = Math.min(out.bottom, cell.bottom);
             return radius;
         }
         return -1f;
@@ -304,7 +315,7 @@ final class DockButtonDrawer {
     }
 
     /**
-     * The rows' pills ({@link DockItem#pill()}), the capsule glass behind what they group: drawn
+     * The rows' groups' plates, the capsule glass behind what they hold: drawn
      * before everything else in the card, so a pill holding a block or a tool stands behind it too.
      */
     void drawPills(@NonNull Canvas canvas, @NonNull List<RectF> pills) {
@@ -313,6 +324,17 @@ final class DockButtonDrawer {
             RectF pill = pills.get(i);
             float half = pillShape(pill, plateHeight, mPlate);
             mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        }
+    }
+
+    /** The rows' dividers as placed ({@link DockButtonRows#placeDividers}): thin rules in the ink, faint. */
+    void drawDividers(@NonNull Canvas canvas, @NonNull List<RectF> dividers) {
+        if (dividers.isEmpty()) return;
+        mPlatePaint.setStyle(Paint.Style.FILL);
+        mPlatePaint.setColor(alpha(mKit.ink, DockButtonLook.DIVIDER_ALPHA));
+        for (int i = 0; i < dividers.size(); i++) {
+            RectF rule = dividers.get(i);
+            canvas.drawRoundRect(rule, rule.width() / 2f, rule.width() / 2f, mPlatePaint);
         }
     }
 

@@ -56,7 +56,10 @@ public final class DockLimits {
         /** Two items share a cell. */
         ITEMS_OVERLAP,
         /** A pill's items are not touching neighbours, or one pill number is used twice apart. */
-        PILL_NOT_NEIGHBOURS,
+        /** A group outside its row, across another group, cutting an item, or in a row that takes none. */
+        BAD_GROUP,
+        /** A divider that is not on a line between two cells of its row. */
+        BAD_DIVIDER,
         /** An act that cannot be stored: an empty or multi-word key, text with a line break. */
         BAD_ACT,
         /** The A-Z block shares its row with another item, or sits on a later page: it is a strip alone. */
@@ -181,8 +184,10 @@ public final class DockLimits {
                     return "The " + blockTitle(mName) + " is one row tall.";
                 case ITEMS_OVERLAP:
                     return "Two things share a cell.";
-                case PILL_NOT_NEIGHBOURS:
-                    return "Things under one pill must sit next to each other in one row.";
+                case BAD_GROUP:
+                    return "A group is a rectangle of cells inside its row, apart from other groups, holding each thing whole.";
+                case BAD_DIVIDER:
+                    return "A divider goes on the line between two cells.";
                 case BAD_ACT:
                     return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
                 case AZ_NEEDS_APPS:
@@ -358,6 +363,7 @@ public final class DockLimits {
             }
             for (int p = 0; p < row.pages().size(); p++) {
                 collectPage(layout.cells(), row.lines(), row.pages().get(p), kind, r, p, out);
+                collectTrim(layout.cells(), row, p, kind, r, out);
             }
         }
         collectBlocksTwice(layout, kind, out);
@@ -453,23 +459,17 @@ public final class DockLimits {
 
     /**
      * One page: items are sorted by line, then first cell ({@link DockRow}), so neighbours in a
-     * line are list neighbours. A pill stays in one line, its items as tall as each other.
+     * line are list neighbours.
      */
     private static void collectPage(int cells, int lines, @NonNull List<DockItem> items,
                                     @Nullable DockLayoutKind kind, int row, int page, @NonNull List<Problem> out) {
         int previousEnd = Integer.MIN_VALUE;
-        int openPill = DockItem.NO_PILL;
         int line = Integer.MIN_VALUE;
-        int pillHeight = 0;
-        Set<Integer> closedPills = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
             DockItem item = items.get(i);
             if (item.line() != line) {
-                // A new line: the pill open on the line above is closed, and nothing touches yet.
                 line = item.line();
                 previousEnd = Integer.MIN_VALUE;
-                if (openPill != DockItem.NO_PILL) closedPills.add(openPill);
-                openPill = DockItem.NO_PILL;
             }
             DockBlock narrow = item.block();
             if (item.width() < 1 || item.height() < 1) {
@@ -488,19 +488,35 @@ public final class DockLimits {
                     out.add(new Problem(kind, Reason.BAD_NAME, row, page, i, button.name()));
                 }
             }
-            boolean touching = item.first() == previousEnd;
             if (overlapsEarlier(items, i)) out.add(new Problem(kind, Reason.ITEMS_OVERLAP, row, page, i, null));
-            if (item.pill() != openPill) {
-                if (openPill != DockItem.NO_PILL) closedPills.add(openPill);
-                openPill = item.pill();
-                pillHeight = item.height();
-                if (openPill != DockItem.NO_PILL && closedPills.contains(openPill)) {
-                    out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
-                }
-            } else if (openPill != DockItem.NO_PILL && (!touching || item.height() != pillHeight)) {
-                out.add(new Problem(kind, Reason.PILL_NOT_NEIGHBOURS, row, page, i, null));
-            }
             previousEnd = Math.max(previousEnd, item.end());
+        }
+    }
+
+    /** One page's groups and dividers ({@link DockTrim}). */
+    private static void collectTrim(int cells, @NonNull DockRow row, int page, @Nullable DockLayoutKind kind, int r,
+                                    @NonNull List<Problem> out) {
+        DockTrim trim = row.trim(page);
+        if (trim.isEmpty()) return;
+        boolean none = row.isTop() || row.isAzStrip();
+        List<DockItem> items = row.pages().get(page);
+        List<DockGroup> groups = trim.groups();
+        for (int g = 0; g < groups.size(); g++) {
+            DockGroup group = groups.get(g);
+            boolean bad = none || group.lines() < 1 || group.width() < 1 || group.line() < 0 || group.first() < 0
+                || group.bottom() > row.lines() || group.end() > cells;
+            for (int o = 0; !bad && o < g; o++) bad = groups.get(o).overlaps(group);
+            for (int i = 0; !bad && i < items.size(); i++) bad = group.touches(items.get(i)) && !group.holds(items.get(i));
+            if (bad) out.add(new Problem(kind, Reason.BAD_GROUP, r, page, NONE, null));
+        }
+        for (DockDivider divider : trim.dividers()) {
+            boolean bad = none || divider.line() < 0 || divider.line() >= row.lines() || divider.cell() < 1
+                || divider.cell() >= cells;
+            if (!bad) {
+                DockItem left = DockCells.at(items, divider.line(), divider.cell() - 1);
+                bad = left != null && left == DockCells.at(items, divider.line(), divider.cell());
+            }
+            if (bad) out.add(new Problem(kind, Reason.BAD_DIVIDER, r, page, NONE, null));
         }
     }
 

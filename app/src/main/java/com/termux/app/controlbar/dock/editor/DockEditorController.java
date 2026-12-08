@@ -408,20 +408,80 @@ public final class DockEditorController {
         return index >= 0 && index < rows.size() ? rows.get(index) : null;
     }
 
-    /** Whether the selection is exactly the members of one pill: the context row offers Ungroup. */
-    public boolean selectionIsOnePill() {
-        if (mSelection.items.isEmpty()) return false;
-        DockEdit.Spot first = mSelection.items.get(0);
-        DockItem lead = itemAt(first);
-        if (lead == null || lead.pill() <= 0) return false;
-        int members = 0;
-        for (DockItem item : layout().itemsOf(first.row, first.page)) if (item.pill() == lead.pill()) members++;
-        if (members != mSelection.items.size()) return false;
-        for (DockEdit.Spot spot : mSelection.items) {
-            DockItem item = itemAt(spot);
-            if (item == null || item.pill() != lead.pill() || spot.row != first.row || spot.page != first.page) return false;
+    /** The Layout tab's tools: what a touch on the board does while one is on. */
+    public enum Tool {
+        NONE,
+        /** A drag across cells makes a group; the tool ends with the drag. */
+        GROUP,
+        /** A tap on the line between two cells puts a divider there or takes it away; it stays on. */
+        DIVIDER
+    }
+
+    @NonNull private Tool mTool = Tool.NONE;
+
+    @NonNull
+    public Tool tool() {
+        return mTool;
+    }
+
+    /** Turns a tool on, or all off: with one on nothing is selected, since every touch is the tool's. */
+    public void setTool(@NonNull Tool tool) {
+        if (mTool == tool) return;
+        mTool = tool;
+        if (tool != Tool.NONE && !mSelection.isEmpty()) {
+            closeCardQuietly();
+            mSelection = Selection.NONE;
         }
-        return true;
+        refresh();
+    }
+
+    /** The group covering {@code spot}'s cell in the layout edited, or null. */
+    @Nullable
+    public com.termux.app.controlbar.dock.DockGroup groupAt(@Nullable DockEdit.Spot spot) {
+        return DockEdit.groupAt(layout(), spot);
+    }
+
+    /** The first cell of the group selected, or of the one the single selected item stands in; null for none. */
+    @Nullable
+    public DockEdit.Spot groupSpot() {
+        DockEdit.Spot at = mSelection.group != null ? mSelection.group : mSelection.single();
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(at);
+        return group == null ? null : DockEdit.Spot.of(at.row, at.page, group.first(), group.line());
+    }
+
+    /** The Group tool's drag from one cell to another: the group is made and selected, and the tool ends. */
+    public void groupCells(@NonNull DockEdit.Spot from, @NonNull DockEdit.Spot to) {
+        DockEdit.Result result = DockEdit.group(layouts(), mKind, from, to);
+        if (!step(result, null)) return;
+        mTool = Tool.NONE;
+        if (result.spot() != null && groupAt(result.spot()) != null) mSelection = Selection.group(result.spot());
+        refresh();
+    }
+
+    /** Takes apart the group selected, or the one the single selected item stands in. */
+    public void ungroup() {
+        DockEdit.Spot spot = groupSpot();
+        if (spot != null) step(DockEdit.ungroup(layouts(), mKind, spot), null);
+    }
+
+    /** Whether the group at {@code spot} may land with its first cell at {@code toFirst} on line {@code toLine} of row {@code toRow}. */
+    public boolean canMoveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
+        return !railed() && DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst).isOk();
+    }
+
+    /** Moves the group at {@code spot} with all that stands on it, and keeps it selected. */
+    public void moveGroup(@NonNull DockEdit.Spot spot, int toRow, int toLine, int toFirst) {
+        DockEdit.Result result = DockEdit.moveGroup(layouts(), mKind, spot, toRow, toLine, toFirst);
+        if (!step(result, null)) return;
+        if (result.spot() != null && groupAt(result.spot()) != null) {
+            mSelection = Selection.group(result.spot());
+            refresh();
+        }
+    }
+
+    /** The Divider tool's tap on the line before {@code spot}'s cell. */
+    public void toggleDivider(@NonNull DockEdit.Spot spot) {
+        step(DockEdit.toggleDivider(layouts(), mKind, spot), null);
     }
 
     // ------------------------------------------------------------------------------ state in front
@@ -748,36 +808,6 @@ public final class DockEditorController {
             // as nothing has changed the Dock since the removal.
             if (mSession == null && after.equals(sink.live())) sink.save(before);
         });
-    }
-
-    /** Groups the selected items under one pill, or ungroups the one pill selected. */
-    public void groupOrUngroup() {
-        if (mSelection.items.isEmpty()) return;
-        if (selectionIsOnePill()) {
-            step(DockEdit.ungroup(layouts(), mKind, mSelection.items.get(0)), null);
-            return;
-        }
-        // The new pill is found from where the model says it starts, not from the selection it replaced.
-        DockEdit.Result result = DockEdit.group(layouts(), mKind, mSelection.items);
-        if (step(result, null) && result.spot() != null) selectPillOf(result.spot());
-    }
-
-    /** Whether the selection can go under one pill now (next to each other, one row and page): the context row offers Group. */
-    public boolean canGroupSelection() {
-        if (mSelection.items.size() < 2 || railed() || selectionIsOnePill()) return false;
-        return DockEdit.group(layouts(), mKind, mSelection.items).layouts() != null;
-    }
-
-    /** After a group the selection is the new pill whole, so the context row offers Ungroup. */
-    private void selectPillOf(@NonNull DockEdit.Spot any) {
-        DockItem lead = itemAt(any);
-        if (lead == null || lead.pill() <= 0) return;
-        List<DockEdit.Spot> members = new ArrayList<>();
-        for (DockItem item : layout().itemsOf(any.row, any.page)) {
-            if (item.pill() == lead.pill()) members.add(DockEdit.Spot.at(any.row, any.page, item));
-        }
-        mSelection = Selection.items(members);
-        refresh();
     }
 
     public void undo() {
@@ -1628,6 +1658,10 @@ public final class DockEditorController {
     @NonNull
     private static Selection followRows(@NonNull Selection selection, @NonNull IntUnaryOperator rowMap) {
         if (selection.row >= 0) return Selection.row(rowMap.applyAsInt(selection.row));
+        if (selection.group != null) {
+            int row = rowMap.applyAsInt(selection.group.row);
+            return row < 0 ? Selection.NONE : Selection.group(selection.group.withRow(row));
+        }
         List<DockEdit.Spot> moved = new ArrayList<>();
         for (DockEdit.Spot spot : selection.items) {
             int row = rowMap.applyAsInt(spot.row);
@@ -1641,6 +1675,11 @@ public final class DockEditorController {
     @NonNull
     private Selection stillStanding(@NonNull Selection selection) {
         if (selection.row >= 0) return selection.row < layout().rows().size() ? selection : Selection.NONE;
+        if (selection.group != null) {
+            com.termux.app.controlbar.dock.DockGroup group = groupAt(selection.group);
+            return group != null && group.first() == selection.group.first && group.line() == selection.group.line
+                ? selection : Selection.NONE;
+        }
         List<DockEdit.Spot> kept = new ArrayList<>();
         for (DockEdit.Spot spot : selection.items) {
             DockItem item = itemAt(spot);

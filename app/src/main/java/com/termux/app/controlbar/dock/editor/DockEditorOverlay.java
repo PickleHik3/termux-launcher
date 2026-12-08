@@ -127,6 +127,18 @@ final class DockEditorOverlay extends View {
     private final Paint mFitsFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mFitsStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // A tool's touch: the Group tool's drag from one cell to another, drawn as the rectangle it would make.
+    private boolean mToolTouch;
+    @Nullable private Target mToolFrom;
+    @Nullable private Target mToolTo;
+    private final RectF mToolRect = new RectF();
+    private boolean mHasToolRect;
+    private float mToolDownX;
+    private float mToolDownY;
+    // Where a carried group would land.
+    private final RectF mGroupAim = new RectF();
+    private boolean mHasGroupAim;
+    private boolean mGroupAimFits;
     /** The board's top row: its small label in the corner of a free first cell, and a dashed line under it while it is empty. */
     private final Paint mTopLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTopLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -746,6 +758,15 @@ final class DockEditorOverlay extends View {
         mHasSingle = false;
         List<Float> dots = new ArrayList<>();
         float ring = WidgetEditChrome.RING_OFFSET_DP * mDensity;
+        if (selection.group != null) {
+            com.termux.app.controlbar.dock.DockGroup group = mController.groupAt(selection.group);
+            DockEditorStage.Box plate = group == null ? null : DockEditorGestures.cellsBox(geometry, selection.group.row,
+                group.line(), group.first(), group.lines(), group.width());
+            if (plate != null) {
+                mRings.add(rect(plate));
+                mRingRadii.add(CELL_RADIUS_DP * mDensity);
+            }
+        }
         mTopLabelShown = false;
         mTopLine.rewind();
         List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
@@ -1077,6 +1098,14 @@ final class DockEditorOverlay extends View {
             for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
         }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
+        if (mHasToolRect) {
+            canvas.drawRoundRect(mToolRect, radius, radius, mFitsFill);
+            canvas.drawRoundRect(mToolRect, radius, radius, mFitsStroke);
+        }
+        if (mHasGroupAim) {
+            canvas.drawRoundRect(mGroupAim, radius, radius, mGroupAimFits ? mFitsFill : mRefusedFill);
+            canvas.drawRoundRect(mGroupAim, radius, radius, mGroupAimFits ? mFitsStroke : mRefusedStroke);
+        }
         if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
         if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
         if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
@@ -1245,6 +1274,121 @@ final class DockEditorOverlay extends View {
         canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
     }
 
+    /** A point of the view as the board's own, undrawn coordinates: x. */
+    float boardX(float x, float y) {
+        if (!mBoard) return x;
+        mTouchPoint[0] = x;
+        mTouchPoint[1] = y;
+        mBoardInverse.mapPoints(mTouchPoint);
+        return mTouchPoint[0];
+    }
+
+    /** As {@link #boardX}: y. */
+    float boardY(float x, float y) {
+        if (!mBoard) return y;
+        mTouchPoint[0] = x;
+        mTouchPoint[1] = y;
+        mBoardInverse.mapPoints(mTouchPoint);
+        return mTouchPoint[1];
+    }
+
+    /** Where a carried group would land ({@code box}, null for nowhere) and whether it fits there. */
+    void setGroupAim(@Nullable DockEditorStage.Box box, boolean fits) {
+        mHasGroupAim = box != null;
+        mGroupAimFits = fits;
+        if (box != null) mGroupAim.set(box.left, box.top, box.right, box.bottom);
+        invalidate();
+    }
+
+    /**
+     * A touch while a tool is on, in the board's coordinates. Group: a drag from one cell to
+     * another makes the group of the rectangle between them. Divider: a tap on the line between
+     * two cells puts a divider there or takes it away.
+     */
+    private boolean onToolTouch(int action, float x, float y) {
+        boolean group = mController.tool() == DockEditorController.Tool.GROUP;
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                mToolFrom = null;
+                mToolTo = null;
+                mHasToolRect = false;
+                if (!mGeometry.card.contains(x, y)) return false;
+                mToolTouch = true;
+                mToolDownX = x;
+                mToolDownY = y;
+                if (group) {
+                    mToolFrom = DockEditorGestures.cellTarget(mGeometry, x, y);
+                    mToolTo = mToolFrom;
+                    showToolRect();
+                }
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (!group || mToolFrom == null) return true;
+                Target under = DockEditorGestures.cellTarget(mGeometry, x, y);
+                if (under != null && (mToolTo == null || under.row != mToolTo.row || under.cell != mToolTo.cell
+                    || under.line != mToolTo.line)) {
+                    mToolTo = under;
+                    showToolRect();
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                Target from = mToolFrom;
+                Target to = mToolTo;
+                boolean tap = Math.hypot(x - mToolDownX, y - mToolDownY) < mSlop;
+                endToolTouch();
+                if (group) {
+                    // A tap makes nothing and the tool stays on for the drag.
+                    if (from != null && to != null && (from.row != to.row || from.cell != to.cell || from.line != to.line)) {
+                        mController.groupCells(spotOf(from), spotOf(to));
+                    }
+                } else if (tap) {
+                    DockEdit.Spot line = DockEditorGestures.boundarySpot(mGeometry, x, y);
+                    if (line != null) mController.toggleDivider(line);
+                }
+                return true;
+            }
+            default:
+                endToolTouch();
+                return true;
+        }
+    }
+
+    private void endToolTouch() {
+        mToolTouch = false;
+        mToolFrom = null;
+        mToolTo = null;
+        mHasToolRect = false;
+        invalidate();
+    }
+
+    @NonNull
+    private DockEdit.Spot spotOf(@NonNull Target cell) {
+        Row row = mGeometry.row(cell.row);
+        return DockEdit.Spot.of(cell.row, row == null ? 0 : row.page, cell.cell, cell.line);
+    }
+
+    /** The rectangle between the tool's two cells, through the rows between them. */
+    private void showToolRect() {
+        Target from = mToolFrom;
+        Target to = mToolTo;
+        mHasToolRect = false;
+        if (from != null && to != null) {
+            int a = DockEditorGestures.lineIndex(mGeometry, from.row, from.line);
+            int b = DockEditorGestures.lineIndex(mGeometry, to.row, to.line);
+            Target upper = a <= b ? from : to;
+            DockEditorStage.Box box = a < 0 || b < 0 ? null : DockEditorGestures.cellsBox(mGeometry, upper.row, upper.line,
+                Math.min(from.cell, to.cell), Math.abs(a - b) + 1, Math.abs(from.cell - to.cell) + 1);
+            if (box != null) {
+                mToolRect.set(box.left, box.top, box.right, box.bottom);
+                mToolRect.inset(mDensity, mDensity);
+                mHasToolRect = true;
+            }
+        }
+        invalidate();
+    }
+
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         float x = event.getX();
@@ -1256,6 +1400,10 @@ final class DockEditorOverlay extends View {
             mBoardInverse.mapPoints(mTouchPoint);
             x = mTouchPoint[0];
             y = mTouchPoint[1];
+        }
+        if (mBoard && (mToolTouch || (event.getActionMasked() == MotionEvent.ACTION_DOWN
+            && mController.tool() != DockEditorController.Tool.NONE))) {
+            return onToolTouch(event.getActionMasked(), x, y);
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {

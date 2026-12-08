@@ -17353,6 +17353,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.registerProvider(things);
         mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
         mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ROW, things.rowCard());
+        mEditMode.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_GROUP, things.groupCard());
         mEditMode.setDockSection(things.dockSection());
         return things;
     }

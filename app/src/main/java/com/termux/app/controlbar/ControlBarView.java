@@ -1293,6 +1293,9 @@ public final class ControlBarView extends View {
     @NonNull final List<RectF> mButtonCells = new ArrayList<>();
     /** Each pill's run behind its members. */
     @NonNull final List<RectF> mButtonPills = new ArrayList<>();
+    /** The rows' dividers as placed, beside the pills. */
+    @NonNull final List<RectF> mButtonDividers = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnDividers = new ArrayList<>();
     /** The bands the button rows stand in, above and under the shipped rows, px; empty when none. */
     @NonNull final RectF mButtonsAbove = new RectF();
     @NonNull final RectF mButtonsBelow = new RectF();
@@ -2360,11 +2363,15 @@ public final class ControlBarView extends View {
                 float off = DockPages.offsetPx(page, mDockPage, right - left);
                 mButtonRows.place(row, page, left + off, right + off, top, bottom, gap, mTurnItems, mTurnCells,
                     mTurnPills);
+                mButtonRows.placeDividers(row, page, left + off, right + off, top, bottom, gap,
+                    dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mTurnDividers);
             }
             return;
         }
         mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap, mButtonItems,
             mButtonCells, mButtonPills);
+        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+            dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mButtonDividers);
     }
 
     // ---- the Dock's pages (ADR 0051): a sideways swipe on the turning rows ----------------------
@@ -2601,11 +2608,12 @@ public final class ControlBarView extends View {
 
     /** The turning rows' pages and their dots while a swipe runs or its dots fade. */
     private void drawTurning(@NonNull Canvas canvas) {
-        if (mTurning && !mTurnItems.isEmpty() || mTurning && !mTurnPills.isEmpty()) {
+        if (mTurning && (!mTurnItems.isEmpty() || !mTurnPills.isEmpty() || !mTurnDividers.isEmpty())) {
             int save = canvas.save();
             canvas.clipRect(mTurnLeft, 0f, mTurnRight, getHeight());
             canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
             mButtonDrawer.drawPills(canvas, mTurnPills);
+            mButtonDrawer.drawDividers(canvas, mTurnDividers);
             mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mButtonArt, -1);
             canvas.restoreToCount(save);
         }
@@ -3596,6 +3604,8 @@ public final class ControlBarView extends View {
         mArtBesideItems.clear();
         mButtonCells.clear();
         mButtonPills.clear();
+        mButtonDividers.clear();
+        mTurnDividers.clear();
         mTurnItems.clear();
         mTurnCells.clear();
         mTurnPills.clear();
@@ -4418,6 +4428,7 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
+        mButtonDrawer.drawDividers(canvas, mButtonDividers);
         // Home's top row folds away over the keyboard: it fades as its height collapses, by its
         // alpha alone, and is not drawn once folded.
         float alpha = ControlBarFold.topRowAlpha(drawnFold());

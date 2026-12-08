@@ -110,3 +110,19 @@ saved format (`bar.format = 3`) gains Home's top row as a line of its own
 their numbers: one page, one line, status items only, held in the model as the layout's last row. An unchanged
 Home still draws its status line as before; a changed one draws each item in its own cell
 (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").
+
+## Amended 2026-12-09: groups are rectangles, and dividers
+
+A group was a pill: a number shared by neighbouring items of one row, a drawing only. It is now a
+rectangle of cells on a row's page, in one line or across lines, with or without anything in its
+cells: an item belongs to the group whose cells it stands in, the plate moves with all that stands
+on it, and rows a group spans become one band, so they must show and turn alike. Groups do not
+overlap and hold each item whole; a group an item grows out of widens to hold it. A divider is a
+rule on the line between two cells of one line; it takes no cell. Neither stands on Home's top
+row or the A-Z strip.
+
+In the saved text parentheses still mean a group, now around every cell it holds (`(esc . tab)`),
+with `)x2` when it is two lines tall (the lines under it are written as they are), and `divider`
+is a divider before the next cell. A row line written with the older pills reads as one-row
+groups, so nothing saved changes meaning. In the model the pill number on an item is read and
+never kept (`DockRow` turns it into a `DockGroup`).

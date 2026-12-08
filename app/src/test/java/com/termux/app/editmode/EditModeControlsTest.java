@@ -184,7 +184,8 @@ public class EditModeControlsTest {
 
     @org.junit.Test public void aRowsTitleNamesItsControlsRegistryId() {
         org.junit.Assert.assertEquals("windows.rim_colour", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_rim_colour));
-        org.junit.Assert.assertEquals("bar.status_place", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_status));
+        org.junit.Assert.assertEquals("bar.status_style", EditModeControls.idOfTitle(com.termux.R.string.dock_board_status_look));
+        org.junit.Assert.assertNull("the Status card is gone", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_status));
         org.junit.Assert.assertNull("Font has no config line", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_font));
         org.junit.Assert.assertNull(EditModeControls.idOfTitle(0));
     }

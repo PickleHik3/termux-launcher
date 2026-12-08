@@ -98,25 +98,17 @@ public final class DockGrid {
     }
 
     /**
-     * One run per pill of a page's {@code items} (sorted, as {@link DockRow#pages()} keeps them): from
-     * its first item's start to its last item's end, in order along the axis. Items under no pill give
-     * none.
+     * One run per group of {@code trim} that covers {@code line}: from its first cell's start to
+     * its last cell's end, in order along the axis.
      */
     @NonNull
-    public List<Span> pills(@NonNull List<DockItem> items) {
-        List<Span> runs = new ArrayList<>();
-        int i = 0;
-        while (i < items.size()) {
-            DockItem head = items.get(i);
-            if (head.pill() == DockItem.NO_PILL) {
-                i++;
-                continue;
-            }
-            int last = i;
-            while (last + 1 < items.size() && items.get(last + 1).pill() == head.pill()) last++;
-            runs.add(new Span(from(head.first()), to(items.get(last).first(), items.get(last).width())));
-            i = last + 1;
+    public List<Span> groups(@NonNull DockTrim trim, int line) {
+        List<Span> runs = null;
+        for (DockGroup group : trim.groups()) {
+            if (line < group.line() || line >= group.bottom() || group.first() < 0) continue;
+            if (runs == null) runs = new ArrayList<>();
+            runs.add(new Span(from(group.first()), to(group.first(), group.width())));
         }
-        return runs.isEmpty() ? Collections.<Span>emptyList() : runs;
+        return runs == null ? Collections.<Span>emptyList() : runs;
     }
 }

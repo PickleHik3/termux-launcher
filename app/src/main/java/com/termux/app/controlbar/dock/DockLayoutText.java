@@ -33,7 +33,9 @@ import java.util.TreeSet;
  * </pre>
  *
  * <p>In a row line {@code .} is an empty cell, {@code *n} a width in cells ({@code *nxh} also a
- * height of h lines), parentheses a pill, and tokens are separated by spaces. A row is a band of
+ * height of h lines), parentheses a group around the cells they hold ({@code )xh} when it is h
+ * lines tall, its lower lines written as they are), {@code divider} a divider before the next cell,
+ * and tokens are separated by spaces. A row is a band of
  * lines (spec "Rows × columns and tall items"): its line is the first, {@code .line.2} on the
  * second, and so on for each page; a cell under a taller item from a line above is written
  * {@code .}. A row with no {@code .line.} lines is one line tall, as every row was before. A token is resolved in this order: a block name; a name defined by
@@ -123,6 +125,8 @@ public final class DockLayoutText {
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String EMPTY_CELL = ".";
     private static final char WIDTH_MARK = '*';
+    /** The word for a divider in a row line: it stands before the next cell and takes none. */
+    private static final String DIVIDER = "divider";
     private static final char PILL_OPEN = '(';
     private static final char PILL_CLOSE = ')';
     private static final String APP_PREFIX = "app:";
@@ -210,14 +214,14 @@ public final class DockLayoutText {
                 DockRow row = layout.rows().get(r);
                 if (row.isTop()) {
                     // The top row is no row of the Dock: its own line, and none while it is empty.
-                    if (!row.isEmpty()) out.put(prefix + TOP, formatPage(row.pages().get(0), 0, defined, names));
+                    if (!row.isEmpty()) out.put(prefix + TOP, formatPage(row.pages().get(0), row.trim(0), 0, defined, names));
                     continue;
                 }
                 String rowKey = prefix + ROW + number++;
-                formatLines(out, rowKey, row, row.pages().get(0), defined, names);
+                formatLines(out, rowKey, row, 0, defined, names);
                 out.put(rowKey + SHOW, formatShow(row));
                 for (int p = 1; p < row.pages().size(); p++) {
-                    formatLines(out, rowKey + PAGE + (p + FIRST_PAGE_NUMBER), row, row.pages().get(p), defined, names);
+                    formatLines(out, rowKey + PAGE + (p + FIRST_PAGE_NUMBER), row, p, defined, names);
                 }
             }
         }
@@ -229,11 +233,12 @@ public final class DockLayoutText {
 
     /** A page's lines: its first under {@code key}, each later one under {@code key.line.<n>}. */
     private static void formatLines(@NonNull Map<String, String> out, @NonNull String key, @NonNull DockRow row,
-                                    @NonNull List<DockItem> items, @NonNull Set<String> defined,
-                                    @Nullable Names names) {
-        out.put(key, formatPage(items, 0, defined, names));
+                                    int page, @NonNull Set<String> defined, @Nullable Names names) {
+        List<DockItem> items = row.pages().get(page);
+        DockTrim trim = row.trim(page);
+        out.put(key, formatPage(items, trim, 0, defined, names));
         for (int line = 1; line < row.lines(); line++) {
-            out.put(key + LINE + (line + 1), formatPage(items, line, defined, names));
+            out.put(key + LINE + (line + 1), formatPage(items, trim, line, defined, names));
         }
     }
 
@@ -248,37 +253,54 @@ public final class DockLayoutText {
         return row.everyPage() ? show + PART_SEPARATOR + " " + EVERY_PAGE : show;
     }
 
+    /**
+     * One line of a page, cell by cell: its items, an empty cell where none starts, a group that
+     * starts on this line around the cells it covers (with its height when it is taller than a
+     * line), and a divider before the cell it stands before.
+     */
     @NonNull
-    private static String formatPage(@NonNull List<DockItem> items, int line, @NonNull Set<String> defined,
-                                     @Nullable Names names) {
+    private static String formatPage(@NonNull List<DockItem> items, @NonNull DockTrim trim, int line,
+                                     @NonNull Set<String> defined, @Nullable Names names) {
         StringBuilder sb = new StringBuilder();
-        int cursor = 0;
-        int open = DockItem.NO_PILL;
-        for (DockItem item : items) {
-            if (item.line() != line) continue;
-            boolean pillChanges = item.pill() != open;
-            if (pillChanges && open != DockItem.NO_PILL) {
-                sb.append(PILL_CLOSE);
-                open = DockItem.NO_PILL;
-            }
-            for (int gap = item.first() - cursor; gap > 0; gap--) {
+        int last = 0;
+        for (DockItem item : items) if (item.line() == line) last = Math.max(last, item.end());
+        for (DockGroup group : trim.groups()) if (group.line() == line) last = Math.max(last, group.end());
+        for (DockDivider divider : trim.dividers()) if (divider.line() == line) last = Math.max(last, divider.cell());
+        DockGroup open = null;
+        int cell = 0;
+        while (cell < last) {
+            if (trim.hasDivider(line, cell)) {
                 separate(sb);
-                sb.append(EMPTY_CELL);
+                sb.append(DIVIDER);
             }
+            if (open == null) {
+                for (DockGroup group : trim.groups()) if (group.line() == line && group.first() == cell) open = group;
+                if (open != null) {
+                    separate(sb);
+                    sb.append(PILL_OPEN);
+                }
+            }
+            DockItem item = null;
+            for (DockItem each : items) if (each.line() == line && each.first() == cell) item = each;
             separate(sb);
-            if (pillChanges && item.pill() != DockItem.NO_PILL) {
-                sb.append(PILL_OPEN);
-                open = item.pill();
+            if (item == null) {
+                sb.append(EMPTY_CELL);
+                cell++;
+            } else {
+                sb.append(tokenOf(item, defined, names));
+                if (item.height() > 1) {
+                    sb.append(WIDTH_MARK).append(item.width()).append(HEIGHT_MARK).append(item.height());
+                } else if (item.width() > 1) {
+                    sb.append(WIDTH_MARK).append(item.width());
+                }
+                cell = Math.max(cell + 1, item.end());
             }
-            sb.append(tokenOf(item, defined, names));
-            if (item.height() > 1) {
-                sb.append(WIDTH_MARK).append(item.width()).append(HEIGHT_MARK).append(item.height());
-            } else if (item.width() > 1) {
-                sb.append(WIDTH_MARK).append(item.width());
+            if (open != null && cell >= open.end()) {
+                sb.append(PILL_CLOSE);
+                if (open.lines() > 1) sb.append(HEIGHT_MARK).append(open.lines());
+                open = null;
             }
-            cursor = item.end();
         }
-        if (open != DockItem.NO_PILL) sb.append(PILL_CLOSE);
         return sb.toString();
     }
 
@@ -444,7 +466,7 @@ public final class DockLayoutText {
             }
             DockLayouts layouts = new DockLayouts(home, terminal, linked ? null : linux, mDefined);
             for (DockLimits.Problem found : DockLimits.all(layouts)) {
-                mProblems.add(new Problem(idOf(found), describe(found)));
+                mProblems.add(new Problem(idOf(found, layouts), describe(found)));
             }
             return mProblems.isEmpty() ? new Result(layouts, mProblems) : new Result(null, mProblems);
         }
@@ -512,8 +534,9 @@ public final class DockLayoutText {
             }
             if (mLines.containsKey(prefix + TOP)) {
                 int[] lines = {1};
-                List<DockItem> top = readPage(prefix + TOP, cells, lines);
-                if (top != null) rows.add(new DockRow(Collections.singletonList(top), DockRow.Show.TOP, false, 1));
+                List<DockTrim> trims = new ArrayList<>();
+                List<DockItem> top = readPage(prefix + TOP, cells, lines, trims);
+                if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, 1));
             }
             return new DockLayout(cells, height, rows);
         }
@@ -533,11 +556,12 @@ public final class DockLayoutText {
         private DockRow readRow(@NonNull String key, int cells) {
             List<List<DockItem>> pages = new ArrayList<>();
             int[] lines = {1};
-            List<DockItem> first = readPage(key, cells, lines);
+            List<DockTrim> trims = new ArrayList<>();
+            List<DockItem> first = readPage(key, cells, lines, trims);
             boolean ok = first != null;
             pages.add(ok ? first : Collections.<DockItem>emptyList());
             for (int n = SECOND_PAGE_NUMBER; mLines.containsKey(key + PAGE + n); n++) {
-                List<DockItem> page = readPage(key + PAGE + n, cells, lines);
+                List<DockItem> page = readPage(key + PAGE + n, cells, lines, trims);
                 ok &= page != null;
                 pages.add(page != null ? page : Collections.<DockItem>emptyList());
             }
@@ -562,7 +586,7 @@ public final class DockLayoutText {
                     ok = false;
                 }
             }
-            return ok ? new DockRow(pages, show, everyPage, lines[0]) : null;
+            return ok ? new DockRow(pages, trims, show, everyPage, lines[0]) : null;
         }
 
         /**
@@ -570,78 +594,85 @@ public final class DockLayoutText {
          * {@code lines[0]} to the page's line count; null with the problems noted.
          */
         @Nullable
-        private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines) {
-            List<DockItem> items = readItems(key, valueOf(key), cells, 0);
+        private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines,
+                                        @NonNull List<DockTrim> trims) {
+            List<DockGroup> groups = new ArrayList<>();
+            List<DockDivider> dividers = new ArrayList<>();
+            List<DockItem> items = readItems(key, valueOf(key), cells, 0, groups, dividers);
             boolean ok = items != null;
             List<DockItem> page = new ArrayList<>(ok ? items : Collections.<DockItem>emptyList());
             int line = 1;
             for (int n = SECOND_LINE_NUMBER; mLines.containsKey(key + LINE + n); n++, line++) {
-                List<DockItem> more = readItems(key + LINE + n, valueOf(key + LINE + n), cells, line);
+                List<DockItem> more = readItems(key + LINE + n, valueOf(key + LINE + n), cells, line, groups, dividers);
                 ok &= more != null;
-                if (more == null) continue;
-                // Each line numbers its pills from 1: a later line's follow the earlier lines'.
-                int shift = 0;
-                for (DockItem item : page) shift = Math.max(shift, item.pill());
-                for (DockItem item : more) {
-                    page.add(item.pill() == DockItem.NO_PILL ? item : item.withPill(item.pill() + shift));
-                }
+                if (more != null) page.addAll(more);
             }
             lines[0] = Math.max(lines[0], line);
+            trims.add(DockTrim.of(groups, dividers));
             return ok ? page : null;
         }
 
-        /** The items of one page line, or null with the problems noted. */
+        /**
+         * The items of one page line, or null with the problems noted; the groups its parentheses
+         * make and its dividers go to {@code groups} and {@code dividers}.
+         */
         @Nullable
-        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells, int line) {
+        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells, int line,
+                                         @NonNull List<DockGroup> groups, @NonNull List<DockDivider> dividers) {
             List<DockItem> items = new ArrayList<>();
             boolean ok = true;
             int cell = 0;
-            int pills = 0;
-            int open = DockItem.NO_PILL;
-            int inPill = 0;
+            int open = -1;
             for (String token : tokenize(text)) {
                 if (token.length() == 1 && token.charAt(0) == PILL_OPEN) {
-                    if (open != DockItem.NO_PILL) {
-                        problem(key, "A pill cannot hold another pill.");
+                    if (open >= 0) {
+                        problem(key, "A group cannot hold another group.");
                         ok = false;
                     } else {
-                        open = ++pills;
-                        inPill = 0;
+                        open = cell;
                     }
-                } else if (token.length() == 1 && token.charAt(0) == PILL_CLOSE) {
-                    if (open == DockItem.NO_PILL) {
-                        problem(key, "A ) closes a pill that was not opened.");
-                        ok = false;
-                    } else {
-                        if (inPill == 0) {
-                            problem(key, "A pill holds at least one button or block.");
-                            ok = false;
+                } else if (token.charAt(0) == PILL_CLOSE) {
+                    int tall = 1;
+                    if (token.length() > 1) {
+                        try {
+                            tall = Integer.parseInt(token.substring(2));
+                        } catch (NumberFormatException e) {
+                            tall = 0;
                         }
-                        open = DockItem.NO_PILL;
                     }
-                } else if (EMPTY_CELL.equals(token)) {
-                    if (open != DockItem.NO_PILL) {
-                        problem(key, "A pill cannot hold an empty cell.");
+                    if (open < 0) {
+                        problem(key, "A ) closes a group that was not opened.");
                         ok = false;
+                    } else if (cell == open) {
+                        problem(key, "A group holds at least one cell.");
+                        ok = false;
+                    } else if (tall < 1) {
+                        problem(key, "After a ) write x and how many rows tall the group is, such as )x2.");
+                        ok = false;
+                    } else {
+                        groups.add(new DockGroup(line, open, tall, cell - open));
                     }
+                    open = -1;
+                } else if (EMPTY_CELL.equals(token)) {
                     if (cell >= cells) {
                         problem(key, "There are more cells than the " + cells + " across: remove the empty cells past the last.");
                         ok = false;
                     }
                     cell++;
+                } else if (DIVIDER.equals(token.toLowerCase(Locale.ROOT))) {
+                    dividers.add(new DockDivider(line, cell));
                 } else {
-                    DockItem item = readItem(key, token, cell, open);
+                    DockItem item = readItem(key, token, cell, DockItem.NO_PILL);
                     if (item == null) {
                         ok = false;
                     } else {
                         if (line > 0) item = item.withLine(line);
                         items.add(item);
                         cell = item.end();
-                        inPill++;
                     }
                 }
             }
-            if (open != DockItem.NO_PILL) {
+            if (open >= 0) {
                 problem(key, "A ( is never closed.");
                 ok = false;
             }
@@ -931,7 +962,7 @@ public final class DockLayoutText {
         // -- problems from the limits ----------------------------------------------------------
 
         @NonNull
-        private static String idOf(@NonNull DockLimits.Problem found) {
+        private static String idOf(@NonNull DockLimits.Problem found, @NonNull DockLayouts layouts) {
             if (found.layout() == null) return BUTTON_PREFIX + found.name();
             String prefix = PREFIX + found.layout().id();
             switch (found.reason()) {
@@ -940,7 +971,12 @@ public final class DockLayoutText {
                 default: break;
             }
             if (found.row() < 0) return prefix;
-            if (found.reason() == DockLimits.Reason.BAD_TOP_ROW) return prefix + TOP;
+            // Whatever is wrong in the top row is wrong on its own line: it has no number.
+            List<DockRow> rows = layouts.of(found.layout()).rows();
+            if (found.reason() == DockLimits.Reason.BAD_TOP_ROW
+                || (found.row() < rows.size() && rows.get(found.row()).isTop())) {
+                return prefix + TOP;
+            }
             String row = prefix + ROW + (found.row() + FIRST_ROW_NUMBER);
             return found.page() > 0 ? row + PAGE + (found.page() + FIRST_PAGE_NUMBER) : row;
         }
@@ -968,7 +1004,20 @@ public final class DockLayoutText {
             if (Character.isWhitespace(c) || c == PILL_OPEN || c == PILL_CLOSE) {
                 if (word.length() > 0) tokens.add(word.toString());
                 word.setLength(0);
-                if (c == PILL_OPEN || c == PILL_CLOSE) tokens.add(String.valueOf(c));
+                if (c == PILL_CLOSE) {
+                    // A height written straight after it belongs to it: )x2.
+                    int end = i + 1;
+                    if (end < text.length() && text.charAt(end) == HEIGHT_MARK) {
+                        end++;
+                        while (end < text.length() && Character.isDigit(text.charAt(end))) end++;
+                    }
+                    boolean tall = end > i + 2 && (end == text.length() || Character.isWhitespace(text.charAt(end))
+                        || text.charAt(end) == PILL_OPEN);
+                    tokens.add(tall ? text.substring(i, end) : String.valueOf(c));
+                    if (tall) i = end - 1;
+                } else if (c == PILL_OPEN) {
+                    tokens.add(String.valueOf(c));
+                }
             } else {
                 word.append(c);
             }

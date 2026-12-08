@@ -50,6 +50,12 @@ final class StatusClock {
 
     private void tick() {
         if (!mRunning) return;
+        // A bar nobody can see is not drawn, so no draw would stop this: it stops itself, and the
+        // next draw of the clock item starts it again.
+        if (!mView.isShown() || mView.getWindowVisibility() != View.VISIBLE) {
+            mRunning = false;
+            return;
+        }
         mView.invalidate();
         schedule();
     }

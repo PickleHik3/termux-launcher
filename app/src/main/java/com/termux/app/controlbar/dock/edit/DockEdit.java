@@ -8,7 +8,10 @@ import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockButtonNaming;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockCells;
+import com.termux.app.controlbar.dock.DockDivider;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockTrim;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -61,6 +64,13 @@ public final class DockEdit {
     /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
     public static final int KEEP_LINE = -1;
     /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
+    /** Why rows that show or turn apart take no group across them. */
+    public static final String GROUP_ROWS_APART = "A group's rows must show together.";
+    public static final String GROUP_NOT_THERE = "That row takes no group.";
+    public static final String GROUPS_OVERLAP = "Groups cannot overlap.";
+    public static final String GROUP_TOO_SMALL = "Drag across two cells or more to make a group.";
+    public static final String NOT_GROUPED = "That is not in a group.";
+    public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
     public static final String TOP_ROW_STAYS = "The top row stays at the top.";
 
     /** A tall item dropped where its lines run past the row's last line. */
@@ -376,7 +386,7 @@ public final class DockEdit {
             if (i != index && items.get(i).overlaps(taller)) return Result.refused(NO_ROOM_HEIGHT);
         }
         items.set(index, taller);
-        rows.set(spot.row, band.withPage(spot.page, healPills(items)));
+        rows.set(spot.row, healed(band.withPage(spot.page, items), spot.page, layout.cells()));
         return finish(layouts, kind, layout.withRows(rows), Spot.at(spot.row, spot.page, item));
     }
 
@@ -475,7 +485,7 @@ public final class DockEdit {
         }
         DockLayout next;
         if (hits == 0) {
-            DockItem moved = landed.withPill(samePage ? item.pill() : DockItem.NO_PILL);
+            DockItem moved = landed;
             if (samePage) {
                 source.set(at, moved);
             } else {
@@ -487,10 +497,8 @@ public final class DockEdit {
         } else if (hits == 1 && target.get(hit).width() == width && target.get(hit).first() == toFirst
             && target.get(hit).line() == toLine && target.get(hit).height() == item.height()) {
             DockItem other = target.get(hit);
-            int itemPill = samePage ? item.pill() : DockItem.NO_PILL;
-            int otherPill = samePage ? other.pill() : DockItem.NO_PILL;
-            source.set(at, other.withFirst(item.first()).withLine(item.line()).withPill(itemPill));
-            target.set(hit, landed.withPill(otherPill));
+            source.set(at, other.withFirst(item.first()).withLine(item.line()));
+            target.set(hit, landed);
             next = setPage(layout, spot.row, spot.page, source);
             if (!samePage) next = setPage(next, toRow, toPage, target);
         } else {
@@ -550,66 +558,220 @@ public final class DockEdit {
     }
 
     /**
-     * Puts the items under one pill. They must sit next to each other, touching, in one row and
-     * page. Any pill they already belong to is joined whole.
+     * Makes a group of the rectangle of cells between two corners, given in any order: cells of
+     * one page, in one row or across rows. Rows it spans become one band, so they must show and
+     * turn alike ({@link #GROUP_ROWS_APART}). It widens to hold whole any item it would cut, takes
+     * the place of a group lying inside it, and is refused where it would cut another group.
+     * A rectangle of one cell makes nothing.
      */
     @NonNull
-    public static Result group(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                               @Nullable List<Spot> spots) {
+    public static Result group(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot from,
+                               @Nullable Spot to) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        String together = "Pick things that sit next to each other in one row, with no gap between them.";
-        if (spots == null || spots.size() < 2) return Result.refused("Pick at least two things to put under one pill.");
+        if (from == null || to == null) return Result.refused(NO_ITEM);
+        // Rows on different pages turn apart.
+        if (from.page != to.page) return Result.refused(GROUP_ROWS_APART);
         DockLayout layout = layouts.of(kind);
-        Spot head = spots.get(0);
-        if (head == null) return Result.refused(NO_ITEM);
-        List<DockItem> items = pageOf(layout, head.row, head.page);
-        if (items == null) return Result.refused(NO_ITEM);
-        Set<Integer> picked = new HashSet<>();
-        for (Spot spot : spots) {
-            if (spot == null || spot.row != head.row || spot.page != head.page) return Result.refused(together);
-            int at = indexOf(layout, spot);
-            if (at < 0) return Result.refused(NO_ITEM);
-            picked.add(at);
+        Spot upper = from.row < to.row || (from.row == to.row && from.line <= to.line) ? from : to;
+        Spot lower = upper == from ? to : from;
+        Band band = band(layout, upper.row, lower.row);
+        if (band == null) return Result.refused(row(layout, upper.row) == null || row(layout, lower.row) == null
+            ? NO_ROW : GROUP_ROWS_APART);
+        if (band.row.isTop() || band.row.isAzStrip()) return Result.refused(GROUP_NOT_THERE);
+        if (upper.page < 0 || upper.page >= band.row.pages().size()) return Result.refused(NO_PAGE);
+        int lowerLine = band.lineOf(lower.row) + lower.line;
+        if (upper.line < 0 || lowerLine >= band.row.lines() || Math.min(from.first, to.first) < 0
+            || Math.max(from.first, to.first) >= layout.cells()) {
+            return Result.refused(NO_ITEM);
         }
-        if (picked.size() < 2) return Result.refused("Pick at least two things to put under one pill.");
-        Set<Integer> pills = new HashSet<>();
-        int newest = 0;
-        for (DockItem item : items) newest = Math.max(newest, item.pill());
-        for (int at : picked) if (items.get(at).pill() != DockItem.NO_PILL) pills.add(items.get(at).pill());
-        List<DockItem> next = new ArrayList<>(items);
-        List<Integer> members = new ArrayList<>();
-        for (int i = 0; i < next.size(); i++) {
-            if (picked.contains(i) || (next.get(i).pill() != DockItem.NO_PILL && pills.contains(next.get(i).pill()))) {
-                members.add(i);
-            }
+        DockGroup group = DockGroup.between(upper.line, from.first, lowerLine, to.first);
+        List<DockItem> items = band.row.pages().get(upper.page);
+        for (int pass = 0; pass <= items.size(); pass++) {
+            DockGroup before = group;
+            for (DockItem item : items) if (group.touches(item) && !group.holds(item)) group = group.grownOver(item);
+            if (group.equals(before)) break;
         }
-        for (int m = 1; m < members.size(); m++) {
-            DockItem before = next.get(members.get(m - 1));
-            DockItem after = next.get(members.get(m));
-            if (members.get(m) != members.get(m - 1) + 1 || after.first() != before.end() || after.line() != before.line()) {
-                return Result.refused(together);
-            }
+        if (group.lines() * group.width() < 2) return Result.refused(GROUP_TOO_SMALL);
+        DockTrim trim = band.row.trim(upper.page);
+        List<DockGroup> groups = new ArrayList<>();
+        for (DockGroup other : trim.groups()) {
+            if (group.covers(other)) continue;
+            if (group.overlaps(other)) return Result.refused(GROUPS_OVERLAP);
+            groups.add(other);
         }
-        for (int i : members) next.set(i, next.get(i).withPill(newest + 1));
-        return finish(layouts, kind, setPage(layout, head.row, head.page, next), Spot.at(head.row, head.page, items.get(members.get(0))));
+        groups.add(group);
+        List<DockRow> rows = new ArrayList<>(band.rows);
+        rows.set(upper.row, band.row.withTrim(upper.page, trim.withGroups(groups)));
+        DockLayout joined = layout.withRows(band.rows);
+        return finish(layouts.with(kind, joined), kind, layout.withRows(rows),
+            Spot.of(upper.row, upper.page, group.first(), group.line()));
     }
 
-    /** Takes the item's whole pill apart. */
+    /** Takes apart the group that covers {@code spot}'s cell; what stood on it stays where it is. */
     @NonNull
     public static Result ungroup(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
-        int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
-        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
-        int pill = items.get(at).pill();
-        if (pill == DockItem.NO_PILL) return Result.refused("That is not under a pill.");
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).pill() == pill) items.set(i, items.get(i).withPill(DockItem.NO_PILL));
+        DockGroup group = groupAt(layout, spot);
+        if (group == null) return Result.refused(NOT_GROUPED);
+        DockRow found = layout.rows().get(spot.row);
+        DockTrim trim = found.trim(spot.page);
+        List<DockGroup> groups = new ArrayList<>(trim.groups());
+        groups.remove(group);
+        return finish(layouts, kind, setRow(layout, spot.row, found.withTrim(spot.page, trim.withGroups(groups))), spot);
+    }
+
+    /** The group covering {@code spot}'s cell, or null. */
+    @Nullable
+    public static DockGroup groupAt(@Nullable DockLayout layout, @Nullable Spot spot) {
+        if (layout == null || spot == null) return null;
+        DockRow found = row(layout, spot.row);
+        return found == null ? null : found.trim(spot.page).groupAt(spot.line, spot.first);
+    }
+
+    /**
+     * Moves the group covering {@code spot}'s cell, with every item on it, so that its first cell
+     * is {@code toFirst} on line {@code toLine} of row {@code toRow}, on the same page. The cells
+     * it lands on must be free (its own count as free) and outside every other group; rows it
+     * reaches into become one band with {@code toRow}, as for a tall item.
+     */
+    @NonNull
+    public static Result moveGroup(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
+                                   int toRow, int toLine, int toFirst) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        DockGroup group = groupAt(layout, spot);
+        if (group == null) return Result.refused(NOT_GROUPED);
+        DockRow target = row(layout, toRow);
+        if (target == null || target.isTop() || target.isAzStrip()) return Result.refused(target == null ? NO_ROW : NO_ROOM_THERE);
+        if (toLine < 0 || toLine >= target.lines() || toFirst < 0 || toFirst + group.width() > layout.cells()) {
+            return Result.refused(NO_ROOM_THERE);
         }
-        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
+        // The rows under the target that the plate reaches into join it first; the source's place follows.
+        int last = toRow;
+        int reach = target.lines() - toLine;
+        while (reach < group.lines()) {
+            last++;
+            if (last >= layout.rows().size()) return Result.refused(NO_ROW_UNDER);
+            reach += layout.rows().get(last).lines();
+        }
+        Band band = band(layout, toRow, last);
+        if (band == null) return Result.refused(ROWS_SHOW_APART);
+        int joinedRows = last - toRow;
+        int fromRow = spot.row;
+        int fromLineShift = 0;
+        if (spot.row > toRow && spot.row <= last) {
+            fromRow = toRow;
+            fromLineShift = band.lineOf(spot.row);
+        } else if (spot.row > last) {
+            fromRow = spot.row - joinedRows;
+        }
+        List<DockRow> rows = new ArrayList<>(band.rows);
+        DockRow source = rows.get(fromRow);
+        DockGroup old = group.at(group.line() + fromLineShift, group.first());
+        int page = spot.page;
+        int toPage = fromRow == toRow ? page : rows.get(toRow).everyPage() ? 0 : page;
+        if (toPage >= rows.get(toRow).pages().size() || (source.everyPage() != rows.get(toRow).everyPage() && page != 0)) {
+            return Result.refused(NO_PAGE);
+        }
+        DockGroup placed = old.at(toLine, toFirst);
+        if (fromRow == toRow && placed.equals(old)) return Result.ok(layouts, spot);
+        // Lift the plate and what stands on it.
+        List<DockItem> left = new ArrayList<>();
+        List<DockItem> carried = new ArrayList<>();
+        for (DockItem item : source.pages().get(page)) (old.holds(item) ? carried : left).add(item);
+        List<DockGroup> sourceGroups = new ArrayList<>(source.trim(page).groups());
+        sourceGroups.remove(old);
+        source = source.withPage(page, left).withTrim(page, source.trim(page).withGroups(sourceGroups));
+        rows.set(fromRow, source);
+        DockRow onto = rows.get(toRow);
+        List<DockItem> there = new ArrayList<>(onto.pages().get(toPage));
+        for (DockItem item : there) if (placed.touches(item)) return Result.refused(NO_ROOM_THERE);
+        for (DockGroup other : onto.trim(toPage).groups()) if (placed.overlaps(other)) return Result.refused(GROUPS_OVERLAP);
+        for (DockItem item : carried) {
+            if (item.isBlock() && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
+            there.add(item.withLine(item.line() - old.line() + toLine).withFirst(item.first() - old.first() + toFirst));
+        }
+        List<DockGroup> groups = new ArrayList<>(onto.trim(toPage).groups());
+        groups.add(placed);
+        rows.set(toRow, onto.withPage(toPage, there).withTrim(toPage, onto.trim(toPage).withGroups(groups)));
+        return finish(layouts.with(kind, layout.withRows(band.rows)), kind, layout.withRows(rows),
+            Spot.of(toRow, toPage, toFirst, toLine));
+    }
+
+    /**
+     * Puts a divider on the line before {@code spot}'s cell, on its line of its row and page, or
+     * takes away the one that is there.
+     */
+    @NonNull
+    public static Result toggleDivider(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        DockLayout layout = layouts.of(kind);
+        DockRow found = spot == null ? null : row(layout, spot.row);
+        if (found == null) return Result.refused(NO_ROW);
+        if (found.isTop() || found.isAzStrip()) return Result.refused(NO_DIVIDER_THERE);
+        if (spot.page < 0 || spot.page >= found.pages().size()) return Result.refused(NO_PAGE);
+        if (spot.line < 0 || spot.line >= found.lines() || spot.first < 1 || spot.first >= layout.cells()) {
+            return Result.refused(NO_DIVIDER_THERE);
+        }
+        // Inside one item there is no line to stand on.
+        DockItem left = found.itemAt(spot.page, spot.line, spot.first - 1);
+        if (left != null && left == found.itemAt(spot.page, spot.line, spot.first)) return Result.refused(NO_DIVIDER_THERE);
+        DockTrim trim = found.trim(spot.page);
+        List<DockDivider> dividers = new ArrayList<>(trim.dividers());
+        DockDivider divider = new DockDivider(spot.line, spot.first);
+        if (!dividers.remove(divider)) dividers.add(divider);
+        return finish(layouts, kind, setRow(layout, spot.row, found.withTrim(spot.page, trim.withDividers(dividers))), spot);
+    }
+
+    /** Rows {@code from} to {@code to} of a layout as one band at index {@code from}, and the rows that makes. */
+    private static final class Band {
+        @NonNull final List<DockRow> rows;
+        @NonNull final DockRow row;
+        /** The first line in the band of each row joined, counted from {@code from}. */
+        @NonNull private final int[] mLines;
+        private final int mFrom;
+
+        Band(@NonNull List<DockRow> rows, @NonNull DockRow row, int from, @NonNull int[] lines) {
+            this.rows = rows;
+            this.row = row;
+            mFrom = from;
+            mLines = lines;
+        }
+
+        int lineOf(int row) {
+            return mLines[row - mFrom];
+        }
+    }
+
+    /**
+     * Rows {@code from} to {@code to} joined into one band, as a tall item joins them: only rows
+     * that show and turn alike, an empty one taking its neighbour's turning. Null when a row is
+     * missing or they cannot be one band (the top row and the A-Z strip never join).
+     */
+    @Nullable
+    private static Band band(@NonNull DockLayout layout, int from, int to) {
+        if (from < 0 || to < from || to >= layout.rows().size()) return null;
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        DockRow band = rows.get(from);
+        int[] lines = new int[to - from + 1];
+        if (to > from && (band.isTop() || band.isAzStrip())) return null;
+        for (int r = from + 1; r <= to; r++) {
+            DockRow under = rows.get(from + 1);
+            if (under.isTop() || under.isAzStrip() || under.show() != band.show()) return null;
+            if (!band.joinsWith(under)) {
+                if (band.isEmpty() && !band.hasTrim()) band = band.withEveryPage(under.everyPage());
+                else if (!(under.isEmpty() && !under.hasTrim())) return null;
+            }
+            lines[r - from] = band.lines();
+            band = band.joinedWith(rows.remove(from + 1));
+        }
+        rows.set(from, band);
+        return new Band(rows, band, from, lines);
     }
 
     /**
@@ -673,16 +835,6 @@ public final class DockEdit {
         items.remove(at);
         if (placed.end() > layout.cells() || !DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
         items.add(placed);
-        // The new item is under no pill; a pill the old one was in that is left with one member is dissolved.
-        if (old.pill() != DockItem.NO_PILL) {
-            int members = 0;
-            for (DockItem each : items) if (each.pill() == old.pill()) members++;
-            if (members < 2) {
-                for (int i = 0; i < items.size(); i++) {
-                    if (items.get(i).pill() == old.pill()) items.set(i, items.get(i).withPill(DockItem.NO_PILL));
-                }
-            }
-        }
         return finish(base, kind, setPage(base.of(kind), spot.row, spot.page, items),
             Spot.of(spot.row, spot.page, first, old.line()));
     }
@@ -847,7 +999,14 @@ public final class DockEdit {
                 }
             }
         }
-        return finish(layouts, kind, layout.withCells(cells), null);
+        // A group or a divider past the new last cell goes: neither holds anything.
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        for (int r = 0; r < rows.size(); r++) {
+            DockRow row = rows.get(r);
+            for (int p = 0; p < row.pages().size(); p++) row = row.withTrim(p, row.trim(p).fitting(row.lines(), cells));
+            rows.set(r, row);
+        }
+        return finish(layouts, kind, layout.withRows(rows).withCells(cells), null);
     }
 
     @NonNull
@@ -991,46 +1150,41 @@ public final class DockEdit {
 
     @NonNull
     private static DockLayout setPage(@NonNull DockLayout layout, int row, int page, @NonNull List<DockItem> items) {
-        return setRow(layout, row, layout.rows().get(row).withPage(page, healPills(items)));
+        return setRow(layout, row, healed(layout.rows().get(row).withPage(page, items), page, layout.cells()));
     }
 
     /**
-     * {@code items} with every pill whose items no longer touch one after another on one line, or no
-     * longer share one height, taken apart: growing one member of a pill ungroups it.
+     * {@code row} with the groups of {@code page} made whole again after its items changed: a group
+     * an item now stands half on grows to hold it, and is taken apart when it cannot (it would
+     * leave the row or run into another group). Growing an item past its plate's edge widens the plate.
      */
     @NonNull
-    private static List<DockItem> healPills(@NonNull List<DockItem> items) {
-        List<DockItem> sorted = new ArrayList<>(items);
-        Collections.sort(sorted, BY_FIRST_CELL);
-        Set<Integer> broken = new HashSet<>();
-        Set<Integer> closed = new HashSet<>();
-        int open = DockItem.NO_PILL;
-        int previousEnd = Integer.MIN_VALUE;
-        int line = Integer.MIN_VALUE;
-        int height = 0;
-        for (DockItem item : sorted) {
-            int pill = item.pill();
-            if (item.line() != line) {
-                // A new line closes the pill open on the line above.
-                line = item.line();
-                if (open != DockItem.NO_PILL) closed.add(open);
-                open = DockItem.NO_PILL;
-                previousEnd = Integer.MIN_VALUE;
+    static DockRow healed(@NonNull DockRow row, int page, int cells) {
+        DockTrim trim = row.trim(page);
+        if (trim.groups().isEmpty()) return row;
+        List<DockItem> items = row.pages().get(page);
+        List<DockGroup> groups = new ArrayList<>(trim.groups());
+        boolean changed = false;
+        for (int g = 0; g < groups.size(); g++) {
+            DockGroup group = groups.get(g);
+            DockGroup grown = group;
+            // Each pass takes in at least one more item, so the passes end with the items.
+            for (int pass = 0; pass <= items.size(); pass++) {
+                DockGroup before = grown;
+                for (DockItem item : items) if (grown.touches(item) && !grown.holds(item)) grown = grown.grownOver(item);
+                if (grown.equals(before)) break;
             }
-            if (pill != open) {
-                if (open != DockItem.NO_PILL) closed.add(open);
-                open = pill;
-                height = item.height();
-                if (pill != DockItem.NO_PILL && closed.contains(pill)) broken.add(pill);
-            } else if (pill != DockItem.NO_PILL && (item.first() != previousEnd || item.height() != height)) {
-                broken.add(pill);
+            if (grown.equals(group)) continue;
+            changed = true;
+            boolean fits = grown.line() >= 0 && grown.first() >= 0 && grown.bottom() <= row.lines() && grown.end() <= cells;
+            for (int o = 0; fits && o < groups.size(); o++) {
+                if (o != g && groups.get(o) != null && groups.get(o).overlaps(grown)) fits = false;
             }
-            previousEnd = item.end();
+            groups.set(g, fits ? grown : null);
         }
-        if (broken.isEmpty()) return sorted;
-        for (int i = 0; i < sorted.size(); i++) {
-            if (broken.contains(sorted.get(i).pill())) sorted.set(i, sorted.get(i).withPill(DockItem.NO_PILL));
-        }
-        return sorted;
+        if (!changed) return row;
+        List<DockGroup> kept = new ArrayList<>();
+        for (DockGroup group : groups) if (group != null) kept.add(group);
+        return row.withTrim(page, trim.withGroups(kept));
     }
 }

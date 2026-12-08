@@ -21,37 +21,45 @@ import java.util.List;
  */
 public final class DockEditorGestures {
 
-    /** What is selected: some items, or one row, or nothing. Immutable. */
+    /** What is selected: some items, or one row, or one group, or nothing. Immutable. */
     public static final class Selection {
-        public static final Selection NONE = new Selection(Collections.<DockEdit.Spot>emptyList(), -1);
+        public static final Selection NONE = new Selection(Collections.<DockEdit.Spot>emptyList(), -1, null);
 
         /** The selected items, in the order they were picked. */
         @NonNull public final List<DockEdit.Spot> items;
         /** The selected row's model index, or -1. Never set together with {@link #items}. */
         public final int row;
+        /** The selected group's first cell on its first line, or null. Never set together with the others. */
+        @Nullable public final DockEdit.Spot group;
 
-        private Selection(@NonNull List<DockEdit.Spot> items, int row) {
+        private Selection(@NonNull List<DockEdit.Spot> items, int row, @Nullable DockEdit.Spot group) {
             this.items = Collections.unmodifiableList(new ArrayList<>(items));
             this.row = row;
+            this.group = group;
         }
 
         @NonNull
         public static Selection item(@NonNull DockEdit.Spot spot) {
-            return new Selection(Collections.singletonList(spot), -1);
+            return new Selection(Collections.singletonList(spot), -1, null);
         }
 
         @NonNull
         public static Selection items(@NonNull List<DockEdit.Spot> spots) {
-            return spots.isEmpty() ? NONE : new Selection(spots, -1);
+            return spots.isEmpty() ? NONE : new Selection(spots, -1, null);
         }
 
         @NonNull
         public static Selection row(int row) {
-            return row < 0 ? NONE : new Selection(Collections.<DockEdit.Spot>emptyList(), row);
+            return row < 0 ? NONE : new Selection(Collections.<DockEdit.Spot>emptyList(), row, null);
+        }
+
+        @NonNull
+        public static Selection group(@NonNull DockEdit.Spot first) {
+            return new Selection(Collections.<DockEdit.Spot>emptyList(), -1, first);
         }
 
         public boolean isEmpty() {
-            return items.isEmpty() && row < 0;
+            return items.isEmpty() && row < 0 && group == null;
         }
 
         /** Exactly one item. */
@@ -68,18 +76,18 @@ public final class DockEditorGestures {
         public boolean equals(Object other) {
             if (!(other instanceof Selection)) return false;
             Selection o = (Selection) other;
-            return row == o.row && items.equals(o.items);
+            return row == o.row && items.equals(o.items) && java.util.Objects.equals(group, o.group);
         }
 
         @Override
         public int hashCode() {
-            return items.hashCode() * 31 + row;
+            return (items.hashCode() * 31 + row) * 31 + (group == null ? 0 : group.hashCode());
         }
 
         @NonNull
         @Override
         public String toString() {
-            return row >= 0 ? "Selection{row " + row + "}" : "Selection" + items;
+            return group != null ? "Selection{group " + group + "}" : row >= 0 ? "Selection{row " + row + "}" : "Selection" + items;
         }
     }
 
@@ -680,5 +688,81 @@ public final class DockEditorGestures {
             }
         }
         return best;
+    }
+
+    /**
+     * The place of line {@code line} of row {@code row} (a model index) among the lines of the rows
+     * shown, counted from the top, or -1 when that row is not shown.
+     */
+    public static int lineIndex(@NonNull Geometry geometry, int row, int line) {
+        int index = 0;
+        for (Row shown : geometry.rows) {
+            if (shown.index == row) return line >= 0 && line < shown.lines ? index + line : -1;
+            index += shown.lines;
+        }
+        return -1;
+    }
+
+    /** The shown row holding the line {@code index} lines from the top; {@code outLine[0]} its line there. Null past the rows. */
+    @Nullable
+    public static Row rowOfLine(@NonNull Geometry geometry, int index, @NonNull int[] outLine) {
+        if (index < 0) return null;
+        for (Row shown : geometry.rows) {
+            if (index < shown.lines) {
+                outLine[0] = index;
+                return shown;
+            }
+            index -= shown.lines;
+        }
+        return null;
+    }
+
+    /**
+     * The rectangle on screen of {@code lines} lines by {@code width} cells whose first cell is
+     * {@code first} on line {@code line} of row {@code row}: a group's plate, through the rows
+     * under its own when it is taller than what is left of it. Null when a part is not shown.
+     */
+    @Nullable
+    public static Box cellsBox(@NonNull Geometry geometry, int row, int line, int first, int lines, int width) {
+        int from = lineIndex(geometry, row, line);
+        if (from < 0 || lines < 1 || width < 1 || first < 0) return null;
+        int[] at = new int[1];
+        Row top = rowOfLine(geometry, from, at);
+        int topLine = at[0];
+        Row bottom = rowOfLine(geometry, from + lines - 1, at);
+        if (top == null || bottom == null || first + width > top.cells.size()) return null;
+        return new Box(top.cells.get(first).left, lineTop(top, topLine), top.cells.get(first + width - 1).right,
+            lineTop(bottom, at[0] + 1));
+    }
+
+    /** Where line {@code line} of {@code row} starts: the row's height shared evenly, as {@link Row#lineAt} reads it. */
+    private static int lineTop(@NonNull Row row, int line) {
+        return row.bounds.top + Math.round(line * (row.bounds.bottom - row.bounds.top) / (float) row.lines);
+    }
+
+    /** The cell under ({@code x}, {@code y}), item or not, as a target; null off the cells. */
+    @Nullable
+    public static Target cellTarget(@NonNull Geometry geometry, float x, float y) {
+        for (Row row : geometry.rows) {
+            if (y < row.bounds.top || y >= row.bounds.bottom) continue;
+            int cell = cellAt(row, x);
+            if (cell < 0) cell = x < row.bounds.left || x >= row.bounds.right ? -1 : nearestCell(row, x);
+            if (cell < 0) return null;
+            int line = row.lineAt(y);
+            return new Target(Kind.EMPTY_CELL, row.index, cell, row.itemAt(line, cell), line);
+        }
+        return null;
+    }
+
+    /** The line between two cells nearest ({@code x}, {@code y}) as the spot of the cell after it; null off the rows or at a row's ends. */
+    @Nullable
+    public static DockEdit.Spot boundarySpot(@NonNull Geometry geometry, float x, float y) {
+        for (Row row : geometry.rows) {
+            if (y < row.bounds.top || y >= row.bounds.bottom || x < row.bounds.left || x >= row.bounds.right) continue;
+            int boundary = boundaryAt(row, x);
+            if (boundary < 1 || boundary >= row.cells.size()) return null;
+            return DockEdit.Spot.of(row.index, row.page, boundary, row.lineAt(y));
+        }
+        return null;
     }
 }
