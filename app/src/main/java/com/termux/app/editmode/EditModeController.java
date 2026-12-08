@@ -6396,10 +6396,14 @@ public final class EditModeController {
         return mLook;
     }
 
-    /** The sheets' glass the host gives edit mode's bar and cards; null wears the solid sheet fill. */
+    /**
+     * Edit mode's bar and cards wear the solid sheet fill, never the host's glass: their controls
+     * have to read over any wallpaper and any Look being tried, and the miniature is where the
+     * Look shows. Null is the solid fill everywhere a sheet is dressed.
+     */
     @Nullable
     private com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() {
-        return mHost instanceof GlassHost ? ((GlassHost) mHost).sheetGlass() : null;
+        return null;
     }
 
     static int selectableBorderless(@NonNull Context context) {
