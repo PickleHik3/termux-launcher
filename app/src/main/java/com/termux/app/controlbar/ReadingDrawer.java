@@ -114,7 +114,7 @@ final class ReadingDrawer {
     private void prepareSky(@Nullable ReadingGlyphs glyphs, boolean calm) {
         com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
         if (mSky == null || sky == null) return;
-        boolean lightInk = ColorUtils.calculateLuminance(mKit.ink) >= 0.5d;
+        boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
         if (sky == mSkyIcon && calm == mSkyCalm && mKit.accent == mSkyAccent
             && lightInk == mSkyLightInk) return;
         mSkyIcon = sky;

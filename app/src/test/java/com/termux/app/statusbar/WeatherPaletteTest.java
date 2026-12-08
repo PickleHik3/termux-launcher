@@ -128,4 +128,25 @@ public class WeatherPaletteTest {
         double d = Math.abs(a - b) % 360d;
         return d > 180d ? 360d - d : d;
     }
+
+    @Test
+    public void theInkSideIsOneRule() {
+        // Tone about 63: light by the palette's rule, though under half luminance.
+        int midGrey = 0xFF999999;
+        org.junit.Assert.assertTrue(WeatherPalette.lightInk(midGrey));
+        org.junit.Assert.assertFalse(WeatherPalette.lightInk(0xFF555555));
+        // The helper and of() agree: a light ink gets the dark surface's colours.
+        int primary = 0xFF6750A4;
+        org.junit.Assert.assertEquals(
+            WeatherPalette.of(WeatherPalette.Mode.FULL, primary, 0xFFFFFFFF, primary).color(WeatherIcons.SUN),
+            WeatherPalette.of(WeatherPalette.Mode.FULL, primary, midGrey, primary).color(WeatherIcons.SUN));
+        // The luminance rule is the tone rule, either side of the line.
+        for (int v = 0; v < 256; v++) {
+            int grey = 0xFF000000 | (v << 16) | (v << 8) | v;
+            double tone = com.termux.app.theme.SchemeTone.tone(grey);
+            if (Math.abs(tone - WeatherIconDrawable.INK_SIDE_TONE) < 0.5d) continue;
+            org.junit.Assert.assertEquals("grey " + v, tone >= WeatherIconDrawable.INK_SIDE_TONE,
+                WeatherPalette.lightInk(grey));
+        }
+    }
 }

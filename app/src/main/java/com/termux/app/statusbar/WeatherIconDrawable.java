@@ -133,7 +133,7 @@ public final class WeatherIconDrawable extends Drawable {
     static int legibleAccent(@ColorInt int accent, @ColorInt int ink) {
         int opaqueAccent = accent | 0xFF000000;
         double tone = SchemeTone.tone(opaqueAccent);
-        boolean lightInk = SchemeTone.tone(ink | 0xFF000000) >= INK_SIDE_TONE;
+        boolean lightInk = WeatherPalette.lightInk(ink);
         if (lightInk ? tone >= ACCENT_TONE_ON_LIGHT_INK : tone <= ACCENT_TONE_ON_DARK_INK) {
             return accent;
         }
