@@ -3557,10 +3557,10 @@
     <string name="help_topic_layouts_aliases">docked, floating, split keyboard, keyboard layout</string>
     <string name="help_topic_shortcuts_step2">A narrow strip in the top-right corner lists what each key does while Ctrl and Alt are latched.</string>
     <string name="help_topic_shortcuts_aliases">shortcut, shortcuts, chord, key chord, ctrl, alt, prefix, split</string>
-    <string name="help_topic_space_summary">The space bar\'s swipes move the text cursor, jump between windows and sessions, and reach the palette.</string>
+    <string name="help_topic_space_summary">The space bar\'s swipes move the text cursor, move between panes, and reach the palette.</string>
     <string name="help_topic_space_step1">Swipe sideways to move the text cursor.</string>
-    <string name="help_topic_space_step2">Up-left and up-right switch to the window on that side; down-right is the next session and down-left the previous one.</string>
-    <string name="help_topic_space_aliases">space bar, swipe, corner swipe, cursor, palette, window, session</string>
+    <string name="help_topic_space_step2">Up-left and up-right go to the pane on the left or right; down-left and down-right go to the pane above or below.</string>
+    <string name="help_topic_space_aliases">space bar, swipe, corner swipe, cursor, palette, pane, window</string>
     <string name="help_topic_settings_step1">Settings is also in the command palette, and the cog in the open status bar opens it.</string>
     <string name="help_topic_settings_aliases">settings, preferences, options, cog, configure</string>
 

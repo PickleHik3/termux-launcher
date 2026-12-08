@@ -20,10 +20,10 @@ and the keys that light up while Ctrl and Alt are latched all read the same bind
 
 ```text
 # Comments start with #.
-map ctrl+alt+g pane.equalize
-map --when splits-on ctrl+alt+e pane.equalize
+map ctrl+alt+g pane.maximise
+map --when splits-on ctrl+alt+e pane.maximise
 unmap ctrl+alt+u          # removes Quick select from Ctrl+Alt+U
-map ctrl+alt+space>g pane.rotate
+map ctrl+alt+space>g pane.float
 ```
 
 - `map <keys> <action> [arguments]` binds keys to an action.

@@ -28,6 +28,13 @@ public class DockNamesTest {
     }
 
     @Test
+    public void anOldActionIdIsStillAnAction() {
+        assertTrue(DockNames.INSTANCE.isAction("window.float"));
+        assertTrue(DockNames.INSTANCE.isAction("session.browser"));
+        assertFalse(DockNames.INSTANCE.isAction("no.such_action"));
+    }
+
+    @Test
     public void aSearchFieldBlockIsAnUnknownName() {
         assertNull(DockBlock.ofId("search_field"));
     }

@@ -55,8 +55,8 @@ away, since nothing there takes typing. On the Display place its keys go to the 
 | Alt | up-right | Hide the keyboard |
 | Alt | down-right | Open Settings |
 | Space bar | up | [Command palette](Command_Palette_And_Actions.md) |
-| Space bar | up-left / up-right | Previous / next window |
-| Space bar | down-left / down-right | Previous / next session |
+| Space bar | up-left / up-right | Pane on the left / right |
+| Space bar | down-left / down-right | Pane above / below |
 | Space bar | slide left / right | Move the text cursor |
 | Space bar | down | Previous layout in your layout cycle |
 | Key right of the space bar | up, down, left, right | Arrow keys |

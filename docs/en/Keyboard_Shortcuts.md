@@ -83,8 +83,8 @@ These work the same in both columns.
 ## On the built-in keyboard's space bar
 
 The space bar has its own swipes, which are not shortcuts and are not changed by the bindings
-file: up opens the command palette, up-left and up-right switch to the previous and next window,
-down-left and down-right to the previous and next session. See [Keyboard](Keyboard.md).
+file: up opens the command palette, up-left and up-right go to the pane on the left and right,
+down-left and down-right to the pane above and below. See [Keyboard](Keyboard.md).
 
 ## When a shortcut does nothing
 
