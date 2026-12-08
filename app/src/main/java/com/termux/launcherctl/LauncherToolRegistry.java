@@ -31,10 +31,10 @@ import java.util.Set;
  * <p>The UI projection is {@link ToolMetadata#toUiJson()} plus the
  * category/title/binding accessors. UI metadata is optional: a tool without it
  * (workspace save/load, parameterized pane actions) stays reachable from custom
- * key bindings but never appears in the palette. Terminal, session, window, and
- * pane actions belong here under dotted lowercase IDs
- * ({@code pane.split_vertical}, {@code session.rename}) rather than in a
- * separate registry.
+ * key bindings but never appears in the palette. Workspace, window and pane
+ * actions belong here under dotted lowercase IDs ({@code pane.split},
+ * {@code window.new}) rather than in a separate registry; ids a release retired
+ * resolve through ToolAliases.
  */
 public final class LauncherToolRegistry {
     private static final long JSON_SAFE_INTEGER_MAX = 9_007_199_254_740_991L;
@@ -1424,7 +1424,7 @@ public final class LauncherToolRegistry {
     private static void terlTool(@NonNull Map<String, ToolMetadata> map, @NonNull String name,
                                  @NonNull String description, int title, @NonNull ToolRisk risk) {
         addUi(map, name, description, schemaEmpty(), risk, risk != ToolRisk.LOW, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, title, 0, null, REQUIRES_TERL);
+            CATEGORY_PANE, title, 0, null, REQUIRES_TERL);
     }
 
     private static void addUi(

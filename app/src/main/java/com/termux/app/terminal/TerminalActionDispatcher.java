@@ -79,10 +79,18 @@ public final class TerminalActionDispatcher {
     public static final String TOOL_WINDOW_OPEN = "window.open";
     /**
      * Resize a pane the API opened to a share of its split, or to a number of columns or rows
-     * ({@code POST /v1/panes/{id}/resize}). Not {@link #TOOL_PANE_RESIZE}, the resize keys' tool,
-     * which nudges the focused pane's divider by a step in a direction.
+     * ({@code POST /v1/panes/{id}/resize}). Not the resize keys' tools
+     * ({@code pane.width_increase} and the rest), which nudge the focused pane by a step.
      */
     public static final String TOOL_PANE_SET_SIZE = "pane.set_size";
+    /**
+     * The pane API's ids, defined in the registry and named here for callers outside launcherctl
+     * (the Linux app runners), which may not import it.
+     */
+    public static final String TOOL_PANE_OPEN = LauncherToolRegistry.TOOL_PANE_OPEN;
+    public static final String TOOL_PANE_LIST = LauncherToolRegistry.TOOL_PANE_LIST;
+    public static final String TOOL_PANE_FOCUS = LauncherToolRegistry.TOOL_PANE_FOCUS;
+    public static final String TOOL_PANE_WRITE = LauncherToolRegistry.TOOL_PANE_WRITE;
     /** A text field inside a pane's program took or lost focus: the keyboard follows it. */
     public static final String TOOL_PANE_TEXT_FIELD = "pane.text_field";
     private final PaneTextFieldPolicy textFields = new PaneTextFieldPolicy();

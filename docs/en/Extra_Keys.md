@@ -102,8 +102,8 @@ later.
 
 Launcher actions not on the shipped row can be added this way too. For example, **App drawer**
 ("Open the app drawer.", with an apps-grid icon) is in the launcher group of the action search. It
-opens the app drawer from the apps row's current edge. Do not confuse it with `app.open_drawer` (**Open sessions**),
-which opens Overview.
+opens the app drawer from the apps row's current edge. Do not confuse it with `overview.toggle`
+(**Overview**).
 
 Next to the editor row, **Uppercase key labels** ("Show ESC, TAB and other labels in capitals.")
 is on by default.
@@ -171,16 +171,16 @@ tool:<action id>:name=value,name=value
 ```
 
 Unlike a keyboard layout slot, an extra key can pass arguments, so it can launch an app or pick a
-layout:
+keyboard type:
 
 ```properties
 extra-keys = [[ \
   {key: "tool:app.command_palette", display: "⌘"}, \
   {key: "tool:app.launch:query=com.whatsapp", display: "WA"}, \
-  {key: "tool:pane.layout:layout=grid", display: "▦"}, \
-  {key: "tool:pane.focus_direction:direction=left", display: "←", popup: {key: "tool:pane.move_to_edge:edge=left", display: "⇤"}}, \
-  {key: "tool:workspace.picker", display: "▤", popup: {key: "tool:workspace.save_prompt", display: "⛁"}}, \
-  {key: "tool:terminal.toggle_scratchpad", display: "▣"} \
+  {key: "tool:keyboard.set_form:form=floating", display: "▦"}, \
+  {key: "tool:pane.focus_left", display: "←", popup: {key: "tool:pane.move_left", display: "⇤"}}, \
+  {key: "tool:overview.toggle", display: "▤"}, \
+  {key: "tool:pane.float", display: "▣"} \
 ]]
 ```
 

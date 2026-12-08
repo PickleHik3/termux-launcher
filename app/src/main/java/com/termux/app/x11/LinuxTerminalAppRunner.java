@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.terminal.TerminalActionDispatcher;
-import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -217,7 +216,7 @@ public final class LinuxTerminalAppRunner {
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
         if (!dispatcher.isAttached()) return false;
         String tag = tagFor(app);
-        JSONObject list = dispatcher.execute(LauncherToolRegistry.TOOL_PANE_LIST, new JSONObject());
+        JSONObject list = dispatcher.execute(TerminalActionDispatcher.TOOL_PANE_LIST, new JSONObject());
         ExistingPane existing = list.optBoolean("ok", false) ? findExistingPane(list, tag) : null;
         if (existing == null) {
             return openFresh(dispatcher, app);
@@ -226,12 +225,12 @@ public final class LinuxTerminalAppRunner {
         try {
             switch (actionFor(idle)) {
                 case FOCUS: {
-                    JSONObject focus = dispatcher.execute(LauncherToolRegistry.TOOL_PANE_FOCUS,
+                    JSONObject focus = dispatcher.execute(TerminalActionDispatcher.TOOL_PANE_FOCUS,
                         new JSONObject().put("id", existing.id));
                     return focus.optBoolean("ok", false);
                 }
                 case RERUN_IN_PLACE: {
-                    JSONObject write = dispatcher.execute(LauncherToolRegistry.TOOL_PANE_WRITE,
+                    JSONObject write = dispatcher.execute(TerminalActionDispatcher.TOOL_PANE_WRITE,
                         new JSONObject().put("id", existing.id).put("text", app.command())
                             .put("enter", true));
                     if (!write.optBoolean("ok", false)) {
@@ -239,7 +238,7 @@ public final class LinuxTerminalAppRunner {
                         // back to a fresh one rather than leaving the tap dead.
                         return openFresh(dispatcher, app);
                     }
-                    JSONObject focus = dispatcher.execute(LauncherToolRegistry.TOOL_PANE_FOCUS,
+                    JSONObject focus = dispatcher.execute(TerminalActionDispatcher.TOOL_PANE_FOCUS,
                         new JSONObject().put("id", existing.id));
                     return focus.optBoolean("ok", false);
                 }
@@ -260,7 +259,7 @@ public final class LinuxTerminalAppRunner {
         JSONObject window = dispatcher.execute(TerminalActionDispatcher.TOOL_WINDOW_OPEN,
             openArguments(app));
         if (window.optBoolean("ok", false)) return true;
-        JSONObject opened = dispatcher.execute(LauncherToolRegistry.TOOL_PANE_OPEN, openArguments(app));
+        JSONObject opened = dispatcher.execute(TerminalActionDispatcher.TOOL_PANE_OPEN, openArguments(app));
         return opened.optBoolean("ok", false);
     }
 }

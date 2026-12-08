@@ -545,6 +545,7 @@ asking for the user (bell, blocked agent, progress error) glows in the attention
 Under the Floating **Style** each pane of a split is its own card with Margin's air between; under
 Docked each pane is its own rounded insert, with Margin's gutter of frame glass between them.
 _Tiling desktop (decided 2026-11-27, not built): the word retires; every shell is a **window** of its own, and a split is windows side by side in a **Workspace**._
+_Action set (ADR 0054, 2026-12-08): Pane is the word under Terl too: one shell or Linux app (the code's `TilingWindow`, the tile). Action ids say `pane.*`._
 
 **Parallax**:
 The wallpaper panning by a fraction of the distance while the pages slide sideways, with the
@@ -628,6 +629,7 @@ code's word for a pane's shell, not for a session. See `project-docs/reference/t
 _Avoid_: tab (for a window), terminal (for a pane), column (Niri's word; in prose say window)
 _Tiling desktop (decided 2026-11-27, not built): a **window** is one shell or one Linux app, the same kind of tile either way, and windows belong to a **Workspace**, not to a session. When a dwindle split would leave a window too small to use, the new window joins the window in focus as a tab._
 _Tiling desktop (decided 2026-11-27, not built): a window carries no title bar or handle, only its name in a very thin strip along its top edge that answers no touch; its actions (float, full screen, move to a Workspace, tab, stack, close) are on its **mark** in the bar, held. Dragging the mark moves the window. A window opens from the bar's search into the current Workspace, after the window in focus._
+_Action set (ADR 0054, 2026-12-08): the multiplexer has three words, **Workspace**, **Window** and **Pane**. Session is no user word; a Terl window is a bay, and what the lines above call a Terl window is a pane._
 
 **Side**:
 Home or the Terminal: the two halves of the **wall** seen from the seam. A side owns the rows its pages share (Home: the apps row, the A–Z row, the search field and Home's own extra-keys bar; the Terminal: the extra keys, the minimal-layout tab and the **window chips**) and travels with them across a crossing. Every **page** names its side.
@@ -747,6 +749,7 @@ right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Aut
 new window is a bay of its own. Windows pushed aside by a resize stay inside their own bay. Spec:
 `project-docs/active/tiling-wall-2026-11-30.md`, `project-docs/active/terl-tiling-rework-2026-12-02.md`.
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
+_Action set (ADR 0054, 2026-12-08): in user words a bay is a **Window**, and action ids say `window.*`; bay stays the code's word (`Bays`, `BayPlacement`)._
 
 **Row swipe** (tiling desktop, decided 2026-12-02, ADR 0050 §5):
 A clearly sideways swipe on a terminal **window**'s text in a **Workspace**: the row moves one **bay**

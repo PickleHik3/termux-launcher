@@ -15,7 +15,7 @@ Decided with the developer on 2026-12-08 (ADR 0054):
   modes have is one id that does the right thing in either.
 - An action's id, its Java constant and its title use the same words
   (`pane.width_increase`, `TOOL_PANE_WIDTH_INCREASE`, "Increase pane width"). A stored old id
-  keeps working through one alias table, `LauncherToolRegistry.ALIASES`, and nowhere else.
+  keeps working through one alias table, termux-shared `tools/ToolAliases`, and nowhere else.
 
 The scripting API (`/v1/panes`, `/v1/windows`, `window.open`, `window.focus`,
 `window.close_by_id`, `pane.open|list|info|focus|close|write|read|set_size|text_field`,
@@ -60,7 +60,7 @@ is a pane. Renaming it is its own change with its own compatibility plan.
 | `pane.maximise` | Maximise pane | `window.full_width` |
 | `pane.fullscreen` | Full screen | `window.fullscreen` |
 | `pane.float` | Float pane | `window.float`, `pane.toggle_float` |
-| `pane.pin` | Pin pane | `window.pin` |
+| `pane.pin` | (no row: a binding only) | `window.pin` |
 | `pane.pop_out` | Pop out pane | `window.pop_out` |
 | `pane.tab` | Tab with neighbour | `window.tab` |
 | `pane.rename`, `pane.rename_prompt`, `pane.root_shell` | unchanged | |
@@ -76,9 +76,13 @@ panes (a new pane there is a split). Every other pane action is the Terl desktop
 | `window.consume_left`, `window.consume_right` | The bays give a column's every pane its own place, so joining or leaving a column changes nothing on screen. |
 | `pane.focus_direction`, `pane.resize`, `pane.layout`, `pane.next_layout`, `pane.equalize`, `pane.rotate`, `pane.move_to_edge`, `pane.consume`, `pane.expel` | Classic split-tree layout. Terl's are Auto tile, the pane moves and the size steps. |
 | `terminal.toggle_scratchpad` | Classic's scratchpad pane; Terl's Pop out pane is the same idea. |
-| `window.select`, `window.move`, `window.rename`, `window.rename_prompt` | Classic window row. |
-| `session.clone_current`, `session.close_current`, `session.rename`, `session.rename_at_index`, `session.rename_prompt`, `session.activate_by_index` | Classic sessions; the word retires. |
+| `window.move`, `window.move_left`, `window.move_right`, `window.rename_prompt` | Classic window row. |
+| `session.clone_current`, `session.close_current`, `session.rename_prompt` | Classic sessions; the word retires. |
 | `app.close_drawer` | Closed the legacy Sessions sidebar; Back closes any sheet. |
+
+Kept as plumbing, offered by no list, no chord and no picker: `window.select`, `window.rename`,
+`session.rename`, `session.rename_at_index`, `session.activate_by_index`. The palette's rows for
+open windows and sessions run them, and a binding line or an extra key may still name them.
 
 A cut id with an obvious successor is an alias (`window.close` → `pane.close_focused`); the rest
 resolve to nothing, so a stored key naming one does nothing, as an unknown id always has.
@@ -94,9 +98,37 @@ leader+T Auto tile, leader+V float, leader+F full screen (Shift: maximise), lead
 leader+O pop out, leader+Space search, leader+Tab Overview, leader+comma edit mode. Leader+C is
 free.
 
+## How old ids resolve
+
+`ToolAliases.canonical(id)` maps an old id to its successor (one step, never a chain), with the
+`window.go.N` and `window.send.N` prefixes. `canonical(id, direction)` resolves the directional
+tools: `pane.focus_direction` to `pane.focus_<dir>`, `pane.move_to_edge` to `pane.move_<dir>`,
+`pane.resize` left/right to `pane.width_increase` and up/down to `pane.height_increase`.
+`canonicalSpec` does the same for an extra key's `tool:<id>[:args]`, the bare `tool:x:left` form
+included. The dispatcher, the bindings parser, extra keys, Dock buttons (`DockAct.action`), the
+Dock picker and the help copy all go through it; `isRetired` keeps old ids out of every list.
+
+Under Terl a bindings-file line naming `pane.split_vertical` or `pane.split_horizontal` is skipped
+(the classic orientation splits had their own chords, Ctrl+Alt+V and H), so an old file cannot
+take Leader+V from Float. With Terl off the same line splits.
+
+## What changes for a user
+
+- Under Terl, `window.new` opens a new window (a bay) and `window.next`/`previous` step windows
+  (they moved focus a pane before). Leader+[ and ] are Previous and Next window.
+- `workspace.next`/`previous` always step Workspaces; the beside/below variant is gone.
+- Classic loses the cut tools and the digit chords; Ctrl+Alt+V is free with **Multiplexer** on.
+- Every Terl pane action is filed under Pane in the palette and Settings (they were under Window),
+  so the Home palette leaves them out with the other pane actions.
+
 ## Not in this pass
 
 - The Terl chrome's own words (the titlebar's window card and window menu, "window" in the marks
   line, notices) still say window for a pane. A string sweep follows this one.
 - `wall.*` (Go to Home, Terminal, Display, Assistant) is the Home wall's, not the multiplexer's.
 - The scripting API, above.
+- The shipped extra-keys row (`TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS`) still names
+  `tool:session.browser` and `tool:session.new`; they run through the aliases. Changing the string
+  moves the "is this the shipped row" comparisons, so it waits for its own change.
+- Home is still "widgets" in code (`wall.widgets`, the `widgets` page id); renaming it needs an
+  alias for the stored value and is the next slice.

@@ -28170,16 +28170,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new com.termux.app.terminal.TerminalWorkspaceStore().list();
     }
 
-    /** Overview, whose Saved row lists what was saved: the workspace.picker tool's front door. */
-    void showWorkspacePicker() {
-        overview().open();
-    }
-
-    /** Overview, whose cards' Save saves a session: the workspace.save_prompt tool's front door. */
-    void promptSaveWorkspace() {
-        overview().open();
-    }
-
     public void deleteWorkspace(@NonNull String name)
             throws com.termux.app.terminal.TerminalWorkspace.WorkspaceException {
         new com.termux.app.terminal.TerminalWorkspaceStore().delete(name);
@@ -33334,7 +33324,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
 
     /**
-     * Seam for the window bar's ×, {@code window.close} by place: the row's window at {@code row}
+     * Seam for the window bar's ×, {@code pane.close_focused} by place: the row's window at {@code row}
      * closes, the display window's included ({@link #closeDisplayWindowFromRow}).
      */
     private void closeRowWindow(int row) {
@@ -37001,8 +36991,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.statusbar.SessionsIndicatorView sessionsIndicator =
             findViewById(R.id.terminal_sessions_indicator);
         if (sessionsIndicator != null) {
-            // The chip opens Overview (the wall as one strip of cards). The sessions panel stays
-            // behind session.panel and the sessions key; the native drawer by its edge swipe.
+            // The chip opens Overview (the wall as one strip of cards); the native drawer opens
+            // by its edge swipe.
             sessionsIndicator.setOnClickListener(v -> toggleOverview());
         }
         View statusBarHost = findViewById(R.id.terminal_window_bar_host);
@@ -38275,16 +38265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
-    /**
-     * Seam for {@code session.panel}, {@code session.browser}, {@code app.open_drawer} and the
-     * extra-keys DRAWER key: each opens Overview now, as the session chip does. The sessions
-     * manager is reachable from none of them until it is retired (#360).
-     */
-    void toggleSessionsPanel() {
-        toggleOverview();
-    }
-
-    /** Overview: opened by the status bar's session chip and the old sessions doors, closed by the same tap. */
+    /** Overview: opened by the status bar's session chip and overview.toggle, closed by the same tap. */
     public void toggleOverview() {
         overview().toggle();
     }

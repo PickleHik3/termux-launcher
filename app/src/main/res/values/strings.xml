@@ -3370,8 +3370,8 @@
     <string name="help_key_assistant">Assistant</string>
     <string name="help_key_split">Split</string>
     <string name="help_key_window">new window</string>
-    <string name="help_key_sessions">Sessions</string>
-    <string name="help_key_session">new session</string>
+    <string name="help_key_overview">Overview</string>
+    <string name="help_key_pane">new pane</string>
     <string name="help_key_keyboard">Keyboard</string>
     <string name="help_key_secondary">↑ %1$s</string>
     <string name="help_topic_dock_purpose">The dock holds your pinned apps, the A–Z index and the extra keys.</string>
