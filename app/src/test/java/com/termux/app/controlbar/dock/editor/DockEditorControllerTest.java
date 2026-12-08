@@ -217,6 +217,18 @@ public class DockEditorControllerTest {
         assertNull("the row shows page 1 now, the aim on the hidden page goes", controller.addAim());
     }
 
+    /** Add page turns the row to its new page: an aim on the page left behind goes with it. */
+    @Test
+    public void addPageClearsShelfAim() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.aimAt(emptyCell(0, 1));
+        assertEquals("the aim is on page 1", 0, controller.addAim().page);
+        controller.addPageToRow();
+        assertNull("the row shows its new page, the aim on the page behind goes", controller.addAim());
+    }
+
     private static DockEditorGestures.Target emptyCell(int row, int cell) {
         return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell, null, 0);
     }

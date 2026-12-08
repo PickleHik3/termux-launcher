@@ -26,7 +26,7 @@ final class ArrangeBracket {
 
     /**
      * Whether ({@code x}, {@code y}) is in the touch box: {@code hitPx} square around the vertex
-     * ({@code vx}, {@code vy}), all in one space (screen px), reaching inward over the ring only a
+     * ({@code vx}, {@code vy}), all in one space (the view's own px), reaching inward over the ring only a
      * third of its size so a small item keeps its body. {@code ring} is the ring in that space.
      */
     static boolean hits(@NonNull RectF ring, float vx, float vy, float hitPx, boolean rtl, float x, float y) {

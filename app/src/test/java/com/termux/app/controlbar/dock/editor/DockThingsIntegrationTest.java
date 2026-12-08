@@ -1742,9 +1742,10 @@ public class DockThingsIntegrationTest {
             float pivotX = at[0] + item.bounds.left;
             float pivotY = at[1] + item.bounds.top;
             things.drawBoard(scale, pivotX, pivotY, 0f, 0f);
-            // The drawn pill's corner, where the transform stands it.
-            float x = pivotX + (at[0] + item.drawn.right - 2f - pivotX) * scale;
-            float y = pivotY + (at[1] + item.drawn.bottom - 2f - pivotY) * scale;
+            // The drawn pill's corner in the desktop's own px: the touch owner maps a press back
+            // through the board's transform before it asks, so the answer is the same at any scale.
+            float x = at[0] + item.drawn.right - 2f;
+            float y = at[1] + item.drawn.bottom - 2f;
             ThingProvider.Handle corner = things.handleAt(x, y, editMode.selection);
             assertNotNull("the drawn bracket resizes at scale " + scale, corner);
             assertEquals("corner", corner.handle);

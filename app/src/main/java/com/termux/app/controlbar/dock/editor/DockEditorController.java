@@ -565,7 +565,11 @@ public final class DockEditorController {
             return;
         }
         int pages = selected.pageCount();
-        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) turnTo(pages);
+        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) {
+            turnTo(pages);
+            // The row now shows its new page: an aim on the page left behind is no longer in front.
+            dropStaleAim(row -> row);
+        }
     }
 
     /** The row a new page goes to, or -1 when every row in front stays on every page. */

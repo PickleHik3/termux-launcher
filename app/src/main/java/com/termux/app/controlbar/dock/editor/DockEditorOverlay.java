@@ -141,7 +141,6 @@ final class DockEditorOverlay extends View {
     /** The bracket's two strokes, as {@link Canvas#drawLines} takes them. */
     private final float[] mBracket = new float[8];
     private final float[] mVertex = new float[2];
-    private final RectF mScreenRing = new RectF();
     private final RectF mSizeBox = new RectF();
     private float mSizeWidth;
     private float mSizeTextPx;
@@ -1118,16 +1117,17 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * Whether a press at ({@code x}, {@code y}), this view's px as the finger sees them (the board's
-     * transform applied), is on the drawn resize bracket: a 44 dp box on it at any board scale.
+     * Whether a press at ({@code x}, {@code y}), this view's own px (the space the touch owner hands
+     * the Dock's things, before the board's transform), is on the drawn resize bracket. The box is
+     * 44 dp on the screen at any board scale, so it grows in this space as the board is drawn smaller.
      */
     boolean bracketHit(float x, float y) {
         if (!mBoard || !mHasSingle) return false;
         boolean rtl = mGestures.rtl();
         ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
-        mBoardMatrix.mapPoints(mVertex);
-        mBoardMatrix.mapRect(mScreenRing, mSingle);
-        return ArrangeBracket.hits(mScreenRing, mVertex[0], mVertex[1], CORNER_HIT_DP * mDensity, rtl, x, y);
+        float scale = mBoardMatrix.mapRadius(1f);
+        float hit = CORNER_HIT_DP * mDensity / (scale > 0f ? scale : 1f);
+        return ArrangeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
     }
 
     /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
