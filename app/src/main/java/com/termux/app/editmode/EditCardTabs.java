@@ -34,10 +34,11 @@ public final class EditCardTabs {
     private static final int TOUCH_DP = EditModeController.TOUCH_DP;
     /** The track's inset and the air between segments, and the corner radii (the prototype's 3, 13 and 10), dp. */
     private static final int TRACK_GAP_DP = 3;
+    private static final int LABEL_SP = 13;
     /** The track as drawn (the prototype's), dp; the row stands the touch height around it. */
     private static final int TRACK_DRAWN_DP = 36;
-    private static final int TRACK_RADIUS_DP = 17;
-    private static final int SEGMENT_RADIUS_DP = 14;
+    private static final int TRACK_RADIUS_DP = 14;
+    private static final int SEGMENT_RADIUS_DP = 11;
     /** A panel's corner radius, its side padding, and the air above and below it, dp. */
     private static final int PANEL_RADIUS_DP = 15;
     private static final int PANEL_SIDE_DP = 12;
@@ -74,16 +75,17 @@ public final class EditCardTabs {
         float density = context.getResources().getDisplayMetrics().density;
         // One rounded track with the segments standing in it, equal widths.
         int inset = Math.round(TRACK_GAP_DP * density);
-        row.setPadding(inset, 0, inset, 0);
         // The track is drawn TRACK_DRAWN_DP tall inside the touch-tall row; the segments are touch-tall.
         row.setBackground(new android.graphics.drawable.InsetDrawable(
             EditSurfaceLook.segmentTrack(context, TRACK_RADIUS_DP * density), 0, trackInset(density), 0, trackInset(density)));
+        // After the background: a drawable with insets replaces the view's padding when it is set.
+        row.setPadding(inset, 0, inset, 0);
         for (View group : groups) dressPanel(group, density);
         for (int i = 0; i < labels.length; i++) {
             final int index = i;
             TextView chip = new TextView(context);
             chip.setText(labels[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_SP);
             chip.setTextColor(MaterialColors.getColor(context,
                 com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
             chip.setGravity(Gravity.CENTER);
@@ -94,7 +96,7 @@ public final class EditCardTabs {
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setContentDescription(labels[i]);
             chip.setOnClickListener(view -> tabs.choose(index, true));
-            ChipFit.apply(chip, 9, 14);
+            ChipFit.apply(chip, 9, LABEL_SP);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 Math.round(TOUCH_DP * density), 1f);
             if (i > 0) params.leftMargin = Math.round(TRACK_GAP_DP * density);
@@ -148,6 +150,7 @@ public final class EditCardTabs {
                 chip.setBackground(chosen ? new android.graphics.drawable.InsetDrawable(
                     EditSurfaceLook.segmentChosen(context, radius), 0, segmentInset(density), 0, segmentInset(density)) : null);
                 chip.setTypeface(null, chosen ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                chip.setTextColor(chosen ? EditSurfaceLook.segmentChosenInk(context) : EditSurfaceLook.ink(context));
             }
             ViewCompat.setStateDescription(chip, chosen ? selectedWord : null);
             int wanted = chosen ? View.VISIBLE : View.GONE;

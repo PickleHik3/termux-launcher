@@ -283,21 +283,30 @@ final class DockThingCards {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** A title line: the title, a small muted word after it, and {@code glyphs} at the end. */
+    /** The size of the muted word after a card's title. */
+    private static final int ASIDE_SP = 12;
+
+    /** A title line: the title, a small muted word after it on the title's baseline, and {@code glyphs} at the end. */
     private static void titleLine(@NonNull Context context, @NonNull LinearLayout column,
                                   @NonNull CharSequence title, @NonNull CharSequence aside, @NonNull View... glyphs) {
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
+        // The title and its aside share a baseline; the line centres the pair beside the glyphs.
+        LinearLayout words = new LinearLayout(context);
+        words.setOrientation(LinearLayout.HORIZONTAL);
         TextView name = DockEditorLook.text(context, title, 18);
-        line.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        words.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView small = DockEditorLook.text(context, aside, 13);
+        TextView small = DockEditorLook.text(context, aside, ASIDE_SP);
         small.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), 0xB3));
-        LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        small.setSingleLine(true);
+        small.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         smallParams.leftMargin = DockEditorLook.dp(context, 8);
-        line.addView(small, smallParams);
+        words.addView(small, smallParams);
+        line.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
         for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));
         column.addView(line);

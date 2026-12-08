@@ -320,7 +320,6 @@ public final class EditSurfaceLook {
     public static final int HAIRLINE_ALPHA = 0x26;
     public static final int PANEL_ALPHA = 0x14;
     public static final int TRACK_ALPHA = 0x1F;
-    public static final int SEGMENT_ALPHA = 0x38;
 
     /** The segmented control's track: one rounded wash the segments stand in. */
     @NonNull
@@ -331,13 +330,24 @@ public final class EditSurfaceLook {
         return track;
     }
 
-    /** The chosen segment, raised inside the track: the accent's tint. */
+    /** How much of the accent the chosen segment's fill carries over the surface, and of the ink its label. */
+    private static final float SEGMENT_ACCENT = 0.30f;
+    private static final float SEGMENT_INK = 0.45f;
+
+    /** The chosen segment, raised inside the track: the surface tinted with the accent, lighter than the track. */
     @NonNull
     public static Drawable segmentChosen(@NonNull Context context, float radiusPx) {
         GradientDrawable segment = new GradientDrawable();
         segment.setCornerRadius(radiusPx);
-        segment.setColor(withAlpha(accent(context), SEGMENT_ALPHA));
+        int surface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, 0xFFFFFFFF);
+        segment.setColor(androidx.core.graphics.ColorUtils.blendARGB(surface, accent(context), SEGMENT_ACCENT));
         return segment;
+    }
+
+    /** The chosen segment's label: the accent deepened toward the ink, so it reads on {@link #segmentChosen}. */
+    @ColorInt
+    public static int segmentChosenInk(@NonNull Context context) {
+        return androidx.core.graphics.ColorUtils.blendARGB(accent(context), ink(context), SEGMENT_INK);
     }
 
     /** The one inset panel a card's rows stand in: a faint wash of the ink on the sheet. */

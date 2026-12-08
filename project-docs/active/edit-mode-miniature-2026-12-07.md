@@ -120,26 +120,35 @@ or row in the list. It belongs to the same family as the rest of edit mode: the 
 sheet glass, type, chips, steppers and glyph buttons (`EditSurfaceLook`); it is a state of edit
 mode, not a second screen.
 
-- **The board** takes the miniature's place: the Dock layout of the place in front, drawn at full
-  width with real cell sizes, one smooth surface with a dot in each free cell and no row lines.
-  Row numbers stand at its left edge; a tap on one selects the row (Shows, On every page, Add page,
-  Remove row in the sheet). A row that shows only while typing is drawn while the Keyboard preview
-  is on, on Home too.
-- **Tap** selects an item (ring, size tag "2 × 1" as columns × rows everywhere, its card in the
-  sheet).
-- **Hold, then drag** carries it. A hold with no movement adds it to the selection, as today. A
-  touch that moves before the hold has fired never carries anything.
-- **While carrying**, the drop outline is drawn at the target cells in the accent colour, or in the
-  error colour with the refusal's words at the drop point; the carried item rides above the finger
-  so the outline stays visible. A **bin** appears in the bar's place; a drop on it removes the
-  item. Dragging off the board does not remove. Every removal is one Undo step and its notice
-  carries an Undo action.
-- **Resize** by the corner handle of the selected item (width, and height where the kind may be
-  tall), 44 dp touch box; the edge handles stay.
-- **The shelf**, in the sheet when nothing is selected: the kinds that can be added, as tiles of
-  the Add sheet's Dock entries. A tap adds to the first free place; hold then drag carries a new
-  item onto the board. The shelf scrolls; a swipe never adds.
-- A meter line under the board says how many cells are free.
+The layout is prototype 4's (`~/reports/terl-live-editor-2026-12-07/v4/index.html`, stills in
+`v4-states/`), as the developer settled it on 2026-12-08 after the first build missed it:
+
+- **The sheet fills the screen** under the bar. Its head is the title "Dock" with a Home | Terminal
+  switch at the right, and a keyboard button beside the switch that previews the rows shown only
+  while typing.
+- **The board** is a panel inside the sheet with side margins, the wallpaper behind it and the Dock
+  drawn on it as one smooth surface with a dot in each free cell and no row lines. It carries no
+  row numbers. A tap on a free cell aims the next add at it and shows that row's settings (Shows,
+  On every page, Add page, Remove row) in the strip under the meter.
+- **The meter line** under the board: "22 of 40 cells used" at the left, Cells and Rows steppers at
+  the right. There is no "+ Add row" on the board.
+- **The strip** under the meter: a hint when nothing is selected; for a selected item its name,
+  size, Replace and Remove, and a tap on the strip opens the item's full form (Tap, Swipe up,
+  Label, Height) over the shelf, Back returning to the shelf.
+- **The shelf** fills the rest and stays visible: every kind that can stand on the Dock as a tile
+  drawn at its default size on the dotted ground, its name and its size range under it ("1 × 1 to
+  4 × 2"); a kind that may stand once and is placed is dimmed and does not add. A tap adds to the
+  aimed cell or the first free place; hold then drag carries a new item onto the board. The shelf
+  scrolls; a swipe never adds.
+- **Tap** selects an item: a ring in the item's own shape, the size ("2 × 1", columns × rows) inside
+  at the top left, and one corner bracket to resize (44 dp touch box). No side handles.
+- **Hold, then drag** carries it. A touch that moves before the hold has fired never carries
+  anything.
+- **While carrying**, the item's picture rides above the finger with nothing behind it; the drop
+  outline is drawn at the target cells in the fits colour, or in the error colour with the
+  refusal's words. A **bin** appears in the bar's place; a drop on it removes the item. Dragging
+  off the board does not remove. Every removal is one Undo step and its notice carries Undo.
+- **The bar** in Arrange: Back, the whole path ("Home › Dock › Arrange"), Undo, Revert, Done. No Add.
 - Back or the bar's Back returns to the Dock card.
 
 Workspaces and windows are two items: **Workspaces** is the reel (the developer's design, in

@@ -50,13 +50,14 @@ final class EditThingStrip extends HorizontalScrollView {
         R.id.edit_strip_home, R.id.edit_strip_workspace, R.id.edit_strip_dock, R.id.edit_strip_status,
         R.id.edit_strip_keyboard};
 
-    /** A chip's least width and height, dp. */
-    static final int CHIP_WIDTH_DP = 64;
+    /** A chip's least width and height, dp: with its side margins six chips stand whole across a 411 dp screen. */
+    static final int CHIP_WIDTH_DP = 60;
     static final int CHIP_HEIGHT_DP = 56;
     /** The round button's diameter and the glyph in it, dp, and the name's alpha at rest. */
     private static final int CIRCLE_DP = 36;
     private static final int GLYPH_DP = 20;
     private static final int NAME_ALPHA = 0xBF;
+    private static final int NAME_SP = 11;
 
     @NonNull private final List<TextView> mChips = new ArrayList<>();
     @Nullable private String mLit;
@@ -76,14 +77,14 @@ final class EditThingStrip extends HorizontalScrollView {
             String thing = THINGS[i];
             TextView chip = new TextView(context);
             chip.setText(NAMES[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
             chip.setSingleLine(true);
             chip.setEllipsize(TextUtils.TruncateAt.END);
             chip.setGravity(Gravity.CENTER);
             chip.setMinWidth(Math.round(CHIP_WIDTH_DP * density));
             chip.setMinimumWidth(Math.round(CHIP_WIDTH_DP * density));
             chip.setMinHeight(Math.round(CHIP_HEIGHT_DP * density));
-            chip.setPadding(gap, gap, gap, gap);
+            chip.setPadding(gap / 2, gap, gap / 2, gap);
             chip.setCompoundDrawablePadding(Math.round(4 * density));
             chip.setTag(GLYPHS[i]);
             chip.setId(IDS[i]);
