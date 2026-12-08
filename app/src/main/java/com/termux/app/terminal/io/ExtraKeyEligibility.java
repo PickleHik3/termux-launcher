@@ -164,7 +164,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, Band.MULTIPLEX);
         // Auto tile on or off for the Workspace in front (ADR 0050).
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE, Band.MULTIPLEX);
-        // Go to Workspace 1 to 9 (the prefix is the constant, the names are the tools).
+        // Go to Workspace N, every number (the prefix is the constant, the names are the tools).
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX, Band.MULTIPLEX);
         for (int n = 1; n <= LauncherToolRegistry.MAX_NUMBERED; n++) tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, Band.MULTIPLEX);
         // Windows.

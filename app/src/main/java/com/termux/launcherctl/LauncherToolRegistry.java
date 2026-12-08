@@ -429,9 +429,9 @@ public final class LauncherToolRegistry {
     /** The Workspace below or above (leader+PageDown / PageUp). */
     public static final String TOOL_WORKSPACE_NEXT = "workspace.next";
     public static final String TOOL_WORKSPACE_PREVIOUS = "workspace.previous";
-    /** {@code workspace.go.1}…{@code .10}: go to that Workspace (leader+N). */
     /** The greatest number a numbered action carries: Workspace N, pane N. */
     public static final int MAX_NUMBERED = 15;
+    /** {@code workspace.go.1}…{@code .15}: go to that Workspace (leader+N reaches 1 to 10). */
     public static final String TOOL_WORKSPACE_GO_PREFIX = "workspace.go.";
     /** The Workspace in front turns its Auto tile on or off (ADR 0050, leader+T). */
     public static final String TOOL_WORKSPACE_AUTO_TILE = "workspace.auto_tile";
