@@ -156,6 +156,7 @@ final class TopStatusBarView extends View {
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
+            icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
         setContentDescription(context.getString(R.string.control_bar_top_status));
     }

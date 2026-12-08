@@ -121,6 +121,34 @@ public class ControlBarEditorStageTest {
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
+    /** A picture of Home's board for a look: the top row first, then the Dock's rows (build/reports/status-items). */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void pictureOfTheBoardWithItsTopRow() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(shipped.of(DockLayoutKind.HOME),
+            java.util.Arrays.asList(DockItem.block(DockBlock.GPU, 6, 1), DockItem.block(DockBlock.CLOCK, 8, 2)));
+        for (boolean empty : new boolean[] {false, true}) {
+            DockLayout shown = empty ? com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped.of(DockLayoutKind.HOME)) : home;
+            front(Place.home(0), DockLayouts.linked(shown, DockLayoutDefaults.terminal()));
+            stage.setBoard(true);
+            stage.show(DockLayoutKind.HOME, false, 0);
+            lay();
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, view.getWidth()),
+                Math.max(1, view.getHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            canvas.drawColor(0xFF20242C);
+            view.draw(canvas);
+            java.io.File dir = new java.io.File("build/reports/status-items");
+            dir.mkdirs();
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                new java.io.File(dir, empty ? "board-empty-top.png" : "board-top.png"))) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+            }
+            stage.clear();
+            stage.setBoard(false);
+        }
+    }
+
     /** Home's shipped rows with a key row between them: a changed Home layout, on its grid. */
     private DockLayouts homeWithKeys() {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());

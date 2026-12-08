@@ -127,6 +127,17 @@ final class DockEditorOverlay extends View {
     private final Paint mFitsFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mFitsStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The board's top row: its small label in the corner of a free first cell, and a dashed line under it while it is empty. */
+    private final Paint mTopLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mTopLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path mTopLine = new android.graphics.Path();
+    @NonNull private String mTopLabel = "";
+    private boolean mTopLabelShown;
+    private float mTopLabelX;
+    private float mTopLabelY;
+    private static final float TOP_LABEL_SP = 9f;
+    private static final float TOP_LABEL_PAD_DP = 3f;
+    private static final float TOP_DASH_DP = 4f;
     private final Paint mAccentText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mPageDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mRefusedStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -443,6 +454,15 @@ final class DockEditorOverlay extends View {
         float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
         mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTextPaint.setTextSize(textSize);
+        mTopLabelPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mTopLabelPaint.setTextSize(TOP_LABEL_SP * getResources().getDisplayMetrics().scaledDensity);
+        mTopLabelPaint.setLetterSpacing(0.08f);
+        mTopLinePaint.setStyle(Paint.Style.STROKE);
+        mTopLinePaint.setStrokeWidth(mDensity);
+        mTopLinePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mTopLinePaint.setPathEffect(new android.graphics.DashPathEffect(
+            new float[] {TOP_DASH_DP * mDensity, TOP_DASH_DP * mDensity}, 0f));
+        mTopLabel = getContext().getString(R.string.dock_board_top).toUpperCase(java.util.Locale.getDefault());
         mAccentText.setColor(onSurface);
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
@@ -726,7 +746,21 @@ final class DockEditorOverlay extends View {
         mHasSingle = false;
         List<Float> dots = new ArrayList<>();
         float ring = WidgetEditChrome.RING_OFFSET_DP * mDensity;
+        mTopLabelShown = false;
+        mTopLine.rewind();
+        List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
         for (Row row : geometry.rows) {
+            if (mBoard && row.index >= 0 && row.index < layoutRows.size() && layoutRows.get(row.index).isTop()) {
+                boolean firstFree = true;
+                for (Item item : row.items) firstFree &= item.spot.first != 0;
+                mTopLabelShown = firstFree;
+                mTopLabelX = row.bounds.left + TOP_LABEL_PAD_DP * mDensity;
+                mTopLabelY = row.bounds.top + TOP_LABEL_PAD_DP * mDensity - mTopLabelPaint.ascent();
+                if (row.items.isEmpty()) {
+                    mTopLine.moveTo(row.bounds.left, row.bounds.bottom);
+                    mTopLine.lineTo(row.bounds.right, row.bounds.bottom);
+                }
+            }
             RectF rowRect = rect(row.bounds);
             rowRect.inset(-ring, -ring);
             int cellsBefore = mCellRects.size();
@@ -1043,6 +1077,8 @@ final class DockEditorOverlay extends View {
             for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
         }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
+        if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
+        if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
         if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);

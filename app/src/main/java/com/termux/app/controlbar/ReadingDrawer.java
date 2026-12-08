@@ -677,10 +677,13 @@ final class ReadingDrawer {
 
     @Nullable private Drawable mItemBell;
     @Nullable private Drawable mItemTextSize;
+    @Nullable private Drawable mItemGpu;
     @NonNull private String mGpuCaption = "GPU";
 
     /** The glyphs of the items that are not readings, and the graphics meter's caption. */
-    void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @NonNull String gpuCaption) {
+    void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @Nullable Drawable gpu,
+                    @NonNull String gpuCaption) {
+        mItemGpu = gpu;
         mItemBell = bell;
         mItemTextSize = textSize;
         mGpuCaption = gpuCaption;
@@ -799,14 +802,11 @@ final class ReadingDrawer {
                 drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cx, cy, size, ReadingGlyphLayout.CPU_BODY_TOP,
                     ReadingGlyphLayout.CPU_BODY_BOTTOM, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.cpuStep(), mCpuFill);
                 break;
-            case GPU: {
-                // The graphics processor wears the processor's body until it has a glyph of its own.
-                int step = glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.gpuStep();
-                drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cx, cy, size, ReadingGlyphLayout.CPU_BODY_TOP,
-                    ReadingGlyphLayout.CPU_BODY_BOTTOM, step, ReadingGlyphColor.fill(
-                        ReadingGlyphTone.loadRole(percentOfStep(step)), mKit.secondary, mFillDark));
+            case GPU:
+                // The same gauge its tile on the table wears, so it is told from the processor beside it.
+                mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                mTools.drawIcon(canvas, mItemGpu, mScratch, size, mKit.ink);
                 break;
-            }
             case MEMORY:
                 drawBodyGlyph(canvas, mRamOutline, mRamBody, cx, cy, size, ReadingGlyphLayout.RAM_BODY_TOP,
                     ReadingGlyphLayout.RAM_BODY_BOTTOM, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.ramStep(), mRamFill);
