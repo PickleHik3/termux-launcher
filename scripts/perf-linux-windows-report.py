@@ -375,6 +375,14 @@ def parse_desktop_group(text):
     return rows
 
 
+def queued_per_s(queued, seconds):
+    """Buffers queued to one layer per second: what a layer outside the frame timeline (the in-app X
+    server's SurfaceView) put on screen. None when nothing was queued or the trace has no length."""
+    if not queued or not seconds or seconds <= 0:
+        return None
+    return queued / seconds
+
+
 def presented_per_s(rows, seconds):
     """Display frames that reached the screen per second. rows: (display_frame_token, present_type)
     per layer row of the frame timeline; two layers (a SurfaceView and the launcher's chrome) updated
@@ -903,6 +911,22 @@ def analyse_trace(path, clients, period_ms):
                     "where upid in (%s)" % ",".join(map(str, ups)))]
                 st["shown_fps"] = presented_per_s(rows, seconds)
         except Exception:  # a trace without the column: n/a, not an error
+            pass
+        # The in-app X server queues its buffers straight into a SurfaceView, which the frame timeline
+        # never sees (measured on a phone: 0.4 frames/s reported for a display drawing 85). So the
+        # buffers queued to the launcher's busiest layer are counted too and the larger figure wins.
+        try:
+            best = 0
+            for r in tp.query(
+                    "select track_id, sum(up) n from (select c.track_id, "
+                    "c.value > lag(c.value, 1, 0) over (partition by c.track_id order by c.ts) as up "
+                    "from counter c join counter_track t on c.track_id = t.id "
+                    "where t.name like 'QueuedBuffer - %TermuxActivity%') group by track_id"):
+                best = max(best, r.n or 0)
+            queued = queued_per_s(best, seconds)
+            if queued is not None and (st["shown_fps"] is None or queued > st["shown_fps"]):
+                st["shown_fps"] = queued
+        except Exception:
             pass
         # Battery counters (the android.power source), when the trace has them.
         st["batt_current_ua"] = st["batt_voltage_uv"] = None

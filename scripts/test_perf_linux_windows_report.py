@@ -731,5 +731,14 @@ class ScenarioParserTest(unittest.TestCase):
         self.assertIn("terrain", r.stdout)
 
 
+class QueuedFramesTest(unittest.TestCase):
+    def test_queued_buffers_give_a_rate(self):
+        self.assertAlmostEqual(report.queued_per_s(1700, 20), 85.0)
+
+    def test_nothing_queued_is_not_a_rate(self):
+        self.assertIsNone(report.queued_per_s(0, 20))
+        self.assertIsNone(report.queued_per_s(10, 0))
+
+
 if __name__ == "__main__":
     unittest.main()
