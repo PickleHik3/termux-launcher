@@ -66,6 +66,22 @@ public final class WeatherCardView extends LinearLayout {
     private final int mTertiary;
     /** The sky pictures' colours by role: neutral in the muted ink, the rest by what they are. */
     @NonNull private final WeatherPalette mSkyPalette;
+    /** The line drawing's palette: the cloud in the ink, the sun, moon and bolt in the primary. */
+    @NonNull private final WeatherPalette mLineSkyPalette;
+    /** Which drawing the skies wear; follows the status bar's style, set before a bind. */
+    @NonNull private WeatherIcons.Set mSkySet = WeatherIcons.Set.FILLED;
+
+    /**
+     * The card's skies follow the status bar: the line drawing while the bar is Calm, the filled
+     * one in its colours while it is Expressive. Takes effect at the next {@link #bind}.
+     */
+    public void setSkySet(@NonNull WeatherIcons.Set set) {
+        mSkySet = set;
+    }
+
+    @NonNull private WeatherPalette skyPalette() {
+        return mSkySet == WeatherIcons.Set.LINE ? mLineSkyPalette : mSkyPalette;
+    }
     private final int mPanel;
 
     private final Paint mGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -113,6 +129,8 @@ public final class WeatherCardView extends LinearLayout {
         mTertiary = MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorTertiary, mPrimary);
         mSkyPalette = WeatherPalette.of(WeatherPalette.Mode.FULL, mPrimary, mOnSurfaceVariant,
+            mPrimary);
+        mLineSkyPalette = WeatherPalette.of(WeatherPalette.Mode.QUIET, mPrimary, mOnSurfaceVariant,
             mPrimary);
         mPanel =MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorSurfacePanel,
             ContextCompat.getColor(context, R.color.termux_surface_panel));
@@ -339,7 +357,7 @@ public final class WeatherCardView extends LinearLayout {
         mRangeLine.setText(rangeLine(weather));
 
         mCurrentDrawable.set(WeatherIcons.forCode(weather.currentCode, weather.currentIsDay),
-            mSkyPalette);
+            mSkySet, skyPalette());
 
         bindStats(weather);
         bindFooter(weather);
@@ -588,7 +606,7 @@ public final class WeatherCardView extends LinearLayout {
         ImageView glyph = new ImageView(getContext());
         glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         WeatherIconDrawable sky = new WeatherIconDrawable(getContext());
-        sky.set(WeatherIcons.forCode(day.code, true), mSkyPalette);
+        sky.set(WeatherIcons.forCode(day.code, true), mSkySet, skyPalette());
         glyph.setImageDrawable(sky);
         row.addView(glyph, new LayoutParams(dp(WEEK_ICON_DP), dp(WEEK_ICON_DP)));
         LayoutParams skyParams = (LayoutParams) glyph.getLayoutParams();

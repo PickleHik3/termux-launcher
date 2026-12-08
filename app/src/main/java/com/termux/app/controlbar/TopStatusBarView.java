@@ -150,6 +150,7 @@ final class TopStatusBarView extends View {
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
+        mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
         setContentDescription(context.getString(R.string.control_bar_top_status));
     }
 
@@ -216,6 +217,7 @@ final class TopStatusBarView extends View {
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
+        mReadingDrawer.prepareSky(glyphs);
         String weather = glyphs.weather();
         boolean calmMoved = mReadingDrawer.calm()
             && mReadingDrawer.calmWidthPx(glyphs, mWeatherTextPx) != mCalmPlacedPx;
@@ -245,6 +247,7 @@ final class TopStatusBarView extends View {
         if (calm == mReadingDrawer.calm()) return;
         mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
             getContext().getString(R.string.control_bar_calm_memory));
+        mReadingDrawer.prepareSky(mGlyphs);
         place();
         invalidate();
     }

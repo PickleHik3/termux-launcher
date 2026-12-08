@@ -869,6 +869,7 @@ public final class ControlBarView extends View {
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
+        mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
         mDeckDrawer = new DeckDrawer(mKit);
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
@@ -1145,6 +1146,7 @@ public final class ControlBarView extends View {
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
+        mReadingDrawer.prepareSky(glyphs);
         // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
         if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
@@ -1183,6 +1185,7 @@ public final class ControlBarView extends View {
         if (calm == mReadingDrawer.calm()) return;
         mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
             getContext().getString(R.string.control_bar_calm_memory));
+        mReadingDrawer.prepareSky(mGlyphs);
         place();
         invalidate();
     }

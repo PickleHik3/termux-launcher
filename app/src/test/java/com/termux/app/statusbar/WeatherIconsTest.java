@@ -17,7 +17,7 @@ public class WeatherIconsTest {
         0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77,
         80, 81, 82, 85, 86, 95, 96, 99};
 
-    /** code, condition: the pack's manifest.json, each code its own picture. */
+    /** code, condition: Open-Meteo's WMO codes, each code its own picture. */
     private static final Object[][] TABLE = {
         {0, "clear"},
         {1, "mainly_clear"},
@@ -98,7 +98,9 @@ public class WeatherIconsTest {
     @Test
     public void aPictureCarriesOnlyTheRolesItDraws() {
         assertEquals(0, WeatherIcons.WIND.layer(WeatherIcons.SUN));
-        assertNotEquals(0, WeatherIcons.OVERCAST_DAY.layer(WeatherIcons.SUN));
+        // Overcast is two clouds and no sky; a sky that shows through has its sun behind the cloud.
+        assertEquals(0, WeatherIcons.OVERCAST_DAY.layer(WeatherIcons.SUN));
+        assertNotEquals(0, WeatherIcons.PARTLY_CLOUDY_DAY.layer(WeatherIcons.SUN));
         assertEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.NEUTRAL));
         assertNotEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.SUN));
         assertNotEquals(0, WeatherIcons.CLEAR_NIGHT.layer(WeatherIcons.MOON));
@@ -114,5 +116,26 @@ public class WeatherIconsTest {
         assertNotNull(WeatherIcons.forKey(WeatherIcons.forCode(61, false).key));
         assertNull(WeatherIcons.forKey(""));
         assertNull(WeatherIcons.forKey(WeatherIcons.KEY_PREFIX + "nope"));
+    }
+
+    @Test
+    public void bothDrawingsOfAPictureHaveTheSameRoles() {
+        for (Object[] row : TABLE) {
+            int code = (Integer) row[0];
+            for (boolean day : new boolean[]{true, false}) {
+                WeatherIcons.Icon icon = WeatherIcons.forCode(code, day);
+                boolean any = false;
+                for (int role = 0; role < WeatherIcons.ROLE_COUNT; role++) {
+                    int line = icon.layer(WeatherIcons.Set.LINE, role);
+                    int filled = icon.layer(WeatherIcons.Set.FILLED, role);
+                    assertEquals(icon.name + " role " + role, line == 0, filled == 0);
+                    if (line != 0) {
+                        any = true;
+                        org.junit.Assert.assertNotEquals(icon.name + " role " + role, line, filled);
+                    }
+                }
+                org.junit.Assert.assertTrue(icon.name + " draws something", any);
+            }
+        }
     }
 }

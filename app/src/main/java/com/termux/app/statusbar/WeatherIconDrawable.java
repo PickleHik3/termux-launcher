@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat;
 import com.termux.app.theme.SchemeTone;
 
 /**
- * A weather picture drawn in one tint per colour role: each layer (cloud, sun, rain...) is a
+ * A weather picture, in its line or its filled drawing, drawn in one tint per colour role: each layer (cloud, sun, rain...) is a
  * mutated copy of the shared vector, loaded when the icon changes and never in {@link #draw}, and
  * tinted from a {@link WeatherPalette}. A change of palette only re-tints the layers, so a
  * light/dark change redraws correctly without a reload.
@@ -32,6 +32,7 @@ public final class WeatherIconDrawable extends Drawable {
 
     @NonNull private final LayerLoader mLoader;
     @Nullable private WeatherIcons.Icon mIcon;
+    @NonNull private WeatherIcons.Set mSet = WeatherIcons.Set.LINE;
     @Nullable private WeatherPalette mPalette;
     /** The mutated layer of each role, null where the picture has none. */
     @NonNull private final Drawable[] mLayers = new Drawable[WeatherIcons.ROLE_COUNT];
@@ -41,6 +42,8 @@ public final class WeatherIconDrawable extends Drawable {
     static final double ACCENT_TONE_ON_LIGHT_INK = 80d;
     static final double ACCENT_TONE_ON_DARK_INK = 40d;
     private int mAlpha = 255;
+    /** The ink the neutral parts are drawn in: the palette's, until {@link #setInk} moves it. */
+    private int mInk;
 
     public WeatherIconDrawable(@NonNull Context context) {
         this(loaderFor(context.getApplicationContext() != null ? context.getApplicationContext()
@@ -61,23 +64,46 @@ public final class WeatherIconDrawable extends Drawable {
      * does.
      */
     public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherPalette palette) {
-        boolean reload = mIcon != icon;
+        set(icon, WeatherIcons.Set.LINE, palette);
+    }
+
+    /** As {@link #set(WeatherIcons.Icon, WeatherPalette)}, in the drawing {@code set} names. */
+    public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherIcons.Set set,
+                    @NonNull WeatherPalette palette) {
+        boolean reload = mIcon != icon || mSet != set;
+        mSet = set;
         boolean retint = reload || !palette.equals(mPalette);
         mIcon = icon;
         mPalette = palette;
         if (reload) {
             Rect bounds = getBounds();
             for (int role = 0; role < mLayers.length; role++) {
-                mLayers[role] = layer(icon.layer(role));
+                mLayers[role] = layer(icon.layer(set, role));
                 if (mLayers[role] != null) mLayers[role].setBounds(bounds);
             }
         }
         if (retint) {
+            mInk = palette.color(WeatherIcons.NEUTRAL);
             for (int role = 0; role < mLayers.length; role++) {
                 if (mLayers[role] != null) mLayers[role].setTint(palette.color(role));
             }
             invalidateSelf();
         }
+    }
+
+    /**
+     * Draws the parts that wear the palette's ink (the cloud, and whatever else the palette left
+     * in it) in {@code ink} instead, keeping every other part's colour. For an ink that moves
+     * frame by frame, as a bar's does across a page change: the palette is not made again.
+     */
+    public void setInk(@ColorInt int ink) {
+        if (mPalette == null || ink == mInk) return;
+        mInk = ink;
+        int neutral = mPalette.color(WeatherIcons.NEUTRAL);
+        for (int role = 0; role < mLayers.length; role++) {
+            if (mLayers[role] != null && mPalette.color(role) == neutral) mLayers[role].setTint(ink);
+        }
+        invalidateSelf();
     }
 
     @Nullable private Drawable layer(@DrawableRes int res) {
@@ -107,7 +133,7 @@ public final class WeatherIconDrawable extends Drawable {
     static int legibleAccent(@ColorInt int accent, @ColorInt int ink) {
         int opaqueAccent = accent | 0xFF000000;
         double tone = SchemeTone.tone(opaqueAccent);
-        boolean lightInk = SchemeTone.tone(ink | 0xFF000000) >= INK_SIDE_TONE;
+        boolean lightInk = WeatherPalette.lightInk(ink);
         if (lightInk ? tone >= ACCENT_TONE_ON_LIGHT_INK : tone <= ACCENT_TONE_ON_DARK_INK) {
             return accent;
         }

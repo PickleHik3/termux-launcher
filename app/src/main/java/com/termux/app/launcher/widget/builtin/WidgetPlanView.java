@@ -203,7 +203,8 @@ final class WidgetPlanView extends View {
     }
 
     /**
-     * A weather picture in its box. The Glance's small glyph is quiet: the cloud in the part's ink
+     * A weather picture in its box, always the filled drawing: a widget shows the sky as a
+     * picture, whatever the status bar's style. The Glance's small glyph is quiet: the cloud in the part's ink
      * (the sky's own tone only warms or cools the accent layer, so a sunny day's cloud is not
      * painted gold) and the sun, moon or bolt in the tone's accent. Every glyph of the Weather
      * widget is the full picture, each part in the colour of what it is.
@@ -222,7 +223,7 @@ final class WidgetPlanView extends View {
                 style.onSurfaceVariant, style.primary);
         }
         WeatherIconDrawable drawable = new WeatherIconDrawable(getContext());
-        drawable.set(sky, palette);
+        drawable.set(sky, WeatherIcons.Set.FILLED, palette);
         drawable.setBounds(Math.round(left), Math.round(top), Math.round(left + width),
             Math.round(top + height));
         return drawable::draw;

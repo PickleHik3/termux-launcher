@@ -79,6 +79,71 @@ final class ReadingDrawer {
     @Nullable private final Drawable mBatteryOutline;
     @Nullable private final Drawable mBatteryBody;
     @Nullable private final Drawable mBatteryBolt;
+    /**
+     * The weather's picture: the line drawing in a quiet palette on the Calm line, the filled one
+     * in its colours among the Expressive glyphs. Null where the view gave none, and then the
+     * plain cloud is drawn. The picture and its palette are made in {@link #prepareSky}, when
+     * the sky, the style, the accent or the ink's side changes; a draw only moves the ink.
+     */
+    @Nullable private com.termux.app.statusbar.WeatherIconDrawable mSky;
+    @Nullable private com.termux.app.statusbar.WeatherIcons.Icon mSkyIcon;
+    private int mSkyAccent;
+    private boolean mSkyCalm;
+    private boolean mSkyLightInk;
+
+    /** The drawable the weather's picture is drawn with; set once by the view that owns the context. */
+    void setSkyDrawable(@Nullable com.termux.app.statusbar.WeatherIconDrawable sky) {
+        mSky = sky;
+    }
+
+    /** Whether the weather draws on the Calm line now: Calm, and not down a rail. */
+    private boolean skyCalm() {
+        return mCalm && !mKit.form.isRail();
+    }
+
+    /**
+     * Makes the weather's picture ready for the next draw. The view calls this when the glyphs,
+     * the style or the inks change; a draw calls it again as a backstop, where it finds nothing
+     * to do. The ink itself is not part of what it compares: only which side of the tone scale
+     * it is on, so an ink blending across a page change makes nothing.
+     */
+    void prepareSky(@Nullable ReadingGlyphs glyphs) {
+        prepareSky(glyphs, skyCalm());
+    }
+
+    private void prepareSky(@Nullable ReadingGlyphs glyphs, boolean calm) {
+        com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
+        if (mSky == null || sky == null) return;
+        boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
+        if (sky == mSkyIcon && calm == mSkyCalm && mKit.accent == mSkyAccent
+            && lightInk == mSkyLightInk) return;
+        mSkyIcon = sky;
+        mSkyCalm = calm;
+        mSkyAccent = mKit.accent;
+        mSkyLightInk = lightInk;
+        mSky.set(sky, calm ? com.termux.app.statusbar.WeatherIcons.Set.LINE
+                : com.termux.app.statusbar.WeatherIcons.Set.FILLED,
+            com.termux.app.statusbar.WeatherPalette.of(calm
+                ? com.termux.app.statusbar.WeatherPalette.Mode.QUIET
+                : com.termux.app.statusbar.WeatherPalette.Mode.FULL, mKit.accent, mKit.ink, mKit.accent));
+    }
+
+    /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
+    private void drawSky(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs, @NonNull RectF cell,
+                         float size, boolean calm) {
+        if (glyphs.sky() == null || mSky == null || size <= 0f) {
+            mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), cell, size, mKit.ink);
+            return;
+        }
+        prepareSky(glyphs, calm);
+        mSky.setInk(mKit.ink);
+        int s = Math.round(size);
+        int l = Math.round(cell.centerX() - s / 2f);
+        int t = Math.round(cell.centerY() - s / 2f);
+        mSky.setBounds(l, t, l + s, t + s);
+        mSky.draw(canvas);
+    }
+
     /** The fills' colours and what they were worked out for, so a draw does no colour maths. */
     private int mCpuFill;
     private int mRamFill;
@@ -408,7 +473,7 @@ final class ReadingDrawer {
         }
         if (!mScratch.isEmpty()) canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
-        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mKit.ink);
+        drawSky(canvas, glyphs, mScratch, weatherIcon, false);
         float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
         drawReadingText(canvas, weather, textLeft + weatherTextPx / 2f, lineCentre - textHeight() / 2f, 1f);
     }
@@ -493,7 +558,7 @@ final class ReadingDrawer {
             mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), mScratch, glyph, mKit.ink);
             return;
         }
-        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, glyph, mKit.ink);
+        drawSky(canvas, glyphs, mScratch, glyph, true);
         drawReadingText(canvas, glyphs.weather(), left + glyph + glyphGap + weatherTextPx / 2f, textTop, 1f);
     }
 

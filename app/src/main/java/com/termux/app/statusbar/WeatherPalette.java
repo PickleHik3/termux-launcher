@@ -114,9 +114,25 @@ public final class WeatherPalette {
         return Hct.from(hue, chroma, tone).toInt();
     }
 
+    /**
+     * The relative luminance of HCT tone {@link WeatherIconDrawable#INK_SIDE_TONE}: tone is L*, so
+     * the side of an ink can be told from its luminance without building an HCT colour.
+     */
+    static final double INK_SIDE_LUMINANCE = Math.pow((WeatherIconDrawable.INK_SIDE_TONE + 16d) / 116d, 3d);
+
+    /**
+     * Whether {@code ink} is a light ink, the one rule for which side of the tone scale a
+     * palette is built for: tone {@link WeatherIconDrawable#INK_SIDE_TONE} or more. Allocates
+     * nothing, so a draw may ask; a caller that keeps a palette rebuilds it when this changes.
+     */
+    public static boolean lightInk(@ColorInt int ink) {
+        return androidx.core.graphics.ColorUtils.calculateLuminance(ink | 0xFF000000)
+            >= INK_SIDE_LUMINANCE;
+    }
+
     /** Light ink means a dark surface; the same side {@code WeatherIconDrawable} puts accents on. */
     private static boolean onDarkSurface(@ColorInt int ink) {
-        return SchemeTone.tone(ink | 0xFF000000) >= WeatherIconDrawable.INK_SIDE_TONE;
+        return lightInk(ink);
     }
 
     @ColorInt

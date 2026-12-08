@@ -102,6 +102,35 @@ public class WeatherIconDrawableTest {
     }
 
     @Test
+    public void aChangeOfSetReloadsTheLayers() {
+        WeatherIconDrawable drawable = drawable();
+        WeatherIcons.Icon icon = WeatherIcons.forCode(95, true);
+        drawable.set(icon, WeatherIcons.Set.LINE, quiet(INK));
+        assertEquals(icon.layer(WeatherIcons.Set.LINE, WeatherIcons.NEUTRAL),
+            rec(drawable.layerOf(WeatherIcons.NEUTRAL)).res);
+        drawable.set(icon, WeatherIcons.Set.FILLED, quiet(INK));
+        assertEquals(icon.layer(WeatherIcons.Set.FILLED, WeatherIcons.NEUTRAL),
+            rec(drawable.layerOf(WeatherIcons.NEUTRAL)).res);
+        assertEquals(INK, rec(drawable.layerOf(WeatherIcons.NEUTRAL)).tint);
+    }
+
+    @Test
+    public void aMovingInkRetintsOnlyThePartsThatWearIt() {
+        WeatherIconDrawable drawable = drawable();
+        WeatherIcons.Icon icon = WeatherIcons.forCode(95, true);
+        WeatherPalette palette = WeatherPalette.of(WeatherPalette.Mode.FULL, ACCENT, INK, ACCENT);
+        drawable.set(icon, WeatherIcons.Set.FILLED, palette);
+        int loads = loaded.size();
+
+        drawable.setInk(0xFF123456);
+
+        assertEquals(0xFF123456, rec(drawable.layerOf(WeatherIcons.NEUTRAL)).tint);
+        assertEquals(palette.color(WeatherIcons.BOLT), rec(drawable.layerOf(WeatherIcons.BOLT)).tint);
+        assertEquals(palette.color(WeatherIcons.SUN), rec(drawable.layerOf(WeatherIcons.SUN)).tint);
+        assertEquals("nothing is loaded again", loads, loaded.size());
+    }
+
+    @Test
     public void aMissingLayerIsSkippedAndTheOthersAreDrawn() {
         WeatherIconDrawable drawable = drawable();
         drawable.set(WeatherIcons.CLEAR_DAY, quiet(INK));

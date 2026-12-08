@@ -77,6 +77,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private boolean mGlyphsTold;
     @Nullable private ReadingValue mWeatherValue;
     @NonNull private String mWeatherText = "";
+    /** The sky of the last weather answer; null until one is valid. */
+    @Nullable private com.termux.app.statusbar.WeatherIcons.Icon mSky;
 
     /** What the status popover reads beyond the slot's numbers, from the same sources (#494). */
     @NonNull private final ReadingDetails mDetails = new ReadingDetails();
@@ -171,6 +173,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     public void onWeather(@NonNull WeatherController.Weather weather) {
         if (!mRunning.contains(ReadingKind.WEATHER)) return;
         mDetails.weather = weather;
+        mSky = weather.valid ? com.termux.app.statusbar.WeatherIcons.forCode(weather.currentCode,
+            weather.currentIsDay) : null;
         mSet.put(ReadingKind.WEATHER, ReadingFormat.weather(weather.valid, weather.currentC, mHost.fahrenheit()));
         changed();
     }
@@ -339,6 +343,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             }
             boolean drawn = mGlyphs.update(number(ReadingKind.CPU), number(ReadingKind.RAM),
                 number(ReadingKind.BATTERY), mCharging, mWeatherText);
+            drawn |= mGlyphs.setSky(mWeatherValue == null ? null : mSky);
             drawn |= mGlyphs.setShape(!mOff.contains(ReadingKind.CPU), !mOff.contains(ReadingKind.RAM),
                 !mOff.contains(ReadingKind.BATTERY),
                 !mOff.contains(ReadingKind.MEDIA) && TopPaneFeed.getMedia() != null);

@@ -24,6 +24,8 @@ public final class ReadingGlyphs {
     private int mBattery = UNKNOWN;
     private boolean mCharging;
     @NonNull private String mWeather = "";
+    /** The sky the weather's icon shows; null while the weather is not known. */
+    @Nullable private com.termux.app.statusbar.WeatherIcons.Icon mSky;
 
     /** Whether the values beside the glyphs are drawn ({@link ReadingDetail}): a whole percent then counts as drawn. */
     private boolean mValues;
@@ -116,6 +118,20 @@ public final class ReadingGlyphs {
     public int ram() { return mRam; }
     public int battery() { return mBattery; }
     public boolean charging() { return mCharging; }
+
+    /**
+     * Takes the sky the weather's icon shows, null when the weather is not known.
+     *
+     * @return whether the icon drawn changed
+     */
+    public boolean setSky(@Nullable com.termux.app.statusbar.WeatherIcons.Icon sky) {
+        if (sky == mSky) return false;
+        mSky = sky;
+        return true;
+    }
+
+    /** The sky the weather's icon shows; null draws the plain cloud. */
+    @Nullable public com.termux.app.statusbar.WeatherIcons.Icon sky() { return mSky; }
 
     /** The temperature as written ("21°"), empty when the weather is not known. */
     @NonNull public String weather() { return mWeather; }
