@@ -695,6 +695,27 @@ public class DockThingsIntegrationTest {
         }
     }
 
+    /** The board resizes by its corner alone, and a selected key's form opens from its strip and closes with Back. */
+    @Test
+    public void arrangeSelectionHasACornerAndAStripThatOpensItsForm() {
+        open();
+        things.arrange(true, null);
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        stage.land();
+        assertFalse("a new selection is the strip", things.itemFormOpen());
+        Thing.Box at = thing(b).onScreen();
+        com.termux.app.things.Selection chosen = new com.termux.app.things.Selection();
+        chosen.select(b);
+        assertNull("no bar at the key's side", things.handleAt(at.right - 2f, (at.top + at.bottom) / 2f, chosen));
+        assertNotNull("the corner", things.handleAt(at.right - 2f, at.bottom - 2f, chosen));
+        things.toggleItemFormForTest();
+        assertTrue(things.itemFormOpen());
+        assertTrue("Back closes the form first", things.onBack());
+        assertFalse(things.itemFormOpen());
+        assertEquals("the key is still selected", DockEdit.Spot.of(0, 0, 1), controller().selection().single());
+    }
+
     /** With nothing aimed, a shelf tap adds at the first free cell of the board, not in the selected item's row. */
     @Test
     public void arrangeShelfWithoutAimUsesFirstFreeCell() {

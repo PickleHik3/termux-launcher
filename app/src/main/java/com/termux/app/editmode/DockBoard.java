@@ -132,6 +132,14 @@ public interface DockBoard {
         return null;
     }
 
+    /**
+     * Whether the selected item's strip stands open as its full form: the sheet then shows the form
+     * alone, in place of the shelf.
+     */
+    default boolean itemFormOpen() {
+        return false;
+    }
+
     /** What edit mode runs when the form comes up or goes away in Arrange; null takes it away. */
     default void setFormListener(@Nullable Runnable changed) {
     }

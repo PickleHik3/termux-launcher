@@ -329,6 +329,77 @@ public class EditModeScreenRenderTest extends SweepBase {
         rig.controller.leave();
     }
 
+    /** Arrange with the key (or block) at row 1, cell {@code first} selected: ring, strip, the shelf below. */
+    private ArrangeRig selected(int first) {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        rig.controller.select(com.termux.app.controlbar.dock.editor.DockThings.itemId(
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(1, 0, first)));
+        for (int i = 0; i < 3; i++) {
+            rig.stage.land(rig.activity);
+            rig.settle();
+        }
+        return rig;
+    }
+
+    private void shootSelected(@NonNull String name, int first, boolean form) throws IOException {
+        ArrangeRig rig = selected(first);
+        if (form) {
+            rig.things.toggleItemFormForTest();
+            rig.settle();
+        }
+        write(name, rig.shot());
+        rig.controller.leave();
+    }
+
+    @Test public void arrangeSelectedKey() throws IOException {
+        shootSelected("portrait-arrange-key", 7, false);
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+    @Test public void arrangeSelectedKeyDark() throws IOException {
+        shootSelected("dark-arrange-key", 7, false);
+    }
+
+    @Test public void arrangeSelectedBlock() throws IOException {
+        shootSelected("portrait-arrange-block", 1, false);
+    }
+
+    @Test public void arrangeSelectedForm() throws IOException {
+        shootSelected("portrait-arrange-form", 7, true);
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
+    @Test public void arrangeSelectedKeyLargeText() throws IOException {
+        shootSelected("large-text-arrange-key", 7, false);
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Test public void arrangeSelectedKeyLandscape() throws IOException {
+        shootSelected("landscape-arrange-key", 7, false);
+    }
+
+    /** A key carried above the finger: its own picture, nothing behind it. */
+    @Test public void arrangeCarry() throws IOException {
+        ArrangeRig rig = selected(7);
+        com.termux.app.things.Thing thing = rig.things.find(com.termux.app.controlbar.dock.editor.DockThings.itemId(
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(1, 0, 7)));
+        assertNotNull(thing);
+        com.termux.app.things.Thing.Box at = thing.onScreen();
+        float x = (at.left + at.right) / 2f;
+        float y = (at.top + at.bottom) / 2f;
+        assertTrue("the carry begins", rig.things.beginMove(thing, x, y));
+        rig.things.move(x - 120f, y + 60f);
+        rig.settle();
+        View ghost = rig.controller.ghostView();
+        assertNotNull("the carried item stands above the board", ghost);
+        assertTrue("nothing behind it", ghost.getBackground() == null
+            || ghost.getBackground() instanceof android.graphics.drawable.BitmapDrawable);
+        write("portrait-arrange-carry", rig.shot());
+        rig.things.endMove(true);
+        rig.controller.leave();
+    }
+
     private static java.util.List<View> steppers(@NonNull ViewGroup group) {
         java.util.List<View> out = new java.util.ArrayList<>();
         for (int i = 0; i < group.getChildCount(); i++) {
@@ -410,6 +481,22 @@ public class EditModeScreenRenderTest extends SweepBase {
         assertTrue("the panel's left edge is wallpaper, not bare", stage.backingAt(pose.left + 3f, y));
         rig.controller.leave();
         shootArrange("landscape");
+    }
+
+    /** No wallpaper frame cached yet: the panel's edges still hold the stage's ground, never the window. */
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Test public void arrangeLandscapeColdFrame() throws IOException {
+        ArrangeRig rig = new ArrangeRig();
+        rig.frame = null;
+        rig.arrange();
+        write("landscape-arrange-cold", rig.shot());
+        MiniatureStage stage = (MiniatureStage) rig.controller.stageView();
+        MiniatureGeometry.Pose pose = rig.controller.pose();
+        assertNotNull(pose);
+        float y = (pose.top + pose.bottom) / 2f;
+        assertTrue("the panel's left edge is filled", stage.backingAt(pose.left + 3f, y));
+        assertTrue("with the ground, not a wallpaper", !stage.backedByWallpaper());
+        rig.controller.leave();
     }
 
     @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f)

@@ -158,6 +158,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The card holder up now (an item's, a row's or the Dock's) and what it was built from. */
     @Nullable private FrameLayout mHolder;
     @Nullable private Object mHolderShows;
+    /** Arrange's strip for the selected item is open as its full form, and the selection it was opened for. */
+    private boolean mStripOpen;
+    @Nullable private Selection mStripFor;
     /** The readings and the form the card up was built with, read again when edit mode refreshes. */
     @Nullable private String mShownReadings;
     @Nullable private String mShownForm;
@@ -506,7 +509,27 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return false;
         Card card = controller.card();
-        return controller.sheetOpen() || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID);
+        return controller.sheetOpen() || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID)
+            || itemFormOpen();
+    }
+
+    /** Whether Arrange's strip for the selected item is open as its full form. */
+    @Override
+    public boolean itemFormOpen() {
+        DockEditorController controller = mController;
+        if (!mArranging || !mStripOpen || controller == null || !controller.isOpen()) return false;
+        return controller.selection().equals(mStripFor) && controller.selection().single() != null;
+    }
+
+    /** The strip's tap: the selected item's form opens over the shelf, or closes again to the strip. */
+    private void toggleItemForm() {
+        DockEditorController controller = mController;
+        if (controller == null) return;
+        mStripFor = controller.selection();
+        mStripOpen = !mStripOpen;
+        mHolderShows = null;
+        render();
+        if (mFormChanged != null) mFormChanged.run();
     }
 
     /** Back: the picking sheet goes, else the form or question; false when Back is not the Dock's. */
@@ -515,8 +538,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (closeMenu()) return true;
         DockEditorController controller = mController;
         if (controller == null) return false;
+        Card card = controller.card();
+        boolean question = card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
         if (controller.sheetOpen()) controller.closeSheet();
-        else controller.closeCard();
+        else if (question) controller.closeCard();
+        else if (itemFormOpen()) toggleItemForm();
         return true;
     }
 
@@ -582,6 +608,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEdit.Spot single = controller.selection().single();
         if (single == null || !selection.contains(itemId(single))) return null;
         origin();
+        // The board resizes by its corner alone.
+        if (mArranging) gestures = gestures.withoutEdgeHandles();
         Target target = gestures.hit(geometry(), controller.selection(), x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.HANDLE_LEFT) return new Handle(itemId(single), "left");
         if (target.kind == Kind.HANDLE_RIGHT) return new Handle(itemId(single), "right");
@@ -863,7 +891,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @NonNull
-    private static String nameOf(@NonNull Context context, @NonNull DockItem item) {
+    static String nameOf(@NonNull Context context, @NonNull DockItem item) {
         return item.isBlock() ? DockEditorCards.blockName(context, item.block())
             : DockEditorCards.buttonName(context, item.button());
     }
@@ -1017,6 +1045,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void arrange(boolean on, @Nullable com.termux.app.editmode.DockBoard.Bin bin) {
         mArranging = on;
+        mStripOpen = false;
+        if (mController != null) mController.setBoard(on);
         mCarryHost = !on || bin == null ? null : new DockEditorOverlay.CarryHost() {
             @Override public void onCarry(boolean carrying) {
                 bin.onCarry(carrying);
@@ -1042,8 +1072,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                     rect.offset(mAt[0], mAt[1]);
                 }
                 bin.onGhost(rect, label, refused);
-        mStripOpen = false;
-        if (mController != null) mController.setBoard(on);
             }
 
             @Override public void onWords(@Nullable String words) {
@@ -1076,7 +1104,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 }
                 if (!drawn) {
                     picture.recycle();
-                    return;
+                    // The Dock cannot draw it: the item's own glyph in the ink, nothing behind it.
+                    picture = glyphPicture(host.activity(), item);
+                    if (picture == null) return;
                 }
                 mPicture = picture;
                 bin.onGhostPicture(picture);
@@ -1093,6 +1123,32 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (!on && mTypingPreview) showTyping(!typingShown());
         if (!on && mController != null) mController.clearAim();
     }
+
+    /**
+     * The glyph of a carried button's action in the surface's ink, centred in a picture the size of
+     * the item's drawn shape; null for an item with no glyph (the carry then shows its name).
+     */
+    @Nullable
+    private android.graphics.Bitmap glyphPicture(@NonNull Context context, @NonNull DockEditorStage.Item item) {
+        DockEditorController controller = mController;
+        DockItem held = controller == null ? null : controller.itemAt(item.spot);
+        if (held == null || held.isBlock()) return null;
+        android.graphics.drawable.Drawable glyph = com.termux.app.controlbar.ControlBar.toolGlyph(context,
+            held.button().tap());
+        int w = item.drawn.width();
+        int h = item.drawn.height();
+        if (glyph == null || w <= 0 || h <= 0) return null;
+        android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(w, h,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        int side = Math.min(Math.min(w, h), DockEditorLook.dp(context, GLYPH_PICTURE_DP));
+        glyph.setTint(DockEditorLook.ink(context));
+        glyph.setBounds((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
+        glyph.draw(new android.graphics.Canvas(picture));
+        return picture;
+    }
+
+    /** The glyph the carry falls back to, dp. */
+    private static final int GLYPH_PICTURE_DP = 24;
 
     @Override
     public void drawBoard(float scale, float pivotX, float pivotY, float translationX, float translationY) {
@@ -1234,6 +1290,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return mLastUndo;
     }
 
+    /** The strip's tap, for a test. */
+    @VisibleForTesting
+    public void toggleItemFormForTest() {
+        toggleItemForm();
+    }
+
     /** Whether the board is drawn, for a test. */
     @VisibleForTesting
     boolean arranging() {
@@ -1321,8 +1383,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
                 controller.extraKeysCardShown(), formShown(), mEditMode.statusPlace());
         } else {
+            if (!controller.selection().equals(mStripFor)) {
+                // A new selection starts as the strip; its form opens on a tap.
+                mStripFor = controller.selection();
+                mStripOpen = false;
+            }
             shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
-                controller.typing(), readingsShown());
+                controller.typing(), readingsShown(), mArranging, mArranging && mStripOpen);
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;
@@ -1335,7 +1402,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         } else if (dock) {
             DockThingCards.dock(holder, controller, mEditMode, mArrangeOpener);
         } else {
-            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode);
+            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode, mArranging, mStripOpen,
+                this::toggleItemForm);
         }
     }
 

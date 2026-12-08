@@ -999,6 +999,9 @@ public final class EditModeController {
         mMoreRows = null;
         mArrangeStrip = null;
         mArrangeHint = null;
+        mShelfHeading = null;
+        mShelfScroll = null;
+        mItemFormShown = false;
         mBinView = null;
         mGhostView = null;
         mBinGlyph = null;
@@ -3061,6 +3064,10 @@ public final class EditModeController {
     @Nullable private LinearLayout mShelfCard;
     @Nullable private FrameLayout mArrangeStrip;
     @Nullable private TextView mArrangeHint;
+    @Nullable private TextView mShelfHeading;
+    @Nullable private ScrollView mShelfScroll;
+    /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
+    private boolean mItemFormShown;
     /** The head's title (prototype 4's 17 px) and the Home | Terminal switch's width (170 px), sp and dp. */
     private static final int ARRANGE_TITLE_SP = 19;
     private static final int LAYOUT_SWITCH_DP = 189;
@@ -3201,6 +3208,7 @@ public final class EditModeController {
         if (mOverlay == null || showArrangeForm()) return;
         ensureShelfCard();
         if (mShelfCard != null) setVisible(mShelfCard, true);
+        showItemForm();
         refreshStripHint();
         refresh();
         place();
@@ -3230,9 +3238,21 @@ public final class EditModeController {
         mThingCardView = view;
         setVisible(view, true);
         card.shown(thing);
+        showItemForm();
         refreshStripHint();
         refresh();
         place();
+    }
+
+    /** The shelf gives way to the item's form while its strip is open, and comes back with it closed. */
+    private void showItemForm() {
+        DockBoard board = board();
+        boolean open = mArranging && board != null && board.itemFormOpen();
+        if (open == mItemFormShown) return;
+        mItemFormShown = open;
+        if (mShelfHeading != null) mShelfHeading.setVisibility(open ? View.GONE : View.VISIBLE);
+        if (mShelfScroll != null) mShelfScroll.setVisibility(open ? View.GONE : View.VISIBLE);
+        if (mShelfCard != null) mShelfCard.requestLayout();
     }
 
     /** The hint stands in the strip while no card does. */
@@ -3258,8 +3278,9 @@ public final class EditModeController {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    float share = mItemFormShown ? 1f : STRIP_MOST_SHARE;
                     heightMeasureSpec = MeasureSpec.makeMeasureSpec(
-                        Math.round(MeasureSpec.getSize(heightMeasureSpec) * STRIP_MOST_SHARE), MeasureSpec.AT_MOST);
+                        Math.round(MeasureSpec.getSize(heightMeasureSpec) * share), MeasureSpec.AT_MOST);
                 }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
@@ -3283,6 +3304,7 @@ public final class EditModeController {
         heading.setLetterSpacing(SHELF_HEADING_SPACING);
         heading.setPadding(gap, gap / 2, gap, gap / 2);
         column.addView(heading);
+        mShelfHeading = heading;
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -3293,6 +3315,7 @@ public final class EditModeController {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         column.addView(shelfScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        mShelfScroll = shelfScroll;
         overlay.addView(column, overlay.indexOfChild(mMeter), cardParams());
         mShelfCard = column;
         mArrangeStrip = strip;
@@ -3434,7 +3457,8 @@ public final class EditModeController {
         rows.addView(mRowsValue);
         mMoreRows = boardStep(context, "+", R.string.dock_board_more_rows, view -> stepBoard(false, 1));
         rows.addView(mMoreRows);
-        BoardLine line = new BoardLine(context, mBoardMeter, cells, rows, dp(GAP_DP) / 2);
+        BoardLine line = new BoardLine(context, mBoardMeter, cells, rows, dp(GAP_DP) / 2,
+            dp(MiniatureGeometry.MIN_TARGET_DP));
         line.setPadding(dp(GAP_DP), 0, 0, 0);
         return line;
     }
@@ -3548,7 +3572,7 @@ public final class EditModeController {
     private final int[] mBinAt = new int[2];
     private final int[] mHoleAt = new int[2];
 
-    /** The carried item's pill, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
+    /** The carried item, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
     @Nullable private TextView mGhostView;
     private final int[] mGhostAt = new int[2];
 
@@ -3567,11 +3591,12 @@ public final class EditModeController {
             TextView ghost = new TextView(context);
             ghost.setSingleLine(true);
             ghost.setGravity(Gravity.CENTER);
+            // Nothing stands behind the carried item: its picture, or its name in the ink, rides alone.
             ghost.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
-            ghost.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
             ghost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             overlay.addView(ghost, new FrameLayout.LayoutParams(1, 1));
             mGhostView = ghost;
+            mGhostDressedSet = false;
         }
         TextView ghost = mGhostView;
         dressGhost(ghost);
@@ -3597,17 +3622,19 @@ public final class EditModeController {
     /** The carried item's picture from the Dock (its owner recycles it after letting go here), or null. */
     @Nullable private android.graphics.Bitmap mGhostPicture;
     @Nullable private android.graphics.Bitmap mGhostDressed;
+    private boolean mGhostDressedSet;
 
-    /** The ghost wears the item's picture (the carry lifts it above the finger), or the raised pill when there is none. */
+    /** The ghost wears the item's picture (the carry lifts it above the finger), or nothing when there is none. */
     private void dressGhost(@NonNull TextView ghost) {
-        if (mGhostDressed == mGhostPicture && ghost.getBackground() != null) return;
+        if (mGhostDressedSet && mGhostDressed == mGhostPicture) return;
+        mGhostDressedSet = true;
         mGhostDressed = mGhostPicture;
         Context context = mHost.context();
         if (mGhostPicture != null) {
             ghost.setBackground(new android.graphics.drawable.BitmapDrawable(context.getResources(), mGhostPicture));
             ghost.setText("");
         } else {
-            ghost.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false, dp(CARD_RADIUS_DP)));
+            ghost.setBackground(null);
         }
     }
 

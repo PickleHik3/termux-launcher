@@ -46,6 +46,8 @@
     <string name="dock_editor_bin">Remove from the Dock</string>
     <string name="dock_editor_corner_handle">Resize</string>
     <!-- Columns × rows, in that order. -->
+    <string name="dock_board_form_open">Show settings</string>
+    <string name="dock_board_form_close">Hide settings</string>
     <string name="dock_editor_size_tag">%1$d × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
     <string name="dock_editor_removed_many">%1$d items removed</string>

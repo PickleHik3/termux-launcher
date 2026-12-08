@@ -20,16 +20,19 @@ final class BoardLine extends ViewGroup {
     @NonNull private final View mCells;
     @NonNull private final View mRows;
     private final int mGap;
+    /** Each line is at least this tall (a target), so the count has the same room above it alone on its line as beside the steppers. */
+    private final int mLeast;
 
     /** The line each child stands on after a measure: the meter's, the Cells group's, the Rows group's. */
     private final int[] mLine = new int[3];
 
-    BoardLine(@NonNull Context context, @NonNull View meter, @NonNull View cells, @NonNull View rows, int gap) {
+    BoardLine(@NonNull Context context, @NonNull View meter, @NonNull View cells, @NonNull View rows, int gap, int least) {
         super(context);
         mMeter = meter;
         mCells = cells;
         mRows = rows;
         mGap = gap;
+        mLeast = least;
         addView(meter);
         addView(cells);
         addView(rows);
@@ -63,7 +66,7 @@ final class BoardLine extends ViewGroup {
     }
 
     private int lineHeight(int line) {
-        int height = 0;
+        int height = mLeast;
         if (mLine[0] == line) height = Math.max(height, mMeter.getMeasuredHeight());
         if (mLine[1] == line) height = Math.max(height, mCells.getMeasuredHeight());
         if (mLine[2] == line) height = Math.max(height, mRows.getMeasuredHeight());
