@@ -49,7 +49,7 @@ public class CommandPaletteViewTest {
         view.setRows(shortList(), 1);
         view.draw(new Canvas());
 
-        // Overflowing is the case that draws the bottom fade, the fill that used to overhang both
+        // Overflowing is the case that draws the fade, the fill that used to overhang both
         // bottom corner arcs as a near-opaque square-ended band.
         view.setRows(overflowingList(), 40);
         view.draw(new Canvas());
@@ -127,12 +127,12 @@ public class CommandPaletteViewTest {
     }
 
     /**
-     * The bottom fade's shader is modulated by the paint's alpha. It used to inherit whatever the
+     * The top fade's shader is modulated by the paint's alpha. It used to inherit whatever the
      * previous fill left, so it drew near-opaque on the caret's on half and faint on its off half:
-     * the bottom of an overflowing list blinked with the caret.
+     * the edge of an overflowing list blinked with the caret.
      */
     @Test
-    public void bottomFade_drawsAtTheSameAlphaInBothHalvesOfTheCaretBlink() {
+    public void topFade_drawsAtTheSameAlphaInBothHalvesOfTheCaretBlink() {
         CommandPaletteView view = palette();
         view.setRows(overflowingList(), 40);
 
@@ -152,7 +152,7 @@ public class CommandPaletteViewTest {
 
     /** Over the control bar's glass the palette has no glass of its own to deepen. */
     @Test
-    public void bottomFade_isNotDrawnOverTheBarsGlass() {
+    public void topFade_isNotDrawnOverTheBarsGlass() {
         CommandPaletteView view = palette();
         view.setOverBarGlass(true);
         view.setRows(overflowingList(), 40);
@@ -161,6 +161,32 @@ public class CommandPaletteViewTest {
         view.draw(canvas);
 
         assertTrue("no fade band over the bar", canvas.fadeAlphas.isEmpty());
+    }
+
+    /** An overflowing list rests on its last line, where the best match stands by the keyboard. */
+    @Test
+    public void anOverflowingListRestsOnTheBestMatchAtTheBottom() {
+        CommandPaletteView view = palette();
+        view.setRows(overflowingList(), 0);
+        view.draw(new Canvas());
+
+        float density = view.getResources().getDisplayMetrics().density;
+        float content = (2f * CommandPaletteTiles.VERTICAL_PAD_DP + 60f * CommandPaletteTiles.TILE_H_DP
+            + 59f * CommandPaletteTiles.TILE_GAP_DP) * density;
+        float viewport = FRAME.height() - view.chromeHeight();
+        assertEquals(content - viewport, view.scrollOffset(), 0.5f);
+        assertTrue("rows wait above", view.drawsTopFade());
+    }
+
+    /** Selecting the topmost row scrolls up to it, and then nothing waits above. */
+    @Test
+    public void theTopmostRowSelectedScrollsToTheTop() {
+        CommandPaletteView view = palette();
+        view.setRows(overflowingList(), 59);
+        view.draw(new Canvas());
+
+        assertEquals(0f, view.scrollOffset(), 0f);
+        assertFalse(view.drawsTopFade());
     }
 
     /**
@@ -212,7 +238,7 @@ public class CommandPaletteViewTest {
         }
     }
 
-    /** Records the paint alpha of each rectangle drawn with a linear gradient: the bottom fade. */
+    /** Records the paint alpha of each rectangle drawn with a linear gradient: the top fade. */
     private static final class FadeCanvas extends Canvas {
         final List<Integer> fadeAlphas = new ArrayList<>();
 
@@ -252,7 +278,7 @@ public class CommandPaletteViewTest {
             CommandPaletteView.Row.entry("mail", null, "", false));
     }
 
-    /** Enough rows that the list overflows its viewport and draws the bottom fade. */
+    /** Enough rows that the list overflows its viewport and draws the top fade. */
     private static List<CommandPaletteView.Row> overflowingList() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         for (int i = 0; i < 60; i++)

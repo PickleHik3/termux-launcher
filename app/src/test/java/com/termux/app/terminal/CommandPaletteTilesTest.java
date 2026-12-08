@@ -11,76 +11,39 @@ public class CommandPaletteTilesTest {
     private static final float DENSITY = 3f;
 
     @Test
-    public void aPhoneWidthTakesTwoColumns() {
-        assertEquals(2, CommandPaletteTiles.columnsFor(360f * DENSITY, 1f, DENSITY));
-        assertEquals(2, CommandPaletteTiles.columnsFor(360f * DENSITY, 1.3f, DENSITY));
-    }
-
-    @Test
-    public void aNarrowWidthTakesOneColumn() {
-        assertEquals(1, CommandPaletteTiles.columnsFor(220f * DENSITY, 1f, DENSITY));
-    }
-
-    @Test
-    public void aLargeFontScaleTakesOneColumnWhereOneFitsTwoAtDefault() {
-        float width = 320f * DENSITY;
-        assertEquals(2, CommandPaletteTiles.columnsFor(width, 1f, DENSITY));
-        assertEquals(1, CommandPaletteTiles.columnsFor(width, 2f, DENSITY));
-    }
-
-    @Test
-    public void aSmallerFontScaleIsHeldToOne() {
-        assertEquals(CommandPaletteTiles.columnsFor(300f * DENSITY, 1f, DENSITY),
-            CommandPaletteTiles.columnsFor(300f * DENSITY, 0.8f, DENSITY));
-    }
-
-    @Test
-    public void anUnknownWidthTakesTwo() {
-        assertEquals(2, CommandPaletteTiles.columnsFor(0f, 1f, DENSITY));
-    }
-
-    @Test
-    public void wantedHeightGrowsWithLinesThenCaps() {
-        float cap = CommandPaletteTiles.RESULTS_CAP_DP;
-        assertEquals(0f, CommandPaletteTiles.wantedResultsHeightDp(0, 2, cap), 0f);
-        // One line: pad + tile + pad.
-        assertEquals(20f + 49f, CommandPaletteTiles.wantedResultsHeightDp(1, 2, cap), 0.01f);
-        assertEquals(20f + 49f, CommandPaletteTiles.wantedResultsHeightDp(2, 2, cap), 0.01f);
-        // Two lines add a tile and a gap.
-        assertEquals(20f + 2f * 49f + 4f, CommandPaletteTiles.wantedResultsHeightDp(3, 2, cap), 0.01f);
-        assertEquals(cap, CommandPaletteTiles.wantedResultsHeightDp(40, 2, cap), 0f);
-        // One column takes more lines for the same count.
-        assertEquals(20f + 3f * 49f + 8f, CommandPaletteTiles.wantedResultsHeightDp(3, 1, cap), 0.01f);
-    }
-
-    @Test
-    public void layoutMatchesTheWantedHeightWithoutDividers() {
+    public void theFirstRowStandsOnTheBottomEdgeAndTheRestStackUpward() {
         boolean[] entry = {true, true, true};
         float[] top = new float[3];
         float[] height = new float[3];
-        int[] col = new int[3];
-        float content = CommandPaletteTiles.layout(entry, 3, 2, top, height, col);
-        assertEquals(CommandPaletteTiles.wantedResultsHeightDp(3, 2, 1000f), content, 0.01f);
-        assertEquals(0, col[0]);
-        assertEquals(1, col[1]);
-        assertEquals(0, col[2]);
-        assertEquals(top[0], top[1], 0f);
-        assertEquals(top[0] + 49f + 4f, top[2], 0.01f);
+        float content = CommandPaletteTiles.layout(entry, 3, top, height);
+        assertEquals(20f + 3f * 49f + 2f * 4f, content, 0.01f);
+        assertEquals(content - 10f - 49f, top[0], 0.01f);
+        assertEquals(top[0] - 4f - 49f, top[1], 0.01f);
+        assertEquals(10f, top[2], 0.01f);
     }
 
     @Test
-    public void aDividerEndsTheRunAboveIt() {
-        boolean[] entry = {true, false, true, true};
-        float[] top = new float[4];
-        float[] height = new float[4];
-        int[] col = new int[4];
-        float content = CommandPaletteTiles.layout(entry, 4, 2, top, height, col);
-        assertEquals(10f, top[0], 0f);
-        assertEquals(10f + 49f + 4f, top[1], 0.01f);
-        assertEquals(22f, height[1], 0f);
-        assertEquals(top[1] + 22f + 4f, top[2], 0.01f);
-        assertEquals(1, col[3]);
-        assertEquals(top[2] + 49f + 10f, content, 0.01f);
+    public void aDividerStandsOverItsOwnRun() {
+        // Divider A, a1, a2, divider B, b1: A's run on the bottom, B's above it.
+        boolean[] entry = {false, true, true, false, true};
+        float[] top = new float[5];
+        float[] height = new float[5];
+        float content = CommandPaletteTiles.layout(entry, 5, top, height);
+        assertEquals(22f, height[0], 0f);
+        assertEquals(content - 10f - 49f, top[1], 0.01f);
+        assertTrue("a2 over a1", top[2] < top[1]);
+        assertTrue("A over its rows", top[0] < top[2]);
+        assertTrue("b1 over A", top[4] < top[0]);
+        assertEquals("B on top", 10f, top[3], 0.01f);
+    }
+
+    @Test
+    public void aNoticeStandsOverTheRowAfterIt() {
+        boolean[] entry = {false, true};
+        float[] top = new float[2];
+        float[] height = new float[2];
+        CommandPaletteTiles.layout(entry, 2, top, height);
+        assertTrue(top[0] < top[1]);
     }
 
     @Test
@@ -90,8 +53,8 @@ public class CommandPaletteTilesTest {
 
     @Test
     public void noRowsHaveNoContent() {
-        assertEquals(0f, CommandPaletteTiles.layout(new boolean[0], 0, 2, new float[0],
-            new float[0], new int[0]), 0f);
+        assertEquals(0f, CommandPaletteTiles.layout(new boolean[0], 0, new float[0],
+            new float[0]), 0f);
     }
 
     @Test
@@ -115,63 +78,33 @@ public class CommandPaletteTilesTest {
     }
 
     @Test
-    public void downAndUpMoveOneLineAndClamp() {
-        boolean[] s = all(5);
-        assertEquals(2, CommandPaletteTiles.step(0, 1, true, 2, s, 5));
-        assertEquals(0, CommandPaletteTiles.step(2, -1, true, 2, s, 5));
-        // Last line is short: Down from 3 clamps onto 4; from 4 stays.
-        assertEquals(4, CommandPaletteTiles.step(3, 1, true, 2, s, 5));
-        assertEquals(4, CommandPaletteTiles.step(4, 1, true, 2, s, 5));
-        assertEquals(0, CommandPaletteTiles.step(1, -1, true, 2, s, 5));
+    public void upGoesToTheNextRowAndDownBackTowardTheBest() {
+        boolean[] s = all(3);
+        assertEquals(1, CommandPaletteTiles.step(0, true, s, 3));
+        assertEquals(2, CommandPaletteTiles.step(1, true, s, 3));
+        assertEquals(0, CommandPaletteTiles.step(1, false, s, 3));
     }
 
     @Test
-    public void leftAndRightMoveOneAndClamp() {
+    public void theEndsHold() {
         boolean[] s = all(3);
-        assertEquals(1, CommandPaletteTiles.step(0, 1, false, 2, s, 3));
-        assertEquals(0, CommandPaletteTiles.step(1, -1, false, 2, s, 3));
-        assertEquals(0, CommandPaletteTiles.step(0, -1, false, 2, s, 3));
-        assertEquals(2, CommandPaletteTiles.step(2, 1, false, 2, s, 3));
+        assertEquals(0, CommandPaletteTiles.step(0, false, s, 3));
+        assertEquals(2, CommandPaletteTiles.step(2, true, s, 3));
     }
 
     @Test
     public void noSelectionLandsOnTheFirstSelectable() {
-        assertEquals(1, CommandPaletteTiles.step(-1, 1, true, 2,
-            new boolean[] {false, true, true}, 3));
+        assertEquals(1, CommandPaletteTiles.step(-1, true, new boolean[] {false, true, true}, 3));
+        assertEquals(1, CommandPaletteTiles.step(-1, false, new boolean[] {false, true, true}, 3));
     }
 
     @Test
-    public void aDividerIsSkippedInTheDirectionOfTravel() {
-        // 0 tile, 1 divider, 2 tile, 3 tile.
-        boolean[] s = {true, false, true, true};
-        assertEquals(2, CommandPaletteTiles.step(0, 1, true, 2, s, 4));
-        assertEquals(0, CommandPaletteTiles.step(2, -1, false, 2, s, 4));
+    public void aDividerIsSteppedOver() {
+        boolean[] s = {true, false, true};
+        assertEquals(2, CommandPaletteTiles.step(0, true, s, 3));
+        assertEquals(0, CommandPaletteTiles.step(2, false, s, 3));
         // Nothing selectable beyond: stay.
-        assertEquals(0, CommandPaletteTiles.step(0, 1, false, 2, new boolean[] {true, false}, 2));
-    }
-
-    @Test
-    public void typeThenRightMovesTheCaret() {
-        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
-        b.edited();
-        assertFalse(b.horizontalMovesTiles(2));
-    }
-
-    @Test
-    public void typeDownRightMovesATile() {
-        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
-        b.edited();
-        b.verticalStep();
-        assertTrue(b.horizontalMovesTiles(2));
-        assertFalse(b.horizontalMovesTiles(1));
-    }
-
-    @Test
-    public void downTypeRightMovesTheCaret() {
-        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
-        b.verticalStep();
-        b.edited();
-        assertFalse(b.horizontalMovesTiles(2));
+        assertEquals(0, CommandPaletteTiles.step(0, true, new boolean[] {true, false}, 2));
     }
 
     @Test

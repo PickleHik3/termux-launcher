@@ -901,6 +901,10 @@
     <string name="settings_app_drawer_view_type_categories">Categories</string>
     <string name="settings_open_only_match_title">Open the only match</string>
     <string name="settings_open_only_match_summary">Opens the app by itself when a search finds just one.</string>
+    <string name="settings_palette_glance_title">Glance in search</string>
+    <string name="settings_palette_glance_summary">Shows the date, the weather and what is next when search opens.</string>
+    <string name="palette_glance_hide">Hide Glance</string>
+    <string name="palette_glance_hidden">Glance is hidden. Turn it back on in Settings, under Search.</string>
     <string name="settings_drawer_search_bottom_title">Bottom search bar</string>
     <string name="settings_app_drawer_search_on_open_title">Open keyboard automatically</string>
     <string name="settings_app_drawer_search_on_open_summary">When the app drawer opens.</string>

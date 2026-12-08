@@ -64,6 +64,34 @@ public class CommandPaletteControlBarTest {
         assertEquals(1, terl.drawers);
     }
 
+    /** Up walks away from the best match on the bottom edge, Down back to it; the ends hold. */
+    @Test
+    public void upAndDownWalkTheResultsFromTheBestMatch() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        palette.setTerlHost(new RecordingTerlHost());
+        palette.toggle();
+        // The actions, which this host has more than one of.
+        palette.handleSoftKeyboardCodePoint('>', false);
+        int best = focus(palette);
+
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals("nothing under the best match", best, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_UP);
+        int above = focus(palette);
+        assertTrue("Up takes a later row", above > best);
+        // Left and Right are the caret's, so the selection holds.
+        press(palette, KeyEvent.KEYCODE_DPAD_LEFT);
+        press(palette, KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals(above, (int) focus(palette));
+        press(palette, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals(best, (int) focus(palette));
+    }
+
+    private static void press(TerminalCommandPaletteController palette, int keyCode) {
+        palette.handleHardwareKey(keyCode, new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+    }
+
     @Test
     public void aSecondTapPutsItAwayAndTheKeyboardItRaisedGoesWithIt() {
         FakeCommandPaletteHost host = hostWithViews();

@@ -33,6 +33,11 @@
             app:title="@string/settings_open_only_match_title"
             app:summary="@string/settings_open_only_match_summary"
             android:defaultValue="false" />
+        <SwitchPreferenceCompat
+            app:key="app_launcher_palette_glance"
+            app:title="@string/settings_palette_glance_title"
+            app:summary="@string/settings_palette_glance_summary"
+            android:defaultValue="true" />
         <Preference
             app:key="app_launcher_reset_usage_ranking"
             app:title="@string/settings_reset_usage_ranking_title"

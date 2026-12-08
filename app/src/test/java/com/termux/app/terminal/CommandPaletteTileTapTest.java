@@ -20,7 +20,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
-/** A tap on a tile in the second column opens that tile's row, with or without a query. */
+/** A tap opens the row under it: rows are full width and stack upward from the first. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class,
     qualifiers = "w360dp-h640dp-xxhdpi")
@@ -74,15 +74,29 @@ public class CommandPaletteTileTapTest {
         return "none";
     }
 
-    @Test public void aTapOnTheSecondColumnOpensItsTileWithNothingTyped() {
-        CommandPaletteView view = palette("");
-        assertEquals(2, view.tileColumns());
-        assertEquals("row 1", firstHitDownTheLine(view, 0.75f));
+    /** The same line read to its end: the lowest row a tap opens. */
+    private String lastHitDownTheLine(CommandPaletteView view, float share) {
+        float density = view.getResources().getDisplayMetrics().density;
+        float x = 8f * density + (view.getWidth() - 16f * density) * share;
+        long t = SystemClock.uptimeMillis();
+        String last = "none";
+        for (float y = 200f * density; y < 560f * density; y += 4f * density) {
+            calls.clear();
+            view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+            view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x, y, 0));
+            for (String call : calls) if (call.startsWith("row ")) last = call;
+        }
+        return last;
     }
 
-    @Test public void theFirstColumnStillOpensItsOwnTile() {
+    @Test public void aRowTakesTheWholeWidth() {
         CommandPaletteView view = palette("f");
-        assertEquals("row 0", firstHitDownTheLine(view, 0.25f));
-        assertEquals("row 1", firstHitDownTheLine(view, 0.75f));
+        assertEquals(firstHitDownTheLine(view, 0.25f), firstHitDownTheLine(view, 0.75f));
+    }
+
+    @Test public void theLastRowStandsOnTopAndTheFirstOnTheBottomEdge() {
+        CommandPaletteView view = palette("f");
+        assertEquals("row 3", firstHitDownTheLine(view, 0.5f));
+        assertEquals("row 0", lastHitDownTheLine(view, 0.5f));
     }
 }

@@ -293,6 +293,15 @@ public final class SettingDeclarations {
         .saidAs("I have to press enter to open the app I searched for",
             "open the app when only one matches");
 
+    /** Whether the command palette shows its Glance line before anything is typed. */
+    @NonNull
+    public static final SettingDeclaration PALETTE_GLANCE = SettingDeclaration.bool(
+        "search.glance", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_palette_glance", true, SettingRefresh.LISTENER).described(
+        "Glance in search", "Shows the date, the weather and what is next when search opens.")
+        .saidAs("I do not want the date and weather in search",
+            "show my next event when I open search");
+
     // ---- Terminals ----
 
     /** The engine a new terminal runs on: Termux's own, or libghostty where this phone can load it. */
@@ -906,6 +915,7 @@ public final class SettingDeclarations {
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
+            PALETTE_GLANCE,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,

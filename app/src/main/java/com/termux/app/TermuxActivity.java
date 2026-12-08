@@ -24327,6 +24327,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The activity's half of the command palette's seam. */
     private final class CommandPaletteActivityHost
         implements com.termux.app.terminal.TerminalCommandPaletteController.Host {
+        /** One reading for the palette, made on first ask, over the Home widgets' sources. */
+        @Nullable private com.termux.app.launcher.widget.builtin.GlanceReading mGlanceReading;
+        @Nullable private com.termux.app.launcher.widget.WidgetPaneController mGlanceReadingFor;
+
+        @Nullable @Override
+        public com.termux.app.launcher.widget.builtin.GlanceReading glanceReading() {
+            com.termux.app.launcher.widget.WidgetPaneController widgets = mWidgetPaneController;
+            if (widgets == null) return null;
+            // The pane can be rebuilt, and its services with it: a reading follows its pane.
+            if (mGlanceReading == null || mGlanceReadingFor != widgets) {
+                if (mGlanceReading != null) mGlanceReading.stop();
+                mGlanceReading = new com.termux.app.launcher.widget.builtin.GlanceReading(
+                    TermuxActivity.this, widgets.builtins().services());
+                mGlanceReadingFor = widgets;
+            }
+            return mGlanceReading;
+        }
         @Override public float stackKeyboardTravelPx() {
             return mStackRenderer.keyboardSharePx();
         }

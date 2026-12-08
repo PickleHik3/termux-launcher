@@ -28,9 +28,23 @@ public final class DrawerSettings {
     /** Drawer › A–Z strip: an {@link AppDrawerAzSide} value. Right, as the drawer was drawn. */
     public static final String KEY_AZ_SIDE = "app_launcher_drawer_az_side";
 
+    /**
+     * App search › Glance in search: the command palette's Glance line, shown before anything is
+     * typed. On at first; a hold on the line turns it off through {@link #setPaletteGlance}.
+     */
+    public static final String KEY_PALETTE_GLANCE = "app_launcher_palette_glance";
+
     public static boolean owns(@Nullable String key) {
         return KEY_OPEN_ONLY_MATCH.equals(key) || KEY_SEARCH_BOTTOM.equals(key)
-            || KEY_AZ_SIDE.equals(key);
+            || KEY_AZ_SIDE.equals(key) || KEY_PALETTE_GLANCE.equals(key);
+    }
+
+    public static boolean paletteGlance(@NonNull Context context) {
+        return HomeSettings.getBoolean(context, KEY_PALETTE_GLANCE, true);
+    }
+
+    public static void setPaletteGlance(@NonNull Context context, boolean shown) {
+        HomeSettings.putBoolean(context, KEY_PALETTE_GLANCE, shown);
     }
 
     @NonNull

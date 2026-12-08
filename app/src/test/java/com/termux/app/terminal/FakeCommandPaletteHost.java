@@ -141,4 +141,12 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     @Override public void requestContactsPermission() {
         contactsRequests++;
     }
+
+    /** The Glance reading the palette is handed; null for a host with no widgets. */
+    @Nullable com.termux.app.launcher.widget.builtin.GlanceReading glance;
+
+    @Nullable @Override
+    public com.termux.app.launcher.widget.builtin.GlanceReading glanceReading() {
+        return glance;
+    }
 }

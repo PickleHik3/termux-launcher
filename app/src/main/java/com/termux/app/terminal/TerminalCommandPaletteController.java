@@ -162,6 +162,15 @@ public final class TerminalCommandPaletteController
 
         /** Asks for contact access, answered in the activity's permission result. */
         void requestContactsPermission();
+
+        /**
+         * The reading behind the palette's Glance line, sharing the Home widgets' sources; null
+         * where there are none to share, and then the palette shows no line.
+         */
+        @Nullable
+        default com.termux.app.launcher.widget.builtin.GlanceReading glanceReading() {
+            return null;
+        }
     }
 
     private static final String LOG_TAG = "TerminalCommandPalette";
@@ -187,6 +196,9 @@ public final class TerminalCommandPaletteController
     private static final float BODY_FADE_END = 0.72f;
 
     private enum Mode { LIST, ARGUMENT, CHOICES, CAPTURE }
+
+    /** How long the Glance line's offer to hide it stands before the line reads as before. */
+    private static final long GLANCE_OFFER_MS = 4000L;
 
     /** The tiles the empty query falls back on for the slots usage leaves empty. */
     private static final List<String> DEFAULT_TILE_TOOLS = java.util.Collections.unmodifiableList(
@@ -328,6 +340,11 @@ public final class TerminalCommandPaletteController
     @Nullable private String mPickKey;
 
     private Mode mMode = Mode.LIST;
+    /** The Glance line's reading while this show holds it; null with the line off or no source. */
+    @Nullable private com.termux.app.launcher.widget.builtin.GlanceReading mGlance;
+    /** Whether the Glance line shows its offer to hide it. */
+    private boolean mGlanceOffer;
+    private final Runnable mGlanceOfferEnd = () -> setGlanceOffer(false);
     /**
      * The stroke captured so far in {@link Mode#CAPTURE}, or empty while waiting for a key.
      * Deliberately not mQuery: backspace clears it whole rather than a character at a time, and it
@@ -515,7 +532,6 @@ public final class TerminalCommandPaletteController
         mBarInsetPx = 0f;
         mBarLiftPx = 0f;
         mBarFullPx = 0f;
-        mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners), under Terl.
         mTerlMaterial = mTerlHost.material();
         mEntries.clear();
@@ -542,6 +558,7 @@ public final class TerminalCommandPaletteController
         mCaptureConflict = null;
         mFocus = 0;
         mOpen = true;
+        startGlance();
         mPickQuery = null;
         mPickKey = null;
         long now = System.currentTimeMillis();
@@ -625,6 +642,7 @@ public final class TerminalCommandPaletteController
         mCaptureConflict = null;
         mPendingEntry = null;
         mCrumb = "";
+        stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         // Nothing of the palette's may keep ticking behind a closed palette.
         if (mView != null) mView.setCaretBlinking(false);
@@ -648,6 +666,9 @@ public final class TerminalCommandPaletteController
         mMode = Mode.LIST;
         mCaptureStroke = "";
         mCaptureConflict = null;
+        // Every way shut gives the reading back: a reading left started is held by the battery
+        // source for the life of the process, and holds the activity with it.
+        stopGlance();
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.reset(0f);
@@ -1299,6 +1320,7 @@ public final class TerminalCommandPaletteController
         }
         mRows = rows;
         clampFocus();
+        applyGlance();
         mView.setRows(rows, mFocus);
         mView.setHeader(headerMeta(), mCrumb);
         mView.setQuery(mQuery, mUiContext.getString(R.string.palette_search_hint));
@@ -1464,8 +1486,10 @@ public final class TerminalCommandPaletteController
                 ? mUiContext.getString(R.string.palette_row_hold_to_bind)
                 : mUiContext.getString(R.string.palette_row_subtitle_hold_to_bind, description);
         }
-        rows.add(CommandPaletteView.Row.entry(entry.title, description,
-            entry.shortcutLabel(), entry.enabled,
+        String shortcut = entry.shortcutLabel();
+        // An app's icon already says it is an app; the word stays for the screen reader.
+        rows.add(CommandPaletteView.Row.entry(entry.title, description, shortcut,
+            entry.isAppRow() && entry.hint == null ? "" : shortcut, entry.enabled,
             entry.iconKey != null ? mRowIcons.get(entry.iconKey)
                 : CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
                     ? windowIcon() : null,
@@ -1519,48 +1543,21 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Arrow keys in the two-column tiles: up and down a line, left and right one
-     * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
+     * Up or Down on the results: Up to the row above, a weaker match, and Down back toward the
+     * best one on the bottom edge ({@link CommandPaletteTiles#step}). Stops at either end.
      */
-    private final CommandPaletteTiles.Browse mBrowse = new CommandPaletteTiles.Browse();
-
-    private boolean moveFocusInTiles(int dir, boolean vertical) {
-        if (mMode != Mode.LIST || mView == null) return false;
-        int columns = mView.tileColumns();
-        if (columns < 2 || mRowEntries.isEmpty()) return false;
-        if (vertical) mBrowse.verticalStep();
-        else if (!mBrowse.horizontalMovesTiles(columns)) return false;
+    private void moveFocus(boolean up) {
+        if (mView == null || mRowEntries.isEmpty()) return;
         int count = mRowEntries.size();
         boolean[] selectable = new boolean[count];
         for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
-        int next = CommandPaletteTiles.step(mFocus, dir, vertical, columns, selectable, count);
-        if (next != mFocus) {
-            mFocus = next;
-            mView.setRows(mRows, mFocus);
-            aimHeight();
-            playTick();
-            kick();
-        }
-        return true;
-    }
-
-    private void moveFocus(int delta) {
-        if (moveFocusInTiles(delta, true)) return;
-        if (mRowEntries.isEmpty()) return;
-        int index = mFocus;
-        for (int step = 0; step < mRowEntries.size(); step++) {
-            index += delta;
-            if (index < 0 || index >= mRowEntries.size()) return; // clamped, not wrapping
-            if (mRowEntries.get(index) != null) {
-                mFocus = index;
-                mView.setRows(mRows, mFocus);
-                // The focused row is the taller one, so moving focus re-targets the height.
-                aimHeight();
-                playTick();
-                kick();
-                return;
-            }
-        }
+        int next = CommandPaletteTiles.step(mFocus, up, selectable, count);
+        if (next == mFocus) return;
+        mFocus = next;
+        mView.setRows(mRows, mFocus);
+        aimHeight();
+        playTick();
+        kick();
     }
 
     /**
@@ -1704,8 +1701,8 @@ public final class TerminalCommandPaletteController
                 return true;
             case Slider:
                 switch (value.getSlider()) {
-                    case Cursor_up: moveFocus(-1); break;
-                    case Cursor_down: moveFocus(1); break;
+                    case Cursor_up: moveFocus(true); break;
+                    case Cursor_down: moveFocus(false); break;
                     // Space-bar slider swipes walk the caret through the query.
                     case Cursor_left: moveQueryCursor(-Math.max(1, value.getSliderRepeat())); break;
                     case Cursor_right: moveQueryCursor(Math.max(1, value.getSliderRepeat())); break;
@@ -1766,14 +1763,10 @@ public final class TerminalCommandPaletteController
 
     private boolean handleKeyCode(int keyCode) {
         switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (!moveFocusInTiles(-1, false)) moveQueryCursor(-1);
-                return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if (!moveFocusInTiles(1, false)) moveQueryCursor(1);
-                return true;
+            case KeyEvent.KEYCODE_DPAD_UP: moveFocus(true); return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(false); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -1813,7 +1806,6 @@ public final class TerminalCommandPaletteController
 
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
-        mBrowse.edited();
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
         if (moved == mQueryCursor) return;
         mQueryCursor = moved;
@@ -1821,7 +1813,7 @@ public final class TerminalCommandPaletteController
     }
 
     private void onQueryChanged() {
-        mBrowse.edited();
+        mGlanceOffer = false;
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;
@@ -2393,6 +2385,87 @@ public final class TerminalCommandPaletteController
     @Override
     public void onOutsideTapped() {
         collapse();
+    }
+
+    // ----- the Glance line ------------------------------------------------------------------
+
+    /** Takes the Glance reading for this show, when the line is on and there is a source. */
+    private void startGlance() {
+        mGlanceOffer = false;
+        mGlance = com.termux.app.launcher.drawer.DrawerSettings.paletteGlance(mUiContext)
+            ? mPaletteHost.glanceReading() : null;
+        if (mGlance != null) mGlance.start(this::onGlanceChanged);
+    }
+
+    private void stopGlance() {
+        mHandler.removeCallbacks(mGlanceOfferEnd);
+        mGlanceOffer = false;
+        if (mGlance != null) mGlance.stop();
+        mGlance = null;
+    }
+
+    /** A source moved (the minute, the forecast, the calendar): the line is read again. */
+    private void onGlanceChanged() {
+        if (!mOpen || mView == null) return;
+        applyGlance();
+    }
+
+    /**
+     * The line stands over the most-used rows only: nothing typed, in the list. Showing or
+     * hiding it changes the height the palette wants, so the height is aimed again.
+     */
+    private void applyGlance() {
+        boolean shown = mGlance != null && mMode == Mode.LIST && mQuery.isEmpty();
+        boolean was = mView.showsGlance();
+        mView.setGlance(shown ? mGlance.line() : null, shown && mGlanceOffer,
+            mUiContext.getString(R.string.palette_glance_hide));
+        if (shown != was) {
+            aimHeight();
+            kick();
+        }
+    }
+
+    private void setGlanceOffer(boolean offer) {
+        mHandler.removeCallbacks(mGlanceOfferEnd);
+        if (!mOpen || mView == null) return;
+        // A second hold on a standing offer starts its time again.
+        if (offer) mHandler.postDelayed(mGlanceOfferEnd, GLANCE_OFFER_MS);
+        if (mGlanceOffer == offer) return;
+        mGlanceOffer = offer;
+        applyGlance();
+    }
+
+    /** A tap on the line opens what its item is about, or the calendar; on an offer, it withdraws it. */
+    @Override
+    public void onGlanceTapped(boolean item) {
+        com.termux.app.launcher.widget.builtin.GlanceReading glance = mGlance;
+        if (glance == null) return;
+        if (mGlanceOffer) {
+            setGlanceOffer(false);
+            return;
+        }
+        playTick();
+        collapse();
+        if (item) glance.openItem();
+        else glance.openCalendar();
+    }
+
+    /** A hold on the line offers to hide it. */
+    @Override
+    public void onGlanceLongPressed() {
+        if (mGlance == null) return;
+        playTick();
+        setGlanceOffer(true);
+    }
+
+    /** The offer taken: the line goes, here and in Settings, which is where it comes back. */
+    @Override
+    public void onGlanceHideTapped() {
+        if (mGlance == null) return;
+        com.termux.app.launcher.drawer.DrawerSettings.setPaletteGlance(mUiContext, false);
+        stopGlance();
+        applyGlance();
+        AppNotice.show(mUiContext, R.string.palette_glance_hidden);
     }
 
     /** Light tick on focus change and on run, under the same preference as the dock's rows. */

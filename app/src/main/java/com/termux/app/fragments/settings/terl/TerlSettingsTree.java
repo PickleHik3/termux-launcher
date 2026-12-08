@@ -306,6 +306,7 @@ public final class TerlSettingsTree {
         heading(R.string.terl_settings_heading_search);
         row(SearchPrefixSettingAdapter.ID);
         row(SettingDeclarations.OPEN_ONLY_MATCH.id);
+        row(SettingDeclarations.PALETTE_GLANCE.id);
         heading(R.string.terl_settings_heading_cutout);
         row(SettingDeclarations.CUTOUT_MODE.id, R.array.terl_settings_cutout_labels);
         row(SettingDeclarations.CUTOUT_INSET.id);
