@@ -543,13 +543,9 @@ public final class EditModeController {
     @Nullable private TextView mEffectsHeader;
     private boolean mEffectsShown;
     /** The Dock card's Status choices (#492). */
-    @NonNull private final List<Chip> mStatusChips = new ArrayList<>();
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
     /** The Dock card's Indicators choices (#493). */
-    @NonNull private final List<Chip> mDetailChips = new ArrayList<>();
-    @NonNull private final List<Chip> mStyleChips = new ArrayList<>();
     /** The Readings row's switches, one per reading, each holding its reading's stored word. */
-    @NonNull private final List<Chip> mReadingChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
@@ -999,6 +995,7 @@ public final class EditModeController {
         mTypingButton = null;
         mLayoutTabs = null;
         mGridSummary = null;
+        mStatusLookChips.clear();
         mGridBody = null;
         mGridPanel = null;
         mLayoutFooter = null;
@@ -1047,8 +1044,6 @@ public final class EditModeController {
         mDockAppsRows = null;
         mDockTitle = null;
         mDockColumn = null;
-        mReadingsLabel = null;
-        mReadingsScroll = null;
         mWindowsCard = null;
         java.util.Arrays.fill(mCardTab, 0);
         java.util.Arrays.fill(mTabs, null);
@@ -1074,17 +1069,8 @@ public final class EditModeController {
         mEffectsBox = null;
         mEffectsHeader = null;
         mEffectsShown = false;
-        mStatusChips.clear();
-        mPieceChips.clear();
-        mStatusDockRows = null;
-        mStatusWidthValue = null;
-        mStatusFewer = null;
-        mStatusMore = null;
         mRailChips.clear();
         mAppsStepper = null;
-        mDetailChips.clear();
-        mStyleChips.clear();
-        mReadingChips.clear();
         mAzChips.clear();
         mThemeChips.clear();
         mDriftSwitch = null;
@@ -3074,6 +3060,8 @@ public final class EditModeController {
     @Nullable private EditCardTabs mLayoutTabs;
     /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
     @Nullable private TextView mGridSummary;
+    /** The Grid row's Status look: Classic and Minimal. */
+    @NonNull private final List<Chip> mStatusLookChips = new ArrayList<>();
     @Nullable private LinearLayout mGridBody;
     @Nullable private View mGridPanel;
     /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
@@ -3416,7 +3404,14 @@ public final class EditModeController {
         int cells = board.cellsAcross();
         int rows = board.rowsShown();
         int rowHeight = board.rowHeightDp();
-        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight));
+        EditSession.Bar look = barSettings();
+        boolean minimal = look != null && EditSession.Bar.STYLE_CALM.equals(look.statusStyle());
+        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight,
+            context.getString(minimal ? R.string.dock_board_status_minimal : R.string.dock_board_status_classic)));
+        int lookAccent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
+        for (Chip chip : mStatusLookChips) {
+            showChip(chip.view, chip.value.equals(minimal ? EditSession.Bar.STYLE_CALM : EditSession.Bar.STYLE_EXPRESSIVE), lookAccent);
+        }
         setTextIfChanged(mCellsValue, String.valueOf(cells));
         setTextIfChanged(mRowsValue, String.valueOf(rows));
         setTextIfChanged(mRowHeightValue, context.getString(R.string.dock_editor_dp, rowHeight));
@@ -3566,6 +3561,19 @@ public final class EditModeController {
         mRowHeightValue = boardValue(context);
         mTallerRows = boardStep(context, "+", R.string.dock_board_taller_rows, view -> stepRowHeight(1));
         body.addView(gridLine(context, R.string.dock_editor_row_height, mShorterRows, mRowHeightValue, mTallerRows));
+        // How the status items look: Classic (a glyph and its number) or Minimal (a caption over a meter).
+        if (barSettings() != null) {
+            LinearLayout look = segmentRow(context, body, R.string.dock_board_status_look);
+            String[] looks = {EditSession.Bar.STYLE_EXPRESSIVE, EditSession.Bar.STYLE_CALM};
+            int[] names = {R.string.dock_board_status_classic, R.string.dock_board_status_minimal};
+            for (int i = 0; i < looks.length; i++) {
+                String value = looks[i];
+                mStatusLookChips.add(new Chip(value, addChip(context, look, context.getString(names[i]), view -> {
+                    if (mSession != null) mSession.setBarStatusStyle(value);
+                    refreshBoard(context);
+                })));
+            }
+        }
         setVisible(body, mGridOpen);
         panel.addView(body);
         EditCardTabs.dressPanel(panel, context.getResources().getDisplayMetrics().density);
@@ -3863,55 +3871,6 @@ public final class EditModeController {
         return mLayoutTabs;
     }
 
-    // ---------------------------------------------------------------- the Status card's Dock rows
-
-    private static final int[] STATUS_PIECES = {com.termux.app.controlbar.dock.StatusPieces.CHIP,
-        com.termux.app.controlbar.dock.StatusPieces.MARKS, com.termux.app.controlbar.dock.StatusPieces.READINGS};
-    @Nullable private LinearLayout mStatusDockRows;
-    @Nullable private TextView mStatusWidthValue;
-    @Nullable private TextView mStatusFewer;
-    @Nullable private TextView mStatusMore;
-    @NonNull private final List<Chip> mPieceChips = new java.util.ArrayList<>();
-
-    private void stepStatusWidth(int by) {
-        DockBoard board = board();
-        int width = board == null ? -1 : board.statusWidth();
-        if (width < 0) return;
-        board.setStatusWidth(Math.max(1, width + by));
-        refresh();
-    }
-
-    private void toggleStatusPiece(int piece) {
-        DockBoard board = board();
-        int pieces = board == null ? -1 : board.statusPieces();
-        if (pieces < 0) return;
-        boolean on = com.termux.app.controlbar.dock.StatusPieces.has(pieces, piece);
-        board.setStatusPieces(com.termux.app.controlbar.dock.StatusPieces.toggled(pieces, piece, !on));
-        refresh();
-    }
-
-    /** Width and pieces show while status stands in the Dock and the Dock holds its block. */
-    private void refreshStatusDock(@NonNull String place, int accent) {
-        LinearLayout rows = mStatusDockRows;
-        if (rows == null) return;
-        DockBoard board = board();
-        int width = board == null ? -1 : board.statusWidth();
-        int pieces = board == null ? -1 : board.statusPieces();
-        boolean shown = com.termux.app.controlbar.StatusPlacement.DOCK.equals(place) && width >= 0;
-        setVisible(rows, shown);
-        if (!shown) return;
-        if (mStatusWidthValue != null) {
-            String words = String.valueOf(width);
-            if (!words.contentEquals(mStatusWidthValue.getText())) mStatusWidthValue.setText(words);
-        }
-        if (mStatusFewer != null) showStepButton(mStatusFewer, width > 1, accent);
-        if (mStatusMore != null) showStepButton(mStatusMore, true, accent);
-        for (Chip chip : mPieceChips) {
-            showChip(chip.view, com.termux.app.controlbar.dock.StatusPieces.has(pieces, Integer.parseInt(chip.value)),
-                accent);
-        }
-    }
-
     /** The place in front as a thing: Home or the Workspace. */
     @NonNull
     private String placeThing() {
@@ -3928,7 +3887,6 @@ public final class EditModeController {
         if (card == null) card = mThingCards.get(thing.kind);
         if (card != null) return card;
         if (EditModeDoor.cardOfThing(thing.id) != null) return null;
-        if (ThingIds.STATUS.equals(thing.id)) return mStatusCard;
         ThingProvider provider = mThings.providerOf(thing.id);
         card = provider == null ? null : provider.card(thing);
         return card != null ? card : new PlaceholderCard();
@@ -4279,7 +4237,8 @@ public final class EditModeController {
             float sy = map.toScreenY(y);
             float least = dp(MiniatureGeometry.MIN_TARGET_DP);
             Thing.Box status = statusBox();
-            if (status != null && map.touches(status, sx, sy, least)) return find(ThingIds.STATUS);
+            // The top row is the Dock's: a tap on it opens the Dock's card.
+            if (status != null && map.touches(status, sx, sy, least)) return find(ThingIds.DOCK);
             Thing.Box keyboard = keyboardBox();
             if (keyboard != null && map.touches(keyboard, sx, sy, least)) return find(ThingIds.KEYBOARD);
             // The Dock anywhere on it, its box grown to a target where the miniature shrinks it.
@@ -4314,12 +4273,6 @@ public final class EditModeController {
             if (barSettings() != null) {
                 out.add(new Thing(ThingIds.DOCK, ThingIds.DOCK, place,
                     context.getString(R.string.edit_mode_card_control_bar), this::barBox));
-            }
-            // Listed wherever the status row stands (on top, in the Dock, hidden): its card's first row
-            // is where it stands, so the strip's Status chip always reaches it.
-            if (barSettings() != null) {
-                out.add(new Thing(ThingIds.STATUS, ThingIds.STATUS, null,
-                    context.getString(R.string.edit_mode_card_status), this::statusBox));
             }
             out.add(new Thing(ThingIds.KEYBOARD, ThingIds.KEYBOARD, null,
                 context.getString(R.string.edit_mode_card_keyboard), this::keyboardBox));
@@ -4623,7 +4576,7 @@ public final class EditModeController {
             keyboardBox, keyboardBox == null ? 0f
                 : ringRadius(keyboard, KEYBOARD_OUTLINE_RADIUS_DP, scale, out, keyboardBox),
             statusBox, statusBox == null ? 0f : ringRadius(strip, BAR_OUTLINE_RADIUS_DP, scale, out, statusBox),
-            mStatusCardUp,
+            false,
             mHost.context().getResources().getDisplayMetrics().density);
         // Every ring stands wholly inside the miniature's rounded rect, its stroke too, except the bar's and
         // the status row's, which keep their gap outside a Dock flush with the screen.
@@ -5447,180 +5400,6 @@ public final class EditModeController {
     @Nullable private LinearLayout mDockAppsRows;
     @Nullable private View mDockTitle;
     @Nullable private LinearLayout mDockColumn;
-
-    // ---------------------------------------------------------------- the Status bar card
-
-    /**
-     * The Status bar's card (the status row, in the Dock or on top), in this order: its Position, Status
-     * style, Readings look and the readings it Shows (listed wherever status stands, while it shows readings).
-     */
-    private final class StatusCard implements ThingCard {
-        @NonNull @Override public View build(@NonNull Context context, @NonNull Thing thing) {
-            LinearLayout card = new LinearLayout(context);
-            card.setOrientation(LinearLayout.VERTICAL);
-            int pad = dp(16);
-            card.setPadding(pad, pad, pad, pad / 2);
-            card.addView(text(context, R.string.edit_mode_card_status, 18,
-                com.google.android.material.R.attr.colorOnSurface));
-            if (barSettings() == null) return card;
-
-            // Where status stands (#492): on top, in the dock, or hidden; one of the three.
-            LinearLayout status = segmentRow(context, card, R.string.edit_mode_status_stands);
-            copyable((View) status.getParent(), EditModeControls.idOfTitle(R.string.edit_mode_status));
-            String[] statusPlaces = {com.termux.app.controlbar.StatusPlacement.TOP,
-                com.termux.app.controlbar.StatusPlacement.DOCK, com.termux.app.controlbar.StatusPlacement.HIDDEN};
-            int[] statusNames = {R.string.edit_mode_status_top, R.string.edit_mode_status_dock,
-                R.string.edit_mode_status_hidden};
-            for (int i = 0; i < statusPlaces.length; i++) {
-                String value = statusPlaces[i];
-                mStatusChips.add(new Chip(value, addChip(context, status, context.getString(statusNames[i]),
-                    view -> {
-                        if (mSession == null) return;
-                        mSession.setBarStatusPlace(value);
-                        EditModeController.this.refresh();
-                    })));
-            }
-
-            // While status stands in the Dock: its width in cells and its pieces (the Dock's own verbs).
-            mStatusDockRows = new LinearLayout(context);
-            mStatusDockRows.setOrientation(LinearLayout.VERTICAL);
-            card.addView(mStatusDockRows);
-            LinearLayout width = inlineRow(context, mStatusDockRows, R.string.edit_mode_status_width);
-            mStatusFewer = addChip(context, width, "\u2212", view -> stepStatusWidth(-1));
-            mStatusFewer.setContentDescription(context.getString(R.string.edit_mode_status_width));
-            mStatusFewer.setMinWidth(dp(TOUCH_DP));
-            mStatusWidthValue = new TextView(context);
-            mStatusWidthValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            mStatusWidthValue.setTextColor(MaterialColors.getColor(context,
-                com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-            mStatusWidthValue.setGravity(Gravity.CENTER);
-            mStatusWidthValue.setMinWidth(dp(28));
-            width.addView(mStatusWidthValue);
-            mStatusMore = addChip(context, width, "+", view -> stepStatusWidth(1));
-            mStatusMore.setContentDescription(context.getString(R.string.edit_mode_status_width));
-            mStatusMore.setMinWidth(dp(TOUCH_DP));
-            LinearLayout pieces = segmentRow(context, mStatusDockRows, R.string.edit_mode_status_pieces);
-            int[] pieceNames = {R.string.dock_status_place, R.string.dock_status_marks, R.string.dock_status_readings};
-            for (int i = 0; i < STATUS_PIECES.length; i++) {
-                int piece = STATUS_PIECES[i];
-                mPieceChips.add(new Chip(String.valueOf(piece), addChip(context, pieces,
-                    context.getString(pieceNames[i]), view -> toggleStatusPiece(piece))));
-            }
-
-            // How status looks: Calm (quiet meters in one ink) or Expressive (coloured glyphs).
-            LinearLayout style = segmentRow(context, card, R.string.edit_mode_status_style);
-            String[] styles = {EditSession.Bar.STYLE_CALM, EditSession.Bar.STYLE_EXPRESSIVE};
-            int[] styleNames = {R.string.edit_mode_status_style_calm, R.string.edit_mode_status_style_expressive};
-            for (int i = 0; i < styles.length; i++) {
-                String value = styles[i];
-                mStyleChips.add(new Chip(value, addChip(context, style, context.getString(styleNames[i]),
-                    view -> {
-                        if (mSession == null) return;
-                        mSession.setBarStatusStyle(value);
-                        EditModeController.this.refresh();
-                    })));
-            }
-
-            // How the readings read: the glyph alone, or each with its percentage (Values).
-            LinearLayout detail = segmentRow(context, card, R.string.edit_mode_indicators);
-            String[] details = {EditSession.Bar.DETAIL_GLYPHS, EditSession.Bar.DETAIL_VALUES};
-            int[] detailNames = {R.string.edit_mode_indicators_glyphs, R.string.edit_mode_indicators_values};
-            for (int i = 0; i < details.length; i++) {
-                String value = details[i];
-                mDetailChips.add(new Chip(value, addChip(context, detail, context.getString(detailNames[i]),
-                    view -> {
-                        if (mSession == null) return;
-                        mSession.setBarReadingDetail(value);
-                        EditModeController.this.refresh();
-                    })));
-            }
-
-            // Which readings status shows: one switch each, any number on.
-            mReadingsLabel = rowLabel(context, R.string.edit_mode_readings);
-            card.addView(mReadingsLabel);
-            android.widget.HorizontalScrollView readingScroll = new android.widget.HorizontalScrollView(context);
-            readingScroll.setHorizontalScrollBarEnabled(false);
-            LinearLayout readings = new LinearLayout(context);
-            readings.setOrientation(LinearLayout.HORIZONTAL);
-            int[] readingNames = {R.string.edit_mode_reading_processor, R.string.edit_mode_reading_memory,
-                R.string.edit_mode_reading_battery, R.string.edit_mode_reading_weather,
-                R.string.edit_mode_reading_media};
-            for (int i = 0; i < com.termux.app.controlbar.BarReadingSwitches.SWITCHED.length; i++) {
-                com.termux.app.controlbar.ReadingKind kind = com.termux.app.controlbar.BarReadingSwitches.SWITCHED[i];
-                mReadingChips.add(new Chip(kind.key(), addChip(context, readings, context.getString(readingNames[i]),
-                    view -> {
-                        EditSession.Bar now = barSettings();
-                        if (mSession == null || now == null) return;
-                        String shown = now.readings();
-                        mSession.setBarReadings(com.termux.app.controlbar.BarReadingSwitches.toggled(shown, kind,
-                            !com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind)));
-                        EditModeController.this.refresh();
-                    })));
-            }
-            readingScroll.addView(readings);
-            mReadingsScroll = readingScroll;
-            card.addView(readingScroll);
-
-            panelFrom(context, card, 1);
-            return card;
-        }
-
-        @Override public void shown(@NonNull Thing thing) {
-            mStatusCardUp = true;
-            postOutlines();
-            refreshStatus();
-        }
-
-        @Override public void refresh() {
-            refreshStatus();
-        }
-
-        @Override public void hidden() {
-            mStatusCardUp = false;
-            postOutlines();
-        }
-
-        @Override public void released() {
-            mStatusCardUp = false;
-            postOutlines();
-        }
-    }
-
-    private final StatusCard mStatusCard = new StatusCard();
-    private boolean mStatusCardUp;
-    @Nullable private TextView mReadingsLabel;
-    @Nullable private View mReadingsScroll;
-
-    /** The Status bar card as the settings hold it: where status stands, its style, readings and indicators. */
-    private void refreshStatus() {
-        EditSession.Bar bar = barSettings();
-        if (bar == null || !mStatusCardUp) return;
-        int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
-        String place = com.termux.app.controlbar.StatusPlacement.of(bar.statusPlace());
-        for (Chip chip : mStatusChips) showChip(chip.view, chip.value.equals(place), accent);
-        refreshStatusDock(place, accent);
-        for (Chip chip : mDetailChips) showChip(chip.view, chip.value.equals(bar.readingDetail()), accent);
-        for (Chip chip : mStyleChips) showChip(chip.view, chip.value.equals(bar.statusStyle()), accent);
-        String shownReadings = bar.readings();
-        for (Chip chip : mReadingChips) {
-            showChip(chip.view, com.termux.app.controlbar.BarReadingSwitches.listed(shownReadings,
-                com.termux.app.controlbar.ReadingKind.fromKey(chip.value)), accent);
-        }
-        // The readings it Shows are listed wherever status stands; only a hidden status, or a Dock
-        // status whose pieces leave the Readings out, has none to choose.
-        DockBoard readingsBoard = board();
-        boolean noReadings = com.termux.app.controlbar.StatusPlacement.HIDDEN.equals(place)
-            || (com.termux.app.controlbar.StatusPlacement.DOCK.equals(place) && readingsBoard != null
-            && readingsBoard.statusPieces() >= 0 && !com.termux.app.controlbar.dock.StatusPieces.has(
-            readingsBoard.statusPieces(), com.termux.app.controlbar.dock.StatusPieces.READINGS));
-        int readingsVisibility = noReadings ? View.GONE : View.VISIBLE;
-        if (mReadingsLabel != null && mReadingsLabel.getVisibility() != readingsVisibility) {
-            mReadingsLabel.setVisibility(readingsVisibility);
-        }
-        if (mReadingsScroll != null && mReadingsScroll.getVisibility() != readingsVisibility) {
-            mReadingsScroll.setVisibility(readingsVisibility);
-        }
-    }
 
     /** The Dock card as the settings hold it: the rail's side and the apps per page. */
     private void refreshBar(int accent) {

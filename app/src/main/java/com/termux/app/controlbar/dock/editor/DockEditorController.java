@@ -669,18 +669,14 @@ public final class DockEditorController {
         return step(result, result.spot());
     }
 
-    /**
-     * Whether {@code item} is one of Home's status blocks while the row stands at the top or is
-     * hidden: its cells are kept for the row's return, drawn reserved, and nothing selects or moves it.
-     */
+    /** Whether {@code item} is held for another bar: never, now that each status item has its own place. */
     public boolean isReserved(@Nullable DockItem item) {
-        return item != null && item.isBlock() && item.block().isStatus() && statusReserved();
+        return false;
     }
 
-    /** Whether Home's status cells are reserved: Home is edited and the Dock does not hold the row. */
+    /** Whether Home's status cells are reserved: never, now that each status item has its own place. */
     public boolean statusReserved() {
-        return mKind == DockLayoutKind.HOME && com.termux.app.controlbar.StatusRow.holder(mStatusPlace.get())
-            != com.termux.app.controlbar.StatusRow.Bar.DOCK;
+        return false;
     }
 
     /** Whether the item at {@code spot} is {@link #isReserved reserved}. */
@@ -1261,8 +1257,11 @@ public final class DockEditorController {
         int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
-        if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
+        if (preferred >= 0 && preferred < all.size()
+            && (all.get(preferred).shows(mTyping) || all.get(preferred).isTop())) rows.add(preferred);
         for (int i = 0; i < all.size(); i++) if (all.get(i).shows(mTyping) && i != preferred) rows.add(i);
+        // The top row takes what the Dock's rows have no room for; only a status item fits it.
+        for (int i = 0; i < all.size(); i++) if (mBoard && all.get(i).isTop() && i != preferred) rows.add(i);
         if (rows.isEmpty()) {
             say(Say.NO_ROW_SHOWS);
             return false;
@@ -1646,7 +1645,8 @@ public final class DockEditorController {
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
         if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
-            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping) && pageOf(at.row) == at.page) {
+            && at.line < rows.get(at.row).lines() && (rows.get(at.row).shows(mTyping) || rows.get(at.row).isTop())
+            && pageOf(at.row) == at.page) {
             return;
         }
         mAdd = null;

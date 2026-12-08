@@ -11,7 +11,7 @@ import java.util.List;
  * Status as separate items (spec "Status", 2026-12-08): the place chip, the window marks, each
  * reading, the notifications mark, the text size and the clock are each a block that stands once,
  * in the Dock or in the top row. Pure: the items the table offers ({@link #ITEMS}), the top row of
- * a layout ({@link #top}, {@link #withTop}), and the two readings of older layouts: a one-piece
+ * a layout ({@link #top}, {@link #withTop}, {@link #withTopRow}), and the two readings of older layouts: a one-piece
  * Status or a readings cluster becomes its items in the same cells ({@link #split}), and a status
  * row that stood on top or was hidden goes where it stood ({@link #placed}).
  */
@@ -70,24 +70,29 @@ public final class StatusItems {
     }
 
     /**
-     * {@code layout} with {@code items} as its top row: the row is its first, made when there is
-     * none and dropped when {@code items} is empty, so an empty top row is never stored.
+     * {@code layout} with {@code items} as its top row, which is its last row: an edit never
+     * moves the Dock's own rows, and the board shows the top row above them.
      */
     @NonNull
     public static DockLayout withTop(@NonNull DockLayout layout, @NonNull List<DockItem> items) {
-        int index = topIndex(layout);
-        if (index < 0 && items.isEmpty()) return layout;
-        List<DockRow> rows = new ArrayList<>(layout.rows());
-        if (index >= 0) rows.remove(index);
-        if (!items.isEmpty()) rows.add(0, DockRow.of(DockRow.Show.TOP, false, items));
+        List<DockRow> rows = new ArrayList<>(layout.rows().size() + 1);
+        for (DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
+        rows.add(DockRow.of(DockRow.Show.TOP, false, items));
         return layout.withRows(rows);
     }
 
-    /** {@code layout} without an empty top row; the same layout when its top row holds something or there is none. */
+    /**
+     * Home's layout as it is always held: with one top row, empty when nothing stands on top, as
+     * its last row. The same layout when it is already so. An empty top row shows nowhere outside
+     * the editor, where it is the board's place to drop a status item.
+     */
     @NonNull
-    public static DockLayout tidy(@NonNull DockLayout layout) {
-        int index = topIndex(layout);
-        return index >= 0 && layout.rows().get(index).isEmpty() ? withTop(layout, Collections.<DockItem>emptyList()) : layout;
+    public static DockLayout withTopRow(@NonNull DockLayout home) {
+        List<DockRow> rows = home.rows();
+        int tops = 0;
+        for (DockRow row : rows) if (row.isTop()) tops++;
+        if (tops == 1 && rows.get(rows.size() - 1).isTop()) return home;
+        return withTop(home, top(home));
     }
 
     /**
@@ -163,7 +168,7 @@ public final class StatusItems {
      */
     @NonNull
     public static DockLayout placed(@NonNull DockLayout home, boolean top, boolean hidden) {
-        if ((!top && !hidden) || topIndex(home) >= 0) return home;
+        if ((!top && !hidden) || !top(home).isEmpty()) return home;
         List<DockRow> rows = home.rows();
         for (int r = 0; r < rows.size(); r++) {
             DockRow row = rows.get(r);

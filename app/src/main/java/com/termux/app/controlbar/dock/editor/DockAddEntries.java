@@ -75,6 +75,24 @@ public final class DockAddEntries {
             ? glyphOf(context, (DockPickerCatalogue.Entry) item.payload) : null;
     }
 
+    /** The glyph a block's tile wears. */
+    @androidx.annotation.DrawableRes
+    static int blockGlyph(@androidx.annotation.NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        switch (block) {
+            case MARKS: return com.termux.R.drawable.ic_ms_more_horiz;
+            case CPU: return com.termux.R.drawable.ic_reading_cpu_outline;
+            case GPU: return com.termux.R.drawable.ic_ms_speed;
+            case MEMORY: return com.termux.R.drawable.ic_reading_ram_outline;
+            case BATTERY: return com.termux.R.drawable.ic_reading_battery_outline;
+            case WEATHER: return com.termux.R.drawable.ic_reading_cloud;
+            case NOTIFICATIONS: return com.termux.R.drawable.ic_rl_bell;
+            case TEXT_SIZE: return com.termux.R.drawable.ic_dk_font_size_toggle;
+            case CLOCK: return com.termux.R.drawable.ic_ms_schedule;
+            case MEDIA: return com.termux.R.drawable.ic_ms_music_note;
+            default: return com.termux.R.drawable.ic_rl_home;
+        }
+    }
+
     /** An entry's glyph in the surface's ink; null for a key, which reads by its words. */
     @androidx.annotation.Nullable
     static android.graphics.drawable.Drawable glyphOf(@androidx.annotation.NonNull android.content.Context context,
@@ -92,7 +110,7 @@ public final class DockAddEntries {
         if (entry.block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
             return glyph(context, com.termux.R.drawable.ic_rl_apps);
         }
-        if (entry.block != null) return glyph(context, com.termux.R.drawable.ic_rl_home);
+        if (entry.block != null) return glyph(context, blockGlyph(entry.block));
         if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
             android.graphics.drawable.Drawable tool =
                 com.termux.app.controlbar.ControlBar.toolGlyph(context, entry.button.tap());

@@ -194,16 +194,9 @@ public final class DockPickerCatalogue {
      */
     private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block, @Nullable String statusPlace) {
-        if (block == DockBlock.AZ) return false;
-        if (kind != DockLayoutKind.HOME && block == DockBlock.STATUS) return false;
-        // On Home a loose piece is offered only while the layout holds pieces but no Status (older rows
-        // that would not merge), so each can be put back; never beside a Status.
-        if (kind == DockLayoutKind.HOME && block.isStatusPiece() && !looseOnly(editing)) return false;
-        if (editing != null && placed(editing, block)) return false;
-        if (block == DockBlock.STATUS && editing != null) {
-            for (DockBlock piece : DockBlock.values()) if (piece.isStatusPiece() && placed(editing, piece)) return false;
-        }
-        return StatusRow.offered(kind, block, statusPlace);
+        // The A-Z strip follows its own switch, and the older forms of status are only read.
+        if (block == DockBlock.AZ || block.isLegacyStatus()) return false;
+        return editing == null || !placed(editing, block);
     }
 
     /** Whether {@code editing} holds separate status pieces and no Status item. */
@@ -325,20 +318,6 @@ public final class DockPickerCatalogue {
     public static List<Entry> onPage(@NonNull List<Entry> all, @NonNull Page page) {
         List<Entry> out = new ArrayList<>();
         for (Entry entry : all) if (entry.page() == page) out.add(entry);
-        return out;
-    }
-
-    /**
-     * The status bar's own Add list while status stands on top: one entry per status block its bar
-     * does not draw yet ({@link StatusRow#topAddable}), as {@link Group#BLOCKS} entries with the same
-     * ids. {@code home} is Home's layout; no UI shows it yet.
-     */
-    @NonNull
-    public static List<Entry> statusBarEntries(@Nullable DockLayout home) {
-        List<Entry> out = new ArrayList<>();
-        for (DockBlock block : StatusRow.topAddable(home)) {
-            out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
-        }
         return out;
     }
 

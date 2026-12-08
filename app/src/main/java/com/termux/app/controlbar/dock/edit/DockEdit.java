@@ -924,6 +924,15 @@ public final class DockEdit {
             case MARKS: return "marks";
             case READINGS: return "readings";
             case STATUS: return "Status";
+            case CPU: return "CPU";
+            case MEMORY: return "memory";
+            case GPU: return "GPU";
+            case BATTERY: return "battery";
+            case WEATHER: return "weather";
+            case NOTIFICATIONS: return "notifications";
+            case TEXT_SIZE: return "text size";
+            case CLOCK: return "clock";
+            case MEDIA: return "Now playing";
             default: return "block";
         }
     }

@@ -412,9 +412,9 @@ public final class DockLimits {
             case MARKS: return "marks";
             case READINGS: return "readings";
             case STATUS: return "Status";
-            case CPU: return "processor";
+            case CPU: return "CPU";
             case MEMORY: return "memory";
-            case GPU: return "graphics";
+            case GPU: return "GPU";
             case BATTERY: return "battery";
             case WEATHER: return "weather";
             case NOTIFICATIONS: return "notifications";

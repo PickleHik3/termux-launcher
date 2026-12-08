@@ -185,7 +185,7 @@ public final class DockLayoutStore {
                 boolean hidden = StatusPlacement.HIDDEN.equals(StatusPlacement.of(place));
                 DockLayout home = layouts.of(DockLayoutKind.HOME);
                 DockLayout fixed = StatusItems.placed(home, top, hidden);
-                if (fixed == home && rowDropped && top && StatusItems.topIndex(home) < 0 && lacksStatus(home)) {
+                if (fixed == home && rowDropped && top && StatusItems.top(home).isEmpty() && lacksStatus(home)) {
                     fixed = StatusItems.withTop(home, shownOnly(DockLayoutDefaults.statusRow(home.cells()).itemsOf(0)));
                 }
                 // Stored again even when nothing moved: an older cluster is written as its items.
@@ -257,9 +257,9 @@ public final class DockLayoutStore {
         } catch (RuntimeException ignored) {
             // The place cannot be told: the row stays in the Dock.
         }
-        if (place == null) return out;
+        if (place == null) return StatusItems.withTopRow(out);
         String at = StatusPlacement.of(place);
-        return StatusItems.placed(out, StatusPlacement.TOP.equals(at), StatusPlacement.HIDDEN.equals(at));
+        return StatusItems.withTopRow(StatusItems.placed(out, StatusPlacement.TOP.equals(at), StatusPlacement.HIDDEN.equals(at)));
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -514,6 +514,10 @@ public final class DockLayoutStore {
                 DockLayout split = StatusItems.split(stored, shown);
                 if (split != stored) layouts = layouts.with(kind, split);
             }
+            // Home always holds its top row, last: the editor's board drops status items into it.
+            DockLayout home = layouts.of(DockLayoutKind.HOME);
+            DockLayout topped = StatusItems.withTopRow(home);
+            if (topped != home) layouts = layouts.with(DockLayoutKind.HOME, topped);
             mCurrent = layouts;
             mProblems = Collections.emptyList();
         } else {

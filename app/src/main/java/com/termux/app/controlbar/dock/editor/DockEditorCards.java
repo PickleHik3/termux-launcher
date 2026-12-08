@@ -662,6 +662,15 @@ public final class DockEditorCards {
             case AZ: return context.getString(R.string.dock_editor_block_az);
             case PLACE: return context.getString(R.string.dock_editor_block_place);
             case MARKS: return context.getString(R.string.dock_editor_block_marks);
+            case CPU: return context.getString(R.string.dock_item_cpu);
+            case MEMORY: return context.getString(R.string.dock_item_memory);
+            case GPU: return context.getString(R.string.dock_item_gpu);
+            case BATTERY: return context.getString(R.string.dock_item_battery);
+            case WEATHER: return context.getString(R.string.dock_item_weather);
+            case NOTIFICATIONS: return context.getString(R.string.dock_item_notifications);
+            case TEXT_SIZE: return context.getString(R.string.dock_item_text_size);
+            case CLOCK: return context.getString(R.string.dock_item_clock);
+            case MEDIA: return context.getString(R.string.dock_item_media);
             case READINGS: return context.getString(R.string.dock_editor_block_readings);
             case STATUS: return context.getString(R.string.dock_quick_status);
             default: return context.getString(R.string.dock_editor_block_search);

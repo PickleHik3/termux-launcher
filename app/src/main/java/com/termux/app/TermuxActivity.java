@@ -42665,15 +42665,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Hands the bar how its status reads: the indicators' values ({@code bar.reading_detail}, #493),
-     * Calm or Expressive ({@code bar.status_style}) and the readings switched off ({@code bar.show_*}).
+     * Hands the bar how its status items look ({@code bar.status_style}): Classic, a glyph and its
+     * number, or Minimal, a caption over a meter.
      */
     private void applyBarReadingDetail() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
             .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
-        mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
-            .equals(mPreferences.getTerlBarReadingDetail()));
+        // Classic is a glyph and its number: the shipped status line shows the numbers where they fit.
+        mControlBar.setReadingDetail(true);
     }
 
     /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
