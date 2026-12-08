@@ -17156,7 +17156,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink());
-        host.setStatusPlaceSource(this::barStatusPlace);
         host.setSearchFocus(this::handSystemImeToSearch);
         return host;
     }
@@ -17319,18 +17318,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) {
                         mEditMode.selectThings(ids);
-                    }
-                    @Nullable @Override public String statusPlace() {
-                        return mEditMode.barStatusPlace();
-                    }
-                    @Override public void setStatusPlace(@NonNull String place) {
-                        mEditMode.setBarStatusPlace(place);
-                    }
-                    @Nullable @Override public String readings() {
-                        return mEditMode.barReadings();
-                    }
-                    @Override public void setReadings(@NonNull String shown) {
-                        mEditMode.setBarReadings(shown);
                     }
                     @Nullable @Override public String form() {
                         return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM);
@@ -39326,8 +39313,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (staged != null) return staged;
             com.termux.app.controlbar.ControlBar bar = mControlBar;
             return com.termux.app.controlbar.dock.editor.DockAddEntries.items(TermuxActivity.this,
-                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
-                barStatusPlace());
+                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME);
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {

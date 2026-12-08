@@ -29,8 +29,8 @@ public class DockQuickAddTest {
         return out;
     }
 
-    private static List<DockPickerCatalogue.Entry> top(DockLayout editing, DockLayoutKind kind, String place) {
-        return DockPickerCatalogue.onPage(DockPickerCatalogue.quick(editing, null, kind, place),
+    private static List<DockPickerCatalogue.Entry> top(DockLayout editing, DockLayoutKind kind) {
+        return DockPickerCatalogue.onPage(DockPickerCatalogue.quick(editing, null, kind),
             DockPickerCatalogue.Page.TOP);
     }
 
@@ -40,7 +40,7 @@ public class DockQuickAddTest {
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
         assertEquals(Arrays.asList("block:apps", "action:drawer", "action:search",
                 DockPickerCatalogue.PAGE_KEYS, DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
-            ids(top(empty, DockLayoutKind.HOME, StatusPlacement.DOCK)));
+            ids(top(empty, DockLayoutKind.HOME)));
     }
 
     @Test
@@ -49,18 +49,18 @@ public class DockQuickAddTest {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         assertEquals(Arrays.asList("action:drawer", "action:search", DockPickerCatalogue.PAGE_KEYS,
             DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
-            ids(top(home, DockLayoutKind.HOME, StatusPlacement.DOCK)));
+            ids(top(home, DockLayoutKind.HOME)));
         // Status on top: the Dock is not offered it.
         DockLayout bare = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
-        assertFalse(ids(top(bare, DockLayoutKind.HOME, StatusPlacement.TOP)).contains("block:status"));
+        assertFalse(ids(top(bare, DockLayoutKind.HOME)).contains("block:status"));
         // No status item stands in the short list: the table holds them, a Workspace's chip too.
-        assertFalse(ids(top(bare, DockLayoutKind.TERMINAL, StatusPlacement.DOCK)).contains("block:chip"));
+        assertFalse(ids(top(bare, DockLayoutKind.TERMINAL)).contains("block:chip"));
     }
 
     @Test
     public void extraKeysHoldKeysModifiersAndActionsAndCustomItsTwoForms() {
-        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.quick(null, null, DockLayoutKind.HOME, StatusPlacement.DOCK);
+        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.quick(null, null, DockLayoutKind.HOME);
         List<DockPickerCatalogue.Entry> keys = DockPickerCatalogue.onPage(all, DockPickerCatalogue.Page.KEYS);
         assertTrue(ids(keys).contains("key:esc"));
         assertTrue(ids(keys).contains("mod:ctrl"));
@@ -79,7 +79,7 @@ public class DockQuickAddTest {
 
     @Test
     public void theDoorsOpenTheirPagesAndMacroIsAForm() {
-        List<DockPickerCatalogue.Entry> top = top(null, DockLayoutKind.HOME, StatusPlacement.DOCK);
+        List<DockPickerCatalogue.Entry> top = top(null, DockLayoutKind.HOME);
         for (DockPickerCatalogue.Entry entry : top) {
             if (entry.id.equals(DockPickerCatalogue.PAGE_KEYS)) assertEquals(DockPickerCatalogue.Page.KEYS, entry.opens());
             else if (entry.id.equals(DockPickerCatalogue.PAGE_CUSTOM)) assertEquals(DockPickerCatalogue.Page.CUSTOM, entry.opens());

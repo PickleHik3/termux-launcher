@@ -26,9 +26,8 @@ public final class DockAddEntries {
     private DockAddEntries() { }
 
     @NonNull
-    public static List<AddItem> items(@NonNull Context context, @NonNull DockLayoutKind kind,
-                                      @Nullable String statusPlace) {
-        return items(context, null, kind, statusPlace);
+    public static List<AddItem> items(@NonNull Context context, @NonNull DockLayoutKind kind) {
+        return items(context, null, kind);
     }
 
     /**
@@ -38,10 +37,10 @@ public final class DockAddEntries {
      */
     @NonNull
     public static List<AddItem> items(@NonNull Context context, @Nullable DockLayout editing,
-                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
+                                      @NonNull DockLayoutKind kind) {
         List<String> actions = LauncherDockEditorHost.withFace(context, DockNames.INSTANCE.actionIds());
         List<AddItem> out = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.quick(editing, actions, kind, statusPlace)) {
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.quick(editing, actions, kind)) {
             out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,
                 entry.group.name()));
         }
@@ -58,8 +57,8 @@ public final class DockAddEntries {
      */
     @NonNull
     public static List<AddItem> shelf(@NonNull Context context, @Nullable DockLayout editing,
-                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
-        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(editing, kind, statusPlace);
+                                      @NonNull DockLayoutKind kind) {
+        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(editing, kind);
         List<AddItem> out = new ArrayList<>(table.size());
         for (DockPickerCatalogue.Entry entry : table) {
             out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,

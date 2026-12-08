@@ -2826,34 +2826,6 @@ public final class EditModeController {
         refresh();
     }
 
-    /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null with no bar. */
-    @Nullable
-    public String barReadings() {
-        EditSession.Bar bar = barSettings();
-        return bar == null ? null : bar.readings();
-    }
-
-    /** Where status stands ({@code StatusPlacement}: dock, top or hidden), or null with no bar. */
-    @Nullable
-    public String barStatusPlace() {
-        EditSession.Bar bar = barSettings();
-        return bar == null ? null : com.termux.app.controlbar.StatusPlacement.of(bar.statusPlace());
-    }
-
-    /** Moves status into the Dock, to the top or hides it, as one step of the visit (the Dock card's Status row). */
-    public void setBarStatusPlace(@NonNull String place) {
-        if (!isOpen() || mSession == null) return;
-        mSession.setBarStatusPlace(place);
-        refresh();
-    }
-
-    /** Changes the readings status shows as one step of the visit (a Readings block's card). */
-    public void setBarReadings(@NonNull String shown) {
-        if (!isOpen() || mSession == null) return;
-        mSession.setBarReadings(shown);
-        refresh();
-    }
-
     /** Every provider registered now, in registration order: the Add sheet looks for the ones that take picks. */
     @NonNull
     public List<ThingProvider> providers() {

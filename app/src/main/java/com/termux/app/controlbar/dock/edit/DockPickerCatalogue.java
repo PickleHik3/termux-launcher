@@ -3,7 +3,6 @@ package com.termux.app.controlbar.dock.edit;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
@@ -141,18 +140,16 @@ public final class DockPickerCatalogue {
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions) {
-        return entries(editing, launcherActions, DockLayoutKind.HOME, StatusPlacement.DOCK);
+        return entries(editing, launcherActions, DockLayoutKind.HOME);
     }
 
     /**
-     * As {@link #entries(DockLayout, List)} for the layout of {@code kind} while status stands in
-     * {@code statusPlace}: Home's status blocks (place chip, marks, readings) are offered only when
-     * the Dock holds the status row, a Workspace's own place chip always;
-     * with it on top they belong to the top bar's own list ({@link StatusRow#topAddable}).
+     * As {@link #entries(DockLayout, List)} for the layout of {@code kind}: every status item is
+     * offered while the layout holds none of it.
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
-                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
+                                      @NonNull DockLayoutKind kind) {
         List<Entry> out = new ArrayList<>();
         for (String key : KEYS) {
             out.add(new Entry(Group.KEYS, "key:" + key, DockButton.of(DockAct.key(key)), null));
@@ -177,7 +174,7 @@ public final class DockPickerCatalogue {
             }
         }
         for (DockBlock block : DockBlock.values()) {
-            if (!addable(editing, kind, block, statusPlace)) continue;
+            if (!addable(editing, kind, block)) continue;
             out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
         }
         out.add(new Entry(Group.CUSTOM, FORM_TEXT, null, null));
@@ -191,24 +188,23 @@ public final class DockPickerCatalogue {
      * holds none of it.
      */
     private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
-                                   @NonNull DockBlock block, @Nullable String statusPlace) {
+                                   @NonNull DockBlock block) {
         // The A-Z strip follows its own switch, and the older forms of status are only read.
         if (block == DockBlock.AZ || block.isLegacyStatus()) return false;
         return editing == null || !placed(editing, block);
     }
 
     /**
-     * Quick add's entries for adding into {@code editing} of {@code kind} while status stands in
-     * {@code statusPlace}, every page in one list ({@link Entry#page} says where each stands): first
+     * Quick add's entries for adding into {@code editing} of {@code kind}, every page in one list ({@link Entry#page} says where each stands): first
      * the short list (Apps row, App drawer, Search, Extra keys, Macro, Custom; the Apps row only
      * while it can be added), then Extra keys' Keys, Modifiers and Actions, then Custom's Text and
      * App shortcut.
      */
     @NonNull
     public static List<Entry> quick(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
-                                    @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
+                                    @NonNull DockLayoutKind kind) {
         List<Entry> out = new ArrayList<>();
-        if (addable(editing, kind, DockBlock.PINNED_APPS, statusPlace)) {
+        if (addable(editing, kind, DockBlock.PINNED_APPS)) {
             out.add(new Entry(Group.QUICK, "block:" + DockBlock.PINNED_APPS.id(), null, DockBlock.PINNED_APPS));
         }
         out.add(new Entry(Group.QUICK, "action:" + DRAWER, DockButton.of(DockAct.action(DRAWER)), null));
@@ -217,7 +213,7 @@ public final class DockPickerCatalogue {
         out.add(new Entry(Group.QUICK, PAGE_KEYS, null, null));
         out.add(new Entry(Group.QUICK, FORM_MACRO, null, null));
         out.add(new Entry(Group.QUICK, PAGE_CUSTOM, null, null));
-        for (Entry entry : entries(editing, launcherActions, kind, statusPlace)) {
+        for (Entry entry : entries(editing, launcherActions, kind)) {
             if (entry.group == Group.BLOCKS) continue;
             // App drawer and Search stand in the short list; Extra keys does not repeat them.
             if (entry.group == Group.ACTIONS && entry.button != null
@@ -230,17 +226,15 @@ public final class DockPickerCatalogue {
     }
 
     /**
-     * The Layout tab's table for the layout of {@code kind} while status stands in
-     * {@code statusPlace}: the blocks the Dock can hold (placed ones too: the table dims them), then
+     * The Layout tab's table for the layout of {@code kind}: the blocks the Dock can hold (placed ones too: the table dims them), then
      * every button of {@link DockCatalogue}, section by section. A number button offers the next
      * number {@code editing} does not hold yet.
      */
     @NonNull
-    public static List<Entry> table(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
-                                    @Nullable String statusPlace) {
+    public static List<Entry> table(@Nullable DockLayout editing, @NonNull DockLayoutKind kind) {
         List<Entry> out = new ArrayList<>();
         for (DockBlock block : DockBlock.values()) {
-            if (addable(null, kind, block, statusPlace)) {
+            if (addable(null, kind, block)) {
                 out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
             }
         }

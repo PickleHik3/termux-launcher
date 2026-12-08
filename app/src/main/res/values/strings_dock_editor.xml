@@ -211,7 +211,7 @@
     <string name="dock_refusal_az_needs_apps">The A-Z strip needs the Pinned apps row wherever it shows.</string>
     <string name="dock_refusal_az_alone">The A-Z strip is a row of its own, on one page.</string>
     <string name="dock_refusal_block_twice">That block would show twice at once. Keep it in one row.</string>
-    <string name="dock_refusal_status_cell">That place belongs to the status bar.</string>
+    <string name="dock_refusal_top_row">The top row holds status items only.</string>
 
     <!-- The Dock edited in edit mode, like widgets. -->
     <string name="dock_things_replace">Replace</string>

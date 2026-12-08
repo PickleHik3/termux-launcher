@@ -753,31 +753,6 @@ public final class DockEdit {
         return finish(layouts, kind, setRow(layout, row, found.withEveryPage(everyPage)), null);
     }
 
-    /** Shows {@code pieces} on the Status item at {@code spot} (its card's piece switches); the last piece stays on. */
-    @NonNull
-    public static Result setStatusPieces(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                         @Nullable Spot spot, int pieces) {
-        Result guard = guard(layouts, kind);
-        if (guard != null) return guard;
-        DockLayout layout = layouts.of(kind);
-        int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
-        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
-        DockItem old = items.get(at);
-        if (old.block() != DockBlock.STATUS) return Result.refused(NO_ITEM);
-        DockItem shown = old.withPieces(pieces);
-        int least = StatusPieces.minCells(shown);
-        if (shown.width() < least) {
-            // A piece turned on needs its room: the Status grows to the right when the cells are free.
-            shown = shown.withWidth(least);
-            boolean room = shown.end() <= layout.cells();
-            for (int i = 0; room && i < items.size(); i++) if (i != at && items.get(i).overlaps(shown)) room = false;
-            if (!room) return Result.refused("The Status needs " + least + " cells for those pieces, and there is no room beside it.");
-        }
-        items.set(at, shown);
-        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
-    }
-
     /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */
     public static boolean hasAzStrip(@NonNull DockLayout layout, int appsRow) {
         int under = appsRow + 1;

@@ -620,10 +620,6 @@ public class MiniatureShellTest {
         @Override public void showTyping(boolean shown) { typing = shown; }
         @Override public int freeCells() { return 7; }
         @Override public int totalCells() { return 30; }
-        @Override public int statusWidth() { return -1; }
-        @Override public void setStatusWidth(int cells) { }
-        @Override public int statusPieces() { return -1; }
-        @Override public void setStatusPieces(int pieces) { }
     }
 
     @NonNull

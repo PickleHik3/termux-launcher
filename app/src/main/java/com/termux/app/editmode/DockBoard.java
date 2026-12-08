@@ -145,12 +145,6 @@ public interface DockBoard {
     /** One step of the Rows stepper: an empty row at the bottom, or the empty bottom row goes. */
     default void stepRows(int by) { }
 
-    /** The status block's width in the Dock in front, cells; -1 with none. */
-    int statusWidth();
-
-    /** Gives the status block {@code cells} cells, as one step. */
-    void setStatusWidth(int cells);
-
     /** The part of the board that shows (the shell's hole), screen px; what is drawn outside it is covered. */
     default void boardVisible(float left, float top, float right, float bottom) {
     }
@@ -159,12 +153,6 @@ public interface DockBoard {
     default boolean dockBack() {
         return false;
     }
-
-    /** The status block's pieces ({@code StatusPieces} bits); -1 with none. */
-    int statusPieces();
-
-    /** Shows {@code pieces} in the status block, as one step. */
-    void setStatusPieces(int pieces);
 
     /** Whether the Dock editor shows a form or a question (a Text, Macro or App shortcut entry's, a confirm) now. */
     default boolean formOpen() {

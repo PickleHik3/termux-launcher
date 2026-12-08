@@ -154,7 +154,6 @@ final class DockEditorOverlay extends View {
     @NonNull private Selection mSelection = Selection.NONE;
     private final List<RectF> mRowRects = new ArrayList<>();
     private final List<RectF> mCellRects = new ArrayList<>();
-    private boolean mReservedSeen;
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
     /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
@@ -702,10 +701,9 @@ final class DockEditorOverlay extends View {
         boolean pageLine = !geometry.isEmpty();
         int pages = mController.pageCount();
         int page = mController.page();
-        boolean reserved = mController.statusReserved();
         DockEdit.Spot aim = mBoard ? mController.addAim() : null;
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
-            && pages == mPageCount && page == mPageInFront && reserved == mReservedSeen
+            && pages == mPageCount && page == mPageInFront
             && java.util.Objects.equals(aim, mAim)) {
             return;
         }
@@ -715,7 +713,6 @@ final class DockEditorOverlay extends View {
         mHasAim = aimRect != null;
         if (aimRect != null) mAimRect.set(aimRect);
         mGeometry = geometry;
-        mReservedSeen = reserved;
         mSelection = selection;
         mPageInFront = page;
         mPageCount = pages;
@@ -746,14 +743,10 @@ final class DockEditorOverlay extends View {
             mRowHandles.add(handle);
             addEmptyMarks(row, dots);
             for (Item item : row.items) {
-                // A status block the Dock does not hold keeps its cells but draws nothing here: the
-                // top bar's outline is edit mode's (the controller reads the row's place).
-                if (!mController.isReserved(item.spot)) {
-                    RectF cell = rect(item.bounds);
-                    cell.inset(mDensity, mDensity);
-                    mCellRects.add(cell);
-                }
-                if (!item.spot.equals(selection.single()) && !mController.isReserved(item.spot)) {
+                RectF cell = rect(item.bounds);
+                cell.inset(mDensity, mDensity);
+                mCellRects.add(cell);
+                if (!item.spot.equals(selection.single())) {
                     addTagOther(item.drawn);
                 }
                 if (selection.contains(item.spot)) {
@@ -862,7 +855,7 @@ final class DockEditorOverlay extends View {
         super.onInitializeAccessibilityNodeInfo(info);
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
-        if (single == null || item == null || mController.isReserved(single)) return;
+        if (single == null || item == null) return;
         Context context = getContext();
         info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
             R.id.dock_editor_action_wider, context.getString(R.string.dock_editor_wider)));
@@ -967,7 +960,7 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     int dotCount() { return mDots.length / 2; }
 
-    /** The item outlines as drawn (one per item that is not a reserved status block). */
+    /** The item outlines as drawn, one per item. */
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> cellRects() { return mCellRects; }
 

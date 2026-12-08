@@ -177,15 +177,9 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
-    public void theOlderOverloadsStayInTheDock() {
-        assertEquals(DockPickerCatalogue.entries(DockLayout.empty()).size(),
-            DockPickerCatalogue.entries(DockLayout.empty(), null, DockLayoutKind.HOME, "dock").size());
-    }
-
-    @Test
     public void anOldActionIdIsNotOfferedBesideItsSuccessor() {
         List<String> tools = java.util.Arrays.asList("window.new_left", "window.new");
-        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME, null);
+        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME);
         assertTrue(has(entries, "action:window.new"));
         assertFalse(has(entries, "action:window.new_left"));
     }

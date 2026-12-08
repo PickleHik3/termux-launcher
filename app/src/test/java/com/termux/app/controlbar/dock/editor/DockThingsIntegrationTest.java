@@ -431,6 +431,37 @@ public class DockThingsIntegrationTest {
         assertNull(things.subPage());
     }
 
+    /** Home's top row is a row of its board: a status item moves onto it and a button is refused there. */
+    @Test
+    public void statusItemsMoveOntoTheTopRowAndButtonsDoNot() {
+        open();
+        things.arrange(true, null);
+        controller().chooseKind(DockLayoutKind.HOME);
+        DockLayout home = controller().layout();
+        int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
+        assertEquals("held last", home.rows().size() - 1, top);
+        assertTrue(com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty());
+        DockEdit.Spot battery = DockEdit.Spot.of(0, 0, 9);
+        assertEquals(DockBlock.BATTERY, controller().itemAt(battery).block());
+        assertTrue(controller().move(battery, new DockEditorGestures.Drop(top, 0, 9)));
+        List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
+        assertEquals(1, held.size());
+        assertEquals(DockBlock.BATTERY, held.get(0).block());
+        // A button tapped in the table lands in the Dock, and cannot be moved up there.
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        String placed = things.place(esc, null);
+        assertNotNull(placed);
+        DockEdit.Spot spot = DockThings.spotOf(placed);
+        assertFalse(controller().layout().rows().get(spot.row).isTop());
+        int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
+        assertFalse(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
+        assertEquals(1, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
+        // Workspaces have no top row.
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertEquals(-1, com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout()));
+    }
+
     /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
     @Test
     public void aTappedTileFlashesWhereItLandsAndIsNotSelected() {
@@ -1199,10 +1230,6 @@ public class DockThingsIntegrationTest {
         final EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
             null, null, null, bar, keyed);
 
-        @Nullable @Override public String readings() { return bar.readings(); }
-        @Override public void setReadings(@NonNull String shown) { session.setBarReadings(shown); }
-        @Nullable @Override public String statusPlace() { return bar.place; }
-        @Override public void setStatusPlace(@NonNull String place) { session.setBarStatusPlace(place); }
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
         @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
         int tab;
