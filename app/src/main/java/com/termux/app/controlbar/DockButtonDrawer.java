@@ -209,7 +209,8 @@ final class DockButtonDrawer {
     /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
     @Nullable
     private Drawable iconOf(@NonNull DockAct act) {
-        ControlBarTool tool = DockButtonLook.toolOf(act);
+        // The Text field is drawn as a tool but wears its own glyph, not the keyboard's.
+        ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
         Drawable own = tool == null ? null : mToolIcons.get(tool);
         if (own != null) return own;
         int res = DockActionFace.icon(act);

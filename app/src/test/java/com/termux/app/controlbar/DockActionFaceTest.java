@@ -131,4 +131,11 @@ public class DockActionFaceTest {
         assertNull(DockButtonDrawer.numberOf(DockAct.action("pane.new")));
         assertNull(DockButtonDrawer.numberOf(DockAct.key("3")));
     }
+
+    /** The Text field wears its own glyph, not the keyboard's. */
+    @Test
+    public void theTextFieldHasItsOwnGlyph() {
+        assertEquals(com.termux.R.drawable.ic_dk_text_field, DockActionFace.icon(DockAct.textField()));
+        assertTrue(DockActionFace.icon(DockAct.action("keyboard")) != DockActionFace.icon(DockAct.textField()));
+    }
 }

@@ -425,6 +425,40 @@ public class DockThingsIntegrationTest {
         assertNull(things.subPage());
     }
 
+    /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
+    @Test
+    public void aTappedTileFlashesWhereItLandsAndIsNotSelected() {
+        open();
+        things.arrange(true, null);
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        String placed = things.place(esc, null);
+        assertNotNull(placed);
+        things.tablePlaced(placed);
+        assertFalse("edit mode is not told of the model's selection", editMode.selection.contains(placed));
+        stage.land();
+        assertTrue("it flashes where it landed", things.overlay().flashing());
+        assertEquals("nothing is selected", DockEditorGestures.Selection.NONE, controller().selection());
+        assertFalse(editMode.selection.contains(placed));
+        assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
+    }
+
+    /** A sub-page let go of by another selection does not come back with its item. */
+    @Test
+    public void aSubPageDoesNotReopenWhenItsItemIsSelectedAgain() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        things.replaceSelectedForTest();
+        assertNotNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(a));
+        assertNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(b));
+        assertNull("it stays closed", things.subPage());
+    }
+
     /** A number button offers the least number the layout does not hold yet. */
     @Test
     public void aNumberTileOffersTheNextFreeNumber() {

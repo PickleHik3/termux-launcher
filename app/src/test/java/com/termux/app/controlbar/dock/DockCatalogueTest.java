@@ -77,12 +77,4 @@ public class DockCatalogueTest {
         assertNotNull("a Dock tool", DockCatalogue.of("action:drawer"));
         assertNotNull(DockCatalogue.of("key:esc"));
     }
-
-    @Test
-    public void theOfferedLauncherActionsLeaveTheDocksOwnToolsOut() {
-        assertTrue(DockCatalogue.launcherActions().contains("pane.new"));
-        assertTrue(DockCatalogue.launcherActions().contains("pane.go.1"));
-        assertFalse(DockCatalogue.launcherActions().contains("drawer"));
-        assertFalse(DockCatalogue.launcherActions().contains("pane.go."));
-    }
 }

@@ -724,6 +724,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         // Linking or unlinking with Linux apps in front changes which layout is edited.
         if (controller.isOpen() && controller.linked() != mFollowedLinked && followFront()) return;
         if (mOverlay != null) mOverlay.update();
+        if (flashPlaced(controller)) {
+            render();
+            if (mChanged != null) mChanged.run();
+            return;
+        }
         // The model moved its selection (a step selected what it made or moved): edit mode follows,
         // once the Dock has laid out the place it names (the step's geometry is posted after it).
         List<String> ids = idsOf(controller.selection());
@@ -1430,7 +1435,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     private Sub sub() {
         DockEditorController controller = mController;
         if (mSub == null || controller == null || !controller.isOpen()) return null;
-        return mSubSpot != null && mSubSpot.equals(controller.selection().single()) ? mSub : null;
+        if (mSubSpot == null || !mSubSpot.equals(controller.selection().single())) {
+            // Another selection let go of it for good: coming back to the item does not reopen it.
+            mSub = null;
+            mSubSpot = null;
+            return null;
+        }
+        return mSub;
     }
 
     @Nullable
@@ -1567,13 +1578,46 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockAddEntries.shelf(context, controller.layout(), controller.kind(), host.statusPlace());
     }
 
+    /** The item the table placed with a tap, until the Dock has laid out its place and it has flashed. */
+    @Nullable private DockEdit.Spot mFlashSpot;
+    /** The geometry the flash first waited on: a later one that still lacks the place ends the wait. */
+    @Nullable private Geometry mFlashWaitsOn;
+
     @Override
     public void tablePlaced(@NonNull String thingId) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
-        // The ring is where it landed: the flash takes its place, then nothing is selected.
-        if (mOverlay != null) mOverlay.flashSelected();
+        // The model selected what it placed; the Dock lays its place out in a pass after this
+        // one. Until then edit mode is not told of the selection: the item flashes, never a ring.
+        mFlashSpot = spotOf(thingId);
+        mFlashWaitsOn = null;
+        flashPlaced(controller);
+    }
+
+    /**
+     * The placed item's flash, once its place is laid out: it flashes there and the selection the
+     * step made is let go. True while the selection is the placed item's and so not edit mode's.
+     */
+    private boolean flashPlaced(@NonNull DockEditorController controller) {
+        DockEdit.Spot spot = mFlashSpot;
+        if (spot == null) return false;
+        if (!spot.equals(controller.selection().single())) {
+            mFlashSpot = null;
+            return false;
+        }
+        Geometry now = geometry();
+        boolean landed = landed(Collections.singletonList(itemId(spot)), now);
+        if (!landed && mFlashWaitsOn == null) mFlashWaitsOn = now;
+        if (!landed && now == mFlashWaitsOn) return true;
+        mFlashSpot = null;
+        mFlashWaitsOn = null;
+        if (landed && mOverlay != null) {
+            mOverlay.update();
+            mOverlay.flashSelected();
+        }
+        // This refreshes again, with nothing selected.
         controller.select(Selection.NONE);
+        return true;
     }
 
     @Override

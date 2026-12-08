@@ -739,7 +739,17 @@ public final class AddSheetController implements EditModeController.AddSheet {
         search.setTextColor(EditSurfaceLook.ink(context));
         search.setHintTextColor(DockShelfFlow.muted(EditSurfaceLook.ink(context)));
         // The system keyboard is the host's to hand over, and to take back.
-        search.setOnFocusChangeListener((view, focused) -> mHost.searchFocus(focused ? view : null));
+        // Inert until tapped: a Tab or D-pad pass does not raise the keyboard.
+        search.setFocusable(true);
+        search.setFocusableInTouchMode(false);
+        search.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) view.setFocusableInTouchMode(true);
+            return false;
+        });
+        search.setOnFocusChangeListener((view, focused) -> {
+            if (!focused) view.setFocusableInTouchMode(false);
+            mHost.searchFocus(focused ? view : null);
+        });
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }

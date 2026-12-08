@@ -239,20 +239,4 @@ public final class DockCatalogue {
             return -1;
         }
     }
-
-    /**
-     * The launcher actions the table offers, in its order: every action button's id, a number
-     * button as its first ({@code pane.go.1}); the Dock's own tools (Drawer, Keyboard and the rest)
-     * are not launcher actions and are left out.
-     */
-    @NonNull
-    public static List<String> launcherActions() {
-        List<String> out = new ArrayList<>();
-        for (Button button : ALL) {
-            String action = button.action();
-            if (action == null || DockAct.isToolAction(action)) continue;
-            out.add(button.value == Value.NUMBER ? action + 1 : action);
-        }
-        return out;
-    }
 }
