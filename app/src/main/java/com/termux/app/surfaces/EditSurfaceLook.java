@@ -226,6 +226,21 @@ public final class EditSurfaceLook {
         }
     }
 
+    /** The solid sheet's colour alone. */
+    @ColorInt
+    public static int sheetColour(@NonNull Context context) {
+        return MaterialColors.getColor(context, EditorSheetFill.fill(EditorSheetFill.dark(context)), 0);
+    }
+
+    /**
+     * The solid sheet's colour as a square, unoutlined fill: the band under the system navigation
+     * bar, which a sheet reaching the screen's bottom edge stands on.
+     */
+    @NonNull
+    public static Drawable sheetBand(@NonNull Context context) {
+        return new android.graphics.drawable.ColorDrawable(sheetColour(context));
+    }
+
     /** The solid sheet fill: the Appearance editor's, from the theme's roles. */
     @NonNull
     public static Drawable solidSheet(@NonNull Context context, float radiusPx, boolean topOnly) {
@@ -236,7 +251,7 @@ public final class EditSurfaceLook {
         } else {
             fill.setCornerRadius(radiusPx);
         }
-        fill.setColor(MaterialColors.getColor(context, EditorSheetFill.fill(dark), 0));
+        fill.setColor(sheetColour(context));
         if (sheetOutlined(Fill.SOLID_SHEET, dark)) {
             fill.setStroke(Math.round(context.getResources().getDisplayMetrics().density),
                 MaterialColors.getColor(context,

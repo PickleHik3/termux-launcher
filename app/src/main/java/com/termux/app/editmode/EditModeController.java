@@ -984,6 +984,7 @@ public final class EditModeController {
         }
         mMiniature = null;
         mStage = null;
+        mNavBand = null;
         mThingStrip = null;
         mBoardMeter = null;
         mArrangeGround = null;
@@ -1306,6 +1307,13 @@ public final class EditModeController {
         mTargetsView = new MiniatureTargetsView(context, mTargetSource);
         overlay.addView(mTargetsView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        // Under the cards: the sheet's colour across the navigation bar's band, so the card's side
+        // gaps and bottom corners never show the desktop there.
+        mNavBand = new View(context);
+        mNavBand.setBackground(com.termux.app.surfaces.EditSurfaceLook.sheetBand(context));
+        mNavBand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        overlay.addView(mNavBand, topParams(0));
+        setVisible(mNavBand, false);
         mPreviewColumn = buildPreviewColumn(context);
         overlay.addView(mPreviewColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -2740,7 +2748,11 @@ public final class EditModeController {
     private boolean mListShown;
     private final ThingProvider mBuiltIn = new BuiltInThings();
     private final Runnable mThingsChanged = () -> {
-        if (isOpen()) refresh();
+        if (!isOpen()) return;
+        refresh();
+        // The board stands on the Dock's rect, which its things report after the Dock is laid out
+        // (it grows as Arrange begins); place() moves nothing that stands where it should.
+        if (isArranging()) place();
     };
 
     /**
@@ -4642,6 +4654,14 @@ public final class EditModeController {
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
+        if (mNavBand != null) {
+            // Across the window under a tall sheet; under the sheet's own width beside the miniature.
+            setVisible(mNavBand, room.bottomInset > 0);
+            if (room.bottomInset > 0) {
+                setFrame(mNavBand, room.width > room.height ? pose.paneLeft : 0,
+                    room.height - room.bottomInset, 0, room.bottomInset);
+            }
+        }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mBinView != null) setFrame(mBinView, gap, pose.barTop, gap, Math.max(1, room.barHeight));
         if (mPreviewColumn != null) {
@@ -6389,6 +6409,8 @@ public final class EditModeController {
     /** The plain path's side padding: it is text on the stage, not a pill, so it takes no chip padding. */
     static final int STRIP_PATH_PAD_DP = 4;
 
+    /** The sheet's colour under the system navigation bar ({@link #place}). */
+    @Nullable private View mNavBand;
     /** Edit mode's bar, meter and cards, dressed while visible; made with the first one built. */
     @Nullable private com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
 

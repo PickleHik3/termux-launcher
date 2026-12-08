@@ -27,7 +27,6 @@ public interface DockEditorApps {
         }
     }
 
-
     /** The icon to show for {@code app}, from the launcher's bounded icon store; null when it has none. */
     @Nullable Drawable iconOf(@NonNull App app);
 

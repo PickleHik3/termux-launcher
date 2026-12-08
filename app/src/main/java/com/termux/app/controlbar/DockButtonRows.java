@@ -85,7 +85,8 @@ public final class DockButtonRows {
      * (an empty one too, so its cells can take a drop), an empty layout as an empty card.
      */
     private DockButtonRows(@Nullable DockLayout layout, boolean typing,
-                           @NonNull ControlBarPlacement.Place place, boolean board) {
+                           @NonNull ControlBarPlacement.Place place, @Nullable DockLayout drawn) {
+        boolean board = drawn == null;
         mStaged = true;
         mBoard = board;
         mAboveDown = new ArrayList<>();
@@ -102,7 +103,9 @@ public final class DockButtonRows {
         List<DockRow> rows = layout.rows();
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (!row.shows(typing) || (!board && !DockPlacement.hasItems(row))) continue;
+            // Off the board a row stands only if the Dock draws something in it (drawn has the same rows).
+            if (!row.shows(typing) || (!board && (i >= drawn.rows().size()
+                || !DockPlacement.hasItems(drawn.rows().get(i))))) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);
@@ -233,18 +236,19 @@ public final class DockButtonRows {
     @NonNull
     public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing,
                                         @NonNull ControlBarPlacement.Place place) {
-        return staged(layout, typing, place, true);
+        return new DockButtonRows(layout, typing, place, null);
     }
 
     /**
-     * {@link #staged(DockLayout, boolean, ControlBarPlacement.Place)} as the editor's board
-     * ({@code board}), or as edit mode's miniature shows the Dock: only the rows that hold
-     * something, with no page line under them.
+     * {@code layout} staged as edit mode's miniature shows the Dock, not as the editor's board:
+     * only the rows in which the Dock draws something, with no page line under them. {@code drawn}
+     * is {@code layout} as the Dock draws it outside the editor, row for row ({@code
+     * StatusRow.forDock}: a row holding only status items is empty while status stands elsewhere).
      */
     @NonNull
-    public static DockButtonRows staged(@Nullable DockLayout layout, boolean typing,
-                                        @NonNull ControlBarPlacement.Place place, boolean board) {
-        return new DockButtonRows(layout, typing, place, board);
+    public static DockButtonRows stagedInUse(@Nullable DockLayout layout, @NonNull DockLayout drawn,
+                                             boolean typing, @NonNull ControlBarPlacement.Place place) {
+        return new DockButtonRows(layout, typing, place, drawn);
     }
 
     /**

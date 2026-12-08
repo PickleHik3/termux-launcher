@@ -1468,8 +1468,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayoutKind kind = mStageKind;
         if (kind == null) return;
         DockLayout staged = dockLayout(kind);
-        DockButtonRows rows = DockButtonRows.staged(staged, mStageTyping,
-            ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME), mStageBoard);
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
+        DockButtonRows rows = mStageBoard || staged == null
+            ? DockButtonRows.staged(staged, mStageTyping, place)
+            : DockButtonRows.stagedInUse(staged, StatusRow.forDock(kind, staged, mStatusPlace), mStageTyping, place);
         // The staged layout is the one the editor edits, status items included, so a drop lands where
         // the stage shows room. While the Dock does not hold the row, Home's status cells keep their
         // room but draw nothing (the top bar's outline is edit mode's); they keep their places for the row's return.
