@@ -444,6 +444,10 @@ public final class DockLayoutStore {
 
     private static boolean differs(@NonNull DockLayoutKind kind, @NonNull DockLayouts layouts,
                                    @NonNull DockLayouts shipped) {
+        // Home is the same with or without its empty top row: lines read from a file carry none.
+        if (kind == DockLayoutKind.HOME) {
+            return !StatusItems.withTopRow(layouts.of(kind)).equals(StatusItems.withTopRow(shipped.of(kind)));
+        }
         if (kind != DockLayoutKind.LINUX_APPS) return !layouts.of(kind).equals(shipped.of(kind));
         DockLayout own = layouts.ownLinuxApps();
         DockLayout shippedOwn = shipped.ownLinuxApps();

@@ -239,8 +239,11 @@ public final class DockEditorCards {
     private static void rowCard(@NonNull Context context, @NonNull ViewGroup holder,
                                 @NonNull DockEditorController controller) {
         DockRow row = controller.selectedRow();
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_row));
-        if (row == null) return;
+        // The top row has nothing to choose: it shows at the top of Home while it holds anything.
+        boolean top = row != null && row.isTop();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(
+            top ? R.string.dock_editor_card_top_row : R.string.dock_editor_card_row));
+        if (row == null || top) return;
         LinearLayout shows = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_shows), true);
         DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_always),
             row.show() == DockRow.Show.ALWAYS, v -> controller.setShow(DockRow.Show.ALWAYS));

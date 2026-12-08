@@ -58,6 +58,7 @@ public final class DockRefusals {
         {"Things under one pill must sit next to each other in one row.", R.string.dock_refusal_pill_apart},
         {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
         {"The top row is one row on one page, and holds status items only.", R.string.dock_refusal_top_row},
+        {DockEdit.TOP_ROW_STAYS, R.string.dock_refusal_top_row_stays},
         {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
         {DockEdit.ROWS_SHOW_APART, R.string.dock_refusal_rows_show_apart},
         {DockEdit.NO_ROW_UNDER, R.string.dock_refusal_no_row_under},

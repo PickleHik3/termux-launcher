@@ -143,6 +143,25 @@ public class StatusItemsTest {
     }
 
     @Test
+    public void theTopRowIsNotRemovedMovedOrShownElsewhere() {
+        DockLayouts layouts = DockLayoutDefaults.shipped(true, false, false);
+        DockLayout home = StatusItems.withTopRow(layouts.of(DockLayoutKind.HOME));
+        layouts = layouts.with(DockLayoutKind.HOME, home);
+        int top = StatusItems.topIndex(home);
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOP_ROW_STAYS,
+            com.termux.app.controlbar.dock.edit.DockEdit.removeRow(layouts, kind, top).message());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, top, 0).isOk());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, top).isOk());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, top, DockRow.Show.ALWAYS).isOk());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, 0, DockRow.Show.TOP).isOk());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setEveryPage(layouts, kind, top, true).isOk());
+        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.addPage(layouts, kind, top).isOk());
+        // The Dock's own rows still move among themselves.
+        assertTrue(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, 1).isOk());
+    }
+
+    @Test
     public void anItemStandsOnceAcrossTheDockAndTheTopRow() {
         DockRow top = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.block(DockBlock.CPU, 0, 1)));
         DockLayout twice = DockTestKit.layout(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, true,
