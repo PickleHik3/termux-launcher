@@ -211,7 +211,11 @@ final class WidgetPlanView extends View {
     @NonNull private Op skyOp(@NonNull WeatherIcons.Icon sky, @NonNull Part part, float left,
                               float top, float width, float height) {
         WeatherPalette palette;
+        // Glance is small and quiet, so it wears the line drawing; the Weather widget's picture
+        // is shown in its colours, filled.
+        WeatherIcons.Set set = WeatherIcons.Set.FILLED;
         if (GlanceLayoutPlanner.WEATHER_GLYPH.equals(part.id)) {
+            set = WeatherIcons.Set.LINE;
             boolean tone = part.ink == WidgetLayoutPlan.Ink.SUN
                 || part.ink == WidgetLayoutPlan.Ink.MOON;
             int ink = tone ? color(WidgetLayoutPlan.Ink.CLOUD) : color(part.ink);
@@ -222,7 +226,7 @@ final class WidgetPlanView extends View {
                 style.onSurfaceVariant, style.primary);
         }
         WeatherIconDrawable drawable = new WeatherIconDrawable(getContext());
-        drawable.set(sky, palette);
+        drawable.set(sky, set, palette);
         drawable.setBounds(Math.round(left), Math.round(top), Math.round(left + width),
             Math.round(top + height));
         return drawable::draw;

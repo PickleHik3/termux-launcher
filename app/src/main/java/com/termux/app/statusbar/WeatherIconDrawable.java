@@ -18,7 +18,7 @@ import androidx.core.content.ContextCompat;
 import com.termux.app.theme.SchemeTone;
 
 /**
- * A weather picture drawn in one tint per colour role: each layer (cloud, sun, rain...) is a
+ * A weather picture, in its line or its filled drawing, drawn in one tint per colour role: each layer (cloud, sun, rain...) is a
  * mutated copy of the shared vector, loaded when the icon changes and never in {@link #draw}, and
  * tinted from a {@link WeatherPalette}. A change of palette only re-tints the layers, so a
  * light/dark change redraws correctly without a reload.
@@ -32,6 +32,7 @@ public final class WeatherIconDrawable extends Drawable {
 
     @NonNull private final LayerLoader mLoader;
     @Nullable private WeatherIcons.Icon mIcon;
+    @NonNull private WeatherIcons.Set mSet = WeatherIcons.Set.LINE;
     @Nullable private WeatherPalette mPalette;
     /** The mutated layer of each role, null where the picture has none. */
     @NonNull private final Drawable[] mLayers = new Drawable[WeatherIcons.ROLE_COUNT];
@@ -61,14 +62,21 @@ public final class WeatherIconDrawable extends Drawable {
      * does.
      */
     public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherPalette palette) {
-        boolean reload = mIcon != icon;
+        set(icon, WeatherIcons.Set.LINE, palette);
+    }
+
+    /** As {@link #set(WeatherIcons.Icon, WeatherPalette)}, in the drawing {@code set} names. */
+    public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherIcons.Set set,
+                    @NonNull WeatherPalette palette) {
+        boolean reload = mIcon != icon || mSet != set;
+        mSet = set;
         boolean retint = reload || !palette.equals(mPalette);
         mIcon = icon;
         mPalette = palette;
         if (reload) {
             Rect bounds = getBounds();
             for (int role = 0; role < mLayers.length; role++) {
-                mLayers[role] = layer(icon.layer(role));
+                mLayers[role] = layer(icon.layer(set, role));
                 if (mLayers[role] != null) mLayers[role].setBounds(bounds);
             }
         }

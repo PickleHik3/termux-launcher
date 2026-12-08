@@ -79,6 +79,47 @@ final class ReadingDrawer {
     @Nullable private final Drawable mBatteryOutline;
     @Nullable private final Drawable mBatteryBody;
     @Nullable private final Drawable mBatteryBolt;
+    /**
+     * The weather's picture: the line drawing in a quiet palette on the Calm line, the filled one
+     * in its colours among the Expressive glyphs. Null where the view gave none, and then the
+     * plain cloud is drawn. Its palette is made when an ink or the style moves, never per draw.
+     */
+    @Nullable private com.termux.app.statusbar.WeatherIconDrawable mSky;
+    @Nullable private com.termux.app.statusbar.WeatherPalette mSkyPalette;
+    private int mSkyInk;
+    private int mSkyAccent;
+    private boolean mSkyCalm;
+
+    /** The drawable the weather's picture is drawn with; set once by the view that owns the context. */
+    void setSkyDrawable(@Nullable com.termux.app.statusbar.WeatherIconDrawable sky) {
+        mSky = sky;
+    }
+
+    /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
+    private void drawSky(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs, @NonNull RectF cell,
+                         float size, boolean calm) {
+        com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs.sky();
+        if (sky == null || mSky == null || size <= 0f) {
+            mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), cell, size, mKit.ink);
+            return;
+        }
+        if (mSkyPalette == null || mSkyInk != mKit.ink || mSkyAccent != mKit.accent || mSkyCalm != calm) {
+            mSkyInk = mKit.ink;
+            mSkyAccent = mKit.accent;
+            mSkyCalm = calm;
+            mSkyPalette = com.termux.app.statusbar.WeatherPalette.of(calm
+                ? com.termux.app.statusbar.WeatherPalette.Mode.QUIET
+                : com.termux.app.statusbar.WeatherPalette.Mode.FULL, mKit.accent, mKit.ink, mKit.accent);
+        }
+        mSky.set(sky, calm ? com.termux.app.statusbar.WeatherIcons.Set.LINE
+            : com.termux.app.statusbar.WeatherIcons.Set.FILLED, mSkyPalette);
+        int s = Math.round(size);
+        int l = Math.round(cell.centerX() - s / 2f);
+        int t = Math.round(cell.centerY() - s / 2f);
+        mSky.setBounds(l, t, l + s, t + s);
+        mSky.draw(canvas);
+    }
+
     /** The fills' colours and what they were worked out for, so a draw does no colour maths. */
     private int mCpuFill;
     private int mRamFill;
@@ -408,7 +449,7 @@ final class ReadingDrawer {
         }
         if (!mScratch.isEmpty()) canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
-        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mKit.ink);
+        drawSky(canvas, glyphs, mScratch, weatherIcon, false);
         float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
         drawReadingText(canvas, weather, textLeft + weatherTextPx / 2f, lineCentre - textHeight() / 2f, 1f);
     }
@@ -493,7 +534,7 @@ final class ReadingDrawer {
             mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), mScratch, glyph, mKit.ink);
             return;
         }
-        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, glyph, mKit.ink);
+        drawSky(canvas, glyphs, mScratch, glyph, true);
         drawReadingText(canvas, glyphs.weather(), left + glyph + glyphGap + weatherTextPx / 2f, textTop, 1f);
     }
 

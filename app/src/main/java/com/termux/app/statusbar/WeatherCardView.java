@@ -339,7 +339,7 @@ public final class WeatherCardView extends LinearLayout {
         mRangeLine.setText(rangeLine(weather));
 
         mCurrentDrawable.set(WeatherIcons.forCode(weather.currentCode, weather.currentIsDay),
-            mSkyPalette);
+            WeatherIcons.Set.FILLED, mSkyPalette);
 
         bindStats(weather);
         bindFooter(weather);
@@ -588,7 +588,7 @@ public final class WeatherCardView extends LinearLayout {
         ImageView glyph = new ImageView(getContext());
         glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         WeatherIconDrawable sky = new WeatherIconDrawable(getContext());
-        sky.set(WeatherIcons.forCode(day.code, true), mSkyPalette);
+        sky.set(WeatherIcons.forCode(day.code, true), WeatherIcons.Set.FILLED, mSkyPalette);
         glyph.setImageDrawable(sky);
         row.addView(glyph, new LayoutParams(dp(WEEK_ICON_DP), dp(WEEK_ICON_DP)));
         LayoutParams skyParams = (LayoutParams) glyph.getLayoutParams();

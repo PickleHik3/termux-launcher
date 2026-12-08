@@ -136,4 +136,14 @@ public class ReadingGlyphsTest {
         assertEquals(above, below, 1e-3);
         assertTrue("room for the hairline, got " + above, above > ReadingGlyphLayout.DIVIDER_DP);
     }
+
+    @Test
+    public void theSkyIsRedrawnOnlyWhenItChanges() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        org.junit.Assert.assertNull(glyphs.sky());
+        org.junit.Assert.assertTrue(glyphs.setSky(com.termux.app.statusbar.WeatherIcons.CLEAR_DAY));
+        org.junit.Assert.assertFalse(glyphs.setSky(com.termux.app.statusbar.WeatherIcons.CLEAR_DAY));
+        org.junit.Assert.assertSame(com.termux.app.statusbar.WeatherIcons.CLEAR_DAY, glyphs.sky());
+        org.junit.Assert.assertTrue(glyphs.setSky(null));
+    }
 }
