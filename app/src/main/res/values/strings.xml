@@ -1279,6 +1279,7 @@
     <!-- The Calm status pill's captions over the processor and memory meters. -->
     <string name="control_bar_calm_cpu">CPU</string>
     <string name="control_bar_calm_memory">MEM</string>
+    <string name="control_bar_minimal_gpu">GPU</string>
     <string name="control_bar_reading_battery">Battery</string>
     <string name="control_bar_reading_weather">Weather</string>
     <string name="control_bar_reading_media">Media</string>

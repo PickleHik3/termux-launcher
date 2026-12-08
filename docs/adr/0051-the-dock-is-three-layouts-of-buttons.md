@@ -97,3 +97,16 @@ wallpaper doors, `wall.go`, `fonts.pick`, `edit_mode.open`, `keyboard.cycle_form
 prompt, Minimal on and off, and the rest of the round's remove list) is not offered; a button
 already stored with one still runs and still reads from `terl.conf`. Go to pane, Go to Workspace
 and Send pane to Workspace are number buttons, 1 to 15.
+
+## Amended 2026-12-09: status items and the top row
+
+The blocks a layout holds grow from the place chip, the marks and one readings cluster to one
+item per part of status: `cpu`, `memory`, `gpu`, `battery`, `weather`, `notifications`,
+`text_size`, `clock` and `media` beside `chip` and `marks`. A reading is one cell wide at least,
+the clock and Now playing two. `status` and `readings` are still read and never written: they
+load as items in the same cells, the marks giving up cells so the shipped four readings fit. The
+saved format (`bar.format = 3`) gains Home's top row as a line of its own
+(`bar.home.top = . . clock*2 battery`, absent while the row is empty), so the Dock's rows keep
+their numbers: one page, one line, status items only, held in the model as the layout's last row. An unchanged
+Home still draws its status line as before; a changed one draws each item in its own cell
+(`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").

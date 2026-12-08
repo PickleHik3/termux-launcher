@@ -594,6 +594,11 @@ public final class ControlBarView extends View {
     @NonNull final RectF mBadge = new RectF();
     @androidx.annotation.VisibleForTesting
     @NonNull final RectF mReading = new RectF();
+    /** The status items the grid draws each in its own cell (a reading, the notifications mark, the text size, the clock). */
+    @NonNull final StatusItemCells mStatusItems = new StatusItemCells();
+    @NonNull private final StatusClock mClock = new StatusClock(this);
+    /** The status item the finger went down on; null for the cluster or none. */
+    @Nullable private StatusItemCells.Cell mItemTouched;
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
@@ -759,6 +764,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_TOOL = 2;
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
+    /** What a tap on the Text size item runs. */
+    private static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
     /** The status glyph the touch on the reading slot went down on; null for none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
@@ -870,6 +877,9 @@ public final class ControlBarView extends View {
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
         mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
+        mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
+            icon(R.drawable.ic_ms_speed),
+            context.getString(R.string.control_bar_minimal_gpu));
         mDeckDrawer = new DeckDrawer(mKit);
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
@@ -1862,8 +1872,9 @@ public final class ControlBarView extends View {
                         capsule, scale);
                 }
                 if (item.block().isStatus()) {
+                    // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
                     mStatusRun.drew(item.line(), item.first(), item.end(),
-                        statusDrawnEnd(item.block(), capsule));
+                        StatusItemCells.holds(item.block()) ? span.to : statusDrawnEnd(item.block(), capsule));
                 }
             }
             y = bottom;
@@ -1966,7 +1977,8 @@ public final class ControlBarView extends View {
                 settleDeck();
                 break;
             default:
-                // The search field is the old dock's view, not a part of the bar: no place here yet.
+                // A status item of its own stands in its cells; anything else has no place here.
+                if (StatusItemCells.holds(block)) mStatusItems.add(block, from, top, to, bottom);
                 break;
         }
     }
@@ -1979,7 +1991,7 @@ public final class ControlBarView extends View {
         for (int k = from; k < mButtonItems.size(); ) {
             com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(k).button();
             com.termux.app.controlbar.dock.DockAct act = button.tap();
-            // An Action naming a tool; the Text field only borrows the keyboard's glyph.
+            // An Action naming a tool; the Text field is no tool of the bar's (it wears its own glyph).
             ControlBarTool each = act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
                 ? DockButtonLook.toolOf(act) : null;
             if (each == null) {
@@ -3562,6 +3574,7 @@ public final class ControlBarView extends View {
         mReelOn = false;
         mReelDrawer.rect().setEmpty();
         mReading.setEmpty();
+        mStatusItems.clear();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
         mStripStart = 0f;
@@ -4477,6 +4490,17 @@ public final class ControlBarView extends View {
         }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
+        int items = mStatusItems.count();
+        if (items > 0) {
+            boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
+            String time = clock ? mClock.text() : "";
+            for (int i = 0; i < items; i++) {
+                StatusItemCells.Cell cell = mStatusItems.get(i);
+                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, mGlyphs, time, mDotPackages.size());
+            }
+        }
+        mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
+            && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
     }
 
     /**
@@ -4719,7 +4743,14 @@ public final class ControlBarView extends View {
                     }
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (!mStaged && mStatusItems.at(x, y) != null) {
+                    // A status item of its own: a reading's tap opens its page of the popover.
+                    mItemTouched = mStatusItems.at(x, y);
+                    mTouch = TOUCH_READING;
+                    mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) {
+                    mItemTouched = null;
                     mTouch = TOUCH_READING;
                     // The glyph under the finger is the popover's tab (#494).
                     mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
@@ -4950,7 +4981,12 @@ public final class ControlBarView extends View {
                     else mListener.onPinnedApp(mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onReading(mReadingGlyph);
+                    StatusItemCells.Cell item = mItemTouched;
+                    if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+                        mListener.onDockAct(com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
+                    } else if (item == null || mReadingGlyph != null) {
+                        mListener.onReading(mReadingGlyph);
+                    }
                 } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
                     // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
@@ -5133,6 +5169,8 @@ public final class ControlBarView extends View {
         }
         if (mTouch == TOUCH_READING) {
             mTouch = TOUCH_NONE;
+            // The clock, the notifications mark and the text size have no popover.
+            if (mItemTouched != null && mReadingGlyph == null) return;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onReadingHeld(readingCell(), mReadingGlyph);
             return;
@@ -5230,6 +5268,11 @@ public final class ControlBarView extends View {
     @NonNull
     Rect readingCell() {
         int top = Math.round(contentTopPx());
+        StatusItemCells.Cell item = mItemTouched;
+        if (item != null) {
+            return new Rect(Math.round(item.rect.left), Math.round(item.rect.top) + top,
+                Math.round(item.rect.right), Math.round(item.rect.bottom) + top);
+        }
         return new Rect(Math.round(mReading.left), Math.round(mReading.top) + top,
             Math.round(mReading.right), Math.round(mReading.bottom) + top);
     }
@@ -5294,6 +5337,7 @@ public final class ControlBarView extends View {
         mPressIndex = -1;
         mPressScale = 1f;
         mPressTo = 1f;
+        mClock.setRunning(false);
         super.onDetachedFromWindow();
     }
 

@@ -55,8 +55,8 @@ final class TopStatusBarView extends View {
         /** The place chip was tapped. */
         void onTopPlace();
 
-        /** The indicators were tapped, on {@code glyph} (null between them), in {@code cell}. */
-        void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph);
+        /** The status item {@code block} was tapped, in {@code cell}. */
+        void onTopItem(@NonNull com.termux.app.controlbar.dock.DockBlock block, @NonNull Rect cell);
     }
 
     /**
@@ -81,7 +81,12 @@ final class TopStatusBarView extends View {
     @NonNull private final RectF mBadge = new RectF();
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, ControlBarView.PLACE_TARGET);
     /** The status row's items and the cells they are laid across ({@link #setItems}). */
-    @NonNull private List<DockItem> mItems = StatusRow.topItems(null);
+    @NonNull private List<DockItem> mItems = java.util.Collections.emptyList();
+    /** The items drawn each in its own cell: a reading, the notifications mark, the text size, the clock. */
+    @NonNull private final StatusItemCells mStatusItems = new StatusItemCells();
+    @NonNull private final StatusClock mClock = new StatusClock(this);
+    /** The notifications that wait, for the notifications item. */
+    private int mWaiting;
     private int mCells = DockLayout.DEFAULT_CELLS;
     @NonNull private final ReadingDrawer mReadingDrawer;
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
@@ -151,6 +156,9 @@ final class TopStatusBarView extends View {
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
         mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
+        mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
+            icon(R.drawable.ic_ms_speed),
+            context.getString(R.string.control_bar_minimal_gpu));
         setContentDescription(context.getString(R.string.control_bar_top_status));
     }
 
@@ -171,8 +179,6 @@ final class TopStatusBarView extends View {
      * happens when they are the ones shown.
      */
     void setItems(@NonNull List<DockItem> items, int cells) {
-        // The bar is one line: a tall status row's lower-line blocks never stand over another (StatusRow.oneLine).
-        items = StatusRow.oneLine(items);
         if (cells == mCells && items.equals(mItems)) return;
         mItems = items;
         mCells = cells;
@@ -186,13 +192,11 @@ final class TopStatusBarView extends View {
         return mItems;
     }
 
-    /** Whether the row drawn holds the readings: only then do they want sampling. */
-    boolean holdsReadings() {
-        for (int i = 0; i < mItems.size(); i++) {
-            DockItem item = mItems.get(i);
-            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.READINGS) return true;
-        }
-        return false;
+    /** The notifications that wait changed: the notifications item reads their count. */
+    void setWaiting(int waiting) {
+        if (waiting == mWaiting) return;
+        mWaiting = waiting;
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
     }
 
     /** Home's rows, for its pages pill; nothing happens when they are the ones shown. */
@@ -377,6 +381,7 @@ final class TopStatusBarView extends View {
     @Override
     protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(mFollowLayout);
+        mClock.setRunning(false);
         super.onDetachedFromWindow();
     }
 
@@ -424,6 +429,7 @@ final class TopStatusBarView extends View {
         mValuesShown = false;
         mPlace.clearBadge();
         mReading.setEmpty();
+        mStatusItems.clear();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
         mStripRight = pad;
@@ -453,77 +459,15 @@ final class TopStatusBarView extends View {
                     if (shown > 0) drawn = mStripLeft + mStrip.packedLength();
                     break;
                 }
-                case READINGS:
-                    placeReading(from, span.to, top, pillHeight);
-                    if (!mReading.isEmpty()) drawn = mReading.right;
-                    break;
                 default:
+                    if (StatusItemCells.holds(item.block())) {
+                        mStatusItems.add(item.block(), span.from, 0f, span.to, height);
+                        drawn = span.to;
+                    }
                     break;
             }
             mRun.drew(item.line(), item.first(), item.end(), drawn);
         }
-    }
-
-    /**
-     * The indicators' pill in the span {@code from} to {@code to}, at the end of it. The span is the
-     * readings' whole room, as on the Dock's grid: what does not fit it whole gives way
-     * ({@link ReadingFit}; Calm by its own widths, {@link ReadingDrawer#fitCalm}), so a narrow span
-     * or a large font never draws past its cell.
-     */
-    private void placeReading(float from, float to, float top, float pillHeight) {
-        float room = Math.max(0f, to - from);
-        float pill = 0f;
-        mFit.reset();
-        mReadingTitle = "";
-        mReadingDrawer.setFit(true, true, true);
-        mReadingContentPx = 0f;
-        if (mReadingShown && mValue != null) {
-            float density = dp(1f);
-            float design = dp(ControlBarView.READING_COMPACT_DP);
-            float pad = dp(ReadingPill.END_PAD_DP);
-            ReadingGlyphs glyphs = mGlyphs;
-            if (ReadingDrawer.glyphsShown(mValue, glyphs) && glyphs != null) {
-                boolean calm = mReadingDrawer.calm();
-                boolean wantValues = mValuesWanted && !calm;
-                if (wantValues) mValueTextPx = valueTextWidth();
-                mFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
-                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f, pad,
-                    glyphs.cpuOn(), glyphs.ramOn(), glyphs.batteryOn());
-                mReadingDrawer.setFit(mFit.cpu, mFit.ram, mFit.battery);
-                if (calm) {
-                    mReadingDrawer.fitCalm(glyphs, mWeatherTextPx, room, pad);
-                    mCalmPlacedPx = mReadingDrawer.calmWidthPx(glyphs, mWeatherTextPx);
-                    mReadingContentPx = mCalmPlacedPx + 2f * pad;
-                    pill = Math.max(design, mReadingContentPx);
-                    mReadingDrawer.setValuePx(0f);
-                    glyphs.setValues(true);
-                } else {
-                    mValuesShown = wantValues && mFit.values;
-                    float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
-                    mReadingContentPx = ReadingSpread.lineWidthPx(density,
-                        ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), 1f, valuePx,
-                        glyphs.cpuOn() && mFit.cpu, glyphs.ramOn() && mFit.ram,
-                        glyphs.batteryOn() && mFit.battery) + 2f * pad;
-                    pill = Math.max(design, mReadingContentPx);
-                    mReadingDrawer.setValuePx(valuePx);
-                    glyphs.setValues(mValuesShown);
-                }
-            } else {
-                // A title longer than the room is cut with an ellipsis, so the pill holds all it draws.
-                float icon = dp(ControlBarView.READING_ICON_DP);
-                float gap = dp(3f);
-                String text = fitReadingText(mValue.full(), room - 2f * pad - icon - gap);
-                mReadingTitle = text;
-                pill = ReadingPill.rowLengthPx(design, icon, gap,
-                    text.isEmpty() ? 0f : readingTextWidth(text), pad);
-                mReadingContentPx = pill;
-            }
-        }
-        // Never longer than its room: what it holds was fitted to it above.
-        pill = Math.min(pill, room);
-        float readingLeft = Math.max(from, to - pill);
-        mReading.set(readingLeft, top, pill > 0f ? to : readingLeft, top + pillHeight);
-        if (pill <= 0f) mReading.setEmpty();
     }
 
     /** Which readings stand whole in the span (the Dock grid's rule). */
@@ -660,9 +604,14 @@ final class TopStatusBarView extends View {
             canvas.restoreToCount(saved);
             if (mThumb.movingAt(now)) postInvalidateOnAnimation();
         }
-        if (!mReading.isEmpty()) {
-            mReadingDrawer.drawReading(canvas, mValue, mGlyphs, fitWeatherPx(), mReading, 1f);
+        int items = mStatusItems.count();
+        boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
+        String time = clock ? mClock.text() : "";
+        for (int i = 0; i < items; i++) {
+            StatusItemCells.Cell cell = mStatusItems.get(i);
+            mReadingDrawer.drawItem(canvas, cell.block, cell.rect, mGlyphs, time, mWaiting);
         }
+        mClock.setRunning(clock && isAttachedToWindow() && getVisibility() == VISIBLE);
     }
 
     // ---- touch -----------------------------------------------------------------------------------
@@ -676,7 +625,7 @@ final class TopStatusBarView extends View {
             case MotionEvent.ACTION_DOWN:
                 mDownX = x;
                 mDownY = y;
-                mDownOn = pageAt(x) != MarkStrip.NONE || mReading.contains(x, y) || mBadge.contains(x, y);
+                mDownOn = pageAt(x) != MarkStrip.NONE || mStatusItems.at(x, y) != null || mBadge.contains(x, y);
                 return mDownOn;
             case MotionEvent.ACTION_MOVE:
                 if (Math.abs(x - mDownX) > mSlop || Math.abs(y - mDownY) > mSlop) mDownOn = false;
@@ -687,8 +636,10 @@ final class TopStatusBarView extends View {
                 int page = pageAt(x);
                 if (page != MarkStrip.NONE) {
                     mListener.onTopPage(page);
-                } else if (mReading.contains(x, y)) {
-                    mListener.onTopStatus(readingCell(), mReadingDrawer.glyphAt(x, y));
+                } else if (mStatusItems.at(x, y) != null) {
+                    StatusItemCells.Cell cell = mStatusItems.at(x, y);
+                    cell.rect.roundOut(mReadingCell);
+                    mListener.onTopItem(cell.block, mReadingCell);
                 } else if (mBadge.contains(x, y)) {
                     mListener.onTopPlace();
                 }

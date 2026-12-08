@@ -65,6 +65,8 @@ public final class DockLimits {
         AZ_NEEDS_APPS,
         /** A block shows twice at once: in one keyboard state, on one page. The Dock has one of each. */
         BLOCK_TWICE,
+        /** The top row holds something that is not a status item, has a second page or line, or there are two. */
+        BAD_TOP_ROW,
         /** A button name that a line cannot carry. */
         BAD_NAME,
         /** A named button that is not the definition of its name. */
@@ -193,6 +195,8 @@ public final class DockLimits {
                 }
                 case AZ_NOT_ALONE:
                     return "The A-Z strip is a row of its own, on one page.";
+                case BAD_TOP_ROW:
+                    return "The top row is one row on one page, and holds status items only.";
                 case BAD_NAME:
                     return "A button's name uses lower case letters, digits, _ and - and is not a block's name.";
                 case NAME_MISMATCH:
@@ -323,6 +327,7 @@ public final class DockLimits {
         }
         int down = 0;
         int typing = 0;
+        int tops = 0;
         boolean downReported = false;
         boolean typingReported = false;
         for (int r = 0; r < layout.rows().size(); r++) {
@@ -331,6 +336,11 @@ public final class DockLimits {
                 out.add(new Problem(kind, Reason.AZ_NOT_ALONE, r, NONE, NONE, null));
             }
             if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
+            if (row.isTop()) {
+                if (tops++ > 0 || !StatusItems.fitsTop(row) || (kind != null && kind != DockLayoutKind.HOME)) {
+                    out.add(new Problem(kind, Reason.BAD_TOP_ROW, r, NONE, NONE, null));
+                }
+            }
             if (!row.isAzStrip()) {
                 if (row.shows(false)) down += Math.max(1, row.lines());
                 if (row.shows(true)) typing += Math.max(1, row.lines());
@@ -370,7 +380,8 @@ public final class DockLimits {
                 first.clear();
                 for (int r = 0; r < layout.rows().size(); r++) {
                     DockRow row = layout.rows().get(r);
-                    if (!row.shows(typing)) continue;
+                    // The top row stands in every keyboard state, beside whichever rows show.
+                    if (!row.shows(typing) && !row.isTop()) continue;
                     for (DockItem item : row.itemsOf(page)) {
                         DockBlock block = item.block();
                         if (block == null) continue;
@@ -401,6 +412,15 @@ public final class DockLimits {
             case MARKS: return "marks";
             case READINGS: return "readings";
             case STATUS: return "Status";
+            case CPU: return "CPU";
+            case MEMORY: return "memory";
+            case GPU: return "GPU";
+            case BATTERY: return "battery";
+            case WEATHER: return "weather";
+            case NOTIFICATIONS: return "notifications";
+            case TEXT_SIZE: return "text size";
+            case CLOCK: return "clock";
+            case MEDIA: return "Now playing";
             default: return "block";
         }
     }

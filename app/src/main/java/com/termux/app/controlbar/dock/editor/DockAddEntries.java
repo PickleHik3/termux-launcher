@@ -26,9 +26,8 @@ public final class DockAddEntries {
     private DockAddEntries() { }
 
     @NonNull
-    public static List<AddItem> items(@NonNull Context context, @NonNull DockLayoutKind kind,
-                                      @Nullable String statusPlace) {
-        return items(context, null, kind, statusPlace);
+    public static List<AddItem> items(@NonNull Context context, @NonNull DockLayoutKind kind) {
+        return items(context, null, kind);
     }
 
     /**
@@ -38,10 +37,10 @@ public final class DockAddEntries {
      */
     @NonNull
     public static List<AddItem> items(@NonNull Context context, @Nullable DockLayout editing,
-                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
+                                      @NonNull DockLayoutKind kind) {
         List<String> actions = LauncherDockEditorHost.withFace(context, DockNames.INSTANCE.actionIds());
         List<AddItem> out = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.quick(editing, actions, kind, statusPlace)) {
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.quick(editing, actions, kind)) {
             out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,
                 entry.group.name()));
         }
@@ -58,8 +57,8 @@ public final class DockAddEntries {
      */
     @NonNull
     public static List<AddItem> shelf(@NonNull Context context, @Nullable DockLayout editing,
-                                      @NonNull DockLayoutKind kind, @Nullable String statusPlace) {
-        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(editing, kind, statusPlace);
+                                      @NonNull DockLayoutKind kind) {
+        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(editing, kind);
         List<AddItem> out = new ArrayList<>(table.size());
         for (DockPickerCatalogue.Entry entry : table) {
             out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,
@@ -73,6 +72,24 @@ public final class DockAddEntries {
     public static android.graphics.drawable.Drawable glyphOf(@NonNull Context context, @NonNull AddItem item) {
         return item.payload instanceof DockPickerCatalogue.Entry
             ? glyphOf(context, (DockPickerCatalogue.Entry) item.payload) : null;
+    }
+
+    /** The glyph a block's tile wears. */
+    @androidx.annotation.DrawableRes
+    static int blockGlyph(@androidx.annotation.NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        switch (block) {
+            case MARKS: return com.termux.R.drawable.ic_ms_more_horiz;
+            case CPU: return com.termux.R.drawable.ic_reading_cpu_outline;
+            case GPU: return com.termux.R.drawable.ic_ms_speed;
+            case MEMORY: return com.termux.R.drawable.ic_reading_ram_outline;
+            case BATTERY: return com.termux.R.drawable.ic_reading_battery_outline;
+            case WEATHER: return com.termux.R.drawable.ic_reading_cloud;
+            case NOTIFICATIONS: return com.termux.R.drawable.ic_rl_bell;
+            case TEXT_SIZE: return com.termux.R.drawable.ic_dk_font_size_toggle;
+            case CLOCK: return com.termux.R.drawable.ic_ms_schedule;
+            case MEDIA: return com.termux.R.drawable.ic_ms_music_note;
+            default: return com.termux.R.drawable.ic_rl_home;
+        }
     }
 
     /** An entry's glyph in the surface's ink; null for a key, which reads by its words. */
@@ -92,7 +109,7 @@ public final class DockAddEntries {
         if (entry.block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
             return glyph(context, com.termux.R.drawable.ic_rl_apps);
         }
-        if (entry.block != null) return glyph(context, com.termux.R.drawable.ic_rl_home);
+        if (entry.block != null) return glyph(context, blockGlyph(entry.block));
         if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
             android.graphics.drawable.Drawable tool =
                 com.termux.app.controlbar.ControlBar.toolGlyph(context, entry.button.tap());

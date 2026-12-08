@@ -37,17 +37,17 @@ final class EditThingStrip extends HorizontalScrollView {
 
     /** The things in strip order, with their names and glyphs. */
     static final String[] THINGS = {ThingIds.GLOBAL, ThingIds.WALLPAPER, ThingIds.HOME,
-        ThingIds.WORKSPACE, ThingIds.DOCK, ThingIds.STATUS, ThingIds.KEYBOARD};
+        ThingIds.WORKSPACE, ThingIds.DOCK, ThingIds.KEYBOARD};
     @StringRes private static final int[] NAMES = {R.string.edit_mode_strip_global,
         R.string.edit_mode_wallpaper_chip, R.string.edit_mode_card_home, R.string.edit_mode_card_windows,
-        R.string.edit_mode_card_control_bar, R.string.edit_mode_strip_status, R.string.edit_mode_card_keyboard};
+        R.string.edit_mode_card_control_bar, R.string.edit_mode_card_keyboard};
     @DrawableRes private static final int[] GLYPHS = {R.drawable.ic_ms_palette, R.drawable.ic_ms_wallpaper,
         R.drawable.ic_ms_home, R.drawable.ic_ms_desktop_windows, R.drawable.ic_ms_dock_to_bottom,
-        R.drawable.ic_ms_status_bar_compact, R.drawable.ic_ms_keyboard};
+        R.drawable.ic_ms_keyboard};
 
     /** The entries' view ids, in strip order. */
     @IdRes static final int[] IDS = {R.id.edit_strip_global, R.id.edit_strip_wallpaper,
-        R.id.edit_strip_home, R.id.edit_strip_workspace, R.id.edit_strip_dock, R.id.edit_strip_status,
+        R.id.edit_strip_home, R.id.edit_strip_workspace, R.id.edit_strip_dock,
         R.id.edit_strip_keyboard};
 
     /** A chip's least width and height, dp: with its side margins six chips stand whole across a 411 dp screen. */

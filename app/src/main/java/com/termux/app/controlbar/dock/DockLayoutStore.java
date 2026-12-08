@@ -8,7 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.controlbar.StatusRow;
+import com.termux.app.controlbar.StatusPlacement;
 import com.termux.shared.logger.Logger;
 
 import java.util.ArrayList;
@@ -124,13 +124,13 @@ public final class DockLayoutStore {
     };
 
     /**
-     * The line written with every save from this format on. Layouts saved before it never held the
-     * status row when the status place was Top or Hidden; {@link #migrate} gives those the row back
-     * once, and what is saved after is trusted as it is (an empty row stays empty).
+     * The line written with every save, saying which form the lines have. Lines with no marker
+     * come from before the status row lived in Home's layout under every place; "2" from before
+     * each status part was an item with a place of its own. {@link #migrate} brings either forward
+     * once, and what is saved after is trusted as it is.
      */
     static final String FORMAT_KEY = "format";
-    static final String FORMAT = "2";
-
+    static final String FORMAT = "3";
     private static final WeakHashMap<SharedPreferences, DockLayoutStore> SHARED = new WeakHashMap<>();
 
     @NonNull private final Storage mStorage;
@@ -153,12 +153,12 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             lines = new LinkedHashMap<>();
         }
-        boolean marked = lines.remove(FORMAT_KEY) != null;
+        String format = lines.remove(FORMAT_KEY);
         mLines = lines;
         mCurrent = DockLayoutDefaults.shipped(true, false, false);
         mSwitches = switchesNow();
         rebuild();
-        if (!marked && !lines.isEmpty()) migrate();
+        if (!FORMAT.equals(format) && !lines.isEmpty()) migrate(format == null);
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
@@ -167,52 +167,99 @@ public final class DockLayoutStore {
     }
 
     /**
-     * The one-time step for lines saved before {@link #FORMAT_KEY}. The old model dropped the status
-     * row from a Home layout saved while status stood on top or hidden; such a layout (stored, no
-     * status block) gets the shipped row back as a new first row, every custom button and row
-     * staying. Under the Dock place the old layout kept the blocks, so their absence was the user's
-     * choice and stays. The lines are then saved marked. Nothing is marked when the place cannot be
-     * told or the row cannot fit the rows' limits, and a failure leaves the lines as they were: it
-     * is tried again at the next start.
+     * The one-time step for lines saved in an older form. Status stood in one place then
+     * ({@code bar.status_place}); now each item has its own. A stored Home layout whose status
+     * stood on top gets it as its top row, in the same cells; one whose status was hidden loses the
+     * items (the table offers them). The oldest lines dropped the row while it stood elsewhere:
+     * on top they get the shipped row there. The lines are then saved marked. Nothing is marked
+     * when the place cannot be told, and a failure leaves the lines as they were: it is tried
+     * again at the next start.
      */
-    private void migrate() {
+    private void migrate(boolean rowDropped) {
         try {
             String place = mShipped.statusPlace();
             if (place == null) return;
             DockLayouts layouts = mCurrent;
-            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)
-                && StatusRow.holder(place) != StatusRow.Bar.DOCK) {
+            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)) {
+                boolean top = StatusPlacement.TOP.equals(StatusPlacement.of(place));
+                boolean hidden = StatusPlacement.HIDDEN.equals(StatusPlacement.of(place));
                 DockLayout home = layouts.of(DockLayoutKind.HOME);
-                DockLayout fixed = DockLayoutDefaults.withStatusRow(home);
-                if (fixed != home) {
-                    DockLayouts next = layouts.with(DockLayoutKind.HOME, fixed);
-                    if (DockLimits.check(next).isProblem()) {
-                        // Too many rows to give it back: the top bar draws the shipped row meanwhile.
-                        mStatusRowWaiting = true;
-                        return;
-                    }
-                    store(next);
-                    return;
+                DockLayout fixed = StatusItems.placed(home, top, hidden);
+                if (fixed == home && rowDropped && top && StatusItems.top(home).isEmpty() && lacksStatus(home)) {
+                    fixed = StatusItems.withTop(home, shownOnly(DockLayoutDefaults.statusRow(home.cells()).itemsOf(0)));
                 }
+                // Stored again even when nothing moved: an older cluster is written as its items.
+                if (store(layouts.with(DockLayoutKind.HOME, fixed)) == null && FORMAT.equals(mMarker)) return;
             }
             Map<String, String> marked = new LinkedHashMap<>(mLines);
             marked.put(FORMAT_KEY, FORMAT);
             mStorage.write(marked);
+            mMarker = FORMAT;
         } catch (RuntimeException e) {
             warn("the saved layouts could not be brought forward: " + e);
         }
     }
 
-    /** True while a Home layout from before the status row's model lost its row and has no room to take it back. */
-    private boolean mStatusRowWaiting;
+    /** The marker last written with the lines; null until a save. */
+    @Nullable private String mMarker;
+
+    private static boolean lacksStatus(@NonNull DockLayout home) {
+        for (DockRow row : home.rows()) {
+            for (List<DockItem> page : row.pages()) {
+                for (DockItem item : page) if (item.isBlock() && item.block().isStatus()) return false;
+            }
+        }
+        return true;
+    }
+
+    /** The readings the older switches left on ({@link DockShippedLayouts.Source#readingsShown}); every one when they cannot be told. */
+    @NonNull
+    private List<DockBlock> readingsShown() {
+        try {
+            return mShipped.readingsShown();
+        } catch (RuntimeException e) {
+            return StatusItems.CLUSTER;
+        }
+    }
+
+    /** {@code items} without the readings the older switches turned off. */
+    @NonNull
+    private List<DockItem> shownOnly(@NonNull List<DockItem> items) {
+        List<DockBlock> shown = readingsShown();
+        List<DockItem> out = new ArrayList<>(items.size());
+        for (DockItem item : items) {
+            DockBlock block = item.block();
+            if (block == null || !block.isReading() || shown.contains(block)) out.add(item);
+        }
+        return out;
+    }
 
     /**
-     * Whether the saved Home layout lost its status row to the old model (status on top or hidden)
-     * and has too many rows to take it back: until Home holds a status block again, the top bar
-     * draws the shipped row instead of none.
+     * {@code home} as shipped on this install: the status row without the readings the older
+     * switches turned off, and standing where status stood ({@link StatusItems#placed}).
      */
-    public boolean statusRowWaiting() {
-        return mStatusRowWaiting;
+    @NonNull
+    private DockLayout shippedHome(@NonNull DockLayout home) {
+        List<DockRow> rows = new ArrayList<>(home.rows());
+        boolean changed = false;
+        for (int r = 0; r < rows.size(); r++) {
+            DockRow row = rows.get(r);
+            List<DockItem> page = row.itemsOf(0);
+            List<DockItem> kept = shownOnly(page);
+            if (kept.size() == page.size()) continue;
+            rows.set(r, row.withPage(0, kept));
+            changed = true;
+        }
+        DockLayout out = changed ? home.withRows(rows) : home;
+        String place = null;
+        try {
+            place = mShipped.statusPlace();
+        } catch (RuntimeException ignored) {
+            // The place cannot be told: the row stays in the Dock.
+        }
+        if (place == null) return StatusItems.withTopRow(out);
+        String at = StatusPlacement.of(place);
+        return StatusItems.withTopRow(StatusItems.placed(out, StatusPlacement.TOP.equals(at), StatusPlacement.HIDDEN.equals(at)));
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -397,6 +444,10 @@ public final class DockLayoutStore {
 
     private static boolean differs(@NonNull DockLayoutKind kind, @NonNull DockLayouts layouts,
                                    @NonNull DockLayouts shipped) {
+        // Home is the same with or without its empty top row: lines read from a file carry none.
+        if (kind == DockLayoutKind.HOME) {
+            return !StatusItems.withTopRow(layouts.of(kind)).equals(StatusItems.withTopRow(shipped.of(kind)));
+        }
         if (kind != DockLayoutKind.LINUX_APPS) return !layouts.of(kind).equals(shipped.of(kind));
         DockLayout own = layouts.ownLinuxApps();
         DockLayout shippedOwn = shipped.ownLinuxApps();
@@ -406,7 +457,10 @@ public final class DockLayoutStore {
     @NonNull
     private DockLayouts shippedLayouts() {
         try {
-            return mShipped.layouts();
+            DockLayouts layouts = mShipped.layouts();
+            DockLayout home = layouts.of(DockLayoutKind.HOME);
+            DockLayout placed = shippedHome(home);
+            return placed == home ? layouts : layouts.with(DockLayoutKind.HOME, placed);
         } catch (RuntimeException e) {
             warn("the shipped layouts could not be derived: " + e);
             return DockLayoutDefaults.shipped(true, false, false);
@@ -423,13 +477,10 @@ public final class DockLayoutStore {
             return problems.isEmpty() ? "The layouts cannot be stored." : problems.get(0).message();
         }
         try {
-            // A Home still waiting for room for its status row keeps waiting: the lines stay unmarked,
-            // so the next start tries to give the row back again, and the top bar keeps its fallback.
-            boolean waiting = mStatusRowWaiting && lacksStatusRow(read.layouts().of(DockLayoutKind.HOME));
             Map<String, String> marked = new LinkedHashMap<>(next);
-            if (!marked.isEmpty() && !waiting) marked.put(FORMAT_KEY, FORMAT);
+            if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
             mStorage.write(marked);
-            mStatusRowWaiting = waiting;
+            mMarker = FORMAT;
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";
@@ -439,11 +490,6 @@ public final class DockLayoutStore {
         rebuild();
         if (!before.equals(mCurrent)) notifyListeners();
         return null;
-    }
-
-    /** Whether {@code home} holds none of the status blocks (the old model dropped them). */
-    private static boolean lacksStatusRow(@NonNull DockLayout home) {
-        return DockLayoutDefaults.withStatusRow(home) != home;
     }
 
     /** Reads the lines over the shipped layouts; a failure leaves the shipped ones standing. */
@@ -465,10 +511,17 @@ public final class DockLayoutStore {
         }
         DockLayouts layouts = read.layouts();
         if (read.ok() && layouts != null) {
-            // Older lines hold status as separate chip, marks and readings: read as one Status item.
+            // Older lines hold a one-piece Status or a readings cluster: read as their items.
+            List<DockBlock> shown = readingsShown();
+            for (DockLayoutKind kind : DockLayoutKind.values()) {
+                DockLayout stored = layouts.of(kind);
+                DockLayout split = StatusItems.split(stored, shown);
+                if (split != stored) layouts = layouts.with(kind, split);
+            }
+            // Home always holds its top row, last: the editor's board drops status items into it.
             DockLayout home = layouts.of(DockLayoutKind.HOME);
-            DockLayout merged = StatusPieces.merged(home);
-            if (merged != home) layouts = layouts.with(DockLayoutKind.HOME, merged);
+            DockLayout topped = StatusItems.withTopRow(home);
+            if (topped != home) layouts = layouts.with(DockLayoutKind.HOME, topped);
             mCurrent = layouts;
             mProblems = Collections.emptyList();
         } else {

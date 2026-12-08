@@ -17165,7 +17165,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
                 () -> new ControlBarHost().ink());
-        host.setStatusPlaceSource(this::barStatusPlace);
         host.setSearchFocus(this::handSystemImeToSearch);
         return host;
     }
@@ -17328,18 +17327,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) {
                         mEditMode.selectThings(ids);
-                    }
-                    @Nullable @Override public String statusPlace() {
-                        return mEditMode.barStatusPlace();
-                    }
-                    @Override public void setStatusPlace(@NonNull String place) {
-                        mEditMode.setBarStatusPlace(place);
-                    }
-                    @Nullable @Override public String readings() {
-                        return mEditMode.barReadings();
-                    }
-                    @Override public void setReadings(@NonNull String shown) {
-                        mEditMode.setBarReadings(shown);
                     }
                     @Nullable @Override public String form() {
                         return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM);
@@ -39352,8 +39339,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (staged != null) return staged;
             com.termux.app.controlbar.ControlBar bar = mControlBar;
             return com.termux.app.controlbar.dock.editor.DockAddEntries.items(TermuxActivity.this,
-                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
-                barStatusPlace());
+                bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME);
         }
 
         @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {
@@ -42221,7 +42207,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
         mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
-        mControlBar.setStatusRowWaiting(dockLayouts::statusRowWaiting);
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override
@@ -42244,6 +42229,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
         applyBarStatusPlace();
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
@@ -42492,7 +42478,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
-                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace()),
+                mControlBar == null || mControlBar.statusInDock(),
                 mControlBar == null ? 0f : mControlBar.buttonRowsDp(keyboardUp)) * density));
     }
 
@@ -42694,22 +42680,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Hands the bar how its status reads: the indicators' values ({@code bar.reading_detail}, #493),
-     * Calm or Expressive ({@code bar.status_style}) and the readings switched off ({@code bar.show_*}).
+     * Hands the bar how its status items look ({@code bar.status_style}): Classic, a glyph and its
+     * number, or Minimal, a caption over a meter.
      */
     private void applyBarReadingDetail() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
             .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
-        mControlBar.setReadingsOff(com.termux.app.controlbar.BarReadingSwitches.off(mPreferences::isTerlBarReadingOn));
-        mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
-            .equals(mPreferences.getTerlBarReadingDetail()));
+        // Classic is a glyph and its number: the shipped status line shows the numbers where they fit.
+        mControlBar.setReadingDetail(true);
     }
 
-    /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
+    /** Home's pages start under the top status bar while it stands. */
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
-        mControlBar.setStatusPlace(barStatusPlace());
         applyHomeTopInset();
     }
 
@@ -42717,7 +42701,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mHomeOwnTopInsetPx;
 
     /**
-     * Home's top inset: its own, and in Top down to the top status bar's band (#492), so every
+     * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
      * widget keeps its cell below the bar. Set once per arrangement or place change.
      */
     private void applyHomeTopInset() {
@@ -42726,7 +42710,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int band = 0;
         int pageTop = 0;
         android.view.WindowInsets insets = wall.getRootWindowInsets();
-        if (insets != null && com.termux.app.controlbar.StatusPlacement.TOP.equals(barStatusPlace())) {
+        if (insets != null && mControlBar != null && mControlBar.topHeld()) {
             int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
             // The status bar as it shows, as the top bar itself reads it (TopStatusBarView.follow).
@@ -42755,9 +42739,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
-        /** The reading slot stands while status is shown, in the dock or on top. */
+        /** The slot stands always: the readings placed in the Dock or the top row are the ones that run. */
         @Override public boolean shown() {
-            return com.termux.app.controlbar.StatusPlacement.shown(barStatusPlace());
+            return true;
         }
 
         @NonNull @Override public com.termux.app.controlbar.ReadingKind remembered() {

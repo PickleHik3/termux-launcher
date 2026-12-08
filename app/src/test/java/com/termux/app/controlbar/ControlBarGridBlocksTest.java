@@ -61,6 +61,7 @@ public class ControlBarGridBlocksTest {
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) { heard.add("held app " + index); }
             @Override public void onBarHeld() { heard.add("bar held"); }
+            @Override public void onDockAct(@NonNull DockAct act, boolean hold) { heard.add("act " + act.value()); }
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return true; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
@@ -302,6 +303,9 @@ public class ControlBarGridBlocksTest {
         String[] names = {"chip", "reading", "first mark", "first pin", "navigation", "search"};
         StringBuilder report = new StringBuilder();
         for (int i = 0; i < fixed.length; i++) {
+            // On the grid the chip fills its cells, the marks start at theirs and each reading
+            // stands in a cell of its own: none is the fixed rows' status line.
+            if (i <= 2) continue;
             float d = Math.max(Math.max(Math.abs(fixed[i].left - grid[i].left), Math.abs(fixed[i].right - grid[i].right)),
                 Math.max(Math.abs(fixed[i].top - grid[i].top), Math.abs(fixed[i].bottom - grid[i].bottom)));
             report.append(names[i]).append(' ').append(fixed[i]).append(" -> ").append(grid[i])
@@ -335,7 +339,80 @@ public class ControlBarGridBlocksTest {
                     + ": above " + above + " under " + under;
                 System.out.println("even padding " + where);
                 assertEquals(where, ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
-                assertEquals(where, under, above, 0.01f);
+                // On the grid the chip fills its cells' height: only the fixed rows draw the pill.
+                if (!onGrid) assertEquals(where, under, above, 0.01f);
+            }
+        }
+    }
+
+    private static final DockBlock[] ITEM_BLOCKS = {DockBlock.CPU, DockBlock.MEMORY, DockBlock.BATTERY,
+        DockBlock.TEXT_SIZE, DockBlock.CLOCK};
+    private static final int[] ITEM_FIRST = {2, 4, 5, 7, 8};
+    private static final int[] ITEM_WIDTH = {2, 1, 2, 1, 2};
+
+    /** A Home whose first row is the place chip and five status items, over the shipped apps row. */
+    private void showStatusItems() {
+        pins(4);
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.block(DockBlock.PLACE, 0, 2));
+        for (int i = 0; i < ITEM_BLOCKS.length; i++) {
+            items.add(DockItem.block(ITEM_BLOCKS[i], ITEM_FIRST[i], ITEM_WIDTH[i]));
+        }
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, items));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+    }
+
+    /** Each status item stands in the cells its layout gives it; no readings cluster is drawn beside them. */
+    @Test public void statusItemsStandEachInTheirOwnCells() {
+        showStatusItems();
+        assertEquals(ITEM_BLOCKS.length, view.mStatusItems.count());
+        for (int i = 0; i < ITEM_BLOCKS.length; i++) {
+            StatusItemCells.Cell cell = view.mStatusItems.get(i);
+            String what = ITEM_BLOCKS[i].id() + " " + cell.rect;
+            assertEquals(what, ITEM_BLOCKS[i], cell.block);
+            assertTrue(what, cell.rect.left >= cellFrom(ITEM_FIRST[i]) - 0.5f);
+            assertTrue(what, cell.rect.right <= cellFrom(ITEM_FIRST[i] + ITEM_WIDTH[i]) + 0.5f);
+            assertTrue(what, cell.rect.width() > CELL * ITEM_WIDTH[i] / 2f);
+        }
+        assertTrue(view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
+    }
+
+    /** A tap on the Text size item switches the terminal's text size; a reading's tap is its popover's. */
+    @Test public void aTapOnTheTextSizeItemSwitchesTheSize() {
+        showStatusItems();
+        RectF size = view.mStatusItems.get(3).rect;
+        tap(size.centerX(), size.centerY());
+        assertTrue(heard.toString(), heard.contains("act terminal.font_size_toggle_compact"));
+        heard.clear();
+        RectF cpu = view.mStatusItems.get(0).rect;
+        tap(cpu.centerX(), cpu.centerY());
+        assertFalse(heard.toString(), heard.toString().contains("act "));
+    }
+
+    /** Pictures of the items for a look: Classic and Minimal (build/reports/status-items). */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfTheStatusItems() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 61, 87, false, "21\u00b0");
+        glyphs.updateExtras(33, "A song");
+        for (boolean minimal : new boolean[] {false, true}) {
+            view.setStatusStyle(minimal);
+            view.setReadingGlyphs(glyphs);
+            showStatusItems();
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(view.getWidth(), view.getHeight(),
+                android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            canvas.drawColor(0xFF20242C);
+            view.draw(canvas);
+            java.io.File dir = new java.io.File("build/reports/status-items");
+            dir.mkdirs();
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                new java.io.File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
             }
         }
     }

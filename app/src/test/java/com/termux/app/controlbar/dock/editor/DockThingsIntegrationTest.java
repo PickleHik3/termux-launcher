@@ -358,7 +358,13 @@ public class DockThingsIntegrationTest {
             assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
                 "MACRO"), groups);
             assertTrue(where, keys.contains("block:apps"));
-            assertTrue(where, keys.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
+            // Every status item is on the table, none in an older form.
+            for (String key : new String[] {"block:chip", "block:marks", "block:cpu", "block:memory", "block:gpu",
+                "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
+                "block:media"}) {
+                assertTrue(where + " " + key, keys.contains(key));
+            }
+            assertFalse(where, keys.contains("block:status") || keys.contains("block:readings"));
             for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
                 "action:mouse_mode", "action:pane.new", "action:pane.go.1", "action:app.launch", "key:esc",
                 "mod:ctrl", "field"}) {
@@ -423,6 +429,37 @@ public class DockThingsIntegrationTest {
         assertNotNull(things.subPage());
         controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
         assertNull(things.subPage());
+    }
+
+    /** Home's top row is a row of its board: a status item moves onto it and a button is refused there. */
+    @Test
+    public void statusItemsMoveOntoTheTopRowAndButtonsDoNot() {
+        open();
+        things.arrange(true, null);
+        controller().chooseKind(DockLayoutKind.HOME);
+        DockLayout home = controller().layout();
+        int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
+        assertEquals("held last", home.rows().size() - 1, top);
+        assertTrue(com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty());
+        DockEdit.Spot battery = DockEdit.Spot.of(0, 0, 9);
+        assertEquals(DockBlock.BATTERY, controller().itemAt(battery).block());
+        assertTrue(controller().move(battery, new DockEditorGestures.Drop(top, 0, 9)));
+        List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
+        assertEquals(1, held.size());
+        assertEquals(DockBlock.BATTERY, held.get(0).block());
+        // A button tapped in the table lands in the Dock, and cannot be moved up there.
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        String placed = things.place(esc, null);
+        assertNotNull(placed);
+        DockEdit.Spot spot = DockThings.spotOf(placed);
+        assertFalse(controller().layout().rows().get(spot.row).isTop());
+        int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
+        assertFalse(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
+        assertEquals(1, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
+        // Workspaces have no top row.
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertEquals(-1, com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout()));
     }
 
     /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
@@ -887,76 +924,6 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void reservedStatusCellsStayOccupiedWithoutOutlines() {
-        front = DockLayoutKind.HOME;
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.block(DockBlock.READINGS, 2, 2)))));
-        store(shipped.with(DockLayoutKind.HOME, home));
-        openAsStored();
-        // The activity wires the row's place to the controller; the test's host has none.
-        controller().setStatusPlaceSource(() -> editMode.bar.place);
-        layout();
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        overlay.update();
-        assertEquals("status in the Dock: both items outlined", 2, overlay.cellRects().size());
-        int dots = overlay.dotCount();
-        editMode.setStatusPlace("top");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals("status on top: only the key is outlined", 1, overlay.cellRects().size());
-        assertEquals("the reserved cells stay occupied: no free-cell dots", dots, overlay.dotCount());
-        editMode.setStatusPlace("hidden");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals(1, overlay.cellRects().size());
-        editMode.setStatusPlace("dock");
-        stage.land();
-        layout();
-        overlay.update();
-        assertEquals("back in the Dock: outlines return", 2, overlay.cellRects().size());
-    }
-
-    @Test
-    public void readingsCardChangesVisibleIndicators() {
-        front = DockLayoutKind.HOME;
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.block(DockBlock.READINGS, 2, 2)))));
-        store(shipped.with(DockLayoutKind.HOME, home));
-        openAsStored();
-        String readings = id(0, 0, 2);
-        editMode.select(readings);
-        ThingCard card = things.itemCard();
-        View view = card.build(activity, thing(readings));
-        card.shown(thing(readings));
-        String memory = activity.getString(R.string.edit_mode_reading_memory);
-        TextView chip = labelled(view, memory);
-        assertNotNull("the Readings block's card offers each reading", chip);
-        assertTrue(chip.isSelected());
-
-        chip.performClick();
-        assertFalse(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
-        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.CPU));
-        card.refresh();
-        assertFalse(labelled(view, memory).isSelected());
-
-        // Undo is edit mode's: the reading comes back and the card shows it on again.
-        editMode.session.undo();
-        assertTrue(BarReadingSwitches.listed(editMode.bar.shown, ReadingKind.RAM));
-        card.refresh();
-        assertTrue(labelled(view, memory).isSelected());
-        // A plain key's card has no readings.
-        editMode.select(id(0, 0, 0));
-        assertNull(labelled(view, memory));
-    }
-
-    @Test
     public void formOnTheDockCardPicksDockedOrFloating() {
         open();
         ThingCard section = things.dockSection();
@@ -1263,10 +1230,6 @@ public class DockThingsIntegrationTest {
         final EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
             null, null, null, bar, keyed);
 
-        @Nullable @Override public String readings() { return bar.readings(); }
-        @Override public void setReadings(@NonNull String shown) { session.setBarReadings(shown); }
-        @Nullable @Override public String statusPlace() { return bar.place; }
-        @Override public void setStatusPlace(@NonNull String place) { session.setBarStatusPlace(place); }
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
         @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
         int tab;

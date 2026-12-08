@@ -17,12 +17,32 @@ public enum DockBlock {
     PLACE("chip", 1),
     /** The window marks (a dot per Home page on Home). */
     MARKS("marks", 2),
-    /** The readings. */
+    /** The processor's load. */
+    CPU("cpu", 1),
+    /** The memory in use. */
+    MEMORY("memory", 1),
+    /** The graphics processor's load. */
+    GPU("gpu", 1),
+    /** The battery's charge. */
+    BATTERY("battery", 1),
+    /** The weather: its glyph and the temperature. */
+    WEATHER("weather", 1),
+    /** The mark that notifications wait. */
+    NOTIFICATIONS("notifications", 1),
+    /** The terminal's text size, stepped by a tap. */
+    TEXT_SIZE("text_size", 1),
+    /** The time. */
+    CLOCK("clock", 2),
+    /** What is playing. */
+    MEDIA("media", 2),
+    /**
+     * The readings as one cluster, as layouts held them before each reading was an item: read
+     * only, and turned into the items it showed in the same cells ({@link StatusItems#split}).
+     */
     READINGS("readings", 2),
     /**
-     * Status as one item (spec "Quick add"): the place chip, the marks and the readings, each a
-     * piece the item shows or leaves out ({@link StatusPieces}). Home's status row holds it; older
-     * layouts' separate pieces are merged into it when read ({@link StatusPieces#merged}).
+     * Status as one item, as layouts held it on 2026-12-07: read only, and turned into its items
+     * in the same cells ({@link StatusItems#split}).
      */
     STATUS("status", 2);
 
@@ -61,11 +81,22 @@ public enum DockBlock {
     }
 
     /**
-     * Whether the block belongs to the status row (the place chip, the marks and the readings): the
-     * items that stand in the Dock or in the top bar, never both ({@code StatusRow}).
+     * Whether the block is a status item (the place chip, the marks, a reading, the notifications
+     * mark, the text size, the clock): each stands once, in the Dock or in the top row.
      */
     public boolean isStatus() {
-        return this == PLACE || this == MARKS || this == READINGS || this == STATUS;
+        return this == PLACE || this == MARKS || this == READINGS || this == STATUS || isReading()
+            || this == NOTIFICATIONS || this == TEXT_SIZE || this == CLOCK;
+    }
+
+    /** Whether the block shows a reading a source feeds: the processor, memory, graphics, battery, weather or what plays. */
+    public boolean isReading() {
+        return this == CPU || this == MEMORY || this == GPU || this == BATTERY || this == WEATHER || this == MEDIA;
+    }
+
+    /** Whether the block is an older layout's form of several status items, kept only to be read ({@link StatusItems#split}). */
+    public boolean isLegacyStatus() {
+        return this == READINGS || this == STATUS;
     }
 
     /** The name in a row line. */

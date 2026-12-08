@@ -239,8 +239,11 @@ public final class DockEditorCards {
     private static void rowCard(@NonNull Context context, @NonNull ViewGroup holder,
                                 @NonNull DockEditorController controller) {
         DockRow row = controller.selectedRow();
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_row));
-        if (row == null) return;
+        // The top row has nothing to choose: it shows at the top of Home while it holds anything.
+        boolean top = row != null && row.isTop();
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(
+            top ? R.string.dock_editor_card_top_row : R.string.dock_editor_card_row));
+        if (row == null || top) return;
         LinearLayout shows = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_shows), true);
         DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_always),
             row.show() == DockRow.Show.ALWAYS, v -> controller.setShow(DockRow.Show.ALWAYS));
@@ -662,6 +665,15 @@ public final class DockEditorCards {
             case AZ: return context.getString(R.string.dock_editor_block_az);
             case PLACE: return context.getString(R.string.dock_editor_block_place);
             case MARKS: return context.getString(R.string.dock_editor_block_marks);
+            case CPU: return context.getString(R.string.dock_item_cpu);
+            case MEMORY: return context.getString(R.string.dock_item_memory);
+            case GPU: return context.getString(R.string.dock_item_gpu);
+            case BATTERY: return context.getString(R.string.dock_item_battery);
+            case WEATHER: return context.getString(R.string.dock_item_weather);
+            case NOTIFICATIONS: return context.getString(R.string.dock_item_notifications);
+            case TEXT_SIZE: return context.getString(R.string.dock_item_text_size);
+            case CLOCK: return context.getString(R.string.dock_item_clock);
+            case MEDIA: return context.getString(R.string.dock_item_media);
             case READINGS: return context.getString(R.string.dock_editor_block_readings);
             case STATUS: return context.getString(R.string.dock_quick_status);
             default: return context.getString(R.string.dock_editor_block_search);

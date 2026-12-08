@@ -54,6 +54,15 @@ public final class DockShippedLayouts {
         }
 
         /**
+         * The readings the older per-reading switches left on ({@code bar.show_*}): the shipped
+         * status row and an older layout's readings cluster hold these. Every one by default.
+         */
+        @NonNull
+        default java.util.List<DockBlock> readingsShown() {
+            return StatusItems.CLUSTER;
+        }
+
+        /**
          * The Drawer item and A-Z edge switches as they stand now; null when they cannot be told.
          * The store carries a switch flip into a Home layout the user already edited
          * ({@link DockSwitchPolicy}).
@@ -148,6 +157,18 @@ public final class DockShippedLayouts {
         public String statusPlace() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             return preferences == null ? null : preferences.getTerlBarStatusPlace();
+        }
+
+        @NonNull
+        @Override
+        public java.util.List<DockBlock> readingsShown() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return StatusItems.CLUSTER;
+            java.util.Set<com.termux.app.controlbar.ReadingKind> off =
+                com.termux.app.controlbar.BarReadingSwitches.off(preferences::isTerlBarReadingOn);
+            java.util.List<DockBlock> shown = new java.util.ArrayList<>(StatusItems.CLUSTER);
+            for (com.termux.app.controlbar.ReadingKind kind : off) shown.remove(StatusItems.blockOf(kind));
+            return shown;
         }
 
         @Override

@@ -154,7 +154,7 @@ final class DockThingCards {
     private static final int STRIP_NAME_SP = 16;
     private static final float STRIP_SIZE_SCALE = 0.85f;
 
-    /** A block's card: its width in cells (it has no tap to change); the Readings block also which readings show. */
+    /** A block's card: its width in cells (it has no tap to change). */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
@@ -169,32 +169,6 @@ final class DockThingCards {
         if (item.block() == DockBlock.PINNED_APPS) {
             azOption(context, column, controller, spot);
             moveInto(column, editMode.appsRows());
-        }
-        if (item.block() == DockBlock.STATUS) {
-            pieces(context, column, controller, spot, item);
-            if (StatusPieces.has(item.pieces(), StatusPieces.READINGS)) readings(context, column, editMode);
-        }
-        if (item.block() == DockBlock.READINGS) readings(context, column, editMode);
-    }
-
-    /** The pieces' words on a Status card, in {@link #PIECES}' order. */
-    private static final int[] PIECES = {StatusPieces.CHIP, StatusPieces.MARKS, StatusPieces.READINGS};
-    private static final int[] PIECE_NAMES = {R.string.dock_status_place, R.string.dock_status_marks,
-        R.string.dock_status_readings};
-
-    /** A Status's card: one chip per piece, on while shown; the last piece shown stays on. */
-    private static void pieces(@NonNull Context context, @NonNull LinearLayout column,
-                               @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
-                               @NonNull DockItem item) {
-        LinearLayout chips = new LinearLayout(context);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        chips.setTag(Boolean.TRUE);
-        column.addView(chips);
-        for (int i = 0; i < PIECES.length; i++) {
-            int piece = PIECES[i];
-            boolean on = StatusPieces.has(item.pieces(), piece);
-            DockEditorLook.chip(context, chips, context.getString(PIECE_NAMES[i]), on,
-                v -> controller.setStatusPieces(spot, StatusPieces.toggled(item.pieces(), piece, !on)));
         }
     }
 
@@ -223,35 +197,6 @@ final class DockThingCards {
             height > 1, controller.canSetHeight(spot, height + 1), false, true,
             () -> controller.setHeight(spot, Math.max(1, height - 1)),
             () -> controller.setHeight(spot, height + 1));
-    }
-
-    /** The readings' names, in {@link BarReadingSwitches#SWITCHED}'s order. */
-    private static final int[] READING_NAMES = {R.string.edit_mode_reading_processor,
-        R.string.edit_mode_reading_memory, R.string.edit_mode_reading_battery,
-        R.string.edit_mode_reading_weather, R.string.edit_mode_reading_media};
-
-    /** The Readings block's Shows row: one chip per reading, any number on, each tap one step. */
-    private static void readings(@NonNull Context context, @NonNull LinearLayout column,
-                                 @NonNull DockThings.EditMode editMode) {
-        String shown = editMode.readings();
-        if (shown == null) return;
-        column.addView(DockEditorLook.text(context, context.getString(R.string.dock_editor_shows), 15));
-        HorizontalScrollView scroll = new HorizontalScrollView(context);
-        scroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = new LinearLayout(context);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        scroll.addView(chips);
-        column.addView(scroll);
-        for (int i = 0; i < BarReadingSwitches.SWITCHED.length; i++) {
-            ReadingKind kind = BarReadingSwitches.SWITCHED[i];
-            DockEditorLook.chip(context, chips, context.getString(READING_NAMES[i]),
-                BarReadingSwitches.listed(shown, kind), v -> {
-                    // Read again: the card is built once per change, the store may have moved since.
-                    String now = editMode.readings();
-                    if (now == null) return;
-                    editMode.setReadings(BarReadingSwitches.toggled(now, kind, !BarReadingSwitches.listed(now, kind)));
-                });
-        }
     }
 
     /**

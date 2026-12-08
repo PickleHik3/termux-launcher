@@ -157,20 +157,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     /** Who makes the editor's views (edit mode's Dock things), or null before they are told. */
     @Nullable private java.util.function.Function<DockEditorController, DockEditorController.Screen> mScreens;
 
-    @NonNull private Supplier<String> mStatusPlace = () -> com.termux.app.controlbar.StatusPlacement.DOCK;
-
-    /** Where the status row stands ({@code StatusPlacement}); the Dock until told. */
-    public void setStatusPlaceSource(@NonNull Supplier<String> source) {
-        mStatusPlace = source;
-    }
-
-    /** Where the status row stands now. */
-    @NonNull
-    public String statusPlace() {
-        String place = mStatusPlace.get();
-        return place == null ? com.termux.app.controlbar.StatusPlacement.DOCK : place;
-    }
-
     /** Edit mode hosts the editor: {@code screens} makes its views; null leaves it without any. */
     public void setScreens(@Nullable java.util.function.Function<DockEditorController, DockEditorController.Screen> screens) {
         mScreens = screens;

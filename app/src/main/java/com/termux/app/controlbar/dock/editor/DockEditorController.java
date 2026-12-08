@@ -145,15 +145,6 @@ public final class DockEditorController {
     @Nullable private DockLayouts mHeldPlaceFor;
     private final DockEditorStage.Listener mGeometryListener = this::onGeometryChanged;
 
-    /** Where status stands, asked when the Add sheet lists its entries (status items only while the Dock holds the row). */
-    @NonNull private java.util.function.Supplier<String> mStatusPlace =
-        () -> com.termux.app.controlbar.StatusPlacement.DOCK;
-
-    /** The source of where status stands ({@code StatusPlacement}); the Dock until told. */
-    public void setStatusPlaceSource(@NonNull java.util.function.Supplier<String> source) {
-        mStatusPlace = source;
-    }
-
     public DockEditorController(@NonNull Host host) {
         mHost = host;
         mStage = host.stage();
@@ -389,7 +380,7 @@ public final class DockEditorController {
     /** The "Add button" sheet's entries for the layout being arranged. */
     @NonNull
     public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind, mStatusPlace.get());
+        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind);
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */
@@ -501,11 +492,11 @@ public final class DockEditorController {
         }
     }
 
-    /** The last row that shows in front now, or the last row when none does (-1 with no rows). */
+    /** The last row that shows in front now, or the grid's bottom row when none does (-1 with no rows). */
     private int lastShowingRow() {
         List<DockRow> rows = layout().rows();
         for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).shows(mTyping)) return i;
-        return rows.size() - 1;
+        return gridBottom();
     }
 
     /** The Row card's Add page: a page for the selected row, turned to; a row that stays on every page has none. */
@@ -568,14 +559,14 @@ public final class DockEditorController {
     /** Whether the item at {@code spot} could be {@code height} rows tall: the Height stepper's "+" is dimmed otherwise. */
     public boolean canSetHeight(@NonNull DockEdit.Spot spot, int height) {
         DockItem item = itemAt(spot);
-        return item != null && !isReserved(item) && DockEdit.setHeight(layouts(), mKind, spot, height).isOk();
+        return item != null && DockEdit.setHeight(layouts(), mKind, spot, height).isOk();
     }
 
     /** Makes the item at {@code spot} {@code height} rows tall: reaching down joins the row under it. */
     public boolean setHeight(@NonNull DockEdit.Spot spot, int height) {
         DockItem item = itemAt(spot);
         if (item != null && item.height() == height) return true;
-        if (item == null || isReserved(item)) return step(DockEdit.Result.refused(DockRefusals.STATUS_CELL), null);
+        if (item == null) return step(DockEdit.Result.refused(DockRefusals.NO_ITEM), null);
         DockEdit.Result result = DockEdit.setHeight(layouts(), mKind, spot, height);
         return step(result, result.spot());
     }
@@ -604,17 +595,14 @@ public final class DockEditorController {
     @NonNull
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
-        if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
-        if (overlapsReserved(drop.row, drop.page, DockEdit.landing(layouts(), mKind, spot, drop.row, drop.first, drop.line))) {
-            return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
-        }
+        if (item == null) return DockEdit.Result.refused(DockRefusals.NO_ITEM);
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
     /** Whether the kind of the item at {@code spot} may be more than one line tall: the corner handle then sets height too. */
     public boolean canBeTall(@NonNull DockEdit.Spot spot) {
         DockItem item = itemAt(spot);
-        return item != null && !isReserved(item)
+        return item != null
             && (!item.isBlock() || com.termux.app.controlbar.dock.DockLimits.mayBeTall(item.block()));
     }
 
@@ -625,7 +613,7 @@ public final class DockEditorController {
     @NonNull
     public DockEdit.Result trialSize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
         DockItem item = itemAt(spot);
-        if (item == null || isReserved(item)) return DockEdit.Result.refused(DockRefusals.STATUS_CELL);
+        if (item == null) return DockEdit.Result.refused(DockRefusals.NO_ITEM);
         boolean cells = item.first() != size.first || item.width() != size.width;
         boolean lines = item.height() != size.height;
         DockLayouts base = layouts();
@@ -664,38 +652,9 @@ public final class DockEditorController {
     public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Span span) {
         DockItem item = itemAt(spot);
         if (item != null && item.first() == span.first && item.width() == span.width) return true;
-        if (item == null || isReserved(item)) return step(DockEdit.Result.refused(DockRefusals.STATUS_CELL), null);
+        if (item == null) return step(DockEdit.Result.refused(DockRefusals.NO_ITEM), null);
         DockEdit.Result result = DockEdit.resize(layouts(), mKind, spot, span.first, span.width);
         return step(result, result.spot());
-    }
-
-    /**
-     * Whether {@code item} is one of Home's status blocks while the row stands at the top or is
-     * hidden: its cells are kept for the row's return, drawn reserved, and nothing selects or moves it.
-     */
-    public boolean isReserved(@Nullable DockItem item) {
-        return item != null && item.isBlock() && item.block().isStatus() && statusReserved();
-    }
-
-    /** Whether Home's status cells are reserved: Home is edited and the Dock does not hold the row. */
-    public boolean statusReserved() {
-        return mKind == DockLayoutKind.HOME && com.termux.app.controlbar.StatusRow.holder(mStatusPlace.get())
-            != com.termux.app.controlbar.StatusRow.Bar.DOCK;
-    }
-
-    /** Whether the item at {@code spot} is {@link #isReserved reserved}. */
-    public boolean isReserved(@Nullable DockEdit.Spot spot) {
-        return isReserved(itemAt(spot));
-    }
-
-    /** Whether {@code landed}, standing on the row and page, would share a cell (a column on a line) with a reserved item. */
-    private boolean overlapsReserved(int row, int page, @Nullable DockItem landed) {
-        List<DockRow> rows = layout().rows();
-        if (landed == null || row < 0 || row >= rows.size()) return false;
-        for (DockItem other : layout().itemsOf(row, page)) {
-            if (isReserved(other) && other.overlaps(landed)) return true;
-        }
-        return false;
     }
 
     /** The editing session (its Undo history joins edit mode's one journal), or null while closed. */
@@ -1195,7 +1154,7 @@ public final class DockEditorController {
     public boolean replace(@NonNull DockEdit.Spot spot, @Nullable DockButton button, @Nullable DockBlock block) {
         if (!isOpen() || (button == null) == (block == null)) return false;
         DockItem old = itemAt(spot);
-        if (old == null || isReserved(old)) {
+        if (old == null) {
             say(Say.BUTTON_GONE);
             return false;
         }
@@ -1261,8 +1220,11 @@ public final class DockEditorController {
         int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
-        if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
+        if (preferred >= 0 && preferred < all.size()
+            && (all.get(preferred).shows(mTyping) || all.get(preferred).isTop())) rows.add(preferred);
         for (int i = 0; i < all.size(); i++) if (all.get(i).shows(mTyping) && i != preferred) rows.add(i);
+        // The top row takes what the Dock's rows have no room for; only a status item fits it.
+        for (int i = 0; i < all.size(); i++) if (mBoard && all.get(i).isTop() && i != preferred) rows.add(i);
         if (rows.isEmpty()) {
             say(Say.NO_ROW_SHOWS);
             return false;
@@ -1281,13 +1243,6 @@ public final class DockEditorController {
             last = result;
         }
         return step(last, null);
-    }
-
-    /** Shows {@code pieces} on the Status item at {@code spot}, as one step (its card's piece switches). */
-    public boolean setStatusPieces(@NonNull DockEdit.Spot spot, int pieces) {
-        DockItem item = itemAt(spot);
-        if (item == null || item.pieces() == com.termux.app.controlbar.dock.StatusPieces.valid(pieces)) return false;
-        return step(DockEdit.setStatusPieces(layouts(), mKind, spot, pieces), spot);
     }
 
     /** Whether the Apps row at {@code row} has the A-Z strip right under it (its card's A–Z option). */
@@ -1527,7 +1482,8 @@ public final class DockEditorController {
     private int gridBottom() {
         List<DockRow> rows = layout().rows();
         int last = rows.size() - 1;
-        while (last >= 0 && rows.get(last).isAzStrip()) last--;
+        // Home's top row is held last and is no row of the grid either.
+        while (last >= 0 && (rows.get(last).isAzStrip() || rows.get(last).isTop())) last--;
         return last;
     }
 
@@ -1646,7 +1602,8 @@ public final class DockEditorController {
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
         if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
-            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping) && pageOf(at.row) == at.page) {
+            && at.line < rows.get(at.row).lines() && (rows.get(at.row).shows(mTyping) || rows.get(at.row).isTop())
+            && pageOf(at.row) == at.page) {
             return;
         }
         mAdd = null;

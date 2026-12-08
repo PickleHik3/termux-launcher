@@ -131,6 +131,8 @@ public final class DockLayoutText {
     private static final String SHOW_ALWAYS = "always";
     private static final String SHOW_KEYBOARD_DOWN = "keyboard down";
     private static final String SHOW_TYPING = "typing";
+    /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
+    private static final String TOP = ".top";
     private static final String EVERY_PAGE = "every page";
     private static final String PART_SEPARATOR = ",";
     private static final String UP_PREFIX = "up:";
@@ -203,9 +205,15 @@ public final class DockLayoutText {
             DockLayout layout = layouts.of(kind);
             out.put(prefix + CELLS, String.valueOf(layout.cells()));
             out.put(prefix + ROW_HEIGHT, String.valueOf(layout.rowHeightDp()));
+            int number = FIRST_ROW_NUMBER;
             for (int r = 0; r < layout.rows().size(); r++) {
                 DockRow row = layout.rows().get(r);
-                String rowKey = prefix + ROW + (r + FIRST_ROW_NUMBER);
+                if (row.isTop()) {
+                    // The top row is no row of the Dock: its own line, and none while it is empty.
+                    if (!row.isEmpty()) out.put(prefix + TOP, formatPage(row.pages().get(0), 0, defined, names));
+                    continue;
+                }
+                String rowKey = prefix + ROW + number++;
                 formatLines(out, rowKey, row, row.pages().get(0), defined, names);
                 out.put(rowKey + SHOW, formatShow(row));
                 for (int p = 1; p < row.pages().size(); p++) {
@@ -501,6 +509,11 @@ public final class DockLayoutText {
             for (int n = FIRST_ROW_NUMBER; mLines.containsKey(prefix + ROW + n); n++) {
                 DockRow row = readRow(prefix + ROW + n, cells);
                 if (row != null) rows.add(row);
+            }
+            if (mLines.containsKey(prefix + TOP)) {
+                int[] lines = {1};
+                List<DockItem> top = readPage(prefix + TOP, cells, lines);
+                if (top != null) rows.add(new DockRow(Collections.singletonList(top), DockRow.Show.TOP, false, 1));
             }
             return new DockLayout(cells, height, rows);
         }
@@ -927,6 +940,7 @@ public final class DockLayoutText {
                 default: break;
             }
             if (found.row() < 0) return prefix;
+            if (found.reason() == DockLimits.Reason.BAD_TOP_ROW) return prefix + TOP;
             String row = prefix + ROW + (found.row() + FIRST_ROW_NUMBER);
             return found.page() > 0 ? row + PAGE + (found.page() + FIRST_PAGE_NUMBER) : row;
         }

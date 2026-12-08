@@ -32,7 +32,12 @@ public final class DockRow {
         /** With the keyboard down (a hardware keyboard counts as down). */
         KEYBOARD_DOWN,
         /** While typing, with the launcher keyboard or the phone's own. */
-        TYPING
+        TYPING,
+        /**
+         * Never in the Dock: this is the top row, drawn at the top of the screen. It holds status
+         * items only, on one line and one page, and a layout has at most one ({@link StatusItems}).
+         */
+        TOP
     }
 
     private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
@@ -233,6 +238,11 @@ public final class DockRow {
     /** Whether the row shows while {@code typing} or with the keyboard down. */
     public boolean shows(boolean typing) {
         return mShow == Show.ALWAYS || mShow == (typing ? Show.TYPING : Show.KEYBOARD_DOWN);
+    }
+
+    /** Whether this is the top row: it stands at the top of the screen and never in the Dock. */
+    public boolean isTop() {
+        return mShow == Show.TOP;
     }
 
     /**

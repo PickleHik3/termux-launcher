@@ -463,13 +463,28 @@ apps link stands in the head of the Dock card's **Layout tab**. Settings > Dock 
 Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor, Layout editor (a different thing)
 
-**Status row** (ADR 0052):
-The one row of the place chip, the **marks** and the readings. It stands in the **Dock** or at the
-top of the screen, never both (`StatusPlacement`: Dock, Top or Hidden, set on the status bar's
-card). At the top it is drawn with the Dock's own spans and glass; its items are offered in Add only
-to the bar that holds it. It is Home's layout: status blocks on other Home rows wait, unseen, while
-the row stands elsewhere.
-_Avoid_: status bar (Android's own bar, or the legacy terminal strip), top bar
+**Status item** (ADR 0051 and 0052 as amended 2026-12-09):
+One part of status the Dock editor places like a button: the Place chip, the Window marks, CPU,
+Memory, GPU, Battery, Weather, Notifications, Text size, Clock and Now playing. Each stands once, in
+a cell of the **Dock** or of the **top row**, and is offered in the Layout tab's table while it is
+not placed. A reading draws in its own cell and opens the **status popover**; Text size switches
+the terminal's text size; a layout saved with the older one-piece Status or readings cluster reads
+as items in the same cells. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
+_Avoid_: status block, status piece, reading slot (the older cluster)
+
+**Top row**:
+Home's row at the top of the screen, a row of Home's **Dock layout** that holds **status items**
+only. It shows there while it holds anything and Home is in front; a Workspace has none. On the
+board it is the first row, so an item is dragged between it and the Dock. Replaces the one place
+status stood in (Dock, Top or Hidden) and the Status card that set it. Code: `DockRow.Show.TOP`,
+`StatusItems.withTopRow`, `TopStatusBar`.
+_Avoid_: status bar (Android's own bar, or the legacy terminal strip), top bar, status row
+
+**Status look**:
+How the status items draw, one choice in the Layout tab's Grid row: **Classic** (a glyph and its
+number) or **Minimal** (a caption over a meter for CPU, Memory and GPU, the weather's glyph and
+temperature, a battery that fills). Replaces Calm | Expressive and Glyphs | Values.
+_Avoid_: status style, readings look, Calm, Expressive
 
 **Navigation mode** (tiling desktop, decided 2026-11-27, not built):
 A mode, entered from the **control bar**, in which windows take no input: one finger slides over the
@@ -1351,7 +1366,7 @@ The Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Cells across,
 card holds when it shows and On every page; a drag on its left handle reorders it. A Dock button's
 card holds Tap, Swipe up, Label and Hold, with a replace glyph and a bin; several held things get
 Group in pill and Ungroup. A widget's card holds its own options, with replace and bin glyphs. The
-status bar's card holds where the **status row** stands, Opacity, Blur and its items. Dropping a
+status bar has no card of its own: its parts are **status items** on the Dock's Layout tab. Dropping a
 widget or button where it cannot go shows the reason at the drop point.
 In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default
 with a Custom setting for a phone that reports its cutout wrongly.
@@ -1394,10 +1409,9 @@ _Avoid_: widget picker (a view it uses), Add widget, picker
 The short list for adding to the **Dock**, with its Extra keys and Custom pages. The **table** took
 its place; nothing shows it any more.
 
-**Status** (Dock item, decided 2026-12-07):
-The status row's one Dock item: the place chip (Home's mark), the marks and the readings, each a
-piece its card turns on or off (the place chip's piece reads Workspaces, after the **Workspaces reel**).
-_Avoid_: status blocks (the old separate chip, marks and readings)
+**Status** (Dock item, decided 2026-12-07, retired 2026-12-09):
+The one-piece Dock item that held the place chip, the marks and the readings. Replaced by one
+**status item** per part; a layout saved with it reads as those items in the same cells.
 
 **Layout tab** (edit mode, decided 2026-12-08, spec `dock-editor-polish-2026-12-08.md`):
 The second tab of the **Dock**'s card (Appearance | Layout), and the one place the Dock is laid out:

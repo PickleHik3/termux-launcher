@@ -71,70 +71,6 @@ public class ReadingSlotTest {
         return stats;
     }
 
-    @Test public void aRememberedCpuStartsTheOneSamplerAndShowsItsNumberFromTheFirstSample() {
-        slot.refresh();
-        assertTrue(samplerWanted);
-        assertFalse("no hardware nodes read for a CPU reading", hardware);
-        assertEquals("loading, not the next reading", "--", slotValue.full());
-        assertEquals(ReadingKind.CPU, slotValue.kind);
-        slot.onStats(stats(38, 1, 4), 1000L);
-        assertEquals("38%", slotValue.full());
-    }
-
-    @Test public void aTapCyclesToTheNextOfferedReadingAndRemembersIt() {
-        slot.refresh();
-        slot.onStats(stats(38, 1, 4), 1000L);
-        slot.next();
-        assertEquals("memory is the next one", ReadingKind.RAM, remembered);
-        assertEquals(ReadingKind.RAM, slot.shownKind());
-        assertEquals("the cluster already reads memory", "25%", slotValue.full());
-    }
-
-    @Test public void aTapFromTheDefaultBatteryOnAFreshSlotReachesTheNextReadingAndStartsItsSource() {
-        remembered = ReadingKind.BATTERY;
-        slot.refresh();
-        assertTrue("the glyphs run the sampler", samplerWanted);
-        slot.next();
-        assertEquals(ReadingKind.WEATHER, remembered);
-        assertEquals("loading, with its source asked", "--", slotValue.full());
-        assertEquals(ReadingKind.WEATHER, slotValue.kind);
-        assertTrue(weatherAsks >= 1);
-        slot.next();
-        assertEquals("media has no session known: offered and loading", ReadingKind.MEDIA, remembered);
-    }
-
-    @Test public void aTapFromTheDefaultReachesTheSamplerReadingsToo() {
-        remembered = ReadingKind.BATTERY;
-        slot.refresh();
-        // weather answers none, media has no session
-        slot.next();
-        slot.onWeather(new com.termux.app.statusbar.WeatherController.Weather());
-        slot.next();
-        slot.onTopPaneFeedChanged();
-        assertEquals("with weather and media missing the CPU shows", ReadingKind.CPU, slot.shownKind());
-        slot.next();
-        assertEquals(ReadingKind.RAM, remembered);
-        assertTrue(samplerWanted);
-        assertFalse("the hardware nodes are read only for the open card", hardware);
-    }
-
-    @Test public void aSourceThatStoppedLeavesNoOldNumberBehind() {
-        slot.refresh();
-        slot.onStats(stats(38, 1, 4), 1000L);
-        assertEquals("38%", slotValue.full());
-        slot.setInFront(false);
-        slot.setInFront(true);
-        assertEquals("loading again, not the old 38%", "--", slotValue.full());
-    }
-
-    @Test public void aReadingThatNeedsNoSamplerLetsItStop() {
-        slot.refresh();
-        assertTrue(samplerWanted);
-        remembered = ReadingKind.MEDIA;
-        slot.refresh();
-        assertFalse(samplerWanted);
-    }
-
     @Test public void everyGlyphReadingRunsAllFourSourcesAtTheFasterCadence() {
         for (ReadingKind kind : new ReadingKind[] {ReadingKind.CPU, ReadingKind.RAM,
             ReadingKind.BATTERY, ReadingKind.WEATHER}) {
@@ -151,13 +87,6 @@ public class ReadingSlotTest {
             assertEquals(kind + " asks the weather", 1, weatherAsks);
             assertNotNull("the cluster is told", glyphs);
         }
-    }
-
-    @Test public void aStandAloneReadingKeepsTheBarsCadence() {
-        remembered = ReadingKind.MEDIA;
-        slot.refresh();
-        assertFalse(samplerWanted);
-        assertFalse(faster);
     }
 
     @Test public void theGlyphsCarryEveryNumberAndAreToldOnlyWhenADrawnStepMoves() {

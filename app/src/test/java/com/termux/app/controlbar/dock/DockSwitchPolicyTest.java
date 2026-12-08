@@ -114,7 +114,9 @@ public class DockSwitchPolicyTest {
         store.refresh();
         DockLayout home = store.current().of(DockLayoutKind.HOME);
         assertTrue(home.rows().get(0).itemsOf(0).size() == 1);
-        assertTrue(home.rows().get(home.rows().size() - 1).isAzStrip());
+        // The A-Z strip is the last row of the grid; Home's top row is held after it.
+        assertTrue(home.rows().get(home.rows().size() - 1).isTop());
+        assertTrue(home.rows().get(home.rows().size() - 2).isAzStrip());
         boolean drawer = false;
         for (DockRow row : home.rows()) {
             for (DockItem item : row.itemsOf(0)) drawer |= !item.isBlock() && item.button().tap().value().equals("drawer");

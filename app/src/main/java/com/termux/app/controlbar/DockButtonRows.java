@@ -10,6 +10,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.StatusItems;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -101,11 +102,16 @@ public final class DockButtonRows {
         mCaseTyping = DockPlacement.Case.CHANGED;
         if (layout == null) return;
         List<DockRow> rows = layout.rows();
-        for (int i = 0; i < rows.size(); i++) {
+        // The board shows the top row first, over the Dock's own rows (it is the layout's last row).
+        for (int k = 0; k < rows.size() + (board ? 1 : 0); k++) {
+            int top = board ? StatusItems.topIndex(layout) : -1;
+            int i = !board ? k : k == 0 ? top : k - 1;
+            if (i < 0 || (board && k > 0 && i == top)) continue;
             DockRow row = rows.get(i);
+            boolean onBoard = board && row.isTop();
             // Off the board a row stands only if the Dock draws something in it (drawn has the same rows).
-            if (!row.shows(typing) || (!board && (i >= drawn.rows().size()
-                || !DockPlacement.hasItems(drawn.rows().get(i))))) continue;
+            if (!onBoard && (!row.shows(typing) || (!board && (i >= drawn.rows().size()
+                || !DockPlacement.hasItems(drawn.rows().get(i)))))) continue;
             float dp = DockPlacement.rowDp(row, layout, place);
             // One state for both: the keyboard is neither raised nor lowered for the editor.
             mGridDown.add(row);

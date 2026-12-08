@@ -30,15 +30,15 @@ public final class DockRefusals {
         }
     }
 
-    /** The status bar's reserved cells (the row stands at the top): no drop lands on them. */
-    public static final String STATUS_CELL = "That place belongs to the status bar.";
+    /** What an edit of a place that holds nothing is told. */
+    public static final String NO_ITEM = "There is nothing in that place.";
 
     private static final Object[][] FIXED = {
         {"Linux apps follows Terminal. Unlink it first to change it on its own.", R.string.dock_refusal_linked},
         {"There is nothing to change.", R.string.dock_refusal_nothing},
         {"That row is not there.", R.string.dock_refusal_no_row},
         {"That page is not there.", R.string.dock_refusal_no_page},
-        {"There is nothing in that place.", R.string.dock_refusal_no_item},
+        {NO_ITEM, R.string.dock_refusal_no_item},
         {"Blocks go on the first page.", R.string.dock_refusal_first_page},
         {"There is no room for it in that row: make a cell free or use another page.", R.string.dock_refusal_no_room},
         {"There is no room there: drop it on free cells, or on something as wide to swap places.",
@@ -57,7 +57,8 @@ public final class DockRefusals {
         {"Two things share a cell.", R.string.dock_refusal_overlap},
         {"Things under one pill must sit next to each other in one row.", R.string.dock_refusal_pill_apart},
         {"The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone},
-        {STATUS_CELL, R.string.dock_refusal_status_cell},
+        {"The top row is one row on one page, and holds status items only.", R.string.dock_refusal_top_row},
+        {DockEdit.TOP_ROW_STAYS, R.string.dock_refusal_top_row_stays},
         {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
         {DockEdit.ROWS_SHOW_APART, R.string.dock_refusal_rows_show_apart},
         {DockEdit.NO_ROW_UNDER, R.string.dock_refusal_no_row_under},

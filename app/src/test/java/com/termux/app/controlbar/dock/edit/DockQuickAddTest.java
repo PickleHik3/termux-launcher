@@ -29,8 +29,8 @@ public class DockQuickAddTest {
         return out;
     }
 
-    private static List<DockPickerCatalogue.Entry> top(DockLayout editing, DockLayoutKind kind, String place) {
-        return DockPickerCatalogue.onPage(DockPickerCatalogue.quick(editing, null, kind, place),
+    private static List<DockPickerCatalogue.Entry> top(DockLayout editing, DockLayoutKind kind) {
+        return DockPickerCatalogue.onPage(DockPickerCatalogue.quick(editing, null, kind),
             DockPickerCatalogue.Page.TOP);
     }
 
@@ -38,29 +38,29 @@ public class DockQuickAddTest {
     public void theFirstListIsShort() {
         DockLayout empty = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
-        assertEquals(Arrays.asList("block:apps", "action:drawer", "action:search", "block:status",
+        assertEquals(Arrays.asList("block:apps", "action:drawer", "action:search",
                 DockPickerCatalogue.PAGE_KEYS, DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
-            ids(top(empty, DockLayoutKind.HOME, StatusPlacement.DOCK)));
+            ids(top(empty, DockLayoutKind.HOME)));
     }
 
     @Test
     public void whatIsPlacedOrHeldElsewhereIsLeftOut() {
-        // The shipped Home holds the apps row and Status.
+        // The shipped Home holds the apps row.
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         assertEquals(Arrays.asList("action:drawer", "action:search", DockPickerCatalogue.PAGE_KEYS,
             DockPickerCatalogue.FORM_MACRO, DockPickerCatalogue.PAGE_CUSTOM),
-            ids(top(home, DockLayoutKind.HOME, StatusPlacement.DOCK)));
+            ids(top(home, DockLayoutKind.HOME)));
         // Status on top: the Dock is not offered it.
         DockLayout bare = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, Collections.<DockItem>emptyList())));
-        assertFalse(ids(top(bare, DockLayoutKind.HOME, StatusPlacement.TOP)).contains("block:status"));
-        // A Workspace's Status is its own chip.
-        assertTrue(ids(top(bare, DockLayoutKind.TERMINAL, StatusPlacement.DOCK)).contains("block:chip"));
+        assertFalse(ids(top(bare, DockLayoutKind.HOME)).contains("block:status"));
+        // No status item stands in the short list: the table holds them, a Workspace's chip too.
+        assertFalse(ids(top(bare, DockLayoutKind.TERMINAL)).contains("block:chip"));
     }
 
     @Test
     public void extraKeysHoldKeysModifiersAndActionsAndCustomItsTwoForms() {
-        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.quick(null, null, DockLayoutKind.HOME, StatusPlacement.DOCK);
+        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.quick(null, null, DockLayoutKind.HOME);
         List<DockPickerCatalogue.Entry> keys = DockPickerCatalogue.onPage(all, DockPickerCatalogue.Page.KEYS);
         assertTrue(ids(keys).contains("key:esc"));
         assertTrue(ids(keys).contains("mod:ctrl"));
@@ -73,13 +73,13 @@ public class DockQuickAddTest {
             ids(DockPickerCatalogue.onPage(all, DockPickerCatalogue.Page.CUSTOM)));
         // No block is offered beyond the short list: the A–Z strip is the Apps row's option.
         for (DockPickerCatalogue.Entry entry : all) {
-            assertTrue(entry.block == null || entry.block == DockBlock.PINNED_APPS || entry.block == DockBlock.STATUS);
+            assertTrue(entry.block == null || entry.block == DockBlock.PINNED_APPS);
         }
     }
 
     @Test
     public void theDoorsOpenTheirPagesAndMacroIsAForm() {
-        List<DockPickerCatalogue.Entry> top = top(null, DockLayoutKind.HOME, StatusPlacement.DOCK);
+        List<DockPickerCatalogue.Entry> top = top(null, DockLayoutKind.HOME);
         for (DockPickerCatalogue.Entry entry : top) {
             if (entry.id.equals(DockPickerCatalogue.PAGE_KEYS)) assertEquals(DockPickerCatalogue.Page.KEYS, entry.opens());
             else if (entry.id.equals(DockPickerCatalogue.PAGE_CUSTOM)) assertEquals(DockPickerCatalogue.Page.CUSTOM, entry.opens());

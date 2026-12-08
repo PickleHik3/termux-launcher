@@ -77,7 +77,7 @@ import java.util.Set;
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     /** What an id names. */
-    private enum Type { BUTTON, LINUX_APPS, CELLS, ROW_HEIGHT, ROW, SHOW, PAGE }
+    private enum Type { BUTTON, LINUX_APPS, CELLS, ROW_HEIGHT, ROW, SHOW, PAGE, TOP }
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
@@ -183,6 +183,8 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         String tail = rest.substring(dot + 1);
         if (tail.equals("cells")) return new Target(Type.CELLS, kind, "", 0, 0);
         if (tail.equals("row_height")) return new Target(Type.ROW_HEIGHT, kind, "", 0, 0);
+        // Home's top row: the status items at the top of the screen.
+        if (tail.equals("top")) return kind == DockLayoutKind.HOME ? new Target(Type.TOP, kind, "", 0, 0) : null;
         if (!tail.startsWith("row.")) return null;
         String[] parts = tail.substring("row.".length()).split("\\.", -1);
         int row = number(parts[0], 1);
@@ -237,6 +239,10 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 return declaration.described(layout + " Dock row " + target.row,
                     "The buttons and blocks on row " + target.row + " of the " + layout + " Dock, left to right.")
                     .shownAs("keys, buttons and blocks; . is an empty cell", "not set");
+            case TOP:
+                return declaration.described("Home top row",
+                    "The status items at the top of Home, left to right.")
+                    .shownAs("status items; . is an empty cell", "not set");
             case SHOW:
                 return declaration.described(layout + " Dock row " + target.row + " shown",
                     "When row " + target.row + " of the " + layout + " Dock shows.")
@@ -279,7 +285,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             }
             for (String id : lines.keySet()) if (id.startsWith(prefix + ".")) add(all, id);
             if (!stored) continue;
-            List<DockRow> rows = layouts.of(kind).rows();
+            List<DockRow> rows = dockRows(layouts.of(kind));
             // The page after each row's last: taking it away takes every later page of the reader's.
             for (int row = 1; row <= rows.size(); row++) {
                 add(all, prefix + ".row." + row + ".page." + (rows.get(row - 1).pages().size() + 1));
@@ -287,8 +293,18 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
             for (int row = rows.size() + 1; row <= MOST_ROWS; row++) {
                 add(all, prefix + ".row." + row);
             }
+            // An empty top row is listed too, so an export takes another Dock's away.
+            if (kind == DockLayoutKind.HOME && !lines.containsKey(prefix + ".top")) add(all, prefix + ".top");
         }
         return all;
+    }
+
+    /** The rows that are numbered: every row but Home's top row, which has a line of its own. */
+    @NonNull
+    private static List<DockRow> dockRows(@NonNull DockLayout layout) {
+        List<DockRow> rows = new ArrayList<>(layout.rows().size());
+        for (DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
+        return rows;
     }
 
     private static void add(@NonNull List<SettingDeclaration> into, @NonNull String id) {
@@ -304,11 +320,15 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
     public boolean removed(@NonNull SettingDeclaration declaration) {
         Target target = parse(declaration.id);
         if (target == null || target.kind == null) return false;
+        if (target.type == Type.TOP) {
+            return mStore.isStored(target.kind)
+                && com.termux.app.controlbar.dock.StatusItems.top(mStore.current().of(target.kind)).isEmpty();
+        }
         if (target.type != Type.ROW && target.type != Type.PAGE) return false;
         if (target.row > MOST_ROWS || !mStore.isStored(target.kind)) return false;
         DockLayouts layouts = mStore.current();
         if (target.kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return false;
-        List<DockRow> rows = layouts.of(target.kind).rows();
+        List<DockRow> rows = dockRows(layouts.of(target.kind));
         if (target.type == Type.ROW) return target.row > rows.size();
         return target.row <= rows.size() && target.page > rows.get(target.row - 1).pages().size();
     }

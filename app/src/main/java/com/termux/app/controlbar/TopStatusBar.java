@@ -22,9 +22,9 @@ public final class TopStatusBar {
         return ControlBarPlacement.edgeGapPx(0f, barHeightPx, PageSegments.heightPx(barHeightPx, density));
     }
 
-    /** Whether the bar stands: status on top, Home in front, and the dock itself shown. */
-    public static boolean shown(@Nullable String place, boolean home, boolean dockShown) {
-        return StatusPlacement.TOP.equals(StatusPlacement.of(place)) && home && dockShown;
+    /** Whether the bar stands: the top row holds something, Home is in front, and the dock itself is shown. */
+    public static boolean shown(boolean held, boolean home, boolean dockShown) {
+        return held && home && dockShown;
     }
 
     /** The bar's length across a window {@code windowPx} wide, px. */

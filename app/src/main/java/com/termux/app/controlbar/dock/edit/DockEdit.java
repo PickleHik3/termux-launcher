@@ -60,6 +60,9 @@ public final class DockEdit {
     private static final String NO_ROOM_WIDTH = "There is no room to make it that wide.";
     /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
     public static final int KEEP_LINE = -1;
+    /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
+    public static final String TOP_ROW_STAYS = "The top row stays at the top.";
+
     /** A tall item dropped where its lines run past the row's last line. */
     public static final String TOO_TALL_THERE = "It is too tall to stand there: drop it higher, or make it shorter first.";
     private static final String NO_ROOM_HEIGHT = "There is no room to make it that tall.";
@@ -710,6 +713,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         if (row(layout, row) == null) return Result.refused(NO_ROW);
+        if (layout.rows().get(row).isTop()) return Result.refused(TOP_ROW_STAYS);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.remove(row);
         return finish(layouts, kind, layout.withRows(rows), null);
@@ -722,6 +726,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         if (row(layout, from) == null || row(layout, to) == null) return Result.refused(NO_ROW);
+        if (layout.rows().get(from).isTop() || layout.rows().get(to).isTop()) return Result.refused(TOP_ROW_STAYS);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.add(to, rows.remove(from));
         // Rows change places whole: no item leaves a line, and the bands' indexes no longer match
@@ -738,6 +743,7 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
         if (found == null || show == null) return Result.refused(NO_ROW);
+        if (found.isTop() || show == DockRow.Show.TOP) return Result.refused(TOP_ROW_STAYS);
         return finish(layouts, kind, setRow(layout, row, found.withShow(show)), null);
     }
 
@@ -750,32 +756,8 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
         if (found == null) return Result.refused(NO_ROW);
+        if (found.isTop()) return Result.refused(TOP_ROW_STAYS);
         return finish(layouts, kind, setRow(layout, row, found.withEveryPage(everyPage)), null);
-    }
-
-    /** Shows {@code pieces} on the Status item at {@code spot} (its card's piece switches); the last piece stays on. */
-    @NonNull
-    public static Result setStatusPieces(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
-                                         @Nullable Spot spot, int pieces) {
-        Result guard = guard(layouts, kind);
-        if (guard != null) return guard;
-        DockLayout layout = layouts.of(kind);
-        int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
-        List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
-        DockItem old = items.get(at);
-        if (old.block() != DockBlock.STATUS) return Result.refused(NO_ITEM);
-        DockItem shown = old.withPieces(pieces);
-        int least = StatusPieces.minCells(shown);
-        if (shown.width() < least) {
-            // A piece turned on needs its room: the Status grows to the right when the cells are free.
-            shown = shown.withWidth(least);
-            boolean room = shown.end() <= layout.cells();
-            for (int i = 0; room && i < items.size(); i++) if (i != at && items.get(i).overlaps(shown)) room = false;
-            if (!room) return Result.refused("The Status needs " + least + " cells for those pieces, and there is no room beside it.");
-        }
-        items.set(at, shown);
-        return finish(layouts, kind, setPage(layout, spot.row, spot.page, items), spot);
     }
 
     /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */
@@ -924,6 +906,15 @@ public final class DockEdit {
             case MARKS: return "marks";
             case READINGS: return "readings";
             case STATUS: return "Status";
+            case CPU: return "CPU";
+            case MEMORY: return "memory";
+            case GPU: return "GPU";
+            case BATTERY: return "battery";
+            case WEATHER: return "weather";
+            case NOTIFICATIONS: return "notifications";
+            case TEXT_SIZE: return "text size";
+            case CLOCK: return "clock";
+            case MEDIA: return "Now playing";
             default: return "block";
         }
     }

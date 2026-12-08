@@ -67,26 +67,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Selects exactly {@code ids} (the newest last); an empty list clears the selection. */
         void selectThings(@NonNull List<String> ids);
 
-        /** The readings status shows ({@code BarReadingSwitches} words, "-" for none), or null. */
-        @Nullable
-        default String readings() {
-            return null;
-        }
-
-        /** Shows the readings {@code shown} names, as one step of the visit (a Readings block's card). */
-        default void setReadings(@NonNull String shown) {
-        }
-
-        /** Where status stands ({@code StatusPlacement}: dock, top or hidden), or null. */
-        @Nullable
-        default String statusPlace() {
-            return null;
-        }
-
-        /** Moves status to {@code place}, as one step of the visit (the Dock card's Status row). */
-        default void setStatusPlace(@NonNull String place) {
-        }
-
         /** The Dock's form, {@code EditSession.Keyed.DOCK_DOCKED} or {@code DOCK_FLOATING}, or null. */
         @Nullable
         default String form() {
@@ -154,9 +134,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     private boolean mStripOpen;
     @Nullable private Selection mStripFor;
     /** The readings and the form the card up was built with, read again when edit mode refreshes. */
-    @Nullable private String mShownReadings;
     @Nullable private String mShownForm;
-    @Nullable private String mShownStatus;
     @Nullable private FrameLayout mDockHolder;
     /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
     @NonNull private List<String> mPushed = Collections.emptyList();
@@ -288,7 +266,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return this;
         });
         DockEditorController controller = new DockEditorController(host);
-        controller.setStatusPlaceSource(host::statusPlace);
         // A tap on an empty cell, and the Dock card's Add, open the one Add sheet on the Dock.
         // A hold on an empty cell, and the Dock card's Add, open quick add's menu.
         mController = controller;
@@ -485,7 +462,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (target.kind == Kind.ROW_HANDLE) return rowThing(target.row);
         if (target.kind != Kind.ITEM || target.item == null) return null;
         // The status bar's reserved cells are neither selected nor moved.
-        if (controller.isReserved(target.item.spot)) return null;
         return itemThing(target.item.spot);
     }
 
@@ -531,7 +507,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         for (DockEditorStage.Row row : geometry.rows) {
             out.add(rowThing(row.index));
             for (Item item : row.items) {
-                if (!controller.isReserved(item.spot)) out.add(itemThing(item.spot));
+                out.add(itemThing(item.spot));
             }
         }
     }
@@ -603,7 +579,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
         DockEdit.Spot spot = spotOf(thing.id);
         Item item = spot == null ? null : geometry().item(spot);
-        if (item == null || mController.isReserved(spot)) return false;
+        if (item == null) return false;
         DockEditorStage.Row shown = geometry().row(spot.row);
         int cell = shown == null ? spot.first : DockEditorGestures.cellAt(shown, lx);
         if (cell < item.spot.first || cell >= item.spot.first + item.width) cell = item.spot.first;
@@ -684,7 +660,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorOverlay overlay = mOverlay;
         DockEdit.Spot spot = spotOf(handle.thingId);
         Item item = spot == null ? null : geometry().item(spot);
-        if (overlay == null || item == null || mController == null || mController.isReserved(spot)) return false;
+        if (overlay == null || item == null || mController == null) return false;
         origin();
         if (HANDLE_CORNER.equals(handle.handle)) {
             return overlay.beginDriven(new Target(Kind.HANDLE_CORNER, spot.row, spot.first, item),
@@ -1211,55 +1187,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockBoardMeter.freeCells(controller.layout(), controller.typing(), controller.page());
     }
 
-    /** Where the status block stands in the Dock in front, or null with none. */
-    @Nullable
-    private DockEdit.Spot statusSpot() {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return null;
-        List<com.termux.app.controlbar.dock.DockRow> rows = controller.layout().rows();
-        for (int r = 0; r < rows.size(); r++) {
-            com.termux.app.controlbar.dock.DockRow row = rows.get(r);
-            int page = com.termux.app.controlbar.DockPages.rowPage(row, controller.page());
-            for (DockItem item : row.itemsOf(page)) {
-                if (item.block() == DockBlock.STATUS) return DockEdit.Spot.of(r, page, item.first());
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private DockItem statusItem() {
-        DockEdit.Spot spot = statusSpot();
-        return spot == null || mController == null ? null : mController.itemAt(spot);
-    }
-
-    @Override
-    public int statusWidth() {
-        DockItem item = statusItem();
-        return item == null ? -1 : item.width();
-    }
-
-    @Override
-    public void setStatusWidth(int cells) {
-        DockEdit.Spot spot = statusSpot();
-        DockItem item = statusItem();
-        if (spot == null || item == null || mController == null) return;
-        int least = com.termux.app.controlbar.dock.StatusPieces.minCells(item);
-        mController.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(least, cells)));
-    }
-
-    @Override
-    public int statusPieces() {
-        DockItem item = statusItem();
-        return item == null ? -1 : item.pieces();
-    }
-
-    @Override
-    public void setStatusPieces(int pieces) {
-        DockEdit.Spot spot = statusSpot();
-        if (spot != null && mController != null) mController.setStatusPieces(spot, pieces);
-    }
-
     /** The last removal notice's action, for a test. */
     @Nullable private Runnable mLastUndo;
 
@@ -1325,12 +1252,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
         @Override public void refresh() {
             if (mView == null || mHolder != mView) return;
-            // Only the values edit mode keeps (Undo of a Readings or Form step); the model's own
-            // changes come through the screen's refresh.
-            boolean stale = mView == mDockHolder
-                ? !Objects.equals(formShown(), mShownForm) || !Objects.equals(mEditMode.statusPlace(), mShownStatus)
-                : !Objects.equals(readingsShown(), mShownReadings);
-            if (stale) render();
+            // Only the value edit mode keeps (Undo of a Form step); the model's own changes come
+            // through the screen's refresh.
+            if (mView == mDockHolder && !Objects.equals(formShown(), mShownForm)) render();
         }
 
         @Override public void hidden() {
@@ -1360,7 +1284,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             shows = DockEditorCards.shows(card, controller);
         } else if (dock) {
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
-                controller.extraKeysCardShown(), formShown(), mEditMode.statusPlace());
+                controller.extraKeysCardShown(), formShown());
         } else {
             if (!controller.selection().equals(mStripFor)) {
                 // A new selection starts as the strip; its form opens on a tap.
@@ -1368,13 +1292,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 mStripOpen = false;
             }
             shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
-                controller.typing(), readingsShown(), mArranging, mArranging && mStripOpen);
+                controller.typing(), mArranging, mArranging && mStripOpen);
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;
         mShownForm = dock ? formShown() : null;
-        mShownStatus = dock ? mEditMode.statusPlace() : null;
-        mShownReadings = dock ? null : readingsShown();
         holder.removeAllViews();
         if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
             DockEditorCards.build(card, holder, controller, host);
@@ -1390,16 +1312,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Nullable
     private String formShown() {
         return mEditMode.form();
-    }
-
-    /** The readings shown, when the one thing selected is a Readings block (its card chooses them); else null. */
-    @Nullable
-    private String readingsShown() {
-        DockEditorController controller = mController;
-        DockItem item = controller == null ? null : controller.itemAt(controller.selection().single());
-        boolean shows = item != null && (item.block() == DockBlock.READINGS || (item.block() == DockBlock.STATUS
-            && com.termux.app.controlbar.dock.StatusPieces.has(item.pieces(), com.termux.app.controlbar.dock.StatusPieces.READINGS)));
-        return shows ? mEditMode.readings() : null;
     }
 
     /** The replace glyph: the table opens as the Replace sub-page. */
@@ -1575,7 +1487,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.shelf(context, controller.layout(), controller.kind(), host.statusPlace());
+        return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
     /** The item the table placed with a tap, until the Dock has laid out its place and it has flashed. */
@@ -1670,7 +1582,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (replacing == null) return button != null || block != null || entryOf(item) != null;
         DockEdit.Spot spot = spotOf(replacing);
         DockItem old = controller.itemAt(spot);
-        if (old == null || controller.isReserved(old)) return false;
+        if (old == null) return false;
         if (button != null) return true;
         return block != null && spot.page == 0 && old.width() >= block.minCells();
     }
@@ -1697,7 +1609,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.items(context, controller.layout(), controller.kind(), host.statusPlace());
+        return DockAddEntries.items(context, controller.layout(), controller.kind());
     }
 
     @Nullable

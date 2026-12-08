@@ -78,8 +78,10 @@ public class DockPickerCatalogueTest {
     @Test
     public void blocksAreOnlyThoseNotAlreadyPlaced() {
         List<DockPickerCatalogue.Entry> all = of(DockPickerCatalogue.Group.BLOCKS, DockLayout.empty());
-        // Status as one item on Home, no separate pieces and no A–Z strip (the Apps row's option).
-        assertEquals(java.util.Arrays.asList("block:apps", "block:status"), blockIds(all));
+        // The Apps row, then each status item; no older form of status and no A–Z strip (the Apps row's option).
+        assertEquals(java.util.Arrays.asList("block:apps", "block:chip", "block:marks", "block:cpu", "block:memory",
+            "block:gpu", "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
+            "block:media"), blockIds(all));
         DockLayout home = DockLayoutDefaults.home(true, false, true);
         Set<String> offered = new HashSet<>();
         for (DockPickerCatalogue.Entry entry : of(DockPickerCatalogue.Group.BLOCKS, home)) offered.add(entry.id);
@@ -89,9 +91,12 @@ public class DockPickerCatalogueTest {
         assertFalse(offered.contains("block:marks"));
         assertFalse(offered.contains("block:readings"));
         assertFalse(offered.contains("block:status"));
-        assertEquals(0, offered.size());
+        assertFalse(offered.contains("block:cpu"));
+        // What the shipped Home does not hold is still offered.
+        assertEquals(new HashSet<>(java.util.Arrays.asList("block:gpu", "block:notifications", "block:text_size",
+            "block:clock", "block:media")), offered);
         // Null reads as an empty layout.
-        assertEquals(2, of(DockPickerCatalogue.Group.BLOCKS, null).size());
+        assertEquals(all.size(), of(DockPickerCatalogue.Group.BLOCKS, null).size());
     }
 
     @Test
@@ -101,7 +106,7 @@ public class DockPickerCatalogueTest {
         DockEdit.Result removed = DockEdit.remove(shipped, home, DockEdit.Spot.of(0, 0, 0));
         assertTrue(removed.message(), removed.isOk());
         DockLayout layout = removed.layouts().of(home);
-        assertTrue(has(of(DockPickerCatalogue.Group.BLOCKS, layout), "block:status"));
+        assertTrue(has(of(DockPickerCatalogue.Group.BLOCKS, layout), "block:chip"));
     }
 
     @Test
@@ -172,81 +177,9 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
-    public void statusBlocksAreOfferedOnlyWhileTheDockHoldsTheRow() {
-        DockLayout empty = DockLayout.empty();
-        List<String> inDock = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, "dock"));
-        assertTrue(inDock.contains("block:status"));
-        assertFalse(inDock.contains("block:chip"));
-        assertFalse(inDock.contains("block:marks"));
-        assertFalse(inDock.contains("block:readings"));
-        for (String place : new String[] {"top", "hidden"}) {
-            List<String> ids = blockIds(DockPickerCatalogue.entries(empty, null, DockLayoutKind.HOME, place));
-            assertFalse(place, ids.contains("block:chip"));
-            assertFalse(place, ids.contains("block:marks"));
-            assertFalse(place, ids.contains("block:readings"));
-            assertFalse(place, ids.contains("block:status"));
-            assertTrue(place, ids.contains("block:apps"));
-            assertFalse(place, ids.contains("block:az"));
-        }
-    }
-
-    @Test
-    public void theOlderOverloadsStayInTheDock() {
-        assertEquals(DockPickerCatalogue.entries(DockLayout.empty()).size(),
-            DockPickerCatalogue.entries(DockLayout.empty(), null, DockLayoutKind.HOME, "dock").size());
-    }
-
-    /** A Workspace's place chip is its own, so it is offered under every place while it is unplaced. */
-    @Test
-    public void aWorkspacesPlaceChipIsOfferedUnderEveryPlace() {
-        DockLayout placed = DockLayoutDefaults.shipped(true, false, false).of(DockLayoutKind.TERMINAL);
-        DockLayout unplaced = DockLayout.empty();
-        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
-            for (String place : new String[] {"dock", "top", "hidden"}) {
-                assertTrue(kind + " " + place, blockIds(
-                    DockPickerCatalogue.entries(unplaced, null, kind, place)).contains("block:chip"));
-                assertFalse(kind + " " + place, blockIds(
-                    DockPickerCatalogue.entries(placed, null, kind, place)).contains("block:chip"));
-            }
-        }
-        // Home's chip is a status item: not offered once status stands elsewhere.
-        assertFalse(blockIds(DockPickerCatalogue.entries(unplaced, null, DockLayoutKind.HOME, "top"))
-            .contains("block:chip"));
-    }
-
-    @Test
-    public void workspaceDoesNotOfferInactiveReadings() {
-        // The status row is Home's: its marks and readings are offered only to the bar holding it,
-        // never to a Workspace's Dock; the Workspace chip is offered under every place.
-        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS}) {
-            for (String place : new String[] {"top", "hidden", "dock"}) {
-                List<String> ids = blockIds(DockPickerCatalogue.entries(DockLayout.empty(), null, kind, place));
-                assertFalse(kind + " " + place, ids.contains("block:readings"));
-                assertFalse(kind + " " + place, ids.contains("block:marks"));
-                assertTrue(kind + " " + place, ids.contains("block:chip"));
-            }
-        }
-    }
-
-    @Test
-    public void theStatusBarsOwnListHoldsTheStatusBlocksItDoesNotDraw() {
-        List<String> all = blockIds(DockPickerCatalogue.statusBarEntries(null));
-        assertEquals(java.util.Collections.<String>emptyList(), all);
-        DockLayout partial = DockLayout.of(java.util.Collections.singletonList(
-            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true,
-                java.util.Collections.singletonList(
-                    com.termux.app.controlbar.dock.DockItem.block(DockBlock.PLACE, 0, 2)))));
-        // Loose pieces with no Status offer the missing pieces; a row holding none offers Status.
-        assertEquals(java.util.Arrays.asList("block:marks", "block:readings"),
-            blockIds(DockPickerCatalogue.statusBarEntries(partial)));
-        assertEquals(java.util.Collections.singletonList("block:status"),
-            blockIds(DockPickerCatalogue.statusBarEntries(DockLayout.empty())));
-    }
-
-    @Test
     public void anOldActionIdIsNotOfferedBesideItsSuccessor() {
         List<String> tools = java.util.Arrays.asList("window.new_left", "window.new");
-        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME, null);
+        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME);
         assertTrue(has(entries, "action:window.new"));
         assertFalse(has(entries, "action:window.new_left"));
     }
