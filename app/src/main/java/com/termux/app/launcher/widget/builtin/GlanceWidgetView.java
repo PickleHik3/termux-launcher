@@ -1,28 +1,14 @@
 package com.termux.app.launcher.widget.builtin;
 
-import android.app.AlarmManager;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.Intent;
-import android.text.format.DateFormat;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.statusbar.WeatherController;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
 
 /**
  * The first look of the day (glossary: Glance), at 4×1 and 2×1: the date and the weather now on
