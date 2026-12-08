@@ -201,6 +201,8 @@ public class EditModeScreenRenderTest extends SweepBase {
 
         ArrangeRig() {
             super(0);
+            // The wallpaper frame the panel's backing shows: a visible sky, so the render shows the fill.
+            frame.eraseColor(0xFF2F5B7A);
             // The Dock editor's overlay stands in the editor layer, under edit mode's own views.
             layer.setId(com.termux.app.window.WindowLayer.EDITOR.hostId());
             float density = activity.getResources().getDisplayMetrics().density;
@@ -304,8 +306,37 @@ public class EditModeScreenRenderTest extends SweepBase {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
         assertTrue("Arrange stands", rig.controller.isArranging());
-        write(prefix + "-arrange", rig.shot());
+        Bitmap shot = rig.shot();
+        write(prefix + "-arrange", shot);
+        // The count is never cut and every stepper stands inside the line, whatever the width and font scale.
+        android.widget.TextView meter = rig.controller.boardMeter();
+        assertNotNull(meter);
+        assertNotNull(meter.getLayout());
+        org.junit.Assert.assertEquals("the count is not ellipsized", 0, meter.getLayout().getEllipsisCount(0));
+        ViewGroup line = (ViewGroup) meter.getParent();
+        int fit = 0;
+        for (View step : steppers(line)) {
+            int[] at = new int[2];
+            int[] lineAt = new int[2];
+            step.getLocationOnScreen(at);
+            line.getLocationOnScreen(lineAt);
+            assertTrue("a stepper stands inside the line", at[0] >= lineAt[0] && at[0] + step.getWidth() <= lineAt[0] + line.getWidth());
+            assertTrue("a stepper keeps its 44dp target",
+                step.getWidth() >= 44 * rig.activity.getResources().getDisplayMetrics().density - 1);
+            fit++;
+        }
+        org.junit.Assert.assertEquals("all four steppers", 4, fit);
         rig.controller.leave();
+    }
+
+    private static java.util.List<View> steppers(@NonNull ViewGroup group) {
+        java.util.List<View> out = new java.util.ArrayList<>();
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof ViewGroup) out.addAll(steppers((ViewGroup) child));
+            else if (child.getContentDescription() != null) out.add(child);
+        }
+        return out;
     }
 
     private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
@@ -369,7 +400,21 @@ public class EditModeScreenRenderTest extends SweepBase {
 
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     @Test public void arrangeLandscape() throws IOException {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        rig.shot();
+        MiniatureStage stage = (MiniatureStage) rig.controller.stageView();
+        MiniatureGeometry.Pose pose = rig.controller.pose();
+        assertNotNull(pose);
+        float y = (pose.top + pose.bottom) / 2f;
+        assertTrue("the panel's left edge is wallpaper, not bare", stage.backingAt(pose.left + 3f, y));
+        rig.controller.leave();
         shootArrange("landscape");
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test public void arrangeLargeTextNarrow() throws IOException {
+        shootArrange("large-text-narrow");
     }
 
     @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)

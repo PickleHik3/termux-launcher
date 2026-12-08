@@ -171,6 +171,26 @@ public class DockEditorControllerTest {
         assertTrue(controller.selection().isEmpty());
     }
 
+    /** A grid step that takes the aimed cell away drops the aim; an aim that still stands is kept. */
+    @Test
+    public void gridStepClearsAnAimThatNoLongerExists() {
+        controller.open();
+        int cells = stored.of(DockLayoutKind.TERMINAL).cells();
+        controller.aimAt(emptyCell(0, 1));
+        assertNotNull(controller.addAim());
+        controller.stepCells(-1);
+        assertEquals(cells - 1, stored.of(DockLayoutKind.TERMINAL).cells());
+        assertNotNull("an aim on a cell that stays survives", controller.addAim());
+        controller.aimAt(emptyCell(0, cells - 2));
+        controller.stepCells(-1);
+        assertEquals(cells - 2, stored.of(DockLayoutKind.TERMINAL).cells());
+        assertNull("the aimed cell went with the column", controller.addAim());
+    }
+
+    private static DockEditorGestures.Target emptyCell(int row, int cell) {
+        return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell, null, 0);
+    }
+
     @Test
     public void aRefusedStepSaysTheModelsWordsAndLeavesTheStoreAlone() {
         controller.open();

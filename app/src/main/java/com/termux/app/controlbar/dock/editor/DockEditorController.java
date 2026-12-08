@@ -1647,8 +1647,22 @@ public final class DockEditorController {
         if (select != null) mSelection = Selection.item(select);
         else mSelection = stillStanding(followRows(mSelection, rowMap));
         clampPage();
+        dropStaleAim();
         refresh();
         return true;
+    }
+
+    /**
+     * Arrange's aim goes when the step took its cell away (a column or the row gone), so the next
+     * tile falls back to the first free place; an aim that still stands is kept.
+     */
+    private void dropStaleAim() {
+        AddVisit add = mAdd;
+        if (add == null || add.inForm || add.at == null) return;
+        DockEdit.Spot at = add.at;
+        List<DockRow> rows = layout().rows();
+        if (at.row < rows.size() && at.first < layout().cells() && at.line < rows.get(at.row).lines()) return;
+        mAdd = null;
     }
 
     /** Row {@code removed} went: later rows moved up one. */

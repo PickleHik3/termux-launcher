@@ -26,8 +26,9 @@ public interface AddTarget {
     }
 
     /**
-     * The size a new {@code item} takes and the largest it may grow to, into {@code out}: columns,
-     * rows, most columns, most rows. False where this target has no sizes for it.
+     * The size a new {@code item} takes and its range, into {@code out}: columns, rows (the tile's
+     * drawing), most columns, most rows, fewest columns, fewest rows (the range's start). False
+     * where this target has no sizes for it.
      */
     default boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
         return false;

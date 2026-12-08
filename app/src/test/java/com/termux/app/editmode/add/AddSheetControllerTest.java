@@ -90,6 +90,38 @@ public class AddSheetControllerTest {
         assertTrue("the shelf has tiles", flow.getChildCount() > 0);
     }
 
+    /** A finger that moves past touch slop before the hold fires neither adds nor carries; a tap still adds. */
+    @Test public void shelfSwipeBeforeHoldDoesNotAddOrCarry() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        f.providers.add(dock);
+        View shelf = f.sheet.shelf(f.activity);
+        f.layer.addView(shelf, new FrameLayout.LayoutParams(1000, ViewGroup.LayoutParams.WRAP_CONTENT));
+        ViewGroup flow = (ViewGroup) ((ViewGroup) shelf).getChildAt(0);
+        flow.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        flow.layout(0, 0, 1000, flow.getMeasuredHeight());
+        View tile = flow.getChildAt(0);
+        long t = android.os.SystemClock.uptimeMillis();
+        float x = tile.getWidth() / 2f;
+        float y = tile.getHeight() / 2f;
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        // Sideways inside a wide tile, past slop, then the hold's time passes.
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE,
+            x + 0.4f * tile.getWidth(), y, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 2100, android.view.MotionEvent.ACTION_UP,
+            x + 0.4f * tile.getWidth(), y, 0));
+        assertEquals("a swipe adds nothing", 0, dock.placed.size());
+        assertEquals("a swipe carries nothing", 0, dock.left + dock.dropped);
+        // A plain tap still adds.
+        long u = android.os.SystemClock.uptimeMillis();
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(u, u, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        tile.dispatchTouchEvent(android.view.MotionEvent.obtain(u, u + 30, android.view.MotionEvent.ACTION_UP, x, y, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("a tap adds", 1, dock.placed.size());
+    }
+
     /** Each tab names what it searches; Pages has nothing to search and hides the field. */
     @Test public void eachTabHasItsOwnSearchHintAndPagesHasNone() {
         Fixture f = new Fixture();

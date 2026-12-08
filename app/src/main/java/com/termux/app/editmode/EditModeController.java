@@ -3048,7 +3048,7 @@ public final class EditModeController {
     @Nullable private LinearLayout mArrangeHead;
     @Nullable private EditCardTabs mLayoutSwitch;
     @Nullable private EditGlyphButton mTypingButton;
-    @Nullable private LinearLayout mBoardLine;
+    @Nullable private ViewGroup mBoardLine;
     @Nullable private TextView mBoardMeter;
     @Nullable private TextView mCellsValue;
     @Nullable private TextView mRowsValue;
@@ -3160,8 +3160,10 @@ public final class EditModeController {
 
     /** The Dock editor's form came up or went away in Arrange: the sheet shows it, or the shelf again. */
     private void arrangeFormChanged() {
-        if (!isOpen() || !mArranging || !ThingIds.DOCK.equals(mSelection.primary())) return;
-        showShelf();
+        if (!isOpen() || !mArranging) return;
+        // Whatever of the Dock is selected (the Dock, a row, an item): the form takes the sheet's
+        // place, and the strip and shelf come back with it gone.
+        showCardFor(mSelection.primary(), false);
     }
 
     /** A form or question the Dock editor asks while Arrange stands, in the sheet's place; false when none is up. */
@@ -3324,7 +3326,7 @@ public final class EditModeController {
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
         if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
         refreshStripHint();
-        int shelfFor = (free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front;
+        int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
         if (mShelfCard != null && mShelfCard.getVisibility() == View.VISIBLE && shelfFor != mShelfFor
             && mAddSheet != null) {
             mShelfFor = shelfFor;
@@ -3412,27 +3414,28 @@ public final class EditModeController {
 
     /** Arrange's meter line: "22 of 40 cells used" at the start, the Cells and Rows steppers at the end. */
     @NonNull
-    private LinearLayout buildBoardLine(@NonNull Context context) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(GAP_DP), 0, 0, 0);
+    private ViewGroup buildBoardLine(@NonNull Context context) {
         mBoardMeter = buildBoardMeter(context);
-        line.addView(mBoardMeter, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        line.addView(boardLabel(context, R.string.dock_board_cells));
+        LinearLayout cells = new LinearLayout(context);
+        cells.setGravity(Gravity.CENTER_VERTICAL);
+        cells.addView(boardLabel(context, R.string.dock_board_cells));
         mFewerCells = boardStep(context, "\u2212", R.string.dock_board_fewer_cells, view -> stepBoard(true, -1));
-        line.addView(mFewerCells);
+        cells.addView(mFewerCells);
         mCellsValue = boardLabel(context, 0);
-        line.addView(mCellsValue);
+        cells.addView(mCellsValue);
         mMoreCells = boardStep(context, "+", R.string.dock_board_more_cells, view -> stepBoard(true, 1));
-        line.addView(mMoreCells);
-        line.addView(boardLabel(context, R.string.dock_board_rows));
+        cells.addView(mMoreCells);
+        LinearLayout rows = new LinearLayout(context);
+        rows.setGravity(Gravity.CENTER_VERTICAL);
+        rows.addView(boardLabel(context, R.string.dock_board_rows));
         mFewerRows = boardStep(context, "\u2212", R.string.dock_board_fewer_rows, view -> stepBoard(false, -1));
-        line.addView(mFewerRows);
+        rows.addView(mFewerRows);
         mRowsValue = boardLabel(context, 0);
-        line.addView(mRowsValue);
+        rows.addView(mRowsValue);
         mMoreRows = boardStep(context, "+", R.string.dock_board_more_rows, view -> stepBoard(false, 1));
-        line.addView(mMoreRows);
+        rows.addView(mMoreRows);
+        BoardLine line = new BoardLine(context, mBoardMeter, cells, rows, dp(GAP_DP) / 2);
+        line.setPadding(dp(GAP_DP), 0, 0, 0);
         return line;
     }
 
@@ -3475,8 +3478,6 @@ public final class EditModeController {
         meter.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
         meter.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        meter.setSingleLine(true);
-        meter.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return meter;
     }
 
@@ -4375,8 +4376,9 @@ public final class EditModeController {
         }
         // Arrange has its own shelf: no Add in the bar.
         bar.setAddShown(!mArranging);
-        if (mArranging && ThingIds.DOCK.equals(mSelection.primary())) {
-            // The shelf: the path reads the whole way, Home > Dock > Arrange (or Terminal > ...).
+        if (mArranging) {
+            // The board stands whatever of the Dock is selected: the path reads the whole way,
+            // Home > Dock > Arrange (or Terminal > ...).
             Thing dock = mThings.find(ThingIds.DOCK);
             boolean onHome = !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
             List<BarPath.Segment> path = new java.util.ArrayList<>(3);
@@ -4700,6 +4702,18 @@ public final class EditModeController {
             board.boardVisible(mHoleAt[0] + left, mHoleAt[1] + top, mHoleAt[0] + right, mHoleAt[1] + bottom);
         }
         if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
+        if (mStage != null && mMiniature != null) {
+            if (to.board() && mHost instanceof LooksHost && mRoom != null) {
+                // The panel is wallpaper to its edges where the scaled shell does not reach.
+                MiniatureMapper map = mMiniature.mapper();
+                mStage.setBacking(((LooksHost) mHost).wallpaperFrame(),
+                    map.toScreenX(mShellAt[0]) - mOverlayAt[0], map.toScreenY(mShellAt[1]) - mOverlayAt[1],
+                    map.toScreenX(mShellAt[0] + mRoom.shellWidth) - mOverlayAt[0],
+                    map.toScreenY(mShellAt[1] + mRoom.shellHeight) - mOverlayAt[1]);
+            } else {
+                mStage.setBacking(null, 0f, 0f, 0f, 0f);
+            }
+        }
         if (mArrangeGround != null && to.board()) {
             // The sheet's hole is the board panel, in the sheet's own px (it stands at the pose's columnTop).
             mArrangeGround.setHole(left, top - to.columnTop, right, bottom - to.columnTop, to.radiusPx);

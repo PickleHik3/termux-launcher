@@ -704,6 +704,37 @@ public class MiniatureShellTest {
         assertTrue(controller.isArranging());
     }
 
+    /** A free-cell tap selects a row: Macro or App then open the full form over the shelf, and Back restores the row. */
+    @Test public void arrangeOpensTheFullFormFromASelectedItemAndBackRestoresIt() {
+        FakeBoard board = arrange();
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
+        assertFalse(says(layer, "FORM"));
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the form replaces the strip and the shelf", says(layer, "FORM"));
+        board.form = false;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertFalse("Back takes the form away", says(layer, "FORM"));
+        assertEquals("the selected item stays selected", board.key.id, controller.selectedThing());
+        assertTrue(controller.isArranging());
+    }
+
+    /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
+    @Test public void arrangeKeepsItsPathWhenSelectionChanges() {
+        FakeBoard board = arrange();
+        assertTrue("the Dock", says(layer, "Arrange"));
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertTrue("an item selected", says(layer, "Arrange"));
+        controller.select(ThingIds.DOCK);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the Dock again", says(layer, "Arrange"));
+    }
+
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {
         FakeBoard board = arrange();
         board.form = true;

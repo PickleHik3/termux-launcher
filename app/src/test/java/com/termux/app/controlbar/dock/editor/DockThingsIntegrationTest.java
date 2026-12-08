@@ -666,6 +666,46 @@ public class DockThingsIntegrationTest {
         assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
     }
 
+    /** Arrange's shelf: every kind the layout can hold stands as its own tile, the doors last; App opens its form. */
+    @Test
+    public void arrangeShelfOffersAllKindsForEachLayout() {
+        open();
+        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.HOME}) {
+            controller().chooseKind(kind);
+            List<AddItem> items = things.shelfItems(activity);
+            assertNotNull(items);
+            List<String> top = new java.util.ArrayList<>();
+            for (AddItem item : items) if (com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) top.add(item.key);
+            String where = kind.name() + " shelf " + top;
+            assertTrue(where, top.contains("block:apps"));
+            assertTrue(where, top.contains(kind == DockLayoutKind.HOME ? "block:status" : "block:chip"));
+            for (com.termux.app.controlbar.ControlBarTool tool : new com.termux.app.controlbar.ControlBarTool[] {
+                com.termux.app.controlbar.ControlBarTool.NAVIGATION, com.termux.app.controlbar.ControlBarTool.NEW_TERMINAL,
+                com.termux.app.controlbar.ControlBarTool.MOUSE_MODE, com.termux.app.controlbar.ControlBarTool.DRAWER,
+                com.termux.app.controlbar.ControlBarTool.SEARCH}) {
+                assertTrue(where + " " + tool, top.contains("action:" + com.termux.app.controlbar.ControlBarToolOrder.id(tool)));
+            }
+            assertEquals(where, java.util.Arrays.asList(com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_KEYS, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_MACRO,
+                com.termux.app.controlbar.dock.edit.DockPickerCatalogue.FORM_APP, com.termux.app.controlbar.dock.edit.DockPickerCatalogue.PAGE_CUSTOM), top.subList(top.size() - 4, top.size()));
+            for (AddItem item : items) {
+                if (!com.termux.app.editmode.add.DockShelf.GROUP.equals(item.group)) continue;
+                if (!item.key.startsWith("action:")) assertFalse(item.label, item.label.contains("›") || item.label.contains("…"));
+                assertTrue(item.label, things.canPlace(item, null));
+            }
+        }
+    }
+
+    /** The shelf's refresh key follows which blocks stand, not only how many cells are used. */
+    @Test
+    public void standingKeyFollowsPlacedBlocks() {
+        open();
+        controller().chooseKind(DockLayoutKind.HOME);
+        int home = things.standingKey();
+        assertNotEquals("Home's shipped Dock holds blocks", 0, home);
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertNotEquals("another layout, another key", home, things.standingKey());
+    }
+
     private static boolean hasBlock(@Nullable List<AddItem> items, @NonNull DockBlock block) {
         assertNotNull(items);
         for (AddItem item : items) {

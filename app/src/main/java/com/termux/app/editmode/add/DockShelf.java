@@ -22,6 +22,9 @@ import java.util.function.Predicate;
  */
 public final class DockShelf {
 
+    /** The group of an item that is a tile of the shelf's own top level; the rest are the doors' pages. */
+    public static final String GROUP = "SHELF";
+
     private DockShelf() {}
 
     /**
@@ -31,8 +34,18 @@ public final class DockShelf {
     @NonNull
     public static List<DockTable.Cell> cells(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
                                              @Nullable String page, @NonNull String back) {
+        boolean top = false;
+        for (AddItem item : items) if (GROUP.equals(item.group)) top = true;
         List<AddItem> offered = new ArrayList<>(items.size());
-        for (AddItem item : items) if (placeable.test(item)) offered.add(item);
+        for (AddItem item : items) {
+            if (top && (page == null) != GROUP.equals(item.group)) continue;
+            if (placeable.test(item)) offered.add(item);
+        }
+        if (top && page == null) {
+            List<DockTable.Cell> out = new ArrayList<>(offered.size());
+            for (AddItem item : offered) out.add(DockTable.cellOf(item));
+            return out;
+        }
         return DockTable.quickCells(offered, "", page, back);
     }
 
@@ -43,8 +56,8 @@ public final class DockShelf {
      */
     @NonNull
     public static String sizeWords(@NonNull int[] sizes, @NonNull String size, @NonNull String range) {
-        String least = String.format(java.util.Locale.ROOT, size, sizes[0], sizes[1]);
-        if (sizes[2] <= sizes[0] && sizes[3] <= sizes[1]) return least;
+        String least = String.format(java.util.Locale.ROOT, size, sizes[4], sizes[5]);
+        if (sizes[2] <= sizes[4] && sizes[3] <= sizes[5]) return least;
         return String.format(java.util.Locale.ROOT, range, least,
             String.format(java.util.Locale.ROOT, size, sizes[2], sizes[3]));
     }

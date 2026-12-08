@@ -31,10 +31,19 @@ public class DockShelfTest {
     /** A tile's size line: the default size, then the largest where the kind can grow (prototype 4). */
     @Test
     public void theSizeLineNamesTheDefaultAndTheLargest() {
-        assertEquals("1 × 1 to 12 × 4", DockShelf.sizeWords(new int[] {1, 1, 12, 4}, "%1$d × %2$d", "%1$s to %2$s"));
-        assertEquals("6 × 1 to 12 × 1", DockShelf.sizeWords(new int[] {6, 1, 12, 1}, "%1$d × %2$d", "%1$s to %2$s"));
+        assertEquals("1 × 1 to 12 × 4", DockShelf.sizeWords(new int[] {1, 1, 12, 4, 1, 1}, "%1$d × %2$d", "%1$s to %2$s"));
+        assertEquals("6 × 1 to 12 × 1", DockShelf.sizeWords(new int[] {6, 1, 12, 1, 6, 1}, "%1$d × %2$d", "%1$s to %2$s"));
         assertEquals("a kind that cannot grow names one size", "1 × 1",
-            DockShelf.sizeWords(new int[] {1, 1, 1, 1}, "%1$d × %2$d", "%1$s to %2$s"));
+            DockShelf.sizeWords(new int[] {1, 1, 1, 1, 1, 1}, "%1$d × %2$d", "%1$s to %2$s"));
+    }
+
+    /** A Terminal Place tile draws two cells wide, and its range starts at the least it can be narrowed to. */
+    @Test
+    public void placeFootprintUsesDefaultButRangeUsesMinimum() {
+        // columns, rows (the drawing), most columns, most rows, fewest columns, fewest rows
+        int[] place = {2, 1, 12, 2, 1, 1};
+        assertEquals("1 × 1 to 12 × 2", DockShelf.sizeWords(place, "%1$d × %2$d", "%1$s to %2$s"));
+        assertEquals("the footprint is the default", 2, place[0]);
     }
 
     /** Tiles flow left to right and wrap; a heading takes a row of its own. */

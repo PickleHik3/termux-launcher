@@ -79,6 +79,11 @@ public interface DockBoard {
         return 0;
     }
 
+    /** Which one-of-a-kind blocks stand on the Dock now, as bits: the shelf dims their tiles, and redraws when it changes. */
+    default int standingKey() {
+        return 0;
+    }
+
     /** Whether the Cells stepper can step by {@code by}; a step that cannot is refused with its words. */
     default boolean canStepCells(int by) {
         return false;

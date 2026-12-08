@@ -1433,7 +1433,18 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.items(context, null, controller.kind(), host.statusPlace());
+        return DockAddEntries.shelf(context, null, controller.kind(), host.statusPlace());
+    }
+
+    @Override
+    public int standingKey() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return 0;
+        int key = 0;
+        for (DockBlock block : DockBlock.values()) {
+            if (DockPickerCatalogue.placed(controller.layout(), block)) key |= 1 << block.ordinal();
+        }
+        return key;
     }
 
     @Override
@@ -1444,7 +1455,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             && DockPickerCatalogue.placed(controller.layout(), block);
     }
 
-    /** A block's added width and least lines from {@link DockBlock}, the most from {@link DockLimits}. */
+    /**
+     * A block's added width, its range from {@link DockBlock#minCells} to {@link DockLimits}; a button
+     * is one cell, always.
+     */
     @Override
     public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
         DockPickerCatalogue.Entry entry = entryOf(item);
@@ -1452,8 +1466,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockBlock block = blockOf(item);
         out[0] = block == null ? 1 : block.addCells();
         out[1] = 1;
-        out[2] = com.termux.app.controlbar.dock.DockLayout.MAX_CELLS;
-        out[3] = com.termux.app.controlbar.dock.DockLimits.mostLines(block);
+        out[2] = block == null ? 1 : com.termux.app.controlbar.dock.DockLayout.MAX_CELLS;
+        out[3] = block == null ? 1 : com.termux.app.controlbar.dock.DockLimits.mostLines(block);
+        out[4] = block == null ? 1 : block.minCells();
+        out[5] = 1;
         return true;
     }
 

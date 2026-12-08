@@ -723,7 +723,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
     /** Where the finger went down on a tile, screen px: a hold carries from there. */
     private float mShelfDownX;
     private float mShelfDownY;
-    @NonNull private final int[] mShelfSizes = new int[4];
+    private boolean mShelfMoved;
+    @NonNull private final int[] mShelfSizes = new int[6];
 
     /** The shelf's tiles again, for the Dock in front now (a page swiped, the keyboard preview, a change). */
     @Override
@@ -751,6 +752,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             int columns = sized ? mShelfSizes[0] : 1;
             int rows = sized ? mShelfSizes[1] : 1;
             Drawable glyph = mHost.iconOf(item);
+            if (glyph == null) glyph = com.termux.app.controlbar.dock.editor.DockAddEntries.glyphOf(context, item);
             if (glyph != null && AddItem.KIND_DOCK.equals(item.kind)) {
                 glyph = glyph.mutate();
                 glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
@@ -765,11 +767,24 @@ public final class AddSheetController implements EditModeController.AddSheet {
             } else {
                 tile.setContentDescription(item.label);
                 tile.setOnTouchListener((view, event) -> {
-                    if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    int action = event.getActionMasked();
+                    if (action == android.view.MotionEvent.ACTION_DOWN) {
                         mShelfDownX = event.getRawX();
                         mShelfDownY = event.getRawY();
+                        mShelfMoved = false;
+                        return false;
                     }
-                    return false;
+                    if (action == android.view.MotionEvent.ACTION_MOVE && !mShelfMoved) {
+                        float slop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+                        if (Math.hypot(event.getRawX() - mShelfDownX, event.getRawY() - mShelfDownY) > slop) {
+                            // A swipe, not a hold: the tile neither adds nor carries.
+                            mShelfMoved = true;
+                            view.cancelLongPress();
+                            view.setPressed(false);
+                        }
+                    }
+                    // The rest of a swipe is not the tile's: no click when the finger lifts.
+                    return mShelfMoved;
                 });
                 tile.setOnClickListener(view -> shelfPick(item));
                 tile.setOnLongClickListener(view -> {
