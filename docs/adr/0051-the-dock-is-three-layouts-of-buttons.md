@@ -85,3 +85,15 @@ row becomes a band of lines with its items placed by line and height; Show, ever
 stay per band, and stretching an item down joins two rows into one band only when those match.
 Old lines read as one-line rows, and the row limits count lines (spec "Rows × columns and tall
 items").
+
+## Amended 2026-12-08: one catalogue, and what it no longer offers
+
+The buttons the editor offers come from one list, `DockCatalogue` (id, glyph, section, value):
+the Layout tab's table, its search, a placed button's face and its form read it
+(`project-docs/active/dock-editor-polish-2026-12-08.md`). Quick add, its Extra keys and Custom
+pages, the Text form and the Dock's own picking sheet are gone; Replace, Tap and Swipe up are
+sub-pages of the Layout sheet. An action the catalogue does not list (the surface-editor and
+wallpaper doors, `wall.go`, `fonts.pick`, `edit_mode.open`, `keyboard.cycle_form`, jump to
+prompt, Minimal on and off, and the rest of the round's remove list) is not offered; a button
+already stored with one still runs and still reads from `terl.conf`. Go to pane, Go to Workspace
+and Send pane to Workspace are number buttons, 1 to 15.
