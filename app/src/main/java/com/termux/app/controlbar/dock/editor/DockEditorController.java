@@ -409,6 +409,14 @@ public final class DockEditorController {
         refresh();
     }
 
+    /** Arrange's board stands: with no aim, the shelf adds at the first free cell, not in the selection's row. */
+    private boolean mBoard;
+
+    /** Arrange begins or ends: whether the shelf, with no aimed cell, takes the first free place. */
+    public void setBoard(boolean board) {
+        mBoard = board;
+    }
+
     /** Drops the shelf's aim (Arrange ended); a form that took the Add on keeps it. */
     public void clearAim() {
         if (mAdd == null || mAdd.inForm) return;
@@ -1295,7 +1303,7 @@ public final class DockEditorController {
      */
     private boolean place(@NonNull Adding adding) {
         List<DockRow> all = layout().rows();
-        int preferred = mSelection.row >= 0 ? mSelection.row
+        int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
         if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
@@ -1647,21 +1655,23 @@ public final class DockEditorController {
         if (select != null) mSelection = Selection.item(select);
         else mSelection = stillStanding(followRows(mSelection, rowMap));
         clampPage();
-        dropStaleAim();
+        dropStaleAim(rowMap);
         refresh();
         return true;
     }
 
     /**
-     * Arrange's aim goes when the step took its cell away (a column or the row gone), so the next
-     * tile falls back to the first free place; an aim that still stands is kept.
+     * Arrange's aim goes when the step took its cell away (a column or the row gone), moved its row
+     * (the index then names another band) or stopped its row showing on the board in front, so the
+     * next tile falls back to the first free place; an aim that still stands is kept.
      */
-    private void dropStaleAim() {
+    private void dropStaleAim(@NonNull IntUnaryOperator rowMap) {
         AddVisit add = mAdd;
         if (add == null || add.inForm || add.at == null) return;
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
-        if (at.row < rows.size() && at.first < layout().cells() && at.line < rows.get(at.row).lines()) return;
+        if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
+            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping)) return;
         mAdd = null;
     }
 

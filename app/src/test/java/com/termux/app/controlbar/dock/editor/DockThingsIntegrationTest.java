@@ -695,6 +695,26 @@ public class DockThingsIntegrationTest {
         }
     }
 
+    /** With nothing aimed, a shelf tap adds at the first free cell of the board, not in the selected item's row. */
+    @Test
+    public void arrangeShelfWithoutAimUsesFirstFreeCell() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout two = DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+                DockItem.button(DockButton.of(DockAct.key("a")), 0))),
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+                DockItem.button(DockButton.of(DockAct.key("x")), 0)))));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), two));
+        openAsStored();
+        things.arrange(true, null);
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(1, 0, 0)));
+        AddItem tab = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", DockButton.of(DockAct.key("tab")));
+        assertNotNull(things.place(tab, null));
+        List<DockItem> first = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals("the earlier row's free cell took it", 2, first.size());
+        assertEquals(1, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(1).itemsOf(0).size());
+    }
+
     /** The shelf's refresh key follows which blocks stand, not only how many cells are used. */
     @Test
     public void standingKeyFollowsPlacedBlocks() {

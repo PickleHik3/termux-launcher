@@ -1042,6 +1042,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                     rect.offset(mAt[0], mAt[1]);
                 }
                 bin.onGhost(rect, label, refused);
+        mStripOpen = false;
+        if (mController != null) mController.setBoard(on);
             }
 
             @Override public void onWords(@Nullable String words) {

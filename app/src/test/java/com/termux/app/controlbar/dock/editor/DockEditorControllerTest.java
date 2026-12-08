@@ -187,6 +187,23 @@ public class DockEditorControllerTest {
         assertNull("the aimed cell went with the column", controller.addAim());
     }
 
+    /** A row that stops showing, or goes, takes the shelf's aim with it: the next pick lands in a visible row. */
+    @Test
+    public void hidingOrRemovingTheAimedRowClearsTheAim() {
+        controller.open();
+        controller.stepRows(1);
+        controller.aimAt(emptyCell(1, 0));
+        assertNotNull(controller.addAim());
+        // Typing is off: a row that shows only while typing is not on the board in front.
+        controller.setShow(DockRow.Show.TYPING);
+        assertNull("the aimed row no longer shows", controller.addAim());
+        controller.setShow(DockRow.Show.ALWAYS);
+        controller.aimAt(emptyCell(1, 0));
+        assertNotNull(controller.addAim());
+        controller.stepRows(-1);
+        assertNull("the aimed row is gone", controller.addAim());
+    }
+
     private static DockEditorGestures.Target emptyCell(int row, int cell) {
         return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell, null, 0);
     }

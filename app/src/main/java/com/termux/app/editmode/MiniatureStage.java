@@ -60,23 +60,31 @@ final class MiniatureStage extends View {
     /**
      * The wallpaper that fills the hole where the scaled shell does not reach (a Dock as wide as the
      * screen, scaled down, leaves the panel's sides bare), cover-fitted to this view; {@code frame}
-     * null, or a shell that fills the hole, draws nothing. The shell's rect is in this view's px.
+     * null fills them with the stage's ground; a shell that fills the hole, or {@code board} false,
+     * draws nothing. The shell's rect is in this view's px.
      * Compares first. The Dock's own drawing and touch transform are not involved.
      */
-    void setBacking(@Nullable Bitmap frame, float shellLeft, float shellTop, float shellRight, float shellBottom) {
+    void setBacking(@Nullable Bitmap frame, float shellLeft, float shellTop, float shellRight, float shellBottom,
+                    boolean board) {
         boolean has = frame != null && !frame.isRecycled();
-        if (frame == mBacking && has == mHasShell && mShell.left == shellLeft && mShell.top == shellTop
+        // With no frame cached yet the edges are the stage's own ground, never the window showing.
+        if (frame == mBacking && board == mHasShell && mShell.left == shellLeft && mShell.top == shellTop
             && mShell.right == shellRight && mShell.bottom == shellBottom) return;
         mBacking = has ? frame : null;
-        mHasShell = has;
+        mHasShell = board;
         mShell.set(shellLeft, shellTop, shellRight, shellBottom);
         rebuild();
         invalidate();
     }
 
-    /** Whether the wallpaper backing paints at the point. */
+    /** Whether the wallpaper backing is a frame (not the cold-cache fill of the stage's ground). */
+    boolean backedByWallpaper() {
+        return mBacking != null;
+    }
+
+    /** Whether the backing (the wallpaper, or the stage's ground while none is cached) paints at the point. */
     boolean backingAt(float x, float y) {
-        if (mBacking == null || mBackingPath.isEmpty()) return false;
+        if (mBackingPath.isEmpty()) return false;
         RectF bounds = new RectF();
         mBackingPath.computeBounds(bounds, true);
         return bounds.contains(x, y) && !mShell.contains(x, y) && inHole(x, y);
@@ -109,6 +117,7 @@ final class MiniatureStage extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         Bitmap frame = mBacking;
+        if (frame == null && !mBackingPath.isEmpty()) canvas.drawPath(mBackingPath, mPaint);
         if (frame != null && !mBackingPath.isEmpty() && getWidth() > 0 && getHeight() > 0) {
             // Cover-fit the frame to the view, then show it only where the shell leaves the hole bare.
             float scale = Math.max(getWidth() / (float) frame.getWidth(), getHeight() / (float) frame.getHeight());

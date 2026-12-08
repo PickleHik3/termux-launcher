@@ -159,7 +159,7 @@ public abstract class SweepBase {
         @Nullable Runnable windowTap;
         @Nullable Runnable barTap;
         @Nullable Runnable wallpaperTap;
-        final Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
+        Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
         public final List<String> opened = new ArrayList<>();
         final Map<String, Object> keyedOthers = new HashMap<>();
         final Map<String, String> properties = new HashMap<>();

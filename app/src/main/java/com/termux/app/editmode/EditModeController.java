@@ -4709,9 +4709,9 @@ public final class EditModeController {
                 mStage.setBacking(((LooksHost) mHost).wallpaperFrame(),
                     map.toScreenX(mShellAt[0]) - mOverlayAt[0], map.toScreenY(mShellAt[1]) - mOverlayAt[1],
                     map.toScreenX(mShellAt[0] + mRoom.shellWidth) - mOverlayAt[0],
-                    map.toScreenY(mShellAt[1] + mRoom.shellHeight) - mOverlayAt[1]);
+                    map.toScreenY(mShellAt[1] + mRoom.shellHeight) - mOverlayAt[1], true);
             } else {
-                mStage.setBacking(null, 0f, 0f, 0f, 0f);
+                mStage.setBacking(null, 0f, 0f, 0f, 0f, false);
             }
         }
         if (mArrangeGround != null && to.board()) {
