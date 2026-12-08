@@ -27,44 +27,33 @@ the keys go to the shell.
 
 | Shortcut | Split panes on | Split panes off |
 |---|---|---|
-| `Ctrl+Alt+Enter` | **New pane** (splits the focused pane along its longer side) | (to the shell) |
-| `Ctrl+Alt+V` | **Split pane vertically** (side by side) | **Paste** |
-| `Ctrl+Alt+H` | **Split pane horizontally** (stacked) | (to the shell) |
-| `Ctrl+Alt+W` | **Kill focused pane** | (to the shell) |
-| `Alt+Arrow` | **Move pane focus** that way (goes to the shell when there is no pane that way) | (to the shell) |
-| `Ctrl+Alt+Shift+Arrow` | **Resize pane**: grow the focused pane that way | (to the shell) |
-| `Ctrl+Alt+L` | **Next pane layout** | (to the shell) |
-| `Ctrl+Alt+F` | **Float / dock pane** | (to the shell) |
-| ``Ctrl+Alt+` `` | **Toggle scratchpad** | (to the shell) |
-| `Ctrl+Alt+R` | **Rename window…** | **Rename pane…** |
-
-"Vertical" means the dividing line is vertical, so the panes sit side by side.
+| `Ctrl+Alt+Enter` | **Split pane** (along the focused pane's longer side) | (to the shell) |
+| `Ctrl+Alt+Shift+C` | **New pane** | **New pane** (a new shell) |
+| `Ctrl+Alt+W` | **Close pane** | (to the shell) |
+| `Alt+Arrow` | **Focus pane** left, right, up or down | (to the shell) |
+| `Ctrl+Alt+R` | **Rename pane…** | same |
+| `Ctrl+Alt+V` | (to the shell) | **Paste** |
 
 ## Windows
 
 | Shortcut | Split panes on | Split panes off |
 |---|---|---|
-| `Ctrl+Alt+C` | **New window** | **New session** |
-| `Ctrl+Alt+X` | **Close window**, after a confirmation | (to the shell) |
+| `Ctrl+Alt+C` | **New window** | **New pane** (a new shell) |
 | `Ctrl+Alt+[` / `Ctrl+Alt+]` | **Previous window** / **Next window** | (to the shell) |
-| `Ctrl+Alt+Left` / `Ctrl+Alt+Right` | **Previous window** / **Next window** | **Close sessions** / **Open sessions** (Overview) |
-| `Ctrl+Alt+1` … `Ctrl+Alt+9` | **Switch to window** 1 to 9 in this session | **Switch to session by number** 1 to 9 |
-| `Ctrl+Alt+,` | **Consume next window into this pane**: the window on the right joins this one as panes | (to the shell) |
-| `Ctrl+Alt+.` | **Expel pane to its own window**, right after this one | (to the shell) |
+| `Ctrl+Alt+Left` / `Ctrl+Alt+Right` | **Previous window** / **Next window** | (to the shell) |
 
 On the Display place, next and previous window step through the apps open on the display.
 
-## Sessions
+## Workspaces
 
 | Shortcut | Split panes on | Split panes off |
 |---|---|---|
-| `Ctrl+Alt+Up` / `Ctrl+Alt+Down` | **Previous session** / **Next session** | same |
-| `Ctrl+Alt+P` / `Ctrl+Alt+N` | **Previous session** / **Next session** | same |
-| `Ctrl+Alt+Shift+1` … `Ctrl+Alt+Shift+9` | **Switch to session by number** 1 to 9 | same |
-| `Ctrl+Alt+Shift+C` | **New session** | same |
-| `Ctrl+Alt+Shift+X` | **Close session**, after a confirmation | (to the shell) |
-| `Ctrl+Alt+Shift+R` | **Rename session…** | (to the shell) |
-| `Ctrl+Alt+Shift+S` | **Toggle sessions** (open or close Overview) | same |
+| `Ctrl+Alt+Up` / `Ctrl+Alt+Down` | **Previous Workspace** / **Next Workspace** | same |
+| `Ctrl+Alt+P` / `Ctrl+Alt+N` | **Previous Workspace** / **Next Workspace** | same |
+| `Ctrl+Alt+Shift+S` | **Overview** | same |
+
+With **Terl desktop** on, the window, pane and Workspace actions have chords of their own on the
+leader key; the [command palette's list](Command_Palette_And_Actions.md) shows each one.
 
 ## Terminal and app
 

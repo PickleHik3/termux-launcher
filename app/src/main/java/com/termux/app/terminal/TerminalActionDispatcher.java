@@ -1078,10 +1078,12 @@ public final class TerminalActionDispatcher {
                     return ok();
 
                 case TOOL_PANE_NEW: {
-                    // From Home, a Home float; with split panes, a split; else a new shell of the
-                    // Workspace on screen (#357), the one way to a fresh shell with splits off.
+                    // From Home, a Home float; with split panes and a shell to split, a split; else a
+                    // new shell of the Workspace on screen (#357), the one way to a fresh shell with
+                    // splits off or with the last shell closed.
                     if (host.openNewTerminalOnHome(null)) return ok();
-                    if (host.isSplitPanesEnabled()) {
+                    // With no shell left there is nothing to split: New pane opens the first one.
+                    if (host.isSplitPanesEnabled() && host.currentSession() != null) {
                         host.splitCurrentPaneAuto();
                         return ok();
                     }

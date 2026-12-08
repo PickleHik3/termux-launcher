@@ -300,6 +300,12 @@ public final class LauncherToolRegistry {
                 TOOL_MOUSE_TOGGLE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
 
         /**
+         * The tools of a terminal-only category that Home offers all the same: New pane opens a
+         * shell from Home too (a Home float), as the session it replaced did.
+         */
+        private static final Set<String> HOME_TOOLS = new HashSet<>(Arrays.asList(TOOL_PANE_NEW));
+
+        /**
          * Whether the action only means something with a terminal pane in front of the user, so
          * the Home palette leaves it out. Derived from the category first and the short tool table
          * second; see {@link #TERMINAL_ONLY_CATEGORIES}.
@@ -361,8 +367,8 @@ public final class LauncherToolRegistry {
                 ? Collections.<Binding>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(defaultBindings));
             this.selfEvident = SELF_EVIDENT_TOOLS.contains(name);
-            this.terminalOnly = (category != null && TERMINAL_ONLY_CATEGORIES.contains(category))
-                || TERMINAL_ONLY_TOOLS.contains(name);
+            this.terminalOnly = (category != null && TERMINAL_ONLY_CATEGORIES.contains(category)
+                && !HOME_TOOLS.contains(name)) || TERMINAL_ONLY_TOOLS.contains(name);
         }
 
         /** Whether this tool carries enough metadata to appear in the command palette. */

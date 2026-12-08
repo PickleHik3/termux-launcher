@@ -337,6 +337,14 @@ public class LauncherToolRegistryTest {
         }
     }
 
+    /** Home's palette leaves pane actions out, but New pane opens a shell from Home too. */
+    @Test
+    public void newPane_isOfferedOnHome() {
+        assertFalse(registry.getTool("pane.new").terminalOnly);
+        assertTrue(registry.getTool("pane.split").terminalOnly);
+        assertTrue(registry.getTool("pane.close_focused").terminalOnly);
+    }
+
     /** Root shell is cut (the Dock editor polish, 2026-12-08): the id is unknown, as any unknown word is. */
     @Test
     public void rootShell_isNoLongerAnAction() {
