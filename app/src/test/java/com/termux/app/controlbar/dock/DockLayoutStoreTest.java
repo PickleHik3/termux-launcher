@@ -104,6 +104,104 @@ public class DockLayoutStoreTest {
         assertEquals(home, again);
     }
 
+    /** A Home saved with the one-piece Status across its first row, over the apps row. */
+    private static DockLayout olderHome() {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, true, DockTestKit.block(DockBlock.STATUS, 0, 10)));
+        rows.addAll(DockLayoutDefaults.home(false, false, false).rows());
+        return DockLayoutDefaults.home(false, false, false).withRows(rows);
+    }
+
+    private static List<DockBlock> blocksOf(List<DockItem> items) {
+        List<DockBlock> out = new ArrayList<>();
+        for (DockItem item : items) out.add(item.block());
+        return out;
+    }
+
+    private static final List<DockBlock> SHIPPED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY);
+
+    @Test
+    public void anOlderStatusOnTopBecomesTheTopRowsItemsOnce() {
+        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.TOP);
+        file.put(DockLayoutStore.FORMAT_KEY, "2");
+        store = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(home)));
+        // The Dock keeps its apps row alone; the top row is held last.
+        assertEquals(2, home.rows().size());
+        assertTrue(home.rows().get(1).isTop());
+        assertFalse(DockLimits.check(store.current()).isProblem());
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        int before = writes;
+        assertEquals(home, new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
+            .current().of(DockLayoutKind.HOME));
+        assertEquals(before, writes);
+    }
+
+    @Test
+    public void anOlderStatusInTheDockStaysThereAsItems() {
+        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.DOCK);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        assertEquals(SHIPPED_ITEMS, blocksOf(home.rows().get(0).itemsOf(0)));
+        assertEquals(Collections.<DockItem>emptyList(), StatusItems.top(home));
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+        // Written as items: the older form is only read.
+        assertEquals("chip*2 marks*4 cpu memory weather battery", file.get("bar.home.row.1"));
+    }
+
+    @Test
+    public void anOlderHiddenStatusLeavesItsItemsOnTheTable() {
+        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.HIDDEN);
+        DockLayout home = store.current().of(DockLayoutKind.HOME);
+        assertFalse(holdsStatus(home));
+        // The next start reads the same: nothing comes back.
+        assertFalse(holdsStatus(new DockLayoutStore(storage, placed(StatusPlacement.HIDDEN), Runnable::run)
+            .current().of(DockLayoutKind.HOME)));
+    }
+
+    @Test
+    public void aReadingSwitchedOffBeforeIsNotPlaced() {
+        storeOverLegacyHome(olderHome(), StatusPlacement.DOCK);
+        file.remove(DockLayoutStore.FORMAT_KEY);
+        file.put("bar.home.row.1", "status*10");
+        DockLayoutStore store = new DockLayoutStore(storage, new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
+            @Override public String statusPlace() { return StatusPlacement.DOCK; }
+            @Override public List<DockBlock> readingsShown() {
+                return java.util.Arrays.asList(DockBlock.MEMORY, DockBlock.BATTERY);
+            }
+        }, Runnable::run);
+        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.MEMORY, DockBlock.BATTERY),
+            blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
+    }
+
+    @Test
+    public void withThePlaceUnknownNothingIsMarkedAndItIsTriedAgain() {
+        DockLayoutStore store = storeOverLegacyHome(olderHome(), null);
+        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
+        // Read as items meanwhile, in the Dock where the older row stood.
+        assertEquals(SHIPPED_ITEMS, blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
+        DockLayout later = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
+            .current().of(DockLayoutKind.HOME);
+        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(later)));
+        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
+    }
+
+    /** With nothing stored, the shipped Home follows the place status stood in and the readings left on. */
+    @Test
+    public void theShippedHomeFollowsWhereStatusStood() {
+        file.clear();
+        DockShippedLayouts.Source top = new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(true, false, false); }
+            @Override public String statusPlace() { return StatusPlacement.TOP; }
+        };
+        DockLayout home = new DockLayoutStore(storage, top, Runnable::run).current().of(DockLayoutKind.HOME);
+        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(home)));
+        assertEquals(2, home.rows().size());
+        assertTrue(file.isEmpty());
+    }
+
     @Test
     public void statusRowValidatesAtEveryAllowedCellCount() {
         for (int cells = DockLayout.MIN_CELLS; cells <= DockLayout.MAX_CELLS; cells++) {

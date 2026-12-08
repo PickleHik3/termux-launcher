@@ -98,9 +98,9 @@ public final class StatusItems {
     /**
      * {@code layout} with every older form turned into items in the same cells: a one-piece Status
      * becomes its chip, marks and readings ({@link StatusPieces#expand}), and a readings cluster
-     * becomes one item per reading in {@code shown}, a cell each, standing at the end of the
-     * cluster's cells as the cluster did; a reading with no cell left is not placed. The same
-     * layout when it holds neither.
+     * becomes one item per shipped reading in {@code shown}, a cell each, standing at the end of
+     * the cluster's cells as the cluster did; a reading with no cell left is not placed, and Now
+     * playing is never (the table offers it). The same layout when it holds neither.
      */
     @NonNull
     public static DockLayout split(@NonNull DockLayout layout, @NonNull List<DockBlock> shown) {
@@ -129,7 +129,9 @@ public final class StatusItems {
         if (!any) return page;
         List<DockItem> out = new ArrayList<>(page.size() + 6);
         for (DockItem item : page) {
-            for (DockItem piece : StatusPieces.expand(item)) {
+            List<DockItem> pieces = new ArrayList<>(StatusPieces.expand(item));
+            makeRoom(pieces, shown);
+            for (DockItem piece : pieces) {
                 if (piece.block() == DockBlock.READINGS) addReadings(out, piece, shown);
                 else out.add(piece);
             }
@@ -137,21 +139,50 @@ public final class StatusItems {
         return out;
     }
 
-    /** One item a cell wide per reading in {@code shown}, ending where {@code cluster} ends; the first ones give way when the cells run out. */
-    private static void addReadings(@NonNull List<DockItem> out, @NonNull DockItem cluster, @NonNull List<DockBlock> shown) {
-        List<DockBlock> kept = new ArrayList<>(shown.size());
-        for (DockBlock block : shown) if (block.isReading() && !kept.contains(block)) kept.add(block);
-        int room = cluster.width();
-        // Now playing is two cells at least: it gives way first, then the readings from the start.
-        while (cells(kept) > room && !kept.isEmpty()) {
-            if (kept.contains(DockBlock.MEDIA)) kept.remove(DockBlock.MEDIA);
-            else kept.remove(0);
+    /**
+     * A one-piece Status gave its readings a few cells, which held every reading on one line. As
+     * items they take a cell each, so the marks right before them give up cells down to their
+     * least width until the readings shown fit.
+     */
+    private static void makeRoom(@NonNull List<DockItem> pieces, @NonNull List<DockBlock> shown) {
+        for (int i = 1; i < pieces.size(); i++) {
+            DockItem readings = pieces.get(i);
+            DockItem marks = pieces.get(i - 1);
+            if (readings.block() != DockBlock.READINGS || marks.block() != DockBlock.MARKS) continue;
+            if (marks.end() != readings.first() || marks.line() != readings.line()) continue;
+            List<DockBlock> wanted = carried(shown);
+            int give = Math.min(cells(wanted) - readings.width(), marks.width() - DockBlock.MARKS.minCells());
+            if (give <= 0) continue;
+            pieces.set(i - 1, DockItem.block(DockBlock.MARKS, marks.first(), marks.width() - give, marks.pill())
+                .withLine(marks.line()));
+            pieces.set(i, DockItem.block(DockBlock.READINGS, readings.first() - give, readings.width() + give,
+                readings.pill()).withLine(readings.line()));
         }
+    }
+
+    /** One item a cell wide per reading carried ({@link #carried}), ending where {@code cluster} ends. */
+    private static void addReadings(@NonNull List<DockItem> out, @NonNull DockItem cluster, @NonNull List<DockBlock> shown) {
+        List<DockBlock> kept = carried(shown);
+        int room = cluster.width();
+        // The readings give way from the start when the cells run out, the battery last.
+        while (cells(kept) > room && !kept.isEmpty()) kept.remove(0);
         int first = cluster.end() - cells(kept);
         for (DockBlock block : kept) {
             out.add(DockItem.block(block, first, block.minCells(), cluster.pill()).withLine(cluster.line()));
             first += block.minCells();
         }
+    }
+
+    /**
+     * The readings an older cluster becomes: the shipped four that are in {@code shown}, in the
+     * shipped order. Now playing showed only while something played and is two cells wide, so it
+     * is left on the table.
+     */
+    @NonNull
+    private static List<DockBlock> carried(@NonNull List<DockBlock> shown) {
+        List<DockBlock> out = new ArrayList<>(SHIPPED_READINGS.size());
+        for (DockBlock block : SHIPPED_READINGS) if (shown.contains(block)) out.add(block);
+        return out;
     }
 
     private static int cells(@NonNull List<DockBlock> blocks) {
