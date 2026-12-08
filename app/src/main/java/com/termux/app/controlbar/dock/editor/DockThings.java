@@ -608,8 +608,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEdit.Spot single = controller.selection().single();
         if (single == null || !selection.contains(itemId(single))) return null;
         origin();
-        // The board resizes by its corner alone.
-        if (mArranging) gestures = gestures.withoutEdgeHandles();
+        // The board resizes by its drawn corner bracket alone, tested where it is drawn.
+        if (mArranging) {
+            DockEditorOverlay overlay = mOverlay;
+            return overlay != null && overlay.bracketHit(x - mAt[0], y - mAt[1])
+                ? new Handle(itemId(single), HANDLE_CORNER) : null;
+        }
         Target target = gestures.hit(geometry(), controller.selection(), x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.HANDLE_LEFT) return new Handle(itemId(single), "left");
         if (target.kind == Kind.HANDLE_RIGHT) return new Handle(itemId(single), "right");
@@ -1099,7 +1103,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
                 try {
                     drawn = host.stage().drawPart(item.drawn, new android.graphics.Canvas(picture));
                 } catch (RuntimeException e) {
-                    // A software canvas refuses a hardware bitmap (an app's icon): the ghost keeps its name.
+                    // A software canvas refuses a hardware bitmap (an app's icon): the item's own face stands in.
                     drawn = false;
                 }
                 if (!drawn) {
@@ -1125,26 +1129,81 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     /**
-     * The glyph of a carried button's action in the surface's ink, centred in a picture the size of
-     * the item's drawn shape; null for an item with no glyph (the carry then shows its name).
+     * The carried item's own face in the surface's ink, centred in a picture the size of its drawn
+     * shape and on nothing: a block's glyph, an app's icon, a tool action's glyph, else its legend
+     * (a key's name, a label). Null only for an item with no size.
      */
     @Nullable
     private android.graphics.Bitmap glyphPicture(@NonNull Context context, @NonNull DockEditorStage.Item item) {
         DockEditorController controller = mController;
         DockItem held = controller == null ? null : controller.itemAt(item.spot);
-        if (held == null || held.isBlock()) return null;
-        android.graphics.drawable.Drawable glyph = com.termux.app.controlbar.ControlBar.toolGlyph(context,
-            held.button().tap());
         int w = item.drawn.width();
         int h = item.drawn.height();
-        if (glyph == null || w <= 0 || h <= 0) return null;
+        if (held == null || w <= 0 || h <= 0) return null;
         android.graphics.Bitmap picture = android.graphics.Bitmap.createBitmap(w, h,
             android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(picture);
         int side = Math.min(Math.min(w, h), DockEditorLook.dp(context, GLYPH_PICTURE_DP));
-        glyph.setTint(DockEditorLook.ink(context));
-        glyph.setBounds((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
-        glyph.draw(new android.graphics.Canvas(picture));
+        int ink = DockEditorLook.ink(context);
+        android.graphics.drawable.Drawable face = faceOf(context, held);
+        if (face != null) {
+            face.setBounds((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
+            try {
+                face.draw(canvas);
+                return picture;
+            } catch (RuntimeException e) {
+                // A hardware bitmap a software canvas refuses: the legend stands in.
+                picture.eraseColor(android.graphics.Color.TRANSPARENT);
+            }
+        }
+        android.text.TextPaint paint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(ink);
+        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        paint.setTextSize(DockEditorLook.dp(context, GLYPH_PICTURE_DP) / 1.5f);
+        String legend = nameOf(context, held);
+        // The legend shrinks to the picture's width, to a floor, then is cut by the picture's edge.
+        float room = w - 2f * DockEditorLook.dp(context, 4);
+        float wide = paint.measureText(legend);
+        if (wide > room && wide > 0f) paint.setTextSize(Math.max(paint.getTextSize() * room / wide,
+            DockEditorLook.dp(context, 10)));
+        canvas.drawText(legend, w / 2f, h / 2f - (paint.descent() + paint.ascent()) / 2f, paint);
         return picture;
+    }
+
+    /** The drawable that is {@code item}'s face (tinted in the ink, or an app's own icon), null where it has only a legend. */
+    @Nullable
+    private android.graphics.drawable.Drawable faceOf(@NonNull Context context, @NonNull DockItem item) {
+        int ink = DockEditorLook.ink(context);
+        android.graphics.drawable.Drawable glyph = null;
+        if (item.isBlock()) {
+            glyph = androidx.core.content.ContextCompat.getDrawable(context,
+                item.block() == DockBlock.PINNED_APPS ? R.drawable.ic_rl_apps : R.drawable.ic_rl_home);
+        } else if (item.button().label() != null && !item.button().label().isEmpty()) {
+            return null;
+        } else if (item.button().tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
+            return appIcon(context, item.button().tap());
+        } else {
+            glyph = com.termux.app.controlbar.ControlBar.toolGlyph(context, item.button().tap());
+        }
+        if (glyph == null) return null;
+        glyph = glyph.mutate();
+        glyph.setTint(ink);
+        return glyph;
+    }
+
+    /** The icon the launcher's store holds now for an App button's app (its own copy to size), or null. */
+    @Nullable
+    private static android.graphics.drawable.Drawable appIcon(@NonNull Context context,
+                                                              @NonNull com.termux.app.controlbar.dock.DockAct act) {
+        com.termux.app.launcher.data.LauncherAppDataProvider provider =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
+        String activity = act.activity();
+        com.termux.app.launcher.model.LauncherAppEntry entry = activity == null ? null
+            : provider.findByRef(new com.termux.app.launcher.model.AppRef(act.packageName(), activity));
+        if (entry == null) entry = provider.findDefaultByPackage(act.packageName());
+        android.graphics.drawable.Drawable icon = entry == null ? null : provider.icons().peek(entry);
+        android.graphics.drawable.Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+        return state == null ? null : state.newDrawable().mutate();
     }
 
     /** The glyph the carry falls back to, dp. */

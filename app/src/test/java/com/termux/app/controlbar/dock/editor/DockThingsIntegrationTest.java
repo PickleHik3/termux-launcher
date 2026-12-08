@@ -1647,6 +1647,8 @@ public class DockThingsIntegrationTest {
         @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
         private boolean mTyping;
         private int mPage;
+        /** Lines a key's cells span when drawn as a pill one cell tall in the middle of them; 0 for none. */
+        private int mTallLines;
 
         @Override public void show(@NonNull DockLayoutKind kind, boolean typing, int page) {
             mKind = kind;
@@ -1691,8 +1693,11 @@ public class DockThingsIntegrationTest {
                 }
                 List<Item> items = new ArrayList<>();
                 for (DockItem item : row.itemsOf(page)) {
-                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()),
-                        new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL, top + ROW), item.width()));
+                    Box span = new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL,
+                        top + ROW * Math.max(1, mTallLines));
+                    Box drawn = mTallLines < 2 ? span : new Box(span.left, span.top + (span.height() - ROW) / 2,
+                        span.right, span.top + (span.height() + ROW) / 2);
+                    items.add(new Item(DockEdit.Spot.of(index, page, item.first()), span, item.width(), 1, drawn, -1f));
                 }
                 rows.add(new Row(index, new Box(LEFT, top, LEFT + layout.cells() * CELL, top + ROW), page,
                     row.pageCount(), cells, items));
@@ -1717,6 +1722,80 @@ public class DockThingsIntegrationTest {
             DockRow.of(DockRow.Show.ALWAYS, false, new ArrayList<>())));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
         openAsStored();
+    }
+
+    /** A tall key drawn as a pill in the middle of its cells: a press on the drawn bracket resizes, at any board scale. */
+    @Test
+    public void arrangeTallKeyResizesFromVisibleBracket() {
+        openTwoRows();
+        things.arrange(true, null);
+        stage.mTallLines = 4;
+        String b = id(0, 0, 1);
+        editMode.select(b);
+        stage.land();
+        DockEditorStage.Item item = things.controller().geometry().item(DockEdit.Spot.of(0, 0, 1));
+        assertNotNull(item);
+        assertTrue("the pill sits well inside its cells", item.bounds.bottom - item.drawn.bottom > 60);
+        int[] at = new int[2];
+        things.overlay().getLocationOnScreen(at);
+        for (float scale : new float[] {1f, 0.6f}) {
+            float pivotX = at[0] + item.bounds.left;
+            float pivotY = at[1] + item.bounds.top;
+            things.drawBoard(scale, pivotX, pivotY, 0f, 0f);
+            // The drawn pill's corner, where the transform stands it.
+            float x = pivotX + (at[0] + item.drawn.right - 2f - pivotX) * scale;
+            float y = pivotY + (at[1] + item.drawn.bottom - 2f - pivotY) * scale;
+            ThingProvider.Handle corner = things.handleAt(x, y, editMode.selection);
+            assertNotNull("the drawn bracket resizes at scale " + scale, corner);
+            assertEquals("corner", corner.handle);
+        }
+    }
+
+    /** The Dock cannot draw the carried item: a block, a plain key and an app each stand as their face in the ink, on nothing. */
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void arrangeCarryUsesItemFaceWhenCaptureFails() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.block(DockBlock.PINNED_APPS, 0, 3),
+            DockItem.button(DockButton.of(DockAct.key("a")), 3),
+            DockItem.button(DockButton.of(DockAct.app("com.example.none")), 4)))));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
+        openAsStored();
+        List<int[]> faces = new ArrayList<>();
+        int ink = DockEditorLook.ink(activity);
+        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
+            @Override public void onCarry(boolean carrying) { }
+            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(0f, 0f, 1000f, 120f); }
+            @Override public void onBinHover(boolean over) { }
+            @Override public void onGhostPicture(@Nullable android.graphics.Bitmap picture) {
+                if (picture == null) return;
+                // [opaque pixels, opaque pixels not in the ink, the corner's alpha]
+                int inked = 0;
+                int off = 0;
+                for (int y = 0; y < picture.getHeight(); y++) {
+                    for (int x = 0; x < picture.getWidth(); x++) {
+                        int p = picture.getPixel(x, y);
+                        if (android.graphics.Color.alpha(p) < 200) continue;
+                        inked++;
+                        if ((p & 0xFFFFFF) != (ink & 0xFFFFFF)) off++;
+                    }
+                }
+                faces.add(new int[] {inked, off, android.graphics.Color.alpha(picture.getPixel(0, 0))});
+            }
+        });
+        for (int first : new int[] {0, 3, 4}) {
+            String id = id(0, 0, first);
+            editMode.select(id);
+            assertTrue(things.beginMove(thing(id), cellX(first), rowY()));
+            things.endMove(true);
+        }
+        assertEquals("a picture for each", 3, faces.size());
+        for (int[] face : faces) {
+            assertTrue("something is drawn", face[0] > 0);
+            assertEquals("all of it in the ink", 0, face[1]);
+            assertEquals("nothing behind it", 0, face[2]);
+        }
     }
 
     @Test

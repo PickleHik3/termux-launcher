@@ -1662,7 +1662,8 @@ public final class DockEditorController {
 
     /**
      * Arrange's aim goes when the step took its cell away (a column or the row gone), moved its row
-     * (the index then names another band) or stopped its row showing on the board in front, so the
+     * (the index then names another band) or stopped its row showing on the board in front (hidden,
+     * or showing another page now), so the
      * next tile falls back to the first free place; an aim that still stands is kept.
      */
     private void dropStaleAim(@NonNull IntUnaryOperator rowMap) {
@@ -1671,7 +1672,9 @@ public final class DockEditorController {
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
         if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
-            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping)) return;
+            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping) && pageOf(at.row) == at.page) {
+            return;
+        }
         mAdd = null;
     }
 

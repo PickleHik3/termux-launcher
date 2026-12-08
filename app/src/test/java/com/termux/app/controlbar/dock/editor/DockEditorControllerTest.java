@@ -204,6 +204,19 @@ public class DockEditorControllerTest {
         assertNull("the aimed row is gone", controller.addAim());
     }
 
+    /** A row turned to every page shows its first page: an aim on its page 2 goes, and the next add lands in view. */
+    @Test
+    public void arrangeAimClearsWhenRowStartsShowingFirstPage() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide);
+        controller.open();
+        controller.turnTo(1);
+        controller.aimAt(emptyCell(0, 1));
+        assertEquals("the aim is on page 2", 1, controller.addAim().page);
+        controller.setEveryPage(true);
+        assertNull("the row shows page 1 now, the aim on the hidden page goes", controller.addAim());
+    }
+
     private static DockEditorGestures.Target emptyCell(int row, int cell) {
         return new DockEditorGestures.Target(DockEditorGestures.Kind.EMPTY_CELL, row, cell, null, 0);
     }

@@ -200,6 +200,10 @@ public class EditModeScreenRenderTest extends SweepBase {
         final com.termux.app.controlbar.dock.editor.DockThings things;
 
         ArrangeRig() {
+            this(com.termux.app.controlbar.dock.DockLayouts.linked(sample(), sample()));
+        }
+
+        ArrangeRig(@NonNull com.termux.app.controlbar.dock.DockLayouts layouts) {
             super(0);
             // The wallpaper frame the panel's backing shows: a visible sky, so the render shows the fill.
             frame.eraseColor(0xFF2F5B7A);
@@ -212,8 +216,8 @@ public class EditModeScreenRenderTest extends SweepBase {
             com.termux.app.controlbar.dock.DockLayoutStore store =
                 com.termux.app.controlbar.dock.DockLayoutStore.shared(activity);
             store.resetAll();
-            com.termux.app.controlbar.dock.DockLayout layout = sample();
-            store.update(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout));
+            String refused = store.update(layouts);
+            org.junit.Assert.assertNull("the layout is taken", refused);
             things = new com.termux.app.controlbar.dock.editor.DockThings(
                 () -> new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(activity, stage,
                     () -> com.termux.app.controlbar.dock.DockLayoutKind.HOME, () -> false, () -> { }, () -> true,
@@ -377,6 +381,88 @@ public class EditModeScreenRenderTest extends SweepBase {
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     @Test public void arrangeSelectedKeyLandscape() throws IOException {
         shootSelected("landscape-arrange-key", 7, false);
+    }
+
+    /** A long custom label cuts the name, never the size, at large text. */
+    @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
+    @Test public void arrangeLongLabelKeepsSizeAtLargeText() throws IOException {
+        com.termux.app.controlbar.dock.DockButton longButton = com.termux.app.controlbar.dock.DockButton.of(
+            com.termux.app.controlbar.dock.DockAct.text("ls", true))
+            .withLabel("A very long custom label that cannot possibly fit on the one line").withName("long-label");
+        com.termux.app.controlbar.dock.DockLayout layout = com.termux.app.controlbar.dock.DockLayout.of(
+            java.util.Arrays.asList(
+                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+                    java.util.Arrays.asList(com.termux.app.controlbar.dock.DockItem.button(
+                        longButton, 7)))));
+        ArrangeRig rig = new ArrangeRig(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout).withButton(longButton));
+        rig.arrange();
+        rig.controller.select(com.termux.app.controlbar.dock.editor.DockThings.itemId(
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 7)));
+        for (int i = 0; i < 3; i++) {
+            rig.stage.land(rig.activity);
+            rig.settle();
+        }
+        android.widget.TextView size = textShowing(rig.root, "1 × 1");
+        assertNotNull("the size has a view of its own", size);
+        android.widget.TextView name = textShowing(rig.root, "A very long custom label that cannot possibly fit on the one line");
+        assertNotNull("the strip's name", name);
+        assertNotNull(name.getLayout());
+        assertTrue("only the name is cut", name.getLayout().getEllipsisCount(0) > 0);
+        assertNotNull(size.getLayout());
+        org.junit.Assert.assertEquals("the size is never cut", 0, size.getLayout().getEllipsisCount(0));
+        int[] at = new int[2];
+        int[] rootAt = new int[2];
+        size.getLocationOnScreen(at);
+        rig.root.getLocationOnScreen(rootAt);
+        assertTrue("the size stands in view", at[0] + size.getWidth() <= rootAt[0] + rig.root.getWidth());
+        write("large-text-arrange-long-label", rig.shot());
+        rig.controller.leave();
+    }
+
+    /** A one-cell key on a narrow screen at large text still carries its size, wholly inside the ring. */
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test public void arrangeTwelveColumnKeyShowsSizeAtLargeText() throws IOException {
+        ArrangeRig rig = selected(7);
+        write("large-text-narrow-arrange-key", rig.shot());
+        float[] boxAndRing = com.termux.app.controlbar.dock.editor.ArrangeTestHooks.sizeBoxAndRing(rig.things);
+        assertTrue("the size is drawn", boxAndRing[2] > boxAndRing[0]);
+        assertTrue("wholly inside the ring", boxAndRing[0] >= boxAndRing[4] && boxAndRing[1] >= boxAndRing[5]
+            && boxAndRing[2] <= boxAndRing[6] && boxAndRing[3] <= boxAndRing[7]);
+        rig.controller.leave();
+    }
+
+    @Nullable
+    private static android.widget.TextView textShowing(@NonNull View root, @NonNull String words) {
+        if (root instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) root).getText())) return (android.widget.TextView) root;
+        if (!(root instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            android.widget.TextView found = textShowing(group.getChildAt(i), words);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** The row a free-cell tap aimed at goes: the aim clears, Arrange and its shelf stay. */
+    @Test public void arrangeRemovingAimedRowKeepsShelf() {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aimAt(rig.things, 2, 0);
+        rig.settle();
+        assertNotNull("the tap aimed", com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aim(rig.things));
+        int rows = com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
+            .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size();
+        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.removeSelected(rig.things);
+        org.junit.Assert.assertEquals("the aimed row went", rows - 1,
+            com.termux.app.controlbar.dock.DockLayoutStore.shared(rig.activity).current()
+                .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().size());
+        for (int i = 0; i < 3; i++) {
+            rig.stage.land(rig.activity);
+            rig.settle();
+        }
+        org.junit.Assert.assertNull("the aim went with its row", com.termux.app.controlbar.dock.editor.ArrangeTestHooks.aim(rig.things));
+        assertTrue("Arrange stays open", rig.controller.isArranging());
+        rig.controller.leave();
     }
 
     /** A key carried above the finger: its own picture, nothing behind it. */

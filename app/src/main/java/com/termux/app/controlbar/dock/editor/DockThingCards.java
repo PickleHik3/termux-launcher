@@ -125,14 +125,20 @@ final class DockThingCards {
         line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
         String name = DockThings.nameOf(context, item);
         String size = context.getString(R.string.dock_editor_size_tag, item.width(), item.height());
-        android.text.SpannableString words = new android.text.SpannableString(name + "   " + size);
         int muted = com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF);
-        int from = name.length();
-        words.setSpan(new android.text.style.ForegroundColorSpan(muted), from, words.length(), 0);
-        words.setSpan(new android.text.style.RelativeSizeSpan(STRIP_SIZE_SCALE), from, words.length(), 0);
-        TextView title = DockEditorLook.text(context, words, STRIP_NAME_SP);
+        // The name gives way to a long label; the size has a view of its own and keeps its words.
+        TextView title = DockEditorLook.text(context, name, STRIP_NAME_SP);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView dims = DockEditorLook.text(context, size, Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
+        dims.setTextColor(muted);
+        dims.setEllipsize(null);
+        LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
+        line.addView(dims, dimsParams);
         int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
         if (form) line.addView(chevron(context, false, toggle), new LinearLayout.LayoutParams(touch, touch));
         for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));

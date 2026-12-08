@@ -74,6 +74,8 @@ final class DockEditorOverlay extends View {
     private static final float BRACKET_STROKE_DP = 3f;
     private static final float BRACKET_INSET_DP = 5f;
     private static final float SIZE_SP = 9f;
+    /** The least size the words shrink to inside a narrow key before they are left out, sp. */
+    private static final float SIZE_MIN_SP = 6f;
     private static final float SIZE_PAD_DP = 4f;
     /** How much of a ring's corner radius the bracket and the size words stand in from the ring's edge. */
     private static final float CORNER_SHARE = 0.3f;
@@ -138,8 +140,12 @@ final class DockEditorOverlay extends View {
     private final Paint mSizeText = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The bracket's two strokes, as {@link Canvas#drawLines} takes them. */
     private final float[] mBracket = new float[8];
+    private final float[] mVertex = new float[2];
+    private final RectF mScreenRing = new RectF();
     private final RectF mSizeBox = new RectF();
     private float mSizeWidth;
+    private float mSizeTextPx;
+    private float mSizeTextFloorPx;
     private float mSingleRadius;
     private final int mInk;
     private final int mOnError;
@@ -355,6 +361,12 @@ final class DockEditorOverlay extends View {
     /** The board's drawing transform, for a test. */
     @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
 
+    /** Where the size words were last drawn (empty when left out), for a test. */
+    @VisibleForTesting @NonNull RectF sizeBox() { return mSizeBox; }
+
+    /** The selected item's ring, for a test. */
+    @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
+
     /** Whether the board is drawn, for a test. */
     @VisibleForTesting boolean board() { return mBoard; }
 
@@ -400,7 +412,9 @@ final class DockEditorOverlay extends View {
         mBracketPaint.setColor(primary);
         // The scrim is the sheet's raised fill, so the words wear the sheet's ink, not the Dock's.
         mSizeText.setColor(EditSurfaceLook.ink(context));
-        mSizeText.setTextSize(SIZE_SP * context.getResources().getDisplayMetrics().scaledDensity);
+        mSizeTextPx = SIZE_SP * context.getResources().getDisplayMetrics().scaledDensity;
+        mSizeTextFloorPx = SIZE_MIN_SP * context.getResources().getDisplayMetrics().scaledDensity;
+        mSizeText.setTextSize(mSizeTextPx);
         mCornerPaint.setStyle(Paint.Style.FILL);
         mCornerPaint.setColor(primary);
         mCornerPaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
@@ -797,6 +811,7 @@ final class DockEditorOverlay extends View {
     private void setTagLabel(int columns, int rows) {
         mTagLabel = getContext().getString(R.string.dock_editor_size_tag, columns, rows);
         mTagTextWidth = mTagText.measureText(mTagLabel);
+        if (mSizeText.getTextSize() != mSizeTextPx) mSizeText.setTextSize(mSizeTextPx);
         mSizeWidth = mSizeText.measureText(mTagLabel);
     }
 
@@ -1102,13 +1117,26 @@ final class DockEditorOverlay extends View {
         mTextPaint.setTextAlign(Paint.Align.LEFT);
     }
 
+    /**
+     * Whether a press at ({@code x}, {@code y}), this view's px as the finger sees them (the board's
+     * transform applied), is on the drawn resize bracket: a 44 dp box on it at any board scale.
+     */
+    boolean bracketHit(float x, float y) {
+        if (!mBoard || !mHasSingle) return false;
+        boolean rtl = mGestures.rtl();
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
+        mBoardMatrix.mapPoints(mVertex);
+        mBoardMatrix.mapRect(mScreenRing, mSingle);
+        return ArrangeBracket.hits(mScreenRing, mVertex[0], mVertex[1], CORNER_HIT_DP * mDensity, rtl, x, y);
+    }
+
     /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
     private void drawBracket(@NonNull Canvas canvas) {
         boolean rtl = mGestures.rtl();
-        float inset = Math.min(CORNER_SHARE * mSingleRadius + BRACKET_INSET_DP * mDensity, mSingle.width() / 3f);
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
         float arm = BRACKET_ARM_DP * mDensity;
-        float x = rtl ? mSingle.left + inset : mSingle.right - inset;
-        float y = mSingle.bottom - Math.min(inset, mSingle.height() / 3f);
+        float x = mVertex[0];
+        float y = mVertex[1];
         float inward = rtl ? arm : -arm;
         mBracket[0] = x;
         mBracket[1] = y;
@@ -1123,11 +1151,18 @@ final class DockEditorOverlay extends View {
 
     /** The size ("1 × 1") inside {@code frame} at its leading top corner, small, on a faint scrim; left out where it would not fit. */
     private void drawSize(@NonNull Canvas canvas, @NonNull RectF frame) {
+        mSizeBox.setEmpty();
         float pad = SIZE_PAD_DP * mDensity;
+        float want = Math.max(pad, CORNER_SHARE * mSingleRadius);
+        // The words shrink to what the key's width leaves, down to a floor; then they are left out.
+        float room = frame.width() - 4f * pad;
+        float px = mSizeTextPx;
+        if (mSizeWidth > room && mSizeWidth > 0f) px = Math.max(mSizeTextPx * room / mSizeWidth, mSizeTextFloorPx);
+        if (px != mSizeText.getTextSize()) mSizeText.setTextSize(px);
         float height = mSizeText.descent() - mSizeText.ascent() + pad;
-        float width = mSizeWidth + 2f * pad;
+        float width = mSizeText.measureText(mTagLabel) + 2f * pad;
         // Stands in from the ring's corner, as far as the key's own width leaves room.
-        float inset = Math.min(Math.max(pad, CORNER_SHARE * mSingleRadius), (frame.width() - width) / 2f);
+        float inset = Math.min(want, (frame.width() - width) / 2f);
         if (inset < 0f || height + 2f * inset > frame.height()) return;
         float left = mGestures.rtl() ? frame.right - inset - width : frame.left + inset;
         mSizeBox.set(left, frame.top + inset, left + width, frame.top + inset + height);
