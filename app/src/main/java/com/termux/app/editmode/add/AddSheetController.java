@@ -785,8 +785,10 @@ public final class AddSheetController implements EditModeController.AddSheet {
         List<AddItem> items = target == null ? Collections.<AddItem>emptyList() : target.shelfItems(context);
         if (items == null) items = offered;
         java.util.Set<String> folded = foldedSections();
-        List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null && target.canPlace(item, null),
-            mShelfQuery, folded);
+        // A sub-page (Replace, Tap, Swipe up): the target says what it offers and takes the tap.
+        boolean picks = target != null && target.tablePicks();
+        List<DockTable.Cell> cells = DockShelf.cells(items, item -> target != null
+            && (picks ? target.tableOffers(item) : target.canPlace(item, null)), mShelfQuery, folded);
         flow.removeAllViews();
         for (DockTable.Cell cell : cells) {
             AddItem item = cell.item;
@@ -806,8 +808,14 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 glyph.setTint(com.termux.app.surfaces.EditSurfaceLook.ink(context));
             }
             View tile = DockShelfFlow.tile(context, glyph, item.label);
-            boolean stands = target != null && target.stands(item);
-            if (stands) {
+            boolean stands = !picks && target != null && target.stands(item);
+            if (picks) {
+                tile.setContentDescription(item.label);
+                tile.setOnClickListener(view -> {
+                    target.tablePick(item);
+                    refreshShelf();
+                });
+            } else if (stands) {
                 tile.setAlpha(DockShelfFlow.STANDS_ALPHA);
                 tile.setClickable(false);
                 tile.setContentDescription(context.getString(R.string.dock_shelf_stands, item.label));

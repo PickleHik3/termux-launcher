@@ -78,6 +78,19 @@ public interface DockBoard {
     default void layoutFooter(@NonNull android.view.ViewGroup holder) {
     }
 
+    /**
+     * The sub-page open in the sheet, by its title ("Replace", "Tap", "Swipe up"), or null with
+     * none: the table stands under a back arrow and its tiles fill the selected item's slot.
+     */
+    @Nullable
+    default String subPage() {
+        return null;
+    }
+
+    /** The sub-page's back arrow: the item's form comes back. */
+    default void closeSubPage() {
+    }
+
     /** The Dock's rect in the desktop's screen px (left, top, right, bottom) into {@code out}; false with no Dock laid out. */
     boolean dockRect(@NonNull int[] out);
 

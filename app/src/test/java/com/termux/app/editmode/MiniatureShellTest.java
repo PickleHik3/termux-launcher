@@ -584,6 +584,12 @@ public class MiniatureShellTest {
             out.add(key);
         }
         boolean form;
+        @Nullable String sub;
+        @Nullable @Override public String subPage() { return sub; }
+        @Override public void closeSubPage() {
+            sub = null;
+            if (formChanged != null) formChanged.run();
+        }
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
         @Override public boolean dockBack() {
@@ -729,6 +735,29 @@ public class MiniatureShellTest {
             for (int i = 0; i < group.getChildCount(); i++) if (says(group.getChildAt(i), words)) return true;
         }
         return false;
+    }
+
+    /** A sub-page stands in the same sheet under the editor's back arrow, which closes it; the hint and the Grid row give way. */
+    @Test public void aSubPageStandsUnderABackArrowThatClosesIt() {
+        FakeBoard board = arrange();
+        String hint = layer.getContext().getString(com.termux.R.string.dock_board_hint);
+        assertTrue(says(layer, hint));
+        assertFalse(says(layer, "Swipe up"));
+        board.sub = "Swipe up";
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the sub-page's title", says(layer, "Swipe up"));
+        assertFalse("the strip gives way", says(layer, hint));
+        assertTrue("still the Layout tab", controller.isArranging());
+        View back = controller.subPageBack();
+        assertNotNull(back);
+        assertTrue("the back arrow of the sub-page", back.isShown());
+        back.performClick();
+        ShadowLooper.idleMainLooper();
+        org.junit.Assert.assertNull(board.sub);
+        assertFalse(says(layer, "Swipe up"));
+        assertTrue(says(layer, hint));
+        controller.leave();
     }
 
     @Test public void arrangeShowsCustomAddForm() {

@@ -403,8 +403,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return false;
         Card card = controller.card();
-        return controller.sheetOpen() || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID)
-            || itemFormOpen();
+        return controller.sheetOpen() || sub() != null
+            || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) || itemFormOpen();
     }
 
     /** Whether Arrange's strip for the selected item is open as its full form. */
@@ -433,8 +433,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null) return false;
         Card card = controller.card();
         boolean question = card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
-        if (controller.sheetOpen()) controller.closeSheet();
-        else if (question) controller.closeCard();
+        // A form a sub-page opened (App, Macro) goes first, then the sub-page, then the item's form.
+        if (question) controller.closeCard();
+        else if (sub() != null) closeSubPage();
+        else if (controller.sheetOpen()) controller.closeSheet();
         else if (itemFormOpen()) toggleItemForm();
         return true;
     }
@@ -878,6 +880,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void showSheet() {
         DockEditorSheet sheet = mSheet;
         LauncherDockEditorHost host = mHost;
+        DockEditorController picking = mController;
+        DockEdit.Spot picked = picking == null ? null : picking.selection().single();
+        if (mArranging && picking != null && picking.picking() != null && picked != null) {
+            // On the board Tap and Swipe up are sub-pages of the sheet, not a sheet of their own.
+            openSub(picking.picking() == DockEditorController.Slot.TAP ? Sub.TAP : Sub.UP, picked);
+            return;
+        }
         if (sheet == null || host == null) return;
         if (sheet.getParent() == null) {
             ViewGroup layer = editorLayer(host.activity());
@@ -889,6 +898,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void closeSheet() {
+        if (mSub == Sub.TAP || mSub == Sub.UP) {
+            mSub = null;
+            mSubSpot = null;
+            if (mFormChanged != null) mFormChanged.run();
+        }
         if (mSheet != null) mSheet.close();
     }
 
@@ -1406,11 +1420,103 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return shows ? mEditMode.readings() : null;
     }
 
-    /** The replace glyph: the one Add sheet, replacing the selected item in its place, size and row. */
+    /**
+     * The replace glyph: on the board the table opens as the Replace sub-page; anywhere else the
+     * one Add sheet replaces the selected item in its place, size and row.
+     */
     private void replaceSelected() {
         DockEditorController controller = mController;
         DockEdit.Spot spot = controller == null ? null : controller.selection().single();
-        if (spot != null) mEditMode.openAddReplacing(itemId(spot));
+        if (spot == null) return;
+        if (mArranging) openSub(Sub.REPLACE, spot);
+        else mEditMode.openAddReplacing(itemId(spot));
+    }
+
+    /** The replace glyph's tap, for a test. */
+    @VisibleForTesting
+    void replaceSelectedForTest() {
+        replaceSelected();
+    }
+
+    // ------------------------------------------------------------------------------ sub-pages
+
+    /** The sheet's sub-pages: the table under a back arrow, its tiles filling the selected item's slot. */
+    private enum Sub { REPLACE, TAP, UP }
+
+    @Nullable private Sub mSub;
+    /** The item the sub-page was opened for: it closes when anything else is selected. */
+    @Nullable private DockEdit.Spot mSubSpot;
+
+    private void openSub(@NonNull Sub sub, @NonNull DockEdit.Spot spot) {
+        mSub = sub;
+        mSubSpot = spot;
+        if (mFormChanged != null) mFormChanged.run();
+    }
+
+    /** The sub-page open now, or null: none, or its item is no longer the one selected. */
+    @Nullable
+    private Sub sub() {
+        DockEditorController controller = mController;
+        if (mSub == null || controller == null || !controller.isOpen()) return null;
+        return mSubSpot != null && mSubSpot.equals(controller.selection().single()) ? mSub : null;
+    }
+
+    @Nullable
+    @Override
+    public String subPage() {
+        Sub sub = sub();
+        LauncherDockEditorHost host = mHost;
+        if (sub == null || host == null) return null;
+        return host.activity().getString(sub == Sub.REPLACE ? R.string.dock_things_replace
+            : sub == Sub.TAP ? R.string.dock_editor_tap : R.string.dock_editor_swipe_up);
+    }
+
+    @Override
+    public void closeSubPage() {
+        DockEditorController controller = mController;
+        Sub sub = mSub;
+        if (sub == null) return;
+        mSub = null;
+        mSubSpot = null;
+        // Tap and Swipe up are the controller's pick: letting go of it is its to do.
+        if (sub != Sub.REPLACE && controller != null && controller.sheetOpen()) controller.closeSheet();
+        if (mFormChanged != null) mFormChanged.run();
+    }
+
+    @Override
+    public boolean tablePicks() {
+        return sub() != null;
+    }
+
+    /** Replace offers what can stand in the item's place; Tap and Swipe up offer every button, no block. */
+    @Override
+    public boolean tableOffers(@NonNull AddItem item) {
+        Sub sub = sub();
+        DockEdit.Spot spot = mSubSpot;
+        if (sub == null || spot == null) return false;
+        if (sub == Sub.REPLACE) return (buttonOf(item) != null || blockOf(item) != null) && canPlace(item, itemId(spot));
+        return blockOf(item) == null && entryOf(item) != null;
+    }
+
+    @Override
+    public void tablePick(@NonNull AddItem item) {
+        DockEditorController controller = mController;
+        Sub sub = sub();
+        DockEdit.Spot spot = mSubSpot;
+        if (controller == null || sub == null || spot == null) return;
+        if (sub == Sub.REPLACE) {
+            if (place(item, itemId(spot)) == null) return;
+            mSub = null;
+            mSubSpot = null;
+            if (mFormChanged != null) mFormChanged.run();
+            return;
+        }
+        // The controller is picking (pickFor): a button fills the slot and ends the pick, an
+        // entry with a form (App, Macro) opens it and the form's answer fills the slot.
+        DockButton button = buttonOf(item);
+        DockPickerCatalogue.Entry entry = entryOf(item);
+        if (button != null) controller.placeButton(button);
+        else if (entry != null) controller.picked(entry);
     }
 
     // ------------------------------------------------------------------------------ Add

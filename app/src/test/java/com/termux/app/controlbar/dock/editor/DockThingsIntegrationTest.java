@@ -415,6 +415,62 @@ public class DockThingsIntegrationTest {
         }
     }
 
+    /** Replace on the board is a sub-page: the table's tile takes the item's place and width, and the page closes. */
+    @Test
+    public void replaceOnTheBoardIsASubPageOfTheTable() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        int width = controller().itemAt(b).width();
+        assertNull(things.subPage());
+        things.replaceSelectedForTest();
+        assertEquals(activity.getString(R.string.dock_things_replace), things.subPage());
+        assertTrue(things.tablePicks());
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        assertTrue(things.tableOffers(esc));
+        assertFalse("a form cannot stand in an item's place", things.tableOffers(tableItem("form:macro")));
+        things.tablePick(esc);
+        assertNull("the page closes on a pick", things.subPage());
+        assertFalse(things.tablePicks());
+        DockItem replaced = controller().itemAt(b);
+        assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
+        assertEquals(width, replaced.width());
+    }
+
+    /** Tap and Swipe up are sub-pages too: a tile fills the slot; Back closes the page and keeps the button. */
+    @Test
+    public void swipeUpOnTheBoardIsASubPageAndBackClosesIt() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller().select(DockEditorGestures.Selection.item(b));
+        DockButton before = controller().itemAt(b).button();
+        controller().pickFor(DockEditorController.Slot.UP);
+        assertEquals(activity.getString(R.string.dock_editor_swipe_up), things.subPage());
+        assertFalse("no block in a slot", things.tableOffers(tableItem("block:apps")));
+        assertTrue(things.tableOffers(tableItem("action:pane.new")));
+        things.tablePick(tableItem("key:esc"));
+        assertNull(things.subPage());
+        DockButton after = controller().itemAt(b).button();
+        assertEquals(before.tap(), after.tap());
+        assertEquals(DockAct.key("esc"), after.up());
+
+        controller().pickFor(DockEditorController.Slot.TAP);
+        assertEquals(activity.getString(R.string.dock_editor_tap), things.subPage());
+        assertTrue(things.onBack());
+        assertNull(things.subPage());
+        assertNull(controller().picking());
+        assertEquals(after, controller().itemAt(b).button());
+
+        // Selecting something else lets go of a sub-page.
+        things.replaceSelectedForTest();
+        assertNotNull(things.subPage());
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        assertNull(things.subPage());
+    }
+
     /** A number button offers the least number the layout does not hold yet. */
     @Test
     public void aNumberTileOffersTheNextFreeNumber() {
