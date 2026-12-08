@@ -20,10 +20,10 @@ and the keys that light up while Ctrl and Alt are latched all read the same bind
 
 ```text
 # Comments start with #.
-map ctrl+alt+g pane.equalize
-map --when splits-on ctrl+alt+e pane.equalize
+map ctrl+alt+g pane.maximise
+map --when splits-on ctrl+alt+e pane.maximise
 unmap ctrl+alt+u          # removes Quick select from Ctrl+Alt+U
-map ctrl+alt+space>g pane.rotate
+map ctrl+alt+space>g pane.float
 ```
 
 - `map <keys> <action> [arguments]` binds keys to an action.
@@ -49,7 +49,7 @@ map ctrl+alt+space>g pane.rotate
 **Multiplexer** setting:
 
 ```text
-map --when splits-off ctrl+alt+c session.new
+map --when splits-off ctrl+alt+c pane.new
 ```
 
 ## Actions
@@ -75,14 +75,10 @@ Values are checked, so an unknown value or a number out of range is reported rat
 Quote a value with spaces.
 
 ```text
-map ctrl+alt+shift+g pane.layout grid
-map ctrl+alt+shift+e pane.move_to_edge left
-map ctrl+alt+shift+n session.new name=build failsafe=false
-map ctrl+alt+shift+w window.rename "build logs"
+map ctrl+alt+shift+f keyboard.set_form floating
+map ctrl+alt+shift+w pane.rename "build logs"
+map ctrl+alt+shift+i fonts.install maple-mono ligatures=never
 ```
-
-A stroke's own direction or digit still applies (the arrow keys pass a direction, the digit keys
-an index); an argument written in the file wins over it.
 
 ## Names in the legend
 

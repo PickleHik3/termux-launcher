@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.terminal.io.ExtraKeyEligibility;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.List;
 import java.util.Locale;
@@ -38,8 +39,10 @@ public final class DockNames implements DockLayoutText.Names {
         return ExtraKeyEligibility.toolNames();
     }
 
+    /** A retired id is an action too: it is stored and read as its successor (ToolAliases). */
     @Override
     public boolean isAction(@NonNull String id) {
-        return ExtraKeyEligibility.classifies(id);
+        String now = ToolAliases.canonical(id);
+        return now != null && ExtraKeyEligibility.classifies(now);
     }
 }

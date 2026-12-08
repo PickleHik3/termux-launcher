@@ -40,6 +40,7 @@ public final class HelpCopy {
             String toolName = name.substring(TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX.length());
             int arguments = toolName.indexOf(':');
             if (arguments > 0) toolName = toolName.substring(0, arguments);
+            toolName = com.termux.shared.termux.tools.ToolAliases.canonical(toolName);
             switch (toolName) {
                 case "keyboard.cycle_form": label = R.string.help_key_form; break;
                 case "mouse.toggle": label = R.string.help_key_mouse; break;
@@ -49,8 +50,8 @@ public final class HelpCopy {
                 case "wall.assistant": label = R.string.help_key_assistant; break;
                 case "pane.split": label = R.string.help_key_split; break;
                 case "window.new": label = R.string.help_key_window; break;
-                case "session.browser": label = R.string.help_key_sessions; break;
-                case "session.new": label = R.string.help_key_session; break;
+                case "overview.toggle": label = R.string.help_key_overview; break;
+                case "pane.new": label = R.string.help_key_pane; break;
                 case "keyboard.toggle": label = R.string.help_key_keyboard; break;
             }
             if (label == 0) {

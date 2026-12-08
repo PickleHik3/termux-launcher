@@ -71,76 +71,84 @@ Every action below can be bound in `~/.termux/termux-launcher-bindings.conf`, pu
 `tool:<id>` (with arguments as `tool:<id>:name=value`), or put on a keyboard swipe as
 `tool:<id>` (no arguments). The title is what the palette shows. Shortcuts marked "on" or "off"
 apply only with **Multiplexer** on or off; see [Keyboard shortcuts](Keyboard_Shortcuts.md).
-Pane, window, session-browser and terminal actions need **Multiplexer** on, except
-**Kill focused pane** and **Rename pane**, which need only a running session.
+Window and pane actions need **Multiplexer** on, except **Close pane** and **Rename pane**, which
+need only a running session.
 
-### Pane
+### Workspace
 
-| Id | Title | Arguments | Default shortcut |
+| Id | Title | Shortcut | Terl shortcut |
 |---|---|---|---|
-| `pane.split` | New pane | | `Ctrl+Alt+Enter` (on) |
-| `pane.split_vertical` | Split pane vertically | | `Ctrl+Alt+V` (on) |
-| `pane.split_horizontal` | Split pane horizontally | | `Ctrl+Alt+H` (on) |
-| `pane.focus_direction` | Move pane focus | `direction`: `left`, `right`, `up`, `down` (required) | `Alt+Arrow` (on) |
-| `pane.resize` | Resize pane | `direction`: `left`, `right`, `up`, `down` (required) | `Ctrl+Alt+Shift+Arrow` (on) |
-| `pane.kill_focused` | Kill focused pane | | `Ctrl+Alt+W` (on) |
-| `pane.layout` | Pane layout | `layout`: `stack`, `grid`, `dwindle`, `tall`, `fat`, `horizontal`, `vertical` (required) | |
-| `pane.next_layout` | Next pane layout | | `Ctrl+Alt+L` (on) |
-| `pane.equalize` | Equalize pane dividers | | |
-| `pane.rotate` | Rotate pane layout | `direction`: `clockwise` (default), `counterclockwise` | |
-| `pane.move_to_edge` | Move pane to edge | `edge`: `left`, `right`, `up`, `down` (required) | |
-| `pane.toggle_float` | Float / dock pane | | `Ctrl+Alt+F` (on) |
-| `pane.consume` | Consume next window into this pane | `from`: `right` (default), `left` | `Ctrl+Alt+,` (on) |
-| `pane.expel` | Expel pane to its own window | `to`: `right` (default), `left` | `Ctrl+Alt+.` (on) |
-| `pane.rename` | Rename pane | `name` (required; empty restores the default) | |
-| `pane.rename_prompt` | Rename pane… | | `Ctrl+Alt+R` (off) |
+| `workspace.next` | Next Workspace | `Ctrl+Alt+N`, `Ctrl+Alt+Down` | Leader+PageDown |
+| `workspace.previous` | Previous Workspace | `Ctrl+Alt+P`, `Ctrl+Alt+Up` | Leader+PageUp |
+| `workspace.go.1` to `.10` | Go to Workspace N ¹ |  | Leader+1 to 0 |
+| `workspace.auto_tile` | Auto tile ¹ |  | Leader+T |
+| `overview.toggle` | Overview | `Ctrl+Alt+Shift+S` | Leader+Tab |
 
 ### Window
 
-| Id | Title | Arguments | Default shortcut |
+A window is one phone-sized screen of panes; a Workspace is a row of them under Terl.
+
+| Id | Title | Shortcut | Terl shortcut |
 |---|---|---|---|
-| `window.new` | New window | | `Ctrl+Alt+C` (on) |
-| `window.close` | Close window | | `Ctrl+Alt+X` (on) |
-| `window.next` | Next window | | `Ctrl+Alt+]`, `Ctrl+Alt+Right` (on) |
-| `window.previous` | Previous window | | `Ctrl+Alt+[`, `Ctrl+Alt+Left` (on) |
-| `window.select` | Switch to window | `index`: 0 to 64, a place in the row counted from 0 (required) | `Ctrl+Alt+1` to `9` (on) |
-| `window.move` | Move window to… | `to`: `left`, `right`, or a place in the row counted from 1 (required) | |
-| `window.move_left` | Move window left | | |
-| `window.move_right` | Move window right | | |
-| `window.rename` | Rename window | `name`: empty restores the automatic label (required) | |
-| `window.rename_prompt` | Rename window… | | `Ctrl+Alt+R` (on) |
+| `window.new` | New window | `Ctrl+Alt+C` (on) | Leader+Shift+Enter |
+| `window.next` | Next window | `Ctrl+Alt+]` (on), `Ctrl+Alt+Right` (on) | Leader+] |
+| `window.previous` | Previous window | `Ctrl+Alt+[` (on), `Ctrl+Alt+Left` (on) | Leader+[ |
 
-The row counts the [display window](X11_Display.md) where it stands, so `window.select`,
-`window.move` and the window chips agree: with the display window second, `index=1` is the
-display and `index=2` the terminal window after it. `pane.list` reports each terminal window with
-its `index` among the session's terminal windows and its `rowIndex`, the place `window.select`
-takes. `window.close` on the display window stops the display, as its chip's × does; the pane
-actions and `window.rename` refuse it, since it has no panes.
-`window.next` and `window.previous` step through the row, the display window included.
-`window.move`, `window.move_left` and `window.move_right` move the current window along the
-Terminal's row and keep it current; dragging a window's chip in the window bar does the same.
-`pane.consume` pulls the neighbouring window of the row (on the right unless `from=left`) into the
-current window as panes beside the focused one, and `pane.expel` pushes the focused pane out into
-a new window right after the current one (before it with `to=left`), which becomes current. Neither
-closes a shell; see [Columns](Panes_Windows_And_Sessions.md#columns-consume-and-expel).
+### Pane
 
-### Session and workspace
+A pane is one shell or Linux app. `pane.rename` takes `name` (required; empty restores the
+default); the rest take no arguments.
 
-| Id | Title | Arguments | Default shortcut |
+| Id | Title | Shortcut | Terl shortcut |
 |---|---|---|---|
-| `session.new` | New session | `name`; `failsafe`: `true` or `false` (default) | `Ctrl+Alt+Shift+C`; `Ctrl+Alt+C` (off) |
-| `session.browser` | Sessions | | |
-| `session.panel` | Toggle sessions | | `Ctrl+Alt+Shift+S` |
-| `session.clone_current` | Clone session with CWD | | |
-| `session.next` | Next session | | `Ctrl+Alt+N`, `Ctrl+Alt+Down` |
-| `session.previous` | Previous session | | `Ctrl+Alt+P`, `Ctrl+Alt+Up` |
-| `session.close_current` | Close session | | `Ctrl+Alt+Shift+X` (on) |
-| `session.activate_by_index` | Switch to session by number | `index`: 0 to 64, counted from 0 (required) | `Ctrl+Alt+Shift+1` to `9`; `Ctrl+Alt+1` to `9` (off) |
-| `session.rename` | Rename session | `name`: up to 8 characters; empty clears it (required) | |
-| `session.rename_at_index` | Rename session by index | `index` then `name` (both required) | |
-| `session.rename_prompt` | Rename session… | | `Ctrl+Alt+Shift+R` (on) |
-| `workspace.picker` | Load workspace | | |
-| `workspace.save_prompt` | Save workspace | | |
+| `pane.new` | New pane | `Ctrl+Alt+Shift+C`, `Ctrl+Alt+C` (off) | Leader+Enter |
+| `pane.split` | Split pane | `Ctrl+Alt+Enter` (on) | Leader+J |
+| `pane.split_other` | Split pane the other way ¹ |  | Leader+Shift+J |
+| `pane.close_focused` | Close pane | `Ctrl+Alt+W` (on) | Leader+W |
+| `pane.focus_left` | Focus pane left | `Alt+Left` (on) | Leader+Left |
+| `pane.focus_right` | Focus pane right | `Alt+Right` (on) | Leader+Right |
+| `pane.focus_up` | Focus pane up | `Alt+Up` (on) | Leader+Up |
+| `pane.focus_down` | Focus pane down | `Alt+Down` (on) | Leader+Down |
+| `pane.focus_first` | First pane ¹ |  | Leader+Home |
+| `pane.focus_last` | Last pane ¹ |  | Leader+End |
+| `pane.go.1` to `.10` | Go to pane N ¹ |  |  |
+| `pane.move_left` | Move pane left ¹ |  | Leader+Shift+Left |
+| `pane.move_right` | Move pane right ¹ |  | Leader+Shift+Right |
+| `pane.move_up` | Move pane to the Workspace above ¹ |  | Leader+Shift+Up |
+| `pane.move_down` | Move pane to the Workspace below ¹ |  | Leader+Shift+Down |
+| `pane.send.1` to `.10` | Send pane to Workspace N ¹ |  | Leader+Shift+1 to 0 |
+| `pane.width_increase` | Increase pane width ¹ |  | Leader+= |
+| `pane.width_decrease` | Decrease pane width ¹ |  | Leader+- |
+| `pane.height_increase` | Increase pane height ¹ |  | Leader+Shift+= |
+| `pane.height_decrease` | Decrease pane height ¹ |  | Leader+Shift+- |
+| `pane.size_next` | Next pane size ¹ |  | Leader+R |
+| `pane.size_previous` | Previous pane size ¹ |  | Leader+Shift+R |
+| `pane.maximise` | Maximise pane ¹ |  | Leader+Shift+F |
+| `pane.fullscreen` | Full screen ¹ |  | Leader+F |
+| `pane.float` | Float pane ¹ |  | Leader+V |
+| `pane.pop_out` | Pop out pane ¹ |  | Leader+O |
+| `pane.tab` | Tab with neighbour ¹ |  | Leader+G |
+| `pane.root_shell` | Root shell |  |  |
+| `pane.rename` | Rename pane |  |  |
+| `pane.rename_prompt` | Rename pane… | `Ctrl+Alt+R` |  |
+
+¹ Terl desktop only: listed, and run, only with **Terl desktop** on.
+"On" and "off" mean **Multiplexer** on or off; the Terl shortcut column is the leader's table,
+which replaces the Ctrl+Alt one while **Terl desktop** is on.
+
+Older ids keep working wherever an id is stored (a binding line, an extra key, a Dock button, a
+keyboard swipe, `launcherctl`) and run the action that replaced them: `session.new` runs
+`pane.new`, `session.browser`, `session.panel`, `app.open_drawer`, `workspace.picker` and
+`workspace.save_prompt` run `overview.toggle`, `pane.kill_focused` and `window.close` run
+`pane.close_focused`, `pane.split_vertical` and `pane.split_horizontal` run `pane.split`,
+`session.next` and `session.previous` run `workspace.next` and `workspace.previous`,
+`pane.toggle_float` runs `pane.float`, Terl's `window.wider`, `window.narrower`, `window.taller`
+and `window.shorter` run the `pane.width_*` and `pane.height_*` actions, and the rest of Terl's
+`window.*` pane actions run their `pane.*` names. `pane.focus_direction`, `pane.move_to_edge`
+and `pane.resize` run the action for their direction (`pane.focus_direction left` is
+`pane.focus_left`). The classic layout actions (`pane.layout`, `pane.next_layout`,
+`pane.equalize`, `pane.rotate`, `pane.consume`, `pane.expel`), `window.centre`, the column joins
+and the session actions are gone; a key naming one does nothing.
 
 ### Terminal
 
@@ -223,16 +231,12 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | `app.open_apps_bar` | Apps bar settings | | |
 | `app.key_inspector` | Key inspector | | |
 | `app.open_app_drawer` | App drawer | | |
-| `app.open_drawer` | Open sessions | | `Ctrl+Alt+Right` (off) |
-| `app.close_drawer` | Close sessions | | `Ctrl+Alt+Left` (off) |
 | `app.launch` | Launch app | `query`: a package name, app label or stable id (required) | |
 
 ### Not in the palette
 
 The palette offers an action that needs one text or choice argument; it leaves out actions that
-need a number or several values. `window.select`, `session.activate_by_index` and
-`session.rename_at_index` are reached through their shortcuts and the **Sessions** section instead;
-`app.launch` through **Apps**; `keyboard.set_form` and `keyboard.select_layout` through
+need a number or several values: `app.launch` is reached through **Apps**; `keyboard.set_form` and `keyboard.select_layout` through
 **Keyboard**.
 
 These have no palette row at all but can still be bound:

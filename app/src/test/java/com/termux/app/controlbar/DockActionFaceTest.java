@@ -111,10 +111,12 @@ public class DockActionFaceTest {
             if (ControlBar.actionName(mContext, id) == null && ControlBar.toolGlyph(mContext, act) == null) continue;
             if (DockActionFace.icon(act) == 0) bare.add(id);
         }
-        // Glyphless families still owed (window and workspace motion, numbered); nothing else may be bare.
+        // Glyphless families still owed (window and workspace motion, the Terl desktop's pane
+        // actions, numbered); nothing else may be bare.
         java.util.List<String> unexpected = new java.util.ArrayList<>();
         for (String id : bare) {
-            if (!id.startsWith("window.") && !id.startsWith("workspace.") && !"bar.search".equals(id)
+            if (!id.startsWith("window.") && !id.startsWith("workspace.")
+                && !LauncherToolRegistry.isTerlOnlyTool(id) && !"bar.search".equals(id)
                 && !"edit_mode.open".equals(id)) unexpected.add(id);
         }
         assertTrue("actions with no glyph: " + unexpected, unexpected.isEmpty());

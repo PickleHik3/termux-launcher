@@ -6581,13 +6581,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (LauncherToolRegistry.CATEGORY_WALL.equals(tool.category) && mPaneWallController != null
                 && mPaneWallController.wall().isMoving()) {
             mWallReadoutShowing = true;
-            com.termux.app.notice.AppNotice.readout(this, getString(LauncherToolRegistry.titleRes(tool)),
+            com.termux.app.notice.AppNotice.readout(this, getString(tool.titleRes),
                 WALL_READOUT_CEILING_MS, com.termux.app.terminal.io.ExtraKeyActionLabels.iconDrawable(toolName));
             return;
         }
         com.termux.app.notice.AppNotice.readout(this,
             com.termux.app.terminal.io.ExtraKeyActionLabels.iconDrawable(toolName),
-            getString(LauncherToolRegistry.titleRes(tool)));
+            getString(tool.titleRes));
     }
 
     /** A wall tool's read-out is up, naming the place the slide is heading for, until the settle. */
@@ -17407,7 +17407,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case NEW_TERMINAL:
                 // As the bar's + tool: a new terminal window on the desktop.
                 if (mTilingDesktop != null) {
-                    mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.NEW_TERMINAL);
+                    mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
                 }
                 break;
             case WALLPAPER:
@@ -23733,10 +23733,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             androidx.appcompat.widget.PopupMenu menu =
                 new androidx.appcompat.widget.PopupMenu(this, pin);
             Menu items = menu.getMenu();
-            items.add(Menu.NONE, 0, 0, R.string.tool_window_select);
-            if (tilePlace > 0) items.add(Menu.NONE, 1, 1, R.string.tool_window_move_left);
-            if (tilePlace < count - 1) items.add(Menu.NONE, 2, 2, R.string.tool_window_move_right);
-            items.add(Menu.NONE, 3, 3, R.string.tool_window_close);
+            items.add(Menu.NONE, 0, 0, R.string.window_chip_menu_switch);
+            if (tilePlace > 0) items.add(Menu.NONE, 1, 1, R.string.window_chip_menu_move_left);
+            if (tilePlace < count - 1) items.add(Menu.NONE, 2, 2, R.string.window_chip_menu_move_right);
+            items.add(Menu.NONE, 3, 3, R.string.window_chip_menu_close);
             // The row's chips are terminal windows only (ADR 0015): no display apps to list.
             java.util.List<com.termux.app.x11.X11WindowList.Window> others = new java.util.ArrayList<>();
             menu.setOnMenuItemClickListener(item -> {
@@ -28170,16 +28170,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new com.termux.app.terminal.TerminalWorkspaceStore().list();
     }
 
-    /** Overview, whose Saved row lists what was saved: the workspace.picker tool's front door. */
-    void showWorkspacePicker() {
-        overview().open();
-    }
-
-    /** Overview, whose cards' Save saves a session: the workspace.save_prompt tool's front door. */
-    void promptSaveWorkspace() {
-        overview().open();
-    }
-
     public void deleteWorkspace(@NonNull String name)
             throws com.termux.app.terminal.TerminalWorkspace.WorkspaceException {
         new com.termux.app.terminal.TerminalWorkspaceStore().delete(name);
@@ -31653,7 +31643,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     gesture == com.termux.app.launcher.home.HomeGestures.Gesture.TWO_FINGER_UP,
                     action == com.termux.app.launcher.home.HomeGestures.Action.NONE,
                     action == com.termux.app.launcher.home.HomeGestures.Action.TERMINAL)) {
-                mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.PLACE_NEXT);
+                mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.WORKSPACE_DOWN);
                 return;
             }
         }
@@ -33334,7 +33324,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
 
     /**
-     * Seam for the window bar's ×, {@code window.close} by place: the row's window at {@code row}
+     * Seam for the window bar's ×, {@code pane.close_focused} by place: the row's window at {@code row}
      * closes, the display window's included ({@link #closeDisplayWindowFromRow}).
      */
     private void closeRowWindow(int row) {
@@ -37001,8 +36991,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.statusbar.SessionsIndicatorView sessionsIndicator =
             findViewById(R.id.terminal_sessions_indicator);
         if (sessionsIndicator != null) {
-            // The chip opens Overview (the wall as one strip of cards). The sessions panel stays
-            // behind session.panel and the sessions key; the native drawer by its edge swipe.
+            // The chip opens Overview (the wall as one strip of cards); the native drawer opens
+            // by its edge swipe.
             sessionsIndicator.setOnClickListener(v -> toggleOverview());
         }
         View statusBarHost = findViewById(R.id.terminal_window_bar_host);
@@ -38275,16 +38265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
-    /**
-     * Seam for {@code session.panel}, {@code session.browser}, {@code app.open_drawer} and the
-     * extra-keys DRAWER key: each opens Overview now, as the session chip does. The sessions
-     * manager is reachable from none of them until it is retired (#360).
-     */
-    void toggleSessionsPanel() {
-        toggleOverview();
-    }
-
-    /** Overview: opened by the status bar's session chip and the old sessions doors, closed by the same tap. */
+    /** Overview: opened by the status bar's session chip and overview.toggle, closed by the same tap. */
     public void toggleOverview() {
         overview().toggle();
     }
@@ -41779,7 +41760,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.tiling.TilingStack was = desktop.snapshot();
             int before = was.workspaceCount();
             com.termux.app.tiling.Place stay = was.current();
-            desktop.run(com.termux.app.tiling.TilingInput.Command.NEW_TERMINAL);
+            desktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
             if (desktop.isWorkspaceInFront()) {
                 // A new terminal on a Workspace joins it; the Workspace is made by sending it on.
                 desktop.onTool("window.send." + desktop.workspaceCount());
@@ -44870,21 +44851,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.focusPaneDirection(keyCode);
         }
 
-        @Override public boolean resizeActivePane(int keyCode) {
-            return TermuxActivity.this.resizeActivePane(keyCode);
-        }
 
         @Override public boolean killFocusedPane() {
             return TermuxActivity.this.killFocusedPane();
         }
 
-        @Override public boolean applyPaneLayout(@NonNull String layout) {
-            return TermuxActivity.this.applyPaneLayout(layout);
-        }
 
-        @Override public boolean cyclePaneLayout() {
-            return TermuxActivity.this.cyclePaneLayout();
-        }
 
         @Override public boolean goToWallPage(@NonNull String page) {
             // Go to Display names a window, not a page: the display window comes in front of the
@@ -44910,13 +44882,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.activePaneLayoutPolicy();
         }
 
-        @Override public boolean equalizePaneLayout() {
-            return TermuxActivity.this.equalizePaneLayout();
-        }
 
-        @Override public boolean rotatePaneLayout(boolean clockwise) {
-            return TermuxActivity.this.rotatePaneLayout(clockwise);
-        }
 
         @Override @Nullable public TerminalSession openCommandPane(
                 @NonNull java.util.List<String> command, @Nullable String cwd,
@@ -44997,9 +44963,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return null;
         }
 
-        @Override public boolean moveFocusedPaneToEdge(@NonNull String edge) {
-            return TermuxActivity.this.moveFocusedPaneToEdge(edge);
-        }
 
         @Override @Nullable public TermuxService service() {
             return getTermuxService();
@@ -45069,9 +45032,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.onWindowEmptied(window);
         }
 
-        @Override public void closeCurrentSession() {
-            TermuxActivity.this.closeCurrentSession();
-        }
 
         @Override public void setNextShellJoinsPlace(boolean join) {
             mNextShellJoinsPlace = join;
@@ -45081,25 +45041,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.cycleSessionInPlace(forward);
         }
 
-        @Override public boolean cloneCurrentBrowserSession() {
-            return TermuxActivity.this.cloneCurrentBrowserSession();
-        }
 
         @Override public boolean resetCurrentSession() {
             return TermuxActivity.this.resetCurrentSession();
         }
 
-        @Override public void showSessionBrowser() {
+        @Override public void toggleOverview() {
             TermuxActivity.this.toggleOverview();
         }
 
-        @Override public void toggleSessionsPanel() {
-            TermuxActivity.this.toggleSessionsPanel();
-        }
 
-        @Override public boolean isSessionsPanelShowing() {
-            return TermuxActivity.this.isSessionsPanelShowing();
-        }
 
         @Override public boolean renameCurrentSessionTo(@Nullable String name) {
             return TermuxActivity.this.renameCurrentSessionTo(name);
@@ -45174,7 +45125,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean openNewTerminalOnHome(@Nullable String sessionName) {
             // The tiling desktop opens it as a window of its own (#418).
             if (mTilingDesktop != null) return mTilingDesktop.run(
-                com.termux.app.tiling.TilingInput.Command.NEW_TERMINAL);
+                com.termux.app.tiling.TilingInput.Command.NEW_PANE);
             if (!launchesAsHomeFloat(com.termux.app.terminal.HomeFloatPolicy.Launch.NEW_TERMINAL))
                 return false;
             // Answered even when no shell could be made: that refusal has its notice already.
@@ -45182,9 +45133,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
-        @Override public void closeCurrentWindow() {
-            TermuxActivity.this.closeCurrentWindow();
-        }
 
         @Override public void switchWindow(boolean forward) {
             TermuxActivity.this.switchWindow(forward);
@@ -45222,9 +45170,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.isDisplayWindowInFront();
         }
 
-        @Override public boolean promptCurrentWindowRename() {
-            return TermuxActivity.this.promptCurrentWindowRename();
-        }
 
         @Override public boolean renameCurrentWindowTo(@Nullable String name) {
             return TermuxActivity.this.renameCurrentWindowTo(name);
@@ -45263,13 +45208,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.deleteWorkspace(name);
         }
 
-        @Override public void showWorkspacePicker() {
-            TermuxActivity.this.showWorkspacePicker();
-        }
 
-        @Override public void promptSaveWorkspace() {
-            TermuxActivity.this.promptSaveWorkspace();
-        }
 
         @Override public void openWallpaperPicker() {
             // The wallpaper picker, over the Global card.

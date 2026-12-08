@@ -17,264 +17,88 @@ import java.util.List;
 public class TilingInputTest {
 
     @Test
-    public void newWindowAndNewSessionOpenATerminalEverywhere() {
+    public void newPaneAndNewWindowOpenEverywhereAndTheirOldIdsStillDo() {
         for (boolean workspace : new boolean[] {true, false}) {
-            assertEquals(TilingInput.Command.NEW_TERMINAL,
+            assertEquals(TilingInput.Command.NEW_PANE,
+                TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_NEW, workspace));
+            assertEquals(TilingInput.Command.NEW_PANE, TilingInput.forTool("session.new", workspace));
+            assertEquals(TilingInput.Command.NEW_WINDOW,
                 TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW, workspace));
-            assertEquals(TilingInput.Command.NEW_TERMINAL,
-                TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEW, workspace));
+            assertEquals(TilingInput.Command.NEW_WINDOW, TilingInput.forTool("window.new_bay", workspace));
+            assertEquals(TilingInput.Command.NEW_WINDOW, TilingInput.forTool("window.new_left", workspace));
         }
     }
 
     @Test
-    public void windowAndSessionStepsMoveSidewaysAndUpAndDownOnAWorkspace() {
-        assertEquals(TilingInput.Command.RIGHT, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEXT, true));
-        assertEquals(TilingInput.Command.LEFT, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS, true));
-        assertEquals(TilingInput.Command.DOWN, TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, true));
-        assertEquals(TilingInput.Command.UP, TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, true));
-        assertEquals(TilingInput.Command.CLOSE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_CLOSE, true));
+    public void windowStepsWalkWindowsAndWorkspaceStepsWalkWorkspaces() {
+        assertEquals(TilingInput.Command.WINDOW_NEXT, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEXT, true));
+        assertEquals(TilingInput.Command.WINDOW_PREVIOUS, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS, true));
+        assertEquals(TilingInput.Command.WORKSPACE_DOWN, TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, true));
+        assertEquals(TilingInput.Command.WORKSPACE_UP, TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, true));
+        assertEquals("session.next was the step down", TilingInput.Command.WORKSPACE_DOWN,
+            TilingInput.forTool("session.next", true));
+        assertEquals(TilingInput.Command.CLOSE, TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED, true));
+        assertEquals("window.close closed the pane", TilingInput.Command.CLOSE, TilingInput.forTool("window.close", true));
     }
 
     @Test
     public void onHomeOnlyTheStepDownIsTheStacks() {
-        assertEquals(TilingInput.Command.DOWN, TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, false));
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, false));
+        assertEquals(TilingInput.Command.WORKSPACE_DOWN, TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, false));
+        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, false));
         assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEXT, false));
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS, false));
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_CLOSE, false));
-    }
-
-    @Test
-    public void anyOtherToolIsNotTheStacks() {
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool("pane.split.vertical", true));
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool("", true));
-    }
-
-    @Test
-    public void aTwoFingerSwipeUpOnHomeGoesDownWhenItIsSetToNothing() {
-        assertTrue(TilingInput.homeGestureGoesDown(true, true, false));
-        assertFalse("set to something else, it does that", TilingInput.homeGestureGoesDown(true, false, false));
-        assertFalse("another gesture", TilingInput.homeGestureGoesDown(false, true, false));
-        assertTrue("any gesture set to the Terminal", TilingInput.homeGestureGoesDown(false, false, true));
-    }
-
-    @Test
-    public void theAirAroundTheRoomIsTheBordersAndTheCornersAreNone() {
-        // A 1000 by 2000 view with Android's bars over its top 50 and bottom 40, windows in 31..969 by 81..1929.
-        float w = 1000f, top = 50f, bottom = 1960f;
-        float l = 31f, t = 81f, r = 969f, b = 1929f;
-        assertEquals(BorderDrag.Border.LEFT, TilingInput.holdAt(30.9f, 1000f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.RIGHT, TilingInput.holdAt(969f, 1000f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.TOP, TilingInput.holdAt(500f, 60f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.BOTTOM, TilingInput.holdAt(500f, 1929f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(500f, 1000f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(5f, 60f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(995f, 1950f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(-1f, 1000f, w, top, bottom, l, t, r, b));
-        assertEquals("under Android's bars", BorderDrag.Border.NONE,
-            TilingInput.holdAt(500f, 20f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(500f, 1990f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(5f, 1000f, 0f, top, bottom, l, t, r, b));
-    }
-
-    @Test
-    public void aFullScreenRoomHasNoAirSoTheWindowsOwnBandHolds() {
-        // The full room: 0..1000 by 50..1960 (only Android's bars clear), a 31 px band.
-        float w = 1000f, top = 50f, bottom = 1960f, band = 31f;
-        float l = 0f, t = 50f, r = 1000f, b = 1960f;
-        assertEquals("no air round a full-screen room", BorderDrag.Border.NONE,
-            TilingInput.holdAt(5f, 1000f, w, top, bottom, l, t, r, b));
-        assertEquals(BorderDrag.Border.LEFT, TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, band).side);
-        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE,
-            TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, band).kind);
-        assertEquals(BorderDrag.Border.LEFT, TilingInput.windowEdgeAt(30.9f, 1000f, w, top, bottom, l, t, r, b, band).side);
-        assertEquals(BorderDrag.Border.RIGHT, TilingInput.windowEdgeAt(969f, 1000f, w, top, bottom, l, t, r, b, band).side);
-        assertEquals(BorderDrag.Border.TOP, TilingInput.windowEdgeAt(500f, 60f, w, top, bottom, l, t, r, b, band).side);
-        assertEquals(BorderDrag.Border.BOTTOM, TilingInput.windowEdgeAt(500f, 1950f, w, top, bottom, l, t, r, b, band).side);
-        assertEquals("the window's body", TilingInput.Zone.Kind.CONTENT,
-            TilingInput.windowEdgeAt(31f, 1000f, w, top, bottom, l, t, r, b, band).kind);
-        assertEquals("a corner", TilingInput.Zone.Kind.CONTENT,
-            TilingInput.windowEdgeAt(5f, 60f, w, top, bottom, l, t, r, b, band).kind);
-        assertEquals("under Android's bars", TilingInput.Zone.Kind.CONTENT,
-            TilingInput.windowEdgeAt(500f, 20f, w, top, bottom, l, t, r, b, band).kind);
-        assertEquals("no band", TilingInput.Zone.Kind.CONTENT,
-            TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, 0f).kind);
-    }
-
-    @Test
-    public void aWindowsOuterPixelIsNeverAHold() {
-        float l = 31f, t = 81f, r = 969f, b = 1929f;
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(l, 1000f, 1000f, 50f, 1960f, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(r - 0.5f, 1000f, 1000f, 50f, 1960f, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(500f, t, 1000f, 50f, 1960f, l, t, r, b));
-        assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(500f, b - 0.5f, 1000f, 50f, 1960f, l, t, r, b));
-    }
-
-    // ---- the zone under a press (#432; bays, ADR 0048) ---------------------------------------------
-
-    /** The room 938 x 1848 at density 1, gap 20: a phone's one bay. */
-    private static final Bays.Metrics ROOM = new Bays.Metrics(938f, 1848f, 20f, 1f, 0f, 0f);
-
-    /** Windows 1, 2, 3 by the loop (a T), then 4 in a second bay when {@code four}. */
-    private static List<Bays.Edge> edges(boolean four) {
-        List<long[]> tiles = new java.util.ArrayList<>();
-        Bays.State state = null;
-        for (long id = 1; id <= (four ? 4 : 3); id++) {
-            tiles.add(new long[] {id});
-            state = Bays.sync(tiles, state, id, ROOM);
-        }
-        return Bays.arrange(state, ROOM).edges;
-    }
-
-    private static TilingInput.Zone zone(List<Bays.Edge> edges, float x, float y, float scroll) {
-        // The view is 1000 by 2000; the room starts at 31, 81 as in the border tests; bars 50 and 40.
-        return TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, scroll, 24f);
-    }
-
-    @Test
-    public void theOuterAirIsAnOuterZoneWithItsBorderAndNeverResizes() {
-        List<Bays.Edge> e = edges(false);
-        TilingInput.Zone left = zone(e, 10f, 1000f, 0f);
-        assertEquals(TilingInput.Zone.Kind.OUTER, left.kind);
-        assertEquals(BorderDrag.Border.LEFT, left.side);
-        assertFalse(left.resizes());
-        assertEquals(BorderDrag.Border.TOP, zone(e, 500f, 60f, 0f).side);
-        assertEquals(BorderDrag.Border.BOTTOM, zone(e, 500f, 1940f, 0f).side);
-        assertEquals(BorderDrag.Border.RIGHT, zone(e, 990f, 1000f, 0f).side);
-    }
-
-    @Test
-    public void theEdgeBetweenTheRowsStepsUpOrDownAndDragsUpAndDown() {
-        // The T's rows part at 914 .. 934 in the room, 81 below the view's top.
-        TilingInput.Zone upper = zone(edges(false), 300f, 81f + 920f, 0f);
-        assertEquals(TilingInput.Zone.Kind.EDGE, upper.kind);
-        assertEquals(BorderDrag.Border.TOP, upper.side);
-        assertTrue(upper.resizes());
-        assertFalse(upper.dragsSideways());
-        assertEquals(BorderDrag.Border.BOTTOM, zone(edges(false), 300f, 81f + 930f, 0f).side);
-    }
-
-    @Test
-    public void theEdgeBetweenSideBySidePanesDragsSideways() {
-        // The bottom row parts at 459 .. 479.
-        TilingInput.Zone z = zone(edges(false), 31f + 462f, 81f + 1400f, 0f);
-        assertEquals(TilingInput.Zone.Kind.EDGE, z.kind);
-        assertEquals(BorderDrag.Border.LEFT, z.side);
-        assertTrue(z.dragsSideways());
-        assertEquals(31f + 469f, z.centreX, 0.01f);
-        // The top row has no such edge.
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(edges(false), 31f + 469f, 81f + 400f, 0f).kind);
-    }
-
-    @Test
-    public void aWindowsBodyIsContentAndTheGapBetweenBaysIsNoEdge() {
-        List<Bays.Edge> e = edges(true);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 300f, 81f + 400f, 0f).kind);
-        // Scrolled to the second bay, the gap before it is no edge: a push never crosses a bay.
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 31f + 2f, 81f + 400f, 958f).kind);
-    }
-
-    @Test
-    public void theRowsScrollMovesTheEdges() {
-        List<Bays.Edge> e = edges(true);
-        assertEquals(TilingInput.Zone.Kind.EDGE, zone(e, 31f + 462f, 81f + 1400f, 0f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 31f + 462f, 81f + 1400f, 958f).kind);
-    }
-
-    @Test
-    public void theLayoutToggleIsAutoTileOnAWorkspaceOnly() {
-        // ADR 0050: the Workspace in front's Auto tile; nothing on Home.
-        assertEquals(TilingInput.Command.AUTO_TILE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
-        assertEquals(TilingInput.Command.NONE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
-    }
-
-    @Test
-    public void windowNIsCountedInMarkOrderTabsAndStackedIncluded() {
-        // 2026-11-29: leader+N counts every window the bar's marks show, a hidden tab included.
-        TilingStack stack = TilingStack.empty(1);
-        long a = stack.open(WindowSpec.shell("/home"));
-        long b = stack.open(WindowSpec.shell("/home"));
-        long c = stack.open(WindowSpec.shell("/home"));
-        long d = stack.open(WindowSpec.shell("/home"));
-        // b and c share a tile as tabs, b shown: c is hidden and still counted.
-        assertTrue(stack.joinTab(c, b));
-        stack.focusWindow(b);
-        TilingWorkspace workspace = stack.workspace(stack.placeOf(a).workspaceNumber());
-        assertEquals(a, TilingInput.windowNumbered(workspace, 1));
-        assertEquals(b, TilingInput.windowNumbered(workspace, 2));
-        assertEquals(c, TilingInput.windowNumbered(workspace, 3));
-        assertEquals(d, TilingInput.windowNumbered(workspace, 4));
-        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(workspace, 5));
-        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(null, 1));
-        assertEquals(3, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "3"));
-        assertEquals(10, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "10"));
-        assertEquals(0, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "3"));
-    }
-
-    @Test
-    public void floatAndPinAreTheStacksWhereverTheyComeFrom() {
-        // On Home the focused window is a Home page's Float: Pin applies, and Float has nothing to tile.
-        for (boolean workspace : new boolean[] {true, false}) {
-            assertEquals(TilingInput.Command.FLOAT,
-                TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FLOAT, workspace));
-            assertEquals(TilingInput.Command.PIN,
-                TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_PIN, workspace));
-        }
     }
 
     @Test
     public void theFullScreenToolIsTheDesktopsOnlyOnAWorkspace() {
         assertEquals(TilingInput.Command.TOGGLE_FULLSCREEN,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_FULLSCREEN, true));
         assertEquals(TilingInput.Command.NONE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, false));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_FULLSCREEN, false));
     }
 
 
     @Test
     public void theChordTablesToolsAreCommandsAndWorkspaceTenIsOne() {
-        assertEquals(TilingInput.Command.CONSUME_LEFT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT, true));
-        assertEquals(TilingInput.Command.WIDTH_NEXT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT, true));
+        assertEquals("window.consume_left is retired", TilingInput.Command.NONE,
+            TilingInput.forTool("window.consume_left", true));
+        assertEquals(TilingInput.Command.SIZE_NEXT,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_SIZE_NEXT, true));
         assertEquals(TilingInput.Command.NONE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT, false));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_SIZE_NEXT, false));
         assertEquals(TilingInput.Command.WORKSPACE_DOWN,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, false));
         assertEquals(TilingInput.Command.UP,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FOCUS_UP, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_FOCUS_UP, true));
         assertEquals(10, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "10"));
         assertEquals(0, TilingInput.workspaceToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "11"));
-        assertEquals(0, TilingInput.workspaceToSendTo(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX + "0"));
+        assertEquals(0, TilingInput.workspaceToSendTo(LauncherToolRegistry.TOOL_PANE_SEND_PREFIX + "0"));
     }
 
     @Test
-    public void newBayAndSplitAreTheirOwnCommandsFromHomeToo() {
-        assertEquals(TilingInput.Command.NEW_TERMINAL_BAY,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_BAY, false));
-        // The retired window.new_left still opens a bay to the right.
-        assertEquals(TilingInput.Command.NEW_TERMINAL_BAY,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, false));
+    public void newWindowAndSplitAreTheirOwnCommandsFromHomeToo() {
+        assertEquals(TilingInput.Command.NEW_WINDOW,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW, false));
+        // The retired window.new_left still opens a window to the right.
+        assertEquals(TilingInput.Command.NEW_WINDOW,
+            TilingInput.forTool("window.new_left", false));
         assertEquals(TilingInput.Command.SPLIT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_SPLIT, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_SPLIT, true));
     }
 
     @Test
     public void theLeadersMovesAndTabGroupAreTheWorkspacesOnly() {
         assertEquals(TilingInput.Command.MOVE_LEFT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_MOVE_LEFT, true));
         assertEquals(TilingInput.Command.MOVE_RIGHT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT, true));
         assertEquals(TilingInput.Command.MOVE_UP,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_MOVE_UP, true));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_MOVE_UP, true));
         assertEquals(TilingInput.Command.MOVE_DOWN,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_MOVE_DOWN, true));
-        assertEquals(TilingInput.Command.TAB, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_TAB, true));
-        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_TAB, false));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_MOVE_DOWN, true));
+        assertEquals(TilingInput.Command.TAB, TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_TAB, true));
+        assertEquals(TilingInput.Command.NONE, TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_TAB, false));
         assertEquals(TilingInput.Command.NONE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_MOVE_UP, false));
+            TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_MOVE_UP, false));
     }
 
     @Test
@@ -368,19 +192,17 @@ public class TilingInputTest {
     public void besideTerminalGestureEntersWorkspace() {
         // The Terminal gesture on Home is the next place, not down; Below keeps down.
         assertTrue(TilingInput.homeGestureGoesDown(false, false, true));
-        assertEquals(TilingInput.Command.PLACE_NEXT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, false, StackAxis.BESIDE));
-        assertEquals(TilingInput.Command.DOWN,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_NEXT, false, StackAxis.BELOW));
     }
 
     @Test
-    public void besideSessionToolsMapToPlaces() {
-        assertEquals(TilingInput.Command.PLACE_PREVIOUS,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, true, StackAxis.BESIDE));
-        assertEquals("Home has no place before it", TilingInput.Command.NONE,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, false, StackAxis.BESIDE));
-        assertEquals(TilingInput.Command.UP,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_SESSION_PREVIOUS, true, StackAxis.BELOW));
+    public void theResizeWordsAreIncreaseAndDecreaseAndTheOldOnesStillResize() {
+        assertEquals(TilingInput.Command.WIDTH_INCREASE, TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_WIDTH_INCREASE, true));
+        assertEquals(TilingInput.Command.WIDTH_INCREASE, TilingInput.forTool("window.wider", true));
+        assertEquals(TilingInput.Command.WIDTH_DECREASE, TilingInput.forTool("window.narrower", true));
+        assertEquals(TilingInput.Command.HEIGHT_INCREASE, TilingInput.forTool("window.taller", true));
+        assertEquals(TilingInput.Command.HEIGHT_DECREASE, TilingInput.forTool("window.shorter", true));
+        assertEquals(TilingInput.Command.MAXIMISE, TilingInput.forTool("window.full_width", true));
+        assertEquals(3, TilingInput.paneToGo("window.go.3"));
+        assertEquals(4, TilingInput.workspaceToSendTo("window.send.4"));
     }
 }

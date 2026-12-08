@@ -575,22 +575,12 @@ class FakeTerminalHost implements TerminalHost {
         return focusPaneDirectionResult;
     }
 
-    @Override public boolean resizeActivePane(int keyCode) {
-        record("resizeActivePane");
-        lastResizeKeyCode = keyCode;
-        return resizeActivePaneResult;
-    }
 
     @Override public boolean killFocusedPane() {
         record("killFocusedPane");
         return killFocusedPaneResult;
     }
 
-    @Override public boolean applyPaneLayout(@NonNull String layout) {
-        record("applyPaneLayout");
-        lastLayout = layout;
-        return applyPaneLayoutResult;
-    }
 
     @Override public boolean goToWallPage(@NonNull String page) {
         record("goToWallPage");
@@ -598,31 +588,13 @@ class FakeTerminalHost implements TerminalHost {
         return goToWallPageResult;
     }
 
-    @Override public boolean cyclePaneLayout() {
-        record("cyclePaneLayout");
-        return cyclePaneLayoutResult;
-    }
 
     @Override @Nullable public String activePaneLayoutPolicy() {
         return layoutPolicy;
     }
 
-    @Override public boolean equalizePaneLayout() {
-        record("equalizePaneLayout");
-        return equalizePaneLayoutResult;
-    }
 
-    @Override public boolean rotatePaneLayout(boolean clockwise) {
-        record("rotatePaneLayout");
-        lastRotateClockwise = clockwise;
-        return rotatePaneLayoutResult;
-    }
 
-    @Override public boolean moveFocusedPaneToEdge(@NonNull String edge) {
-        record("moveFocusedPaneToEdge");
-        lastEdge = edge;
-        return moveFocusedPaneToEdgeResult;
-    }
 
     // --- Shells ---
 
@@ -690,32 +662,18 @@ class FakeTerminalHost implements TerminalHost {
         record("onWindowEmptied");
     }
 
-    @Override public void closeCurrentSession() {
-        record("closeCurrentSession");
-    }
 
-    @Override public boolean cloneCurrentBrowserSession() {
-        record("cloneCurrentBrowserSession");
-        return cloneCurrentBrowserSessionResult;
-    }
 
     @Override public boolean resetCurrentSession() {
         record("resetCurrentSession");
         return resetCurrentSessionResult;
     }
 
-    @Override public void showSessionBrowser() {
-        record("showSessionBrowser");
+    @Override public void toggleOverview() {
+        record("toggleOverview");
     }
 
-    @Override public void toggleSessionsPanel() {
-        record("toggleSessionsPanel");
-        sessionsPanelShowing = !sessionsPanelShowing;
-    }
 
-    @Override public boolean isSessionsPanelShowing() {
-        return sessionsPanelShowing;
-    }
 
     @Override public boolean renameCurrentSessionTo(@Nullable String name) {
         record("renameCurrentSessionTo");
@@ -766,9 +724,6 @@ class FakeTerminalHost implements TerminalHost {
         return toolName.equals(tilingTakes) || tilingAlsoTakes.contains(toolName);
     }
 
-    @Override public void closeCurrentWindow() {
-        record("closeCurrentWindow");
-    }
 
     @Override public void switchWindow(boolean forward) {
         record("switchWindow");
@@ -807,10 +762,6 @@ class FakeTerminalHost implements TerminalHost {
         return windowIndex;
     }
 
-    @Override public boolean promptCurrentWindowRename() {
-        record("promptCurrentWindowRename");
-        return promptCurrentWindowRenameResult;
-    }
 
     @Override public boolean renameCurrentWindowTo(@Nullable String name) {
         record("renameCurrentWindowTo");
@@ -865,13 +816,7 @@ class FakeTerminalHost implements TerminalHost {
         if (workspaceFailure != null) throw workspaceFailure;
     }
 
-    @Override public void showWorkspacePicker() {
-        record("showWorkspacePicker");
-    }
 
-    @Override public void promptSaveWorkspace() {
-        record("promptSaveWorkspace");
-    }
 
     // --- Appearance ---
 

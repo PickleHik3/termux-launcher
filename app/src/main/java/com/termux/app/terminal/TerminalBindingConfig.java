@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -60,12 +61,17 @@ public final class TerminalBindingConfig {
         public final ActionType type;
         /** Tool ID, decoded text, or normalized key spec according to {@link #type}. */
         public final String value;
+        /** The tool id as the file wrote it, before {@link ToolAliases} read it as today's id. */
+        public final String written;
         @NonNull public final JSONObject arguments;
 
         private Action(@NonNull ActionType type, @NonNull String value,
                        @Nullable JSONObject arguments) {
             this.type = type;
-            this.value = value;
+            // A retired tool id is read as its successor, so every reader sees today's id (the
+            // parser has already turned a retired directional line into its direction's action).
+            this.written = value;
+            this.value = type == ActionType.TOOL ? ToolAliases.canonical(value) : value;
             this.arguments = arguments == null ? new JSONObject() : arguments;
         }
 
@@ -388,6 +394,19 @@ public final class TerminalBindingConfig {
                     }
                     action = Action.popMode();
                 } else {
+                // A retired directional line (pane.focus_direction left, or edge=left) names the
+                // action for its direction now, and the direction is no longer an argument.
+                String directionArgument = ToolAliases.directionArgument(actionName);
+                if (directionArgument != null && cursor == words.size() - 1) {
+                    String direction = words.get(cursor);
+                    if (direction.startsWith(directionArgument + "="))
+                        direction = direction.substring(directionArgument.length() + 1);
+                    String now = ToolAliases.canonical(actionName, direction);
+                    if (!now.equals(actionName)) {
+                        actionName = now;
+                        cursor = words.size();
+                    }
+                }
                 LauncherToolRegistry.ToolMetadata tool = registry.getTool(actionName);
                 if (tool == null || tool.executor != LauncherToolRegistry.ToolExecutor.TERMINAL) {
                     errors.add("line " + lineNumber + ": unknown terminal action '" + actionName + "'");
@@ -433,7 +452,7 @@ public final class TerminalBindingConfig {
     /**
      * Words trailing a tool id, read as that tool's arguments. Positional words
      * fill the schema's required properties in declaration order, so
-     * {@code app.launch com.whatsapp} and {@code pane.focus_direction left} read
+     * {@code app.launch com.whatsapp} and {@code wall.go terminal} read
      * naturally; {@code name=value} reaches any property, required or not.
      */
     @Nullable

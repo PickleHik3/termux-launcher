@@ -35,50 +35,48 @@ public class TerlDefaultBindingsTest {
 
     /** Key code, Shift held, the tool the Terl table binds. */
     private static final Object[][] EXPECTED = {
-        // Round 3's table (K1-K10).
-        {KeyEvent.KEYCODE_ENTER, false, "window.new"},
-        {KeyEvent.KEYCODE_ENTER, true, "window.new_bay"},
-        {KeyEvent.KEYCODE_W, false, "window.close"},
-        {KeyEvent.KEYCODE_O, false, "window.pop_out"},
-        {KeyEvent.KEYCODE_DPAD_LEFT, false, "window.previous"},
-        {KeyEvent.KEYCODE_DPAD_RIGHT, false, "window.next"},
-        {KeyEvent.KEYCODE_DPAD_UP, false, "window.focus_up"},
-        {KeyEvent.KEYCODE_DPAD_DOWN, false, "window.focus_down"},
-        {KeyEvent.KEYCODE_MOVE_HOME, false, "window.focus_first"},
-        {KeyEvent.KEYCODE_MOVE_END, false, "window.focus_last"},
-        {KeyEvent.KEYCODE_C, false, "window.centre"},
-        {KeyEvent.KEYCODE_DPAD_LEFT, true, "window.move_left"},
-        {KeyEvent.KEYCODE_DPAD_RIGHT, true, "window.move_right"},
-        {KeyEvent.KEYCODE_DPAD_UP, true, "window.move_up"},
-        {KeyEvent.KEYCODE_DPAD_DOWN, true, "window.move_down"},
-        {KeyEvent.KEYCODE_LEFT_BRACKET, false, "window.consume_left"},
-        {KeyEvent.KEYCODE_RIGHT_BRACKET, false, "window.consume_right"},
-        {KeyEvent.KEYCODE_J, false, "window.split"},
-        {KeyEvent.KEYCODE_J, true, "window.split_other"},
-        {KeyEvent.KEYCODE_R, false, "window.width_next"},
-        {KeyEvent.KEYCODE_R, true, "window.width_previous"},
-        {KeyEvent.KEYCODE_MINUS, false, "window.narrower"},
-        {KeyEvent.KEYCODE_EQUALS, false, "window.wider"},
-        {KeyEvent.KEYCODE_MINUS, true, "window.shorter"},
-        {KeyEvent.KEYCODE_EQUALS, true, "window.taller"},
-        // ADR 0050, Hyprland's: leader+N Workspace N, leader+Shift+N sends the window there.
+        // Round 3's table (K1-K10), named as action-set-2026-12-08.md names it.
+        {KeyEvent.KEYCODE_ENTER, false, "pane.new"},
+        {KeyEvent.KEYCODE_ENTER, true, "window.new"},
+        {KeyEvent.KEYCODE_W, false, "pane.close_focused"},
+        {KeyEvent.KEYCODE_O, false, "pane.pop_out"},
+        {KeyEvent.KEYCODE_DPAD_LEFT, false, "pane.focus_left"},
+        {KeyEvent.KEYCODE_DPAD_RIGHT, false, "pane.focus_right"},
+        {KeyEvent.KEYCODE_DPAD_UP, false, "pane.focus_up"},
+        {KeyEvent.KEYCODE_DPAD_DOWN, false, "pane.focus_down"},
+        {KeyEvent.KEYCODE_MOVE_HOME, false, "pane.focus_first"},
+        {KeyEvent.KEYCODE_MOVE_END, false, "pane.focus_last"},
+        {KeyEvent.KEYCODE_LEFT_BRACKET, false, "window.previous"},
+        {KeyEvent.KEYCODE_RIGHT_BRACKET, false, "window.next"},
+        {KeyEvent.KEYCODE_DPAD_LEFT, true, "pane.move_left"},
+        {KeyEvent.KEYCODE_DPAD_RIGHT, true, "pane.move_right"},
+        {KeyEvent.KEYCODE_DPAD_UP, true, "pane.move_up"},
+        {KeyEvent.KEYCODE_DPAD_DOWN, true, "pane.move_down"},
+        {KeyEvent.KEYCODE_J, false, "pane.split"},
+        {KeyEvent.KEYCODE_J, true, "pane.split_other"},
+        {KeyEvent.KEYCODE_R, false, "pane.size_next"},
+        {KeyEvent.KEYCODE_R, true, "pane.size_previous"},
+        {KeyEvent.KEYCODE_MINUS, false, "pane.width_decrease"},
+        {KeyEvent.KEYCODE_EQUALS, false, "pane.width_increase"},
+        {KeyEvent.KEYCODE_MINUS, true, "pane.height_decrease"},
+        {KeyEvent.KEYCODE_EQUALS, true, "pane.height_increase"},
+        // ADR 0050, Hyprland's: leader+N Workspace N, leader+Shift+N sends the pane there.
         {KeyEvent.KEYCODE_1, false, "workspace.go.1"},
         {KeyEvent.KEYCODE_9, false, "workspace.go.9"},
         {KeyEvent.KEYCODE_0, false, "workspace.go.10"},
-        {KeyEvent.KEYCODE_1, true, "window.send.1"},
-        {KeyEvent.KEYCODE_9, true, "window.send.9"},
-        {KeyEvent.KEYCODE_0, true, "window.send.10"},
-        {KeyEvent.KEYCODE_T, false, "workspace.layout.toggle"},
+        {KeyEvent.KEYCODE_1, true, "pane.send.1"},
+        {KeyEvent.KEYCODE_9, true, "pane.send.9"},
+        {KeyEvent.KEYCODE_0, true, "pane.send.10"},
+        {KeyEvent.KEYCODE_T, false, "workspace.auto_tile"},
         {KeyEvent.KEYCODE_PAGE_UP, false, "workspace.previous"},
         {KeyEvent.KEYCODE_PAGE_DOWN, false, "workspace.next"},
-        {KeyEvent.KEYCODE_V, false, "window.float"},
-        {KeyEvent.KEYCODE_F, false, "window.fullscreen"},
-        {KeyEvent.KEYCODE_F, true, "window.full_width"},
-        {KeyEvent.KEYCODE_G, false, "window.tab"},
+        {KeyEvent.KEYCODE_V, false, "pane.float"},
+        {KeyEvent.KEYCODE_F, false, "pane.fullscreen"},
+        {KeyEvent.KEYCODE_F, true, "pane.maximise"},
+        {KeyEvent.KEYCODE_G, false, "pane.tab"},
         {KeyEvent.KEYCODE_SPACE, false, "bar.search"},
-        // One palette, two ids: v1's id keeps its key under Terl.
         {KeyEvent.KEYCODE_P, true, "app.command_palette"},
-        {KeyEvent.KEYCODE_TAB, false, "session.browser"},
+        {KeyEvent.KEYCODE_TAB, false, "overview.toggle"},
         {KeyEvent.KEYCODE_COMMA, false, "edit_mode.open"},
     };
 
@@ -88,14 +86,16 @@ public class TerlDefaultBindingsTest {
         TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
         assertNull(tool(resolver, KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON));
         for (String tool : TerlDefaultBindings.tools())
-            assertFalse(tool, tool.startsWith(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX));
+            assertFalse(tool, tool.startsWith(LauncherToolRegistry.TOOL_PANE_GO_PREFIX));
     }
 
     @Test
     public void theAutoTileToggleIsLiveUnderTerl() {
-        // ADR 0050: workspace.layout.toggle turns the Workspace's Auto tile on or off.
-        assertFalse(LauncherToolRegistry.retired(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
-        assertFalse(LauncherToolRegistry.retired(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
+        // ADR 0050: workspace.auto_tile (once workspace.layout.toggle) turns the Workspace's Auto
+        // tile on or off.
+        assertTrue(LauncherToolRegistry.isTerlOnlyTool(LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE));
+        assertEquals(LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE,
+            com.termux.shared.termux.tools.ToolAliases.canonical("workspace.layout.toggle"));
     }
 
     @Test
@@ -159,9 +159,9 @@ public class TerlDefaultBindingsTest {
         // the same keys as leader+N, so the sends clash with the goes and the goes keep them.
         TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift", true);
         int meta = KeyEvent.META_CTRL_ON | SHIFT;
-        assertEquals("window.new", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
-        assertEquals("window.fullscreen", tool(resolver, KeyEvent.KEYCODE_F, meta));
-        assertEquals("session.browser", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
+        assertEquals("pane.new", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
+        assertEquals("pane.fullscreen", tool(resolver, KeyEvent.KEYCODE_F, meta));
+        assertEquals("overview.toggle", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
         assertEquals("workspace.go.3", tool(resolver, KeyEvent.KEYCODE_3, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_SPACE, meta));
         assertTrue(resolver.getConflicts().containsKey("ctrl+shift+space"));
@@ -171,8 +171,8 @@ public class TerlDefaultBindingsTest {
     public void ctrlAltShiftIsNotAltTabSoOverviewKeepsItsKey() {
         TerminalKeyBindingResolver resolver = under("custom", "ctrl+alt+shift", true);
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | SHIFT;
-        assertEquals("session.browser", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
-        assertEquals("window.tab", tool(resolver, KeyEvent.KEYCODE_G, meta));
+        assertEquals("overview.toggle", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
+        assertEquals("pane.tab", tool(resolver, KeyEvent.KEYCODE_G, meta));
     }
 
     @Test
@@ -194,17 +194,18 @@ public class TerlDefaultBindingsTest {
         assertEquals(TerminalKeyBindingResolver.Step.Kind.PENDING,
             resolver.advance(key(KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON), CONTEXT).kind);
         TerminalKeyBindingResolver.Step step = resolver.advance(key(KeyEvent.KEYCODE_F, 0), CONTEXT);
-        assertEquals("window.fullscreen", step.match.toolName);
+        assertEquals("pane.fullscreen", step.match.toolName);
     }
 
     @Test
     public void v1sTableIsUnchangedWithTheSwitchOff() {
         TerminalKeyBindingResolver resolver = under("terl", null, false);
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("pane.split_vertical", tool(resolver, KeyEvent.KEYCODE_V, meta));
-        assertEquals("pane.toggle_float", tool(resolver, KeyEvent.KEYCODE_F, meta));
+        assertEquals("pane.split", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
         assertEquals("window.new", tool(resolver, KeyEvent.KEYCODE_C, meta));
-        assertEquals("window.close", tool(resolver, KeyEvent.KEYCODE_X, meta));
+        assertEquals("pane.close_focused", tool(resolver, KeyEvent.KEYCODE_W, meta));
+        assertEquals("workspace.next", tool(resolver, KeyEvent.KEYCODE_N, meta));
+        assertNull("the Terl-only Float has no v1 chord", tool(resolver, KeyEvent.KEYCODE_F, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_Q, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_TAB, meta));
     }
@@ -212,9 +213,9 @@ public class TerlDefaultBindingsTest {
     @Test
     public void switchingTheDesktopOnRebuildsEvenWithCtrlAltStored() {
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("pane.split_vertical", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_V, meta));
-        assertEquals("window.float", tool(under("ctrl+alt", null, true), KeyEvent.KEYCODE_V, meta));
-        assertEquals("pane.split_vertical", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_V, meta));
+        assertEquals("window.new", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_C, meta));
+        assertEquals("pane.float", tool(under("ctrl+alt", null, true), KeyEvent.KEYCODE_V, meta));
+        assertEquals("window.new", tool(under("ctrl+alt", null, false), KeyEvent.KEYCODE_C, meta));
     }
 
     @Test
@@ -223,8 +224,7 @@ public class TerlDefaultBindingsTest {
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
         assertNull("v1's scratchpad is not bound under Terl", tool(resolver, KeyEvent.KEYCODE_GRAVE, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_H, meta));
-        assertEquals("v1's window.new is not; C centres the column", "window.centre",
-            tool(resolver, KeyEvent.KEYCODE_C, meta));
+        assertNull("v1's window.new is not bound under Terl", tool(resolver, KeyEvent.KEYCODE_C, meta));
         for (java.util.Map.Entry<String, TerminalKeyBindingResolver.Hint> held
                 : resolver.holdersByStoredStroke().entrySet())
             if (held.getKey().startsWith("ctrl+alt+"))
@@ -242,7 +242,7 @@ public class TerlDefaultBindingsTest {
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
         assertEquals("terminal.reset", tool(resolver, KeyEvent.KEYCODE_H, meta));
-        assertEquals("window.close", tool(resolver, KeyEvent.KEYCODE_W, meta));
+        assertEquals("pane.close_focused", tool(resolver, KeyEvent.KEYCODE_W, meta));
     }
 
     @Test
@@ -260,9 +260,9 @@ public class TerlDefaultBindingsTest {
         TerminalKeyBindingResolver.getInstance();
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
         TerminalKeyBindingResolver.setLeader(Leader.CTRL_ALT, true, false);
-        assertEquals("pane.split_vertical", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_V, meta));
+        assertEquals("window.new", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_C, meta));
         TerminalKeyBindingResolver.setLeader(Leader.CTRL_ALT, true, true);
-        assertEquals("window.float", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_V, meta));
+        assertEquals("pane.float", tool(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_V, meta));
     }
 
     @Test
@@ -270,17 +270,17 @@ public class TerlDefaultBindingsTest {
         under("ctrl+alt", null, true);
         java.util.List<String> lines = new java.util.ArrayList<>();
         TerminalBindingConfigWriter.Edit moved = TerminalBindingConfigWriter.move(lines,
-            "ctrl+alt+k", "window.close", java.util.Collections.singletonList("ctrl+alt+w"));
+            "ctrl+alt+k", "pane.close_focused", java.util.Collections.singletonList("ctrl+alt+w"));
         assertTrue(moved.lines.toString(), moved.lines.contains("unmap ctrl+alt+w"));
         TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
             String.join("\n", moved.lines), LauncherToolRegistry.getInstance(), true));
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         int meta = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
-        assertEquals("window.close", tool(resolver, KeyEvent.KEYCODE_K, meta));
+        assertEquals("pane.close_focused", tool(resolver, KeyEvent.KEYCODE_K, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_W, meta));
         // Moving Float off leader+V unmaps the Terl default on that key (the table in force).
         TerminalBindingConfigWriter.Edit float_ = TerminalBindingConfigWriter.move(new java.util.ArrayList<>(),
-            "ctrl+alt+j", "window.float", java.util.Collections.singletonList("ctrl+alt+v"));
+            "ctrl+alt+j", "pane.float", java.util.Collections.singletonList("ctrl+alt+v"));
         assertTrue(float_.lines.toString(), float_.lines.contains("unmap ctrl+alt+v"));
     }
 

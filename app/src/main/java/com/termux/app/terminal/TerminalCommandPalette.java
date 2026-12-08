@@ -41,7 +41,7 @@ import java.util.Map;
  *   <li>A tool with no required arguments is a plain row.
  *   <li>A tool whose single required argument is a free-text string becomes an
  *       argument-mode row ({@code session.rename}); one whose single required argument is an
- *       enum becomes a submenu row ({@code pane.focus_direction}).
+ *       enum becomes a submenu row.
  *   <li>Anything else — a required integer, or several required arguments — stays out, because
  *       the palette has no way to ask for it. That still excludes {@code window.select} and
  *       {@code session.activate_by_index}, which only make sense from a directional or digit
@@ -544,7 +544,7 @@ public final class TerminalCommandPalette {
     @NonNull
     static String categoryLabel(@NonNull Context context, @NonNull String category) {
         switch (category) {
-            case LauncherToolRegistry.CATEGORY_SESSION: return context.getString(R.string.palette_category_session);
+            case LauncherToolRegistry.CATEGORY_WORKSPACE: return context.getString(R.string.palette_category_workspace);
             case LauncherToolRegistry.CATEGORY_WINDOW: return context.getString(R.string.palette_category_window);
             case LauncherToolRegistry.CATEGORY_PANE: return context.getString(R.string.palette_category_pane);
             case LauncherToolRegistry.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_terminal);

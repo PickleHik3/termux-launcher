@@ -5,18 +5,16 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.wall.BorderDrag;
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.List;
 
 /**
- * The tracer's ways into the stack's moves (#418), before the control bar (#424), the leader
- * (#438) and the four-edge border hold (#432) replace them:
+ * The ways into the stack's moves:
  *
  * <ul>
- *   <li>v1's own window and session tools, wherever they come from (a key binding, the space
- *       bar's swipes, the palette, launcherctl): New window and New session open a terminal,
- *       Next and Previous window move sideways, Next and Previous session move down and up, Close
- *       window closes the focused one;</li>
+ *   <li>the actions ({@link #forTool}), wherever they come from (a key binding, the space bar's
+ *       swipes, an extra key, the palette, launcherctl);</li>
  *   <li>on Home, a two-finger swipe up while that gesture is set to nothing, or any Home gesture
  *       set to the Terminal, goes down to the Workspace below;</li>
  *   <li>a still finger on an edge band of a Workspace or on an edge between the windows
@@ -28,118 +26,96 @@ import java.util.List;
  */
 public final class TilingInput {
 
-    /** A move of the stack, or nothing for input that stays where it was going. */
-    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_BAY, SPLIT, CLOSE,
-        FLOAT, PIN, TOGGLE_FULLSCREEN, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
-        // Round 3's chord table (K1-K10).
-        SPLIT_OTHER, CONSUME_LEFT, CONSUME_RIGHT, WIDTH_NEXT, WIDTH_PREVIOUS, NARROWER, WIDER, SHORTER, TALLER,
-        WORKSPACE_UP, WORKSPACE_DOWN, POP_OUT, FULL_WIDTH, CENTRE, FOCUS_FIRST, FOCUS_LAST,
+    /**
+     * A move of the stack, or nothing for input that stays where it was going. Named as the
+     * actions are (action-set-2026-12-08.md): LEFT … DOWN move the focus a pane.
+     */
+    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_PANE, NEW_WINDOW, SPLIT, SPLIT_OTHER, CLOSE,
+        WINDOW_NEXT, WINDOW_PREVIOUS, FLOAT, PIN, POP_OUT, TOGGLE_FULLSCREEN, MAXIMISE,
+        MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
+        WIDTH_INCREASE, WIDTH_DECREASE, HEIGHT_INCREASE, HEIGHT_DECREASE, SIZE_NEXT, SIZE_PREVIOUS,
+        WORKSPACE_UP, WORKSPACE_DOWN, FOCUS_FIRST, FOCUS_LAST,
         // ADR 0050: the Workspace in front's Auto tile on or off.
-        AUTO_TILE,
-        // Explicit place navigation, apart from directional focus: the next and previous Workspace
-        // (Home before the first), along whichever axis the stack moves ({@link StackAxis}).
-        PLACE_PREVIOUS, PLACE_NEXT }
+        AUTO_TILE }
 
     private TilingInput() {}
 
     /**
-     * The command v1's tool {@code tool} is while the tiling desktop is on. On Home the stack takes
-     * only the new terminal and the step down; the rest stay Home's.
+     * The command action {@code tool} is while the tiling desktop is on; NONE for one the desktop
+     * leaves to the rest of the app. A retired id runs as its successor ({@link ToolAliases}). On
+     * Home the stack takes only what has a meaning there: a new pane or window (each opens a
+     * Workspace), Split, the steps down, and a Home Float's float and pin.
      */
     @NonNull
     public static Command forTool(@Nullable String tool, boolean workspaceInFront) {
-        return forTool(tool, workspaceInFront, StackAxis.BELOW);
-    }
-
-    /**
-     * {@link #forTool(String, boolean)} for a stack on {@code axis}: Next and Previous session are
-     * the next and previous place ({@link Command#PLACE_NEXT}, {@link Command#PLACE_PREVIOUS}) when
-     * the stack is {@link StackAxis#BESIDE}, rather than down and up, which have nothing to do there.
-     */
-    @NonNull
-    public static Command forTool(@Nullable String tool, boolean workspaceInFront, @NonNull StackAxis axis) {
+        tool = ToolAliases.canonical(tool);
         if (tool == null) return Command.NONE;
         switch (tool) {
+            case LauncherToolRegistry.TOOL_PANE_NEW:
+                return Command.NEW_PANE;
             case LauncherToolRegistry.TOOL_WINDOW_NEW:
-            case LauncherToolRegistry.TOOL_SESSION_NEW:
-                return Command.NEW_TERMINAL;
-            // A new full-screen bay right of the one in front (ADR 0050), and Split (from Home both
-            // open the waiting Workspace, as a new window does).
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY:
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT:
-                return Command.NEW_TERMINAL_BAY;
-            case LauncherToolRegistry.TOOL_WINDOW_SPLIT:
+                return Command.NEW_WINDOW;
+            case LauncherToolRegistry.TOOL_PANE_SPLIT:
                 return Command.SPLIT;
-            case LauncherToolRegistry.TOOL_SESSION_NEXT:
-                return axis.sideways() ? Command.PLACE_NEXT : Command.DOWN;
-            case LauncherToolRegistry.TOOL_SESSION_PREVIOUS:
-                if (!workspaceInFront) return Command.NONE;
-                return axis.sideways() ? Command.PLACE_PREVIOUS : Command.UP;
-            case LauncherToolRegistry.TOOL_WINDOW_NEXT:
-                return workspaceInFront ? Command.RIGHT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:
-                return workspaceInFront ? Command.LEFT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_CLOSE:
-                return workspaceInFront ? Command.CLOSE : Command.NONE;
-            // The focused window floats or tiles, and a Float pins or unpins (#421): on Home too,
-            // where the focused window is a Home page's Float. Only the desktop runs them.
-            case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
-                return Command.FLOAT;
-            case LauncherToolRegistry.TOOL_WINDOW_PIN:
-                return Command.PIN;
-            case LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN:
-                return workspaceInFront ? Command.TOGGLE_FULLSCREEN : Command.NONE;
-            // The leader's window moves and tab group (#439): a Workspace's tiles only.
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT:
-                return workspaceInFront ? Command.MOVE_LEFT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT:
-                return workspaceInFront ? Command.MOVE_RIGHT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_UP:
-                return workspaceInFront ? Command.MOVE_UP : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_MOVE_DOWN:
-                return workspaceInFront ? Command.MOVE_DOWN : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_TAB:
-                return workspaceInFront ? Command.TAB : Command.NONE;
-            // Round 3's chord table (K1-K10): a Workspace's windows, except that Split the other
-            // way opens from Home as a new window does, and the Workspace steps work from Home.
-            case LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER:
+            case LauncherToolRegistry.TOOL_PANE_SPLIT_OTHER:
                 return Command.SPLIT_OTHER;
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_UP:
+            case LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED:
+                return workspaceInFront ? Command.CLOSE : Command.NONE;
+            case LauncherToolRegistry.TOOL_WINDOW_NEXT:
+                return workspaceInFront ? Command.WINDOW_NEXT : Command.NONE;
+            case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:
+                return workspaceInFront ? Command.WINDOW_PREVIOUS : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT:
+                return workspaceInFront ? Command.LEFT : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_RIGHT:
+                return workspaceInFront ? Command.RIGHT : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_UP:
                 return workspaceInFront ? Command.UP : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_DOWN:
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_DOWN:
                 return Command.DOWN;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_FIRST:
+                return workspaceInFront ? Command.FOCUS_FIRST : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_FOCUS_LAST:
+                return workspaceInFront ? Command.FOCUS_LAST : Command.NONE;
             case LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS:
                 return workspaceInFront ? Command.WORKSPACE_UP : Command.NONE;
             case LauncherToolRegistry.TOOL_WORKSPACE_NEXT:
                 return Command.WORKSPACE_DOWN;
-            case LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT:
-                return workspaceInFront ? Command.CONSUME_LEFT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_CONSUME_RIGHT:
-                return workspaceInFront ? Command.CONSUME_RIGHT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT:
-                return workspaceInFront ? Command.WIDTH_NEXT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS:
-                return workspaceInFront ? Command.WIDTH_PREVIOUS : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_NARROWER:
-                return workspaceInFront ? Command.NARROWER : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_WIDER:
-                return workspaceInFront ? Command.WIDER : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_SHORTER:
-                return workspaceInFront ? Command.SHORTER : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_TALLER:
-                return workspaceInFront ? Command.TALLER : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_POP_OUT:
+            // The focused pane floats or tiles, and a Float pins or unpins (#421): on Home too,
+            // where the focused pane is a Home page's Float.
+            case LauncherToolRegistry.TOOL_PANE_FLOAT:
+                return Command.FLOAT;
+            case LauncherToolRegistry.TOOL_PANE_PIN:
+                return Command.PIN;
+            case LauncherToolRegistry.TOOL_PANE_POP_OUT:
                 return workspaceInFront ? Command.POP_OUT : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH:
-                return workspaceInFront ? Command.FULL_WIDTH : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_CENTRE:
-                return workspaceInFront ? Command.CENTRE : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_FIRST:
-                return workspaceInFront ? Command.FOCUS_FIRST : Command.NONE;
-            case LauncherToolRegistry.TOOL_WINDOW_FOCUS_LAST:
-                return workspaceInFront ? Command.FOCUS_LAST : Command.NONE;
-            // Auto tile on or off for the Workspace in front (ADR 0050, leader+T).
-            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
+            case LauncherToolRegistry.TOOL_PANE_FULLSCREEN:
+                return workspaceInFront ? Command.TOGGLE_FULLSCREEN : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_MAXIMISE:
+                return workspaceInFront ? Command.MAXIMISE : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_MOVE_LEFT:
+                return workspaceInFront ? Command.MOVE_LEFT : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT:
+                return workspaceInFront ? Command.MOVE_RIGHT : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_MOVE_UP:
+                return workspaceInFront ? Command.MOVE_UP : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_MOVE_DOWN:
+                return workspaceInFront ? Command.MOVE_DOWN : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_TAB:
+                return workspaceInFront ? Command.TAB : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_INCREASE:
+                return workspaceInFront ? Command.WIDTH_INCREASE : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_WIDTH_DECREASE:
+                return workspaceInFront ? Command.WIDTH_DECREASE : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE:
+                return workspaceInFront ? Command.HEIGHT_INCREASE : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_HEIGHT_DECREASE:
+                return workspaceInFront ? Command.HEIGHT_DECREASE : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_SIZE_NEXT:
+                return workspaceInFront ? Command.SIZE_NEXT : Command.NONE;
+            case LauncherToolRegistry.TOOL_PANE_SIZE_PREVIOUS:
+                return workspaceInFront ? Command.SIZE_PREVIOUS : Command.NONE;
+            case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
                 return workspaceInFront ? Command.AUTO_TILE : Command.NONE;
             default:
                 return Command.NONE;
@@ -148,12 +124,12 @@ public final class TilingInput {
 
     /** The Workspace number 1…10 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
     public static int workspaceToGo(@Nullable String tool) {
-        return numbered(tool, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);
+        return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);
     }
 
-    /** The window number 1…10 that {@code tool} ({@code window.go.N}) focuses in the row, or 0 for another tool. */
-    public static int windowToGo(@Nullable String tool) {
-        return numbered(tool, LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX);
+    /** The pane number 1…10 that {@code tool} ({@code pane.go.N}) focuses in the row, or 0 for another tool. */
+    public static int paneToGo(@Nullable String tool) {
+        return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_PANE_GO_PREFIX);
     }
 
     /**
@@ -169,7 +145,7 @@ public final class TilingInput {
 
     /** The Workspace number 1…10 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
     public static int workspaceToSendTo(@Nullable String tool) {
-        return numbered(tool, LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX);
+        return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_PANE_SEND_PREFIX);
     }
 
     private static int numbered(@Nullable String tool, @NonNull String prefix) {

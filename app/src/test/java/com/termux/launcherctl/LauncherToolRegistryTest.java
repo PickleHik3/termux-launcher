@@ -44,13 +44,12 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void terminalActions_areRegisteredWithUiMetadata() {
-        String[] terminalTools = {"terminal.state", "pane.split", "pane.split_vertical", "pane.split_horizontal",
-            "pane.focus_direction", "pane.resize", "pane.kill_focused", "window.new", "window.close",
-            "window.next", "window.previous", "session.new", "session.next", "session.previous",
-            "session.close_current", "session.browser", "session.panel", "session.clone_current",
-            "pane.equalize", "pane.rotate", "pane.next_layout", "pane.toggle_float",
-            "terminal.toggle_scratchpad", "workspace.picker", "workspace.save_prompt",
-            "extrakeys.edit", "pane.layout", "pane.move_to_edge", "wall.go"};
+        String[] terminalTools = {"terminal.state",
+            "workspace.next", "workspace.previous", "overview.toggle",
+            "window.new", "window.next", "window.previous",
+            "pane.new", "pane.split", "pane.close_focused", "pane.focus_left", "pane.focus_right",
+            "pane.focus_up", "pane.focus_down", "pane.rename_prompt",
+            "extrakeys.edit", "wall.go"};
         for (String name : terminalTools) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertNotNull(name, tool);
@@ -58,36 +57,16 @@ public class LauncherToolRegistryTest {
             assertNotNull(name, tool.category);
             assertTrue(name, tool.hasUiMetadata());
         }
-        // Bumped from 60 by pane.rename and pane.rename_prompt, which split the shell rename out of
-        // session.rename when the rename vocabulary was straightened out, then by extrakeys.edit,
-        // the row editor's in-terminal entry, then by terminal.select_at_cursor and
-        // terminal.select_all, which gave selection an entry point outside a long-press, and
-        // then by the keyboard layout pair, then by the four keyboard-type and
-        // keyboard-visibility tools, and finally by pane.layout, pane.move_to_edge and wall.go,
-        // whose one enum argument the palette and the extra-keys picker both offer as a row per
-        // value rather than as a prompt, and by app.open_help, the command palette's door to help,
-        // and by keyboard.clipboard, the keyboard's clipboard panel on a key or a chord, and by
-        // keyboard.toggle_enabled, which turns the keyboard off so a tap no longer raises it, and by
-        // voice.dictate, the Dictate key that starts a dictation on any place, and by window.move
-        // with its palette pair window.move_left and window.move_right, which reorder the row, and
-        // by pane.consume and pane.expel, Niri's column moves on the row, and by minimal.toggle,
-        // the palette's door to minimal mode, and by wall.assistant, the Assistant key, and by
-        // pane.root_shell and the three device.restart tools, which need root.
-        // terminal.font_size_toggle_compact, the font toggle, makes 97. The Terl desktop's 27 (#439:
-        // float, full screen, move up and down, tab group, search, edit mode, go to and send to
-        // Workspace 1 to 10; round 3: a new full-screen window, split, and the chord table's twenty: the
-        // other split, join or leave a column, widths and heights, focus up/down/first/last, the
-        // Workspace steps, Workspace 10, pop out, full width, centre; ADR 0050: Auto tile) are listed
-        // only with the switch on, and the three pane splits are not (every shell is a window,
-        // ADR 0037).
+        // The action set of action-set-2026-12-08.md: the Workspace, window and pane actions the
+        // classic wall and Terl share, plus the launcher's own, are listed with the switch off;
+        // the Terl-only pane actions join them with it on. No retired id is in either list.
         LauncherToolRegistry.setTerlDesktop(false);
-        assertEquals(97, registry.getUiTools().size());
-        assertEquals(152, registry.getUiTools(true).size());
-        // window.new_left is retired like the splits: in no list, yet it still resolves by name.
-        assertTrue(LauncherToolRegistry.isRetiredUnderTerl(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT));
-        assertNotNull(registry.getTool(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT));
+        assertEquals(70, registry.getUiTools().size());
+        assertEquals(121, registry.getUiTools(true).size());
+        // A retired id is in no list, yet it still resolves by name, to its successor.
+        assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
-            assertFalse(tool.name, LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT.equals(tool.name));
+            assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
             assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
@@ -95,34 +74,12 @@ public class LauncherToolRegistryTest {
                 assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         LauncherToolRegistry.setTerlDesktop(true);
         try {
-            assertEquals(152, registry.getUiTools().size());
+            assertEquals(121, registry.getUiTools().size());
             for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
                 for (LauncherToolRegistry.ToolMetadata tool : group)
-                    assertFalse(tool.name, LauncherToolRegistry.isRetiredUnderTerl(tool.name));
+                    assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         } finally {
             LauncherToolRegistry.setTerlDesktop(false);
-        }
-    }
-
-    @Test
-    public void windowMove_isRemoteAndItsOneStepPairIsThePalettes() {
-        LauncherToolRegistry.ToolMetadata move = registry.getTool("window.move");
-        assertNotNull(move);
-        assertEquals("to", move.schema.optJSONArray("required").optString(0));
-        // Titled like every action ("Move window to…"); its one free-text argument is what the
-        // palette's argument row asks for.
-        assertEquals(com.termux.R.string.tool_window_move, move.titleRes);
-        for (String name : new String[]{"window.move", "window.move_left", "window.move_right"}) {
-            LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
-            assertNotNull(name, tool);
-            assertEquals(name, LauncherToolRegistry.ToolExecutor.TERMINAL, tool.executor);
-            // Workspace only: Home has no row of windows to reorder.
-            assertTrue(name, tool.terminalOnly);
-        }
-        for (String name : new String[]{"window.move_left", "window.move_right"}) {
-            LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
-            assertTrue(name + " needs a titleRes", tool.titleRes != 0);
-            assertEquals(name, null, tool.schema.optJSONArray("required"));
         }
     }
 
@@ -149,27 +106,6 @@ public class LauncherToolRegistryTest {
     }
 
     @Test
-    public void consumeAndExpel_arePlainPaneRowsOnNiriKeys() {
-        String[][] tools = {{"pane.consume", "from", "ctrl+alt+,"}, {"pane.expel", "to", "ctrl+alt+."}};
-        for (String[] spec : tools) {
-            LauncherToolRegistry.ToolMetadata tool = registry.getTool(spec[0]);
-            assertNotNull(spec[0], tool);
-            assertEquals(spec[0], LauncherToolRegistry.ToolExecutor.TERMINAL, tool.executor);
-            assertEquals(spec[0], LauncherToolRegistry.CATEGORY_PANE, tool.category);
-            assertTrue(spec[0] + " needs a titleRes", tool.titleRes != 0);
-            assertTrue(spec[0], tool.terminalOnly);
-            assertTrue(spec[0], tool.selfEvident);
-            // The side is optional, right by default, so the palette offers one plain row.
-            assertNull(spec[0], tool.schema.optJSONArray("required"));
-            JSONObject side = tool.schema.optJSONObject("properties").optJSONObject(spec[1]);
-            assertNotNull(spec[0], side);
-            assertEquals(spec[0], 2, side.optJSONArray("enum").length());
-            assertEquals(spec[0], 1, tool.defaultBindings.size());
-            assertEquals(spec[0], spec[2], tool.defaultBindings.get(0).stroke);
-        }
-    }
-
-    @Test
     public void sessionRenameAtIndex_requiresIndexBeforeNameAndClaimsNoStroke() {
         LauncherToolRegistry.ToolMetadata tool = registry.getTool("session.rename_at_index");
         assertNotNull(tool);
@@ -182,18 +118,16 @@ public class LauncherToolRegistryTest {
         assertEquals("index", required.optString(0));
         assertEquals("name", required.optString(1));
 
-        // No default binding: renaming an arbitrary session is a palette action, and Ctrl+Alt+R is
-        // already split between the two rename prompts.
+        // No default binding and no list offers it: it is the classic wall's palette rows'
+        // plumbing, and Ctrl+Alt+R renames the pane.
         assertTrue(tool.defaultBindings.isEmpty());
         assertEquals(LauncherToolRegistry.ToolExecutor.TERMINAL, tool.executor);
-        assertTrue(tool.hasUiMetadata());
+        assertFalse(tool.hasUiMetadata());
     }
 
     @Test
     public void conditionalBindings_coverTheModeDependentStrokes() {
-        // Ctrl+Alt+V is claimed twice under conditions that cannot both hold.
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            registry.getTool("pane.split_vertical").defaultBindings.get(0).condition);
+        // Ctrl+Alt+V pastes with split panes off and is free with them on.
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_OFF,
             registry.getTool("clipboard.paste").defaultBindings.get(0).condition);
         assertEquals("ctrl+alt+v", registry.getTool("clipboard.paste").defaultBindings.get(0).stroke);
@@ -201,22 +135,19 @@ public class LauncherToolRegistryTest {
         assertEquals("ctrl+shift+v", registry.getTool("clipboard.paste").defaultBindings.get(1).stroke);
         assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
             registry.getTool("clipboard.paste").defaultBindings.get(1).condition);
-        // Ctrl+Alt+r renames the window with splits on and the pane with them off; the shifted
-        // Ctrl+Alt+R renames the session. Each case names a different thing, so no two of the three
-        // rename prompts are ever synonyms.
+        // Ctrl+Alt+C opens a window with split panes on and a pane with them off.
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            registry.getTool("window.rename_prompt").defaultBindings.get(0).condition);
-        assertEquals("ctrl+alt+r",
-            registry.getTool("window.rename_prompt").defaultBindings.get(0).stroke);
-        LauncherToolRegistry.ToolMetadata sessionRename = registry.getTool("session.rename_prompt");
-        assertEquals(1, sessionRename.defaultBindings.size());
-        assertEquals("ctrl+alt+shift+r", sessionRename.defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            sessionRename.defaultBindings.get(0).condition);
+            registry.getTool("window.new").defaultBindings.get(0).condition);
+        boolean paneOnC = false;
+        for (LauncherToolRegistry.Binding binding : registry.getTool("pane.new").defaultBindings)
+            paneOnC |= "ctrl+alt+c".equals(binding.stroke)
+                && binding.condition == LauncherToolRegistry.BindingCondition.SPLITS_OFF;
+        assertTrue(paneOnC);
+        // Ctrl+Alt+R renames the pane either way.
         LauncherToolRegistry.ToolMetadata paneRename = registry.getTool("pane.rename_prompt");
         assertEquals(1, paneRename.defaultBindings.size());
         assertEquals("ctrl+alt+r", paneRename.defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_OFF,
+        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
             paneRename.defaultBindings.get(0).condition);
     }
 
@@ -226,12 +157,10 @@ public class LauncherToolRegistryTest {
             registry.getTool("app.command_palette").defaultBindings.get(0).stroke);
         assertEquals("ctrl+alt+space>p",
             registry.getTool("app.command_palette").defaultBindings.get(1).stroke);
-        assertNotNull(registry.getTool("window.rename_prompt"));
-        assertNotNull(registry.getTool("session.rename_prompt"));
         assertNotNull(registry.getTool("pane.rename_prompt"));
-        // The argument-taking variants remain, for callers that know the name.
-        assertNotNull(registry.getTool("window.rename").schema.optJSONArray("required"));
-        assertNull(registry.getTool("window.rename_prompt").schema.optJSONArray("required"));
+        // The argument-taking variant remains, for callers that know the name.
+        assertNotNull(registry.getTool("pane.rename").schema.optJSONArray("required"));
+        assertNull(registry.getTool("pane.rename_prompt").schema.optJSONArray("required"));
     }
 
     @Test
@@ -249,25 +178,23 @@ public class LauncherToolRegistryTest {
     public void terminalActions_followRiskConvention() {
         // Navigation is LOW and unconfirmed; spawning a shell is MEDIUM and
         // confirmed; terminating one is HIGH and confirmed.
-        String[] navigation = {"terminal.state", "pane.focus_direction", "pane.resize",
-            "window.next", "window.previous", "session.next", "session.previous",
-            "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.next_layout", "session.browser", "wall.go"};
+        String[] navigation = {"terminal.state", "pane.focus_left", "pane.focus_up",
+            "pane.width_increase", "pane.move_left", "window.next", "window.previous",
+            "workspace.next", "workspace.previous", "overview.toggle", "wall.go"};
         for (String name : navigation) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertEquals(name, LauncherToolRegistry.ToolRisk.LOW, tool.risk);
             assertFalse(name, tool.requiresConfirmation);
         }
 
-        String[] spawning = {"pane.split_vertical", "pane.split_horizontal", "window.new", "session.new",
-            "session.clone_current"};
+        String[] spawning = {"pane.split", "pane.split_other", "window.new", "pane.new"};
         for (String name : spawning) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertEquals(name, LauncherToolRegistry.ToolRisk.MEDIUM, tool.risk);
             assertTrue(name, tool.requiresConfirmation);
         }
 
-        String[] terminating = {"pane.kill_focused", "window.close", "session.close_current"};
+        String[] terminating = {"pane.close_focused"};
         for (String name : terminating) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertEquals(name, LauncherToolRegistry.ToolRisk.HIGH, tool.risk);
@@ -296,46 +223,6 @@ public class LauncherToolRegistryTest {
         assertEquals("name", save.schema.optJSONArray("required").optString(0));
         assertEquals(2, load.schema.optJSONObject("properties")
             .optJSONObject("mode").optJSONArray("enum").length());
-    }
-
-    @Test
-    public void automaticLayoutActions_haveBoundedSchemasAndUiMetadataWhereUsable() {
-        LauncherToolRegistry.ToolMetadata layout = registry.getTool("pane.layout");
-        LauncherToolRegistry.ToolMetadata equalize = registry.getTool("pane.equalize");
-        LauncherToolRegistry.ToolMetadata rotate = registry.getTool("pane.rotate");
-        LauncherToolRegistry.ToolMetadata move = registry.getTool("pane.move_to_edge");
-        assertNotNull(layout);
-        assertNotNull(equalize);
-        assertNotNull(rotate);
-        assertNotNull(move);
-        assertEquals(7, layout.schema.optJSONObject("properties")
-            .optJSONObject("layout").optJSONArray("enum").length());
-        assertEquals("layout", layout.schema.optJSONArray("required").optString(0));
-        assertEquals(4, move.schema.optJSONObject("properties")
-            .optJSONObject("edge").optJSONArray("enum").length());
-        assertEquals("edge", move.schema.optJSONArray("required").optString(0));
-        // A bounded enum is offerable: both surfaces that bind an action list a row per value,
-        // so these two carry UI metadata despite their required argument.
-        assertTrue(layout.hasUiMetadata());
-        assertTrue(move.hasUiMetadata());
-        assertTrue(equalize.hasUiMetadata());
-        assertTrue(rotate.hasUiMetadata());
-        assertFalse(equalize.requiresConfirmation);
-        assertFalse(rotate.requiresConfirmation);
-
-        // next_layout takes no argument, so unlike pane.layout it needs no chosen value on the
-        // row that runs it. It is the only layout action bound by default.
-        LauncherToolRegistry.ToolMetadata next = registry.getTool("pane.next_layout");
-        assertNotNull(next);
-        assertTrue(next.hasUiMetadata());
-        assertFalse(next.requiresConfirmation);
-        assertEquals(0, next.schema.optJSONObject("properties").length());
-        assertEquals(1, next.defaultBindings.size());
-        assertEquals("ctrl+alt+l", next.defaultBindings.get(0).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            next.defaultBindings.get(0).condition);
-        assertTrue(equalize.defaultBindings.isEmpty());
-        assertTrue(rotate.defaultBindings.isEmpty());
     }
 
     /**
@@ -374,25 +261,13 @@ public class LauncherToolRegistryTest {
     public void paletteVisibleTools_haveTitleResources() {
         // A titleRes is what marks a tool user-facing. terminal.state is an
         // introspection tool and must stay out of the palette.
-        String[] userFacing = {"pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
-            "window.previous", "session.new", "session.next", "session.previous",
-            "session.close_current", "session.browser", "session.clone_current"};
+        String[] userFacing = {"pane.split", "pane.new", "pane.close_focused", "pane.focus_left",
+            "pane.width_increase", "pane.height_decrease", "window.new", "window.next",
+            "window.previous", "workspace.next", "workspace.previous", "overview.toggle"};
         for (String name : userFacing) {
             assertTrue(name + " needs a titleRes", registry.getTool(name).titleRes != 0);
         }
         assertEquals(0, registry.getTool("terminal.state").titleRes);
-    }
-
-    @Test
-    public void toolsWithRequiredArguments_areKeyboardOnly() {
-        // The palette cannot prompt for arguments, so anything with a required
-        // field must be reachable another way (a directional keybind).
-        for (String name : new String[]{"pane.focus_direction", "pane.resize"}) {
-            LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
-            assertNotNull(tool.schema.optJSONArray("required"));
-            assertFalse(name + " must keep a binding", tool.defaultBindings.isEmpty());
-        }
     }
 
     /** Test double for availability predicates. */
@@ -451,8 +326,8 @@ public class LauncherToolRegistryTest {
     public void splitDependentActions_areUnavailableWithoutSplits() {
         LauncherToolRegistry.ActionContext off = context(false, true);
         LauncherToolRegistry.ActionContext on = context(true, true);
-        String[] needSplits = {"pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "window.new", "window.close", "window.next", "window.previous"};
+        String[] needSplits = {"pane.split", "pane.focus_left", "pane.focus_down",
+            "window.new", "window.next", "window.previous"};
         for (String name : needSplits) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertFalse(name + " must be unavailable in compatibility mode",
@@ -493,7 +368,7 @@ public class LauncherToolRegistryTest {
     public void sessionDependentActions_areUnavailableWithoutSession() {
         LauncherToolRegistry.ActionContext none = context(true, false);
         LauncherToolRegistry.ActionContext present = context(true, true);
-        String[] needSession = {"pane.kill_focused", "session.close_current",
+        String[] needSession = {"pane.close_focused",
             "terminal.toggle_soft_keyboard", "terminal.select_url", "terminal.hints",
             "terminal.search_scrollback", "terminal.share_transcript",
             "clipboard.paste"};
@@ -525,15 +400,16 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void argumentTakingActions_areRegisteredAndKeyboardOrRemoteOnly() {
-        // window.select / window.rename / session.rename all need a value the
-        // palette cannot prompt for, so they must declare it required.
+        // window.select / window.rename / session.rename all need a value the palette cannot
+        // prompt for, so they declare it required; they are the classic palette rows' plumbing,
+        // listed nowhere.
         for (String name : new String[]{"window.select", "window.rename", "session.rename"}) {
             LauncherToolRegistry.ToolMetadata tool = registry.getTool(name);
             assertNotNull(name, tool);
             assertEquals(name, LauncherToolRegistry.ToolExecutor.TERMINAL, tool.executor);
             assertNotNull(name + " must declare a required argument",
                 tool.schema.optJSONArray("required"));
-            assertTrue(name + " needs a titleRes", tool.titleRes != 0);
+            assertFalse(name + " is listed nowhere", tool.hasUiMetadata());
         }
         assertEquals("index",
             registry.getTool("window.select").schema.optJSONArray("required").optString(0));
@@ -682,24 +558,21 @@ public class LauncherToolRegistryTest {
     }
 
     @Test
-    public void directionSchemas_constrainToFourDirections() {
-        for (String name : new String[]{"pane.focus_direction", "pane.resize"}) {
+    public void eachDirectionIsItsOwnArgumentFreeAction() {
+        for (String name : new String[]{"pane.focus_left", "pane.focus_right", "pane.focus_up",
+                "pane.focus_down", "pane.move_left", "pane.move_up", "pane.width_increase",
+                "pane.height_decrease"}) {
             JSONObject schema = registry.getTool(name).schema;
-            JSONObject direction = schema.optJSONObject("properties").optJSONObject("direction");
-            assertNotNull(name, direction);
-            assertEquals(name, 4, direction.optJSONArray("enum").length());
-            assertTrue(name, schema.optJSONArray("required").toString().contains("direction"));
+            assertNull(name, schema.optJSONArray("required"));
         }
+        assertNull("the directional tools are retired", registry.getTool("pane.focus_direction"));
     }
 
     @Test
-    public void sessionNewSchema_hasOptionalNameAndFailsafe() {
-        JSONObject schema = registry.getTool("session.new").schema;
-        JSONObject properties = schema.optJSONObject("properties");
-        assertNotNull(properties);
-        assertTrue(properties.has("name"));
-        assertEquals("boolean", properties.optJSONObject("failsafe").optString("type"));
+    public void newPaneTakesNoArguments() {
+        JSONObject schema = registry.getTool("pane.new").schema;
         assertNull(schema.optJSONArray("required"));
+        assertEquals("pane.new", registry.getTool("session.new").name);
     }
 
     @Test
@@ -713,34 +586,27 @@ public class LauncherToolRegistryTest {
 
     @Test
     public void terminalActions_carryDefaultBindings() {
-        assertEquals(1, registry.getTool("pane.split_vertical").defaultBindings.size());
-        assertEquals("ctrl+alt+v", registry.getTool("pane.split_vertical").defaultBindings.get(0).stroke);
+        assertEquals(1, registry.getTool("pane.split").defaultBindings.size());
+        assertEquals("ctrl+alt+enter", registry.getTool("pane.split").defaultBindings.get(0).stroke);
         assertEquals(LauncherToolRegistry.BindingCondition.SPLITS_ON,
-            registry.getTool("pane.split_vertical").defaultBindings.get(0).condition);
-        assertEquals(4, registry.getTool("pane.focus_direction").defaultBindings.size());
-        assertEquals(4, registry.getTool("pane.resize").defaultBindings.size());
+            registry.getTool("pane.split").defaultBindings.get(0).condition);
         // terminal.state has no keybind today.
         assertTrue(registry.getTool("terminal.state").defaultBindings.isEmpty());
-        // Session switching records its legacy letter plus the prefixed down arrow, which means
-        // the same thing in both modes now that pane focus sits on the unprefixed Ctrl+Arrow. The
-        // space bar swipe is not here: swipes live in the keyboard layout file as tool: keys, not
-        // as strokes in this table.
-        assertEquals(2, registry.getTool("session.next").defaultBindings.size());
-        assertEquals("ctrl+alt+n", registry.getTool("session.next").defaultBindings.get(0).stroke);
+        // The Workspace steps keep the classic letter plus the prefixed arrow, in both modes.
+        assertEquals(2, registry.getTool("workspace.next").defaultBindings.size());
+        assertEquals("ctrl+alt+n", registry.getTool("workspace.next").defaultBindings.get(0).stroke);
         assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
-            registry.getTool("session.next").defaultBindings.get(0).condition);
-        assertEquals("ctrl+alt+down", registry.getTool("session.next").defaultBindings.get(1).stroke);
-        assertEquals(LauncherToolRegistry.BindingCondition.ALWAYS,
-            registry.getTool("session.next").defaultBindings.get(1).condition);
-        // The three navigation levels, each on its own chord: Alt+Arrow inside the window (never
+            registry.getTool("workspace.next").defaultBindings.get(0).condition);
+        assertEquals("ctrl+alt+down", registry.getTool("workspace.next").defaultBindings.get(1).stroke);
+        // The three navigation levels, each on its own chord: Alt+Arrow between panes (never
         // Ctrl+Arrow, which is word motion in every line editor), prefixed arrows across windows
-        // and sessions, digits for direct picks.
-        for (LauncherToolRegistry.Binding binding
-                : registry.getTool("pane.focus_direction").defaultBindings)
-            assertTrue(binding.stroke, binding.stroke.startsWith("alt+")
-                && !binding.stroke.contains("ctrl"));
-        assertEquals(9, registry.getTool("window.select").defaultBindings.size());
-        assertEquals(18, registry.getTool("session.activate_by_index").defaultBindings.size());
+        // and Workspaces.
+        for (String focus : new String[]{"pane.focus_left", "pane.focus_right", "pane.focus_up", "pane.focus_down"})
+            for (LauncherToolRegistry.Binding binding : registry.getTool(focus).defaultBindings)
+                assertTrue(binding.stroke, binding.stroke.startsWith("alt+")
+                    && !binding.stroke.contains("ctrl"));
+        assertTrue(registry.getTool("window.select").defaultBindings.isEmpty());
+        assertTrue(registry.getTool("session.activate_by_index").defaultBindings.isEmpty());
         // No default binding anywhere names a keyboard gesture any more.
         for (LauncherToolRegistry.ToolMetadata tool : registry.getTools())
             for (LauncherToolRegistry.Binding binding : tool.defaultBindings)
@@ -750,8 +616,8 @@ public class LauncherToolRegistryTest {
     @Test
     public void uiMetadata_isExposedThroughUiProjection() throws Exception {
         LauncherToolRegistry.ToolMetadata tool = new LauncherToolRegistry.ToolMetadata(
-            "pane.split_vertical",
-            "Split the focused pane into two side-by-side panes.",
+            "pane.split",
+            "Split the focused pane along its longer side.",
             new JSONObject(),
             LauncherToolRegistry.ToolRisk.LOW,
             false,
@@ -778,7 +644,7 @@ public class LauncherToolRegistryTest {
         LauncherToolRegistry.ToolMetadata noBindings = new LauncherToolRegistry.ToolMetadata(
             "session.rename", "Rename the current session.", new JSONObject(),
             LauncherToolRegistry.ToolRisk.LOW, false, LauncherToolRegistry.ToolExecutor.TERMINAL,
-            LauncherToolRegistry.CATEGORY_SESSION, 0x7f0a0003, 0, null);
+            LauncherToolRegistry.CATEGORY_WORKSPACE, 0x7f0a0003, 0, null);
         assertNotNull(noBindings.defaultBindings);
         assertTrue(noBindings.defaultBindings.isEmpty());
 

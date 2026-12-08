@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import com.termux.app.leader.Leader;
 import com.termux.app.terminal.keybind.LeaderSetting;
 import com.termux.launcherctl.LauncherToolRegistry;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import org.junit.After;
 import org.junit.Before;
@@ -22,13 +23,13 @@ import org.robolectric.annotation.Config;
 import java.util.Map;
 
 /**
- * Under Terl every shell is a window (ADR 0037): v1's pane splits do not resolve, whether they come
- * from v1's defaults or from a bindings file written before the switch, and leader+Enter opens a
- * window. With the switch off v1 is unchanged.
+ * A bindings file written before the action set was renamed (action-set-2026-12-08.md) keeps
+ * working: every old id it names resolves to the action that replaced it, with the switch on or
+ * off, and nothing the resolver, the hint card or the palette shows is an old id.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
-public class TerlRetiresPaneSplitsTest {
+public class OldActionIdsInBindingsTest {
 
     private static final int CTRL_ALT = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON;
     private static final LauncherToolRegistry.ActionContext SPLITS_ON =
@@ -38,11 +39,12 @@ public class TerlRetiresPaneSplitsTest {
             @Override public boolean hasSelectedText() { return false; }
         };
 
-    /** v1's split bindings as a file written before the switch holds them. */
-    private static final String V1_FILE =
-        "map ctrl+alt+enter pane.split\n"
-            + "map ctrl+alt+v pane.split_vertical\n"
-            + "map ctrl+alt+h pane.split_horizontal\n"
+    /** A file of old ids, as one written before the rename holds them. */
+    private static final String OLD_FILE =
+        "map ctrl+alt+v pane.split_vertical\n"
+            + "map ctrl+alt+h window.wider\n"
+            + "map ctrl+alt+b session.next\n"
+            + "map ctrl+alt+x pane.focus_direction left\n"
             + "map ctrl+alt+g app.launch com.example\n";
 
     @Before public void setUp() { TerminalKeyBindingResolver.resetForTesting(); }
@@ -77,75 +79,76 @@ public class TerlRetiresPaneSplitsTest {
     }
 
     @Test
-    public void aFreshInstallUnderTerlOpensAWindowOnLeaderEnter() {
+    public void aFreshInstallUnderTerlOpensAPaneOnLeaderEnterAndAWindowOnShiftEnter() {
         TerminalKeyBindingResolver resolver = install(null, true);
-        assertEquals("window.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
-        assertEquals("window.new", terlKey(resolver, KeyEvent.KEYCODE_ENTER));
+        assertEquals("pane.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
+        assertEquals("pane.new", terlKey(resolver, KeyEvent.KEYCODE_ENTER));
+        TerminalKeyBindingResolver.Match shifted = resolver.resolve(
+            key(KeyEvent.KEYCODE_ENTER, CTRL_ALT | KeyEvent.META_SHIFT_ON), SPLITS_ON);
+        resolver.cancelPendingSequence();
+        assertEquals("window.new", shifted == null ? null : shifted.toolName);
         assertNull(hardware(resolver, KeyEvent.KEYCODE_H));
     }
 
     @Test
-    public void aStoredV1FileDoesNotSplitUnderTerl() {
-        TerminalKeyBindingResolver resolver = install(V1_FILE, true);
-        assertEquals("window.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
-        assertEquals("window.new", terlKey(resolver, KeyEvent.KEYCODE_ENTER));
-        assertEquals("window.float", hardware(resolver, KeyEvent.KEYCODE_V));
-        assertEquals("window.float", terlKey(resolver, KeyEvent.KEYCODE_V));
-        assertNull(hardware(resolver, KeyEvent.KEYCODE_H));
+    public void anOldFilesIdsResolveToTheirSuccessorsUnderTerl() {
+        TerminalKeyBindingResolver resolver = install(OLD_FILE, true);
+        // The classic wall's Ctrl+Alt+V split gives way to Terl's own V (Float).
+        assertEquals("pane.float", hardware(resolver, KeyEvent.KEYCODE_V));
+        assertEquals("pane.width_increase", hardware(resolver, KeyEvent.KEYCODE_H));
+        assertEquals("workspace.next", hardware(resolver, KeyEvent.KEYCODE_B));
+        assertEquals("pane.focus_left", hardware(resolver, KeyEvent.KEYCODE_X));
         // The file's other lines are still the user's.
         assertEquals("app.launch", hardware(resolver, KeyEvent.KEYCODE_G));
     }
 
     @Test
-    public void anUnmapBesideTheSplitLineDoesNotTakeLeaderEnterAway() {
-        TerminalKeyBindingResolver resolver = install(
-            "unmap ctrl+alt+enter\nmap ctrl+alt+enter pane.split\n", true);
-        assertEquals("window.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
+    public void anOldFilesIdsResolveToTheirSuccessorsWithTheSwitchOff() {
+        TerminalKeyBindingResolver resolver = install(OLD_FILE, false);
+        assertEquals("pane.split", hardware(resolver, KeyEvent.KEYCODE_V));
+        assertEquals("workspace.next", hardware(resolver, KeyEvent.KEYCODE_B));
+        assertEquals("pane.focus_left", hardware(resolver, KeyEvent.KEYCODE_X));
     }
 
     @Test
-    public void aLineNamingTheRetiredNewLeftOverridesNothingUnderTerl() {
+    public void aLineNamingTheOldNewLeftOpensAWindow() {
         int shiftCtrlAlt = CTRL_ALT | KeyEvent.META_SHIFT_ON;
         TerminalKeyBindingResolver resolver = install(
             "map ctrl+alt+shift+enter window.new_left\n", true);
         TerminalKeyBindingResolver.Match match = resolver.resolve(
             key(KeyEvent.KEYCODE_ENTER, shiftCtrlAlt), SPLITS_ON);
         resolver.cancelPendingSequence();
-        assertEquals("window.new_bay", match == null ? null : match.toolName);
+        assertEquals("window.new", match == null ? null : match.toolName);
     }
 
     @Test
-    public void theHintCardListsWhatFires() {
-        TerminalKeyBindingResolver resolver = install(V1_FILE, true);
+    public void theHintCardNamesNoOldId() {
+        TerminalKeyBindingResolver resolver = install(OLD_FILE, true);
         Map<String, TerminalKeyBindingResolver.Hint> hints = resolver.hintsForPrefix(
             TerminalKeyBindingResolver.LEADER_HINT_PREFIX, SPLITS_ON);
-        assertEquals("window.new", hints.get("enter").toolName);
-        assertEquals("window.float", hints.get("v").toolName);
+        assertEquals("pane.new", hints.get("enter").toolName);
+        assertEquals("pane.float", hints.get("v").toolName);
         for (TerminalKeyBindingResolver.Hint hint : hints.values())
-            assertFalse(hint.toolName, LauncherToolRegistry.isRetiredUnderTerl(hint.toolName));
+            assertFalse(hint.toolName, ToolAliases.isRetired(hint.toolName));
     }
 
     @Test
-    public void withTheSwitchOffV1StillSplits() {
+    public void withTheSwitchOffTheClassicWallStillSplits() {
         TerminalKeyBindingResolver fresh = install(null, false);
         assertEquals("pane.split", hardware(fresh, KeyEvent.KEYCODE_ENTER));
-        TerminalKeyBindingResolver.resetForTesting();
-        TerminalKeyBindingResolver stored = install(V1_FILE, false);
-        assertEquals("pane.split", hardware(stored, KeyEvent.KEYCODE_ENTER));
-        assertEquals("pane.split_vertical", hardware(stored, KeyEvent.KEYCODE_V));
     }
 
     @Test
-    public void thePaletteDoesNotOfferSplitsUnderTerl() {
+    public void thePaletteOffersSplitEitherWayAndNoOldId() {
         LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
-        boolean terl = false;
-        boolean v1 = false;
-        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
-            terl |= LauncherToolRegistry.isRetiredUnderTerl(tool.name);
-        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(false))
-            v1 |= LauncherToolRegistry.TOOL_PANE_SPLIT.equals(tool.name);
-        assertFalse("no split under Terl", terl);
-        assertTrue("v1 lists pane.split", v1);
+        for (boolean terl : new boolean[] {true, false}) {
+            boolean split = false;
+            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(terl)) {
+                split |= LauncherToolRegistry.TOOL_PANE_SPLIT.equals(tool.name);
+                assertFalse(tool.name, ToolAliases.isRetired(tool.name));
+            }
+            assertTrue("pane.split is listed, Terl " + terl, split);
+        }
     }
 
     @Test
@@ -162,28 +165,15 @@ public class TerlRetiresPaneSplitsTest {
     }
 
     /**
-     * One owner of "retired now" (review P3-3): with the switch just flipped and the desktop not
-     * yet running, v1's table is still in force, so the split resolves and the palette offers it;
-     * once the desktop runs, neither.
+     * With the switch just flipped and the desktop not yet running, v1's table is still in force;
+     * once the desktop runs, Terl's. The palette lists Split either way.
      */
     @Test
-    public void thePaletteAndTheResolverAgreeOnTheSplits() {
+    public void leaderEnterFollowsTheTableInForce() {
         TerminalKeyBindingResolver.getInstance();
         TerminalKeyBindingResolver.setLeader(Leader.TERL_KEY, true, false);
-        TerminalKeyBindingResolver before = TerminalKeyBindingResolver.getInstance();
-        assertEquals("pane.split", hardware(before, KeyEvent.KEYCODE_ENTER));
-        assertTrue(listed(LauncherToolRegistry.TOOL_PANE_SPLIT));
+        assertEquals("pane.split", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
         TerminalKeyBindingResolver.setLeader(Leader.TERL_KEY, true, true);
-        assertEquals("window.new", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
-        assertFalse(listed(LauncherToolRegistry.TOOL_PANE_SPLIT));
-    }
-
-    private static boolean listed(String tool) {
-        for (java.util.List<LauncherToolRegistry.ToolMetadata> group
-                : LauncherToolRegistry.getInstance().getUiToolsByCategory().values())
-            for (LauncherToolRegistry.ToolMetadata metadata : group) if (tool.equals(metadata.name)) return true;
-        for (LauncherToolRegistry.ToolMetadata metadata : LauncherToolRegistry.getInstance().getUiTools())
-            if (tool.equals(metadata.name)) return true;
-        return false;
+        assertEquals("pane.new", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
     }
 }

@@ -73,7 +73,7 @@ public class TerminalKeyBindingLeaderTest {
     @Test
     public void theTerlKeyLeavesHardwareOnCtrlAlt() {
         TerminalKeyBindingResolver resolver = under("terl", null);
-        assertEquals("window.float", tool(resolver, KeyEvent.KEYCODE_V, CTRL_ALT));
+        assertEquals("pane.float", tool(resolver, KeyEvent.KEYCODE_V, CTRL_ALT));
         assertTrue(resolver.isLeaderStroke(key(KeyEvent.KEYCODE_V, CTRL_ALT)));
         assertFalse(resolver.isLeaderStroke(key(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON)));
     }
@@ -81,7 +81,7 @@ public class TerminalKeyBindingLeaderTest {
     @Test
     public void aHeldCustomLeaderTakesOverEveryBinding() {
         TerminalKeyBindingResolver resolver = under("custom", "ctrl+shift");
-        assertEquals("window.new", tool(resolver, KeyEvent.KEYCODE_ENTER, CTRL_SHIFT));
+        assertEquals("pane.new", tool(resolver, KeyEvent.KEYCODE_ENTER, CTRL_SHIFT));
         // Ctrl+Alt is no longer the leader, so it is left to the app in front.
         assertNull(tool(resolver, KeyEvent.KEYCODE_ENTER, CTRL_ALT));
         // A chord the table already held keeps it; the leader's binding there is a recorded clash.
@@ -99,7 +99,7 @@ public class TerminalKeyBindingLeaderTest {
             resolver.advance(key(KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON), SPLITS_ON).kind);
         TerminalKeyBindingResolver.Step step = resolver.advance(key(KeyEvent.KEYCODE_V, 0), SPLITS_ON);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, step.kind);
-        assertEquals("window.float", step.match.toolName);
+        assertEquals("pane.float", step.match.toolName);
         assertEquals("ctrl+b>v", step.match.stroke);
     }
 
@@ -126,10 +126,10 @@ public class TerminalKeyBindingLeaderTest {
             TerminalKeyBindingResolver.Step step =
                 resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_V, 0), SPLITS_ON);
             assertEquals(String.valueOf(chord), TerminalKeyBindingResolver.Step.Kind.MATCH, step.kind);
-            assertEquals("window.float", step.match.toolName);
+            assertEquals("pane.float", step.match.toolName);
             TerminalKeyBindingResolver.Step shifted = resolver.advanceLeaderKey(
                 key(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_SHIFT_ON), SPLITS_ON);
-            assertEquals("window.move_left", shifted.match.toolName);
+            assertEquals("pane.move_left", shifted.match.toolName);
         }
     }
 
@@ -148,7 +148,7 @@ public class TerminalKeyBindingLeaderTest {
         TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+b"), false);
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         assertEquals(Leader.CTRL_ALT, resolver.leader());
-        assertEquals("pane.split_vertical", tool(resolver, KeyEvent.KEYCODE_V, CTRL_ALT));
+        assertEquals("pane.split", tool(resolver, KeyEvent.KEYCODE_ENTER, CTRL_ALT));
         assertTrue("v1 swallows unbound Ctrl+Alt", TerminalKeyBindingResolver.swallowsUnboundLeaderChords());
         TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+b"), true);
         assertEquals("ctrl+b", TerminalKeyBindingResolver.getInstance().leader().chord.spec());
@@ -238,7 +238,7 @@ public class TerminalKeyBindingLeaderTest {
         TerminalKeyBindingResolver.Hint hint = resolver.hintsForPrefix(
             TerminalKeyBindingResolver.LEADER_HINT_PREFIX, SPLITS_ON).get("v");
         assertNotNull(hint);
-        assertEquals("window.float", hint.toolName);
+        assertEquals("pane.float", hint.toolName);
         assertNotNull(resolver.hintsForPrefix(
             TerminalKeyBindingResolver.LEADER_HINT_PREFIX + "shift+", SPLITS_ON).get("left"));
         assertNotNull(under("custom", "ctrl+shift").hintsForPrefix("ctrl+shift+", SPLITS_ON).get("v"));

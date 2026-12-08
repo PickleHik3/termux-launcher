@@ -91,10 +91,10 @@ public class ExtraKeyActionPickerRowsTest {
 
     @Test
     public void searchByIdOrAFragmentOfItStillFindsTheRow() {
-        String id = LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SCRATCHPAD;
+        String id = LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED;
         assertNotNull(cellFor(search(id), "tool:" + id));
-        assertNotNull(cellFor(search("toggle_scratchpad"), "tool:" + id));
-        assertNotNull(cellFor(search("TOGGLE_SCRATCH"), "tool:" + id));
+        assertNotNull(cellFor(search("close_foc"), "tool:" + id));
+        assertNotNull(cellFor(search("CLOSE_FOCUSED"), "tool:" + id));
         String page = LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER;
         assertNotNull(cellFor(search(page), "tool:" + page));
         assertNotNull(cellFor(search("page_switcher"), "tool:" + page));
@@ -103,11 +103,11 @@ public class ExtraKeyActionPickerRowsTest {
     @Test
     public void anActionRowHasAnIconMarkAndNoIdText() {
         ExtraKeyActionPicker picker = new ExtraKeyActionPicker(context());
-        String id = LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SCRATCHPAD;
+        String id = LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED;
         ExtraKeyActionPicker.Cell cell = cellFor(search(id), "tool:" + id);
         assertNotNull(cell);
         // The mark is exactly the cap the bar draws for this tool.
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.FLOAT_WINDOW), cell.mark);
+        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.CLOSE), cell.mark);
         assertEquals(ExtraKeyActionLabels.defaultCapGlyph(id), cell.mark);
         View row = bind(picker, cell);
         List<CharSequence> texts = new ArrayList<>();
@@ -122,17 +122,20 @@ public class ExtraKeyActionPickerRowsTest {
 
     @Test
     public void paneActionRowsShowTheirIconMark() {
-        String focus = LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION;
-        String resize = LauncherToolRegistry.TOOL_PANE_RESIZE;
-        String edge = LauncherToolRegistry.TOOL_PANE_MOVE_TO_EDGE;
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_FOCUS_UP),
-            cellFor(search(focus), "tool:" + focus + ":up").mark);
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_FOCUS_LEFT),
-            cellFor(search(focus), "tool:" + focus + ":left").mark);
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_RESIZE_DOWN),
-            cellFor(search(resize), "tool:" + resize + ":down").mark);
-        assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT),
-            cellFor(search(edge), "tool:" + edge + ":right").mark);
+        String[][] marks = {
+            {LauncherToolRegistry.TOOL_PANE_FOCUS_UP, ExtraKeyIcons.string(ExtraKeyIcons.PANE_FOCUS_UP)},
+            {LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT, ExtraKeyIcons.string(ExtraKeyIcons.PANE_FOCUS_LEFT)},
+            {LauncherToolRegistry.TOOL_PANE_HEIGHT_INCREASE, ExtraKeyIcons.string(ExtraKeyIcons.PANE_RESIZE_DOWN)},
+            {LauncherToolRegistry.TOOL_PANE_MOVE_RIGHT, ExtraKeyIcons.string(ExtraKeyIcons.PANE_MOVE_EDGE_RIGHT)},
+        };
+        // Resize and move are the Terl desktop's: listed only with it on.
+        LauncherToolRegistry.setTerlDesktop(true);
+        try {
+            for (String[] mark : marks)
+                assertEquals(mark[0], mark[1], cellFor(search(mark[0]), "tool:" + mark[0]).mark);
+        } finally {
+            LauncherToolRegistry.setTerlDesktop(false);
+        }
         String next = LauncherToolRegistry.TOOL_TERMINAL_JUMP_NEXT_PROMPT;
         assertEquals(ExtraKeyIcons.string(ExtraKeyIcons.PROMPT_NEXT),
             cellFor(search(next), "tool:" + next).mark);

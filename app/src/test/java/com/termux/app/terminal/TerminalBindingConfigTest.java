@@ -50,7 +50,7 @@ public class TerminalBindingConfigTest {
     public void inlineArgumentsFillRequiredPropertiesInOrder() {
         TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
             "map ctrl+alt+shift+w app.launch com.whatsapp\n"
-                + "map ctrl+alt+shift+g pane.layout grid\n"
+                + "map ctrl+alt+shift+g wall.go display\n"
                 + "map ctrl+alt+shift+3 window.select 3\n"
                 + "map ctrl+alt+shift+s workspace.save name=project overwrite=true\n",
             registry, true);
@@ -59,7 +59,7 @@ public class TerminalBindingConfigTest {
         assertEquals(4, result.mappings.size());
         assertEquals("com.whatsapp",
             result.mappings.get(0).actions.get(0).arguments.optString("query"));
-        assertEquals("grid", result.mappings.get(1).actions.get(0).arguments.optString("layout"));
+        assertEquals("display", result.mappings.get(1).actions.get(0).arguments.optString("page"));
         assertEquals(3, result.mappings.get(2).actions.get(0).arguments.optInt("index"));
         assertEquals("project",
             result.mappings.get(3).actions.get(0).arguments.optString("name"));
@@ -101,13 +101,29 @@ public class TerminalBindingConfigTest {
     @Test
     public void inlineArgumentsAreValidatedAgainstTheSchema() {
         TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
-            "map ctrl+alt+shift+g pane.layout sideways\n"
+            "map ctrl+alt+shift+g wall.go sideways\n"
                 + "map ctrl+alt+shift+w window.select 900\n"
-                + "map ctrl+alt+shift+e pane.equalize extra\n",
+                + "map ctrl+alt+shift+e pane.maximise extra\n",
             registry, true);
 
         assertEquals(3, result.errors.size());
         assertTrue(result.mappings.isEmpty());
+    }
+
+    @Test
+    public void aRetiredDirectionalLineBecomesItsDirectionsAction() {
+        TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
+            "map ctrl+alt+shift+h pane.focus_direction left\n"
+                + "map ctrl+alt+shift+k pane.move_to_edge edge=up\n"
+                + "map ctrl+alt+shift+l window.wider\n",
+            registry, true);
+
+        assertTrue(result.errors.toString(), result.errors.isEmpty());
+        assertEquals("pane.focus_left", result.mappings.get(0).actions.get(0).value);
+        assertEquals(0, result.mappings.get(0).actions.get(0).arguments.length());
+        assertEquals("pane.move_up", result.mappings.get(1).actions.get(0).value);
+        assertEquals("pane.width_increase", result.mappings.get(2).actions.get(0).value);
+        assertEquals("window.wider", result.mappings.get(2).actions.get(0).written);
     }
 
     @Test

@@ -17,8 +17,9 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
- * The old sessions doors (the session.panel, session.browser, workspace.picker and
- * workspace.save_prompt tools, the DRAWER key) all open Overview, and the same door again closes it.
+ * Overview's one door, {@code toggleOverview} (the overview.toggle tool, whose old ids
+ * session.panel, session.browser, workspace.picker and workspace.save_prompt resolve to it, and
+ * the DRAWER key): it opens Overview, and the same door again closes it.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
@@ -26,27 +27,24 @@ import org.robolectric.util.ReflectionHelpers;
 public class OverviewDoorsRoutingTest {
 
     @Test
-    public void theSessionsPanelDoorTogglesOverview() {
+    public void theOverviewDoorTogglesOverview() {
         TermuxActivity activity = laidOutActivity();
 
-        ReflectionHelpers.callInstanceMethod(activity, "toggleSessionsPanel");
+        ReflectionHelpers.callInstanceMethod(activity, "toggleOverview");
         assertEquals(Boolean.TRUE,
             ReflectionHelpers.callInstanceMethod(activity, "isSessionsPanelShowing"));
 
-        ReflectionHelpers.callInstanceMethod(activity, "toggleSessionsPanel");
+        ReflectionHelpers.callInstanceMethod(activity, "toggleOverview");
         assertEquals(Boolean.FALSE,
             ReflectionHelpers.callInstanceMethod(activity, "isSessionsPanelShowing"));
     }
 
     @Test
-    public void theWorkspacePickerAndSavePromptDoorsOpenOverview() {
-        for (String door : new String[] {"showWorkspacePicker", "promptSaveWorkspace"}) {
-            TermuxActivity activity = laidOutActivity();
-
-            ReflectionHelpers.callInstanceMethod(activity, door);
-
-            assertEquals(door, Boolean.TRUE,
-                ReflectionHelpers.callInstanceMethod(activity, "isSessionsPanelShowing"));
+    public void theOldDoorIdsAreOverviews() {
+        for (String old : new String[] {"session.panel", "session.browser", "workspace.picker",
+            "workspace.save_prompt", "app.open_drawer"}) {
+            assertEquals(old, com.termux.launcherctl.LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE,
+                com.termux.shared.termux.tools.ToolAliases.canonical(old));
         }
     }
 

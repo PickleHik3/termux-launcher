@@ -193,9 +193,9 @@ public final class TerminalCommandPaletteController
         java.util.Arrays.asList(
             LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD,
             LauncherToolRegistry.TOOL_TERMINAL_HINTS,
-            LauncherToolRegistry.TOOL_PANE_SPLIT_VERTICAL,
+            LauncherToolRegistry.TOOL_PANE_SPLIT,
             LauncherToolRegistry.TOOL_TERMINAL_FONT_SIZE_INCREASE,
-            LauncherToolRegistry.TOOL_SESSION_NEW));
+            LauncherToolRegistry.TOOL_PANE_NEW));
 
     private final Host mPaletteHost;
     /** {@link Host#context()}, read once: the activity's context, for strings and stores. */

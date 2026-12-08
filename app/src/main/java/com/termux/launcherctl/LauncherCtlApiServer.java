@@ -1351,7 +1351,7 @@ public class LauncherCtlApiServer {
             return error;
         }
         return wait.run(arguments -> dispatcher.execute(
-            com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_READ, arguments),
+            com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ, arguments),
             PaneWait.SYSTEM_CLOCK);
     }
 
@@ -1538,10 +1538,10 @@ public class LauncherCtlApiServer {
     static String keyboardToolFor(@NonNull String method, @NonNull String path) {
         if (!"POST".equals(method)) return null;
         if ("/v1/keyboard/show".equals(path)) {
-            return com.termux.app.terminal.TerminalActionDispatcher.TOOL_KEYBOARD_SHOW;
+            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_SHOW;
         }
         if ("/v1/keyboard/hide".equals(path)) {
-            return com.termux.app.terminal.TerminalActionDispatcher.TOOL_KEYBOARD_HIDE;
+            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_HIDE;
         }
         return null;
     }
@@ -1550,8 +1550,8 @@ public class LauncherCtlApiServer {
     @Nullable
     static String paneToolFor(@NonNull String method, @NonNull String path) {
         if ("/v1/panes".equals(path)) {
-            if ("GET".equals(method)) return com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_LIST;
-            if ("POST".equals(method)) return com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_OPEN;
+            if ("GET".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_LIST;
+            if ("POST".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_OPEN;
             return null;
         }
         String[] parts = path.split("/");
@@ -1563,13 +1563,13 @@ public class LauncherCtlApiServer {
         if (parts.length != 5 || parts[3].isEmpty()) return null;
         switch (parts[4]) {
             case "focus":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_FOCUS : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS : null;
             case "close":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_CLOSE : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE : null;
             case "write":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_WRITE : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_WRITE : null;
             case "text":
-                return "GET".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_READ : null;
+                return "GET".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ : null;
             case "agent":
                 return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_STATUS : null;
             case "agent-session":

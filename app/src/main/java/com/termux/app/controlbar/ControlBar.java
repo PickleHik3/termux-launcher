@@ -326,7 +326,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Override public boolean focusWindow(long windowId) { return desktop.focusWindow(windowId); }
             @Override public void split() { desktop.split(); }
-            @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
+            @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_PANE); }
             @Override public boolean toggleFrontKeyboard() { return desktop.toggleFrontKeyboard(); }
             @Override public boolean toggleFrontMouseMode() { return desktop.toggleFrontMouseMode(); }
             @Override public boolean frontFullScreen() { return desktop.frontFullScreen(); }

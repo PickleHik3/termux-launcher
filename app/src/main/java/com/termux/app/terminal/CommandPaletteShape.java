@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot;
 
@@ -41,7 +42,7 @@ final class CommandPaletteShape {
      * frame, while the reversed sprout shrinks the palette down over the keys into the space bar.
      */
     static boolean dismissesInPlace(@androidx.annotation.Nullable String toolName) {
-        return TerminalActionDispatcher.TOOL_APP_OPEN_APP_DRAWER.equals(toolName)
+        return LauncherToolRegistry.TOOL_APP_OPEN_APP_DRAWER.equals(toolName)
             || CommandPaletteTerlSet.TOOL_ALL_APPS.equals(toolName);
     }
 }

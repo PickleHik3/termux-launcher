@@ -620,6 +620,14 @@ public class DockLayoutTextTest {
     }
 
     @Test
+    public void aRetiredActionIdInALineReadsAsItsSuccessor() {
+        DockLayoutText.Result result = DockLayoutText.parse(lines("bar.home.row.1", "x action:session.browser",
+            "bar.button.x", "action window.float"), null, DockNames.INSTANCE);
+        assertTrue(result.problems().toString(), result.ok());
+        assertEquals(DockAct.action("pane.float"), result.layouts().buttons().get("x").tap());
+    }
+
+    @Test
     public void oneKeyAfterKeysIsRefusedInPlainWords() {
         DockLayoutText.Result result = DockLayoutText.parse(lines("bar.home.row.1", "x",
             "bar.button.x", "keys ctrl+b"), null, DockNames.INSTANCE);

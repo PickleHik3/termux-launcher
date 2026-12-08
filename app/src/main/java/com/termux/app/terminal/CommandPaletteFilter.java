@@ -330,7 +330,7 @@ public final class CommandPaletteFilter {
             return SCORE_TITLE_SUBSEQUENCE;
         }
 
-        // "split pane" should find pane.split_vertical, so match the id with its
+        // "split other" should find pane.split_other, so match the id with its
         // separators treated as spaces.
         String id = entry.toolName.toLowerCase(Locale.US).replace('.', ' ').replace('_', ' ');
         if (id.contains(query)) return SCORE_ID_SUBSTRING;

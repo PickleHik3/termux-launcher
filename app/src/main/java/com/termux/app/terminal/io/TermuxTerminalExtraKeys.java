@@ -209,11 +209,14 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
     /**
      * Runs a registry tool named by an extra key. The spec is
      * {@code <tool>[:<arg>=<value>[,<arg>=<value>...]]} so parameterized tools work from the
-     * row — e.g. {@code tool:pane.move_to_edge:edge=left}. Failures only log: an extra key
+     * row — e.g. {@code tool:wall.go:place=terminal}. Failures only log: an extra key
      * whose tool is momentarily unavailable (no session yet, splits off) should stay silent
      * like a dead keystroke, not toast.
      */
     private void runLauncherToolKey(@NonNull String spec) {
+        // A key stored with a retired id runs its successor (ToolAliases).
+        spec = com.termux.shared.termux.tools.ToolAliases.canonicalSpec(LAUNCHER_TOOL_KEY_PREFIX + spec)
+            .substring(LAUNCHER_TOOL_KEY_PREFIX.length());
         String toolName = spec;
         org.json.JSONObject arguments = new org.json.JSONObject();
         int colon = spec.indexOf(':');
