@@ -46,7 +46,8 @@ import java.util.Locale;
  *
  * <p>The desktop under the miniature is a stand-in (a gradient with a status row and a Dock bar),
  * and glass, blur and motion do not render here: this shows layout, text and what each card
- * holds, not the final look. The Dock's board (Arrange) needs the Dock's own rig and is not here.
+ * holds, not the final look. Arrange ({@code *-arrange.png}) stands the Dock editor over a stand-in
+ * Dock drawn where its stage says the cells are: the board, the meter, the strip and the shelf.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp-xhdpi")
@@ -58,7 +59,7 @@ public class EditModeScreenRenderTest extends SweepBase {
     }
 
     /** The sweep's rig with a shell under the editor's layer, so the miniature has a desktop to draw. */
-    private final class ShotRig extends Rig implements EditModeController.MiniatureHost {
+    private class ShotRig extends Rig implements EditModeController.MiniatureHost {
         final FrameLayout root;
         final BottomInsetFrameLayout shell;
         boolean palette;
@@ -105,6 +106,8 @@ public class EditModeScreenRenderTest extends SweepBase {
     /** A wallpaper-like ground with a status row and a Dock bar, so the miniature's scale shows. */
     private static final class Desktop extends View {
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** Arrange's stand-in: the Dock drawn where its stage lays the cells out, an item a raised cap. */
+        @Nullable DockStage stage;
 
         Desktop(@NonNull Context context) {
             super(context);
@@ -119,9 +122,190 @@ public class EditModeScreenRenderTest extends SweepBase {
             mPaint.setShader(null);
             mPaint.setColor(0x66FFFFFF);
             canvas.drawRect(0, 0, w, 24 * density, mPaint);
-            canvas.drawRoundRect(12 * density, h - 76 * density, w - 12 * density, h - 12 * density,
-                26 * density, 26 * density, mPaint);
+            DockStage dock = stage;
+            if (dock == null) {
+                canvas.drawRoundRect(12 * density, h - 76 * density, w - 12 * density, h - 12 * density,
+                    26 * density, 26 * density, mPaint);
+                return;
+            }
+            canvas.drawRoundRect(dock.card, 26 * density, 26 * density, mPaint);
+            mPaint.setColor(0x55FFFFFF);
+            for (com.termux.app.controlbar.dock.editor.DockEditorStage.Row row : dock.geometry().rows) {
+                for (com.termux.app.controlbar.dock.editor.DockEditorStage.Item item : row.items) {
+                    canvas.drawRoundRect(item.bounds.left + 3 * density, item.bounds.top + 4 * density,
+                        item.bounds.right - 3 * density, item.bounds.bottom - 4 * density, 12 * density,
+                        12 * density, mPaint);
+                }
+            }
         }
+    }
+
+    /** The Dock's stand-in for Arrange: two rows of cells at the bottom of the window, where the Desktop draws the Dock. */
+    private static final class DockStage implements com.termux.app.controlbar.dock.editor.DockEditorStage {
+        @Nullable private Listener mListener;
+        @NonNull private Geometry mGeometry = Geometry.EMPTY;
+        @Nullable com.termux.app.controlbar.dock.editor.DockThings things;
+        boolean typing;
+        final android.graphics.RectF card = new android.graphics.RectF();
+
+        @Override public void show(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind, boolean typing, int page) {
+            this.typing = typing;
+        }
+        @Override public void clear() { mGeometry = Geometry.EMPTY; }
+        @NonNull @Override public Geometry geometry() { return mGeometry; }
+        @Override public void setListener(@Nullable Listener listener) { mListener = listener; }
+        @Override public void setFrontListener(@Nullable Runnable listener) { }
+
+        /** Lays the layout being edited out over {@link #card} (the window's px), a row per line. */
+        void land(@NonNull android.app.Activity activity) {
+            // The stored layout: the shot edits nothing.
+            com.termux.app.controlbar.dock.DockLayout layout = com.termux.app.controlbar.dock.DockLayoutStore
+                .shared(activity).current().of(com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+            java.util.List<com.termux.app.controlbar.dock.DockRow> all = layout.rows();
+            java.util.List<Row> rows = new java.util.ArrayList<>();
+            float density = activity.getResources().getDisplayMetrics().density;
+            int pad = Math.round(8 * density);
+            int cells = layout.cells();
+            int width = Math.round(card.width()) - 2 * pad;
+            int lineHeight = Math.round(48 * density);
+            int top = Math.round(card.top) + pad;
+            int left = Math.round(card.left) + pad;
+            for (int index = 0; index < all.size(); index++) {
+                com.termux.app.controlbar.dock.DockRow row = all.get(index);
+                if (!row.shows(typing)) continue;
+                java.util.List<Box> boxes = new java.util.ArrayList<>();
+                for (int c = 0; c < cells; c++) {
+                    boxes.add(new Box(left + c * width / cells, top, left + (c + 1) * width / cells, top + lineHeight));
+                }
+                java.util.List<Item> items = new java.util.ArrayList<>();
+                for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                    items.add(new Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, 0, item.first()),
+                        new Box(left + item.first() * width / cells, top, left + item.end() * width / cells,
+                            top + lineHeight), item.width()));
+                }
+                rows.add(new Row(index, new Box(left, top, left + width, top + lineHeight), 0, row.pageCount(),
+                    boxes, items));
+                top += lineHeight;
+            }
+            mGeometry = new Geometry(new Box(Math.round(card.left), Math.round(card.top), Math.round(card.right),
+                top + pad), rows);
+            card.bottom = top + pad;
+            if (mListener != null) mListener.onGeometryChanged();
+        }
+    }
+
+    /** The shot rig with the Dock editor and a real shelf wired in as the activity wires them. */
+    private final class ArrangeRig extends ShotRig {
+        final DockStage stage = new DockStage();
+        final com.termux.app.controlbar.dock.editor.DockThings things;
+
+        ArrangeRig() {
+            super(0);
+            // The Dock editor's overlay stands in the editor layer, under edit mode's own views.
+            layer.setId(com.termux.app.window.WindowLayer.EDITOR.hostId());
+            float density = activity.getResources().getDisplayMetrics().density;
+            DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+            stage.card.set(12 * density, metrics.heightPixels - 172 * density, metrics.widthPixels - 12 * density,
+                metrics.heightPixels - 12 * density);
+            com.termux.app.controlbar.dock.DockLayoutStore store =
+                com.termux.app.controlbar.dock.DockLayoutStore.shared(activity);
+            store.resetAll();
+            com.termux.app.controlbar.dock.DockLayout layout = sample();
+            store.update(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout));
+            things = new com.termux.app.controlbar.dock.editor.DockThings(
+                () -> new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(activity, stage,
+                    () -> com.termux.app.controlbar.dock.DockLayoutKind.HOME, () -> false, () -> { }, () -> true,
+                    () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, null),
+                new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
+                    @Override public void selectThings(@NonNull java.util.List<String> ids) { controller.selectThings(ids); }
+                    @Override public void openAddReplacing(@NonNull String id) { controller.openAddReplacing(id); }
+                    @Override public void openAddFor(@NonNull String id) { controller.openAddFor(id); }
+                    @Nullable @Override public String readings() { return controller.barReadings(); }
+                    @Override public void setReadings(@NonNull String shown) { controller.setBarReadings(shown); }
+                    @Nullable @Override public String form() { return controller.keyedChoice(EditSession.Keyed.DOCK_FORM); }
+                    @Override public void setForm(@NonNull String form) {
+                        controller.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form);
+                    }
+                    @Nullable @Override public View lookRows() { return controller.dockLookRows(); }
+                });
+            stage.things = things;
+            controller.registerProvider(things);
+            controller.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ITEM, things.itemCard());
+            controller.registerCard(com.termux.app.controlbar.dock.editor.DockThings.KIND_ROW, things.rowCard());
+            controller.setDockSection(things.dockSection());
+            controller.setAddSheet(new com.termux.app.editmode.add.AddSheetController(shelfHost()));
+            ((Desktop) ((ViewGroup) shell).getChildAt(0)).stage = stage;
+        }
+
+        @NonNull
+        private com.termux.app.editmode.add.AddSheetController.Host shelfHost() {
+            return new com.termux.app.editmode.add.AddSheetController.Host() {
+                @NonNull @Override public Context context() { return activity; }
+                @Nullable @Override public ViewGroup layer() { return layer; }
+                @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass glass() { return null; }
+                @Nullable @Override public com.termux.app.launcher.widget.WidgetAddSource widgets() { return null; }
+                @NonNull @Override public java.util.List<com.termux.app.things.AddItem> dockItems() {
+                    java.util.List<com.termux.app.things.AddItem> items = things.addItems(activity);
+                    return items == null ? java.util.Collections.emptyList() : items;
+                }
+                @NonNull @Override public java.util.List<com.termux.app.things.AddItem> apps() {
+                    return java.util.Collections.emptyList();
+                }
+                @Nullable @Override public android.graphics.drawable.Drawable iconOf(
+                        @NonNull com.termux.app.things.AddItem item) {
+                    if (!(item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry)) return null;
+                    com.termux.app.controlbar.dock.DockButton button =
+                        ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).button;
+                    if (button == null || button.tap().kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return null;
+                    return com.termux.app.controlbar.ControlBar.toolGlyph(activity, button.tap());
+                }
+                @NonNull @Override public java.util.List<com.termux.app.things.ThingProvider> providers() {
+                    return java.util.Collections.singletonList(things);
+                }
+                @Nullable @Override public com.termux.app.things.ThingProvider providerOf(@Nullable String thingId) {
+                    return things;
+                }
+                @Override public void select(@NonNull String thingId) { controller.select(thingId); }
+                @Override public void searchFocus(@Nullable View editor) { }
+                @Override public void listenLook(@Nullable Runnable changed) { }
+            };
+        }
+
+        /** Opens Arrange and lets the Dock's stand-in lay out under it. */
+        void arrange() {
+            controller.openArrange();
+            for (int i = 0; i < 3; i++) {
+                stage.land(activity);
+                settle();
+            }
+        }
+    }
+
+    /** A Dock like a phone's: Home and the readings, the drawer, pinned apps and search, a free row below. */
+    @NonNull
+    private static com.termux.app.controlbar.dock.DockLayout sample() {
+        return com.termux.app.controlbar.dock.DockLayout.of(java.util.Arrays.asList(
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+                java.util.Arrays.asList(
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.READINGS, 4, 4))),
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+                java.util.Arrays.asList(
+                    com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 1, 5),
+                    com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+                        com.termux.app.controlbar.dock.DockAct.action("search")), 7))),
+            com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
+                java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList())));
+    }
+
+    /** Arrange at rest, with nothing selected: the board, the meter, the hint and the shelf. */
+    private void shootArrange(@NonNull String prefix) throws IOException {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        assertTrue("Arrange stands", rig.controller.isArranging());
+        write(prefix + "-arrange", rig.shot());
+        rig.controller.leave();
     }
 
     private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
@@ -172,5 +356,24 @@ public class EditModeScreenRenderTest extends SweepBase {
     @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
     @Test public void largeText() throws IOException {
         shootAll("large-text");
+    }
+
+    @Test public void arrangePortrait() throws IOException {
+        shootArrange("portrait");
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-night-xhdpi")
+    @Test public void arrangePortraitDark() throws IOException {
+        shootArrange("dark");
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    @Test public void arrangeLandscape() throws IOException {
+        shootArrange("landscape");
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.3f)
+    @Test public void arrangeLargeText() throws IOException {
+        shootArrange("large-text");
     }
 }
