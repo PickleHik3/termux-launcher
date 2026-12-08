@@ -664,7 +664,9 @@ public final class EditModeController {
         String selected = mSelection.primary();
         return EditModeCarry.encode(new EditModeCarry.Header(
             selected == null ? EditModeDoor.AT_REST : selected,
-            mOpenCard == null ? 0 : mCardTab[mOpenCard.ordinal()], mStartPlace, mMovedTo, mSheetRaised,
+            // The board's sheet is no card of its own: the Dock card's Layout tab is what stands.
+            mArranging ? DOCK_LAYOUT_TAB : mOpenCard == null ? 0 : mCardTab[mOpenCard.ordinal()],
+            mStartPlace, mMovedTo, mSheetRaised,
             mArranging))
             + "\n" + saved;
     }
@@ -696,7 +698,8 @@ public final class EditModeController {
         }
         if (thing != null) selectThing(thing, false, false);
         if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
-        if (tabCard != null) restoreTab(tabCard, header.tab);
+        // The board stood: the Dock card keeps the Layout tab, whatever an older carry wrote.
+        if (tabCard != null && !(mArranging && tabCard == Card.BAR)) restoreTab(tabCard, header.tab);
         refresh();
         place();
     }
@@ -993,6 +996,7 @@ public final class EditModeController {
         mArrangeHead = null;
         mLayoutSwitch = null;
         mLinkGlyph = null;
+        mTypingButton = null;
         mLayoutTabs = null;
         mGridSummary = null;
         mGridBody = null;
@@ -3060,6 +3064,8 @@ public final class EditModeController {
     @Nullable private EditCardTabs mLayoutSwitch;
     /** The head's link between Terminal's layout and Linux apps'; shown on those layouts only. */
     @Nullable private EditGlyphButton mLinkGlyph;
+    /** The head's typing rows button (see {@link #buildArrangeHead}); goes when the board shows every row. */
+    @Nullable private EditGlyphButton mTypingButton;
     /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
     @Nullable private EditCardTabs mLayoutTabs;
     /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
@@ -3123,7 +3129,8 @@ public final class EditModeController {
      */
     public void openDockLayout() {
         if (!isOpen() && !build(null)) return;
-        mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
+        // No Dock to lay out: its card as it stands, on Appearance.
+        if (board() != null) mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
         selectThing(ThingIds.DOCK, false, true);
         refresh();
         place();
@@ -3387,6 +3394,7 @@ public final class EditModeController {
             setVisible(link, state != DockBoard.LINK_NONE);
             lightPreview(link, state == DockBoard.LINK_ON);
         }
+        if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
         refreshStripHint();
         if (mLayoutFooter != null) board.layoutFooter(mLayoutFooter);
         int shelfFor = ((free * 31 + total) * 7 + (board.typingShown() ? 1 : 0) + 2 * front) * 128 + board.standingKey();
@@ -3462,6 +3470,22 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         setVisible(link, false);
         mLinkGlyph = link;
+        // Until the board shows every row at once (the spec's "every row"), this is the way to the
+        // rows that show only while typing: it swaps the board between the two keyboard states.
+        EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard, stage.ink, stage.accent,
+            stage.onAccent);
+        typing.dim(true);
+        typing.say(context.getString(R.string.edit_mode_preview_keyboard));
+        typing.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board == null) return;
+            board.showTyping(!board.typingShown());
+            refresh();
+            place();
+        });
+        head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mTypingButton = typing;
         return head;
     }
 
@@ -4965,6 +4989,13 @@ public final class EditModeController {
         return mShowKeyboard;
     }
 
+    /** The head's typing rows button, for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View layoutTypingButton() {
+        return mTypingButton;
+    }
+
     /** The Layout tab's head, for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
@@ -5105,14 +5136,6 @@ public final class EditModeController {
     }
 
     private void toggleKeyboardPreview() {
-        DockBoard board = mArranging ? board() : null;
-        if (board != null) {
-            // Arrange shows the rows that appear while typing on the board, Home too; no keyboard rises.
-            board.showTyping(!board.typingShown());
-            refresh();
-            place();
-            return;
-        }
         if (mHost.isKeyboardShown()) {
             if (mPreviewKeyboard || mCardKeyboard) {
                 mHost.hideKeyboard();
@@ -5329,6 +5352,9 @@ public final class EditModeController {
         if (look == null || title == null || column == null || appearanceExtras == null
             || layoutExtras == null || look.getParent() != null) return;
         title.setVisibility(View.VISIBLE);
+        // The apps rows may still stand in a Pinned apps form put away since.
+        if (layoutExtras.getParent() instanceof ViewGroup) ((ViewGroup) layoutExtras.getParent()).removeView(layoutExtras);
+        if (appearanceExtras.getParent() instanceof ViewGroup) ((ViewGroup) appearanceExtras.getParent()).removeView(appearanceExtras);
         LinearLayout appearance = tabGroup(look.getContext());
         appearance.addView(look, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -5557,8 +5583,13 @@ public final class EditModeController {
     /** The Dock card as the settings hold it: the rail's side and the apps per page. */
     private void refreshBar(int accent) {
         EditSession.Bar bar = barSettings();
-        if (bar == null || mOpenCard != Card.BAR) return;
-        for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
+        if (bar == null) return;
+        if (mOpenCard == Card.BAR) {
+            for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
+        }
+        // The Pinned apps item's rows stand in its form on the Layout tab, where no card is open:
+        // they are kept true whenever the Dock is what is worked on.
+        if (mOpenCard != Card.BAR && !mArranging) return;
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);

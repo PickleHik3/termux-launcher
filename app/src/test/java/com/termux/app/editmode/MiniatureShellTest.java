@@ -658,6 +658,37 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    @Test public void theHeadsKeyboardButtonShowsTheTypingRowsOnTheBoard() {
+        FakeBoard board = arrange();
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        assertTrue(typing.isShown());
+        typing.performClick();
+        assertTrue(board.typing);
+        assertFalse("no keyboard rises", keyboard);
+        controller.leave();
+    }
+
+    /** A rotation or a theme change on the Layout tab: the board stands again on that tab, and Appearance still answers. */
+    @Test public void theLayoutTabSurvivesARebuild() {
+        arrange();
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the board stands again", controller.isArranging());
+        assertEquals("on the Layout tab", 1, controller.dockTab());
+        EditCardTabs tabs = controller.layoutTabs();
+        assertNotNull(tabs);
+        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the Appearance chip leaves the board", controller.isArranging());
+        assertEquals(0, controller.dockTab());
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        controller.leave();
+    }
+
     @Test public void backOnTheLayoutTabLetsGoOfAnItemAndThenLeaves() {
         FakeBoard board = arrange();
         assertEquals("the table: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
@@ -835,13 +866,4 @@ public class MiniatureShellTest {
         assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
     }
 
-    @Test public void theKeyboardPreviewShowsTheTypingRowsOnTheBoard() {
-        FakeBoard board = arrange();
-        View keyboardButton = controller.previewKeyboardButton();
-        assertNotNull(keyboardButton);
-        assertEquals("offered in Arrange, Home too", View.VISIBLE, keyboardButton.getVisibility());
-        keyboardButton.performClick();
-        assertTrue(board.typing);
-        assertFalse("no keyboard rises", keyboard);
-    }
 }
