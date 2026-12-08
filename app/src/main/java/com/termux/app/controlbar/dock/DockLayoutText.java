@@ -131,6 +131,7 @@ public final class DockLayoutText {
     private static final String SHOW_ALWAYS = "always";
     private static final String SHOW_KEYBOARD_DOWN = "keyboard down";
     private static final String SHOW_TYPING = "typing";
+    private static final String SHOW_TOP = "top";
     private static final String EVERY_PAGE = "every page";
     private static final String PART_SEPARATOR = ",";
     private static final String UP_PREFIX = "up:";
@@ -235,6 +236,7 @@ public final class DockLayoutText {
         switch (row.show()) {
             case KEYBOARD_DOWN: show = SHOW_KEYBOARD_DOWN; break;
             case TYPING: show = SHOW_TYPING; break;
+            case TOP: return SHOW_TOP;
             default: show = SHOW_ALWAYS;
         }
         return row.everyPage() ? show + PART_SEPARATOR + " " + EVERY_PAGE : show;
@@ -538,8 +540,9 @@ public final class DockLayoutText {
                 if (SHOW_ALWAYS.equals(when)) show = DockRow.Show.ALWAYS;
                 else if (SHOW_KEYBOARD_DOWN.equals(when)) show = DockRow.Show.KEYBOARD_DOWN;
                 else if (SHOW_TYPING.equals(when)) show = DockRow.Show.TYPING;
+                else if (SHOW_TOP.equals(when) && parts.size() == 1) show = DockRow.Show.TOP;
                 else {
-                    problem(showKey, "Write always, keyboard down or typing, then optionally \", every page\".");
+                    problem(showKey, "Write always, keyboard down or typing, then optionally \", every page\"; or top, for the row at the top of the screen.");
                     ok = false;
                 }
                 if (parts.size() == 2 && EVERY_PAGE.equals(parts.get(1).trim())) {

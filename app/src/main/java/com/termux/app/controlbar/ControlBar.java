@@ -585,7 +585,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The top status bar (#492), once {@link #attachTopBar} gave it a layer; status stands there in Top. */
     @Nullable private TopStatusBarView mTopBar;
     /** Where status stands ({@link StatusPlacement}); the slot's answers go to the dock or the top bar by it. */
-    @NonNull private String mStatusPlace = StatusPlacement.DOCK;
     /** The reading slot's last answer, handed again to whichever bar shows status after a move. */
     private boolean mSlotShown;
     @Nullable private ReadingValue mSlotValue;
@@ -1316,7 +1315,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
     private void syncButtonRows() {
-        syncTopItems();
+        syncStatusItems();
         if (mStageKind != null) {
             syncStage();
             return;
@@ -1332,9 +1331,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // A layout that cannot be read leaves the shipped Dock.
             layout = null;
         }
-        // The status row stands in one bar only: the Dock draws it while it holds it (StatusRow).
-        if (layout != null) layout = StatusRow.forDock(mDockKind, layout, mStatusPlace);
-        if (shipped != null) shipped = StatusRow.forDock(mDockKind, shipped, mStatusPlace);
+        syncStatusItems();
         DockButtonRows rows = DockButtonRows.of(layout, shipped,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
@@ -1348,33 +1345,62 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setDockPage(page);
     }
 
-    /** Home's layout's status row to the top bar: the items it draws, in the spans they have there. */
-    @NonNull private java.util.function.BooleanSupplier mStatusRowWaiting = () -> false;
+    /** Whether the Dock in front, and Home's top row while Home is in front, hold a reading. */
+    private boolean mDockReadings;
+    private boolean mTopReadings;
+    /** Whether Home's top row holds anything. */
+    private boolean mTopHeld;
 
-    /** Whether a legacy Home layout waits for room for its status row ({@code DockLayoutStore.statusRowWaiting}). */
-    public void setStatusRowWaiting(@NonNull java.util.function.BooleanSupplier waiting) {
-        mStatusRowWaiting = waiting;
-        syncTopItems();
-    }
-
-    private void syncTopItems() {
-        if (mTopBar == null) return;
-        DockLayout home = null;
-        try {
-            if (mDockLayouts != null) home = mDockLayouts.of(DockLayoutKind.HOME);
-        } catch (RuntimeException e) {
-            // A layout that cannot be read leaves the shipped row.
+    /**
+     * Which status items stand where, read from the layouts: the readings the Dock in front and
+     * Home's top row hold are the ones whose sources run, and Home's Dock is as thick as its rows.
+     */
+    private void syncStatusItems() {
+        DockLayout front = dockLayout(mDockKind);
+        DockLayout home = mDockKind == DockLayoutKind.HOME ? front : dockLayout(DockLayoutKind.HOME);
+        java.util.Set<com.termux.app.controlbar.dock.DockBlock> dock =
+            java.util.EnumSet.noneOf(com.termux.app.controlbar.dock.DockBlock.class);
+        boolean homeStatus = false;
+        if (front != null) {
+            for (com.termux.app.controlbar.dock.DockRow row : front.rows()) {
+                if (row.isTop()) continue;
+                for (List<DockItem> page : row.pages()) for (DockItem item : page) if (item.isBlock()) dock.add(item.block());
+            }
         }
-        List<DockItem> items = StatusRow.topItems(home);
-        int cells = StatusRow.topCells(home);
-        // A legacy Home Dock that could not take its status row back: the shipped row meanwhile.
-        if (items.isEmpty() && mStatusRowWaiting.getAsBoolean()) {
-            items = StatusRow.topItems(null);
-            cells = StatusRow.topCells(null);
+        if (home != null) {
+            for (com.termux.app.controlbar.dock.DockRow row : home.rows()) {
+                if (row.isTop()) continue;
+                for (DockItem item : row.itemsOf(0)) homeStatus |= item.isBlock() && item.block().isStatus();
+            }
         }
-        mTopBar.setItems(items, cells);
-        // A row that lost or regained its readings stops or starts their sampling.
+        List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(home);
+        java.util.Set<com.termux.app.controlbar.dock.DockBlock> placed = java.util.EnumSet.copyOf(dock);
+        boolean topReadings = false;
+        if (mDockKind == DockLayoutKind.HOME) {
+            for (DockItem item : top) {
+                if (!item.isBlock()) continue;
+                placed.add(item.block());
+                topReadings |= item.block().isReading();
+            }
+        }
+        boolean dockReadings = false;
+        for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
+        mDockReadings = dockReadings;
+        mTopReadings = topReadings;
+        mTopHeld = !top.isEmpty();
+        mReadingsOff.clear();
+        for (ReadingKind kind : ReadingKind.values()) {
+            if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
+        }
+        if (mReadings != null) {
+            mReadings.setOff(mReadingsOff);
+            mReadings.setGpu(placed.contains(com.termux.app.controlbar.dock.DockBlock.GPU));
+        }
+        setStatusInDock(homeStatus);
+        if (mTopBar != null) mTopBar.setItems(top, home == null ? DockLayout.DEFAULT_CELLS : home.cells());
+        pushReading();
         syncStatusOnScreen();
+        if (!dockReadings && !topReadings) closeReadingCard();
     }
 
     // ---- the Dock editor's stage (ADR 0051) -------------------------------------------------------
@@ -1471,12 +1497,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
         DockButtonRows rows = mStageBoard || staged == null
             ? DockButtonRows.staged(staged, mStageTyping, place)
-            : DockButtonRows.stagedInUse(staged, StatusRow.forDock(kind, staged, mStatusPlace), mStageTyping, place);
-        // The staged layout is the one the editor edits, status items included, so a drop lands where
-        // the stage shows room. While the Dock does not hold the row, Home's status cells keep their
-        // room but draw nothing (the top bar's outline is edit mode's); they keep their places for the row's return.
-        mView.setStatusReserved(kind == DockLayoutKind.HOME
-            && StatusRow.holder(mStatusPlace) != StatusRow.Bar.DOCK);
+            : DockButtonRows.stagedInUse(staged, staged, mStageTyping, place);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
@@ -2383,9 +2404,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The slot's last answer to the bar that shows status: the dock in Dock, the top bar in Top. */
     private void pushReading() {
-        mView.setReading(mSlotShown && StatusPlacement.inDock(mStatusPlace), mSlotValue);
+        mView.setReading(mSlotShown && mDockReadings, mSlotValue);
         if (mTopBar == null) return;
-        mTopBar.setReading(mSlotShown && StatusPlacement.TOP.equals(mStatusPlace), mSlotValue);
+        mTopBar.setReading(mSlotShown && mTopReadings, mSlotValue);
         if (mSlotGlyphs != null) mTopBar.setReadingGlyphs(mSlotGlyphs);
     }
 
@@ -2396,11 +2417,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStatusOnScreen() {
         boolean dockShown = mView.getVisibility() == View.VISIBLE;
         if (mTopBar != null) {
-            mTopBar.show(TopStatusBar.shown(mStatusPlace, mRows != null && mRows.home, dockShown));
+            mTopBar.show(TopStatusBar.shown(mTopHeld, mRows != null && mRows.home, dockShown));
         }
-        // On top, the bar samples only while it stands and its row holds the readings.
-        boolean onScreen = StatusPlacement.inDock(mStatusPlace) ? dockShown
-            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE && mTopBar.holdsReadings();
+        // The readings sample only while a bar that holds one stands.
+        boolean onScreen = (mDockReadings && dockShown)
+            || (mTopReadings && mTopBar != null && mTopBar.getVisibility() == View.VISIBLE);
         if (mReadings != null) mReadings.setOnScreen(onScreen);
     }
 
@@ -2419,10 +2440,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 onListHeldOpen();
             }
 
-            @Override public void onTopStatus(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
-                if (mReadings == null || mTopBar == null) return;
-                if (mReadings.shownKind().isGlyph()) openStatusCard(mTopBar, cell, glyph);
-                else mReadings.next();
+            @Override public void onTopItem(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+                                            @NonNull android.graphics.Rect cell) {
+                if (mTopBar == null) return;
+                ReadingKind kind = StatusItemCells.kindOf(block);
+                if (kind != null) {
+                    if (mReadings != null) openStatusCard(mTopBar, cell, kind);
+                } else if (block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+                    onDockAct(com.termux.app.controlbar.dock.DockAct.action("terminal.font_size_toggle_compact"), false);
+                }
             }
         });
         float density = mView.getResources().getDisplayMetrics().density;
@@ -2445,30 +2471,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mHost.keyboardHandle().letGlassGo(anchor);
             }
         });
-        syncTopItems();
+        syncStatusItems();
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);
         if (mRows != null && mRows.home) bar.setRows(mRows);
         pushReading();
         syncStatusOnScreen();
-    }
-
-    /**
-     * Where status stands ({@code bar.status_place}, #492): in the dock, on top in its own bar, or
-     * hidden. The dock keeps its status row only in Dock; the slot's answer moves to the bar shown.
-     */
-    public void setStatusPlace(@NonNull String place) {
-        String next = StatusPlacement.of(place);
-        boolean moved = !next.equals(mStatusPlace);
-        mStatusPlace = next;
-        setStatusInDock(StatusPlacement.inDock(next));
-        if (!moved) return;
-        // The Dock draws the status row only while it holds it.
-        syncButtonRows();
-        pushReading();
-        syncStatusOnScreen();
-        if (!StatusPlacement.shown(next)) closeReadingCard();
     }
 
     /** The top status bar, for tests; null before {@link #attachTopBar}. */
@@ -2501,13 +2510,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mCalm = calm;
         mView.setStatusStyle(calm);
         if (mTopBar != null) mTopBar.setStatusStyle(calm);
-    }
-
-    /** The readings switched off on the Dock card ({@code bar.show_*}): the bar neither reads nor shows them. */
-    public void setReadingsOff(@NonNull java.util.Set<ReadingKind> off) {
-        mReadingsOff.clear();
-        mReadingsOff.addAll(off);
-        if (mReadings != null) mReadings.setOff(mReadingsOff);
     }
 
     @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);
@@ -2604,8 +2606,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
         // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
-        if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell(), glyph);
-        else mReadings.next();
+        onReadingHeld(mView.readingCell(), glyph);
     }
 
     @Override
@@ -2799,6 +2800,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The packages whose pinned icons carry a notification dot (none while dots are off). */
     public void setDotPackages(@NonNull java.util.Set<String> packages) {
         mView.setDotPackages(packages);
+        if (mTopBar != null) mTopBar.setWaiting(packages.size());
     }
 
     // ---- the held mark's window menu and drag (#425) --------------------------------------------

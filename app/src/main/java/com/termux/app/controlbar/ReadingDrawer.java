@@ -665,4 +665,198 @@ final class ReadingDrawer {
         mText.setTypeface(face);
         mText.setTextAlign(was);
     }
+
+    // ---- one item in its own cell (spec "Status", 2026-12-08) ------------------------------------
+
+    /** Between an item's glyph and its number, dp. */
+    private static final float ITEM_GAP_DP = 2f;
+    /** How much larger the battery stands when it is the whole item (Minimal: it only fills). */
+    private static final float ITEM_BATTERY_SCALE = 1.25f;
+    /** The least room at each end of a cell that an item's meter or title keeps, dp. */
+    private static final float ITEM_PAD_DP = 3f;
+
+    @Nullable private Drawable mItemBell;
+    @Nullable private Drawable mItemTextSize;
+    @NonNull private String mGpuCaption = "GPU";
+
+    /** The glyphs of the items that are not readings, and the graphics meter's caption. */
+    void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @NonNull String gpuCaption) {
+        mItemBell = bell;
+        mItemTextSize = textSize;
+        mGpuCaption = gpuCaption;
+    }
+
+    /**
+     * One status item in {@code cell}. Classic: its glyph with its number under it, beside it
+     * where the cell is too low, or the glyph alone where it is too narrow as well. Minimal: the
+     * processor, memory and graphics are a caption over a meter and the battery only fills.
+     * {@code clock} is the time as written, {@code waiting} the notifications that wait.
+     */
+    void drawItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+                  @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
+        if (cell.isEmpty()) return;
+        if (glyphs != null) resolveFills(glyphs);
+        float cx = cell.centerX();
+        float cy = cell.centerY();
+        float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
+        float gap = dp(ITEM_GAP_DP);
+        float textHeight = textHeight();
+        int saved = canvas.save();
+        canvas.clipRect(cell);
+        switch (block) {
+            case CPU:
+            case MEMORY:
+            case GPU:
+                if (mCalm) {
+                    drawItemMeter(canvas, block, cell, glyphs);
+                    break;
+                }
+                // Falls to the glyph and its number.
+            case BATTERY:
+            case WEATHER:
+            case NOTIFICATIONS: {
+                String text = itemText(block, glyphs, waiting);
+                boolean wantsText = !text.isEmpty() && !(mCalm && block == com.termux.app.controlbar.dock.DockBlock.BATTERY);
+                float size = mCalm && block == com.termux.app.controlbar.dock.DockBlock.BATTERY ? glyph * ITEM_BATTERY_SCALE : glyph;
+                float textWidth = wantsText ? readingTextWidth(text) : 0f;
+                if (wantsText && cell.height() >= glyph + gap + textHeight) {
+                    float top = cy - (glyph + gap + textHeight) / 2f;
+                    drawItemGlyph(canvas, block, cx, top + glyph / 2f, size, glyphs);
+                    drawValue(canvas, text, cx, top + glyph + gap);
+                } else if (wantsText && cell.width() >= glyph + gap + textWidth) {
+                    float left = cx - (glyph + gap + textWidth) / 2f;
+                    drawItemGlyph(canvas, block, left + glyph / 2f, cy, size, glyphs);
+                    drawValue(canvas, text, left + glyph + gap + textWidth / 2f, cy - textHeight / 2f);
+                } else {
+                    drawItemGlyph(canvas, block, cx, cy, size, glyphs);
+                }
+                break;
+            }
+            case TEXT_SIZE:
+                drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
+                break;
+            case CLOCK:
+                drawValue(canvas, clock, cx, cy - textHeight / 2f);
+                break;
+            case MEDIA: {
+                float pad = dp(ITEM_PAD_DP);
+                String title = glyphs == null ? "" : glyphs.mediaTitle();
+                float room = cell.width() - 2f * pad - glyph - gap;
+                String shown = title.isEmpty() || room <= 0f ? "" : fitted(title, room);
+                float width = glyph + (shown.isEmpty() ? 0f : gap + readingTextWidth(shown));
+                float left = shown.isEmpty() ? cx - glyph / 2f : cell.left + pad;
+                mScratch.set(left, cy - glyph / 2f, left + glyph, cy + glyph / 2f);
+                // Nothing playing: the note stands dim, so the item keeps its place.
+                int ink = title.isEmpty() ? ColorUtils.setAlphaComponent(mKit.ink, READING_TRACK_ALPHA) : mKit.ink;
+                mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), mScratch, glyph, ink);
+                if (!shown.isEmpty()) {
+                    drawValue(canvas, shown, left + glyph + gap + (width - glyph - gap) / 2f, cy - textHeight / 2f);
+                }
+                break;
+            }
+            default:
+                break;
+        }
+        canvas.restoreToCount(saved);
+    }
+
+    /** {@code text} cut to fit {@code room} px in the reading's type, with an ellipsis when cut. */
+    @NonNull
+    private String fitted(@NonNull String text, float room) {
+        if (readingTextWidth(text) <= room) return text;
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        String ellipsis = "\u2026";
+        int kept = mText.breakText(text, true, Math.max(0f, room - mText.measureText(ellipsis)), null);
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return kept <= 0 ? "" : text.substring(0, kept).trim() + ellipsis;
+    }
+
+    /** The number an item shows beside its glyph; empty for none. */
+    @NonNull
+    private static String itemText(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+                                   @Nullable ReadingGlyphs glyphs, int waiting) {
+        switch (block) {
+            case CPU: return glyphs == null ? "" : glyphs.cpuText();
+            case MEMORY: return glyphs == null ? "" : glyphs.ramText();
+            case GPU: return glyphs == null ? "" : glyphs.gpuText();
+            case BATTERY: return glyphs == null ? "" : glyphs.batteryText();
+            case WEATHER: return glyphs == null ? "" : glyphs.weather();
+            case NOTIFICATIONS:
+                return com.termux.app.statusbar.StatusNotificationsMark.shown(true, waiting)
+                    ? com.termux.app.statusbar.StatusNotificationsMark.label(waiting) : "";
+            default: return "";
+        }
+    }
+
+    private void drawItemGlyph(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+                               float cx, float cy, float size, @Nullable ReadingGlyphs glyphs) {
+        switch (block) {
+            case CPU:
+                drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cx, cy, size, ReadingGlyphLayout.CPU_BODY_TOP,
+                    ReadingGlyphLayout.CPU_BODY_BOTTOM, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.cpuStep(), mCpuFill);
+                break;
+            case GPU: {
+                // The graphics processor wears the processor's body until it has a glyph of its own.
+                int step = glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.gpuStep();
+                drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cx, cy, size, ReadingGlyphLayout.CPU_BODY_TOP,
+                    ReadingGlyphLayout.CPU_BODY_BOTTOM, step, ReadingGlyphColor.fill(
+                        ReadingGlyphTone.loadRole(percentOfStep(step)), mKit.secondary, mFillDark));
+                break;
+            }
+            case MEMORY:
+                drawBodyGlyph(canvas, mRamOutline, mRamBody, cx, cy, size, ReadingGlyphLayout.RAM_BODY_TOP,
+                    ReadingGlyphLayout.RAM_BODY_BOTTOM, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.ramStep(), mRamFill);
+                break;
+            case BATTERY:
+                drawBatteryGlyph(canvas, cx, cy, size, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.batteryStep(),
+                    mCalm ? ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA) : mBatteryFill,
+                    glyphs != null && glyphs.charging());
+                break;
+            case WEATHER:
+                mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, size, mKit.ink);
+                break;
+            case NOTIFICATIONS:
+                mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                mTools.drawIcon(canvas, mItemBell, mScratch, size, mKit.ink);
+                break;
+            case TEXT_SIZE:
+                mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
+                mTools.drawIcon(canvas, mItemTextSize, mScratch, size, mKit.ink);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Minimal's meter for {@code block}: its caption over a thin track, as wide as the cell allows. */
+    private void drawItemMeter(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+                               @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
+        float meter = Math.min(dp(CalmStatusLayout.METER_DP), cell.width() - 2f * dp(ITEM_PAD_DP));
+        if (meter <= 0f) return;
+        float thick = dp(CalmStatusLayout.METER_THICK_DP);
+        Typeface face = mText.getTypeface();
+        float size = mText.getTextSize();
+        Paint.Align align = mText.getTextAlign();
+        mText.setTypeface(mKit.labelFace);
+        mText.setTextSize(mKit.sp(CalmStatusLayout.CAPTION_SP));
+        mText.setTextAlign(Paint.Align.CENTER);
+        mText.getFontMetrics(mMetrics);
+        float captionHeight = mMetrics.descent - mMetrics.ascent;
+        float captionTop = cell.centerY() - (captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP) + thick) / 2f;
+        float barTop = captionTop + captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP);
+        String caption = block == com.termux.app.controlbar.dock.DockBlock.CPU ? mCpuCaption
+            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? mRamCaption : mGpuCaption;
+        int percent = glyphs == null ? ReadingGlyphs.UNKNOWN
+            : block == com.termux.app.controlbar.dock.DockBlock.CPU ? glyphs.cpu()
+            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? glyphs.ram() : glyphs.gpu();
+        drawMeter(canvas, caption, cell.centerX() - meter / 2f, meter, captionTop, barTop, thick, percent);
+        mText.setTypeface(face);
+        mText.setTextSize(size);
+        mText.setTextAlign(align);
+    }
 }

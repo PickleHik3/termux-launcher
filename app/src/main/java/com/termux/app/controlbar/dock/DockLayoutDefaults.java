@@ -80,15 +80,18 @@ public final class DockLayoutDefaults {
     }
 
     /**
-     * The shipped status row across {@code cells}: the place chip, the marks, then the readings;
-     * shown with the keyboard down. Home's Dock carries it when status stands there, and the top bar
-     * draws it when the layout holds none of its own ({@code StatusRow}).
+     * The shipped status row across {@code cells}: the place chip, the marks, then the processor,
+     * memory, weather and battery, a cell each; shown with the keyboard down.
      */
     @NonNull
     public static DockRow statusRow(int cells) {
-        // One Status item across the row; its pieces split it as the three blocks once did (StatusPieces).
-        return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true,
-            Collections.singletonList(DockItem.block(DockBlock.STATUS, 0, cells)));
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
+        int readings = StatusItems.SHIPPED_READINGS.size();
+        items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - readings));
+        int first = cells - readings;
+        for (DockBlock block : StatusItems.SHIPPED_READINGS) items.add(DockItem.block(block, first++, 1));
+        return DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, items);
     }
 
     /**

@@ -42193,7 +42193,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
         mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
-        mControlBar.setStatusRowWaiting(dockLayouts::statusRowWaiting);
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override
@@ -42673,7 +42672,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
             .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
-        mControlBar.setReadingsOff(com.termux.app.controlbar.BarReadingSwitches.off(mPreferences::isTerlBarReadingOn));
         mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
             .equals(mPreferences.getTerlBarReadingDetail()));
     }
@@ -42681,7 +42679,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
-        mControlBar.setStatusPlace(barStatusPlace());
         applyHomeTopInset();
     }
 
@@ -42727,9 +42724,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
-        /** The reading slot stands while status is shown, in the dock or on top. */
+        /** The slot stands always: the readings placed in the Dock or the top row are the ones that run. */
         @Override public boolean shown() {
-            return com.termux.app.controlbar.StatusPlacement.shown(barStatusPlace());
+            return true;
         }
 
         @NonNull @Override public com.termux.app.controlbar.ReadingKind remembered() {

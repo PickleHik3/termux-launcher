@@ -55,7 +55,8 @@ public final class ReadingGlyphs {
         int batteryStep = stepOf(battery);
         boolean changed = cpuStep != mCpuStep || ramStep != mRamStep || batteryStep != mBatteryStep
             || charging != mCharging || !text.equals(mWeather)
-            || (mValues && (cpu != mCpu || ram != mRam || battery != mBattery));
+            // Each item shows its number, so a whole percent that moved is drawn.
+            || cpu != mCpu || ram != mRam || battery != mBattery;
         if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
         if (ram != mRam) mRamText = ReadingDetail.text(ram);
         if (battery != mBattery) mBatteryText = ReadingDetail.text(battery);
@@ -100,6 +101,33 @@ public final class ReadingGlyphs {
         mMedia = media;
         return changed;
     }
+
+    /** The graphics processor's load as drawn, and what plays; items of their own, never in the cluster. */
+    private int mGpu = UNKNOWN;
+    private int mGpuStep = UNKNOWN;
+    @NonNull private String mGpuText = ReadingDetail.text(UNKNOWN);
+    @NonNull private String mMediaTitle = "";
+
+    /**
+     * Takes the graphics processor's load (a percent or {@link #UNKNOWN}) and the title of what
+     * plays (empty when nothing does).
+     *
+     * @return whether anything drawn changed
+     */
+    public boolean updateExtras(int gpu, @Nullable String mediaTitle) {
+        String title = mediaTitle == null ? "" : mediaTitle;
+        boolean changed = gpu != mGpu || !title.equals(mMediaTitle);
+        if (gpu != mGpu) mGpuText = ReadingDetail.text(gpu);
+        mGpu = gpu;
+        mGpuStep = stepOf(gpu);
+        mMediaTitle = title;
+        return changed;
+    }
+
+    public int gpu() { return mGpu; }
+    public int gpuStep() { return mGpuStep; }
+    @NonNull public String gpuText() { return mGpuText; }
+    @NonNull public String mediaTitle() { return mMediaTitle; }
 
     public boolean cpuOn() { return mCpuOn; }
     public boolean ramOn() { return mRamOn; }
