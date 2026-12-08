@@ -2768,7 +2768,6 @@
     <string name="tool_pane_new">New pane</string>
     <string name="tool_pane_focus_left">Focus pane left</string>
     <string name="tool_pane_focus_right">Focus pane right</string>
-    <string name="tool_pane_root_shell">Root shell</string>
     <string name="tool_device_restart">Restart phone</string>
     <string name="tool_device_restart_recovery">Restart to recovery</string>
     <string name="tool_device_restart_bootloader">Restart to bootloader</string>
@@ -2969,7 +2968,6 @@
     <!-- Palette subtitles -->
     <string name="tool_desc_pane_split">Split the focused pane in two along its longer side.</string>
     <string name="tool_desc_pane_new">Open a new pane where you are, beside the one in focus.</string>
-    <string name="tool_desc_pane_root_shell">Open a pane with a root shell that keeps your Termux tools.</string>
     <string name="tool_desc_device_restart">Restart the phone now.</string>
     <string name="tool_desc_device_restart_recovery">Restart the phone into recovery mode.</string>
     <string name="tool_desc_device_restart_bootloader">Restart the phone into the bootloader.</string>

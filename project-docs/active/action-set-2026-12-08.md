@@ -63,7 +63,7 @@ is a pane. Renaming it is its own change with its own compatibility plan.
 | `pane.pin` | (no row: a binding only) | `window.pin` |
 | `pane.pop_out` | Pop out pane | `window.pop_out` |
 | `pane.tab` | Tab with neighbour | `window.tab` |
-| `pane.rename`, `pane.rename_prompt`, `pane.root_shell` | unchanged | |
+| `pane.rename`, `pane.rename_prompt` | unchanged | |
 
 `pane.new`, `pane.split`, `pane.close_focused` and `pane.focus_*` also run under the classic
 panes (a new pane there is a split). Every other pane action is the Terl desktop's.
@@ -79,6 +79,7 @@ panes (a new pane there is a split). Every other pane action is the Terl desktop
 | `window.move`, `window.move_left`, `window.move_right`, `window.rename_prompt` | Classic window row. |
 | `session.clone_current`, `session.close_current`, `session.rename_prompt` | Classic sessions; the word retires. |
 | `app.close_drawer` | Closed the legacy Sessions sidebar; Back closes any sheet. |
+| `pane.root_shell` | Cut with the Dock editor polish (2026-12-08): `su` in any pane is the same shell. The root lane's other actions stay. |
 
 Kept as plumbing, offered by no list, no chord and no picker: `window.select`, `window.rename`,
 `session.rename`, `session.rename_at_index`, `session.activate_by_index`. The palette's rows for

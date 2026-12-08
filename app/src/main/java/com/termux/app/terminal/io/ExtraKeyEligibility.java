@@ -206,8 +206,6 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_PANE_CLOSE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_WRITE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_PANE_READ, Band.MULTIPLEX);
-        // The root shell is a pane.
-        tools.put(LauncherToolRegistry.TOOL_PANE_ROOT_SHELL, Band.MULTIPLEX);
         // Go to pane 1 to 10 and send the pane to Workspace 1 to 9.
         tools.put(LauncherToolRegistry.TOOL_PANE_GO_PREFIX, Band.MULTIPLEX);
         for (int n = 1; n <= LauncherToolRegistry.MAX_NUMBERED; n++) tools.put(LauncherToolRegistry.TOOL_PANE_GO_PREFIX + n, Band.MULTIPLEX);

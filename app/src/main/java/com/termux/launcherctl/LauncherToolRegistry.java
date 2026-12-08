@@ -487,7 +487,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_PANE_TAB = "pane.tab";
     public static final String TOOL_PANE_RENAME = "pane.rename";
     public static final String TOOL_PANE_RENAME_PROMPT = "pane.rename_prompt";
-    public static final String TOOL_PANE_ROOT_SHELL = "pane.root_shell";
     /** The pane API for agents and scripts (launcherctl pane, /v1/panes). */
     public static final String TOOL_PANE_OPEN = "pane.open";
     public static final String TOOL_PANE_LIST = "pane.list";
@@ -773,11 +772,6 @@ public final class LauncherToolRegistry {
             R.string.tool_pane_pop_out, ToolRisk.LOW);
         terlTool(map, TOOL_PANE_TAB, "Put the focused pane in its neighbour's tab group.",
             R.string.tool_pane_tab, ToolRisk.LOW);
-        addUi(map, TOOL_PANE_ROOT_SHELL,
-            "Open a pane with a root shell that keeps the Termux tools.",
-            schemaEmpty(), ToolRisk.MEDIUM, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_root_shell, R.string.tool_desc_pane_root_shell,
-            null, REQUIRES_ROOT_AND_SPLITS);
         // The pane API for agents and scripts (`launcherctl pane …`, /v1/panes). Not in the palette:
         // every one of them takes an argument the palette cannot ask for, and they exist so a
         // process in a shell can show its work in a pane of its own, not for a finger.
@@ -1500,12 +1494,6 @@ public final class LauncherToolRegistry {
         com.termux.privileged.PrivilegedBackendManager.getInstance().isRootActive()
             ? Availability.available()
             : Availability.unavailable(R.string.palette_unavailable_no_root);
-
-    /** Actions that need a root shell and a pane to put it in. */
-    private static final AvailabilityPredicate REQUIRES_ROOT_AND_SPLITS = context ->
-        !com.termux.privileged.PrivilegedBackendManager.getInstance().isRootActive()
-            ? Availability.unavailable(R.string.palette_unavailable_no_root)
-            : REQUIRES_SPLITS.evaluate(context);
 
     /** Actions that operate on the current text selection. */
     private static final AvailabilityPredicate REQUIRES_SELECTION = context ->

@@ -80,7 +80,7 @@ need only a running session.
 |---|---|---|---|
 | `workspace.next` | Next Workspace | `Ctrl+Alt+N`, `Ctrl+Alt+Down` | Leader+PageDown |
 | `workspace.previous` | Previous Workspace | `Ctrl+Alt+P`, `Ctrl+Alt+Up` | Leader+PageUp |
-| `workspace.go.1` to `.10` | Go to Workspace N ¹ |  | Leader+1 to 0 |
+| `workspace.go.1` to `.15` | Go to Workspace N ¹ |  | Leader+1 to 0 (1 to 10) |
 | `workspace.auto_tile` | Auto tile ¹ |  | Leader+T |
 | `overview.toggle` | Overview | `Ctrl+Alt+Shift+S` | Leader+Tab |
 
@@ -111,12 +111,12 @@ default); the rest take no arguments.
 | `pane.focus_down` | Focus pane down | `Alt+Down` (on) | Leader+Down |
 | `pane.focus_first` | First pane ¹ |  | Leader+Home |
 | `pane.focus_last` | Last pane ¹ |  | Leader+End |
-| `pane.go.1` to `.10` | Go to pane N ¹ |  |  |
+| `pane.go.1` to `.15` | Go to pane N ¹ |  |  |
 | `pane.move_left` | Move pane left ¹ |  | Leader+Shift+Left |
 | `pane.move_right` | Move pane right ¹ |  | Leader+Shift+Right |
 | `pane.move_up` | Move pane to the Workspace above ¹ |  | Leader+Shift+Up |
 | `pane.move_down` | Move pane to the Workspace below ¹ |  | Leader+Shift+Down |
-| `pane.send.1` to `.10` | Send pane to Workspace N ¹ |  | Leader+Shift+1 to 0 |
+| `pane.send.1` to `.15` | Send pane to Workspace N ¹ |  | Leader+Shift+1 to 0 (1 to 10) |
 | `pane.width_increase` | Increase pane width ¹ |  | Leader+= |
 | `pane.width_decrease` | Decrease pane width ¹ |  | Leader+- |
 | `pane.height_increase` | Increase pane height ¹ |  | Leader+Shift+= |
@@ -128,7 +128,6 @@ default); the rest take no arguments.
 | `pane.float` | Float pane ¹ |  | Leader+V |
 | `pane.pop_out` | Pop out pane ¹ |  | Leader+O |
 | `pane.tab` | Tab with neighbour ¹ |  | Leader+G |
-| `pane.root_shell` | Root shell |  |  |
 | `pane.rename` | Rename pane |  |  |
 | `pane.rename_prompt` | Rename pane… | `Ctrl+Alt+R` |  |
 

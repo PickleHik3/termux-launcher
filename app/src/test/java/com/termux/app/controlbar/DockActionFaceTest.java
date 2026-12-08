@@ -120,6 +120,5 @@ public class DockActionFaceTest {
                 && !"edit_mode.open".equals(id)) unexpected.add(id);
         }
         assertTrue("actions with no glyph: " + unexpected, unexpected.isEmpty());
-        assertTrue(DockActionFace.icon(DockAct.action("pane.root_shell")) != 0);
     }
 }

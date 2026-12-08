@@ -6,7 +6,6 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.R;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.terminal.io.ExtraKeyActionLabels;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -42,17 +41,7 @@ final class DockActionFace {
             if (glyph != 0) return glyph;
         }
         if (act.kind() != DockAct.Kind.ACTION) return 0;
-        int own = ExtraKeyActionLabels.iconDrawable(baseOf(act.value()));
-        return own != 0 ? own : dockOnlyIcon(baseOf(act.value()));
-    }
-
-    /** Actions the extra-keys editor draws no icon for, which the Dock still draws (Actions are glyph-only). */
-    @DrawableRes
-    private static int dockOnlyIcon(@NonNull String base) {
-        switch (base) {
-            case LauncherToolRegistry.TOOL_PANE_ROOT_SHELL: return R.drawable.ic_rl_lock;
-            default: return 0;
-        }
+        return ExtraKeyActionLabels.iconDrawable(baseOf(act.value()));
     }
 
     /**

@@ -33,7 +33,7 @@ Latest stable: v1.2.2.
 
 ### Shizuku and root
 - One Use choice picks Shizuku or root, in place of three switches.
-- With root: lock the screen from the A–Z strip; force stop, freeze or clear an app's cache from its menu; stop an app or end a process from the stats card; open a root shell in a new pane; and lock, restart or flip quick toggles with `launcherctl`.
+- With root: lock the screen from the A–Z strip; force stop, freeze or clear an app's cache from its menu; stop an app or end a process from the stats card; and lock, restart or flip quick toggles with `launcherctl`.
 - With root, the stats card reads GPU load, clocks and temperatures where the system hides them.
 
 ### Wallpaper
@@ -57,7 +57,7 @@ These may change or be dropped before they reach a stable release.
 - **New in v2.0.0-pre.7**:
   - Send to AI: make a moving wallpaper from a photo with any AI chat, from a notification. <!-- stays: P1, P2 -->
   - The status row's items in an order you choose, a GPU load stat, and greyed stats that say what they need. <!-- stays: P1, P2 -->
-  - One Use choice for Shizuku or root, and root actions from the A–Z strip, app menus, the stats card, a root shell pane and `launcherctl`. <!-- stays: P1, P2 -->
+  - One Use choice for Shizuku or root, and root actions from the A–Z strip, app menus, the stats card and `launcherctl`. <!-- stays: P1, P2 -->
   - The Compact text size pill on the Terminal's status bar. <!-- stays: P1, P2 -->
   - The palette, sheets and menus in Home's glass, and the drawer's Live glass card and floating search capsule. <!-- stays: P1, P2 -->
 

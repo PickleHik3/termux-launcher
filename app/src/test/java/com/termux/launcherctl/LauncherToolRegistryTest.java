@@ -61,8 +61,8 @@ public class LauncherToolRegistryTest {
         // classic wall and Terl share, plus the launcher's own, are listed with the switch off;
         // the Terl-only pane actions join them with it on. No retired id is in either list.
         LauncherToolRegistry.setTerlDesktop(false);
-        assertEquals(70, registry.getUiTools().size());
-        assertEquals(121, registry.getUiTools(true).size());
+        assertEquals(69, registry.getUiTools().size());
+        assertEquals(135, registry.getUiTools(true).size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
         assertEquals(LauncherToolRegistry.TOOL_WINDOW_NEW, registry.getTool("window.new_left").name);
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
@@ -74,7 +74,7 @@ public class LauncherToolRegistryTest {
                 assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         LauncherToolRegistry.setTerlDesktop(true);
         try {
-            assertEquals(121, registry.getUiTools().size());
+            assertEquals(135, registry.getUiTools().size());
             for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
                 for (LauncherToolRegistry.ToolMetadata tool : group)
                     assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
@@ -337,18 +337,10 @@ public class LauncherToolRegistryTest {
         }
     }
 
+    /** Root shell is cut (the Dock editor polish, 2026-12-08): the id is unknown, as any unknown word is. */
     @Test
-    public void rootShell_isAPaneToolThatNeedsRoot() {
-        LauncherToolRegistry.ToolMetadata tool = registry.getTool("pane.root_shell");
-        assertNotNull(tool);
-        assertEquals("pane", tool.category);
-        assertEquals(LauncherToolRegistry.ToolRisk.MEDIUM, tool.risk);
-        assertFalse(tool.requiresConfirmation);
-        assertTrue(tool.defaultBindings.isEmpty());
-        assertTrue(tool.titleRes != 0);
-        LauncherToolRegistry.Availability noRoot = tool.availabilityIn(context(true, true));
-        assertFalse("no root shell without root", noRoot.available);
-        assertTrue(noRoot.reasonRes != 0);
+    public void rootShell_isNoLongerAnAction() {
+        assertNull(registry.getTool("pane.root_shell"));
     }
 
     @Test
