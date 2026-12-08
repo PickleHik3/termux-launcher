@@ -76,16 +76,6 @@ public class DockThingsIntegrationTest {
     private FrameLayout editorLayer;
     /** The journal of the visit {@link #openAsStored} began. */
     private EditJournal journal;
-    /** The anchors that wear (and have not let go) the picking sheet's glass. */
-    private final java.util.Set<View> worn = new java.util.HashSet<>();
-    private final com.termux.app.surfaces.EditSurfaceLook.Glass glass =
-        new com.termux.app.surfaces.EditSurfaceLook.Glass() {
-            @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-                worn.add(anchor);
-                return null;
-            }
-            @Override public void release(@NonNull View anchor) { worn.remove(anchor); }
-        };
     private DockThings things;
     private final FakeStage stage = new FakeStage();
     private final FakeEditMode editMode = new FakeEditMode();
@@ -106,7 +96,7 @@ public class DockThingsIntegrationTest {
     @Nullable
     private LauncherDockEditorHost host() {
         LauncherDockEditorHost host = new LauncherDockEditorHost(activity, stage, () -> front, () -> false,
-            () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF, glass);
+            () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF);
         host.setSearchFocus(editor -> searchFocus.add(editor != null));
         return host;
     }
@@ -1327,30 +1317,23 @@ public class DockThingsIntegrationTest {
             activity.getString(R.string.dock_things_form))));
     }
 
-    /** Every setting of the Dock card's panels stands under a hairline of its own: Form and each Layout row. */
+    /** The Dock card's Layout tab is one panel; its rows stand apart by spacing, with no line between them. */
     @Test
-    public void dockTabsSeparateEverySetting() {
+    public void dockLayoutTabIsOnePanelWithNoRowLines() {
         open();
         ThingCard section = things.dockSection();
         Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
         View view = section.build(activity, dock);
         section.shown(dock);
-        TextView form = labelled(view, activity.getString(R.string.dock_things_form));
-        assertNotNull(form);
-        assertTrue("Form is a row of the panel, ruled from the one above",
-            com.termux.app.surfaces.EditSurfaceLook.hasRule(form));
         ViewGroup layout = (ViewGroup) labelled(view,
             activity.getString(R.string.dock_editor_cells_across)).getParent().getParent();
         assertTrue("the Layout tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(layout));
-        int rows = 0;
         for (int i = 0; i < layout.getChildCount(); i++) {
-            View row = layout.getChildAt(i);
-            if (!(row instanceof android.widget.LinearLayout)
-                || ((android.widget.LinearLayout) row).getOrientation() != android.widget.LinearLayout.HORIZONTAL) continue;
-            rows++;
-            assertTrue("Layout row " + i + " is separated", com.termux.app.surfaces.EditSurfaceLook.hasRule(row));
+            assertNull("Layout row " + i + " draws no line", layout.getChildAt(i).getForeground());
         }
-        assertTrue("the grid's rows and the actions", rows >= 4);
+        TextView form = labelled(view, activity.getString(R.string.dock_things_form));
+        assertNotNull(form);
+        assertNull("Form draws no line", form.getForeground());
     }
 
     private static boolean shownUnder(@Nullable View view) {
@@ -1483,7 +1466,7 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void thePickingSheetSearchesAndWearsItsGlassOnlyWhileOpen() {
+    public void thePickingSheetSearchesAndWearsTheSolidSheet() {
         open();
         String a = id(0, 0, 0);
         editMode.select(a);
@@ -1492,13 +1475,11 @@ public class DockThingsIntegrationTest {
         DockEditorSheet sheet = things.sheet();
         assertNotNull(sheet);
         assertEquals("in the editor layer", editorLayer, sheet.getParent());
-        assertTrue("open, it wears the glass", worn.contains(sheet.card()));
+        assertTrue("the solid edit sheet", sheet.card().getBackground() instanceof android.graphics.drawable.GradientDrawable);
         // A search that matches only an id still shows its chip.
         sheet.search().setText("mod:ctrl");
         layout();
         assertNotNull(first(sheet, com.google.android.material.chip.Chip.class));
-        sheet.closeImmediate();
-        assertFalse("closed, it lets go", worn.contains(sheet.card()));
     }
 
     @Test

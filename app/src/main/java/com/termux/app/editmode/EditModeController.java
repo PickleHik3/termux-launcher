@@ -382,7 +382,7 @@ public final class EditModeController {
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
-    private static final int CARD_FIRST_CONTROL_GAP_DP = 12;
+    private static final int CARD_FIRST_CONTROL_GAP_DP = com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP;
     static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
@@ -984,6 +984,7 @@ public final class EditModeController {
         }
         mMiniature = null;
         mStage = null;
+        mNavBand = null;
         mThingStrip = null;
         mBoardMeter = null;
         mArrangeGround = null;
@@ -1235,6 +1236,9 @@ public final class EditModeController {
         // desktop under it still moves for everything else.
         overlay.setClickable(false);
         overlay.setFocusable(false);
+        // The sheet's card reaches the screen's bottom edge, under the navigation bar: the padding
+        // below keeps the other views above the bar and must not cut the card's fill off there.
+        overlay.setClipToPadding(false);
         ViewCompat.setOnApplyWindowInsetsListener(overlay, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
@@ -1303,6 +1307,13 @@ public final class EditModeController {
         mTargetsView = new MiniatureTargetsView(context, mTargetSource);
         overlay.addView(mTargetsView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
+        // Under the cards: the sheet's colour across the navigation bar's band, so the card's side
+        // gaps and bottom corners never show the desktop there.
+        mNavBand = new View(context);
+        mNavBand.setBackground(com.termux.app.surfaces.EditSurfaceLook.sheetBand(context));
+        mNavBand.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        overlay.addView(mNavBand, topParams(0));
+        setVisible(mNavBand, false);
         mPreviewColumn = buildPreviewColumn(context);
         overlay.addView(mPreviewColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
@@ -1867,7 +1878,6 @@ public final class EditModeController {
         label.setSingleLine(false);
         label.setMaxLines(2);
         copyable(label, EditModeControls.idOfTitle(labelRes));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout controls = new LinearLayout(context);
         controls.setTag(INLINE_CONTROLS);
@@ -2393,7 +2403,6 @@ public final class EditModeController {
         });
         row.addView(endColumn(context, toggle));
         copyable(row, EditModeControls.idOfTitle(labelRes));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(row);
         card.addView(row);
         return toggle;
     }
@@ -2493,7 +2502,7 @@ public final class EditModeController {
         return ask;
     }
 
-    /** A slider row: its label and value on one line, the slider under them, a rule above it in a panel. */
+    /** A slider row: its label and value on one line, the slider under them. */
     @NonNull
     private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
                                   @NonNull EditSession.Setting setting,
@@ -2537,9 +2546,11 @@ public final class EditModeController {
         copyable(head, control == null ? null : control.id);
         // The row: the head (label, value) over the slider's line (the slider, then the marker's
         // box). The slider's 44 dp box starts SLIDER_OVERLAP_DP up into the head, where it is only
-        // air above the thumb, and stands over it, so it keeps every touch; one rule above the row.
+        // air above the thumb, and stands over it, so it keeps every touch.
         FrameLayout box = new FrameLayout(context);
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(box);
+        // The row's air above, as a labelled row has: the first row clears the panel's edge and a
+        // slider under a row of pills stands as far from it as from another slider.
+        box.setPadding(0, dp(com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP), 0, 0);
         box.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout line = new LinearLayout(context);
@@ -2737,7 +2748,11 @@ public final class EditModeController {
     private boolean mListShown;
     private final ThingProvider mBuiltIn = new BuiltInThings();
     private final Runnable mThingsChanged = () -> {
-        if (isOpen()) refresh();
+        if (!isOpen()) return;
+        refresh();
+        // The board stands on the Dock's rect, which its things report after the Dock is laid out
+        // (it grows as Arrange begins); place() moves nothing that stands where it should.
+        if (isArranging()) place();
     };
 
     /**
@@ -4639,6 +4654,14 @@ public final class EditModeController {
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
+        if (mNavBand != null) {
+            // Across the window under a tall sheet; under the sheet's own width beside the miniature.
+            setVisible(mNavBand, room.bottomInset > 0);
+            if (room.bottomInset > 0) {
+                setFrame(mNavBand, room.width > room.height ? pose.paneLeft : 0,
+                    room.height - room.bottomInset, 0, room.bottomInset);
+            }
+        }
         if (mStrip != null) setFrame(mStrip, gap, pose.barTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (mBinView != null) setFrame(mBinView, gap, pose.barTop, gap, Math.max(1, room.barHeight));
         if (mPreviewColumn != null) {
@@ -6273,7 +6296,6 @@ public final class EditModeController {
         TextView label = text(context, res, 15, com.google.android.material.R.attr.colorOnSurface);
         label.setPadding(0, dp(CARD_FIRST_CONTROL_GAP_DP), 0, dp(4));
         copyable(label, EditModeControls.idOfTitle(res));
-        com.termux.app.surfaces.EditSurfaceLook.ruleAbove(label);
         return label;
     }
 
@@ -6387,6 +6409,8 @@ public final class EditModeController {
     /** The plain path's side padding: it is text on the stage, not a pill, so it takes no chip padding. */
     static final int STRIP_PATH_PAD_DP = 4;
 
+    /** The sheet's colour under the system navigation bar ({@link #place}). */
+    @Nullable private View mNavBand;
     /** Edit mode's bar, meter and cards, dressed while visible; made with the first one built. */
     @Nullable private com.termux.app.surfaces.EditSurfaceLook.Dresser mLook;
 

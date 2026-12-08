@@ -304,6 +304,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mController = controller;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;
+        // In the miniature the Dock shows the rows in use; every row and the page line are the board's.
+        host.stage().setBoard(mArranging);
         controller.open();
         host.stage().setFrontListener(mFrontChanged);
         mFollowedLinked = controller.linked();
@@ -355,7 +357,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             }
         });
         mOverlay = overlay;
-        mSheet = new DockEditorSheet(context, controller, host, overlay, host.sheetGlass());
+        mSheet = new DockEditorSheet(context, controller, host, overlay);
         // Under edit mode's own views: its touch owner answers first, its cards and bar stay on top.
         // Only in the editor layer itself: with no editor host the Dock's overlay is not shown at all.
         ViewGroup layer = editorLayer(host.activity());
@@ -1051,6 +1053,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mArranging = on;
         mStripOpen = false;
         if (mController != null) mController.setBoard(on);
+        if (mHost != null) mHost.stage().setBoard(on);
         mCarryHost = !on || bin == null ? null : new DockEditorOverlay.CarryHost() {
             @Override public void onCarry(boolean carrying) {
                 bin.onCarry(carrying);

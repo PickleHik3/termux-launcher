@@ -17155,8 +17155,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mControlBar != null && mControlBar.form().isRail(),
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
                 this::runPackageQuery,
-                () -> new ControlBarHost().ink(),
-                editSheetGlass());
+                () -> new ControlBarHost().ink());
         host.setStatusPlaceSource(this::barStatusPlace);
         host.setSearchFocus(this::handSystemImeToSearch);
         return host;

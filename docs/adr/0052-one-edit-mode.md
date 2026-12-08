@@ -84,3 +84,13 @@ Spec sections "The rule: tap the thing" and "Decided (developer, 2026-12-04)".
   widget cannot be put back by Undo (the widget id goes back to Android on removal).
 - Open, to measure on pong: Depth effects memory, glass under the cards, and Beside against the
   Workspaces capsule swipe, edge swipes and keyboard transitions.
+
+## Amended 2026-12-08: the editor's surfaces are solid
+
+Spec: `project-docs/active/dock-editor-polish-2026-12-08.md`. Edit mode's bar, cards, list and the
+Dock's picking sheet wear the solid edit sheet, not the sheets' glass: their controls have to read
+over any wallpaper and any Look being tried, and the miniature is where the Look shows.
+`EditSurfaceLook` stays the one helper. A card's rows are set apart by even spacing, with no line
+between them, and the sheet's fill runs under the system navigation bar. In the miniature the Dock
+stands as it does outside the editor (the rows that hold something); every row and the page line
+belong to the board.

@@ -310,23 +310,19 @@ final class DockThingCards {
         DockEditorCards.slider(context, layoutTab, R.string.dock_editor_cells_across, DockLayout.MIN_CELLS,
             DockLayout.MAX_CELLS, 1, layout.cells(), String::valueOf, controller::setCells,
             () -> controller.layout().cells());
-        ruled(layoutTab);
         // Rows × columns: the rows of the grid (lines), a row added at the bottom, the empty bottom one taken.
         DockEditorCards.stepper(context, layoutTab, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
             controller.canStepRows(-1), controller.canStepRows(1), true, true,
             () -> controller.stepRows(-1), () -> controller.stepRows(1));
-        ruled(layoutTab);
         DockEditorCards.slider(context, layoutTab, R.string.dock_editor_row_height, DockLayout.MIN_ROW_HEIGHT_DP,
             DockLayout.MAX_ROW_HEIGHT_DP, DockEditorController.ROW_HEIGHT_STEP_DP, layout.rowHeightDp(),
             dp -> context.getString(R.string.dock_editor_dp, dp), controller::setRowHeight,
             () -> controller.layout().rowHeightDp());
-        ruled(layoutTab);
         moveInto(layoutTab, editMode.layoutRows());
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         layoutTab.addView(actions);
-        EditSurfaceLook.ruleAbove(actions);
         quiet(context, actions, R.string.dock_editor_reset, controller::askReset, 0xB3);
         quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf, 0xB3);
         if (controller.extraKeysCardShown()) DockEditorCards.extraKeys(layoutTab, controller);
@@ -338,11 +334,6 @@ final class DockThingCards {
             DockEditorLook.dp(context, TAB_GAP_DP));
         stack.addView(appearance);
         stack.addView(layoutTab);
-    }
-
-    /** Puts the panel's hairline over the row just added to {@code group}. */
-    private static void ruled(@NonNull LinearLayout group) {
-        EditSurfaceLook.ruleAbove(group.getChildAt(group.getChildCount() - 1));
     }
 
     /** The gap under the title line before the tab row, as under every card's title. */
@@ -413,8 +404,7 @@ final class DockThingCards {
         String form = editMode.form();
         if (form == null) return;
         TextView name = DockEditorLook.text(context, context.getString(R.string.dock_things_form), 15);
-        name.setPadding(0, DockEditorLook.dp(context, 8), 0, DockEditorLook.dp(context, 4));
-        EditSurfaceLook.ruleAbove(name);
+        name.setPadding(0, DockEditorLook.dp(context, EditSurfaceLook.ROW_GAP_DP), 0, DockEditorLook.dp(context, 4));
         column.addView(name);
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.HORIZONTAL);
