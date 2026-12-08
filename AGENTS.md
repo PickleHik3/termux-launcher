@@ -104,7 +104,8 @@ Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes in `inapp-ke
 - Prove the change with the smallest check that shows it works, then stop: the tests you touched,
   then `scripts/contract-tests.sh` (the source scans, generated docs and registry invariants any
   change can break; `--regenerate` after a settings declaration changes) before handing work over.
-  Merge a worker's branch with `scripts/merge-gated.sh <branch>`, which pushes only when they pass.
+  Before a branch merges into `v2-redesign`, review it with the `pre-merge-review` skill, then
+  merge with `scripts/merge-gated.sh <branch>`, which pushes only when they pass.
   CI owns the rest.
 - The developer's description of what they see is the reproduction. For a small bug, when the
   code shows a likely cause that fits it, fix it and name what to check. Build a reproduction (a
